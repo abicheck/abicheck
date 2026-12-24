@@ -14,6 +14,7 @@ from abicheck.extract.headers.clang.lexical_declarations import LexicalDeclarati
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.checkers.abicheck import CHECKER, REFUSED
 from abiforge.run.member_pointer_base_adjustment import observe_client
+from abiforge.run.pointer_member_callback_lookup import LOOKUP_KINDS
 from abiforge.run.pointer_valued_member_fields import (
     CLASS_CALLBACK_LOOKUPS,
     EXPORT,
@@ -859,7 +860,7 @@ def test_qualified_class_spellings_can_share_the_callback_type(
 
 
 @pytest.mark.integration
-@pytest.mark.sparse_matrix(sample=12)
+@pytest.mark.sparse_matrix(sample=12, axes=("variation", "indirection", "backend"))
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(("variation", "indirection", "lookup"), REPLAYS)
 def test_pointer_valued_member_fields_live_and_saved(
@@ -928,7 +929,8 @@ def test_pointer_valued_member_fields_live_and_saved(
             (change,) = [
                 change
                 for change in report["changes"]
-                if lookup not in CLASS_CALLBACK_LOOKUPS or change["symbol"] == EXPORT
+                if change["kind"].upper() not in LOOKUP_KINDS
+                and (lookup not in CLASS_CALLBACK_LOOKUPS or change["symbol"] == EXPORT)
             ]
             if variation is not Variation.QUALIFICATION:
                 assert change["kind"] == "func_params_changed"

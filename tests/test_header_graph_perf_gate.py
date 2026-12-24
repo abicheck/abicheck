@@ -624,7 +624,7 @@ class TestMainEntryPoint:
         monkeypatch.setattr(
             hg_gate,
             "measure",
-            lambda sizes, repeat, backends=hg_gate.BACKENDS, require_castxml=False: [
+            lambda sizes, repeat, backends=hg_gate.BACKENDS, **_: [
                 {
                     "size": s,
                     "backend": "clang",
@@ -657,9 +657,7 @@ class TestMainEntryPoint:
         monkeypatch.setattr(sys, "platform", "linux")
         seen_during_measure = {}
 
-        def _fake_measure(
-            sizes, repeat, backends=hg_gate.BACKENDS, require_castxml=False
-        ):
+        def _fake_measure(sizes, repeat, backends=hg_gate.BACKENDS, **_):
             seen_during_measure["xdg"] = os.environ.get("XDG_CACHE_HOME")
             return [
                 {"size": s, "backend": "clang", "baseline_ms": 1.0, "attach_ms": 1.0}
@@ -689,7 +687,7 @@ class TestMainEntryPoint:
         monkeypatch.setattr(
             hg_gate,
             "measure",
-            lambda sizes, repeat, backends=hg_gate.BACKENDS, require_castxml=False: [
+            lambda sizes, repeat, backends=hg_gate.BACKENDS, **_: [
                 {"size": s, "backend": "clang", "baseline_ms": 10.0, "attach_ms": 100.0}
                 for s in sizes
             ],
@@ -736,7 +734,7 @@ class TestMainEntryPoint:
         monkeypatch.setattr(
             hg_gate,
             "measure",
-            lambda sizes, repeat, backends=hg_gate.BACKENDS, require_castxml=False: [
+            lambda sizes, repeat, backends=hg_gate.BACKENDS, **_: [
                 {"size": s, "backend": "clang", "baseline_ms": 10.0, "attach_ms": 5.0}
                 for s in sizes
             ],
@@ -756,7 +754,7 @@ class TestMainEntryPoint:
         monkeypatch.setattr(
             hg_gate,
             "measure",
-            lambda sizes, repeat, backends=hg_gate.BACKENDS, require_castxml=False: [
+            lambda sizes, repeat, backends=hg_gate.BACKENDS, **_: [
                 {"size": s, "backend": "clang", "baseline_ms": 10.0, "attach_ms": 5.0}
                 for s in sizes
             ],
@@ -781,9 +779,7 @@ class TestMainEntryPoint:
         monkeypatch.setattr(hg_gate, "_have", lambda tool: True)
         monkeypatch.setattr(sys, "platform", "linux")
 
-        def _fake_measure(
-            sizes, repeat, backends=hg_gate.BACKENDS, require_castxml=False
-        ):
+        def _fake_measure(sizes, repeat, backends=hg_gate.BACKENDS, **_):
             raise UnsupportedCastxmlVersionError("out-of-policy castxml build")
 
         monkeypatch.setattr(hg_gate, "measure", _fake_measure)
@@ -809,9 +805,7 @@ class TestMainEntryPoint:
         monkeypatch.setattr(hg_gate, "_have", lambda tool: True)
         monkeypatch.setattr(sys, "platform", "linux")
 
-        def _fake_measure(
-            sizes, repeat, backends=hg_gate.BACKENDS, require_castxml=False
-        ):
+        def _fake_measure(sizes, repeat, backends=hg_gate.BACKENDS, **_):
             raise SnapshotError("clang crashed parsing this header")
 
         monkeypatch.setattr(hg_gate, "measure", _fake_measure)
@@ -1011,7 +1005,7 @@ class TestMeasureSizeErrorHandling:
         monkeypatch.setattr(hg_gate, "_have", lambda tool: tool != "castxml")
         seen_backends = []
 
-        def _fake_measure_size(n, repeat, backends, *, require_castxml=False):
+        def _fake_measure_size(n, repeat, backends, **_):
             seen_backends.append(backends)
             return []
 
@@ -1106,7 +1100,61 @@ class TestLiveMeasurement:
         assert len(seen_dirs) == repeat + 1
         assert len(set(seen_dirs)) == repeat + 1
 
+    # performance.yml runs this command on pull requests.
+    @pytest.mark.sparse_matrix(full_only=True)
     def test_main_report_only_run_exits_zero(self, capsys):
         rc = hg_gate.main(["--sizes", "5", "--repeat", "1"])
         assert rc == 0
         assert "report-only" in capsys.readouterr().out
+
+
+class TestMemorySizes:
+    """``--memory-sizes`` probes fewer sizes and still gates the ones it probes."""
+
+    @staticmethod
+    def _run(monkeypatch, tmp_path, *extra, memory=100.0):
+        monkeypatch.setattr(hg_gate, "_have", lambda tool: True)
+        monkeypatch.setattr(
+            hg_gate,
+            "_measure_one",
+            lambda n, backend, repeat: dict.fromkeys(hg_gate.TIME_METRICS, 100.0),
+        )
+        probed = []
+
+        def _probe(n, backend):
+            probed.append((n, backend))
+            return dict.fromkeys(hg_gate.MEMORY_METRICS, memory)
+
+        monkeypatch.setattr(hg_gate, "_measure_memory", _probe)
+        code = hg_gate.main(["--sizes", "25", "100", *extra])
+        return code, probed
+
+    @pytest.mark.parametrize("sizes", [["25"], ["100"], ["25", "100"], None])
+    def test_only_the_asked_sizes_are_probed(self, monkeypatch, tmp_path, sizes):
+        extra = ["--memory-sizes", *sizes] if sizes else []
+        code, probed = self._run(monkeypatch, tmp_path, *extra)
+        wanted = [int(s) for s in sizes or ["25", "100"]]
+        assert code == 0
+        assert probed == [(n, b) for n in wanted for b in ("clang", "castxml")]
+
+    @pytest.mark.parametrize(("memory", "code"), [(100.0, 0), (400.0, 1)])
+    def test_a_partial_probe_gates_with_all_metrics_required(
+        self, monkeypatch, tmp_path, memory, code
+    ):
+        base = str(tmp_path / "base.json")
+        flags = ["--memory-sizes", "100"]
+        assert self._run(monkeypatch, tmp_path, *flags, "--json-out", base)[0] == 0
+        gate = [*flags, "--baseline", base, "--require-all-metrics"]
+        assert self._run(monkeypatch, tmp_path, *gate, memory=memory)[0] == code
+
+    def test_a_probe_that_was_asked_for_and_failed_is_still_reported(self):
+        points = [{"size": 100, "backend": "clang", "dump_ms": 1.0}]
+        metric = hg_gate.MEMORY_METRICS[0]
+        assert hg_gate.ungated_metrics(points, {}, (metric,))
+        assert not hg_gate.ungated_metrics(
+            [{**points[0], "memory_probed": False}], {}, (metric,)
+        )
+
+    def test_a_size_that_is_not_swept_is_refused(self):
+        with pytest.raises(SystemExit):
+            hg_gate.parse_args(["--sizes", "25", "--memory-sizes", "100"])

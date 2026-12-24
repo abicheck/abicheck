@@ -51,6 +51,8 @@ from heapq import nsmallest
 from typing import TYPE_CHECKING
 
 from abiforge.model import edit_model as _model
+from abiforge.model.api_names_seed import CONSTRUCTS as API_NAME_CONSTRUCTS
+from abiforge.model.binary_facts_seed import CONSTRUCTS as BINARY_FACT_CONSTRUCTS
 from abiforge.model.config import (
     EVIDENCE,
     FAMILIES,
@@ -365,10 +367,18 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "vr": "variable",
     "td": "typedef",
     "tp": "template",
-    # cxx_tmpl (abiforge.operators.templates)
-    "tm.base_dtor": "function",
-    "tm.complete_dtor": "function",
+    # cxx_lifetime and cxx_tmpl (abiforge.operators.templates)
+    "life.base_dtor": "function",
+    "life.complete_dtor": "function",
     "tm": "template",
+    # cxx_names (abiforge.operators.api_names)
+    "nm": "function",
+    **API_NAME_CONSTRUCTS,
+    # c_facts, c_btf, c_sycl_mod (abiforge.operators.binary_facts)
+    "bf": "function",
+    "bt": "struct",
+    "sm": "function",
+    **BINARY_FACT_CONSTRUCTS,
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",
     "src.inl": "inline_function",
@@ -401,6 +411,11 @@ GATE_ROLES = frozenset(
         "sy.gate",
         "sq.gate",
         "tm.gate",
+        "life.gate",
+        "nm.gate",
+        "bf.gate",
+        "bt.gate",
+        "sm.gate",
     }
 )
 

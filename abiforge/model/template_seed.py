@@ -55,15 +55,6 @@ ROLES: dict[str, tuple[str, str]] = {
         "};",
         "",
     ),
-    "tm.base_dtor": (
-        "namespace detail { struct LifeBase { ~LifeBase(); }; }\n"
-        "struct LifeDerived : detail::LifeBase {};",
-        "detail::LifeBase::~LifeBase() {}",
-    ),
-    "tm.complete_dtor": (
-        "struct LifeValue { ~LifeValue(); };",
-        "LifeValue::~LifeValue() {}",
-    ),
     "tm.fn": ("int tm_count(int v);", "int tm_count(int v) { return v; }"),
 }
 
@@ -91,8 +82,6 @@ SOURCE: tuple[str, ...] = (
     "@@tm.hidinst@@",
     "@@tm.reached@@",
     "@@tm.unreached@@",
-    "@@tm.base_dtor@@",
-    "@@tm.complete_dtor@@",
     "@@tm.fn@@",
 )
 
@@ -108,8 +97,6 @@ EXTRA_FILES: tuple[tuple[str, tuple[str, ...]], ...] = (
             "@@tm.reached@@",
             "@@tm.unreached@@",
             "@@tm.inline@@",
-            "@@tm.base_dtor@@",
-            "@@tm.complete_dtor@@",
             _VIS_CLOSE,
             "#endif",
         ),

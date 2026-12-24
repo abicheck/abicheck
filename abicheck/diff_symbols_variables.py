@@ -45,6 +45,7 @@ from .model import AbiSnapshot, AccessLevel, Function, Variable
 from .model.cc_attributes import header_default_callback_abi
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.change_catalog.registry import Verdict
 from .model.semantic_ir_variable_payload import variable_canonical_entity
 from .model.surface_facts import (
     is_export_confirmed_absent,
@@ -71,6 +72,11 @@ def _is_access_narrowing(old_access: Any, new_access: Any) -> bool:
     return _RANK.get(new_access, 0) > _RANK.get(old_access, 0)
 
 
+_HEADER_ONLY_REMOVAL = (
+    "the old binary never exported this variable, so no built client refers to it"
+)
+
+
 def _var_removed(
     mangled: str, v_old: Variable, *, elf_only_mode: bool = False
 ) -> list[Change]:
@@ -80,7 +86,13 @@ def _var_removed(
     (:mod:`abicheck.compare.surface_reconcile`), so a key that is still
     missing here is genuinely absent rather than merely unestablished --
     which is why this function needs no evidence guard of its own.
+
+    A variable the old binary is confirmed not to export (a header constant,
+    an inline variable, a variable template) had no symbol an old client could
+    bind to: each client compiled its own copy. Its removal breaks source only,
+    as ``INLINE_FUNCTION_REMOVED`` says of a function.
     """
+    header_only = is_export_confirmed_absent(v_old)
     return [
         make_change(
             # Match function removals: an export-only observation cannot
@@ -96,6 +108,9 @@ def _var_removed(
             demangled_symbol=_elf_only_demangled_name(mangled, v_old),
             # See _check_removed_function's identical stamp.
             surface_facts=surface_fact_summary(v_old),
+            effective_verdict=Verdict.API_BREAK if header_only else None,
+            modulation_reason=_HEADER_ONLY_REMOVAL if header_only else None,
+            modulation_rule="header_only_variable" if header_only else None,
         )
     ]
 

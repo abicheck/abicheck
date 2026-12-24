@@ -59,6 +59,11 @@ _OBS_H_PURE = observable(
     ("B", "H"),
     rationale="a pure virtual has no body and no symbol: only the public header declares it, so a DWARF-only surface never holds it",
 )
+_OBS_H_COOKIE = observable(
+    ("B", "H"),
+    rationale="the header states the class's trivial destructor, and an inline "
+    "operator delete[] exports no symbol",
+)
 _B = Verdict.BREAKING
 _C = Verdict.COMPATIBLE
 _A = Verdict.API_BREAK
@@ -304,6 +309,20 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
         "(L1), catching a cross-type effect the per-type base/field diff — "
         "which only sees the unchanged derived class — cannot.",
         description_template="Secondary vtable groups changed for '{name}': {old} → {new} — a base's polymorphism changed, restructuring the derived vtable",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+    ),
+    _E(
+        "array_cookie_changed",
+        _B,
+        observable_at=(_OBS_H_COOKIE,),
+        impact="A class's own operator delete[] started or stopped taking the size. "
+        "Itanium C++ ABI 2.7 then stores, or no longer stores, the element "
+        "count in front of every array of that class. An array allocated on "
+        "one side of the library boundary and deleted on the other is freed "
+        "at an address off by the cookie, which corrupts the heap.",
+        description_template="Array allocation of '{name}' changed: {old} → {new} (operator delete[] signature)",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

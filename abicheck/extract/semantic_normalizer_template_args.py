@@ -37,34 +37,10 @@ serves every producer this normalizer has ever had or will have, the same
 "converge on one shared shape" property the module's own closing paragraph
 already claims for the rest of it.
 
-**clang is the one confirmed exception, and it is a missing OCCURRENCE, not
-a wrong FACT.** ``dumper_clang.py``'s categorizing walk collects
-``CXXRecordDecl``/``RecordDecl`` nodes for ``self._records`` (and therefore
-``parse_types()``) but deliberately never a ``ClassTemplateSpecializationDecl``
-(confirmed directly: ``build_specialization_index``'s own docstring states
-this exactly, for an unrelated vtable/base-lookup reason) -- so a concrete
-specialization is never itself a ``RecordType`` on that backend at all; only
-the UNINSTANTIATED PATTERN (bare ``"Box"``, never ``"Box<int, 3>"``) is.
-Every clang-produced record this normalizer sees is therefore, unconditionally
-and confirmedly, NOT an instantiation -- so :func:`split_template_arguments`
-correctly reports ``None`` (no top-level ``<...>``) for every one of them,
-and this module's caller correctly reports ``Fact.present(())`` (a template
-specialization's own compound name, when clang does eventually see one, would
-also be positively decomposed, not just this pattern's own confirmed
-absence). **What remains unmet, named explicitly rather than silently
-dropped:** clang producing no *occurrence at all* for a concrete
-specialization means the phase's own acceptance-criteria fixture (a
-closure-parameterized template) cannot show cross-backend AGREEMENT for that
-entity -- only castxml's own occurrence exists to check. Closing that needs
-``dumper_clang.py``'s categorizing walk extended to also recognize
-``ClassTemplateSpecializationDecl`` as record-producing (reusing
-``extract.headers.clang.templates._specialization_spelling``, already built
-for the identical qualified-name reconstruction one caller over for
-scope/base-lookup purposes) -- a real, separately-scoped extraction-side
-project this slice does not attempt, given its own blast radius across
-``dumper_clang.py``'s entire existing test suite (that walk's output shape
-has never included a concrete specialization as its own record in this
-codebase's history), not a normalizer-only change.
+**clang and castxml agree.** ``extract/headers/clang`` builds a ``RecordType``
+for a concrete specialization (``Box<int, 3>``, ``Wrapper<(lambda at ...)>``) as
+castxml does, so one occurrence exists on each backend and both decompose it
+alike (``tests/test_semantic_ir_end_to_end.py``).
 
 **Functions, typedefs, variables, and enums are deliberately untouched --
 none of them can BE a template instantiation the way a record can.** A

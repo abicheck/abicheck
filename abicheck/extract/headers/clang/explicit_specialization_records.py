@@ -12,13 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Records for explicitly instantiated or specialized class templates.
+"""Records for the complete specializations of class templates.
 
 ``extern template class Buffer<int>;``, ``template class Buffer<int>;`` and
 ``template<> struct Buffer<int> {...}`` each put a complete
-``ClassTemplateSpecializationDecl`` outside its ``ClassTemplateDecl`` (an
-implicit instantiation's complete node lives only inside it, so it is
-``in_template`` during the walk). Such a specialization has one fixed layout,
+``ClassTemplateSpecializationDecl`` outside its ``ClassTemplateDecl``; an
+implicit instantiation (``Buffer<int> member;``, or one
+``named_specializations`` asks for) has its complete node inside it. Each has
+one fixed layout,
 so the clang backend records it under its spelled ``Buffer<int>`` name, the
 name castxml gives it, and the layout pass can then size it. A supported
 partial specialization is a dependent pattern with fields and no fixed layout.
@@ -281,15 +282,11 @@ def _specialization_namespace_scopes(
     return index
 
 
-def is_explicit_specialization(node: dict[str, Any], *, in_template: bool) -> bool:
-    """Whether *node* is a complete specialization declared outside its template."""
-    return (
-        not in_template
-        # clang writes the key only on a definition; absent means "not one",
-        # which only withholds the record (never asserts a fact).
-        and node.get("completeDefinition") is True
-        and not node.get("isImplicit")
-    )
+def is_complete_specialization(node: dict[str, Any]) -> bool:
+    """Whether *node* is a specialization the headers completed."""
+    # clang writes the key only on a definition; absent means "not one",
+    # which only withholds the record (never asserts a fact).
+    return node.get("completeDefinition") is True and not node.get("isImplicit")
 
 
 def _forwarded_template_slots(
@@ -760,12 +757,11 @@ def collect_specialization_record(
     out: list[tuple[_Decl, str]],
     node: dict[str, Any],
     spelling: str,
-    in_template: bool,
     decl_args: tuple[Any, ...],
 ) -> None:
     """Append a supported specialization with the resolved semantic scope."""
     partial = node.get("kind") == "ClassTemplatePartialSpecializationDecl"
-    if not partial and not is_explicit_specialization(node, in_template=in_template):
+    if not partial and not is_complete_specialization(node):
         return
     scope, file, access, extern_c, in_friend, scope_path = decl_args
     entry = _Decl(

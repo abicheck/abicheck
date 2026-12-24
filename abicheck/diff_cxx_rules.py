@@ -756,13 +756,13 @@ def _resolve_owner_type(
 def virtual_signature_key(f: Function) -> str:
     """A signature identity for a (virtual) method: ``leaf(params)cv-ref``.
 
-    Two methods share a vtable slot only when their name *and* signature match
-    (covariant return aside), so this — not the bare leaf — is what tells an
-    inherited-virtual *override* (reuses a slot) apart from a same-named virtual
-    with different parameters (adds a slot). Parameter types are compared by
-    their recorded spelling, which is sufficient here.
+    Two methods share a vtable slot only when name *and* signature match
+    (covariant return aside). Parameter types compare by recorded spelling.
+    Every destructor has the leaf ``~``: ``~D`` overrides ``~B`` ([class.dtor]).
     """
     leaf = f.name.rsplit("::", 1)[-1]
+    if leaf.startswith("~"):
+        leaf = "~"
     params = ",".join(p.type for p in f.params)
     quals = (
         ("c" if f.is_const else "") + ("v" if f.is_volatile else "") + f.ref_qualifier

@@ -41,8 +41,8 @@ jobs:
   #   * `test-dependency-source-conda-forge`: each cell provisions a
   #     DIFFERENT pixi toolchain (scanner/gcc14/clang20) that prepends
   #     itself to GITHUB_PATH, so two cells in one job would test the
-  #     second toolchain against the first one's PATH. The macOS axis lives
-  #     here too.
+  #     second toolchain against the first one's PATH. The macOS cells are
+  #     in macos.yml, which starts only for changes that can affect them.
   #   * everything with `dependency-source: none` (`install-deps: false`)
   #     shares `test-action-scenarios`, which never runs an install step and
   #     so never mutates PATH for a later scenario.
@@ -618,13 +618,9 @@ jobs:
 
   # ── dependency-source: conda-forge* provisions a real castxml/gcc L2 scan ─
   # One runner per cell is deliberate: each cell installs a different pixi
-  # toolchain onto GITHUB_PATH. Two riders share cells whose dependency
-  # source they already match:
-  #   * `snapshot-smoke` (macOS conda-forge): the old `Multiplatform:
-  #     macos-latest` job -- a snapshot compare with install-deps: false. It
-  #     runs FIRST, before this cell's pixi install touches PATH, so it still
-  #     measures a clean macOS runner.
-  #   * `report-scenarios` (ubuntu conda-forge): versioning policy and
+  # toolchain onto GITHUB_PATH. One rider shares the cell whose dependency
+  # source it already matches:
+  #   * `report-scenarios` (conda-forge): versioning policy and
   #     consumer impact through the real Action. `--use-cases` needs the
   #     header-only source graph, i.e. castxml, i.e. the default conda-forge
   #     source this cell provisions; it reuses the cell's case01 binaries.
@@ -635,22 +631,17 @@ jobs:
       matrix:
         include:
           # The bare default (this default-flip's actual behavior change);
-          # exercised on both platforms since it's what every caller who
+          # exercised here and in macos.yml since it's what every caller who
           # never touches dependency-source now gets.
           - os: ubuntu-latest
             dependency-source: conda-forge
             report-scenarios: true
-          - os: macos-latest
-            dependency-source: conda-forge
-            snapshot-smoke: true
           # Pinned-major variants: gcc14 is linux-only (conda-forge's gcc
           # doesn't build for macOS -- see native-toolchain-gcc14 in
           # pyproject.toml); clang20 covers both.
           - os: ubuntu-latest
             dependency-source: conda-forge-gcc14
           - os: ubuntu-latest
-            dependency-source: conda-forge-clang20
-          - os: macos-latest
             dependency-source: conda-forge-clang20
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -660,27 +651,6 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
           persist-credentials: false
-
-      # ── [multiplatform] snapshot compare on a clean runner (before pixi) ─
-      - name: '[multiplatform] Run abicheck (snapshot fixtures, install-deps: false)'
-        id: multiplatform
-        if: ${{ matrix.snapshot-smoke }}
-        uses: ./
-        with:
-          old-library: tests/fixtures/action/action_test_v1.json
-          new-library: tests/fixtures/action/action_test_v2.json
-          install-deps: false
-          fail-on-breaking: false
-
-      - name: '[multiplatform] Verify verdict'
-        if: ${{ matrix.snapshot-smoke && !cancelled() }}
-        shell: bash
-        run: |
-          echo "Verdict on ${{ matrix.os }}: ${{ steps.multiplatform.outputs.verdict }}"
-          if [[ "${{ steps.multiplatform.outputs.verdict }}" != "BREAKING" ]]; then
-            echo "::error::Expected BREAKING on ${{ matrix.os }}"
-            exit 1
-          fi
 
       - name: Build test binaries (runner's own pre-installed compiler)
         if: ${{ !cancelled() }}

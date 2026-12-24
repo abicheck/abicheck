@@ -77,6 +77,7 @@ class CastxmlClangSemantics:
         "friend_template_grants",
         "conditional_explicit",
         "inline_reach",
+        "source_names",
     )
 
     def __init__(
@@ -104,7 +105,9 @@ class CastxmlClangSemantics:
         friend_template_grants: dict[str, tuple[str, ...]] | None = None,
         conditional_explicit: list[tuple[str, str, str]] | None = None,
         inline_reach: InlineReach | None = None,
+        source_names: list[tuple[str, str, str]] | None = None,
     ) -> None:
+        self.source_names = source_names
         self.witnessed_base_members = witnessed_base_members
         self.friend_template_grants = friend_template_grants or {}
         self.conditional_explicit = conditional_explicit
@@ -178,6 +181,7 @@ class CastxmlClangSemantics:
         castxml_value: bool,
         *,
         artificial: bool = False,
+        destructor: bool = False,
     ) -> bool | None:
         """``Function.is_noexcept`` for one castxml function, looked up by its
         candidate *names* (castxml's guessed mangling, the final one, then a
@@ -185,18 +189,19 @@ class CastxmlClangSemantics:
         when the join has one, ``None`` (unknown) when the declaring file can
         spell a specification the join did not read, else castxml's value.
 
-        A compiler-generated (``artificial``) member keeps castxml's value: its
-        specification is deduced from the members, not spelled in the header,
-        and the clang backend does not record one either."""
+        castxml spells no deduced specification, so the ``False`` it leaves is
+        not a fact for a compiler-generated (``artificial``) member or for a
+        *destructor*, whose specification is deduced even when declared
+        ([except.spec]/8): without a spelled or joined one it is unknown."""
         if artificial:
-            return castxml_value
+            return castxml_value or None
         if self.noexcept is not None:
             for name in names:
                 if name and name in self.noexcept:
                     return self.noexcept[name]
         if file_name in self.mention_files:
             return None
-        return castxml_value
+        return castxml_value or (None if destructor else False)
 
 
 def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
@@ -217,6 +222,7 @@ def load_clang_semantics(root: Element) -> CastxmlClangSemantics:
         deduction_guides=_signature_entries(loaded.get("deduction_guides")),
         conditional_explicit=_signature_entries(loaded.get("conditional_explicit")),
         inline_reach=_inline_reach_or_none(loaded.get("inline_reach")),
+        source_names=_signature_entries(loaded.get("source_names")),
         constexpr=loaded.get("constexpr"),
         designator_orders=loaded.get("designator_orders"),
         deleted_declarations=decode_deleted_declaration_rows(
@@ -326,6 +332,7 @@ _Sidecar = tuple[
     dict[str, tuple[str, ...]],
     list[tuple[str, str, str]] | None,
     InlineReach | None,
+    list[tuple[str, str, str]] | None,
 ]
 
 
@@ -480,4 +487,5 @@ def valid_semantics_sidecar(payload: Any) -> _Sidecar | None:
         grants,
         _signature_entries(payload.get("conditional_explicit")),
         inline_reach,
+        _signature_entries(payload.get("source_names")),
     )

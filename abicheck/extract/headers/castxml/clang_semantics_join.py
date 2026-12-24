@@ -1,48 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Join the facts castxml's XML cannot carry from the clang AST of the same header.
+"""Join declaration facts omitted by CastXML from a matching Clang AST.
 
-castxml 0.7 (``--castxml-output=1``) writes nothing for two C++ facts:
-
-* a function's ``noexcept`` exception specification (only a dynamic
-  ``throw()`` becomes a ``throw`` attribute), so every castxml function read
-  ``is_noexcept=False`` and adding ``noexcept`` to a virtual -- which makes an
-  overrider without it ill-formed -- read ``NO_CHANGE``;
-* an uninstantiated (constrained) template and a concept definition: castxml
-  emits no element for either, so a new ``requires``-clause read
-  ``NO_CHANGE``.
-
-The clang ``-ast-dump=json`` of the same translation unit records both. This
-module runs that parse only when a header can spell one of them, and carries
-what it read on the castxml root as one JSON attribute (:data:`SEMANTICS_ATTR`):
-
-* ``noexcept``: ``{mangled name: bool}`` from each clang function's own
-  qualifiers (the reading the clang backend uses), or ``null`` when no clang
-  parse is available;
-* ``mention_files``: the local header files (a given header, or one under a
-  given header's directory) whose text spells ``noexcept``/``throw``/
-  ``nothrow`` in any letter case. A function declared in one of them that the
-  ``noexcept`` map does not cover has an *unknown* specification
-  (``Function.is_noexcept_fact`` ``NOT_COLLECTED``), never a guessed ``False``;
-* ``concepts``: the clang concept collector's unfiltered entries
-  (``clang/concept_constraints.concept_constraint_entries``) or ``null``. The
-  castxml parser filters them by its own public set;
-* ``template_defaults``: the template-parameter defaults of every class,
-  function, alias and variable template
-  (``clang/template_default_entries.template_default_entries``), or ``null``.
-  castxml 0.7 emits no element for an uninstantiated template, so this is the
-  only source of the fact on a castxml run; filtered by the public set too.
-* ``deleted_declarations``: deleted public methods and hidden friend
-  comparisons that CastXML may omit altogether.
-* ``friend_template_grants``: observed grants per complete ordinary record.
-* ``variable_alignment``: ``{mangled name: bits}`` from a variable's
-  ``AlignedAttr`` or from a matching direct builtin declaration with no
-  specifier. Parsed whenever local preprocessed code spells an alignment
-  specifier, C or C++.
-
-The clang result is a sidecar in the AST cache under the castxml cache key,
-like :mod:`.vector_join`; a missing or malformed sidecar is a miss. A clang
-failure (no clang, a parse error) is logged and leaves both maps ``null``, so
-the facts read unknown and the assurance rollup names them.
+The sidecar stores source names, exception specifications, constraints,
+template defaults, declaration alignment, call traits and inline reach.
+It shares the parsed XML elements without mutating the raw AST cache.
 """
 
 from __future__ import annotations
@@ -69,7 +30,7 @@ from ...declaration_provenance import build_public_set
 from ...dependency_header_roots import dependency_header_predicate
 from ..clang.aggregate_designators import designator_orders
 from ..clang.ast_inner import ast_inner
-from ..clang.backend import clang_header_dump, parse_option_tokens
+from ..clang.backend import clang_header_dump
 from ..clang.concept_constraints import concept_constraint_entries
 from ..clang.conditional_explicit import conditional_explicit_entries
 from ..clang.context import has_explicit_asm_label
@@ -87,8 +48,14 @@ from ..clang.lambda_aliases import (
     lambda_alias_rows,
 )
 from ..clang.literal_constant_probe import VALUES_KEY, LiteralValue
+from ..clang.option_tokens import parse_option_tokens
 from ..clang.pack_index_values import pack_index_constant_values
 from ..clang.qualifiers import clang_noexcept_value, function_cv_ref_qualifiers
+from ..clang.source_names import (
+    NO_SOURCE_NAMES,
+    SourceNameEntry,
+    source_name_entries,
+)
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     template_default_entries,
@@ -122,7 +89,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v112"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v113"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -385,6 +352,7 @@ def _with_semantics(
     friend_template_grants: dict[str, tuple[str, ...]] | None = None,
     conditional_explicit: list[tuple[str, str, str]] | None = None,
     inline_reach: InlineReach | None = None,
+    source_names: list[SourceNameEntry] | None = None,
 ) -> Element:
     carried = Element(root.tag, dict(root.attrib))
     carried.set(
@@ -397,6 +365,7 @@ def _with_semantics(
                 "deduction_guides": deduction_guides,
                 "witnessed_base_members": witnessed_base_members,
                 "conditional_explicit": conditional_explicit,
+                "source_names": source_names,
                 "friend_template_grants": friend_template_grants,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
@@ -425,7 +394,11 @@ def _with_semantics(
     return carried
 
 
-_CPP_JOIN_TEXT = re.compile(rb"\b(?:template|auto|delete)\b")
+_CPP_JOIN_TEXT = re.compile(
+    rb"\b(?:template|auto|delete|using|thread_local)\b"
+    rb"|(?i:nodiscard|noreturn|warn_unused)|\bnamespace\s+\w+\s*=|~\s*\w+\s*\("
+    rb"|[(,]\s*_*(?:pure|const)_*\s*(?:,|\)\s*\))"
+)
 _NUMERIC_LITERAL_INIT = re.compile(
     r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
 )
@@ -521,6 +494,10 @@ def join_clang_semantics(
         or path.startswith(dirs)
     }
     alias_candidates = callable_alias_candidates(root, local_ids) if cxx else {}
+    # Lookup through a base (a hidden or re-exposed member) needs Clang's view.
+    wants_bases = cxx and any(
+        el.get("bases") and el.get("file") in local_ids for el in root
+    )
     wants_constexpr = (
         mode != "c"
         and (spelled is None or spelled.has_constexpr is not False)
@@ -559,6 +536,7 @@ def join_clang_semantics(
         and not wants_alignment
         and not wants_traits
         and not wants_inline_reach
+        and not wants_bases
         and not wants_callbacks
         and not wants_constexpr
         and not deduced_targets
@@ -582,7 +560,9 @@ def join_clang_semantics(
         # no template: the table is known and empty, not unread. Without this
         # a template added to or removed from a header with none on the other
         # side compared against an unknown table and read as no change.
-        return _with_semantics(root, None, mention_files, None, [], None)
+        return _with_semantics(
+            root, None, mention_files, None, [], None, source_names=NO_SOURCE_NAMES
+        )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
     payload = store.lookup(key) if cache_dep_manifest.entry_valid(entry) else None
@@ -613,6 +593,7 @@ def join_clang_semantics(
             grants,
             conditional_explicit,
             inline_reach,
+            source_names,
         ) = cached
         return _with_semantics(
             root,
@@ -638,6 +619,7 @@ def join_clang_semantics(
             grants,
             conditional_explicit,
             inline_reach,
+            source_names,
         )
     try:
         with cache_dep_manifest.recording() as clang_parse:
@@ -673,6 +655,7 @@ def join_clang_semantics(
     concepts = concept_constraint_entries(clang_root)
     guides = deduction_guide_entries(clang_root) if cxx else None
     conditional_explicit = conditional_explicit_entries(clang_root) if cxx else None
+    source_names = source_name_entries(clang_root) if cxx else None
     arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(
@@ -743,6 +726,7 @@ def join_clang_semantics(
                 "deduction_guides": guides,
                 "witnessed_base_members": base_members,
                 "conditional_explicit": conditional_explicit,
+                "source_names": source_names,
                 "friend_template_grants": grants,
                 "template_defaults": _encode_template_defaults(template_defaults),
                 "class_template_arities": arities,
@@ -788,4 +772,5 @@ def join_clang_semantics(
         grants,
         conditional_explicit,
         inline_reach,
+        source_names,
     )

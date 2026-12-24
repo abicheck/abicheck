@@ -116,6 +116,7 @@ from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.edge_coverage import EdgeAnswer
 from ..model.graph_join import EDGE_KIND_EXPORTS
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
+from ..model.record_reexport_targets import reexported_records
 from ..model.surface_facts import in_public_surface
 from ..model.type_identifiers import type_identifiers as _type_identifiers
 from ..model.vocabulary import ScopeOrigin
@@ -726,13 +727,12 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         for rec in snap.declarations.types
         if _record_is_confirmed_public_seed(rec, record_identities)
     }
-    reexported = {
-        target
-        for alias, target in (snap.public_record_reexports or {}).items()
-        if target in record_identities
-        and not INTERNAL_NAMESPACE_SEED_VETO.matches(alias)
-    }
-    seed_types |= _public_header_typedef_seeds(snap) | reexported
+    reexported = reexported_records(
+        snap.public_record_reexports,
+        record_identities,
+        INTERNAL_NAMESPACE_SEED_VETO.matches,
+    )
+    seed_types |= _public_header_typedef_seeds(snap) | reexported.keys()
     collect_header_origin_unknown_types(
         snap,
         surface,

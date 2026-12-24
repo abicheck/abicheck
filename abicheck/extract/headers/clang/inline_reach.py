@@ -241,7 +241,7 @@ class _Index:
             self.record_leaves.add(leaf)
             inner = scope if kind == "ClassTemplateDecl" else (*scope, leaf)
             if kind == "CXXRecordDecl" and node.get("completeDefinition"):
-                return self._record_definition(node, inner, file, name)
+                return self._record_definition(node, inner, file)
             return self._children(node, inner, file)
         if kind == "FunctionTemplateDecl" and isinstance(leaf, str):
             ident = self.add(node, "::".join((*scope, leaf)), file)
@@ -284,9 +284,7 @@ class _Index:
             return self._children(node, scope, file)
         return _advance(node, file, own=False)
 
-    def _record_definition(
-        self, node: _Node, scope: tuple[str, ...], file: str, name: str
-    ) -> str:
+    def _record_definition(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
         bases, fields = _destructor_subobjects(node)
         if not (bases or fields):
             return self._children(node, scope, file)

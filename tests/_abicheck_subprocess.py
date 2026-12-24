@@ -21,8 +21,6 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from abiforge.checkers import warm_cli
-
 #: The checkout this helper belongs to (``tests/`` is one level below it).
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,6 +40,11 @@ def abicheck_command(*args: str | os.PathLike[str]) -> list[str]:
     interpreter and the package are the ones under test. A session with a warm
     CLI server gets the argv of its client instead (``abiforge.checkers.warm_cli``).
     """
+    # Imported only when asked for: the wheel smoke lane has no ``abiforge``.
+    if not os.environ.get("ABICHECK_WARM_CLI"):
+        return abicheck_module_command("abicheck", *args)
+    from abiforge.checkers import warm_cli
+
     return warm_cli.command(*args)
 
 

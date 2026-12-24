@@ -18,6 +18,8 @@ C shapes are C89 and also compile as C++ (the C++ seed has the same core).
 
 from __future__ import annotations
 
+from abiforge.model.api_names_seed import CLIENTS as NAME_CLIENTS
+from abiforge.model.binary_facts_seed import CLIENTS as BINARY_FACT_CLIENTS
 from abiforge.model.fragments import LAYOUT_FIXTURES, consumer_text
 from abiforge.model.linux_map_seed import CLIENTS as MAP_CLIENTS
 
@@ -372,7 +374,7 @@ _TMPL_INLINE = r"""#include "edit_seed.h"
 int main() { return ReachApi<int>{}.run(7) == 9 ? 0 : 1; }
 """
 
-_TMPL_DESTRUCTION = r"""#include "edit_seed.h"
+_LIFETIME_DESTRUCTION = r"""#include "edit_seed.h"
 int main() {
   LifeDerived base;
   LifeValue value;
@@ -490,6 +492,8 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_tmpl": {
         "call": _TMPL_CALL,
         "inline": _TMPL_INLINE,
-        "destruction": _TMPL_DESTRUCTION,
     },
+    "cxx_lifetime": {"destruction": _LIFETIME_DESTRUCTION},
+    "cxx_names": dict(NAME_CLIENTS),
+    **BINARY_FACT_CLIENTS,
 }

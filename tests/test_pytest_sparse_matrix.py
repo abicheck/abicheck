@@ -21,6 +21,7 @@ scenario.
 from __future__ import annotations
 
 import itertools
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -108,6 +109,17 @@ def test_axes(a, b): pass
 def test_sample(a): pass
 
 @pytest.mark.integration
+@pytest.mark.sparse_matrix(sample=1000, axes=("b",))
+@threes
+@pairs
+def test_both(a, b): pass
+
+@pytest.mark.integration
+@pytest.mark.sparse_matrix(sample=2)
+@pytest.mark.parametrize("a", [f"case{n}/{side}" for n in range(40) for side in "ab"])
+def test_sides(a): pass
+
+@pytest.mark.integration
 @pytest.mark.sparse_matrix(full_only=True)
 def test_replay(): pass
 
@@ -175,6 +187,8 @@ def test_a_sparse_run_thins_only_the_marked_lanes(tmp_path: Path) -> None:
         "test_cover": 12,
         "test_axes": 12,
         "test_sample": 40,
+        "test_both": 12,
+        "test_sides": 80,
         "test_replay": 1,
         "test_single": 1,
         "test_known": 3,
@@ -182,6 +196,14 @@ def test_a_sparse_run_thins_only_the_marked_lanes(tmp_path: Path) -> None:
     code, sparse, output = _collect(tmp_path, "sparse")
     assert code == 0, output
     assert 0 < sparse.pop("test_sample") < 40
+    assert 4 <= sparse.pop("test_both") < 12
+    # Both sides of a chosen case, and nothing of the others.
+    sides = {}
+    for case, side in re.findall(r"test_sides\[(case\d+)/(.)\]", output):
+        sides.setdefault(case, []).append(side)
+    assert all(kept == ["a", "b"] for kept in sides.values())
+    assert set(sides) == {f"case{n}" for n in range(40) if sampled(f"case{n}", 2, 0)}
+    assert sparse.pop("test_sides") == 2 * len(sides)
     assert sparse == {
         "test_unit": 12,
         "test_cover": 4,

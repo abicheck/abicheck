@@ -47,6 +47,11 @@ _OBS_B_ELF = observable(
 _OBS_H = observable(
     ("B", "H"), rationale="declaration-only fact: visible in the public header"
 )
+_OBS_BH_TLS = observable(
+    ("B", "H"),
+    condition=ObservabilityCondition(platform=frozenset({Platform.ELF})),
+    rationale="the header spells constinit; the export table carries the initializer",
+)
 _OBS_L4 = observable(
     ("B", "H", "BD", "S"), rationale="needs the source translation unit (S)"
 )
@@ -221,5 +226,106 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
         observable_at=(_OBS_B_ELF,),
+    ),
+    _E(
+        "using_declaration_removed",
+        _A,
+        impact="A public header no longer makes a name reachable through a "
+        "using-declaration or using-directive: a base-class member (an "
+        "inherited constructor, a member of a non-public base, or an overload "
+        "the derived class otherwise hides) or an entity of another "
+        "namespace. The entity and its symbol still exist, so existing "
+        "binaries keep working; source that spells the removed name no longer "
+        "compiles, or resolves to another overload. A using-declaration whose "
+        "name ordinary lookup still finds is not reported.",
+        description_template="Using-declaration removed: {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "module_export_removed",
+        _A,
+        impact="A named module's primary interface still declares a type, "
+        "alias, variable, template or concept but no longer exports it, or "
+        "another module exports it now. Source that imports the module and "
+        "names the entity no longer compiles; no symbol or layout changes, so "
+        "existing binaries keep working.",
+        description_template="No longer exported by module {old}: {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "namespace_alias_changed",
+        _A,
+        impact="A public namespace alias was removed or names another "
+        "namespace. Source that qualifies a name with the alias no longer "
+        "compiles or refers to a different entity; no symbol changes.",
+        description_template="Namespace alias changed: {name} ({old} → {new})",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "base_member_hidden",
+        _A,
+        impact="A class gained a member whose name hides the overloads its base "
+        "declares. Name lookup on the class stops at the class's own "
+        "declaration, so a call that used the base overload no longer "
+        "compiles, or converts its argument and calls the new member. "
+        "Existing binaries keep calling the base function. Add "
+        "`using Base::name;` to keep both.",
+        description_template="Inherited member hidden: {name}",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "deleted_overload_added",
+        _A,
+        impact="A deleted overload joined an existing overload set. Overload "
+        "resolution still selects it, so a call that converted its argument to "
+        "another overload is now ill-formed. No symbol changes, and existing "
+        "binaries keep working.",
+        description_template="Deleted overload added: {name}",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "enum_underlying_signedness_changed",
+        _A,
+        impact="An enumeration's fixed underlying type changed between signed "
+        "and unsigned at the same size. The object layout and the mangled "
+        "names are unchanged, but a consumer's opaque redeclaration "
+        "(`enum class E : signed char;`) no longer compiles, "
+        "`std::underlying_type` differs, and a value outside the common range "
+        "that an existing binary passes by value is widened with the old "
+        "sign and read with the new one.",
+        description_template="Enum underlying type changed signedness: {name} ({old} → {new})",
+        entity=_ENT.ENUM,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "tls_constant_initialization_lost",
+        _B,
+        impact="An extern `thread_local` variable lost `constinit` and is now "
+        "dynamically initialized. A caller compiled against the `constinit` "
+        "declaration accesses the variable directly and never calls its "
+        "initialization function, so in a thread that has not run the "
+        "initializer it reads the zero-initialized value.",
+        description_template="thread_local variable lost constant initialization: {name}",
+        entity=_ENT.VARIABLE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_BH_TLS,),
     ),
 ]

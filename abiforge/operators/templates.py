@@ -1,4 +1,4 @@
-"""Edit operators for the ``cxx_tmpl`` seed (``abiforge.model.template_seed``).
+"""Public-contract operators for the ``cxx_tmpl`` and ``cxx_lifetime`` seeds.
 
 The seed is the layout oneDAL ships: one umbrella header, the library's
 directory as its include root, and explicit instantiations of a polymorphic
@@ -114,26 +114,26 @@ def _in_contract(symbol: str, kinds: frozenset[str], why: str) -> EntityClaim:
 TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
     EditOp(
         "inline_base_destructor_export_removed",
-        ("tm.base_dtor", _GATE),
-        _inline_destructor("tm.base_dtor"),
+        ("life.base_dtor", "life.gate"),
+        _inline_destructor("life.base_dtor"),
         "the old implicit derived destructor imports the base-object destructor",
         any_of=(_FUNC_GONE,),
         contract="public",
         precondition=_has_inline_reach,
-        touches=("tm.base_dtor",),
+        touches=("life.base_dtor",),
         constructs=("function",),
         edit_classes=("function/became_inline",),
         claims=(_in_contract(_BASE_DTOR, _FUNC_GONE, "the old client imports D2"),),
     ),
     EditOp(
         "inline_complete_destructor_export_removed",
-        ("tm.complete_dtor", _GATE),
-        _inline_destructor("tm.complete_dtor"),
+        ("life.complete_dtor", "life.gate"),
+        _inline_destructor("life.complete_dtor"),
         "the old client destroys a complete public value through its exported destructor",
         any_of=(_FUNC_GONE,),
         contract="public",
         precondition=_headers_only,
-        touches=("tm.complete_dtor",),
+        touches=("life.complete_dtor",),
         constructs=("function",),
         edit_classes=("function/became_inline",),
         claims=(_in_contract(_COMPLETE_DTOR, _FUNC_GONE, "the old client imports D1"),),

@@ -44,7 +44,9 @@ from abiforge.model.opkit import (
 )
 from abiforge.model.seeds import SEEDS, RoleText, Seed
 from abiforge.operators.aliases import ALIAS_OPERATORS
+from abiforge.operators.api_names import API_NAME_OPERATORS
 from abiforge.operators.attribution import ATTRIBUTION_OPERATORS
+from abiforge.operators.binary_facts import BINARY_FACT_OPERATORS
 from abiforge.operators.build_data import BUILD_DATA_OPERATORS
 from abiforge.operators.cxx import CXX_OPERATORS
 from abiforge.operators.dependencies import DEPENDENCY_OPERATORS
@@ -1183,6 +1185,8 @@ OPERATORS: tuple[EditOp, ...] = (
     *KIND_OPERATORS,
     *VTABLE_OPERATORS,
     *TEMPLATE_OPERATORS,
+    *API_NAME_OPERATORS,
+    *BINARY_FACT_OPERATORS,
     *ENUM_OPERATORS,
     *VARIABLE_OPERATORS,
     *ALIAS_OPERATORS,

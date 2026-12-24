@@ -13,22 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The castxml header-AST backend (lane B, stage B2b).
-
-:class:`CastxmlBackend` runs CastXML over a header set and returns the
-:class:`~abicheck.extract.headers.castxml.dumper._CastxmlParser` built from its XML -- the
-IR-fragment producer
-:func:`~abicheck.extract.header_ast_fields.parse_header_ast_fields` reads.
-:func:`castxml_dump` is the cached, coordinated, C-to-C++-retrying tool run
-it wraps, moved verbatim from ``dumper._castxml_dump``.
-
-The process runner and the scan-deadline check are injected:
-``CastxmlBackend(runner=..., check_deadline=...)`` hands both to
-:func:`castxml_dump`. A castxml run failure surfaces as
-:class:`CastxmlRunError`, so the dump's castxml-to-clang fallback policy (in
-``dumper._header_ast_parser``) can tell a failed run apart from a failure
-after it.
-"""
+"""Run and cache CastXML acquisitions, with injected compiler execution."""
 
 from __future__ import annotations
 
@@ -87,12 +72,11 @@ from .abi_fundamental import (
     probe_target_triple,
 )
 from .clang_semantics_join import join_clang_semantics
-from .dumper import _CastxmlParser
-from .policy import evaluate_castxml_version
-from .preprocessor_evidence import (
-    CastxmlRunner,
+from .document_evidence import (
     record_calling_convention_macros as _record_calling_convention_macros,
 )
+from .dumper import _CastxmlParser
+from .policy import evaluate_castxml_version
 from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
@@ -105,6 +89,7 @@ from .probe import (
     run_castxml,
 )
 from .source_contracts import mark_source_contracts, native_options as _native_options
+from .specialization_completion import complete_named_specializations
 from .template_evidence import NATIVE_TEMPLATE_EVIDENCE
 from .variable_template_join import (
     attach_native_variable_templates,
@@ -114,15 +99,11 @@ from .vector_join import castxml_c_abi_metadata, join_vector_spellings
 
 # The orchestrator's logger name, kept from before the move.
 log = logging.getLogger("abicheck.dumper")
+CastxmlRunner = Callable[..., subprocess.CompletedProcess[str]]
 
 
 class CastxmlRunError(SnapshotError):
-    """The castxml run itself failed; :attr:`original` is the run's error.
-
-    A :class:`SnapshotError`, so a caller that only catches that keeps
-    working; the dump's fallback policy catches this narrower type to decide
-    whether clang may take over.
-    """
+    """Distinguish a CastXML invocation failure from downstream parsing."""
 
     def __init__(self, original: SnapshotError) -> None:
         super().__init__(str(original))
@@ -523,6 +504,31 @@ def castxml_dump(
         if entry is None:  # a probe
             check_deadline()
             return root
+        if final_force_cpp and clang_module_input(headers) is None:
+            root = complete_named_specializations(
+                root,
+                headers,
+                out_xml,
+                functools.partial(
+                    _run_castxml_attempt,
+                    cc_bin,
+                    cc_id,
+                    headers,
+                    extra_includes,
+                    sysroot=sysroot,
+                    nostdinc=nostdinc,
+                    gcc_options=gcc_options,
+                    gcc_option_tokens=gcc_option_tokens,
+                    force_cpp=True,
+                    castxml_templates=castxml_supports_templates(castxml_bin),
+                    castxml_features=_native_options(
+                        source_options, native_template_evidence
+                    ),
+                    castxml_bin=castxml_bin,
+                    run=run,
+                    dep_args=parse_deps.args,
+                ),
+            )
         manifest = parse_deps.manifest(
             search_dirs=compiler_search_dirs(cc_bin, cpp=final_force_cpp),
             exclude=is_aggregate_file,
@@ -585,13 +591,21 @@ def _run_castxml_attempt(
     run: CastxmlRunner = run_castxml,
     dep_args: Callable[[], list[str]] = list,
     outcome_only: bool = False,
+    completions: tuple[str, ...] = (),
 ) -> Element:
-    """Parse one language mode, skipping XML and preprocessing for probes."""
+    """Parse one language mode, skipping XML and preprocessing for probes.
+
+    *completions* are lines appended after the headers
+    (:mod:`.specialization_completion`).
+    """
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     agg_ext = ".hpp" if force_cpp else ".h"
 
     module = clang_module_input(headers) if force_cpp else None
     aggregate = write_castxml_aggregate(headers, agg_ext)
+    if completions:
+        with aggregate.open("a", encoding="utf-8") as driver:
+            driver.writelines(completions)
 
     cmd = _build_castxml_command(
         cc_bin,
@@ -610,7 +624,9 @@ def _run_castxml_attempt(
         castxml_bin=castxml_bin,
     )
     # Only the parse requests a depfile.
-    parse_cmd = [*cmd[:-1], *dep_args(), cmd[-1]]
+    # A completion run reads every rejected line, not clang's first twenty.
+    limit = ["-ferror-limit=0"] if completions else []
+    parse_cmd = [*cmd[:-1], *limit, *dep_args(), cmd[-1]]
 
     try:
         try:

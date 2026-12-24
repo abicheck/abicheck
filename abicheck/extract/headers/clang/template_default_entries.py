@@ -48,6 +48,7 @@ from .template_param_indexes import _source_span_reader
 __all__ = [
     "TemplateDefaultEntry",
     "collect_cxx_template_defaults",
+    "positional_spelling",
     "public_template_defaults",
     "template_default_entries",
 ]
@@ -100,7 +101,7 @@ _TEMPLATE_PARAM_KINDS = frozenset(
 )
 
 
-def _positional(spelling: str, levels: tuple[tuple[str, ...], ...]) -> str:
+def positional_spelling(spelling: str, levels: tuple[tuple[str, ...], ...]) -> str:
     """*spelling* with every template-parameter name replaced by its position.
 
     ``levels`` runs from the template's own parameter list outwards through
@@ -155,7 +156,7 @@ def _member_template_signature(
             spelling = (child.get("type") or {}).get("qualType")
             if not spelling:
                 return None
-            key = _positional(str(spelling), levels)
+            key = positional_spelling(str(spelling), levels)
         elif kind == "TemplateTemplateParmDecl":
             return None
         else:
@@ -309,7 +310,9 @@ class _Collector:
         defaults: TemplateDefaults = (
             None
             if spelled is None
-            else tuple(None if s is None else _positional(s, levels) for s in spelled)
+            else tuple(
+                None if s is None else positional_spelling(s, levels) for s in spelled
+            )
         )
         name = "::".join((*scope, str(node.get("name") or "")))
         if (
@@ -340,7 +343,7 @@ class _Collector:
             function_type = _without_auto_constraints(
                 str((pattern.get("type") or {}).get("qualType", ""))
             )
-            name += f"({_positional(function_type, levels)})"
+            name += f"({positional_spelling(function_type, levels)})"
             if signature is not None:
                 name += f" template<{signature}>"
         self.entries.append((template_default_key(family, name), defaults, header))

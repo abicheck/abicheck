@@ -237,24 +237,35 @@ day. Two causes explain most of it:
 - **The same commit twice.** A push to `main` repeated the lanes the PR had
   just run on the same merge commit.
 
-| Workflow | PR before (average) | First sparse run (measured) | What changed |
+| Workflow | PR before (average) | PR #2406's last push (measured) | What changed |
 |---|---|---|---|
-| Integration | 269 | 94, plus ~4 for macOS | Covering subset of each matrix; 6 → 3 Linux shards; macOS/Windows run the platform-dependent files; the DPC++ job moved to `sycl.yml` with its own path filter; no per-subprocess coverage tracing |
-| Formal | 108 | 63, then the trace, checklist and map steps were parallelised (~45 expected) | Each standard on one compiler, each header backend in one job; single-threaded witnesses run one per CPU; the Lean build is reused when no Lean source changed |
-| Python compatibility | 76 | 28 with the whole suite on 3.15t; ~16 expected with half | Half the suite's files on 3.15t, chosen by PR number, instead of the full suite on both 3.15 builds; wheel smoke on 3.11 and 3.15 |
-| CI | 66 | 65 | `slow` tests use the sparse matrix and no longer repeat `integration` ones |
-| Examples | 40 | 13 | gcc and clang split the catalog; reduced-debug variants and the full collector run weekly |
+| Integration | 269 | 95, plus ~4 for macOS | Covering subset of each matrix; 6 → 3 Linux shards; macOS/Windows run the platform-dependent files; the DPC++ job moved to `sycl.yml` with its own path filter; no per-subprocess coverage tracing |
+| Formal | 108 | 46 | Each standard on one compiler, each header backend in one job; single-threaded witnesses run one per CPU; the Lean build is reused when no Lean source changed |
+| Python compatibility | 76 | 17 | Half the suite's files on 3.15t, chosen by PR number, instead of the full suite on both 3.15 builds; wheel smoke on 3.11 and 3.15 |
+| CI | 66 | 67 | `slow` tests use the sparse matrix and no longer repeat `integration` ones |
+| Examples | 40 | 9 | gcc and clang split the catalog; reduced-debug variants and the full collector run weekly |
 | AbiForge matrices | 23 | 1 | A campaign runs on a PR that changes its test |
-| Performance | 23 | 28 (this run triggered every gate) | The scaling sweep is weekly; the PR-against-base gates stay |
-| Push to `main` | 800 | ~70 (estimate) | Only the canonical CI jobs |
+| Performance | 23 | 30 | The scaling sweep is weekly; the PR-against-base gates stay |
+| Push to `main` | 800 | 76 | Only the canonical CI jobs |
 
-The first sparse run touched every path filter at once and still measured
-about 380 minutes, 22 of them for the DPC++ lane that ordinary pull requests
-no longer start. (That leaves out 64 minutes of mutation testing, which only
-ran because the first version edited pytest's settings in `pyproject.toml`.) Weighted by how often each path filter fires, a
-pull request is expected to average about 265 and a day about 4,700, against
-~15,000 before. Most of that comes from pull requests and from no longer
-repeating them on `main`.
+That push touched nearly every path filter and measured 306 minutes, 16 of them
+for the DPC++ lane that ordinary pull requests no longer start, with the macOS
+jobs still queued. The table does not include the cuts described below, which
+came later. Weighted by how often each path filter fires, a pull request was
+expected to average about 265 and a day about 4,700, against ~15,000 before;
+that average is an estimate, not a measurement.
+
+The header-graph gate spent 13 of the Performance workflow's 28 minutes, nearly
+all of it probing memory at three sizes on both sides. A pull request now probes
+one size (`--memory-sizes 100`) and the weekly trend all three. The replay of
+historical mutants, which checks the test harnesses rather than the product, and
+the partition check over the whole fast suite moved to the nightly run. The slow
+job skips the Action wrapper tests on the same condition as the unit job.
+
+The 3.15t job then went from half the suite's files to a quarter. Integration
+tests that repeated something else moved to the full run: the full-space formal
+batches whose reduced set covers every class, the example smoke that
+`examples-validation.yml` also runs, and two runs of the performance suites.
 
 The TLA+ jobs moved from `formal-lean.yml` to `formal-tla.yml`, which has paths
 of its own: 20 of 21 recent pull requests started them and none changed a model
@@ -271,6 +282,30 @@ run (each pull request already runs it on top of `main`), the per-PR GCC 13
 and Clang 18 legs (`integration.yml` uses both), and the nightly rerun of the
 canonical unit jobs.
 
+The last push of #2414, with those cuts, measured 278 minutes without the macOS
+integration job, 19 of them for the DPC++ lane.
+
+What followed it:
+
+- The macOS jobs moved to `macos.yml`, which 9 of the last 40 merged changes
+  would have started instead of all 40. Each ran for one or two minutes after
+  waiting up to two hours for a runner.
+- `formal-lean.yml` stopped replaying its language witnesses with Clang on pull
+  requests, for C++20 and for C++26 with CastXML. `integration.yml` has a test
+  that calls the same replay with the same compiler for most of them.
+  `integration.yml` now also starts for a change to `formal/**/*.py`, so that
+  the replay runs whenever the witness changes.
+- `clang-latest.yml` and `sycl.yml` never set `ABICHECK_TEST_MATRIX`, so they ran
+  the full matrix on every pull request. `tests/test_sparse_ci_lanes.py` now
+  requires it of every pull request lane whose tests the matrix thins.
+- The full replay that checks the preselected L2 layouts is weekly, and the two
+  L2 calibration jobs share a runner.
+
+Two more cuts were examined and rejected. Selecting integration tests by the
+import graph saves nothing: 57 of the last 60 merged changes reach every test,
+through the product or the shared harness. The edit corpus is already at one
+cell per operator and outcome.
+
 **The mechanism.** `ABICHECK_TEST_MATRIX=sparse`
 (`tests/pytest_sparse_matrix.py`) keeps a covering subset of each
 `integration`/`slow` test's parameters: every value of every axis appears in
@@ -282,15 +317,19 @@ a change kind cannot drop out unnoticed.
 
 - A failure that needs one particular *pair* of values (this compiler with
   that standard) surfaces in the weekly run, or on the PR with `ci:full`.
-- A macOS- or Windows-only regression outside the platform-dependent files
-  surfaces nightly. It used to surface on the next `main` push.
+- A Windows-only regression outside the platform-dependent files surfaces
+  nightly. It used to surface on the next `main` push.
+- A macOS-only regression from a change outside the paths in `macos.yml`
+  surfaces nightly, and one in the Action's macOS install weekly.
+- A language witness that no integration test replays, and that breaks with Clang
+  before C++26 only, surfaces weekly.
 - Two PRs that pass alone and break integration together surface on the next
   PR, which runs on top of both.
 - An Action wrapper test that breaks through a change outside the paths in
   `tests/pr_unit_selection.py` surfaces on the push to `main`. Those tests are
   over a third of the unit suite and about a quarter of pull requests touch
   what they check.
-- A 3.15 regression that touches only the files this PR's half leaves out, or
+- A 3.15 regression that touches only the files this PR's quarter leaves out, or
   that 3.15t does not share, surfaces on a later PR or weekly. This narrows
   the 2026-10-11 decision to run both builds in full on every PR.
 - A finding that only reduced debug information shows surfaces in the nightly

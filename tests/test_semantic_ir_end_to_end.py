@@ -140,17 +140,9 @@ def template_lib(tmp_path_factory: pytest.TempPathFactory):
 
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 def test_semantic_ir_template_arguments_end_to_end(template_lib, backend: str) -> None:
-    """``CanonicalEntity.template_arguments`` (sixth slice) on a real
-    compiled fixture. castxml surfaces a concrete specialization as its own
-    record (confirmed real castxml behaviour, see
-    ``extract/semantic_normalizer_template_args.py``'s own module
-    docstring) and decomposes its arguments; clang's ``parse_types()``
-    never surfaces one at all (a named, separate gap that module's
-    docstring also states), so ``"Box<int, 3>"`` is simply absent from
-    clang's own occurrences here -- this test asserts exactly that
-    asymmetry rather than assuming parity, matching this phase's own
-    acceptance criteria ("not... an identical SemanticIR regardless of
-    source backend")."""
+    """``CanonicalEntity.template_arguments`` (sixth slice) on a real compiled
+    fixture: each backend records the concrete specialization once and
+    decomposes its arguments alike."""
     so, header = template_lib
     snap = dump(so, [header], header_backend=backend)
     assert snap.canonical_ir is not None
@@ -160,18 +152,17 @@ def test_semantic_ir_template_arguments_end_to_end(template_lib, backend: str) -
         for occ, e in snap.canonical_ir.occurrences.items()
         if occ.entity_id.leaf_name.startswith("Box<")
     ]
-    if backend == "castxml":
-        assert len(box_entries) == 1
-        assert box_entries[0].template_arguments.value == ("int", "3")
-    else:
-        assert box_entries == []
+    assert len(box_entries) == 1
+    assert box_entries[0].template_arguments.value == ("int", "3")
 
 
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
 def test_semantic_ir_closure_parameterized_template_end_to_end(
     template_lib,
+    backend: str,
 ) -> None:
     """The phase's own named acceptance case: a template instantiated with
-    a closure type. castxml's compiled-fixture spelling embeds the raw
+    a closure type. Each backend's compiled-fixture spelling embeds the raw
     ``(lambda at ...)`` marker in the record's own name -- verified here to
     survive through ``template_arguments`` AND to be renumbered to the
     identical stable ordinal ``qualified_name_segments.
@@ -180,7 +171,7 @@ def test_semantic_ir_closure_parameterized_template_end_to_end(
     closure-typed argument's identity does not depend on its source
     ``:line:col`` coordinates."""
     so, header = template_lib
-    snap = dump(so, [header], header_backend="castxml")
+    snap = dump(so, [header], header_backend=backend)
     assert snap.canonical_ir is not None
 
     wrapper_entries = [

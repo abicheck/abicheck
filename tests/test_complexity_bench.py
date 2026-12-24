@@ -18,8 +18,8 @@
 
 The fit is checked against generated power laws with known exponents (an
 oracle independent of the code under test); the gate's ``--strict`` decision
-and JSON receipt are checked through the script's own CLI on its cheapest
-real case.
+and JSON receipt are checked through the CLI with a deterministic worker.
+The repository's complexity gate separately measures the real workloads.
 """
 
 from __future__ import annotations
@@ -57,11 +57,17 @@ def test_every_case_has_a_preparer_doubling_sizes_and_a_subquadratic_ceiling() -
         assert 1.0 < case.max_exponent < 2.0, case.name
 
 
-@pytest.mark.slow
 def test_cli_reports_json_and_strict_fails_on_an_exceeded_ceiling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     out = tmp_path / "bench.json"
+    sizes = cb.CASES["policy_classification"].sizes
+    worker = SimpleNamespace(
+        returncode=0,
+        stdout=json.dumps({n: n / 1_000_000 for n in sizes}),
+        stderr="",
+    )
+    monkeypatch.setattr(cb.subprocess, "run", lambda *args, **kwargs: worker)
     assert (
         cb._main(["--case", "policy_classification", "--strict", "--json", str(out)])
         == 0

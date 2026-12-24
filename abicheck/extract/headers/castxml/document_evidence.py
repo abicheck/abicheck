@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Attach preprocessor observations to a CastXML document and its cache."""
+"""Splice the preprocessed run's evidence into a CastXML document.
+
+The spliced payload is part of the cached document, so a cache hit carries the
+calling-convention and hidden-declaration scans the parse made.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +17,7 @@ from .calling_convention import calling_conventions_in
 from .hidden_declarations import attach_hidden_declarations
 from .preprocessed_text import attach_preprocessed_text, resolve_preprocessed_text
 
-CastxmlRunner = Callable[..., subprocess.CompletedProcess[str]]
+__all__ = ["record_calling_convention_macros"]
 
 
 def record_calling_convention_macros(
@@ -21,7 +25,7 @@ def record_calling_convention_macros(
     cmd: list[str],
     out_xml: Path,
     work_dir: Path,
-    run: CastxmlRunner,
+    run: Callable[..., subprocess.CompletedProcess[str]],
     headers: Sequence[Path] = (),
 ) -> None:
     present: dict[str, set[int]] = {}

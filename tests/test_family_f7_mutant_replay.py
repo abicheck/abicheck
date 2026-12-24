@@ -188,6 +188,7 @@ def _slow_params() -> list[object]:
     return out
 
 
+@pytest.mark.sparse_matrix(full_only=True)  # nightly
 @pytest.mark.parametrize("mutant", _slow_params())
 def test_harness_kills_replayed_mutant(mutant: cat.Mutant, tmp_path: Path) -> None:
     rc, failed, output = _replay(mutant, tmp_path, mutant.must_fail)
@@ -223,6 +224,7 @@ def test_control_partition_covers_every_named_node() -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.sparse_matrix(full_only=True)  # nightly
 @pytest.mark.parametrize("module", sorted(_CONTROL_NODES))
 def test_unpatched_control_passes_every_named_node(module: str, tmp_path: Path) -> None:
     rc, failed, output = _replay(None, tmp_path, _CONTROL_NODES[module])
