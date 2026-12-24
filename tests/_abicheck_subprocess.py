@@ -21,6 +21,8 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
+
 #: The checkout this helper belongs to (``tests/`` is one level below it).
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,9 +39,10 @@ def abicheck_command(*args: str | os.PathLike[str]) -> list[str]:
     """The argv that runs this checkout's ``abicheck`` with *args*.
 
     ``sys.executable -m abicheck`` rather than the console script, so the
-    interpreter and the package are the ones under test.
+    interpreter and the package are the ones under test. A session with a warm
+    CLI server gets the argv of its client instead (``abiforge.checkers.warm_cli``).
     """
-    return abicheck_module_command("abicheck", *args)
+    return warm_cli.command(*args)
 
 
 def abicheck_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -48,8 +51,11 @@ def abicheck_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     *extra* is merged last, so a caller's own variables win.
     """
     env = dict(os.environ)
-    inherited = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(REPO_ROOT), inherited) if p)
+    inherited = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
+    # Once: a changed value would send the command past the warm CLI server.
+    if inherited[:1] != [str(REPO_ROOT)]:
+        inherited.insert(0, str(REPO_ROOT))
+    env["PYTHONPATH"] = os.pathsep.join(inherited)
     if extra:
         env.update(extra)
     return env
