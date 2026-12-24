@@ -45,10 +45,11 @@ order) is not in the denominator at all.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass
 from heapq import nsmallest
-from typing import TYPE_CHECKING
+from operator import getitem, itemgetter
+from typing import TYPE_CHECKING, NamedTuple
 
 from abiforge.model import edit_model as _model
 from abiforge.model.api_names_seed import CONSTRUCTS as API_NAME_CONSTRUCTS
@@ -595,8 +596,10 @@ def config_features(
 # --- points -----------------------------------------------------------------
 
 
-@dataclass(frozen=True, order=True)
-class Point:
+class Point(NamedTuple):
+    """One cell of the space. A tuple, in ``AXES`` order: a report builds over a
+    million of them."""
+
     construct: str
     lang: str
     std: str
@@ -612,7 +615,7 @@ class Point:
 
     @property
     def id(self) -> str:
-        return "/".join(self.axis(a) for a in AXES)
+        return "/".join(self)
 
 
 _STD_BY_NAME: dict[str, Standard] = {s.name: s for s in STANDARDS}
@@ -746,15 +749,11 @@ def seed_flags_conflict(
 
 
 def _counts(
-    points: Iterable[Point],
+    points: Collection[Point],
 ) -> tuple[dict[str, Counter[str]], Counter[tuple[str, str]]]:
-    by_axis = {axis: Counter[str]() for axis in AXES}
-    by_edit: Counter[tuple[str, str]] = Counter()
-    for point in points:
-        for axis, counts in by_axis.items():
-            counts[point.axis(axis)] += 1
-        by_edit[point.construct, point.edit] += 1
-    return by_axis, by_edit
+    by_axis = {axis: Counter(map(itemgetter(i), points)) for i, axis in enumerate(AXES)}
+    construct_edit = itemgetter(AXES.index("construct"), AXES.index("edit"))
+    return by_axis, Counter(map(construct_edit, points))
 
 
 class CoverageSpace:
@@ -782,8 +781,10 @@ class CoverageSpace:
             for axis, feasible in self._by_axis.items()
         }
 
+        by_position = [ratios[a] for a in AXES]
+
         def rank(p: Point) -> tuple[float, Point]:
-            return sum(ratios[a][p.axis(a)] for a in AXES), p
+            return sum(map(getitem, by_position, p)), p
 
         gaps = self._feasible.difference(got) if top else ()
         ranked = (

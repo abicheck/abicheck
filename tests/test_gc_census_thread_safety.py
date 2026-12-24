@@ -182,7 +182,10 @@ def _first_party_files() -> list[Path]:
 
 
 def _census_sites(path: Path) -> list[int]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    source = path.read_text(encoding="utf-8")
+    if not any(name in source for name in _CENSUS_CALLS):
+        return []
+    tree = ast.parse(source)
     lines = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr in _CENSUS_CALLS:

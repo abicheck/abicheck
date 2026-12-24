@@ -7,8 +7,9 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 CLIENT = Path(__file__).resolve().parents[1] / "fixtures/onedal/status_return.cpp"
 
@@ -45,7 +46,7 @@ def run(prefix, out):
         mode: {"release": subprocess.run([client, mode], env=env).returncode}
         for mode in ("compute", "table", "virtual")
     }
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = warm_cli.command()
     for name, header in (
         ("old", original),
         ("control", original + "\n"),

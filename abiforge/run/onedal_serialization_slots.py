@@ -5,8 +5,9 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 SOURCE = Path(__file__).resolve().parents[1] / "fixtures/onedal/serialization_slots.cpp"
 
@@ -36,7 +37,7 @@ def run(prefix, out):
     lib = prefix / "lib"
     flags = ["-std=c++17", f"-I{prefix}/include/dal", f"-I{prefix}/include"]
     env = {**os.environ, "ABICHECK_AST_FRONTEND": "clang"}
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = warm_cli.command()
     receipt = {}
     for variant, header in variants.items():
         d = out / variant

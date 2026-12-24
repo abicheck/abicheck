@@ -145,7 +145,9 @@ jobs:
       # (deterministic re-derivations, no model -- G37 D2); harbor-tasks is
       # the ADR-058 Harbor battery's freshness half.
       - name: Structural gates (ai-readiness, architecture, usage ratchet, FP-rate, tier-accuracy, docs contract, agent skills, repo facts, skill-eval, harbor tasks, complexity exponents)
-        run: python scripts/verify.py --profile pr --only ai-readiness,architecture,usage-ratchet,test-quality,fp-rate,tier-accuracy,usecase-docs-sync,adr-surfaces,docs-contract,learning-ladder,agent-skills-generated,repo-facts,action-cli-surface,skill-eval-pack,skill-eval-freshness,harbor-tasks,complexity-bench
+        # `--jobs 4`: a gate is one single-threaded scan, and the runner has
+        # four cores. The timing-sensitive ones still run alone, afterwards.
+        run: python scripts/verify.py --profile pr --only ai-readiness,architecture,usage-ratchet,test-quality,fp-rate,tier-accuracy,usecase-docs-sync,adr-surfaces,docs-contract,learning-ladder,agent-skills-generated,repo-facts,action-cli-surface,skill-eval-pack,skill-eval-freshness,harbor-tasks,complexity-bench --jobs 4
       # Tests marked `repo_scan`: structural gates that read or parse the
       # whole repository tree. Their result depends on the committed tree
       # only -- not on the OS and not on coverage -- so they run exactly
@@ -321,6 +323,12 @@ jobs:
           set -euo pipefail
           options="$(git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py)"
           echo "PYTEST_ADDOPTS=$options" | tee -a "$GITHUB_ENV"
+      - name: Start CLI commands from one warm server on an ordinary pull request
+        # abiforge/checkers/warm_cli.py. Coverage is unaffected: it never
+        # followed the tests' child processes. Main and `ci:full` keep the
+        # cold start.
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+        run: echo "ABICHECK_WARM_CLI=1" >> "$GITHUB_ENV"
       - name: Run tests with coverage (Linux 3.14 — canonical lane, one shard)
         # Collects coverage data only (`--cov-report=`, no floor): a single
         # shard's percentage means nothing. The data file is renamed per

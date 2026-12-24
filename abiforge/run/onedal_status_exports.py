@@ -8,9 +8,9 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.abicheck_readers import record_return_exports
 
 from .onedal_exports import symbols
@@ -39,7 +39,7 @@ def run(prefix, campaign, out, *, original_headers=False, backend="clang"):
         ]
     binary = prefix / "lib/libonedal_core.so.3"
     env = {**os.environ, "ABICHECK_AST_FRONTEND": backend}
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = warm_cli.command()
     # This projection tests return-slot attribution only. Executable clients
     # use the unmodified SDK declarations and exercise the actual call shapes.
     for name in ("old", "mutant"):
@@ -93,7 +93,7 @@ def run(prefix, campaign, out, *, original_headers=False, backend="clang"):
 
 
 def verify_snapshots(binary, out, expected, original_headers, members):
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = warm_cli.command()
     expected_by_side = {}
     for name in ("old", "mutant"):
         expected_by_side[name] = set(expected)
