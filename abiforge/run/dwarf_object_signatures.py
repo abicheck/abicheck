@@ -6,9 +6,9 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.abicheck_readers import write_legacy_dwarf_snapshot
 
 from .single_factors import run
@@ -44,7 +44,7 @@ void (*unchanged_argument)(unsigned int) = equivalent_argument;
 def replay(out: Path, compiler: str) -> dict[str, object]:
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    command = [sys.executable, "-m", "abicheck"]
+    command = warm_cli.command()
     flags = ["-std=c11"]
     snapshots: dict[str, list[Path]] = {"binary": [], "headers": []}
     clients = {}

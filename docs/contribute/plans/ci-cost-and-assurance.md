@@ -313,6 +313,19 @@ at least one kept cell. The unit lane is never thinned. The edit corpus uses
 the same rule and still has to meet the ledger's `pr` verified-kind floor, so
 a change kind cannot drop out unnoticed.
 
+**Time spent without checking anything** went next:
+
+- A command a test starts spent most of its time importing the CLI. The unit
+  lane of a pull request now uses the warm server that the sparse integration
+  run had, `abiforge`'s own checkers go through it, and an environment that
+  keeps coming back but differs at interpreter start-up (`LC_ALL=C` in most
+  witnesses) gets a server of its own instead of a cold start. `main` and
+  `ci:full` still start every command cold.
+- The structural gates run four at a time (`verify.py --jobs`), except the ones
+  that measure time or already use every core.
+- A whole-tree scan reads a file's text for the word its finding must contain
+  before it parses the file.
+
 **Moved detection points, stated:**
 
 - A failure that needs one particular *pair* of values (this compiler with

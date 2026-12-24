@@ -7,8 +7,9 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 from .fortran_modules import _check_caller
 
@@ -35,7 +36,7 @@ end program
 def replay(out: Path, compiler: Path) -> dict[str, object]:
     out, compiler = out.resolve(), compiler.resolve()
     driver = [str(compiler), "-fno-use-linker-plugin", "-fsyntax-only"]
-    command = [sys.executable, "-m", "abicheck"]
+    command = warm_cli.command()
     env = {**os.environ, "ABICHECK_GFORTRAN": str(compiler)}
     modules, snapshots, callers = [], [], {}
     for side, kind, order in (("old", 4, "left, right"), ("new", 8, "right, left")):

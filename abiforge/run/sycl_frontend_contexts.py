@@ -5,9 +5,9 @@ import argparse
 import json
 import shlex
 import shutil
-import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.tools import run_tool
 
 HEADER = """
@@ -94,9 +94,7 @@ def main() -> int:
         )
         extracted = run_tool(
             [
-                sys.executable,
-                "-m",
-                "abicheck",
+                *warm_cli.command(),
                 "dump",
                 "-H",
                 str(header),

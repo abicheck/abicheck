@@ -5,9 +5,10 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 from .onedal_export_surface import symbol_names
 from .onedal_release_matrix import PRODUCT
@@ -177,9 +178,7 @@ def run(sdk, minor, clients, out, surface_path, selection=None):
             report = image / "compare.json"
             proc = subprocess.run(
                 [
-                    sys.executable,
-                    "-m",
-                    "abicheck",
+                    *warm_cli.command(),
                     "compare",
                     original,
                     target,
