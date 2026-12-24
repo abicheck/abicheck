@@ -7,6 +7,8 @@ on:
       - 'pyproject.toml'
       - '.github/workflows/native-gcc.yml'
       - '.github/actions/install-system-deps/**'
+  schedule:
+    - cron: '19 4 * * 5'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gcc: [13, 14]
+        # integration.yml runs GCC 13's plugin on every pull request.
+        gcc: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[13, 14]' || '[14]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:

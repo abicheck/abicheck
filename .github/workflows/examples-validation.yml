@@ -1,41 +1,6 @@
 name: Examples Validation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "examples/**"
-      - "catalog/**"
-      - "abicheck/**"
-      - "tests/**"
-      - "skills-src/evaluation/validation/scripts/**"
-      - "scripts/workflow_examples.py"
-      - "scripts/check_examples_validation_status_sync.py"
-      - "scripts/check_build_source_release_proof.py"
-      - ".github/workflows/examples-validation.yml"
-      # Every composite action this workflow's jobs use -- install-system-deps,
-      # setup-castxml, cache-ast-dumps -- matching ci.yml's own
-      # `.github/actions/**` infrastructure trigger. The narrower per-action
-      # path this replaced named only one of the three, so a change to the
-      # CastXML pin could merge without scheduling the jobs that depend on it.
-      - ".github/actions/**"
-      # This workflow's own build infrastructure, not just the inputs it
-      # validates: every job here `pip install -e ".[dev]"`s this package,
-      # and sets up CastXML through a composite action that shells out to
-      # `action/install-castxml.sh`, restores mtimes through
-      # `scripts/restore_git_mtimes.py`, and drives the build-source proof
-      # through `scripts/verify.py`. A change to one of those
-      # decides how this workflow runs, so omitting it let such a change
-      # merge without a single job that depends on it having run --
-      # `integration.yml`'s `paths:` filter already names the same set for the
-      # same reason ("re-pinning CastXML in action/install-castxml.sh ...
-      # would otherwise land without a single job that uses CastXML having
-      # run"). Enforced by tests/test_workflow_path_filter_closure.py,
-      # which derives the set from what this workflow actually executes.
-      - "pyproject.toml"
-      - "action/**"
-      - "scripts/restore_git_mtimes.py"
-      - "scripts/verify.py"
   pull_request:
     branches: [main]
     paths:
@@ -71,51 +36,37 @@ on:
       - "action/**"
       - "scripts/restore_git_mtimes.py"
       - "scripts/verify.py"
+  schedule:
+    # Weekly, Saturday: the whole catalog on both compilers. Catalog Nightly
+    # runs every artifact variant with gcc daily.
+    - cron: '53 3 * * 6'
   workflow_dispatch:
 
 concurrency:
-  # A PR groups by PR number, so a new push supersedes the stale run for
-  # the same PR. A `push` to `main` must group by *ref*, not `run_id`:
-  # every push run has a distinct `run_id`, so the previous spelling gave
-  # each one its own group and `cancel-in-progress` never cancelled a
-  # superseded main run at all — the newer commit's run simply queued
-  # behind the obsolete one. `schedule`/`workflow_dispatch` deliberately
-  # keep keying off `run_id` (unique per run) so two manual or scheduled
-  # runs stay isolated from each other and from PR runs, matching
-  # `mutation.yml`'s own grouping. This workflow is read-only validation;
-  # do not copy this to a workflow with persistent side effects (release
-  # publication, baseline rotation), where cancelling a superseded run can
-  # leave partial state.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  # PRs by number; scheduled and manual runs isolated by run_id.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+
 jobs:
-  # Layout (measured 2026-10-02, see the PR that introduced it): GitHub
-  # Actions queueing, not execution, dominated this workflow's wall time --
-  # it fanned out to 14 runners, of which the two shard-merge jobs waited ~5
-  # minutes for 10 seconds of work and the collector ~9 minutes for 2. So the
-  # work is packed into three toolchain legs plus one toolchain-free
-  # collector, each leg running its catalog with `validate_examples.py
-  # --jobs 0` (one case per CPU, result order unchanged) instead of six
-  # one-case-at-a-time shards.
+  # A pull request runs one job: gcc and clang split the catalog between them
+  # (validate_examples.py --slice), then the runtime, build-source, bundle,
+  # special-shape, owner and workflow examples. integration.yml runs every
+  # case through the Python API with gcc in the same PR. Weekly, on dispatch
+  # and with `ci:full`, each compiler runs the whole catalog, the reduced-debug
+  # variants run too, and the collector checks the full matrix and
+  # examples/README.md's status table.
   #
   # Every independent step in a leg is `if: ${{ !cancelled() }}`, so one
   # failing check still fails the leg without skipping the checks after it --
   # the per-check isolation the separate jobs used to provide.
-  #
-  # Case-coverage ownership (who runs which assertion), so nothing here is
-  # re-added as a duplicate:
-  #   * Python-API pipeline (tests/test_example_autodiscovery.py), gcc on
-  #     Linux/macOS/Windows: ci.yml `integration-tests` (it collects the whole
-  #     file). Only its clang run lives here (the `clang` leg).
-  #   * CLI pipeline + expected kinds (validate_examples.py): gcc and clang
-  #     legs here, debug-headers; release/stripped/build-source variants in
-  #     the `reduced-evidence` and `gcc` legs.
   examples-gcc:
-    name: Examples (gcc; debug-headers, runtime smoke, build-source, owner lanes)
+    name: Examples (gcc; clang half on PRs; runtime smoke, build-source, owner lanes)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -157,20 +108,33 @@ jobs:
           test -f catalog/ground_truth.json || { echo "::error::ground_truth.json missing"; exit 1; }
           python -c "import json; d=json.load(open('catalog/ground_truth.json')); print('ground_truth.json OK:', len(d['verdicts']), 'cases')"
 
-      # The whole catalog in one process pool. The gcc run of the Python-API
-      # pytest pass is not repeated here: ci.yml's integration-tests Linux leg
-      # runs that identical file under gcc on every PR this workflow runs on.
+      # The gcc run of the Python-API pytest pass is not repeated here:
+      # integration.yml's Linux leg runs it on every PR this workflow runs on.
       - name: Validate examples via CLI (gcc, debug-headers)
         if: ${{ !cancelled() }}
         env:
           CC: gcc
           CXX: g++
+          GCC_SLICE: ${{ env.FULL != 'true' && '--slice 1/2' || '' }}
         run: |
           mkdir -p results
-          PYTHONPATH=. python tests/validate_examples.py --toolchain gcc --jobs 0 --json \
+          PYTHONPATH=. python tests/validate_examples.py --toolchain gcc --jobs 0 --json $GCC_SLICE \
             > results/validate_examples-gcc.json
           # check/summarize_validate_results.py read this fixed path.
           cp results/validate_examples-gcc.json results/validate_examples.json
+          python tests/summarize_validate_results.py >> "$GITHUB_STEP_SUMMARY" || true
+          python tests/check_validate_results.py
+
+      - name: Validate the other half of the examples via CLI (clang, debug-headers)
+        if: ${{ !cancelled() && env.FULL != 'true' }}
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          mkdir -p results
+          PYTHONPATH=. python tests/validate_examples.py --toolchain clang --jobs 0 --json --slice 2/2 \
+            > results/validate_examples-clang.json
+          cp results/validate_examples-clang.json results/validate_examples.json
           python tests/summarize_validate_results.py >> "$GITHUB_STEP_SUMMARY" || true
           python tests/check_validate_results.py
 
@@ -200,29 +164,44 @@ jobs:
           python scripts/verify.py --profile full --only build-source-release-proof
 
       # These runners exit non-zero when any owned case fails, but write a
-      # complete artifact first. continue-on-error keeps a per-case failure
-      # from hiding the others; the collector job re-derives pass/fail from
-      # the recorded per-case statuses, so a real failure still fails the run.
+      # complete artifact first. In a full run the collector job re-derives
+      # pass/fail from the recorded per-case statuses, so the step may go on;
+      # a pull request has no collector, so there the step itself fails.
       - name: Validate non-default example owners
         if: ${{ !cancelled() }}
-        continue-on-error: true
+        continue-on-error: ${{ env.FULL == 'true' }}
         run: |
           PYTHONPATH=. python skills-src/evaluation/validation/scripts/run_example_owner_proofs.py --json \
             > results/example-owner-proofs.json
 
       - name: Validate bundle examples
         if: ${{ !cancelled() }}
-        continue-on-error: true
+        continue-on-error: ${{ env.FULL == 'true' }}
         run: |
           PYTHONPATH=. python skills-src/evaluation/validation/scripts/run_bundle_examples.py --json \
             > results/bundle-examples.json
 
       - name: Validate special-shape examples through public CLI
         if: ${{ !cancelled() }}
-        continue-on-error: true
+        continue-on-error: ${{ env.FULL == 'true' }}
         run: |
           PYTHONPATH=. python skills-src/evaluation/validation/scripts/run_special_cli_examples.py --json \
             > results/special-cli-examples.json
+
+      # Formerly its own job (workflow-examples): the curated walkthroughs
+      # under examples/workflows/, run exactly as each README documents.
+      # `--require` (one per workflow) fails the step if any is skipped, so a
+      # toolchain regression can't turn it green with zero work done.
+      - name: Run workflow examples
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p results
+          PYTHONPATH=. python skills-src/evaluation/validation/scripts/run_workflow_examples.py \
+            --require compare-release --require audit-release \
+            --require suppressions --require python-api \
+            --require github-actions --require compare-project \
+            --require evidence-depth \
+            --json results/workflow-examples.json
 
       - name: Upload gcc results
         if: always()
@@ -233,7 +212,8 @@ jobs:
           retention-days: 14
 
   examples-clang:
-    name: Examples (clang; debug-headers, header fallback, workflow examples)
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    name: Examples (clang; debug-headers, header fallback)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -296,25 +276,13 @@ jobs:
           python tests/summarize_validate_results.py >> "$GITHUB_STEP_SUMMARY" || true
           python tests/check_validate_results.py
 
-      # Formerly its own job (clang-header-fallback): regressions for the
-      # clang header-AST backend, forced on the cases where it once diverged.
-      - name: Clang header fallback — unit and live regressions
-        if: ${{ !cancelled() }}
-        run: |
-          PYTHONPATH=. pytest -q \
-            tests/test_dumper_clang.py::test_parse_anonymous_typedef_enum_uses_typedef_name \
-            tests/test_clang_header_backend_integration.py::test_clang_backend_recovers_c_anonymous_typedef_enum
-
       - name: Clang header fallback — forced backend on remote-gap examples
         if: ${{ !cancelled() }}
         env:
           ABICHECK_AST_FRONTEND: clang
         run: |
           mkdir -p results
-          PYTHONPATH=. pytest -q --tb=short -m integration \
-            'tests/test_example_autodiscovery.py::test_example_pipeline[case31_enum_rename]' \
-            'tests/test_example_autodiscovery.py::test_example_pipeline[case62_type_field_added_compatible]'
-          # The whole catalog on the clang header frontend, not two cases: the
+          # The whole catalog on the clang header frontend: the
           # strict expected_kinds gate (tests/expected_kinds_gate.py) is per
           # frontend, so a clang-only kind miss -- and a stale
           # expected_kinds_gaps.clang declaration -- fails here, where before
@@ -325,21 +293,6 @@ jobs:
           python tests/check_validate_results.py
           # Leave the fixed path holding the leg's own whole-catalog result.
           cp results/validate_examples-clang.json results/validate_examples.json 2>/dev/null || true
-
-      # Formerly its own job (workflow-examples): the curated walkthroughs
-      # under examples/workflows/, run exactly as each README documents.
-      # `--require` (one per workflow) fails the step if any is skipped, so a
-      # toolchain regression can't turn it green with zero work done.
-      - name: Run workflow examples
-        if: ${{ !cancelled() }}
-        run: |
-          mkdir -p results
-          PYTHONPATH=. python skills-src/evaluation/validation/scripts/run_workflow_examples.py \
-            --require compare-release --require audit-release \
-            --require suppressions --require python-api \
-            --require github-actions --require compare-project \
-            --require evidence-depth \
-            --json results/workflow-examples.json
 
       - name: Upload clang results
         if: always()
@@ -356,6 +309,7 @@ jobs:
   # BREAKING (check_stripped_fp.py). The two modes share one runner: they
   # have no data dependency, and with --jobs each takes a few minutes.
   examples-reduced-evidence:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
     name: Examples (reduced evidence; release-headers, stripped-headers)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -431,7 +385,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [examples-gcc, examples-clang, examples-reduced-evidence]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:

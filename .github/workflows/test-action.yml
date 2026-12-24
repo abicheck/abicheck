@@ -16,34 +16,14 @@ on:
       - '.github/workflows/test-action.yml'
       - 'tests/fixtures/action/**'
       - 'scripts/check_no_adr_citations.py'
-  push:
-    branches: [main]
-    paths:
-      - 'action.yml'
-      - 'action/**'
-      - 'actions/check-target/**'
-      - 'actions/resolve-baseline/**'
-      - 'abicheck/**'
-      - 'pyproject.toml'
-      - 'pixi.lock'
-      - '.github/workflows/test-action.yml'
-      - 'tests/fixtures/action/**'
-      - 'scripts/check_no_adr_citations.py'
+  schedule:
+    # Weekly: conda-forge and runner-image drift that no commit triggers.
+    - cron: '49 4 * * 3'
+  workflow_dispatch:
 
 concurrency:
-  # A PR groups by PR number, so a new push supersedes the stale run for
-  # the same PR. A `push` to `main` must group by *ref*, not `run_id`:
-  # every push run has a distinct `run_id`, so the previous spelling gave
-  # each one its own group and `cancel-in-progress` never cancelled a
-  # superseded main run at all — the newer commit's run simply queued
-  # behind the obsolete one. `schedule`/`workflow_dispatch` deliberately
-  # keep keying off `run_id` (unique per run) so two manual or scheduled
-  # runs stay isolated from each other and from PR runs, matching
-  # `mutation.yml`'s own grouping. This workflow is read-only validation;
-  # do not copy this to a workflow with persistent side effects (release
-  # publication, baseline rotation), where cancelling a superseded run can
-  # leave partial state.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  # PRs by number; scheduled and manual runs isolated by run_id.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:

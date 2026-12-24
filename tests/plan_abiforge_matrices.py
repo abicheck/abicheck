@@ -148,6 +148,11 @@ def select(root: Path, changed: set[str] | None) -> list[str]:
     )
 
 
+def select_changed_tests(root: Path, changed: set[str]) -> list[str]:
+    """Only the campaigns whose own test file changed."""
+    return sorted(changed & discover(root).keys())
+
+
 def matrix(files: list[str], recorded: dict[str, float]) -> dict:
     weights = {path: recorded.get(path) or 300.0 for path in files}
     count = min(6, len(files), math.ceil(sum(weights.values()) / 1800))
@@ -167,9 +172,7 @@ def matrix(files: list[str], recorded: dict[str, float]) -> dict:
     }
 
 
-def changed_since(base: str) -> set[str] | None:
-    if base == "0" * 40:  # Initial branch push.
-        return None
+def changed_since(base: str) -> set[str]:
     result = subprocess.run(
         ["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--"],
         cwd=ROOT,
@@ -185,8 +188,19 @@ def main() -> None:
     parser.add_argument(
         "--base", help="Compare this revision with HEAD; omit to run all"
     )
+    parser.add_argument(
+        "--changed-tests-only",
+        action="store_true",
+        help="With --base, skip campaigns affected only through shared code",
+    )
     args = parser.parse_args()
-    files = select(ROOT, changed_since(args.base) if args.base else None)
+    if args.changed_tests_only and not args.base:
+        parser.error("--changed-tests-only needs --base")
+    changed = changed_since(args.base) if args.base else None
+    if args.changed_tests_only and changed is not None:
+        files = select_changed_tests(ROOT, changed)
+    else:
+        files = select(ROOT, changed)
     print(json.dumps(matrix(files, load_weights(WEIGHTS))))
 
 

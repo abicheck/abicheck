@@ -80,7 +80,10 @@ PROFILES = (FAST, PR, FULL)
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_clang_lane import clang_lane_steps  # noqa: E402 -- sibling leaf
-from verify_module_lane import module_lane_steps  # noqa: E402 -- sibling leaf
+from verify_module_lane import (  # noqa: E402 -- sibling leaf
+    module_lane_steps,
+    standalone_module_ignores,
+)
 from verify_preconditions import (  # noqa: E402 -- sibling leaf, see that module
     _need_all_bins,
     _need_bins,
@@ -542,6 +545,7 @@ STEPS: tuple[Step, ...] = (
             # Excluded files: test_abi_examples.py (superseded by
             # test_example_autodiscovery.py); test_cross_platform_integration.py
             # (`native-compare` below); test_abiforge_c_abi_l2.py (`c-abi-linux`).
+            # On Linux, `standalone-module-coverage` owns its own files too.
             "integration",
             _py(
                 "pytest",
@@ -558,6 +562,7 @@ STEPS: tuple[Step, ...] = (
                 "--ignore=tests/test_abi_examples.py",
                 "--ignore=tests/test_cross_platform_integration.py",
                 "--ignore=tests/test_abiforge_c_abi_l2.py",
+                *standalone_module_ignores(),
             ),
             frozenset({FULL}),
             env_defaults={"ABICHECK_MIN_EXECUTED": "1"},
@@ -640,7 +645,6 @@ STEPS: tuple[Step, ...] = (
         ),
         Step(
             # Marker selection includes new parity tests wherever they are added.
-            # The execution floor matches the CI lane.
             "libabigail-parity",
             _py(
                 "pytest",
@@ -674,11 +678,8 @@ STEPS: tuple[Step, ...] = (
             description="ABICC parity lane (marker-scoped)",
         ),
         Step(
-            # The one end-to-end run over a real *system* library (ci.yml's `e2e`
-            # job): dump the distro's libz with its real zlib.h through CastXML,
-            # mutate the snapshot, and assert the verdict and the three kinds
-            # (scripts/demo_libz.py). Routed through here so ci.yml calls this
-            # step instead of keeping its own copy of the command.
+            # The end-to-end run over a real *system* library: the distro's libz
+            # with its zlib.h, mutated and classified (scripts/demo_libz.py).
             "demo-libz",
             _pyscript("scripts/demo_libz.py"),
             frozenset({FULL}),
@@ -687,9 +688,7 @@ STEPS: tuple[Step, ...] = (
         ),
         Step(
             "slow",
-            # ci.yml's `slow-tests` job runs this step and "slow-perf" below via
-            # `verify.py --profile full --only slow,slow-perf --junit-dir .`, so
-            # this catalog entry is the one definition of the slow lane.
+            # ci.yml's `slow-tests` job runs this step and "slow-perf" below.
             # -n auto --dist worksteal:
             # most `slow`-marked tests here are independent (Hypothesis/property-
             # based suites plus the production-scale snapshot-compression round
@@ -700,7 +699,8 @@ STEPS: tuple[Step, ...] = (
                 "pytest",
                 "tests/",
                 "-m",
-                "slow",
+                # A test marked both belongs to the integration lane.
+                "slow and not integration",
                 *(f"--ignore={path}" for path in _SERIAL_SLOW_FILES),
                 # Skip collecting the ~64k-test tree's modules that never mention
                 # `slow` (tests/pytest_marker_prefilter.py): `-m slow` keeps a few
@@ -724,7 +724,6 @@ STEPS: tuple[Step, ...] = (
         ),
         Step(
             "slow-perf",
-            # Wall-clock scaling fits and deadline checks share one idle worker.
             _py(
                 "pytest",
                 *_SERIAL_SLOW_FILES,

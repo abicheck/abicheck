@@ -171,8 +171,8 @@ runs the scaling benchmark and the `slow` performance tests. Now that every
 
 - Triggers: weekly schedule, manual `workflow_dispatch` (with size / budget
   inputs), and every PR (`opened`/`reopened`/`synchronize`/`labeled`) — but
-  the expensive jobs (`scaling`, `regression`, `header-graph-perf` —
-  schedule/dispatch only, see below — and `l2-cli-perf`, which also runs the header-graph PR-vs-base gate)
+  the expensive jobs (`scaling` and `header-graph-perf` —
+  schedule/dispatch only — `regression`, and `l2-cli-perf`, which also runs the header-graph PR-vs-base gate)
   only actually run when a `classify` job decides
   the PR touches performance-sensitive code, the **classifier-job pattern**
   (`scripts/classify_perf_paths.py`, `tests/test_classify_perf_paths.py`).

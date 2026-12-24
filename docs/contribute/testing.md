@@ -19,6 +19,8 @@ and where coverage expansion should go next.
    - Marker selection: `integration`
    - Purpose: validate real toolchain interactions (castxml, gcc/g++, ELF/DWARF parsing)
      against realistic examples and negative scenarios.
+   - Pull requests run a sparse matrix: every compiler, standard, header frontend and
+     scenario at least once. The weekly run and the `ci:full` label run every combination.
    - Includes end-to-end cases under `examples/`, ELF integration parsing, and failure-path
      tests (bad ELF, broken headers, missing symbols).
 
