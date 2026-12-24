@@ -141,10 +141,13 @@ def test_no_probe_means_no_natural_alignment() -> None:
     assert _clang_var_alignment_bits(_var_node("int"), None) is None
 
 
-def test_builtin_type_fact_still_refuses_a_cv_spelling() -> None:
-    """The cv strip is local to the alignment read: a retype's fact
-    comparison (``const int`` against ``int``) must stay name-based."""
-    assert builtin_type_fact("const int", _ABI) is None
+@pytest.mark.parametrize("cv", ["const {}", "volatile {}", "const volatile {}"])
+def test_builtin_type_fact_looks_through_a_cv_qualifier(cv: str) -> None:
+    """CastXML records the same fact for both. Whether an object became
+    ``const`` is the retype check's own condition."""
+    fact = builtin_type_fact("int", _ABI)
+    assert fact is not None
+    assert builtin_type_fact(cv.format("int"), _ABI) == fact
 
 
 #: Spellings of one type that C treats as identical, per group.

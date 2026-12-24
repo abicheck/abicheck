@@ -75,6 +75,7 @@ from ..model.abi_fundamental import (
     Indirection,
     abi_equivalent,
 )
+from ..model.availability import FactStatus
 from ..model.call_interface import SYSV_AMD64
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -93,6 +94,7 @@ from .parameter_facts import (
 )
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
+    names_const_scalar,
     resolves_to_unqualified_type,
     typedef_spelling_index,
 )
@@ -420,6 +422,8 @@ def _pointee_renamed(
 
 _Slot = tuple[str, str, bool]
 _SlotFact = Fact[AbiFundamental] | None
+#: A side with one of these has, or should have, an ABI fact for the slot.
+_STATED = frozenset({FactStatus.PRESENT, FactStatus.PARTIAL, FactStatus.FAILED})
 
 
 class _Index:
@@ -473,14 +477,18 @@ class _Index:
     def _same_type(self, key: tuple[_Slot, _SlotFact, _SlotFact]) -> bool:
         """Whether both spellings name one type and no recorded fact denies it.
 
-        An option such as ``-mlong-double-64`` changes what one name means."""
+        An option such as ``-mlong-double-64`` changes what one name means. A
+        fact that only one side states in full leaves that open."""
         slot, old_fact, new_fact = key
         pair = self.c_types[slot]
         if pair is None or pair[0] != pair[1]:
             return False
         facts = compare_facts(old_fact, new_fact, _UNREAD_DEFAULT)
         if not facts.is_comparable or facts.degraded:
-            return True
+            stated = (
+                f is not None and f.status in _STATED for f in (old_fact, new_fact)
+            )
+            return not any(stated)
         old = self._decimal_value(self._old, facts.old_value, slot[0])
         new = self._decimal_value(self._new, facts.new_value, slot[1])
         return old is None or new is None or abi_equivalent(old, new)
@@ -513,15 +521,35 @@ class _Index:
             or value.size not in {4, 8, 16}
         ):
             return value
+        if not resolves_to_unqualified_type(
+            spelling, f"_Decimal{value.size * 8}", snap, self._aliases(snap)
+        ):
+            return value
+        return replace(value, encoding=FundamentalEncoding.DECIMAL_FLOAT)
+
+    def _aliases(self, snap: AbiSnapshot) -> TypedefSpellingIndex:
         aliases = self._spelling_indexes.get(id(snap))
         if aliases is None:
             aliases = typedef_spelling_index(snap)
             self._spelling_indexes[id(snap)] = aliases
-        if not resolves_to_unqualified_type(
-            spelling, f"_Decimal{value.size * 8}", snap, aliases
-        ):
-            return value
-        return replace(value, encoding=FundamentalEncoding.DECIMAL_FLOAT)
+        return aliases
+
+    def equal_objects(
+        self,
+        comparison: FactComparison[AbiFundamental],
+        old_spelling: str | None,
+        new_spelling: str | None,
+    ) -> bool:
+        """:meth:`equal` for the type of an object that a client can write to.
+
+        A ``const`` object is in read-only storage, so gaining or losing the
+        qualifier is a change that size and encoding do not show."""
+        return self.equal(comparison, old_spelling, new_spelling) and (
+            names_const_scalar(old_spelling or "", self._old, self._aliases(self._old))
+            == names_const_scalar(
+                new_spelling or "", self._new, self._aliases(self._new)
+            )
+        )
 
     def equal(
         self,
@@ -574,7 +602,7 @@ def _variable_retype(
         new_var.type_abi_fact,
     ]:
         return True
-    return index.equal(
+    return index.equal_objects(
         compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, _UNREAD_DEFAULT),
         old_var.type,
         new_var.type,
@@ -610,7 +638,7 @@ def _typedef_retype(
         ]
     ):
         return True
-    return index.equal(
+    return index.equal_objects(
         compare_facts(
             _typedef_fact(old, change.symbol, index),
             _typedef_fact(new, change.symbol, index),

@@ -105,6 +105,22 @@ def resolves_to_unqualified_type(
         spelling = typedef_target(snap, keys[0])
 
 
+def names_const_scalar(
+    spelling: str, snap: AbiSnapshot, index: TypedefSpellingIndex
+) -> bool:
+    """Whether *spelling*, or a typedef it goes through, says ``const``.
+
+    For a type without a declarator: a ``const`` behind a pointer counts too."""
+    seen: set[str] = set()
+    while "const" not in (words := spelling.split()):
+        keys = index.keys_for(" ".join(w for w in words if w != "volatile"))
+        if len(keys) != 1 or keys[0] in seen:
+            return False
+        seen.add(keys[0])
+        spelling = typedef_target(snap, keys[0])
+    return True
+
+
 def is_tag_self_alias(
     alias: str,
     target: str,

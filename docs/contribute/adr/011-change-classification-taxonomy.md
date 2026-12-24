@@ -285,5 +285,9 @@ that defines it can rely on the alignment of the public alias. An alias of
 record also declares proves nothing, because an `extern "C"` function in that
 scope writes the inner tag without its scope. Equal names
 prove nothing either when the recorded ABI facts of the two slots differ: an
-option such as `-mlong-double-64` changes what one name means. If either side declares a typedef
+option such as `-mlong-double-64` changes what one name means. They prove
+nothing when only one side records that fact, or records it as partial or
+failed. Equal size and encoding do not make a variable or a typedef target
+equivalent when it gains or loses `const`: the object moves to or from read-only
+storage. If either side declares a typedef
 named `bool`, no spelling with `bool` or `_Bool` is proven.

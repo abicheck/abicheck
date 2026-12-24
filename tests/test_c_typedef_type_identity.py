@@ -752,8 +752,22 @@ def test_a_deep_declarator_proves_nothing_and_does_not_fail(spelling: str) -> No
 _SLOTS = ["parameter", "beside a qualifier", "return", "variable", "field", "typedef"]
 
 
-def _slot_side(slot: str, spelling: str, size: int | None) -> AbiSnapshot:
-    fact = None
+_RETYPES = {
+    "func_params_changed",
+    "func_return_changed",
+    "var_type_changed",
+    "type_field_type_changed",
+    "typedef_base_changed",
+}
+
+
+def _slot_side(
+    slot: str,
+    spelling: str,
+    size: int | None,
+    absent: Fact[AbiFundamental] | None = None,
+) -> AbiSnapshot:
+    fact = absent
     if size is not None:
         fact = Fact.present(AbiFundamental(FundamentalEncoding.FLOAT, size, size))
     side = _snapshot(typedefs={"ld_t": "long double"})
@@ -778,31 +792,89 @@ def _slot_side(slot: str, spelling: str, size: int | None) -> AbiSnapshot:
 
 
 @pytest.mark.parametrize("slot", _SLOTS)
-@pytest.mark.parametrize(("old", "new"), [(16, 8), (8, 16), (8, 8), (8, None)])
+@pytest.mark.parametrize(
+    ("old", "new"), [(16, 8), (8, 16), (8, 8), (8, None), (None, 8), (None, None)]
+)
 def test_a_recorded_abi_difference_overrides_equal_names(
-    slot: str, old: int, new: int | None
+    slot: str, old: int | None, new: int | None
 ) -> None:
-    """``-mlong-double-64`` changes the type that ``long double`` names."""
+    """``-mlong-double-64`` changes the type that ``long double`` names. A size
+    that only one side records leaves the other side's type open."""
     sides = _slot_side(slot, "long double", old), _slot_side(slot, "ld_t", new)
     kinds = {c.kind.value for c in compare(*sides).changes}
-    broken = kinds & {
-        "func_params_changed",
-        "func_return_changed",
-        "var_type_changed",
-        "type_field_type_changed",
-        "typedef_base_changed",
-    }
-    assert bool(broken) is (new not in (None, old)), kinds
+    broken = kinds & _RETYPES
+    assert bool(broken) is (new != old), kinds
     if broken:
         assert "abi_equivalent_type_changed" not in kinds
+
+
+@pytest.mark.parametrize(
+    ("fact", "proven"),
+    [
+        (Fact.not_collected(), True),
+        (Fact.unsupported(), True),
+        (Fact.failed("no layout"), False),
+        (
+            Fact.partial(AbiFundamental(FundamentalEncoding.FLOAT, 8, 8), "size only"),
+            False,
+        ),
+    ],
+    ids=["not collected", "unsupported", "failed", "partial"],
+)
+@pytest.mark.parametrize("slot", _SLOTS)
+def test_an_incomplete_abi_fact_is_not_read_as_equality(
+    slot: str, fact: Fact[AbiFundamental], proven: bool
+) -> None:
+    for facts in ((fact, None), (None, fact), (fact, fact)):
+        spellings = zip(("long double", "ld_t"), facts)
+        sides = [_slot_side(slot, text, None, absent) for text, absent in spellings]
+        kinds = {c.kind.value for c in compare(*sides).changes}
+        broken = kinds & _RETYPES
+        assert bool(broken) is not proven, (facts, kinds)
+
+
+@pytest.mark.parametrize("slot", ["variable", "typedef"])
+@pytest.mark.parametrize(
+    ("old", "new", "equal"),
+    [
+        ("const double", "volatile double", False),
+        ("volatile double", "const double", False),
+        ("cd_t", "volatile double", False),
+        ("volatile double", "cd_t", False),
+        ("const double", "const volatile double", True),
+        ("cd_t", "const volatile double", True),
+        ("double", "volatile double", True),
+    ],
+)
+def test_an_object_that_gains_or_loses_const_is_not_equivalent(
+    slot: str, old: str, new: str, equal: bool
+) -> None:
+    """Size and encoding do not show that an object moved to read-only storage."""
+    fact = Fact.present(AbiFundamental(FundamentalEncoding.FLOAT, 8, 8))
+    sides = []
+    for spelling in (old, new):
+        side = _snapshot(typedefs={"cd_t": "const double"})
+        if slot == "variable":
+            side.declarations.variables.append(
+                Variable("v", "v", spelling, type_abi_fact=fact)
+            )
+        else:
+            side.declarations.typedefs["tt"] = spelling
+            side.typedef_abi_facts = {"tt": fact}
+        sides.append(side)
+    kinds = {c.kind.value for c in compare(*sides).changes}
+    assert ("abi_equivalent_type_changed" in kinds) is equal, kinds
+    broken = {"var_type_changed", "typedef_base_changed"} & kinds
+    assert bool(broken) is not equal, kinds
 
 
 @pytest.mark.integration
 @pytest.mark.skipif(platform.system() != "Linux", reason="stripped ELF")
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize("narrow", [False, True])
+@pytest.mark.parametrize("cv", ["", "const "])
 def test_an_option_that_changes_a_type_is_not_called_equivalent(
-    tmp_path: Path, backend: str, narrow: bool
+    tmp_path: Path, backend: str, narrow: bool, cv: str
 ) -> None:
     from click.testing import CliRunner
 
@@ -811,7 +883,7 @@ def test_an_option_that_changes_a_type_is_not_called_equivalent(
     if platform.machine() != "x86_64":
         pytest.skip("-mlong-double-64 is an x86 option")
     snapshots = []
-    for side, written in (("old", "long double"), ("new", "ld_t")):
+    for side, written in (("old", f"{cv}long double"), ("new", "ld_t")):
         root = tmp_path / side
         root.mkdir()
         text = f"typedef long double ld_t;\nint f({written} x);\n"

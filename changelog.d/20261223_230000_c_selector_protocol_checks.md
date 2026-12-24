@@ -29,3 +29,15 @@
   (`API_BREAK`, exit 2) instead of `NO_CHANGE`. An equal value gives no finding,
   and neither does `#define OPT_A OPT_A`. A macro whose value is not a plain
   integer is named in `analysis_assurance.notes`.
+- **The Clang frontend sees through a top-level `const`.** It recorded no ABI
+  fact for a parameter, result, member or variable of type
+  `const long double`, `const char` or `void *const`, so
+  `int f(const long double)` rebuilt with `-mlong-double-64` read `NO_CHANGE`
+  (exit 0). It now reports `long_double_abi_changed` (exit 4), as the CastXML
+  frontend does. The two frontends also agree that `const long` and
+  `const long long` are the same on LP64. Create new Clang snapshots to use this.
+- **A lost or gained `const` is kept when the type is also respelled.**
+  `extern const double v` to `extern volatile double v`, and `typedef int t` to
+  `typedef const int t`, read `abi_equivalent_type_changed` (exit 0) with
+  CastXML. Both now keep their breaking type change (exit 4), because the object
+  moves to or from read-only storage.
