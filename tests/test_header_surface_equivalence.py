@@ -520,6 +520,7 @@ def _catalog_headers() -> list[Path]:
 @pytest.mark.parametrize(
     "header", _catalog_headers(), ids=lambda p: f"{p.parent.name}/{p.name}"
 )
+@pytest.mark.sparse_matrix(sample=5, offset=0)
 def test_catalog_headers_bind_equivalently(
     header: Path, tmp_path: Path, isolated_cache: None
 ) -> None:

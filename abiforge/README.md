@@ -93,8 +93,9 @@ checks the resulting binaries, client behavior and ABI verdicts. The
 `abiforge_full` tests rebuild the complete compiler option domains and verify
 the compact schedules against their reference observations. The
 [AbiForge matrices workflow](../.github/workflows/abiforge-matrices.yml) runs
-these tests weekly and on manual dispatch. On a pull request or a push to
-`main`, it runs the matrices whose test or AbiForge dependencies changed.
+these tests weekly and on manual dispatch. On a pull request it runs the
+matrices whose own test changed; the label `ci:full` adds those whose AbiForge
+dependencies changed.
 Mark new complete-matrix tests with both `integration` and `abiforge_full`.
 If the campaign is reached only through a subprocess, pass its module name
 to `abiforge_full` so the planner can follow its dependencies.

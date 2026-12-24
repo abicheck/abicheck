@@ -539,6 +539,7 @@ def _full_product_sweep(case: str) -> dict[str, set[tuple[str, str, str]]]:
 # so the union over cases is exactly the original claim.
 @pytest.mark.slow
 @pytest.mark.parametrize("case", list(CORPUS))
+@pytest.mark.sparse_matrix(sample=6)
 def test_fact_ablation_full_product(case: str) -> None:
     assert set(_FULL_PRODUCT_EXPECTED) == set(CONFIGS)
     found = _full_product_sweep(case)
