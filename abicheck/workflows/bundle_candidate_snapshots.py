@@ -36,8 +36,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .extraction import _canonical_library_key
-
 __all__ = [
     "CandidateDump",
     "CandidatePlan",
@@ -98,6 +96,10 @@ def plan_candidate_dumps(
     baseline binary or no staged baseline snapshot, or when two candidate
     files (or two members) share a release key.
     """
+    # The extraction package takes a third of a second to import, and the
+    # Action loads this module for every helper command.
+    from .extraction import _canonical_library_key
+
     if not members:
         raise CandidatePlanError("bundle has no members")
     by_key: dict[str, Path] = {}

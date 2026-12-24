@@ -15,7 +15,6 @@ on:
       - 'abiforge/**/*sycl*'
       - 'abiforge/**/*fortran*'
       - 'abiforge/fixtures/sycl_cpu/**'
-      - 'abiforge/coverage_ledger.json'
       - 'tests/*sycl*'
       - 'tests/test_fortran_module.py'
       - 'scripts/download_micromamba_linux64.sh'
@@ -25,6 +24,7 @@ on:
       - 'scripts/run_sycl_lane.py'
       - 'scripts/verify.py'
       - 'scripts/verify_module_lane.py'
+      - 'tests/pr_unit_selection.py'
       - 'pyproject.toml'
       - '.github/workflows/sycl.yml'
   schedule:
@@ -44,6 +44,8 @@ permissions:
 env:
   ABICHECK_TEST_MATRIX: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && 'sparse' || 'full' }}
   ABICHECK_WARM_CLI: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '1' || '' }}
+  # One part of the long test lists per pull request (tests/pytest_pr_slice.py).
+  ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || '' }}
 
 jobs:
   sycl-dpcpp:
@@ -63,6 +65,8 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
           persist-credentials: false
+          # The base commit too, for the changed files below.
+          fetch-depth: 2
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: '3.13'
@@ -85,6 +89,13 @@ jobs:
           echo "$RUNNER_TEMP/sycl-cuda/nvidia/cu13/bin" >> "$GITHUB_PATH"
       - name: Stage historical DPC++ release binaries
         run: python -m abiforge.run.sycl_releases "$RUNNER_TEMP/sycl-release-fixtures"
+      - name: Run every test this pull request changes
+        # The other long lists run one part per pull request (tests/pytest_pr_slice.py).
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+        run: |
+          set -euo pipefail
+          git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py \
+            | grep '^ABICHECK_TEST_CHANGED=' | tee -a "$GITHUB_ENV"
       - name: Real-compiler SYCL tests
         env:
           ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures

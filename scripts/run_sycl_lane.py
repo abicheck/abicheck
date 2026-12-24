@@ -6,7 +6,9 @@ Runs the real-compiler integration tests with
 each judged edit writes its ``sycl``-tier coverage cell, then checks those
 cells against ``verified_floor["sycl"]`` in ``abiforge/coverage_ledger.json``.
 A kind a real compiler build verified before and no longer does fails the
-lane, as a failing test does. Extra arguments go to pytest.
+lane, as a failing test does. A pull request runs one part of the edits
+(``ABICHECK_TEST_SLICE``), which cannot reach the floor, so only a whole run is
+held to it. Extra arguments go to pytest.
 
 Raise the floor from such a run with
 ``python -m abiforge.coverage report DIR --raise-floor sycl``.
@@ -43,6 +45,8 @@ def main(argv: list[str]) -> int:
         pytest = [sys.executable, "-I", str(_MODULE_RUNNER), "pytest", *TESTS]
         pytest += ["-m", "integration and sycl", *pytest_args]
         tests = subprocess.run(pytest, env=env, check=False).returncode
+        if os.environ.get("ABICHECK_TEST_SLICE"):
+            return tests
         report = subprocess.run(
             [
                 sys.executable,
