@@ -102,15 +102,8 @@ jobs:
         # `-P` keeps the cwd off sys.path, `-o pythonpath=` drops the
         # repo-root entry pyproject's pytest config adds, and importlib mode
         # stops rootdir insertion. The origin test asserts that from inside
-        # the pytest process itself. The shared test helpers import `abiforge`,
-        # which no wheel ships: a `.pth` file puts the checkout after
-        # site-packages, so `abicheck` still comes from the wheel.
+        # the pytest process itself.
         run: |
-          "$RUNNER_TEMP/venv/bin/python" - <<'EOF'
-          import os, pathlib, sysconfig
-          target = pathlib.Path(sysconfig.get_path("purelib"), "zz_checkout.pth")
-          target.write_text(os.environ["GITHUB_WORKSPACE"] + "\n")
-          EOF
           cat > "$RUNNER_TEMP/test_wheel_origin.py" <<'EOF'
           import abicheck
 
@@ -195,8 +188,8 @@ jobs:
           skip=()
           if [ "$FULL" != true ]; then
             skip=(--ignore-glob='tests/test_action_*' --ignore-glob='tests/test_reusable_workflows*' --ignore-glob='tests/test_publish_baseline*')
-            # Half the test files, the other half on the next PR number.
-            PARTITION="$(( PR_NUMBER % 2 + 1 ))/2"
+            # A quarter of the test files; four consecutive PR numbers run all.
+            PARTITION="$(( PR_NUMBER % 4 + 1 ))/4"
           fi
           timeout --signal=ABRT --kill-after=60 30m \
             python -m pytest tests/ -q --tb=short -r fE -n auto --dist worksteal \

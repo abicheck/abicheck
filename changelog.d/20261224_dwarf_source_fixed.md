@@ -19,7 +19,5 @@
   C runtime, is no type evidence for its exports: the result is `UNCONFIRMED`.
 - **`base_class_access_narrowed` from DWARF alone** is a risk, not a source
   break, like the other source-level facts a binary-only run observes.
-- **The snapshot cache directory follows the environment** of each run in one
-  process, not the environment at import.
 - **Home directory redaction** replaces the directory itself only: with the home
   `/root`, `/tmp/rooted` is no longer stored as `/tmp/~ed`.

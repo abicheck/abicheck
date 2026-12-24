@@ -411,7 +411,7 @@ floor**. CI collects the same selection on Linux with Python 3.14 in three
 before collection. `unit-tests-coverage` combines the data and enforces the
 floor once. The local `unit-pr` step runs the selection unsharded.
 
-`python-compat.yml` runs half the unit selection's files (by PR number), without
+`python-compat.yml` runs a quarter of the unit selection's files (by PR number), without
 coverage, on free-threaded 3.15 in each pull request, and all of it on both 3.15 builds weekly. The wheel-install
 smoke matrix covers 3.11 and 3.15 on pull requests, plus 3.12 and 3.14 weekly.
 
