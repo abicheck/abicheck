@@ -36,12 +36,21 @@ from __future__ import annotations
 import posixpath
 from typing import Any
 
+from .extraction_limitations import record_debug_limitation
+
 __all__ = ["decl_file_path", "decl_header_location"]
 
 #: Suffixes of a declaring file the snapshot records as a header location.
 #: A suffix-less path (a standard-library header) counts as a header too.
 _HEADER_LOCATION_SUFFIXES = frozenset(
     {".h", ".hh", ".hpp", ".hxx", ".h++", ".ipp", ".tpp", ".inc", ".inl", ".tcc"}
+)
+
+
+#: Recorded when an entry states its declaring file and no line table names it.
+UNREADABLE_DECL_FILES = (
+    "the DWARF line table does not name the file of some declarations, so the "
+    "header that declares them is not known"
 )
 
 
@@ -84,7 +93,9 @@ def decl_file_path(die: Any, CU: Any) -> str | None:
     """``path`` or ``path:line`` for the file *die* was declared in, or ``None``.
 
     ``None`` when the DIE has no ``DW_AT_decl_file``, when a DWARF 4 index is
-    the "no file" sentinel 0, or when the line program does not name the file.
+    the "no file" sentinel 0, or when the line program does not name the file;
+    the last is recorded as a limitation of the snapshot, since the entry says
+    a file exists.
     """
     attrs = die.attributes
     if "DW_AT_decl_file" not in attrs:
@@ -97,12 +108,15 @@ def decl_file_path(die: Any, CU: Any) -> str | None:
         return None
     try:
         line_prog = CU.dwarfinfo.line_program_for_CU(CU)
-        if line_prog is None:
-            return None
-        path = _file_path(line_prog.header, file_idx, _comp_dir(CU), CU)
-    except Exception:  # noqa: BLE001 -- decl_file is best-effort evidence
-        return None
+        path = (
+            _file_path(line_prog.header, file_idx, _comp_dir(CU), CU)
+            if line_prog is not None
+            else None
+        )
+    except Exception:  # noqa: BLE001 -- a damaged table fails in any way
+        path = None
     if path is None:
+        record_debug_limitation(UNREADABLE_DECL_FILES)
         return None
     if "DW_AT_decl_line" in attrs:
         line = attrs["DW_AT_decl_line"].value
@@ -145,17 +159,18 @@ def _file_path(header: Any, file_idx: int, comp_dir: str, CU: Any) -> str | None
         entry = files[file_idx]
         name = _entry_field(entry, "DW_LNCT_path", "name")
         dir_idx = _entry_field(entry, "DW_LNCT_directory_index", "dir_index") or 0
-        if dir_idx < len(dirs):
-            base = _under(comp_dir, _dir_name(dirs[dir_idx]))
-        else:
-            base = comp_dir
+        if dir_idx >= len(dirs) and (dir_idx or dirs):
+            return None
+        base = _under(comp_dir, _dir_name(dirs[dir_idx])) if dirs else comp_dir
     else:
         if file_idx - 1 >= len(files):
             return None
         entry = files[file_idx - 1]
         name = _entry_field(entry, "name", "DW_LNCT_path")
         dir_idx = _entry_field(entry, "dir_index", "DW_LNCT_directory_index") or 0
-        if dir_idx == 0 or dir_idx - 1 >= len(dirs):
+        if dir_idx > len(dirs):
+            return None
+        if dir_idx == 0:
             base = comp_dir
         else:
             base = _under(comp_dir, _dir_name(dirs[dir_idx - 1]))

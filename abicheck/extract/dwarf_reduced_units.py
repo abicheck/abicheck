@@ -21,6 +21,7 @@ from typing import Any
 
 from elftools.elf.elffile import ELFFile
 
+from ..dwarf_utils import unit_producer
 from ..model import Variable
 from ..model.debug_vocabulary import (
     ATOMIC,
@@ -28,7 +29,6 @@ from ..model.debug_vocabulary import (
     NAMESPACE,
     RVALUE_REFERENCE,
 )
-from .dwarf_companion_files import text
 from .dwarf_producer import unit_ranges
 from .elf_bulk_entries import symbols_of
 from .extraction_limitations import record_debug_limitation, record_vocabulary_gap
@@ -65,6 +65,8 @@ UNSCOPED_NAMES = (
 )
 
 _LEVEL = re.compile(r"-g(?:gdb|stabs|dwarf)?(\d?)")
+#: What Clang records for ``-g1`` and its own names of the level.
+_LINES_ONLY = ("-gline-tables-only", "-gmlt", "-gline-directives-only")
 _STRUCT_DEBUG = re.compile(r"-femit-struct-debug-(?!detailed=any\b)\S+")
 _ASSEMBLER = {0x8001, 0x0031}  # DW_LANG_Mips_Assembler, DW_LANG_Assembly
 _RUST = 0x1C  # DW_LANG_Rust
@@ -72,12 +74,12 @@ _ELSEWHERE = ("DW_AT_abstract_origin", "DW_AT_specification")
 
 
 def _producer(top: Any) -> str:
-    value = top.attributes.get("DW_AT_producer")
-    return "" if value is None else text(value.value)
+    return unit_producer(top)
 
 
 def _debug_level(producer: str) -> int | None:
-    """The ``-g`` level GCC records, options applied in order; ``None``: none.
+    """The ``-g`` level *producer* records, options applied in order; ``None``:
+    none.
 
     An option without a level raises the level to 2 and never lowers it.
     """
@@ -88,6 +90,8 @@ def _debug_level(producer: str) -> int | None:
             level = int(found[1]) if found[1] else max(level or 0, 2)
         elif re.fullmatch(r"-gdwarf-\d", option):
             level = max(level or 0, 2)
+        elif option in _LINES_ONLY:
+            level = 1
     return level
 
 

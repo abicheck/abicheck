@@ -179,8 +179,24 @@ def _trivial(snap: AbiSnapshot, function: Function, slot: str, rec: RecordType) 
     return stated.get(slot) == "trivial"
 
 
+def _decline_wide_vectors(old: AbiSnapshot, new: AbiSnapshot) -> None:
+    """Record each function whose wide vector's place either build leaves open."""
+    sides = old.declarations.debug_advanced, new.declarations.debug_advanced
+    if sides[0] is None or sides[1] is None:
+        return
+    before, after = (side.value_abi_traits for side in sides if side is not None)
+    for symbol in sorted(before.keys() & after.keys()):
+        if "@vector:unknown" in before[symbol] + after[symbol]:
+            record_declined(
+                symbol,
+                "its vector travels in a register or in memory by the instruction "
+                "set it was built for, which the debug info does not record",
+            )
+
+
 @registry.detector("value_passing")
 def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    _decline_wide_vectors(old, new)
     before, after = passing_side(old), passing_side(new)
     if before is None or after is None or before.rule is not after.rule:
         return []

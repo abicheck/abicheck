@@ -18,7 +18,9 @@ how two value-ABI trait fingerprints are compared.
 
 Moved out of ``dwarf_advanced.py`` (at its no-growth ratchet). A trait
 fingerprint is ``"ret:<t>|p0:<t>|..."`` with ``<t>`` one of ``trivial``,
-``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`.
+``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`. A slot holding a wide vector
+also has a ``<slot>@vector`` part, ``register`` or ``memory``
+(``dwarf_vector_passing``).
 
 Unknown is the answer for an aggregate whose definition the unit does not
 carry: clang's type homing writes ``std::string`` as a declaration-only DIE
@@ -84,7 +86,9 @@ def declared_triviality(type_die: Any) -> str | None:
 def comparable_traits(old_trait: str, new_trait: str) -> tuple[str, str]:
     """*old_trait* and *new_trait* without each slot either side reads as
     :data:`VALUE_ABI_TRAIT_UNKNOWN`: an unknown triviality is no evidence of a
-    change, in either direction (the other slots are still compared)."""
+    change, in either direction (the other slots are still compared). A
+    ``<slot>@vector`` only one side states is dropped too: the other side's
+    build recorded no switches, or another ``abicheck`` read it."""
 
     def slots(trait: str) -> dict[str, str]:
         return dict(part.split(":", 1) for part in trait.split("|") if ":" in part)
@@ -95,6 +99,7 @@ def comparable_traits(old_trait: str, new_trait: str) -> tuple[str, str]:
         for k, v in (*old_slots.items(), *new_slots.items())
         if v == VALUE_ABI_TRAIT_UNKNOWN
     }
+    unknown |= {k for k in old_slots.keys() ^ new_slots.keys() if "@" in k}
     if not unknown:
         return old_trait, new_trait
 

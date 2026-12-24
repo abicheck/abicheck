@@ -98,6 +98,11 @@ class Construct:
     silent: tuple[tuple[str, str], ...] = ()
     #: Kinds that state the edit once, at the type every claimed entity names.
     at_type: frozenset[str] = frozenset()
+    #: Switches of the construct's own unit, before and after the edit.
+    switches: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
+
+    def flags(self, side: str) -> tuple[str, ...]:
+        return self.switches[side != "old"]
 
     def silence(self, producer: str, encoding: Encoding) -> str:
         """Why *producer* under *encoding* cannot show the edit; empty: it can."""
@@ -284,6 +289,13 @@ ENCODINGS: tuple[Encoding, ...] = (
         reduced=True,
     ),
     Encoding("line-tables", ("-gline-tables-only",), ("clang",), reduced=True),
+    Encoding("recorded4", ("-gdwarf-4", "-grecord-gcc-switches"), ("clang",)),
+    Encoding(
+        "line-tables-recorded",
+        ("-gdwarf-5", "-gline-tables-only", "-grecord-gcc-switches"),
+        ("clang",),
+        reduced=True,
+    ),
     Encoding(
         "split5-lost", ("-gdwarf-5", "-gsplit-dwarf"), post="drop-dwo", reduced=True
     ),
@@ -336,6 +348,42 @@ _ONE_PLACE = (
         )
     ),
 )
+
+
+#: A plain wide vector, and a structure holding one, where they never move.
+_BY_ADDRESS = "Windows passes the address of a copy"
+_VECTOR_STAYS = {
+    False: (("gcc/pe", _BY_ADDRESS),),
+    True: (("pe", _BY_ADDRESS), *_ONE_PLACE[:3]),
+}
+
+
+def _vector_place(
+    name: str,
+    spelling: str,
+    switches: tuple[str, str],
+    width: int = 32,
+    moves: bool = True,
+) -> Construct:
+    """One wide vector passed by value, its unit rebuilt with another switch.
+
+    GCC records the switch by itself, Clang when asked to.
+    """
+    text = (
+        f"typedef float $vec __attribute__((vector_size({width})));"
+        f"struct $rec {{ $vec v; }}; {spelling} $use({spelling} x) {{ return x; }}"
+    )
+    claim = Claim("use", frozenset({"VALUE_ABI_TRAIT_CHANGED"}))
+    old, new = (("-grecord-gcc-switches", switch) for switch in switches)
+    return Construct(
+        name,
+        "c",
+        text,
+        text,
+        (claim,) if moves else (),
+        silent=_VECTOR_STAYS[spelling.startswith("struct")] if moves else (),
+        switches=(old, new),
+    )
 
 
 def _swap(
@@ -1370,6 +1418,12 @@ _DECLARATIONS: tuple[Construct, ...] = (
         (Claim("use", frozenset({"VALUE_ABI_TRAIT_CHANGED"})),),
         silent=_ONE_PLACE,
     ),
+    _vector_place("vector_to_register", "$vec", ("-mno-avx", "-mavx")),
+    _vector_place("vector_to_memory", "$vec", ("-mavx2", "-mno-avx")),
+    _vector_place("vector_record_to_register", "struct $rec", ("-mno-avx", "-mavx")),
+    _vector_place("vector_to_zmm", "$vec", ("-mavx2", "-mavx512f"), 64),
+    _vector_place("vector_stays_in_register", "$vec", ("-mavx", "-mavx2"), moves=False),
+    _vector_place("vector_stays_in_memory", "$vec", ("-mavx", "-mavx2"), 64, False),
     Construct(
         "bitfield_after",
         "c",

@@ -50,7 +50,9 @@ def test_names_are_unique_and_never_prefix_each_other() -> None:
 def test_a_claim_needs_an_edit_and_an_edit_of_the_abi_needs_a_claim() -> None:
     for construct in CONSTRUCTS:
         if construct.claims:
-            assert construct.old != construct.new, construct.name
+            edited = construct.old != construct.new
+            before, after = construct.switches
+            assert edited or before != after, construct.name
             assert all(claim.kinds for claim in construct.claims), construct.name
         assert "$" in construct.old and "$" in construct.new, construct.name
 

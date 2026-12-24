@@ -157,18 +157,20 @@ def supported(
 ) -> bool:
     """Whether *tc* compiles both sides of *construct* (asked, never assumed).
 
-    An attribute the target ignores leaves an edit that changes nothing.
+    An attribute or a switch the target ignores leaves an edit that changes
+    nothing.
     """
     ignored = "ignored-attributes" if tc.family == "clang" else "attributes"
+    unused = ("-Werror=unused-command-line-argument",) if tc.family == "clang" else ()
     with TemporaryDirectory(prefix="dwarf-catalog-probe-") as tmp:
         work = Path(tmp)
         for side in ("old", "new"):
             (work / f"{construct.name}{_suffix(construct)}").write_text(
                 construct.source(side), encoding="utf-8"
             )
-            if _run(
-                _compile(tc, construct, (f"-Werror={ignored}", *target)), work
-            ).returncode:
+            asked = (f"-Werror={ignored}", *target, *construct.flags(side))
+            asked += unused if any(construct.switches) else ()
+            if _run(_compile(tc, construct, asked), work).returncode:
                 return False
     return True
 
@@ -186,7 +188,8 @@ def build(
         (work / f"{construct.name}{_suffix(construct)}").write_text(
             construct.source(side), encoding="utf-8"
         )
-        _checked(_compile(tc, construct, ("-w", *encoding.flags)), work)
+        flags = ("-w", *encoding.flags, *construct.flags(side))
+        _checked(_compile(tc, construct, flags), work)
     if encoding.image != "elf":
         _link_image(tc, encoding, [f"{c.name}.o" for c in constructs], work)
         return work / LIBRARY

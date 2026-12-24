@@ -13,7 +13,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from abicheck.extract.dwarf_decl_file import decl_file_path, decl_header_location
+from abicheck.extract.dwarf_decl_file import (
+    UNREADABLE_DECL_FILES,
+    decl_file_path,
+    decl_header_location,
+)
+from abicheck.extract.extraction_limitations import collecting_extraction_limitations
 
 COMP_DIR = b"/work/build"
 
@@ -165,16 +170,13 @@ def test_dwarf4_index_past_the_file_table_resolves_to_none() -> None:
     assert decl_file_path(_Die(9, 4), cu) is None
 
 
-def test_directory_index_past_the_table_falls_back_to_compilation_directory() -> None:
-    cu = _cu(5, [{"DW_LNCT_path": b"api.h", "DW_LNCT_directory_index": 7}], [COMP_DIR])
-    assert decl_file_path(_Die(0, None), cu) == "/work/build/api.h"
-
-
-def test_dwarf4_directory_index_past_the_table_falls_back_to_compilation_directory() -> (
+def test_a_directory_past_the_table_is_not_taken_for_the_compilation_directory() -> (
     None
 ):
+    cu = _cu(5, [{"DW_LNCT_path": b"api.h", "DW_LNCT_directory_index": 7}], [COMP_DIR])
+    assert decl_file_path(_Die(0, None), cu) is None
     cu = _cu(4, [{"name": b"api.h", "dir_index": 9}], [b"lib"])
-    assert decl_file_path(_Die(1, None), cu) == "/work/build/api.h"
+    assert decl_file_path(_Die(1, None), cu) is None
 
 
 def test_keyed_directory_entry_is_read_by_its_path_key() -> None:
@@ -199,3 +201,47 @@ def test_zero_declaration_line_is_recorded_without_a_line() -> None:
         [COMP_DIR, b"lib"],
     )
     assert decl_file_path(_Die(0, 0), cu) == "/work/build/lib/api.h"
+
+
+def _broken(kind: str, version: int) -> SimpleNamespace:
+    """A unit whose line table cannot name file 2."""
+    name, folder = (
+        ("DW_LNCT_path", "DW_LNCT_directory_index")
+        if version >= 5
+        else ("name", "dir_index")
+    )
+    cu = _cu(version, [{name: b"lib.c", folder: 0}] * 4, [COMP_DIR])
+    if kind == "raises":
+
+        def fail(_cu: object) -> None:
+            raise ValueError("bad line program")
+
+        cu.dwarfinfo.line_program_for_CU = fail
+    elif kind == "absent":
+        cu.dwarfinfo.line_program_for_CU = lambda _cu: None
+    elif kind == "no such file":
+        cu = _cu(version, [], [COMP_DIR])
+    elif kind == "no such directory":
+        cu = _cu(version, [{name: b"api.h", folder: 7}] * 4, [COMP_DIR])
+    return cu
+
+
+@pytest.mark.parametrize("version", [2, 3, 4, 5])
+@pytest.mark.parametrize(
+    "kind", ["raises", "absent", "no such file", "no such directory"]
+)
+def test_a_stated_file_that_cannot_be_named_is_disclosed(kind, version) -> None:
+    with collecting_extraction_limitations() as recorded:
+        assert decl_file_path(_Die(2, 4), _broken(kind, version)) is None
+    assert recorded == [UNREADABLE_DECL_FILES]
+
+
+@pytest.mark.parametrize("version", [2, 3, 4, 5])
+def test_a_named_or_unstated_file_discloses_nothing(version) -> None:
+    with collecting_extraction_limitations() as recorded:
+        cu = _broken("none", version)
+        assert decl_file_path(_Die(2, 4), cu) == "/work/build/lib.c:4"
+        assert decl_file_path(SimpleNamespace(attributes={}), cu) is None
+        if version < 5:
+            assert decl_file_path(_Die(0, 4), cu) is None
+    assert recorded == []

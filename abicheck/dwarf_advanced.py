@@ -53,8 +53,9 @@ from .dwarf_utils import (
     attr_str as _attr_str,
     resolve_die_ref as _resolve_die_ref,
     resolve_type_die as _resolve_type_die,
+    unit_producer,
 )
-from .extract import dwarf_subtree_index as _dsi
+from .extract import dwarf_subtree_index as _dsi, dwarf_vector_passing as _dvp
 from .extract.dwarf_records import is_static_data_member
 from .extract.dwarf_refs import absolute_ref, die_at
 from .extract.dwarf_type_alignment import (
@@ -149,7 +150,7 @@ def _process_cu(CU: Any, meta: AdvancedDwarfMetadata) -> None:
     # every CU, because a flag like -fshort-enums can be applied to only some
     # translation units and would otherwise be missed if it were absent from the
     # first CU (G23-C).
-    producer = _attr_str(top, "DW_AT_producer")
+    producer = unit_producer(top)
     if producer:
         parsed = _parse_producer(producer)
         if not meta.toolchain.producer_string:
@@ -406,21 +407,18 @@ def _value_abi_trait_for_type(
         return None
 
     t = _unwrap_qualifiers(t0, CU, cache=cache)
+    wide = _dvp.wide_vector(t, CU)
+    vector = f"{_dvp.VECTOR_SLOT}{wide}" if wide else ""
     if t.tag not in ("DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"):
-        return None
+        return vector or None
 
-    declared = declared_triviality(t)
-    if declared is not None:
-        return declared
-
-    nontrivial_cache = cache.nontrivial if cache is not None else None
-    # Pass CU so member-type non-triviality (e.g. struct Outer { std::string s; }) is detected
-    triviality = (
-        "nontrivial"
-        if _is_nontrivial_aggregate(t, cache=nontrivial_cache, CU=CU)
-        else "trivial"
-    )
-    return triviality  # "trivial" or "nontrivial"
+    trait = declared_triviality(t)
+    if trait is None:
+        # CU: a member type's non-triviality (struct Outer { std::string s; }) counts
+        seen = cache.nontrivial if cache is not None else None
+        nontrivial = _is_nontrivial_aggregate(t, cache=seen, CU=CU)
+        trait = "nontrivial" if nontrivial else "trivial"
+    return trait + vector if trait == "trivial" else trait
 
 
 def _aggregate_byte_size_for_typed_die(
@@ -567,7 +565,7 @@ def _extract_calling_convention(
     parts: list[str] = []
     ret_trait, ret_size, ret_unaligned = _return_facts(die, CU, cache)
     if ret_trait is not None:
-        parts.append(f"ret:{ret_trait}")
+        parts.extend(_dvp.passing_parts("ret", ret_trait, CU, meta.target_arch))
         if ret_size is not None:
             meta.return_value_sizes[key] = ret_size
         if ret_unaligned:
@@ -582,7 +580,7 @@ def _extract_calling_convention(
             else _param_trait_for_ref(ref, CU, cache)
         )
         if ptrait is not None:
-            parts.append(f"p{pidx}:{ptrait}")
+            parts.extend(_dvp.passing_parts(f"p{pidx}", ptrait, CU, meta.target_arch))
         pidx += 1
     if parts:
         meta.value_abi_traits[key] = "|".join(parts)
