@@ -249,7 +249,7 @@ def start() -> Callable[[], None]:
     directory = tempfile.mkdtemp(prefix="abicheck-warm-")
     path = os.path.join(directory, "s")
     server = subprocess.Popen(
-        [sys.executable, "-m", "abiforge.run.warm_cli", "--serve", path],
+        [sys.executable, "-m", "abiforge.checkers.warm_cli", "--serve", path],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         text=True,

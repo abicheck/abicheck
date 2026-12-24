@@ -753,7 +753,7 @@ def _make_git_hermetic() -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    from abiforge.run import warm_cli
+    from abiforge.checkers import warm_cli
     from tests._abiforge_pytest import apply_pytest_options
 
     if spec := config.getoption(partition.OPTION):

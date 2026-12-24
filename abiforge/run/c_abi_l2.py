@@ -14,13 +14,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.abicheck_readers import (
     c_abi_profile,
     dependency_witness,
     report_has_l2_header_evidence,
 )
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
-from abiforge.run import warm_cli
 from abiforge.run.c_abi_l2_bitfields import (
     MS_BITFIELD_OPTIONS,
     build_ms_bitfields,

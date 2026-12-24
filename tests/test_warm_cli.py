@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.run import warm_cli
+from abiforge.checkers import warm_cli
 from tests._abicheck_subprocess import REPO_ROOT, abicheck_env, abicheck_module_command
 
 pytestmark = pytest.mark.skipif(

@@ -258,7 +258,7 @@ repeating them on `main`.
 
 Each `abicheck` command a test runs used to import the CLI again, most of a
 small command's time. The sparse Linux run now forks each command from one
-process that has imported it (`abiforge/run/warm_cli.py`): 217 C ABI witnesses
+process that has imported it (`abiforge/checkers/warm_cli.py`): 217 C ABI witnesses
 took 7m47s instead of 15m17s on the same 4-worker machine, with the same
 results. The weekly full run still starts plain interpreters.
 

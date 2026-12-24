@@ -21,7 +21,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from abiforge.run import warm_cli
+from abiforge.checkers import warm_cli
 
 #: The checkout this helper belongs to (``tests/`` is one level below it).
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +40,7 @@ def abicheck_command(*args: str | os.PathLike[str]) -> list[str]:
 
     ``sys.executable -m abicheck`` rather than the console script, so the
     interpreter and the package are the ones under test. A session with a warm
-    CLI server gets the argv of its client instead (``abiforge.run.warm_cli``).
+    CLI server gets the argv of its client instead (``abiforge.checkers.warm_cli``).
     """
     return warm_cli.command(*args)
 
