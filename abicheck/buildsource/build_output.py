@@ -45,10 +45,11 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from ..model.link_facts import normalize_source_path
 from .build_evidence import BuildEvidence
 from .build_output_profile import BuildOutputProfile, build_system_issues
 from .inputs_pack import is_inputs_pack, load_inputs_manifest, read_source_facts
-from .link_attribution import attribute_sources_to_targets, normalize_source_path
+from .link_attribution import attribute_sources_to_targets
 
 #: Schema discriminator stamped into every ``build-output.json`` (ADR-047 §2).
 BUILD_OUTPUT_SCHEMA = "abicheck.build-output/v1"

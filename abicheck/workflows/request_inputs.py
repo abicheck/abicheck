@@ -149,7 +149,7 @@ class InputSpec:
     # evidence collection to, instead of a workspace-wide query -- a
     # programmatic-API-only knob since the CLI's own `dump --build-target`
     # flag was removed (`.abicheck.yml`'s `build.targets` is the only
-    # front-end-driven source now). Bazel only so far. Empty (the default)
+    # front-end-driven source now). Empty (the default)
     # falls back to a discovered/explicit `.abicheck.yml`'s `build.targets`
     # (`workflows.plan._discovered_config_build_targets`,
     # `buildsource.embed.embed_build_source`'s own fallback), which also

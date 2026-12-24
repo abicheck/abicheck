@@ -29,6 +29,7 @@ from test_verify_profiles import ROOT, _read, _step, verify
 #: The lanes integration.yml and sycl.yml own. Each one is a verify.py step, so CI and a
 #: local `--profile full --only <step>` run one definition rather than two.
 _INTEGRATION_WORKFLOW_STEPS = {
+    "bazel",
     "integration",
     "integration-platform",
     "standalone-module-coverage",
@@ -189,6 +190,7 @@ def test_integration_step_leaves_tool_lane_tests_to_their_lanes() -> None:
         ("libabigail", "libabigail-parity"),
         ("abicc", "abicc-parity"),
         ("msvc", "msvc"),
+        ("bazel", "bazel"),
     ):
         assert f"not {marker}" in expr, marker
         lane_cmd = _step(lane).cmd

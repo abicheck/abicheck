@@ -39,6 +39,7 @@ from typing import Any
 from ..model import AbiSnapshot
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.link_facts import unit_owner_names
 from .cross_source_checks_base import (
     PROVIDER_BINARY_EXPORTS,
     PROVIDER_BUILD_CONFIG,
@@ -158,8 +159,8 @@ def _define_value_conflicts(label: str, units: list[Any]) -> list[Change]:
 def _check_compile_context_conflict(snapshot: AbiSnapshot, cfg: Any) -> _CheckOutput:  # noqa: ARG001 -- runner-table signature (snapshot, cfg)
     """L3 compile units of one build target carry conflicting ABI contexts, RISK.
 
-    Groups the L3 compile units by ``target_id`` (untargeted units share the one
-    ``""`` bucket — exactly the aggregation that hides the conflict) and flags a
+    Groups the L3 compile units by target, or by the file they are linked into
+    when the build names no targets (units with neither share the one ``""`` bucket — exactly the aggregation that hides the conflict) and flags a
     target whose units disagree on an ABI-relevant flag family (``-frtti`` vs
     ``-fno-rtti`` …) or bind the same value-carrying define to two values.
     Aggregating such units into one synthetic context silently keeps one and
@@ -176,8 +177,12 @@ def _check_compile_context_conflict(snapshot: AbiSnapshot, cfg: Any) -> _CheckOu
         )
 
     by_target: dict[str, list[Any]] = {}
-    for cu in build.compile_units:
-        by_target.setdefault(cu.target_id or "", []).append(cu)
+    for cu, owner in zip(
+        build.compile_units,
+        unit_owner_names(build.compile_units, build.link_units),
+        strict=True,
+    ):
+        by_target.setdefault(owner, []).append(cu)
 
     findings: list[Change] = []
     for target_id, units in sorted(by_target.items()):

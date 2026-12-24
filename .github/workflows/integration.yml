@@ -117,7 +117,7 @@ jobs:
         # `collect2: ld returned 1` without it).
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ cmake clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 3 && 'abi-compliance-checker abi-dumper gfortran rustc cbindgen' || '' }}
+          packages: gcc g++ cmake ninja-build meson autoconf automake libtool clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 3 && 'abi-compliance-checker abi-dumper gfortran rustc cbindgen' || '' }}
       - name: Install Go for the C facade checks
         if: matrix.shard == 3
         uses: ./.github/actions/install-system-deps
@@ -527,3 +527,37 @@ jobs:
           path: edit-corpus-coverage-report.json
           if-no-files-found: ignore
           retention-days: 30
+
+  bazel:
+    # Build evidence from a real Bazel workspace, on the newest Bazel 9
+    # (tests/test_real_build_systems.py). Its own job: each case starts a Bazel
+    # server, and a new release must not redden an integration shard.
+    if: github.event.schedule != '37 2 * * 1-6'
+    name: bazel (9.x)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Resolved by the runner image's bazelisk; overrides .bazelversion.
+      USE_BAZEL_VERSION: 9.x
+      # Every case: the floor counts them, and one build system is one axis value.
+      ABICHECK_TEST_MATRIX: full
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+      - name: Install package
+        run: pip install -e ".[dev]"
+      - name: Show the Bazel version
+        # Fails here, not as a skipped lane, when the image has no bazelisk or
+        # it resolved another major.
+        run: |
+          set -euo pipefail
+          bazel --version | tee /dev/stderr | grep -q '^bazel 9\.'
+      - name: Real Bazel build evidence
+        env:
+          PYTEST_ADDOPTS: -n 2 -rs
+        run: python scripts/verify.py --profile full --only bazel --require-complete

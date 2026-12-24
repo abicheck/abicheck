@@ -11,6 +11,7 @@ suite as a whole is not quick: budget ~12 minutes at 4-way parallelism.
 | `integration` | castxml + gcc/g++ | DWARF/ELF parsing changes |
 | `libabigail` | abidiff + gcc/g++ | parity vs libabigail |
 | `abicc` | `abi-compliance-checker` + gcc/g++ | parity vs ABICC |
+| `bazel` | bazel or bazelisk + network | real Bazel workspace; `integration.yml`'s `bazel` job, not the shards |
 | `msvc` | MSVC `cl.exe` (Windows) | MSVC+PDB end-to-end (`msvc` step, `integration.yml` Windows leg) |
 | `slow` | varies | hypothesis / property-based / perf — CI's `slow-tests` job (`slow and not integration`; a test with both markers runs in the integration lane) |
 | `golden` | golden files in `tests/golden/` | output-format snapshots |
