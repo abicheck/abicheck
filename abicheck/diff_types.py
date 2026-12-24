@@ -42,7 +42,11 @@ from .compare.record_layout import (
     record_layout_index,
 )
 from .compare.stripped_sides import removals_are_unconfirmed
-from .compare.template_instance_absence import TemplateInstanceAbsence
+from .compare.template_instance_absence import (
+    TemplateInstanceAbsence,
+    became_opaque,
+    unmeasured_pair_changes,
+)
 from .compare.type_map_pair import comparable_template_patterns
 from .compare.typedefs import (
     diff_typedefs,
@@ -196,6 +200,9 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
             continue
         matched_new_ids.add(id(t_new))
+        if (unmeasured := unmeasured_pair_changes(old, new, t_old, t_new)) is not None:
+            changes.extend(unmeasured)
+            continue
         changes.extend(
             _diff_type_pair(
                 name,
@@ -205,8 +212,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 new_funcs,
                 old_types,
                 new_types,
-                # Per-type key, not a whole-snapshot gate: correctly supports
-                # a --ast-frontend hybrid snapshot (G28 Phase 3), where
+                # Per-type key: supports a hybrid snapshot (G28 Phase 3), where
                 # is_abstract's producer is recorded per declaration, not
                 # uniformly across the whole snapshot. both_known_backed_fact
                 # (not the narrower both_castxml_backed_fact): G31 Phase C's
@@ -332,17 +338,7 @@ def _diff_type_pair(
     changes: list[Change] = []
 
     if not t_old.is_opaque and t_new.is_opaque:
-        changes.append(
-            make_change(
-                ChangeKind.TYPE_BECAME_OPAQUE,
-                symbol=name,
-                name=name,
-                old_value="complete",
-                new_value="opaque",
-                entity_id=t_old.entity_id or t_new.entity_id,
-            )
-        )
-        return changes
+        return [became_opaque(name, t_old, t_new)]
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
     changes.extend(embedded_aggregate_changes(name, t_old, t_new))
     if not t_old.is_union:

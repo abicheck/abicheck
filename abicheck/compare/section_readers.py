@@ -56,7 +56,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "char8t_migration": frozenset(["binary", "declarations", "provenance", "types"]),
     "const_overloads": frozenset(["binary", "declarations"]),
     "constants": frozenset(["debug", "declarations", "semantic_ir"]),
-    "ctor_overload_ambiguity": frozenset(["declarations", "semantic_ir", "types"]),
+    "ctor_overload_ambiguity": frozenset(
+        ["debug", "declarations", "semantic_ir", "types"]
+    ),
     "dwarf": frozenset(["binary", "debug", "declarations", "provenance", "types"]),
     "dwarf_layout_coherence": frozenset(["layout", "provenance"]),
     "elf": frozenset(["binary", "debug", "declarations", "provenance"]),

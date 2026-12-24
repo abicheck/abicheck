@@ -79,6 +79,10 @@ _GRAPH = (
     "(_graph_origins) are legitimately absent below source, and the rule "
     "then falls back to the castxml class-head reading"
 )
+_TEMPLATE_DEFINED = (
+    "tells a specialization the headers only name from an opaque one; it is "
+    "cleared together with the records it qualifies"
+)
 _BUILD_MODE = (
     "re-derived from the always-present mangled symbols when the recorded "
     "L3 build mode is absent (_effective_build_mode)"
@@ -122,6 +126,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
+            "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -133,12 +138,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "ctor_overload_ambiguity": DetectorInputs(
         tolerates={
+            "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
     ),
     "variables": DetectorInputs(
         tolerates={
+            "class_template_defined": _TEMPLATE_DEFINED,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
@@ -264,6 +271,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "kabi": _NONE,
     "layout_descriptor": DetectorInputs(
         requires=frozenset(["declarations.types"]),
+        tolerates={
+            "class_template_defined": _TEMPLATE_DEFINED,
+        },
     ),
     "dwarf_layout_coherence": _NONE,
     "long_double": DetectorInputs(
@@ -417,6 +427,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "class_template_min_args": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
@@ -555,6 +567,7 @@ RULE_INPUTS: dict[str, DetectorInputs] = {
         DetectorInputs(
             tolerates={
                 "from_headers": _FROM_HEADERS,
+                "class_template_defined": _TEMPLATE_DEFINED,
                 "surface_graph": _GRAPH,
                 "declarations.types": (
                     "specialization enumeration only; at binary the type "

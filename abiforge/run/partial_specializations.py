@@ -85,7 +85,7 @@ def replay_anonymous_union_split(out: Path, cc: str) -> dict[str, Any]:
         and row["checker"]
         == {
             "verdict": "BREAKING",
-            "findings": [("TYPE_FIELD_TYPE_CHANGED", "Storage<type-parameter-0-0, 0>")],
+            "findings": [("ANON_FIELD_CHANGED", "Storage<type-parameter-0-0, 0>")],
         }
     )
     return row
@@ -99,7 +99,7 @@ def replay_nested_anonymous_aggregate(out: Path, cc: str) -> dict[str, Any]:
         not row["old_client_compiles"]
         and row["preserving_client_compiles"]
         and row["checker"]["verdict"] in {"API_BREAK", "BREAKING"}
-        and row["checker"]["findings"] == [("TYPE_FIELD_TYPE_CHANGED", "Storage")]
+        and row["checker"]["findings"] == [("ANON_FIELD_CHANGED", "Storage")]
     )
     return row
 

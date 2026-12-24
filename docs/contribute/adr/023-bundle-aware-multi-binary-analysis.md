@@ -51,6 +51,23 @@ confusion when a public-surface-scoped policy doesn't suppress a
 `bundle_*` finding on an internal symbol. See
 [G38](../plans/g38-bundle-facts-model-and-multibuild-comparability.md) for
 the phased plan closing all four.
+**Amendment (2026-12-23):** two decisions about what a release's libraries show
+together.
+(1) `bundle_manifest_instantiation_removed` (`BREAKING`) now requires that the
+old bundle kept the promise. Before, comparing a release with itself could
+report a removal, because only the new side was checked. A promise neither side
+keeps is `bundle_manifest_entry_unsatisfied` (`COMPATIBLE_WITH_RISK`), so such a
+run exits 0 where it exited 4; a policy override restores the failure. A symbol
+the old bundle exported from the wrong library and the new one does not export
+at all is still a removal.
+(2) `bundle_duplicate_provider` (`COMPATIBLE_WITH_RISK`), which had no caller
+since `scan --artifact-set` was retired, is reported by a comparison when the
+release adds the ambiguity, and by `compare --no-baseline DIR` whenever it
+exists. Two definitions compete only if a consumer could bind to either: strong,
+default, not separated by version nodes, and in libraries with different SONAME
+families that something can link against. The audit takes
+`--instantiation-manifest` as well (ADR-068 D2) and reports both kinds in the
+additive `set_findings` list (audit-set schema 1.1).
 **Decision maker:** Nikolay Petrov
 
 ---

@@ -85,7 +85,7 @@ def test_anonymous_union_split_breaks_the_old_client(tmp_path):
     assert compared.returncode == 4
     changes = json.loads(report.read_text())["changes"]
     assert [(c["kind"], c["symbol"], c["field_name"]) for c in changes] == [
-        ("type_field_type_changed", "Storage<type-parameter-0-0, 0>", "first"),
+        ("anon_field_changed", "Storage<type-parameter-0-0, 0>", "first"),
     ]
 
 
@@ -163,7 +163,7 @@ def test_nested_anonymous_membership_survives_snapshot_round_trip(tmp_path):
     assert compared.returncode == 4
     changes = json.loads(report.read_text())["changes"]
     assert [(c["kind"], c["symbol"], c["field_name"]) for c in changes] == [
-        ("type_field_type_changed", "Storage", "first")
+        ("anon_field_changed", "Storage", "first")
     ]
     legacy = json.loads(snapshots["old"].read_text())
     legacy["sections"]["declarations"]["extensions"].pop(

@@ -24,7 +24,8 @@ CLAIMS = ("NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK")
 
 
 def _report(verdict: str, observed: str | None) -> str:
-    doc: dict[str, object] = {"verdict": verdict, "changes": [{"kind": "k"}]}
+    change = {"kind": "k", "impact": "What it means.", "remediation": "What to do."}
+    doc: dict[str, object] = {"verdict": verdict, "changes": [change]}
     if observed is not None:
         doc["unconfirmed"] = {"observed_verdict": observed}
     return json.dumps(doc)

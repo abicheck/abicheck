@@ -179,7 +179,7 @@ def _change_row(
         ),
         "affected_symbols": list(affected) if affected else [],
         "caused_count": getattr(c, "caused_count", 0) or 0,
-        "impact": impact_text_for(kind, evidence_status) if kind else None,
+        "impact": impact_text_for(c, evidence_status) if kind else None,
         "contract_relevance": getattr(relevance, "value", None),
         "contract_reason_code": getattr(c, "contract_reason_code", None),
         "contract_assurance": getattr(assurance, "value", None),
@@ -428,6 +428,7 @@ def build_markdown_document(
                     else envelope.findings_for(changes),
                     severity_config=severity_config,
                     accepted=accepted_break_ids(result),
+                    evidence_tiers=result.evidence_tiers,
                 )
             ]
         ),

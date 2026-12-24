@@ -24,10 +24,14 @@ def review_groups_for(
     """Review groups over *findings*, gated under *envelope*'s own scheme."""
     config = None if envelope is None else envelope.severity_config
     accepted = frozenset() if envelope is None else accepted_break_ids(envelope.result)
+    tiers = () if envelope is None else envelope.result.evidence_tiers
     return tuple(
         group.to_dict()
         for group in build_review_groups(
-            findings, severity_config=config, accepted=accepted
+            findings,
+            severity_config=config,
+            accepted=accepted,
+            evidence_tiers=tiers,
         )
     )
 

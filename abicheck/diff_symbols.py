@@ -80,7 +80,7 @@ from .compare.public_surface import (
     reconciled_variable_surfaces,
     should_filter_transitive_runtime_symbols,
 )
-from .compare.template_instance_absence import TemplateInstanceAbsence
+from .compare.template_instance_absence import TemplateInstanceAbsence, measured_types
 from .compare.type_map_pair import TypeMap, type_map_key
 from .compare.value_parameter_convention import call_boundary_changes
 from .detector_registry import registry
@@ -596,7 +596,7 @@ def _diff_ctor_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
     # Ambiguity-safe, spelling-normalized matching (Codex review, PR #608
     # follow-up) — see _class_identity_aliases.
     aliases = _class_identity_aliases(
-        build_type_map(old.declarations.types), build_type_map(new.declarations.types)
+        build_type_map(measured_types(old)), build_type_map(new.declarations.types)
     )
     if not aliases:
         return []
@@ -907,8 +907,7 @@ def _diff_anon_fields(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         t_new = lookup_matched_type(old_map, new_map, t_old)
         if t_new is None:
             continue
-        # Bare, not the qualified matching key.
-        name = t_old.name
+        name = t_old.name  # bare, not the qualified matching key
         changes.extend(check_anon_fields_for_type(name, t_old, t_new))
 
     return changes

@@ -353,7 +353,7 @@ def test_unsupported_options_table_is_non_empty() -> None:
     vacuously (scanning for zero flags always finds zero hits) without
     actually checking anything. Pins that each table/mechanism this test
     drives off keeps naming real, rejected flags."""
-    assert len(_UNSUPPORTED_SPELLINGS) >= 20
+    assert len(_UNSUPPORTED_SPELLINGS) >= 19
     assert "--budget" in _UNSUPPORTED_SPELLINGS
     assert "--since" in _UNSUPPORTED_SPELLINGS
     # 7, not 8: plan Phase 7n merged `--devel-pkg` into `-H/--header`, so

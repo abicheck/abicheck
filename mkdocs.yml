@@ -152,6 +152,7 @@ nav:
   - Reference:
     - CLI Reference: reference/cli-reference.md
     - Change Kinds: reference/change-kinds.md
+    - Change Kind Explanations: reference/change-kind-explanations.md
     - Detector Spec Matrix: reference/detector-spec.md
     - Exit Codes: reference/exit-codes.md
     - Snapshot Format: reference/snapshot-format.md

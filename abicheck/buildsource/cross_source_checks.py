@@ -97,6 +97,7 @@ from ..policy.admitted_templates import admitted_template_map
 # Export accounting (ADR-035 D4) lives in a sibling module (crosscheck hit the
 # 2000-line file cap). Re-exported so ``_check_exported_not_public`` and the tests
 # keep importing these names from ``crosscheck``.
+from .declaration_collisions import describe_collision
 from .export_account_decision import (
     _MANGLE_SIGILS,
     account_export,
@@ -1232,8 +1233,8 @@ def _check_identity_collision(  # noqa: ARG001 -- runner-table signature (snapsh
     """Two distinct declarations linked onto the same L4 identity() key, RISK.
 
     ``source_link._route_declaration`` detects (but never resolves) the rare
-    case where two *different* declarations — proven distinct because each
-    carries a different clang-computed USR — fold onto the same
+    case where two *different* declarations — proven distinct by their USRs,
+    or by file and body when their linkage is internal — fold onto the same
     ``SourceEntity.identity()`` key (the mangled name, else
     ``qualified_name#signature_hash``, else the bare qualified name; see
     ``SourceAbiSurface.identity_collisions``' docstring). This turns each
@@ -1269,18 +1270,14 @@ def _check_identity_collision(  # noqa: ARG001 -- runner-table signature (snapsh
     for collision in surface.identity_collisions:
         identity = str(collision.get("identity", "")) or "<unknown>"
         qname = str(collision.get("qualified_name", "")) or identity
-        usr_a = str(collision.get("usr_a", ""))
-        usr_b = str(collision.get("usr_b", ""))
         findings.append(
             _change(
                 ChangeKind.IDENTITY_COLLISION_DETECTED,
                 qname,
-                f"Two distinct declarations (USR {usr_a!r} and {usr_b!r}) were both "
-                f"linked onto the L4 identity key {identity!r}. The identity fallback "
-                "chain accepts this rare collision by design for unmangled "
-                "cross-scope declarations — any L4/L5 finding attributed to this "
-                "identity may actually describe either declaration; treat it as "
-                "ambiguous between the two USRs above.",
+                f"Two distinct declarations ({describe_collision(collision)}) were "
+                f"both linked onto the L4 identity key {identity!r}. Any L4/L5 "
+                "finding attributed to this identity may describe either "
+                "declaration; treat it as ambiguous between the two above.",
                 new_value=identity,
                 confidence=Confidence.MEDIUM,
             )

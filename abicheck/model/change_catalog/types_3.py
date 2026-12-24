@@ -110,17 +110,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "base_class_position_changed",
         _B,
-        impact="Base classes were reordered (same base set, different "
-        "order); this detector reports the reorder from the base-name "
-        "list alone and never inspects the bases' actual offsets, so "
-        "it can't distinguish a real subobject-offset shift from a "
-        "supported layout-neutral case — e.g. reordering two empty "
-        "bases under the empty-base optimization, which can leave "
-        "every offset unchanged. Where the reorder does shift "
-        "offsets, the this-pointer adjustment needed to reach a "
-        "given base changes, so a caller compiled against the old "
-        "layout accesses inherited members and virtual dispatch "
-        "through the wrong offset.",
+        impact="The base classes were reordered. If that moves a base inside the object, already-built consumers adjust `this` by the old offset and reach the wrong data or vtable. Reordering empty bases can leave every offset unchanged; the base names alone do not show which case applies.",
         description_template="Base class order reordered: {name} — this-pointer adjustments changed",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -178,14 +168,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "enum_deprecated_added",
         _C,
-        impact="Enum type gained [[deprecated]]; consumers get a compiler "
-        "warning when naming it. This detector only checks the "
-        "deprecated flag itself — it doesn't verify the enum's "
-        "underlying type, size, or enumerator values also stayed the "
-        "same, so a companion finding for any of those is possible "
-        "if the revision changed both at once. A consumer building "
-        "with warnings as errors (e.g. -Werror=deprecated-declarations) "
-        "has this turn a previously clean build into a failing one.",
+        impact="Code that names the enum now gets a deprecation warning. Built consumers are unaffected. A consumer that builds with warnings as errors (-Werror=deprecated-declarations) stops compiling.",
         description_template="Enum marked deprecated: {name} ({detail})",
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
@@ -206,7 +189,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "enum_last_member_value_changed",
         _R,
-        impact="Sentinel/MAX value changed; old code using it for array sizes allocates wrong amount.",
+        impact="The sentinel (MAX/COUNT) value changed. A consumer that sized an array or loop by the old value does not cover the new enumerators.",
         description_template="Enum member value changed: {name}::{detail}",
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
@@ -233,7 +216,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         "enum_member_added",
         _C,
         is_addition=True,
-        impact="New enumerator may shift subsequent values in non-fixed enums; switch defaults may miss the new case.",
+        impact="Existing enumerators keep their meaning for built consumers. A switch without a default case may not handle the new value. If inserting it renumbered other enumerators, each of those is reported as its own finding.",
         description_template="Enum member added: {name}::{detail}",
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
@@ -308,14 +291,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "field_became_const",
         _A,
-        impact="A struct/class field gained const. This detector matches "
-        "fields by name and only compares the const flag — it "
-        "doesn't check whether the same-named field's type or offset "
-        "also changed, so a companion finding for either is possible "
-        "and takes precedence. When only the qualifier changed, the "
-        "field's offset and size are unaffected, but source code "
-        "that wrote to it directly (not through a cast) no longer "
-        "compiles.",
+        impact="The field is now const, so source that assigns to it no longer compiles. Its size and offset are not affected by the qualifier, so built consumers keep working.",
         description_template="Field became const: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -325,15 +301,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "field_became_mutable",
         _C,
-        impact="A field gained mutable, letting it be modified even "
-        "through a const object/method. This detector matches "
-        "fields by name and only compares the mutable flag — it "
-        "doesn't check whether the same-named field's type or offset "
-        "also changed, so a companion finding for either is possible "
-        "and takes precedence. When only the qualifier changed, "
-        "layout is unaffected, but this weakens the const-correctness "
-        "guarantee callers holding a const reference could previously "
-        "rely on.",
+        impact="The field can now be modified through a const object. The layout is unchanged, but code that relied on a const reference staying unmodified, for example across threads, loses that guarantee.",
         description_template="Field became mutable: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -343,16 +311,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "field_became_volatile",
         _R,
-        impact="A field gained volatile. This detector matches fields by "
-        "name and only compares the volatile flag — it doesn't check "
-        "whether the same-named field's type or offset also changed, "
-        "so a companion finding for either is possible and takes "
-        "precedence. When only the qualifier changed, offset and "
-        "size are unaffected, but the compiler now treats every "
-        "access as observable and suppresses caching/reordering "
-        "around it — code recompiled against the new declaration may "
-        "see more memory traffic where it previously assumed the "
-        "compiler could cache a read.",
+        impact="The field is now volatile. The layout is unchanged. Recompiled code performs every access and no longer caches the value, while already-built consumers may still cache it.",
         description_template="Field became volatile: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -402,15 +361,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "field_deprecated_added",
         _C,
-        impact="A field gained [[deprecated]]; consumers get a compiler "
-        "warning when accessing it. This detector matches fields by "
-        "name and only checks the deprecated flag — it doesn't "
-        "verify the field's offset or type are also unchanged, so a "
-        "companion finding for either is possible and takes "
-        "precedence over this one's stability claim. A consumer "
-        "building with warnings as errors "
-        "(e.g. -Werror=deprecated-declarations) has this turn a "
-        "previously clean build into a failing one.",
+        impact="Code that accesses the field now gets a deprecation warning. Built consumers are unaffected. A consumer that builds with warnings as errors (-Werror=deprecated-declarations) stops compiling.",
         description_template="Field marked deprecated: {name}::{detail} ({new})",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -431,14 +382,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "field_lost_const",
         _C,
-        impact="A field lost const. This detector matches fields by name "
-        "and only compares the const flag — it doesn't check "
-        "whether the same-named field's type or offset also "
-        "changed, so a companion finding for either is possible and "
-        "takes precedence. When only the qualifier changed, offset "
-        "and size are unaffected, but code that relied on the "
-        "compiler enforcing (or optimizing based on) read-only "
-        "access to it no longer gets that guarantee.",
+        impact="The field is no longer const. The layout is unchanged and existing source still compiles, but code can no longer assume that the value never changes.",
         description_template="Field lost const: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -448,14 +392,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "field_lost_mutable",
         _A,
-        impact="A field lost mutable. This detector matches fields by name "
-        "and only compares the mutable flag — it doesn't check "
-        "whether the same-named field's type or offset also "
-        "changed, so a companion finding for either is possible and "
-        "takes precedence. When only the qualifier changed, it can "
-        "no longer be modified through a const object/method — "
-        "source code doing so via a const-qualified path no longer "
-        "compiles.",
+        impact="The field can no longer be modified through a const object, so source that does this no longer compiles. The layout is unchanged.",
         description_template="Field lost mutable: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -481,16 +418,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "field_lost_volatile",
         _R,
-        impact="A field lost volatile. This detector matches fields by "
-        "name and only compares the volatile flag — it doesn't "
-        "check whether the same-named field's type or offset also "
-        "changed, so a companion finding for either is possible and "
-        "takes precedence. When only the qualifier changed, offset "
-        "and size are unaffected, but a recompiled consumer may now "
-        "have accesses to it cached or reordered by the compiler — "
-        "code relying on every access reaching memory (e.g. "
-        "memory-mapped hardware state) can break once recompiled "
-        "against the new declaration.",
+        impact="The field is no longer volatile. The layout is unchanged, but recompiled code may cache or reorder accesses, which breaks code that needs every access to reach memory, such as device registers.",
         description_template="Field lost volatile: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -542,7 +470,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "func_cv_changed",
         _B,
-        impact="const/volatile on 'this' changes the mangled name; old binaries link to the wrong symbol.",
+        impact="The const/volatile qualifier of a member function is part of its mangled name, so the old symbol disappears and already-linked consumers fail to resolve it. Rebuilt source also fails where it calls a function that is no longer const through a const object.",
         description_template="CV qualifier changed: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -552,7 +480,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "func_pure_virtual_added",
         _B,
-        impact="Old subclasses don't implement the pure virtual; instantiation causes linker error or UB.",
+        impact="Consumer classes that derive from this one do not implement the new function, so they stay abstract and no longer compile. Already-built derived classes have a vtable without the new slot, so a call through it reads past the end of the table or reaches the wrong function.",
         description_template="Function became pure virtual: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -574,7 +502,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "func_static_changed",
         _B,
-        impact="Static/non-static transition changes calling convention (implicit this pointer); ABI mismatch.",
+        impact="Static and non-static member functions are called differently: only the non-static one takes an implicit `this`. A caller built for the other form passes its arguments in the wrong positions.",
         description_template="Static qualifier changed: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -658,14 +586,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "rtti_inheritance_changed",
         _B,
-        impact="A polymorphic class's RTTI typeinfo (`_ZTI`) object changed size, which in "
-        "the Itanium C++ ABI means its base-class shape changed: no-base "
-        "(`__class_type_info`, 2 words) ↔ single-base (`__si_class_type_info`, "
-        "3 words) ↔ multiple/virtual-base (`__vmi_class_type_info`, larger), or the "
-        "number of bases differs. Base-class changes shift `this`-pointer "
-        "adjustments, member offsets, and the vtable, so derived classes and "
-        "by-value users are miscompiled. Recovered from the ELF symbol size without "
-        "DWARF — the binary-only analogue of TYPE_BASE_CHANGED.",
+        impact="The class's type information (`_ZTI`) changed size, which means its base classes changed in kind or number. That moves members, the vtable and the adjustment of `this`, so already-built derived classes and code that holds the class by value use the wrong offsets.",
         description_template="RTTI typeinfo for '{name}' changed size: {old} → {new} bytes ({detail}). The base-class shape changed, which shifts this-pointer adjustments, member offsets, and the vtable. Detected from the ELF symbol size without debug info.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -675,16 +596,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "source_level_kind_changed",
         _C,
-        impact="An aggregate's declared struct/class class-key changed; "
-        "`_diff_type_kind_changes()` routes any union-involving transition "
-        "to `type_kind_changed`, so this kind is only struct↔class. The "
-        "class-key alone changes neither layout nor Itanium mangling, and "
-        "source naming the type with the other key still compiles (a "
-        "mismatched key is at most a warning). Its consequences are "
-        "reported by their own kinds: default member/base access changes "
-        "as `field_access_changed`, `method_access_changed` and "
-        "`base_class_access_narrowed`; MSVC's class-key mangling (U vs V) "
-        "as the PE export removal/addition of every affected function.",
+        impact="The type is now declared with `class` instead of `struct`, or the reverse. Neither layout nor Itanium mangled names depend on this, and source that uses the other keyword still compiles. MSVC encodes the keyword in mangled names; there the renamed exports are reported as their own findings, as are changes of default access.",
         description_template="Aggregate kind changed: {name} ({old} → {new})",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,

@@ -753,6 +753,7 @@ tests/unit/compare/test_type_visibility_detector.py
 tests/unit/extract/test_library_export_read_failures.py
 tests/unit/policy/test_consumer_requirements.py
 tests/unit/policy/test_consumer_requirements_examples.py
+tests/unit/policy/test_explanation.py
 tests/unit/report/test_accepted_break_gating_surfaces.py
 tests/unit/report/test_build_report_document.py
 tests/unit/report/test_cross_format_parity.py

@@ -3,7 +3,7 @@
  * Binary ABI break: changing the type of an anonymous union member
  * changes the containing struct's layout.
  *
- * abicheck detects: ANON_FIELD_CHANGED
+ * abicheck detects: TYPE_FIELD_TYPE_CHANGED, TYPE_SIZE_CHANGED
  * ABICC/abidiff equivalent: test44, test45 (anonymous struct diffs)
  */
 #ifndef V1_H

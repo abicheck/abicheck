@@ -39,8 +39,13 @@ from ..checker_types import DiffResult
 from ..model.change import Change
 from ..model.change_catalog.assembled import REGISTRY
 from ..model.change_catalog.kinds import HasKind
-from ..policy.classification import evidence_status_for_result, impact_for
+from ..policy.classification import evidence_status_for_result
 from ..policy.evaluate import effective_kind_sets
+from ..policy.explanation import (
+    consequence_for,
+    evidence_downgrade,
+    maintainer_action_for,
+)
 from ..policy.reclassify import active_reclassify_rules
 from ..policy.severity import (
     IssueCategory,
@@ -124,8 +129,8 @@ def reclassified_by_label(
 
 
 def impact_text_for(change: object, evidence_tiers: Sequence[str] = ()) -> str:
-    """The per-change impact text: the kind's registry impact, caveated by
-    the evidence the run actually had for it.
+    """The per-change impact text: what the change means for consumers, given
+    its evidence-based grade and the evidence the run actually had for it.
 
     ``evidence_tiers`` lets an UNATTRIBUTED finding's impact text carry the
     same evidence caveat the JSON/Markdown views already do. Empty for a
@@ -135,7 +140,20 @@ def impact_text_for(change: object, evidence_tiers: Sequence[str] = ()) -> str:
     if not kind:
         return ""
     evidence_status = evidence_status_for_result(cast(HasKind, change), evidence_tiers)
-    return impact_for(kind, evidence_status) or ""
+    return consequence_for(change, evidence_status)
+
+
+def remediation_text_for(change: object) -> str:
+    """The maintainer's remedy, or ``""`` when the change asks for no fix.
+
+    A kind that is compatible by default, or that this run's evidence graded
+    compatible, has nothing to fix.
+    """
+    meta = REGISTRY.get(str(getattr(getattr(change, "kind", None), "value", "")))
+    graded = evidence_downgrade(change) or getattr(meta, "default_verdict", None)
+    if graded in (None, Verdict.COMPATIBLE):
+        return ""
+    return maintainer_action_for(change)
 
 
 def active_reclassify_labels(

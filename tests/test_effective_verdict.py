@@ -259,7 +259,7 @@ def test_impact_for_unattributed_appends_evidence_caveat() -> None:
     from abicheck.checker_policy import impact_for
 
     base = impact_for(ChangeKind.FUNC_REMOVED)
-    assert "refuse to load or crash" in base
+    assert "fail to load" in base
     hedged = impact_for(ChangeKind.FUNC_REMOVED, EvidenceStatus.UNATTRIBUTED)
     assert hedged.startswith(base)
     assert hedged != base

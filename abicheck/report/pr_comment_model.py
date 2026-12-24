@@ -14,7 +14,9 @@ dependency, kept here only so ``report`` does not import the renderer for it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from .change_summary import ChangeSummary
 from .evidence_summary import EvidenceSummary
@@ -48,6 +50,9 @@ class Finding:
     # row as "**Impact:** ..." (`_flat_row`) whenever non-empty — not every
     # entry is an actionable remediation step, so it is never labelled "Fix".
     impact: str = ""
+    # The maintainer's remedy (the report's `remediation`), for a finding that
+    # asks for one; empty for a compatible change.
+    remediation: str = ""
     # The raw Itanium-mangled linker symbol, set only when `symbol` above was
     # swapped for its demangled form (`_demangle_symbol`) — i.e. `symbol` is
     # human-readable and this is the "linker evidence" backing it. Empty for
@@ -403,3 +408,16 @@ def escape_cell(value: object) -> str:
         .replace("\n", " ")
         .strip()
     )
+
+
+#: ``recommended_action`` values of a finding nothing has to be fixed for.
+_NO_FIX_ACTIONS = frozenset({"no_action_required", "review_recommended"})
+
+
+def explanation_fields(change: Mapping[str, Any]) -> dict[str, str]:
+    """A report change's ``impact`` and, where it asks for a fix, ``remediation``."""
+    wants_fix = change.get("recommended_action") not in _NO_FIX_ACTIONS
+    return {
+        "impact": str(change.get("impact") or ""),
+        "remediation": str(change.get("remediation") or "") if wants_fix else "",
+    }

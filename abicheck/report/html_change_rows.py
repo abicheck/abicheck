@@ -23,7 +23,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 
 from ..compare.finding_identity import report_finding_id
-from .finding import impact_text_for
+from .finding import impact_text_for, remediation_text_for
 from .policy_facts import category, kind_str, severity
 from .render_html import ChangeRow
 
@@ -65,6 +65,7 @@ def compute_full_change_rows(
                 kind=ks,
                 category=category(ks),
                 impact=impact_text_for(ch, evidence_tiers),
+                remediation=remediation_text_for(ch),
                 severity=severity(ks),
                 symbol=getattr(ch, "symbol", "") or "",
                 description=getattr(ch, "description", "") or "",

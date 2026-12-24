@@ -75,7 +75,7 @@
 ## ✅ Additions
 
 - **type_field_added_compatible**: Field added: Point::z
-  > Field appended without changing existing offsets; old code works but won't initialize the new field.
+  > The field was added without moving existing ones. Already-built consumers keep working, but they do not know the field and leave it uninitialized.
 
 
 ## Disposition audit
@@ -99,18 +99,18 @@
 
 ### 1. `Point`
 
-- **Observed:** modified
-- **Implication:** Size changed: Point (64 → 96 bits)
-- **Action:** Review the detailed finding and its evidence.
+- **Observed:** Size changed: Point (64 → 96 bits)
+- **Implication:** Old code allocates or copies the type with the old size; heap/stack corruption, out-of-bounds access. (Evidence note: this run's available evidence does not fully confirm this specific finding -- treat the consequence above as plausible, not confirmed.)
+- **Action:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME. Consumers must rebuild against the new version.
 - **Gate contribution:** 1 finding(s)
 - **Members:** `46636e6c63222ced`
 - **Exact symbols:** `Point`
 
 ### 2. `Point`
 
-- **Observed:** added
-- **Implication:** Field added: Point::z
-- **Action:** Review the detailed finding and its evidence.
+- **Observed:** Field added: Point::z
+- **Implication:** The field was added without moving existing ones. Already-built consumers keep working, but they do not know the field and leave it uninitialized.
+- **Action:** Confirm that the new API is intentional and documented; once released it has to be kept.
 - **Gate contribution:** 0 finding(s)
 - **Members:** `840d765d1b4b9352`
 - **Exact symbols:** `Point`

@@ -101,9 +101,16 @@ def check_removed_function(
     signature, location = f_old.name, None
     if removed_kind is ChangeKind.INLINE_FUNCTION_REMOVED:
         signature, location, evidence = header_removal_evidence(f_old)
-    description = (
-        f"{visibility_label(f_old).capitalize()} function removed: {signature}"
-    )
+        subject = (
+            "Compiler-generated member"
+            if f_old.is_compiler_generated is True
+            else "Function declaration"
+        )
+        description = f"{subject} removed (it had no exported symbol): {signature}"
+    else:
+        description = (
+            f"{visibility_label(f_old).capitalize()} function removed: {signature}"
+        )
     if evidence:
         description = f"Old header overload could not be matched: {signature}"
     elif f_old.access is AccessLevel.PRIVATE and is_synthetic_ctor_key(mangled):

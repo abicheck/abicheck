@@ -78,17 +78,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "param_lost_va_list",
         _C,
-        impact="A parameter that was previously typed va_list now has a "
-        "fixed type; source recompiled against the new header sees "
-        "a stricter, non-variadic parameter type. This detector "
-        "only checks the declared type flip, not whether the two "
-        "representations agree: since va_list's own layout is "
-        "platform-defined (an opaque struct/array on many ABIs, not "
-        "a plain pointer), an already-linked caller still "
-        "constructing and passing a va_list object has that value "
-        "reinterpreted by the new callee as the fixed type — safe "
-        "only if the caller already happened to pass a value "
-        "compatible with the new fixed type.",
+        impact="The parameter is no longer a `va_list`. An already-built caller that still passes one has it misread as the new type, because the representation of `va_list` depends on the platform.",
         description_template="Parameter was va_list, now fixed: {name} param {detail}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -390,15 +380,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "var_deprecated_added",
         _C,
-        impact="Variable gained [[deprecated]]; consumers get a compiler "
-        "warning when referencing it. This detector matches "
-        "variables by mangled name and only checks the deprecated "
-        "flag — it doesn't verify the type is otherwise unchanged "
-        "(a variable's type isn't encoded in its mangled name the "
-        "way a function's parameters are), so a companion finding "
-        "for a type change is possible. A consumer building with "
-        "warnings as errors (e.g. -Werror=deprecated-declarations) "
-        "has this turn a previously clean build into a failing one.",
+        impact="Code that uses the variable now gets a deprecation warning. Built consumers are unaffected. A consumer that builds with warnings as errors (-Werror=deprecated-declarations) stops compiling.",
         description_template="Variable marked deprecated: {name} ({detail})",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
@@ -419,7 +401,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "var_lost_const",
         _B,
-        impact="Variable no longer const; ODR violations possible if old code inlined the value.",
+        impact="The variable can now change at run time. Consumers built when it was const may have folded the old value into their code, or copied it into read-only memory, and then miss later changes.",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -428,24 +410,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "var_removed_elf_only",
         _B,
-        impact="An exported data symbol (STT_OBJECT/STT_TLS/STT_COMMON) that "
-        "the old binary carried is gone from the new binary's export table, "
-        "and no public header declares it on either side. The removal "
-        "counterpart of var_added_elf_only, and it exists for the same "
-        "asymmetry that one does: a header-aware comparison builds its "
-        "variable map from the header AST, so an undeclared export never "
-        "entered that map and _diff_variables could not report VAR_REMOVED "
-        "for it -- the loss disappeared entirely rather than being reported "
-        "weakly. This is the shape a C++ ABI-support object takes: a class's "
-        "vtable/typeinfo (`_ZTV`/`_ZTI`/`_ZTS`/`_ZTT`) is emitted by the "
-        "compiler, declared by no header, and bound by old consumers that "
-        "construct, destroy, dynamic_cast or throw the type -- so losing its "
-        "export breaks them even though the class declaration and its whole "
-        "method list survive unchanged. The evidence is the export table "
-        "alone, so nothing is known about the object's type or size; public-"
-        "surface scoping still decides relevance from the owning type, and an "
-        "owner that cannot be resolved stays reported rather than silently "
-        "clean.",
+        impact="The old binary exported a data symbol that no public header declares, and the new one does not. Consumers that bind to it fail to load. For C++ this can be a class's vtable or typeinfo (`_ZTV`, `_ZTI`, `_ZTS`, `_ZTT`), which code that constructs, throws or uses `dynamic_cast` on the type needs even though no header names it. Only the export table shows it, so its type and size are unknown.",
         description_template="Exported data symbol not declared in any public header removed: {name}",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
@@ -564,15 +529,7 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         "var_added_elf_only",
         _C,
         is_addition=True,
-        impact="An exported data symbol (STT_OBJECT/STT_TLS/STT_COMMON) "
-        "appeared in the new binary that no public header declares on either "
-        "side. The data counterpart of func_added_elf_only, and it exists for "
-        "the same reason: a header-aware comparison builds its variable map "
-        "from the header AST, so an undeclared export never entered that map "
-        "and _diff_variables could not report VAR_ADDED for it -- the "
-        "addition disappeared entirely rather than being reported weakly. "
-        "Existing consumers are unaffected, but the evidence is the export "
-        "table alone, so nothing is known about the object's type or size.",
+        impact="The new binary exports a data symbol that no public header declares. Existing consumers are unaffected. Only the export table shows it, so its type and size are unknown.",
         description_template="New exported data symbol not declared in any public header: {name}",
         # Merged from main, same as its function counterpart above:
         # VARIABLE/ADDED matches `var_removed_elf_only` and `workflows/

@@ -16,209 +16,234 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 ## Headline
 
 - Total kinds: **487**
-- Kinds with at least one real source: **296**
+- Kinds with at least one real source: **487**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 161, field_shapes 11, integration 204
+- Kinds per source: catalog 161, field_shapes 11, integration 404
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 154 | 58 |
-| L1 | 77 | 7 |
-| L2 | 95 | 34 |
-| L3 | 16 | 5 |
-| L4 | 10 | 2 |
-| L5 | 15 | 5 |
-| unmapped | 120 | 80 |
+| L0 | 199 | 0 |
+| L1 | 97 | 0 |
+| L2 | 135 | 0 |
+| L3 | 22 | 0 |
+| L4 | 14 | 0 |
+| L5 | 20 | 0 |
 
 ## Most important zero-source kinds (top 20)
 
 | Kind | Verdict | Tier |
 |---|---|---|
-| `consumer_required_symbol_removed` | BREAKING | L0 |
-| `elf_abi_flags_changed` | BREAKING | L0 |
-| `elf_endianness_changed` | BREAKING | L0 |
-| `kabi_symbol_removed` | BREAKING | L0 |
-| `macho_cpu_type_changed` | BREAKING | L0 |
-| `macho_filetype_changed` | BREAKING | L0 |
-| `musllinux_glibc_dependency_detected` | BREAKING | L0 |
-| `pe_forwarder_changed` | BREAKING | L0 |
-| `pe_machine_changed` | BREAKING | L0 |
-| `pe_ordinal_retargeted` | BREAKING | L0 |
-| `support_promise_component_retired` | BREAKING | L0 |
-| `symbol_version_defined_removed` | BREAKING | L0 |
-| `type_visibility_changed` | BREAKING | L0 |
-| `vtable_thunk_set_changed` | BREAKING | L0 |
-| `func_pure_virtual_added` | BREAKING | L1 |
-| `struct_field_type_changed` | BREAKING | L1 |
-| `time64_abi_changed` | BREAKING | L1 |
-| `virtual_base_offset_changed` | BREAKING | L1 |
-| `anon_field_changed` | BREAKING | unmapped |
-| `bundle_library_removed` | BREAKING | unmapped |
 
 ## Tier L0
 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
+| `abi_surface_explosion` | COMPATIBLE | 0 | 0 | 1 |
 | `abi_tag_changed` | BREAKING | 1 | 0 | 0 |
-| `allocator_replacement_added` | RISK | 0 | 0 | 0 |
-| `allocator_replacement_removed` | RISK | 0 | 0 | 0 |
-| `bind_now_disabled` | RISK | 0 | 0 | 0 |
-| `branch_protection_improved` | COMPATIBLE | 0 | 0 | 0 |
-| `branch_protection_weakened` | RISK | 0 | 0 | 0 |
-| `bundle_duplicate_provider` | RISK | 0 | 0 | 0 |
+| `allocator_replacement_added` | RISK | 0 | 0 | 1 |
+| `allocator_replacement_removed` | RISK | 0 | 0 | 1 |
+| `bind_now_disabled` | RISK | 0 | 0 | 1 |
+| `branch_protection_improved` | COMPATIBLE | 0 | 0 | 1 |
+| `branch_protection_weakened` | RISK | 0 | 0 | 1 |
+| `bundle_duplicate_provider` | RISK | 0 | 0 | 2 |
 | `bundle_intra_dep_removed` | BREAKING | 1 | 0 | 4 |
+| `bundle_intra_dep_resolved_to_different_version` | RISK | 0 | 0 | 1 |
 | `bundle_intra_dep_signature_changed` | BREAKING | 1 | 0 | 3 |
 | `bundle_intra_dep_signature_unverified` | RISK | 0 | 0 | 2 |
-| `bundle_manifest_entry_unsatisfied` | RISK | 0 | 0 | 0 |
+| `bundle_library_added` | COMPATIBLE | 0 | 0 | 1 |
+| `bundle_library_removed` | BREAKING | 0 | 0 | 1 |
+| `bundle_manifest_entry_unsatisfied` | RISK | 0 | 0 | 1 |
+| `bundle_manifest_instantiation_added` | COMPATIBLE | 0 | 0 | 1 |
 | `bundle_manifest_instantiation_removed` | BREAKING | 1 | 0 | 2 |
-| `bundle_provider_changed` | RISK | 1 | 0 | 1 |
+| `bundle_provider_changed` | RISK | 1 | 0 | 2 |
 | `bundle_soname_skew` | BREAKING | 1 | 0 | 3 |
 | `bundle_unresolved_intra_dependency` | RISK | 0 | 0 | 1 |
 | `cet_protection_improved` | COMPATIBLE | 0 | 0 | 2 |
 | `cet_protection_weakened` | RISK | 1 | 0 | 0 |
-| `consumer_required_symbol_removed` | BREAKING | 0 | 0 | 0 |
-| `dt_relr_introduced` | RISK | 0 | 0 | 0 |
-| `dt_relr_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `dynamic_loading_flags_changed` | RISK | 0 | 0 | 0 |
-| `elf_abi_flags_changed` | BREAKING | 0 | 0 | 0 |
+| `common_symbol_risk` | COMPATIBLE | 0 | 0 | 1 |
+| `compat_version_changed` | BREAKING | 0 | 0 | 1 |
+| `consumer_required_symbol_removed` | BREAKING | 0 | 0 | 1 |
+| `dt_relr_introduced` | RISK | 0 | 0 | 1 |
+| `dt_relr_removed` | COMPATIBLE | 0 | 0 | 1 |
+| `dynamic_loading_flags_changed` | RISK | 0 | 0 | 1 |
+| `elf_abi_flags_changed` | BREAKING | 0 | 0 | 1 |
 | `elf_class_changed` | BREAKING | 0 | 0 | 1 |
-| `elf_endianness_changed` | BREAKING | 0 | 0 | 0 |
+| `elf_endianness_changed` | BREAKING | 0 | 0 | 1 |
 | `elf_init_fini_changed` | RISK | 0 | 0 | 1 |
 | `elf_machine_changed` | BREAKING | 0 | 0 | 1 |
-| `elf_osabi_changed` | RISK | 0 | 0 | 0 |
+| `elf_osabi_changed` | RISK | 0 | 0 | 1 |
+| `evidence_required_missing` | API_BREAK | 0 | 0 | 1 |
+| `executable_stack` | COMPATIBLE | 0 | 0 | 1 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
 | `exported_object_alias_changed` | BREAKING | 0 | 0 | 1 |
 | `exported_object_alignment_reduced` | RISK | 0 | 0 | 7 |
+| `fortify_source_weakened` | RISK | 0 | 0 | 1 |
 | `fortran_module_generic_members_changed` | RISK | 0 | 0 | 1 |
 | `fortran_module_name_added` | COMPATIBLE | 0 | 0 | 1 |
 | `fortran_module_name_removed` | API_BREAK | 0 | 0 | 1 |
 | `fortran_module_procedure_changed` | API_BREAK | 0 | 0 | 1 |
 | `fortran_module_record_components_changed` | API_BREAK | 0 | 0 | 1 |
-| `func_added` | COMPATIBLE | 9 | 2 | 13 |
-| `func_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
+| `func_added` | COMPATIBLE | 9 | 2 | 14 |
+| `func_added_elf_only` | COMPATIBLE | 0 | 0 | 1 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
-| `func_removed` | BREAKING | 15 | 1 | 31 |
-| `func_removed_elf_only` | BREAKING | 5 | 0 | 11 |
-| `func_visibility_changed` | BREAKING | 2 | 0 | 5 |
+| `func_likely_renamed` | BREAKING | 0 | 0 | 1 |
+| `func_removed` | BREAKING | 15 | 1 | 34 |
+| `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
+| `func_visibility_changed` | BREAKING | 2 | 0 | 6 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 3 |
 | `glibcxx_dual_abi_flip_detected` | COMPATIBLE | 1 | 0 | 0 |
-| `hash_style_removed` | RISK | 0 | 0 | 0 |
+| `hash_style_removed` | RISK | 0 | 0 | 1 |
 | `ifunc_introduced` | COMPATIBLE | 1 | 0 | 1 |
+| `ifunc_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `imported_symbol_added` | RISK | 0 | 0 | 1 |
-| `imported_symbol_removed` | COMPATIBLE | 0 | 0 | 0 |
+| `imported_symbol_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `imported_symbol_unprovided` | BREAKING | 0 | 0 | 1 |
 | `inline_namespace_moved` | BREAKING | 1 | 0 | 1 |
-| `interpreter_changed` | RISK | 0 | 0 | 0 |
+| `interpreter_changed` | RISK | 0 | 0 | 1 |
 | `kabi_crc_changed` | BREAKING | 1 | 0 | 0 |
-| `kabi_export_type_changed` | API_BREAK | 0 | 0 | 0 |
-| `kabi_symbol_added` | COMPATIBLE | 0 | 0 | 0 |
+| `kabi_export_type_changed` | API_BREAK | 0 | 0 | 1 |
+| `kabi_symbol_added` | COMPATIBLE | 0 | 0 | 1 |
 | `kabi_symbol_namespace_changed` | BREAKING | 1 | 0 | 0 |
-| `kabi_symbol_removed` | BREAKING | 0 | 0 | 0 |
-| `library_version_downgraded` | RISK | 0 | 0 | 0 |
+| `kabi_symbol_removed` | BREAKING | 0 | 0 | 1 |
+| `layer_coverage_asymmetric` | RISK | 0 | 0 | 1 |
+| `layout_unverifiable` | RISK | 0 | 0 | 4 |
+| `libcpp_abi_version_changed` | RISK | 0 | 0 | 1 |
+| `library_version_downgraded` | RISK | 0 | 0 | 1 |
 | `long_double_abi_changed` | BREAKING | 1 | 0 | 0 |
-| `macho_cpu_type_changed` | BREAKING | 0 | 0 | 0 |
-| `macho_filetype_changed` | BREAKING | 0 | 0 | 0 |
-| `macho_linkage_flags_changed` | RISK | 0 | 0 | 0 |
-| `macho_reexport_changed` | RISK | 0 | 0 | 0 |
-| `macos_deployment_target_raised` | RISK | 0 | 0 | 0 |
-| `musllinux_glibc_dependency_detected` | BREAKING | 0 | 0 | 0 |
+| `macho_cpu_type_changed` | BREAKING | 0 | 0 | 1 |
+| `macho_filetype_changed` | BREAKING | 0 | 0 | 1 |
+| `macho_linkage_flags_changed` | RISK | 0 | 0 | 1 |
+| `macho_reexport_changed` | RISK | 0 | 0 | 1 |
+| `macos_deployment_target_raised` | RISK | 0 | 0 | 1 |
+| `musllinux_glibc_dependency_detected` | BREAKING | 0 | 0 | 1 |
 | `needed_added` | COMPATIBLE | 1 | 0 | 2 |
-| `needed_order_changed` | RISK | 0 | 0 | 0 |
-| `needed_removed` | COMPATIBLE | 0 | 0 | 0 |
+| `needed_order_changed` | RISK | 0 | 0 | 1 |
+| `needed_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `numpy_abi_major_incompatible` | BREAKING | 0 | 0 | 1 |
 | `numpy_capi_consumption_added` | RISK | 0 | 0 | 1 |
 | `numpy_capi_consumption_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `numpy_metadata_understates_required_version` | RISK | 0 | 0 | 1 |
 | `numpy_target_floor_raised` | RISK | 0 | 0 | 1 |
-| `os_deployment_floor_raised` | RISK | 0 | 0 | 0 |
+| `os_deployment_floor_raised` | RISK | 0 | 0 | 1 |
 | `overload_added` | RISK | 1 | 0 | 0 |
-| `pe_forwarder_changed` | BREAKING | 0 | 0 | 0 |
-| `pe_hardening_improved` | COMPATIBLE | 0 | 0 | 0 |
-| `pe_hardening_weakened` | RISK | 0 | 0 | 0 |
-| `pe_import_load_mode_changed` | RISK | 0 | 0 | 0 |
-| `pe_machine_changed` | BREAKING | 0 | 0 | 0 |
-| `pe_ordinal_retargeted` | BREAKING | 0 | 0 | 0 |
-| `platform_baseline_floor_raised` | RISK | 0 | 0 | 0 |
-| `python_abi3_dropped` | RISK | 0 | 0 | 0 |
-| `python_abi3_floor_raised` | RISK | 0 | 0 | 0 |
-| `python_gil_abi_changed` | RISK | 0 | 0 | 0 |
-| `python_stable_abi_violation` | RISK | 0 | 0 | 0 |
+| `overload_set_rerouted` | RISK | 0 | 0 | 1 |
+| `pe_forwarder_changed` | BREAKING | 0 | 0 | 1 |
+| `pe_hardening_improved` | COMPATIBLE | 0 | 0 | 1 |
+| `pe_hardening_weakened` | RISK | 0 | 0 | 1 |
+| `pe_import_load_mode_changed` | RISK | 0 | 0 | 1 |
+| `pe_machine_changed` | BREAKING | 0 | 0 | 1 |
+| `pe_ordinal_retargeted` | BREAKING | 0 | 0 | 1 |
+| `pie_disabled` | RISK | 0 | 0 | 1 |
+| `platform_baseline_floor_raised` | RISK | 0 | 0 | 1 |
+| `protected_visibility_changed` | RISK | 0 | 0 | 1 |
+| `python_abi3_dropped` | RISK | 0 | 0 | 1 |
+| `python_abi3_floor_raised` | RISK | 0 | 0 | 1 |
+| `python_gil_abi_changed` | RISK | 0 | 0 | 1 |
+| `python_stable_abi_violation` | RISK | 0 | 0 | 1 |
 | `relro_weakened` | RISK | 1 | 0 | 0 |
-| `rpath_type_changed` | RISK | 0 | 0 | 0 |
+| `rpath_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `rpath_type_changed` | RISK | 0 | 0 | 1 |
 | `rtti_inheritance_changed` | BREAKING | 0 | 0 | 2 |
 | `runpath_changed` | COMPATIBLE | 2 | 0 | 0 |
 | `runtime_floor_raised` | RISK | 1 | 0 | 3 |
 | `runtime_needed_unresolved` | RISK | 0 | 0 | 1 |
-| `runtime_symbol_provider_changed` | RISK | 0 | 0 | 0 |
-| `runtime_weak_resolution_changed` | RISK | 0 | 0 | 0 |
+| `runtime_symbol_provider_changed` | RISK | 0 | 0 | 1 |
+| `runtime_weak_resolution_changed` | RISK | 0 | 0 | 1 |
 | `sanitizer_runtime_required` | BREAKING | 0 | 0 | 5 |
+| `soname_bump_recommended` | COMPATIBLE | 0 | 0 | 4 |
+| `soname_bump_unnecessary` | COMPATIBLE | 0 | 0 | 2 |
 | `soname_changed` | RISK | 1 | 0 | 1 |
 | `soname_missing` | COMPATIBLE | 1 | 0 | 0 |
 | `stack_canary_removed` | RISK | 1 | 0 | 3 |
 | `static_tls_introduced` | RISK | 1 | 0 | 0 |
-| `static_tls_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `support_promise_component_introduced` | COMPATIBLE | 0 | 0 | 0 |
-| `support_promise_component_retired` | BREAKING | 0 | 0 | 0 |
+| `static_tls_removed` | COMPATIBLE | 0 | 0 | 1 |
+| `stdlib_implementation_changed` | RISK | 0 | 0 | 1 |
+| `support_promise_component_introduced` | COMPATIBLE | 0 | 0 | 1 |
+| `support_promise_component_retired` | BREAKING | 0 | 0 | 1 |
+| `sycl_backend_driver_req_changed` | RISK | 0 | 0 | 1 |
 | `sycl_device_export_removed` | BREAKING | 0 | 0 | 1 |
 | `sycl_device_function_abi_changed` | BREAKING | 0 | 0 | 1 |
 | `sycl_device_global_size_changed` | BREAKING | 0 | 0 | 1 |
 | `sycl_image_coverage_unknown` | COMPATIBLE | 0 | 0 | 2 |
 | `sycl_image_packaging_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_image_target_removed` | BREAKING | 0 | 0 | 2 |
+| `sycl_implementation_changed` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_argument_abi_changed` | RISK | 0 | 0 | 2 |
 | `sycl_kernel_aspect_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_device_resources_increased` | RISK | 0 | 0 | 1 |
 | `sycl_kernel_launch_size_required` | BREAKING | 0 | 0 | 1 |
 | `sycl_kernel_removed` | RISK | 0 | 0 | 1 |
 | `sycl_overload_set_removed` | BREAKING | 1 | 0 | 0 |
+| `sycl_pi_entrypoint_added` | COMPATIBLE | 0 | 0 | 1 |
+| `sycl_pi_entrypoint_removed` | BREAKING | 0 | 0 | 1 |
+| `sycl_pi_version_changed` | BREAKING | 0 | 0 | 1 |
+| `sycl_plugin_added` | COMPATIBLE | 0 | 0 | 1 |
+| `sycl_plugin_removed` | BREAKING | 0 | 0 | 1 |
+| `sycl_plugin_search_path_changed` | RISK | 0 | 0 | 1 |
+| `sycl_runtime_version_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_spec_constant_default_changed` | RISK | 0 | 0 | 1 |
 | `sycl_spec_constant_removed` | RISK | 0 | 0 | 1 |
 | `sycl_spec_constant_size_changed` | BREAKING | 0 | 0 | 1 |
 | `sycl_spirv_builtin_storage_class_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `sycl_spirv_builtin_storage_class_unverified` | RISK | 0 | 0 | 1 |
-| `symbol_binding_became_unique` | RISK | 0 | 0 | 0 |
+| `symbol_binding_became_unique` | RISK | 0 | 0 | 1 |
 | `symbol_binding_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `symbol_binding_lost_unique` | RISK | 1 | 0 | 3 |
 | `symbol_binding_strengthened` | COMPATIBLE | 1 | 0 | 0 |
 | `symbol_elf_visibility_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 1 |
+| `symbol_moved_version_node` | BREAKING | 0 | 0 | 1 |
+| `symbol_renamed_batch` | BREAKING | 0 | 0 | 1 |
 | `symbol_size_changed` | BREAKING | 1 | 0 | 0 |
+| `symbol_size_changed_const_object` | BREAKING | 0 | 0 | 1 |
+| `symbol_size_changed_internal` | BREAKING | 0 | 0 | 1 |
+| `symbol_type_changed` | BREAKING | 0 | 0 | 1 |
+| `symbol_version_alias_changed` | RISK | 0 | 0 | 2 |
 | `symbol_version_defined_added` | COMPATIBLE | 1 | 0 | 0 |
-| `symbol_version_defined_removed` | BREAKING | 0 | 0 | 0 |
+| `symbol_version_defined_removed` | BREAKING | 0 | 0 | 1 |
 | `symbol_version_node_removed` | BREAKING | 3 | 0 | 0 |
 | `symbol_version_required_added` | RISK | 1 | 0 | 1 |
-| `symbolic_binding_mode_changed` | RISK | 0 | 0 | 0 |
-| `tag_type_renamed` | API_BREAK | 1 | 0 | 0 |
+| `symbol_version_required_added_compat` | COMPATIBLE | 0 | 0 | 1 |
+| `symbol_version_required_removed` | COMPATIBLE | 0 | 0 | 1 |
+| `symbolic_binding_mode_changed` | RISK | 0 | 0 | 1 |
+| `tag_type_renamed` | API_BREAK | 1 | 0 | 1 |
 | `target_isa_changed` | RISK | 0 | 0 | 1 |
-| `text_relocation_introduced` | RISK | 0 | 0 | 0 |
-| `text_relocation_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `type_visibility_changed` | BREAKING | 0 | 0 | 0 |
+| `text_relocation_introduced` | RISK | 0 | 0 | 1 |
+| `text_relocation_removed` | COMPATIBLE | 0 | 0 | 1 |
+| `type_visibility_changed` | BREAKING | 0 | 0 | 1 |
 | `unclassified_surface_change` | RISK | 0 | 0 | 1 |
 | `unnamed_type_in_public_abi` | RISK | 1 | 0 | 1 |
 | `unversioned_exported_symbol` | RISK | 1 | 0 | 0 |
 | `var_added` | COMPATIBLE | 1 | 1 | 1 |
-| `var_added_elf_only` | COMPATIBLE | 0 | 0 | 0 |
-| `var_export_added` | COMPATIBLE | 0 | 0 | 0 |
-| `var_removed` | BREAKING | 1 | 0 | 1 |
+| `var_added_elf_only` | COMPATIBLE | 0 | 0 | 1 |
+| `var_export_added` | COMPATIBLE | 0 | 0 | 1 |
+| `var_removed` | BREAKING | 1 | 0 | 2 |
 | `var_removed_elf_only` | BREAKING | 0 | 0 | 2 |
+| `var_value_changed` | COMPATIBLE | 0 | 0 | 2 |
 | `var_visibility_changed` | BREAKING | 0 | 0 | 1 |
+| `version_script_missing` | COMPATIBLE | 0 | 0 | 1 |
 | `versioned_symbol_scheme_detected` | RISK | 1 | 0 | 0 |
+| `visibility_leak` | COMPATIBLE | 0 | 0 | 2 |
 | `vtable_slot_count_changed` | BREAKING | 1 | 0 | 3 |
+| `vtable_symbol_identity_changed` | RISK | 0 | 0 | 1 |
 | `vtable_thunk_offset_changed` | BREAKING | 1 | 0 | 1 |
-| `vtable_thunk_set_changed` | BREAKING | 0 | 0 | 0 |
+| `vtable_thunk_set_changed` | BREAKING | 0 | 0 | 1 |
 | `vtt_entry_target_changed` | BREAKING | 0 | 0 | 1 |
 | `vtt_slot_count_changed` | BREAKING | 1 | 0 | 0 |
 | `wheel_closure_dependency_violation` | BREAKING | 0 | 0 | 1 |
 | `wheel_rpath_not_portable` | RISK | 0 | 0 | 1 |
 | `wheel_tag_architecture_mismatch` | BREAKING | 0 | 0 | 1 |
-| `x86_isa_baseline_raised` | RISK | 0 | 0 | 0 |
+| `writable_executable_segment` | RISK | 0 | 0 | 1 |
+| `x86_isa_baseline_raised` | RISK | 0 | 0 | 1 |
 
 ## Tier L1
 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
-| `abi_equivalent_type_changed` | RISK | 0 | 0 | 2 |
+| `abi_equivalent_type_changed` | RISK | 0 | 0 | 4 |
+| `anon_field_changed` | BREAKING | 0 | 0 | 5 |
 | `atomic_qualifier_changed` | BREAKING | 1 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
 | `base_class_offset_changed` | BREAKING | 1 | 0 | 0 |
@@ -226,8 +251,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_class_virtual_changed` | BREAKING | 1 | 0 | 0 |
 | `bit_int_width_changed` | BREAKING | 1 | 0 | 0 |
 | `build_config_layout_hazard` | RISK | 0 | 0 | 1 |
+| `bundle_intra_type_changed` | BREAKING | 0 | 0 | 1 |
 | `calling_convention_changed` | BREAKING | 4 | 0 | 6 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
+| `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 1 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
 | `enum_member_removed` | BREAKING | 1 | 0 | 2 |
@@ -236,24 +263,28 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_underlying_size_changed` | BREAKING | 1 | 1 | 0 |
 | `experimental_graduated` | COMPATIBLE | 1 | 0 | 0 |
 | `experimental_removed_without_replacement` | API_BREAK | 1 | 0 | 0 |
+| `field_access_changed` | API_BREAK | 0 | 0 | 2 |
 | `field_became_const` | API_BREAK | 1 | 0 | 0 |
 | `field_became_volatile` | RISK | 1 | 0 | 0 |
 | `field_bitfield_changed` | BREAKING | 1 | 0 | 0 |
+| `field_lost_const` | COMPATIBLE | 0 | 0 | 1 |
+| `field_lost_volatile` | RISK | 0 | 0 | 1 |
 | `field_pointee_qualifier_changed` | API_BREAK | 0 | 1 | 1 |
 | `field_renamed` | API_BREAK | 1 | 0 | 2 |
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
-| `func_cv_changed` | BREAKING | 1 | 0 | 0 |
-| `func_params_changed` | BREAKING | 5 | 1 | 28 |
-| `func_pure_virtual_added` | BREAKING | 0 | 0 | 0 |
-| `func_return_changed` | BREAKING | 5 | 0 | 11 |
+| `func_cv_changed` | BREAKING | 1 | 0 | 1 |
+| `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
+| `func_params_changed` | BREAKING | 5 | 1 | 30 |
+| `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
+| `func_return_changed` | BREAKING | 5 | 0 | 15 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_removed` | RISK | 0 | 0 | 1 |
-| `func_static_changed` | BREAKING | 1 | 0 | 0 |
+| `func_static_changed` | BREAKING | 1 | 0 | 1 |
 | `func_virtual_added` | BREAKING | 1 | 0 | 0 |
 | `func_virtual_became_pure` | BREAKING | 1 | 0 | 3 |
-| `graph_coverage_insufficient_for_suppression` | COMPATIBLE | 0 | 0 | 0 |
+| `graph_coverage_insufficient_for_suppression` | COMPATIBLE | 0 | 0 | 1 |
 | `inline_namespace_version_bumped` | BREAKING | 1 | 0 | 0 |
 | `integer_model_changed` | BREAKING | 1 | 0 | 0 |
 | `layout_build_config_unverified` | RISK | 0 | 0 | 3 |
@@ -261,38 +292,51 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `param_pointee_qualifier_changed` | API_BREAK | 0 | 0 | 1 |
 | `param_pointer_level_changed` | BREAKING | 1 | 0 | 1 |
 | `polymorphic_type_non_virtual_dtor` | RISK | 1 | 0 | 0 |
-| `secondary_vtable_group_changed` | BREAKING | 1 | 0 | 0 |
-| `struct_field_type_changed` | BREAKING | 0 | 0 | 0 |
+| `return_pointer_level_changed` | BREAKING | 0 | 0 | 1 |
+| `secondary_vtable_group_changed` | BREAKING | 1 | 0 | 1 |
+| `standard_layout_lost` | RISK | 0 | 0 | 1 |
+| `struct_alignment_changed` | BREAKING | 0 | 0 | 1 |
+| `struct_field_offset_changed` | BREAKING | 0 | 0 | 1 |
+| `struct_field_removed` | BREAKING | 0 | 0 | 1 |
+| `struct_field_type_changed` | BREAKING | 0 | 0 | 1 |
 | `struct_packing_changed` | BREAKING | 1 | 0 | 5 |
 | `struct_return_convention_changed` | BREAKING | 1 | 0 | 4 |
 | `struct_size_changed` | BREAKING | 1 | 0 | 2 |
-| `suppression_reachability_unknown` | RISK | 0 | 0 | 0 |
-| `suppression_would_hide_public_break` | RISK | 0 | 0 | 0 |
-| `time64_abi_changed` | BREAKING | 0 | 0 | 0 |
+| `suppression_reachability_unknown` | RISK | 0 | 0 | 1 |
+| `suppression_would_hide_public_break` | RISK | 0 | 0 | 1 |
+| `template_param_type_changed` | BREAKING | 0 | 0 | 2 |
+| `template_return_type_changed` | BREAKING | 0 | 0 | 2 |
+| `time64_abi_changed` | BREAKING | 0 | 0 | 1 |
 | `tls_var_size_changed` | BREAKING | 1 | 0 | 0 |
 | `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 4 |
+| `trivially_copyable_lost` | BREAKING | 0 | 0 | 1 |
 | `type_alignment_changed` | BREAKING | 1 | 0 | 2 |
-| `type_base_changed` | BREAKING | 3 | 0 | 0 |
+| `type_base_changed` | BREAKING | 3 | 0 | 1 |
 | `type_became_abstract` | API_BREAK | 0 | 0 | 1 |
-| `type_became_opaque` | BREAKING | 1 | 0 | 0 |
-| `type_field_added` | BREAKING | 2 | 0 | 0 |
+| `type_became_opaque` | BREAKING | 1 | 0 | 1 |
+| `type_field_added` | BREAKING | 2 | 0 | 1 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
-| `type_field_offset_changed` | BREAKING | 6 | 0 | 24 |
-| `type_field_type_changed` | BREAKING | 3 | 0 | 10 |
+| `type_field_offset_changed` | BREAKING | 6 | 0 | 25 |
+| `type_field_removed` | BREAKING | 0 | 0 | 3 |
+| `type_field_type_changed` | BREAKING | 3 | 0 | 12 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
-| `type_removed` | API_BREAK | 5 | 1 | 3 |
-| `type_size_changed` | BREAKING | 19 | 1 | 14 |
+| `type_removed` | API_BREAK | 5 | 1 | 4 |
+| `type_size_changed` | BREAKING | 19 | 1 | 17 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 3 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
-| `typedef_base_changed` | BREAKING | 1 | 0 | 11 |
-| `typedef_removed` | API_BREAK | 2 | 0 | 1 |
+| `typedef_base_changed` | BREAKING | 1 | 0 | 13 |
+| `typedef_removed` | API_BREAK | 2 | 0 | 3 |
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
 | `union_field_removed` | BREAKING | 1 | 0 | 0 |
-| `used_reserved_field` | COMPATIBLE | 1 | 0 | 0 |
+| `union_field_type_changed` | BREAKING | 0 | 0 | 1 |
+| `used_reserved_field` | COMPATIBLE | 1 | 0 | 1 |
 | `value_abi_trait_changed` | BREAKING | 1 | 0 | 8 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
+| `var_lost_const` | BREAKING | 0 | 0 | 1 |
 | `var_type_changed` | BREAKING | 1 | 0 | 7 |
-| `virtual_base_offset_changed` | BREAKING | 0 | 0 | 0 |
+| `vector_abi_changed` | BREAKING | 0 | 0 | 1 |
+| `virtual_base_offset_changed` | BREAKING | 0 | 0 | 1 |
+| `virtual_method_added` | BREAKING | 0 | 0 | 1 |
 | `vptr_introduced` | BREAKING | 1 | 0 | 0 |
 | `wchar_model_changed` | RISK | 0 | 0 | 2 |
 
@@ -301,99 +345,139 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
+| `api_depends_on_consumer_env` | RISK | 0 | 0 | 1 |
 | `array_cookie_changed` | BREAKING | 0 | 0 | 1 |
-| `base_member_hidden` | API_BREAK | 0 | 0 | 1 |
+| `base_member_hidden` | API_BREAK | 0 | 0 | 2 |
+| `behavioural_default_changed` | RISK | 0 | 0 | 1 |
 | `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |
-| `concept_removed` | API_BREAK | 0 | 0 | 2 |
+| `concept_removed` | API_BREAK | 0 | 0 | 3 |
+| `constant_added` | COMPATIBLE | 0 | 0 | 1 |
 | `constant_changed` | API_BREAK | 1 | 0 | 9 |
+| `constant_removed` | API_BREAK | 0 | 0 | 1 |
+| `constexpr_value_changed` | API_BREAK | 0 | 0 | 1 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `cpu_dispatch_isa_dropped` | RISK | 1 | 0 | 1 |
 | `ctor_explicit_added` | API_BREAK | 1 | 0 | 0 |
 | `ctor_explicit_condition_changed` | RISK | 0 | 0 | 2 |
-| `ctor_overload_ambiguity_risk` | RISK | 0 | 0 | 0 |
+| `ctor_explicit_removed` | RISK | 0 | 0 | 1 |
+| `ctor_overload_ambiguity_risk` | RISK | 0 | 0 | 1 |
 | `deduction_guide_set_changed` | RISK | 0 | 0 | 1 |
+| `default_argument_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `default_template_arg_changed` | BREAKING | 2 | 0 | 0 |
-| `deleted_overload_added` | API_BREAK | 0 | 0 | 1 |
-| `enum_became_scoped` | API_BREAK | 0 | 0 | 0 |
-| `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
-| `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `enum_lost_scoped` | RISK | 0 | 0 | 0 |
+| `deleted_overload_added` | API_BREAK | 0 | 0 | 2 |
+| `enum_became_scoped` | API_BREAK | 0 | 0 | 2 |
+| `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
+| `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
+| `enum_lost_scoped` | RISK | 0 | 0 | 1 |
 | `enum_underlying_signedness_changed` | API_BREAK | 0 | 0 | 1 |
 | `exported_not_public` | RISK | 2 | 0 | 12 |
 | `field_access_widened` | COMPATIBLE | 0 | 0 | 2 |
-| `field_default_initializer_changed` | COMPATIBLE | 0 | 0 | 0 |
-| `field_default_initializer_removed` | RISK | 0 | 0 | 0 |
-| `field_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
-| `field_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
+| `field_became_mutable` | COMPATIBLE | 0 | 0 | 1 |
+| `field_default_initializer_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `field_default_initializer_removed` | RISK | 0 | 0 | 1 |
+| `field_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
+| `field_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
+| `field_lost_mutable` | API_BREAK | 0 | 0 | 1 |
 | `func_became_final` | API_BREAK | 0 | 0 | 1 |
+| `func_became_inline` | RISK | 0 | 0 | 1 |
 | `func_constexpr_removed` | API_BREAK | 0 | 0 | 2 |
-| `func_contract_attribute_added` | RISK | 0 | 0 | 1 |
-| `func_contract_attribute_removed` | RISK | 0 | 0 | 1 |
+| `func_contract_attribute_added` | RISK | 0 | 0 | 2 |
+| `func_contract_attribute_removed` | RISK | 0 | 0 | 2 |
+| `func_deleted` | BREAKING | 0 | 0 | 2 |
+| `func_deleted_elf_fallback` | BREAKING | 0 | 0 | 3 |
 | `func_deprecated_added` | COMPATIBLE | 1 | 0 | 0 |
-| `func_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
+| `func_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `func_exception_spec_changed` | RISK | 0 | 0 | 1 |
 | `func_lost_final` | RISK | 0 | 0 | 1 |
+| `func_lost_inline` | COMPATIBLE | 0 | 0 | 1 |
+| `func_noexcept_added` | COMPATIBLE | 0 | 0 | 2 |
 | `func_noexcept_removed` | RISK | 1 | 0 | 3 |
-| `func_override_specifier_added` | COMPATIBLE | 0 | 0 | 0 |
-| `func_override_specifier_removed` | RISK | 0 | 0 | 0 |
+| `func_override_specifier_added` | COMPATIBLE | 0 | 0 | 1 |
+| `func_override_specifier_removed` | RISK | 0 | 0 | 1 |
 | `func_ref_qual_changed` | BREAKING | 1 | 0 | 0 |
 | `func_variadic_added` | BREAKING | 0 | 0 | 1 |
 | `func_variadic_removed` | BREAKING | 0 | 0 | 1 |
 | `func_virtual_noexcept_added` | API_BREAK | 0 | 0 | 1 |
 | `func_virtual_removed` | BREAKING | 1 | 0 | 0 |
-| `header_binary_context_mismatch` | RISK | 0 | 0 | 0 |
-| `header_only_function_params_changed` | API_BREAK | 1 | 0 | 1 |
+| `handle_type_changed` | BREAKING | 0 | 0 | 2 |
+| `header_binary_context_mismatch` | RISK | 0 | 0 | 1 |
+| `header_only_function_params_changed` | API_BREAK | 1 | 0 | 2 |
+| `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `hidden_friend_removed` | API_BREAK | 1 | 1 | 1 |
+| `inline_body_changed` | RISK | 0 | 0 | 6 |
 | `inline_body_references_renamed_member` | BREAKING | 1 | 0 | 1 |
 | `instantiation_missing_from_binary` | BREAKING | 1 | 0 | 1 |
-| `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 1 |
-| `internal_type_leaks_via_public_api` | BREAKING | 3 | 0 | 0 |
+| `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 2 |
+| `internal_type_leaks_via_public_api` | BREAKING | 3 | 0 | 1 |
+| `mandatory_template_param_added` | API_BREAK | 0 | 0 | 1 |
 | `method_access_changed` | API_BREAK | 1 | 0 | 3 |
 | `method_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `module_declaration_visibility_changed` | RISK | 0 | 0 | 1 |
 | `module_export_removed` | API_BREAK | 0 | 0 | 1 |
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
-| `namespace_alias_changed` | API_BREAK | 0 | 0 | 1 |
+| `namespace_alias_changed` | API_BREAK | 0 | 0 | 2 |
+| `opaque_invariant_broken` | BREAKING | 0 | 0 | 1 |
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
+| `param_became_va_list` | COMPATIBLE | 0 | 0 | 1 |
 | `param_default_value_added` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `param_default_value_removed` | API_BREAK | 2 | 0 | 0 |
+| `param_lost_va_list` | COMPATIBLE | 0 | 0 | 1 |
+| `param_renamed` | RISK | 0 | 0 | 1 |
 | `param_restrict_added` | RISK | 1 | 0 | 0 |
-| `param_restrict_changed` | COMPATIBLE | 0 | 0 | 0 |
+| `param_restrict_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `private_header_leak` | RISK | 3 | 0 | 1 |
+| `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 1 |
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
+| `public_macro_value_changed` | API_BREAK | 0 | 0 | 3 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
-| `python_api_callable_kind_changed` | API_BREAK | 0 | 0 | 0 |
-| `python_api_class_added` | COMPATIBLE | 0 | 0 | 0 |
-| `python_api_class_removed` | API_BREAK | 0 | 0 | 0 |
-| `python_api_default_removed` | API_BREAK | 0 | 0 | 0 |
-| `python_api_function_added` | COMPATIBLE | 0 | 0 | 0 |
-| `python_api_function_removed` | API_BREAK | 0 | 0 | 0 |
-| `python_api_method_added` | COMPATIBLE | 0 | 0 | 0 |
-| `python_api_method_removed` | API_BREAK | 0 | 0 | 0 |
-| `python_api_overload_removed` | API_BREAK | 0 | 0 | 0 |
-| `python_api_parameter_added` | API_BREAK | 0 | 0 | 0 |
-| `python_api_parameter_kind_changed` | API_BREAK | 0 | 0 | 0 |
-| `python_api_parameter_removed` | API_BREAK | 0 | 0 | 0 |
+| `public_surface_grew` | COMPATIBLE | 0 | 0 | 1 |
+| `public_surface_shrank` | COMPATIBLE | 0 | 0 | 1 |
+| `public_typedef_target_changed` | API_BREAK | 0 | 0 | 2 |
+| `python_api_callable_kind_changed` | API_BREAK | 0 | 0 | 1 |
+| `python_api_class_added` | COMPATIBLE | 0 | 0 | 1 |
+| `python_api_class_removed` | API_BREAK | 0 | 0 | 1 |
+| `python_api_default_removed` | API_BREAK | 0 | 0 | 1 |
+| `python_api_function_added` | COMPATIBLE | 0 | 0 | 1 |
+| `python_api_function_removed` | API_BREAK | 0 | 0 | 1 |
+| `python_api_method_added` | COMPATIBLE | 0 | 0 | 1 |
+| `python_api_method_removed` | API_BREAK | 0 | 0 | 1 |
+| `python_api_overload_removed` | API_BREAK | 0 | 0 | 1 |
+| `python_api_parameter_added` | API_BREAK | 0 | 0 | 1 |
+| `python_api_parameter_kind_changed` | API_BREAK | 0 | 0 | 1 |
+| `python_api_parameter_removed` | API_BREAK | 0 | 0 | 1 |
 | `python_api_parameter_renamed` | API_BREAK | 1 | 0 | 2 |
-| `python_api_parameter_type_changed` | RISK | 0 | 0 | 0 |
-| `python_api_return_type_changed` | RISK | 0 | 0 | 0 |
-| `python_api_stub_invalid` | API_BREAK | 0 | 0 | 0 |
+| `python_api_parameter_type_changed` | RISK | 0 | 0 | 1 |
+| `python_api_return_type_changed` | RISK | 0 | 0 | 1 |
+| `python_api_stub_invalid` | API_BREAK | 0 | 0 | 1 |
+| `removed_const_overload` | API_BREAK | 0 | 0 | 1 |
 | `rtti_for_internal_type` | RISK | 1 | 0 | 0 |
 | `serialization_tag_changed` | BREAKING | 1 | 0 | 0 |
+| `source_decl_binary_symbol_mismatch` | RISK | 0 | 0 | 1 |
+| `source_level_kind_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `static_assert_changed` | RISK | 0 | 0 | 7 |
+| `std_reexport_removed` | API_BREAK | 0 | 0 | 1 |
+| `tail_padding_reuse_changed` | RISK | 0 | 0 | 1 |
 | `template_param_default_changed` | API_BREAK | 4 | 0 | 3 |
 | `tls_constant_initialization_lost` | BREAKING | 0 | 0 | 1 |
+| `type_added` | COMPATIBLE | 0 | 1 | 2 |
 | `type_became_final` | API_BREAK | 1 | 0 | 0 |
-| `type_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
-| `type_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `type_lost_abstract` | COMPATIBLE | 0 | 0 | 0 |
+| `type_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
+| `type_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
+| `type_lost_abstract` | COMPATIBLE | 0 | 0 | 1 |
+| `type_lost_final` | RISK | 0 | 0 | 1 |
+| `typedef_version_sentinel` | COMPATIBLE | 0 | 0 | 2 |
+| `undocumented_export_ratio_increased` | COMPATIBLE | 0 | 0 | 2 |
+| `uninstantiated_template_removed` | API_BREAK | 0 | 0 | 1 |
 | `unresolved_export_ratio_increased` | COMPATIBLE | 0 | 0 | 1 |
-| `using_declaration_removed` | API_BREAK | 0 | 0 | 1 |
+| `unspecified_return_now_named` | COMPATIBLE | 0 | 0 | 1 |
+| `using_declaration_removed` | API_BREAK | 0 | 0 | 2 |
+| `var_access_changed` | API_BREAK | 0 | 0 | 3 |
+| `var_access_widened` | COMPATIBLE | 0 | 0 | 3 |
 | `var_alignment_changed` | BREAKING | 0 | 0 | 4 |
-| `var_deprecated_added` | COMPATIBLE | 0 | 0 | 0 |
-| `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 0 |
+| `var_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
+| `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `variable_template_pattern_changed` | RISK | 0 | 0 | 1 |
 
 ## Tier L3
@@ -401,178 +485,68 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
+| `build_context_changed` | COMPATIBLE | 0 | 0 | 2 |
 | `char_signedness_changed` | RISK | 1 | 0 | 2 |
-| `compile_context_conflict` | RISK | 0 | 0 | 0 |
+| `compile_context_conflict` | RISK | 0 | 0 | 1 |
 | `consumer_probe_rejected` | API_BREAK | 0 | 0 | 5 |
+| `cxx_standard_floor_raised` | API_BREAK | 0 | 0 | 1 |
 | `enum_size_flag_changed` | RISK | 1 | 0 | 0 |
 | `exceptions_mode_changed` | RISK | 1 | 0 | 0 |
-| `float_abi_changed` | RISK | 0 | 0 | 0 |
+| `float_abi_changed` | RISK | 0 | 0 | 1 |
+| `generated_file_dependency_unstable` | RISK | 0 | 0 | 1 |
 | `header_build_context_mismatch` | API_BREAK | 1 | 0 | 0 |
+| `header_parse_context_drift` | RISK | 0 | 0 | 1 |
+| `link_export_policy_changed` | RISK | 0 | 0 | 2 |
 | `lto_mode_changed` | RISK | 1 | 0 | 0 |
 | `rtti_mode_changed` | RISK | 1 | 0 | 2 |
-| `sanitizer_mode_changed` | RISK | 0 | 0 | 0 |
-| `stdlib_debug_mode_changed` | RISK | 0 | 0 | 0 |
+| `sanitizer_mode_changed` | RISK | 0 | 0 | 1 |
+| `stdlib_debug_mode_changed` | RISK | 0 | 0 | 1 |
 | `struct_packing_mode_changed` | RISK | 1 | 0 | 0 |
 | `threadsafe_statics_mode_changed` | RISK | 1 | 0 | 0 |
 | `tls_model_changed` | RISK | 1 | 0 | 0 |
-| `whole_program_vtables_mode_changed` | RISK | 0 | 0 | 0 |
+| `toolchain_version_changed` | RISK | 0 | 0 | 1 |
+| `whole_program_vtables_mode_changed` | RISK | 0 | 0 | 1 |
 
 ## Tier L4
 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
-| `concept_constraint_changed` | RISK | 0 | 0 | 6 |
-| `concept_tightened` | API_BREAK | 1 | 0 | 5 |
-| `identity_collision_detected` | RISK | 0 | 0 | 0 |
-| `inline_function_removed` | API_BREAK | 1 | 0 | 1 |
+| `call_graph_public_entry_reachability_changed` | COMPATIBLE | 0 | 0 | 1 |
+| `concept_constraint_changed` | RISK | 0 | 0 | 7 |
+| `concept_tightened` | API_BREAK | 1 | 0 | 6 |
+| `generated_header_changed` | RISK | 0 | 0 | 1 |
+| `identity_collision_detected` | RISK | 0 | 0 | 1 |
+| `inline_function_removed` | API_BREAK | 1 | 0 | 2 |
+| `odr_source_conflict` | RISK | 0 | 0 | 1 |
 | `odr_type_variant` | API_BREAK | 1 | 0 | 0 |
 | `public_macro_removed` | API_BREAK | 1 | 0 | 0 |
 | `public_typedef_removed` | API_BREAK | 1 | 0 | 0 |
+| `source_binary_provenance_mismatch` | RISK | 0 | 0 | 1 |
 | `source_fact_coverage_incomplete` | RISK | 0 | 0 | 4 |
-| `source_surface_dso_mismatch` | RISK | 0 | 0 | 0 |
+| `source_surface_dso_mismatch` | RISK | 0 | 0 | 1 |
 | `template_body_changed` | RISK | 0 | 0 | 1 |
 
 ## Tier L5
 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
-| `declaration_coordinates_shifted` | COMPATIBLE | 0 | 0 | 0 |
-| `declaration_identity_reconciled` | RISK | 0 | 0 | 0 |
+| `build_option_reaches_public_symbol` | RISK | 0 | 0 | 1 |
+| `declaration_coordinates_shifted` | COMPATIBLE | 0 | 0 | 1 |
+| `declaration_identity_reconciled` | RISK | 0 | 0 | 1 |
 | `declaration_identity_reconciled_unresolved` | RISK | 1 | 0 | 0 |
-| `declaration_identity_unchanged` | COMPATIBLE | 0 | 0 | 0 |
+| `declaration_identity_unchanged` | COMPATIBLE | 0 | 0 | 1 |
 | `declaration_moved` | RISK | 1 | 0 | 0 |
 | `declaration_renamed` | RISK | 0 | 0 | 2 |
 | `exported_symbol_source_owner_changed` | RISK | 1 | 0 | 0 |
+| `generated_header_reaches_public_api` | RISK | 0 | 0 | 1 |
+| `include_graph_public_header_drift` | RISK | 0 | 0 | 2 |
 | `internal_symbol_required_by_public_api` | BREAKING | 1 | 0 | 0 |
 | `public_api_internal_dependency_added` | RISK | 10 | 0 | 0 |
 | `public_api_internal_type_renamed` | RISK | 2 | 0 | 0 |
-| `public_dependency_role_changed` | RISK | 0 | 0 | 0 |
-| `public_dependency_role_unknown` | COMPATIBLE | 0 | 0 | 0 |
+| `public_dependency_role_changed` | RISK | 0 | 0 | 2 |
+| `public_dependency_role_unknown` | COMPATIBLE | 0 | 0 | 1 |
+| `public_reachability_changed` | RISK | 0 | 0 | 1 |
 | `public_to_internal_dependency` | RISK | 1 | 0 | 0 |
 | `public_virtual_dispatch_set_changed` | RISK | 1 | 0 | 0 |
+| `source_to_binary_mapping_changed` | RISK | 0 | 0 | 1 |
 | `target_dependency_added` | RISK | 1 | 0 | 0 |
-
-## Tier unmapped
-
-| Kind | Verdict | Catalog | Field shapes | Integration |
-|---|---|---:|---:|---:|
-| `abi_surface_explosion` | COMPATIBLE | 0 | 0 | 1 |
-| `anon_field_changed` | BREAKING | 0 | 0 | 0 |
-| `api_depends_on_consumer_env` | RISK | 0 | 0 | 0 |
-| `behavioural_default_changed` | RISK | 0 | 0 | 0 |
-| `build_context_changed` | COMPATIBLE | 0 | 0 | 1 |
-| `build_option_reaches_public_symbol` | RISK | 0 | 0 | 0 |
-| `bundle_intra_dep_resolved_to_different_version` | RISK | 0 | 0 | 0 |
-| `bundle_intra_type_changed` | BREAKING | 0 | 0 | 1 |
-| `bundle_library_added` | COMPATIBLE | 0 | 0 | 0 |
-| `bundle_library_removed` | BREAKING | 0 | 0 | 0 |
-| `bundle_manifest_instantiation_added` | COMPATIBLE | 0 | 0 | 1 |
-| `call_graph_public_entry_reachability_changed` | COMPATIBLE | 0 | 0 | 0 |
-| `common_symbol_risk` | COMPATIBLE | 0 | 0 | 0 |
-| `compat_version_changed` | BREAKING | 0 | 0 | 0 |
-| `constant_added` | COMPATIBLE | 0 | 0 | 0 |
-| `constant_removed` | API_BREAK | 0 | 0 | 1 |
-| `constexpr_value_changed` | API_BREAK | 0 | 0 | 1 |
-| `ctor_explicit_removed` | RISK | 0 | 0 | 0 |
-| `cxx_standard_floor_raised` | API_BREAK | 0 | 0 | 0 |
-| `default_argument_changed` | COMPATIBLE | 0 | 0 | 0 |
-| `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 0 |
-| `evidence_required_missing` | API_BREAK | 0 | 0 | 0 |
-| `executable_stack` | COMPATIBLE | 0 | 0 | 0 |
-| `field_access_changed` | API_BREAK | 0 | 0 | 2 |
-| `field_became_mutable` | COMPATIBLE | 0 | 0 | 0 |
-| `field_lost_const` | COMPATIBLE | 0 | 0 | 0 |
-| `field_lost_mutable` | API_BREAK | 0 | 0 | 0 |
-| `field_lost_volatile` | RISK | 0 | 0 | 0 |
-| `fortify_source_weakened` | RISK | 0 | 0 | 0 |
-| `func_became_inline` | RISK | 0 | 0 | 0 |
-| `func_deleted` | BREAKING | 0 | 0 | 2 |
-| `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
-| `func_deleted_elf_fallback` | BREAKING | 0 | 0 | 3 |
-| `func_likely_renamed` | BREAKING | 0 | 0 | 1 |
-| `func_lost_inline` | COMPATIBLE | 0 | 0 | 0 |
-| `func_noexcept_added` | COMPATIBLE | 0 | 0 | 1 |
-| `generated_file_dependency_unstable` | RISK | 0 | 0 | 0 |
-| `generated_header_changed` | RISK | 0 | 0 | 0 |
-| `generated_header_reaches_public_api` | RISK | 0 | 0 | 0 |
-| `handle_type_changed` | BREAKING | 0 | 0 | 1 |
-| `header_parse_context_drift` | RISK | 0 | 0 | 0 |
-| `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
-| `ifunc_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `include_graph_public_header_drift` | RISK | 0 | 0 | 0 |
-| `inline_body_changed` | RISK | 0 | 0 | 6 |
-| `layer_coverage_asymmetric` | RISK | 0 | 0 | 0 |
-| `layout_unverifiable` | RISK | 0 | 0 | 0 |
-| `libcpp_abi_version_changed` | RISK | 0 | 0 | 0 |
-| `link_export_policy_changed` | RISK | 0 | 0 | 1 |
-| `mandatory_template_param_added` | API_BREAK | 0 | 0 | 1 |
-| `odr_source_conflict` | RISK | 0 | 0 | 0 |
-| `opaque_invariant_broken` | BREAKING | 0 | 0 | 0 |
-| `overload_set_rerouted` | RISK | 0 | 0 | 1 |
-| `param_became_va_list` | COMPATIBLE | 0 | 0 | 0 |
-| `param_lost_va_list` | COMPATIBLE | 0 | 0 | 0 |
-| `param_renamed` | RISK | 0 | 0 | 0 |
-| `pie_disabled` | RISK | 0 | 0 | 0 |
-| `protected_visibility_changed` | RISK | 0 | 0 | 0 |
-| `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 0 |
-| `public_macro_value_changed` | API_BREAK | 0 | 0 | 3 |
-| `public_reachability_changed` | RISK | 0 | 0 | 0 |
-| `public_surface_grew` | COMPATIBLE | 0 | 0 | 0 |
-| `public_surface_shrank` | COMPATIBLE | 0 | 0 | 1 |
-| `public_typedef_target_changed` | API_BREAK | 0 | 0 | 0 |
-| `removed_const_overload` | API_BREAK | 0 | 0 | 0 |
-| `return_pointer_level_changed` | BREAKING | 0 | 0 | 0 |
-| `rpath_changed` | COMPATIBLE | 0 | 0 | 0 |
-| `soname_bump_recommended` | COMPATIBLE | 0 | 0 | 4 |
-| `soname_bump_unnecessary` | COMPATIBLE | 0 | 0 | 2 |
-| `source_binary_provenance_mismatch` | RISK | 0 | 0 | 0 |
-| `source_decl_binary_symbol_mismatch` | RISK | 0 | 0 | 0 |
-| `source_level_kind_changed` | COMPATIBLE | 0 | 0 | 0 |
-| `source_to_binary_mapping_changed` | RISK | 0 | 0 | 0 |
-| `standard_layout_lost` | RISK | 0 | 0 | 0 |
-| `std_reexport_removed` | API_BREAK | 0 | 0 | 0 |
-| `stdlib_implementation_changed` | RISK | 0 | 0 | 1 |
-| `struct_alignment_changed` | BREAKING | 0 | 0 | 0 |
-| `struct_field_offset_changed` | BREAKING | 0 | 0 | 0 |
-| `struct_field_removed` | BREAKING | 0 | 0 | 0 |
-| `sycl_backend_driver_req_changed` | RISK | 0 | 0 | 1 |
-| `sycl_implementation_changed` | BREAKING | 0 | 0 | 0 |
-| `sycl_pi_entrypoint_added` | COMPATIBLE | 0 | 0 | 0 |
-| `sycl_pi_entrypoint_removed` | BREAKING | 0 | 0 | 0 |
-| `sycl_pi_version_changed` | BREAKING | 0 | 0 | 0 |
-| `sycl_plugin_added` | COMPATIBLE | 0 | 0 | 0 |
-| `sycl_plugin_removed` | BREAKING | 0 | 0 | 0 |
-| `sycl_plugin_search_path_changed` | RISK | 0 | 0 | 0 |
-| `sycl_runtime_version_changed` | COMPATIBLE | 0 | 0 | 1 |
-| `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 1 |
-| `symbol_moved_version_node` | BREAKING | 0 | 0 | 1 |
-| `symbol_renamed_batch` | BREAKING | 0 | 0 | 0 |
-| `symbol_size_changed_const_object` | BREAKING | 0 | 0 | 0 |
-| `symbol_size_changed_internal` | BREAKING | 0 | 0 | 0 |
-| `symbol_type_changed` | BREAKING | 0 | 0 | 0 |
-| `symbol_version_alias_changed` | RISK | 0 | 0 | 2 |
-| `symbol_version_required_added_compat` | COMPATIBLE | 0 | 0 | 0 |
-| `symbol_version_required_removed` | COMPATIBLE | 0 | 0 | 0 |
-| `tail_padding_reuse_changed` | RISK | 0 | 0 | 0 |
-| `template_param_type_changed` | BREAKING | 0 | 0 | 1 |
-| `template_return_type_changed` | BREAKING | 0 | 0 | 1 |
-| `toolchain_version_changed` | RISK | 0 | 0 | 0 |
-| `trivially_copyable_lost` | BREAKING | 0 | 0 | 1 |
-| `type_added` | COMPATIBLE | 0 | 1 | 2 |
-| `type_field_removed` | BREAKING | 0 | 0 | 2 |
-| `type_lost_final` | RISK | 0 | 0 | 0 |
-| `typedef_version_sentinel` | COMPATIBLE | 0 | 0 | 0 |
-| `undocumented_export_ratio_increased` | COMPATIBLE | 0 | 0 | 2 |
-| `uninstantiated_template_removed` | API_BREAK | 0 | 0 | 0 |
-| `union_field_type_changed` | BREAKING | 0 | 0 | 0 |
-| `unspecified_return_now_named` | COMPATIBLE | 0 | 0 | 1 |
-| `var_access_changed` | API_BREAK | 0 | 0 | 2 |
-| `var_access_widened` | COMPATIBLE | 0 | 0 | 2 |
-| `var_lost_const` | BREAKING | 0 | 0 | 0 |
-| `var_value_changed` | COMPATIBLE | 0 | 0 | 2 |
-| `vector_abi_changed` | BREAKING | 0 | 0 | 0 |
-| `version_script_missing` | COMPATIBLE | 0 | 0 | 0 |
-| `virtual_method_added` | BREAKING | 0 | 0 | 1 |
-| `visibility_leak` | COMPATIBLE | 0 | 0 | 2 |
-| `vtable_symbol_identity_changed` | RISK | 0 | 0 | 0 |
-| `writable_executable_segment` | RISK | 0 | 0 | 0 |

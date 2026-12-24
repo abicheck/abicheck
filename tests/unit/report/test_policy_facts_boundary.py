@@ -51,7 +51,7 @@ def test_classification_for_is_the_policy_evaluation_of_the_same_result() -> Non
 
 
 def test_impact_text_for_carries_the_owner_impact_sentence() -> None:
-    impact = impact_text_for(ChangeKind.FUNC_REMOVED, None)
+    impact = impact_text_for(Change(ChangeKind.FUNC_REMOVED, "f", "removed"), None)
 
     assert impact == impact_for(ChangeKind.FUNC_REMOVED, None)
     assert impact != ""

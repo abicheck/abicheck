@@ -69,6 +69,7 @@ from .no_baseline_compare import (
 )
 
 if TYPE_CHECKING:
+    from ..model.change import Change
     from ..model.release_selection import ReleaseSelection
     from .release_inputs import ReleaseSide
 
@@ -335,6 +336,15 @@ class MemberAudit:
 
 
 @dataclass(frozen=True)
+class SetBundleAudit:
+    """The findings between the members of one audited set."""
+
+    findings: tuple[Change, ...] = ()
+    #: Manifest promises that could not be checked, and why.
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class NoBaselineSetResult:
     """An N-library audit, run: the plan, one :class:`MemberAudit` per
     selected member, and the acquisition record built from both."""
@@ -342,6 +352,8 @@ class NoBaselineSetResult:
     plan: NoBaselineSetPlan
     audits: tuple[MemberAudit, ...]
     record: ScopeAcquisitionRecord
+    #: What the members show together; ``None`` when that was not checked.
+    bundle: SetBundleAudit | None = None
 
     @property
     def completed(self) -> tuple[MemberAudit, ...]:

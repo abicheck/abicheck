@@ -10,8 +10,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..compare.finding_identity import report_finding_id, resolve_change_identity
+from ..policy.explanation import (
+    VERDICT_RANK,
+    consumer_action_for,
+    evidence_downgrade,
+    step_text,
+)
 from ..policy.gate_contribution import resolved_gate_contribution
 from .change_operation import entity_for_change, operation_for_kind
+from .finding import impact_text_for
 
 if TYPE_CHECKING:
     from ..policy.severity import SeverityConfig
@@ -38,6 +45,10 @@ class ReviewGroup:
     gating_findings: int
     consequence: str
     action: str
+    #: What was seen, naming the entity: the members' own descriptions, or the
+    #: correlated transition where the group has one. ``transition`` names the
+    #: operation alone, so groups can be folded by it.
+    observed: str
 
     def to_dict(self) -> dict[str, object]:
         return {name: getattr(self, name) for name in self.__dataclass_fields__}
@@ -195,6 +206,7 @@ def build_review_groups(
     *,
     severity_config: SeverityConfig | None = None,
     accepted: frozenset[int] = frozenset(),
+    evidence_tiers: Sequence[str] = (),
 ) -> tuple[ReviewGroup, ...]:
     """Group only structurally identical, explicitly-correlatable findings.
 
@@ -205,6 +217,8 @@ def build_review_groups(
     ``id()`` of every break an ``acknowledgments.breaks: accept`` run accepted
     (:func:`~abicheck.policy.acknowledgment_breaks.accepted_break_ids`): an
     accepted member is not on the gate, so it never counts as gating.
+    *evidence_tiers* are the run's, so a consequence carries the same evidence
+    caveat as the finding's own ``impact``.
     """
     from .change_inventory import is_background_hygiene
 
@@ -281,22 +295,35 @@ def build_review_groups(
             > 0
             for m in members
         )
-        if family == "export":
+        # The most severe member speaks for the group.
+        lead = max(members, key=lambda m: VERDICT_RANK[m.verdict])
+        if family == "export" and evidence_downgrade(lead.change) is None:
             group_operation = review_operation(kinds[0])
             transition = "public declaration retained; dynamic export removed"
+            observed = transition
             consequence = (
                 "Existing binaries referencing this export may fail to link or load."
             )
-            action = "Restore the export or explicitly review the ABI break."
         elif family == "vtable":
             group_operation = review_operation(kinds[0])
             transition, consequence = _vtable_transition(members)
-            action = "Review consumer and subclass compatibility."
+            observed = transition
         else:
             group_operation = review_operation(kinds[0])
             transition = "/".join(operations)
-            consequence = members[0].change.description
-            action = "Review the detailed finding and its evidence."
+            observed = (
+                "; ".join(
+                    dict.fromkeys(
+                        m.change.description for m in members if m.change.description
+                    )
+                )
+                or transition
+            )
+            consequence = impact_text_for(lead.change, evidence_tiers)
+        action = step_text(
+            lead.change,
+            consumer_action_for(lead.change.kind, lead.verdict, lead.category),
+        )
         raw_key = "\0".join((library, identity, family, *kinds))
         groups.append(
             ReviewGroup(
@@ -313,6 +340,7 @@ def build_review_groups(
                 gating_findings=gating,
                 consequence=consequence,
                 action=action,
+                observed=observed,
             )
         )
     return tuple(

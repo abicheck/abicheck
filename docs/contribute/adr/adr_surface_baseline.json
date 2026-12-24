@@ -783,9 +783,14 @@
       "use_cases": []
     },
     "ADR-090": {
-      "disposition": "gap",
-      "surfaces": [],
-      "use_cases": []
+      "disposition": "surfaced",
+      "surfaces": [
+        "cli: compare",
+        "report: compare_report.unconfirmed"
+      ],
+      "use_cases": [
+        "UC-WF-analysis-assurance"
+      ]
     },
     "ADR-091": {
       "disposition": "surfaced",
@@ -795,6 +800,69 @@
         "cli: project capture-variants --set"
       ],
       "use_cases": []
+    },
+    "ADR-092": {
+      "disposition": "partial",
+      "surfaces": [
+        "api: abicheck.service.run_dump_request",
+        "cli: compare",
+        "cli: dump --header"
+      ],
+      "use_cases": [
+        "UC-ARCH-c-library",
+        "UC-ARCH-cpp-library"
+      ]
+    },
+    "ADR-093": {
+      "disposition": "gap",
+      "surfaces": [],
+      "use_cases": []
+    },
+    "ADR-094": {
+      "disposition": "gap",
+      "surfaces": [],
+      "use_cases": []
+    },
+    "ADR-095": {
+      "disposition": "surfaced",
+      "surfaces": [
+        "cli: compare"
+      ],
+      "use_cases": []
+    },
+    "ADR-096": {
+      "disposition": "partial",
+      "surfaces": [
+        "api: abicheck.workflows.service_requests.CompareRequest",
+        "cli: compare"
+      ],
+      "use_cases": [
+        "UC-WF-compare"
+      ]
+    },
+    "ADR-097": {
+      "disposition": "internal",
+      "surfaces": [],
+      "use_cases": []
+    },
+    "ADR-098": {
+      "disposition": "partial",
+      "surfaces": [
+        "report: compare_report.knowledge"
+      ],
+      "use_cases": [
+        "UC-WF-compare"
+      ]
+    },
+    "ADR-099": {
+      "disposition": "surfaced",
+      "surfaces": [
+        "report: compare_report.changes",
+        "report: compare_report.review_groups"
+      ],
+      "use_cases": [
+        "UC-WF-compare"
+      ]
     }
   },
   "multichannel_without_family": [
@@ -837,11 +905,9 @@
     "ADR-017 action: mode",
     "ADR-017 action: pr-comment",
     "ADR-017 action: upload-sarif",
-    "ADR-018 cli: dump",
     "ADR-020a action: compile-db",
     "ADR-020a cli: dump --build-info",
     "ADR-020b api: abicheck.sycl_metadata",
-    "ADR-020b cli: dump",
     "ADR-021a action: debug-info1",
     "ADR-021a api: abicheck.debug_resolver",
     "ADR-021a cli: dump --debug-info",
@@ -929,6 +995,8 @@
     "ADR-086 cli: compare --no-baseline",
     "ADR-091 cli: compare --set",
     "ADR-091 cli: dump --set",
-    "ADR-091 cli: project capture-variants --set"
+    "ADR-091 cli: project capture-variants --set",
+    "ADR-099 report: compare_report.changes",
+    "ADR-099 report: compare_report.review_groups"
   ]
 }

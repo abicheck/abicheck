@@ -685,6 +685,8 @@ class BuildEvidence:
         De-duplicates by entity id so a compile unit collected twice is kept
         once (CMake File API wins on target facts, compile DB on argv).
         """
+        self.source_root = self.source_root or other.source_root
+        self.build_root = self.build_root or other.build_root
         self.generators.extend(other.generators)
         _merge_by_id(self.toolchains, other.toolchains)
         _merge_by_id(self.targets, other.targets)

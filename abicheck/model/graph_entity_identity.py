@@ -205,6 +205,24 @@ def unresolved_identity(kind: str, *evidence: str) -> GraphEntityIdentity:
     )
 
 
+def unresolved_evidence(node_id: str) -> tuple[str, ...]:
+    """The evidence an ``unresolved`` node id was built from: its kind, the
+    parts :func:`unresolved_identity` packed, and the repeat ordinal when
+    :class:`UnresolvedOccurrences` added one. Empty for any other id."""
+    if not node_id.startswith(UNRESOLVED_PREFIX):
+        return ()
+    kind, _, rest = node_id[len(UNRESOLVED_PREFIX) :].partition("/")
+    parts = [kind]
+    while rest and not rest.startswith("#"):
+        length, colon, tail = rest.partition(":")
+        if not (colon and length.isascii() and length.isdigit()):
+            return ()
+        size = int(length)
+        parts.append(tail[:size])
+        rest = tail[size:]
+    return (*parts, rest) if rest else tuple(parts)
+
+
 def declaration_key(
     *,
     linker_name: str = "",

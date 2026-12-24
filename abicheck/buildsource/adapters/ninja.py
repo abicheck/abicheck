@@ -30,6 +30,7 @@ it shell out.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -48,6 +49,10 @@ from .link_commands import (
 )
 from .link_flags import stamp_export_map_digests
 from .unit_from_argv import compile_unit_from_argv
+
+_MISSING_DEP_RE = re.compile(r"^Missing dep: (?P<edge>.+)$", re.MULTILINE)
+#: ``ninja -t missingdeps`` exits with this when it found one.
+_MISSING_DEPS_FOUND = 3
 
 
 class NinjaAdapter:
@@ -127,7 +132,28 @@ class NinjaAdapter:
             return self._run_ninja_tool(["-t", "graph"], ev)
         return None
 
-    def _run_ninja_tool(self, tool_args: list[str], ev: BuildEvidence) -> str | None:
+    def missing_dependencies(self) -> list[str]:
+        """Each generated file an object reads without depending on it.
+
+        The dependency log exists only after a build, so a directory that was
+        configured and never built says nothing and is not asked. Ninja before
+        1.11 has no such tool and says nothing either.
+        """
+        if (
+            self.build_dir is None
+            or not self.allow_query
+            or not (self.build_dir / ".ninja_deps").is_file()
+        ):
+            return []
+        text = self._run_ninja_tool(
+            ["-t", "missingdeps"], BuildEvidence(), ok=(0, _MISSING_DEPS_FOUND)
+        )
+        edges = set(_MISSING_DEP_RE.findall(text or ""))
+        return [self.redaction.path(edge) for edge in sorted(edges)]
+
+    def _run_ninja_tool(
+        self, tool_args: list[str], ev: BuildEvidence, ok: tuple[int, ...] = (0,)
+    ) -> str | None:
         ninja = shutil.which("ninja")
         if ninja is None or self.build_dir is None:
             ev.diagnostics.append("ninja: executable not found on PATH; cannot query")
@@ -144,7 +170,7 @@ class NinjaAdapter:
         except (OSError, subprocess.SubprocessError) as exc:
             ev.diagnostics.append(f"ninja: {' '.join(tool_args)} failed: {exc}")
             return None
-        if proc.returncode != 0:
+        if proc.returncode not in ok:
             ev.diagnostics.append(
                 f"ninja: {' '.join(tool_args)} exited {proc.returncode}: {proc.stderr.strip()[:200]}"
             )

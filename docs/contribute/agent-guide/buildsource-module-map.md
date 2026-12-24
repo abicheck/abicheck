@@ -99,6 +99,9 @@ caller — both were deleted (not renamed) when `scan` itself was deleted
 | `evidence_policy.py` | ADR-033 D7/D9 pure helpers split from `cli_buildsource.py`: `apply_evidence_policy()` (category verdict modulation via `Change.effective_verdict`), `require_evidence_findings()` (`EVIDENCE_REQUIRED_MISSING` gate), `evidence_coverage_metrics()`/`echo_evidence_metrics()` (D9 metrics) | 033 D7/D9 |
 | `adapters/compile_db.py` | `compile_commands.json` → `CompileUnit`s (reuses `build_context.py`) | 029 D3 |
 | `adapters/cmake_file_api.py` | CMake File API reply → targets/toolchains/fileSets | 029 D4 |
+| `target_members.py` | Which compile and link units belong to a set of targets; shared by `target_scope.py` and `build_diff.py` | 029 D9 |
+| `codegen_options.py` | Options that change generated code and not the ABI, derived from recorded commands for `build_context_changed` | 029 D9 |
+| `graph_public_headers.py` | Public headers of an L5 graph compared by path inside the project, not by checkout | 031 D6 |
 | `adapters/ninja.py` | Ninja `-t compdb`/`graph` (live or pre-captured) | 029 D5 |
 | `build_system_choice.py` | Which build system abicheck's own query runs against: `choose_build_system()` applies `build.system`, `detect_build_system()` reads the root marker files for `auto`. A stated system is never replaced by a detected one. | 032 (amended) |
 | `source_selection.py` | `sources.exclude` and `sources.public_headers`: the glob rule, dropping compile units from the merged L3 evidence (recorded in the ledger and the surface coverage), and expanding the public roots of the L4 replay. | 028 |
@@ -109,7 +112,7 @@ caller — both were deleted (not renamed) when `scan` itself was deleted
 | `adapters/meson_intro.py` | `meson-info/intro-*.json` → targets/link units/toolchains | 029 D4 |
 | `adapters/unit_from_argv.py` | One compile argv → `CompileUnit`, for adapters without a compile DB | 029 D7 |
 | `build_dir_discovery.py` | Which build dir / `compile_commands.json` of a checkout is used, and which were passed over | 029 D3 |
-| `build_tree_facts.py` | `enrich_from_build_tree()`: joins a build dir's targets, link steps and toolchains onto compile-DB units; `collect_build_tree()` for a dir without a DB | 029 D4/D5 |
+| `build_tree_facts.py` | `enrich_from_build_tree()`: joins a build dir's targets, public and generated headers, link steps, toolchains and `ninja -t missingdeps` onto compile-DB units; `collect_build_tree()` for a dir without a DB | 029 D4/D5 |
 | `query_ingest.py` | Output of abicheck's own build query → evidence (`build_query.py` chooses and runs it) | 029 |
 | `configure_args.py` | Which `build.configure_args` each build system accepts | 032 D5 |
 | `target_scope.py` | `scope_to_targets()` (`build.targets`) and `attribute_library()` (which options are the analyzed library's) | 029 D9 |

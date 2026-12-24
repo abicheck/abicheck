@@ -493,7 +493,7 @@ def _extract_terminal(text: str) -> Stated:
     assert counts is not None and audit is not None, (
         "terminal output states no findings/audit line"
     )
-    rows = re.findall(r"^\d+\. (.+): \w+$", text, re.M)
+    rows = re.findall(r"^\d+\. (.+?): .+$", text, re.M)
     return Stated(
         verdict=_first(r"Compatibility: ([A-Z_]+)", text),
         detected=int(counts.group(1)),

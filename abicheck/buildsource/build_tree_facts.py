@@ -32,9 +32,10 @@ allows build-system queries (``allow_tools``).
 from __future__ import annotations
 
 import os
+import posixpath
 import re
-from collections.abc import Sequence
-from pathlib import Path
+from collections.abc import Iterable, Sequence
+from pathlib import Path, PureWindowsPath
 
 from ..model.link_facts import normalize_source_path
 from .adapters.adapter_shared import derive_build_options
@@ -58,6 +59,9 @@ from .build_evidence import (
 )
 from .model import ExtractorRecord
 from .redaction import DEFAULT_REDACTION
+
+#: Prefix of the diagnostic each missing generated-file dependency leaves.
+MISSING_DEPENDENCY = "ninja missingdeps: "
 
 #: The per-target object directory both CMake generator families use.
 _CMAKE_OBJECT_DIR_RE = re.compile(
@@ -160,6 +164,8 @@ def enrich_from_build_tree(
     try:
         tree, sources = _read_tree(root, ev.compile_units, allow_tools=allow_tools)
         _join(root, ev, tree)
+        if allow_tools and _record_missing_dependencies(root, ev):
+            sources.append("ninja -t missingdeps")
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
         ev.diagnostics.append(f"build_tree: could not read target facts: {exc}")
         return
@@ -185,7 +191,7 @@ def _read_tree(
     tree = BuildEvidence()
     sources: list[str] = []
     if has_file_api_reply(root):
-        tree.merge(CMakeFileApiAdapter(root).collect())
+        tree.merge(_cmake_reply(root))
         sources.append("the CMake File API")
     elif has_meson_info(root):
         tree.merge(MesonIntroAdapter(root).collect())
@@ -206,6 +212,50 @@ def _read_tree(
     if commands:
         tree.link_units = _prefer_commands(tree.link_units, commands)
     return tree, sources
+
+
+def _cmake_reply(root: Path) -> BuildEvidence:
+    """The File API reply, in the terms the compile database uses.
+
+    CMake writes sources and headers relative to the source root; the database
+    has them absolute. A utility target only orders the build: it ships nothing
+    and a library depending on it links nothing.
+    """
+    reply = CMakeFileApiAdapter(root).collect()
+    source_root = reply.source_root
+    libraries = [t for t in reply.targets if t.kind is not TargetKind.UNKNOWN]
+    dropped = {t.id for t in reply.targets} - {t.id for t in libraries}
+    for target in libraries:
+        target.source_files = _rooted(target.source_files, source_root)
+        target.public_headers = _rooted(target.public_headers, source_root)
+        target.private_headers = _rooted(target.private_headers, source_root)
+        target.dependencies = [d for d in target.dependencies if d not in dropped]
+    reply.targets = libraries
+    reply.generated_files = _rooted(reply.generated_files, source_root)
+    return reply
+
+
+def _rooted(paths: Iterable[str], root: str) -> list[str]:
+    return [_project_path(root, p) for p in paths]
+
+
+def _is_absolute(path: str) -> bool:
+    """Also for ``~/src``, a home directory after redaction, and ``C:/src``."""
+    return path.startswith(("/", "~/")) or bool(PureWindowsPath(path).drive)
+
+
+def _project_path(root: str, path: str) -> str:
+    """*path* under *root*, unless it is already absolute."""
+    path = normalize_source_path(path)
+    if not _is_absolute(path):
+        path = posixpath.join(normalize_source_path(root), path)
+    return posixpath.normpath(path)
+
+
+def _record_missing_dependencies(root: Path, ev: BuildEvidence) -> bool:
+    edges = NinjaAdapter(root).missing_dependencies()
+    ev.diagnostics.extend(MISSING_DEPENDENCY + edge for edge in edges)
+    return bool(edges)
 
 
 def _prefer_commands(
@@ -304,7 +354,7 @@ def _join(root: Path, ev: BuildEvidence, tree: BuildEvidence) -> None:
         unit.target_id = (
             _cmake_target(obj)
             or by_dir.get(os.path.dirname(obj), "")
-            or by_source.get(_absolute_source(unit), "")
+            or by_source.get(_project_path(unit.directory, unit.source), "")
         )
         if known and unit.target_id not in known:
             unit.target_id = ""
@@ -332,21 +382,14 @@ def _meson_object_dirs(targets: list[Target]) -> dict[str, str]:
     }
 
 
-def _absolute_source(unit: CompileUnit) -> str:
-    source = os.path.expanduser(unit.source)
-    if not os.path.isabs(source):
-        source = os.path.join(os.path.expanduser(unit.directory), source)
-    return os.path.normpath(source)
-
-
 def _unique_source_owner(targets: list[Target]) -> dict[str, str]:
     """Absolute source to its target, for sources exactly one target compiles."""
     owners: dict[str, set[str]] = {}
     for t in targets:
         for source in t.source_files:
-            path = os.path.expanduser(source)
-            if os.path.isabs(path):
-                owners.setdefault(os.path.normpath(path), set()).add(t.id)
+            path = _project_path("", source)
+            if _is_absolute(path):
+                owners.setdefault(path, set()).add(t.id)
     return {s: next(iter(ids)) for s, ids in owners.items() if len(ids) == 1}
 
 

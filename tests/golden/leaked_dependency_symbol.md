@@ -94,9 +94,9 @@ Compatibility causes witnessed by real compiler runs that this comparison's evid
 
 ### 1. `_ZNSt6thread8_M_startEv`
 
-- **Observed:** modified
-- **Implication:** Symbol '_ZNSt6thread8_M_startEv' was removed but appears to originate from 'libstdc++.so.6' (a dependency of this library). This is a real ABI change — the library is leaking dependency symbols into its public ABI surface. Consider applying -fvisibility=hidden.
-- **Action:** Review the detailed finding and its evidence.
+- **Observed:** Symbol '_ZNSt6thread8_M_startEv' was removed but appears to originate from 'libstdc++.so.6' (a dependency of this library). This is a real ABI change — the library is leaking dependency symbols into its public ABI surface. Consider applying -fvisibility=hidden.
+- **Implication:** Symbol originates from a dependency library (e.g. libstdc++, libgcc) that leaked into this library's public ABI surface. The symbol changed between versions — existing consumers are unlikely to be affected directly, but the leak itself is a library quality issue. Apply -fvisibility=hidden to prevent accidental ABI surface enlargement from dependencies.
+- **Action:** Hide the symbols that are not public API (-fvisibility=hidden or a version script). Consumers should check how they use it.
 - **Gate contribution:** 0 finding(s)
 - **Members:** `4a1f6acac2ede3c4`
 - **Exact symbols:** `_ZNSt6thread8_M_startEv`

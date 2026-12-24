@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from abicheck.checker import Change, ChangeKind, DiffResult
+from abicheck.checker import Change, DiffResult
 from abicheck.compare.finding_identity import missing_contract_kind
 from abicheck.impact import assess_change
 from abicheck.model.contract_finding_relevance import (
@@ -37,13 +37,9 @@ from abicheck.model.contract_finding_relevance import (
     is_evaluated,
 )
 from abicheck.model.evidence_status import EvidenceStatus, ReachabilityState
-from abicheck.policy.classification import (
-    evidence_status_for_result,
-    impact_caveat_for,
-    impact_for,
-    policy_for,
-)
+from abicheck.policy.classification import evidence_status_for_result, policy_for
 from abicheck.policy.disposition_close import ledger_for
+from abicheck.policy.explanation import maintainer_action_for
 from abicheck.policy.severity import missing_contract_exit_code
 from abicheck.policy.unconfirmed_compatibility import report_compatibility
 from abicheck.report.disposition_audit import disposition_audit_dict_reusing_document
@@ -57,6 +53,8 @@ from abicheck.report.sarif_properties import (
     _change_detail_properties,
     _contract_properties,
     _reachability_and_impact_properties,
+    explanation_notes,
+    rule_for,
 )
 from abicheck.report.suppression_justification import sarif_suppression
 from abicheck.report.use_case_impact_render import use_cases_by_finding_for
@@ -210,31 +208,10 @@ def _parse_source_location(loc: str) -> tuple[str, int | None, int | None]:
     return loc, None, None
 
 
-def _rule_for(kind: ChangeKind) -> dict[str, Any]:
-    """Produce a SARIF reportingDescriptor for a ChangeKind."""
-    rule_id = kind.value
-    severity = policy_for(kind).severity
-    doc_slug = policy_for(kind).doc_slug
-    help_uri = f"https://github.com/abicheck/abicheck/blob/main/docs/reference/change-kinds.md#{doc_slug}"
-    impact = impact_for(kind)
-    full_desc = (
-        impact if impact else f"ABI change detected: {rule_id.replace('_', ' ')}"
-    )
-    return {
-        "id": rule_id,
-        "name": "".join(w.capitalize() for w in rule_id.split("_")),
-        "shortDescription": {"text": rule_id.replace("_", " ").capitalize()},
-        "fullDescription": {"text": full_desc},
-        "helpUri": help_uri,
-        "defaultConfiguration": {"level": severity},
-        "properties": {"tags": ["abi", "binary-compatibility"]},
-    }
-
-
 def _missing_contract_rule(rule_id: str) -> dict[str, Any]:
     """Produce a SARIF reportingDescriptor for a synthetic missing-contract rule id.
 
-    Mirrors :func:`_rule_for`'s shape so ``used_by_missing_symbol``/
+    Mirrors :func:`rule_for`'s shape so ``used_by_missing_symbol``/
     ``required_symbol_missing`` results carry the same rule metadata as any
     other -- without a matching entry in ``tool.driver.rules``, a SARIF
     consumer that resolves annotations by rule id would have no metadata for
@@ -373,16 +350,9 @@ def _result_for(
     )
     if evidence_status is not None:
         properties["evidenceStatus"] = evidence_status.value
-    # The matching rule's `fullDescription` (`_rule_for`) is shared across
-    # every finding of this ChangeKind, so it cannot itself carry a
-    # per-finding evidence caveat the way JSON/Markdown/HTML's per-change
-    # impact text does -- append it to this one result's own message
-    # instead, gated the same way `impact_for` gates it (only when the kind
-    # has impact text to caveat at all; Codex review, fresh evidence).
-    if impact_for(change.kind):
-        caveat = impact_caveat_for(evidence_status)
-        if caveat:
-            msg_parts.append(caveat)
+    msg_parts += explanation_notes(change, evidence_status)
+    if remediation := maintainer_action_for(change):
+        properties["remediation"] = remediation
     if root_cause is not None:
         root_cause_id, root_display = root_cause
         properties["rootCauseId"] = root_cause_id
@@ -761,7 +731,7 @@ def to_sarif(
     for change in changes:
         rule_id = change.kind.value
         if rule_id not in rules_seen:
-            rules_seen[rule_id] = _rule_for(change.kind)
+            rules_seen[rule_id] = rule_for(change.kind)
         sarif_results.append(
             _result_for(
                 change,
@@ -807,7 +777,7 @@ def to_sarif(
     for change in result.suppressed_changes:
         rule_id = change.kind.value
         if rule_id not in rules_seen:
-            rules_seen[rule_id] = _rule_for(change.kind)
+            rules_seen[rule_id] = rule_for(change.kind)
         suppressed_result = _result_for(
             change,
             result,
@@ -825,7 +795,7 @@ def to_sarif(
     for change in scoped_only_changes:
         rule_id = change.kind.value
         if rule_id not in rules_seen:
-            rules_seen[rule_id] = _rule_for(change.kind)
+            rules_seen[rule_id] = rule_for(change.kind)
         sarif_results.append(
             _result_for(
                 change,

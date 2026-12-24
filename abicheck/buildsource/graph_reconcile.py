@@ -116,10 +116,6 @@ from abicheck.model.entity_identity import (
 )
 
 from ..model.root_relative_path import project_layout_spelling
-from ..model.source_graph_query import (
-    decl_declaring_file_sets,
-    representative_declaring_files,
-)
 from . import graph_reconcile_candidates as candidate_evidence
 from .graph_reconcile_outcome import (
     _OUTCOME_PROSE,
@@ -134,14 +130,15 @@ from .graph_reconcile_outcome import (
     _classify_outcome,  # noqa: F401  # re-export: imported from here by tests/callers
     classify,
     coordinate_evidence,
-    own_file,  # re-exported: the public outcome vocabulary has always been importable from this module
 )
+from .graph_source_roots import DeclaringFiles
 
 if TYPE_CHECKING:
     from ..model.graph_facts import GraphNode
     from ..model.source_graph import SourceGraphSummary
 
 _MATCH_KIND_CANONICAL_ID = "canonical_id"
+_MATCH_KIND_SAME_OCCURRENCE = "same_evidence"
 _MATCH_KIND_ALIAS = "alias"
 _MATCH_KIND_STRUCTURAL_CONTEXT = "structural_context"
 
@@ -152,7 +149,7 @@ class ReconciledPair:
 
     old_node: GraphNode
     new_node: GraphNode
-    match_kind: str  # canonical_id | alias | structural_context
+    match_kind: str  # same_evidence | canonical_id | alias | structural_context
     outcome: str  # OUTCOME_RENAMED | OUTCOME_MOVED | OUTCOME_RECONCILED | OUTCOME_COORDINATES_ONLY | OUTCOME_IDENTITY_UNCHANGED | OUTCOME_RECONCILED_UNRESOLVED
     old_identity: CanonicalIdentity
     new_identity: CanonicalIdentity
@@ -352,22 +349,6 @@ def _all_structural_contexts(
     return {nid: frozenset(c) for nid, c in ctx.items()}
 
 
-def _declaring_files(
-    graph: SourceGraphSummary, node_ids: AbstractSet[str] | None = None
-) -> dict[str, tuple[str, ...]]:
-    """Every node's declaring-file project-relative paths, sorted, from its
-    incoming ``SOURCE_DECLARES`` edges (header-only-graph ``source_decl``
-    nodes carry no ``def_file`` attr, so without these a real cross-header
-    move would never be seen -- Codex review). All of them, not the last edge
-    scanned: see :func:`decl_declaring_file_sets` for why edge order must not
-    pick the file.
-    """
-    return {
-        nid: tuple(sorted({project_layout_spelling(f) for f in files}))
-        for nid, files in decl_declaring_file_sets(graph, node_ids).items()
-    }
-
-
 #: One node kind's structural-context index: context -> the new-side node ids
 #: sharing it. Tier 3 builds it; the per-kind finalize step reads it back to
 #: tell an ambiguous new node from a genuine addition.
@@ -419,8 +400,7 @@ class _Reconciler:
         # whole-graph one (see both helpers' docstrings).
         self.old_contexts = _all_structural_contexts(old_graph, old_ids)
         self.new_contexts = _all_structural_contexts(new_graph, new_ids)
-        self.old_declaring_files = _declaring_files(old_graph, old_ids)
-        self.new_declaring_files = _declaring_files(new_graph, new_ids)
+        self.declaring_files = DeclaringFiles(old_graph, new_graph, old_ids, new_ids)
 
     def _record_pair(
         self,
@@ -438,14 +418,9 @@ class _Reconciler:
         structural = match_kind == _MATCH_KIND_STRUCTURAL_CONTEXT
         if structural and candidate_evidence.specialization_conflicts(before, after):
             return
-        old_files = self.old_declaring_files.get(oid, ())
-        new_files = self.new_declaring_files.get(new_id, ())
-        old_edge_file, new_edge_file = representative_declaring_files(
-            old_files, new_files
+        old_declaring, new_declaring, shared = self.declaring_files.pair(
+            old_node, new_node
         )
-        shared = bool(set(old_files) & set(new_files))
-        old_declaring = old_edge_file or own_file(old_node)
-        new_declaring = new_edge_file or own_file(new_node)
         classification = classify(
             before,
             after,
@@ -474,6 +449,15 @@ class _Reconciler:
         )
         self.matched_old.add(oid)
         self.matched_new.add(new_id)
+
+    def match_same_occurrences(self, kind_pass: _KindPass) -> None:
+        """Tier 0: one ``unresolved`` declaration seen from two checkouts."""
+        for old_node, new_node in self.declaring_files.same_occurrences(
+            kind_pass.old_list, kind_pass.new_list
+        ):
+            self._record_pair(
+                kind_pass, old_node, new_node.id, _MATCH_KIND_SAME_OCCURRENCE
+            )
 
     def match_canonical_ids(self, kind_pass: _KindPass) -> None:
         """Tier 1: canonical-id match (USR/mangled only).
@@ -707,6 +691,7 @@ def reconcile_added_removed(
             {n.id: resolve_identity_for_node(n) for n in old_list},
             {n.id: resolve_identity_for_node(n) for n in new_list},
         )
+        run.match_same_occurrences(kind_pass)
         run.match_canonical_ids(kind_pass)
         run.match_aliases(kind_pass)
         ctx_new = run.match_structural_contexts(kind_pass)

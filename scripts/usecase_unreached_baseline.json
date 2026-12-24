@@ -4,7 +4,7 @@
   "scenarios"
  ],
  "revision": "084e388cde1863dc4a538ccd3d2e7577cc579a9c",
- "count": 10241,
+ "count": 10238,
  "unreached": [
   "abicheck/_compiler_options.py::_forwarded_driver_mode_override",
   "abicheck/_compiler_options.py::_opaque_option_source_tokens",
@@ -708,7 +708,6 @@
   "abicheck/buildsource/graph_reconcile.py::_Reconciler.match_structural_contexts",
   "abicheck/buildsource/graph_reconcile.py::_all_structural_contexts",
   "abicheck/buildsource/graph_reconcile.py::_all_structural_contexts.<locals>.identity",
-  "abicheck/buildsource/graph_reconcile.py::_declaring_files",
   "abicheck/buildsource/graph_reconcile.py::_group_reconcilable_by_kind",
   "abicheck/buildsource/graph_reconcile.py::_is_unqualified_identity",
   "abicheck/buildsource/graph_reconcile.py::_neighbor_identity",
@@ -726,7 +725,6 @@
   "abicheck/buildsource/graph_reconcile_outcome.py::_signature_tail",
   "abicheck/buildsource/graph_reconcile_outcome.py::classify",
   "abicheck/buildsource/graph_reconcile_outcome.py::coordinate_evidence",
-  "abicheck/buildsource/graph_reconcile_outcome.py::own_file",
   "abicheck/buildsource/header_compile_context.py::HeaderCompileContextResolution.matched",
   "abicheck/buildsource/header_compile_context.py::_EffectiveContextSignature.of",
   "abicheck/buildsource/header_compile_context.py::_ExplicitPin.of",
@@ -1863,7 +1861,6 @@
   "abicheck/bundle_detector_heuristics.py::_path_looks_like_elf",
   "abicheck/bundle_detector_heuristics.py::_soname_skew_findings",
   "abicheck/bundle_detector_heuristics.py::_strip_namespace_prefix",
-  "abicheck/bundle_detectors.py::_detect_duplicate_providers",
   "abicheck/bundle_detectors.py::_detect_intra_dep_removed",
   "abicheck/bundle_detectors.py::_detect_intra_dep_removed.<locals>._old_reachable",
   "abicheck/bundle_detectors.py::_detect_intra_dep_signature_changed",

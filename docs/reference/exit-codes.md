@@ -297,7 +297,7 @@ The exit code is the `max` over:
 
 | Axis | Contributes | When |
 |---|---|---|
-| Audit gate, contract coverage, analysis assurance, evidence contract | `3`/`1`/`1`/`7` | The max of every audited member's own contribution (table above) |
+| Audit gate, contract coverage, analysis assurance, evidence contract | `3`/`1`/`1`/`7` | The max of every audited member's own contribution (table above). The audit gate also covers the findings between members (`set_findings`): a symbol that several libraries define, and an [`--instantiation-manifest`](../use/multi-binary.md#checking-one-release-against-its-manifest) promise the release does not keep |
 | Operational error | `4` | A selected member's audit failed (an unreadable or unparseable artifact) — the same contribution a directory/package `compare` folds for a failed member. The member is listed with its reason, never dropped |
 | Incomplete scope | `1` | A selected member was not audited (`expected_not_produced`, `failed`, `unsupported`) **and** `scope.on_incomplete: block`; `0` under the default `warn` |
 | No audit completed | `1` | No selected member reached a completed audit — an empty selection, or every member failing. Never a clean pass, under either `scope.on_incomplete` setting |
