@@ -29,10 +29,8 @@ from abicheck.buildsource.build_evidence import (
     Target,
     TargetKind,
 )
-from abicheck.buildsource.link_attribution import (
-    attribute_sources_to_targets,
-    normalize_source_path,
-)
+from abicheck.buildsource.link_attribution import attribute_sources_to_targets
+from abicheck.model.link_facts import normalize_source_path
 
 
 def test_normalize_source_path_strips_leading_dot_slash_and_backslashes():

@@ -1606,6 +1606,11 @@
    "default": "[]"
   },
   {
+   "id": "build.configure_args",
+   "kind": "list",
+   "default": "[]"
+  },
+  {
    "id": "sources.public_headers",
    "kind": "list",
    "default": "[]"

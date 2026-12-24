@@ -30,12 +30,16 @@ from ...header_utils import is_msvc_driver_stem
 from ..abi_flags import (
     _XCLANG_WRAPPED_ABI_FLAG_MARKER,
     ABI_MODE_FLAGS,
+    LANG_QUALIFIED_MODE_KEYS,
+    NON_ABI_LTO_TUNING_PREFIXES,
     SPLIT_OPERAND_ABI_FLAGS,
     is_abi_relevant_flag,
     is_split_operand_abi_flag_survivor,
     split_operand_survivor as split_operand_survivor,
+    standard_relative_mode,
 )
 from ..build_evidence import BuildEvidence, BuildOption, CompileUnit
+from ..msvc_flags import canonical_msvc_flag, msvc_mode_option
 from ..source_extractors.compile_invocation import strip_launchers
 from ..source_extractors.launcher_env import expand_env_split_prefixes
 
@@ -56,33 +60,6 @@ _LANG_BY_EXT: dict[str, str] = {
     ".mm": "OBJCXX",
     ".cu": "CUDA",
 }
-
-#: Runtime-mode keys whose compiler default depends on the source language
-#: (C++ vs C), so the option is recorded as ``<key>:<lang>`` (like ``std:<lang>``)
-#: and the build-evidence diff infers the per-language default for an omitted
-#: flag. TLS keys are language-agnostic and are not qualified.
-_LANG_QUALIFIED_MODE_KEYS: frozenset[str] = frozenset(
-    {"exceptions", "rtti", "threadsafe_statics"}
-)
-# Known limitation: a TU that omits a runtime-mode flag entirely contributes no
-# option (the compiler default is implicit), so a *mixed* build where some TUs
-# are default-on and others carry an explicit ``-fno-*`` records only the
-# explicit value. A partial flip within such a heterogeneous library can be
-# under-reported here; the artifact diff still proves any concrete break, and
-# building a whole library half-and-half is rare. The common all-or-nothing
-# mode flip across versions is detected.
-
-#: ``-flto*`` spellings that only *tune* an existing LTO build (backend
-#: parallelism / partitioning / compression) rather than enabling LTO. They are
-#: not ABI-relevant on their own, but they share the ``-flto`` prefix, so they
-#: must be explicitly excluded from extraction or the generic option path would
-#: report a standalone tuning flag as ABI_RELEVANT_BUILD_FLAG_CHANGED (Codex).
-_NON_ABI_LTO_TUNING_PREFIXES: tuple[str, ...] = (
-    "-flto-partition=",
-    "-flto-jobs=",
-    "-flto-compression-level=",
-    "-flto-incremental=",
-)
 
 #: ABI-relevant flags whose value is a *separate*, following argv token
 #: rather than a combined ``=``/immediate-suffix spelling -- confirmed
@@ -767,11 +744,12 @@ def extract_abi_relevant_flags(argv: list[str]) -> list[str]:
     canonical token regardless of which capture form was seen.
     """
     argv = unscoped_frontend_argv(argv)
+    msvc = _is_msvc_command(argv)
     out: list[str] = []
     i = 0
     while i < len(argv):
         arg = argv[i]
-        if arg.startswith(_NON_ABI_LTO_TUNING_PREFIXES):
+        if arg.startswith(NON_ABI_LTO_TUNING_PREFIXES):
             # LTO backend-tuning flag (not enabling): not ABI-relevant, though it
             # shares the -flto prefix. Skip so it never reaches option derivation.
             pass
@@ -810,6 +788,8 @@ def extract_abi_relevant_flags(argv: list[str]) -> list[str]:
             continue
         elif is_abi_relevant_flag(arg):
             out.append(arg)
+        elif msvc and (canonical := canonical_msvc_flag(arg)):
+            out.append(canonical)
         elif arg in ("-D", "/D") and i + 1 < len(argv):
             # Split form: -D KEY[=VALUE]. Normalize to the combined token.
             nxt = argv[i + 1]
@@ -884,8 +864,12 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
     """
     if is_split_operand_abi_flag_survivor(flag):
         flag = flag.removeprefix(_XCLANG_WRAPPED_ABI_FLAG_MARKER)
-    if flag in ABI_MODE_FLAGS:
-        base_key, value = ABI_MODE_FLAGS[flag]
+    mode = ABI_MODE_FLAGS.get(flag) or (
+        msvc_mode_option(flag) if flag.startswith("/") else None
+    )
+    if mode is not None:
+        base_key, value = mode
+        value = standard_relative_mode(base_key, value, cu.standard)
         # exceptions/rtti/threadsafe-statics have language-dependent
         # compiler defaults (on for C++, off / N-A for C), so qualify the
         # key per language (mirrors the ``std:<lang>`` option) — the
@@ -893,10 +877,12 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
         # omitted flag. TLS keys are language-agnostic and stay bare.
         key = (
             f"{base_key}:{cu.language}"
-            if base_key in _LANG_QUALIFIED_MODE_KEYS and cu.language
+            if base_key in LANG_QUALIFIED_MODE_KEYS and cu.language
             else base_key
         )
         return key, value
+    if flag.startswith("-faligned-new="):  # the alignment new handles without it
+        return "aligned_new", flag.split("=", 1)[1]
     if flag.startswith("-ftls-model"):
         # -ftls-model=<model>: canonical key so a model switch diffs as a
         # single option regardless of which model string is on each side.

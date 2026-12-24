@@ -438,8 +438,12 @@
       "link_units": [
         {
           "directory": "/work",
+          "export_map_digest": "",
           "id": "link:///work/prog",
-          "inputs": [],
+          "inputs": [
+            "/work/a.h",
+            "/work/b.c"
+          ],
           "kind": "executable",
           "linker_argv": [
             "g++",

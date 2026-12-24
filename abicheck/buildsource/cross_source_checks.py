@@ -1488,7 +1488,7 @@ def _abi_relevant_build_flags(snapshot: AbiSnapshot) -> list[str] | None:
     if pack is None or pack.build_evidence is None:
         return None
     return sorted(
-        opt.key for opt in pack.build_evidence.build_options if opt.abi_relevant
+        opt.key for opt in pack.build_evidence.build_options if opt.affects_library
     )
 
 

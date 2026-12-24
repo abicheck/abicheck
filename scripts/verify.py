@@ -534,31 +534,17 @@ STEPS: tuple[Step, ...] = (
             description="docs/reference/examples/ + catalog/README.md match gen_examples_docs.py (abicheck import blocked)",
         ),
         Step(
-            # ABICHECK_MIN_EXECUTED (tests/conftest.py's silent-skip guard, also
-            # used by every marker lane in CI): `castxml` being on PATH
-            # doesn't guarantee gcc/g++ is too — without this, a partial
-            # toolchain could let pytest collect the `integration` marker, skip
-            # every single test, and still exit 0, which `run_step` would then
-            # report as "passed" having verified nothing. The default is '1'
-            # because this step runs on whatever OS/toolchain combination the
-            # caller has — "did anything run at all", not a platform-specific
-            # count — and it is an `env_defaults` entry so integration.yml's
-            # Linux leg, whose count is known, can raise it to '20'.
+            # ABICHECK_MIN_EXECUTED (tests/conftest.py's silent-skip guard):
+            # castxml on PATH does not imply gcc/g++ is, and pytest exits 0 when
+            # every test skips. '1' asks "did anything run at all" of any host;
+            # integration.yml's Linux leg, whose count is known, raises it.
             #
             # This is the one definition of the integration lane: integration.yml
             # calls this step on every OS (adding xdist/coverage through
             # PYTEST_ADDOPTS) rather than keeping its own pytest line.
-            # Three files are excluded, everywhere:
-            # - tests/test_abi_examples.py: the legacy cases 01-18 list, superseded
-            #   by tests/test_example_autodiscovery.py, which runs the same 18
-            #   cases with the same expected verdicts (read from
-            #   catalog/ground_truth.json). CI has never run it; this step used to,
-            #   so a local `--profile full` paid a second cmake configure per case
-            #   for no extra assertion.
-            # - tests/test_cross_platform_integration.py: every test in it needs
-            #   Apple clang or MinGW gcc and skips on Linux, so it is the separate
-            #   `native-compare` step below, with its own floor.
-            # - tests/test_abiforge_c_abi_l2.py: the dedicated `c-abi-linux` step.
+            # Excluded files: test_abi_examples.py (superseded by
+            # test_example_autodiscovery.py); test_cross_platform_integration.py
+            # (`native-compare` below); test_abiforge_c_abi_l2.py (`c-abi-linux`).
             # On Linux, `standalone-module-coverage` owns its own files too.
             "integration",
             _py(
@@ -566,10 +552,10 @@ STEPS: tuple[Step, ...] = (
                 "tests/",
                 "-m",
                 # A test that also carries a tool-lane marker (libabigail/abicc/
-                # msvc) belongs to that lane, which runs it with the tool
+                # msvc/bazel) belongs to that lane, which runs it with the tool
                 # installed; selecting it here too ran it twice wherever the tool
                 # is present (tests/test_surface_scope_parity.py on Linux).
-                "integration and not abiforge_full and not libabigail and not abicc and not msvc and not edit_corpus_nightly and not edit_corpus_weekly",
+                "integration and not abiforge_full and not libabigail and not abicc and not msvc and not bazel and not edit_corpus_nightly and not edit_corpus_weekly",
                 "--collect-mentioning=integration",
                 "--tb=short",
                 "--durations=30",
@@ -633,6 +619,21 @@ STEPS: tuple[Step, ...] = (
             frozenset({FULL}),
             precondition=_need_platform_and_bins({"win32": ("cl",)}),
             description="MSVC + PDB end-to-end (Windows, cl.exe on PATH)",
+        ),
+        Step(
+            # The floor fails the lane when bazel cannot start and all skip.
+            "bazel",
+            _py(
+                "pytest",
+                "tests/test_real_build_systems.py",
+                "-m",
+                "bazel",
+                "--tb=short",
+            ),
+            frozenset({FULL}),
+            env={"ABICHECK_MIN_EXECUTED": "11"},
+            precondition=_need_bins("bazel"),
+            description="Build evidence from a real Bazel workspace (bzlmod, rules_cc)",
         ),
         Step(
             "sycl",
