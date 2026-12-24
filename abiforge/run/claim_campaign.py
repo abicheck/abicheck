@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from itertools import chain
@@ -243,6 +243,14 @@ def _explain(result: Verification) -> list[str]:
     return lines
 
 
+def _unjudged(counts: Mapping[str, int]) -> str:
+    """The claims exit 0 says nothing about."""
+    return (
+        f"not judged: {counts['insufficient_evidence']} for want of evidence,"
+        f" {counts['unsupported']} without a rule"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])  # type: ignore[union-attr]
     parser.add_argument("out", type=Path, help="new directory for builds and receipts")
@@ -270,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8"
         )
         print(f"abicheck: {report['verdict']}; independently agrees: {result.agrees}")
-        print("\n".join(_explain(result)))
+        print("\n".join([*_explain(result), _unjudged(result.counts())]))
         return 0 if result.agrees else 1
     toolchains = args.toolchain or [t for t in DRIVERS if shutil.which(t)]
     selected = [p for p in pairs() if not args.pair or p.name in args.pair]
@@ -296,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         f" {len(receipt['kinds_checked'])}/{receipt['kinds_with_rule']} rules exercised,"
         f" {time.monotonic() - start:.0f} s"
     )
+    print(_unjudged(receipt["counts"]))
     return 0 if outcomes and receipt["ok"] == receipt["comparisons"] else 1
 
 

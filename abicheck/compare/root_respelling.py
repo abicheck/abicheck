@@ -24,8 +24,9 @@ from .typedef_spelling_keys import typedef_spelling_index, typedef_target
 
 _NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
 #: A name as source writes it: an elaborated keyword, a leading ``::``, the name.
+#: After ``>`` a ``::`` leads to a member of that template, not to the global scope.
 _WRITTEN_NAME = re.compile(
-    r"(?<![\w:])(?:(struct|class|union|enum)\s+)?(::\s*)?([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
+    r"(?<![\w:>])(?:(struct|class|union|enum)\s+)?(::\s*)?([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)"
 )
 #: A side's pattern, and which of its names the other side's root has too.
 _Form = tuple[re.Pattern[str], tuple[int, ...]]
@@ -97,7 +98,7 @@ class _Scopes:
             # ``struct X`` names a tag, never an alias.
             alias = None if keyword else self._alias("" if rooted else scope, name)
             if alias is None or alias in seen:
-                return str(name)
+                return f"::{name}" if rooted else str(name)
             target = typedef_target(self._snap, alias)
             return self._replaced(target, alias.rpartition("::")[0], seen | {alias})
 
@@ -129,13 +130,18 @@ class _Scopes:
 def _pattern(spelling: str) -> re.Pattern[str]:
     """*spelling* with free spacing. A typedef target may omit a name's scope.
 
-    Each name is preceded by a group holding the outer scopes the text adds.
+    Each name is preceded by a group holding the outer scopes the text adds. A
+    name rooted at ``::`` is complete, so its group is empty.
     """
     parts = [
         rf"(?<![\w:])((?:\w+::)*){re.escape(t)}(?!\w)"
         if _NAME.fullmatch(t)
+        else rf"(?<![\w:])(?:::)?(){re.escape(t[2:])}(?!\w)"
+        if t.startswith("::")
         else re.escape(t)
-        for t in re.findall(rf"{_NAME.pattern}|\S", spelling)
+        for t in re.findall(
+            rf"(?<![\w:>])::{_NAME.pattern}|{_NAME.pattern}|\S", spelling
+        )
     ]
     return re.compile(r"\s*".join(parts))
 

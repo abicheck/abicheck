@@ -15,7 +15,10 @@ python -m abiforge.run.bounded_domains /tmp/bounded          # small domains in 
 
 Use a new output directory each time. The commands need Linux, binutils,
 CastXML and GCC or Clang. `bounded_domains` also needs x86-64. Exit 0 means
-every comparison held. A campaign writes
+that measurements were made, refuted no finding and, with full evidence, showed
+no change the report leaves out. It does not mean that every finding was
+confirmed: `insufficient_evidence` and `unsupported` claims do not fail a run.
+`claim_campaign` prints how many there were. A campaign writes
 `receipt.json`, and `claim_campaign` also writes `claims.json` with every
 answer. `--check` writes only `claims.json`.
 

@@ -258,6 +258,25 @@ def test_a_target_is_matched_however_it_names_its_record(
     assert split_redundant([root, use], *snaps) == ([root], [use])
 
 
+@pytest.mark.parametrize("target", ["::{}", "struct ::{}", ":: {}", "::n::{}"])
+@pytest.mark.parametrize("added", ["", "::", "other::", "x::other::"])
+def test_a_global_target_is_no_namesake_in_a_namespace(target: str, added: str) -> None:
+    """``::A`` is one type; ``other::A`` moved for a reason of its own."""
+    sides = tuple({"simd::native": target.format(name)} for name in ("A", "B"))
+    inner = "n::" if "n::" in target else ""
+    old, new = (f"(vec<float, {added}{inner}{name}>)" for name in ("A", "B"))
+    folds = added in ("", "::")
+    assert _split(old, new, sides) == [ChangeKind.FUNC_PARAMS_CHANGED] * folds
+
+
+def test_a_member_of_a_template_is_no_global_name() -> None:
+    """``::type`` after ``>`` belongs to the template, whatever ``type`` is."""
+    root = _grown("vec<box<int>::type>")
+    use = _params("(vec<box<int>a>)", "(vec<box<int>b>)")
+    snaps = _snap("1", {"type": "a"}), _snap("2", {"type": "b"})
+    assert split_redundant([root, use], *snaps) == ([root, use], [])
+
+
 def test_an_elaborated_target_names_the_tag_and_no_alias() -> None:
     sides = _aliases("struct best", "a", "best")
     assert _split("(vec<float, a>)", "(vec<float, aa>)", sides) == []
