@@ -159,7 +159,10 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
         payload = json.loads(report.read_text())
         findings = {(change["kind"], change["symbol"]) for change in payload["changes"]}
         if label == "legacy":
-            if findings or result.returncode != 0:
+            # An old side whose snapshot records no signature and defines no
+            # type has no type evidence: nothing is found and nothing is clean.
+            clean = payload["verdict"] != "UNCONFIRMED" or result.returncode != 1
+            if findings or clean:
                 raise ValueError((label, findings, result.returncode, result.stderr))
         elif findings != expected or result.returncode != 4:
             raise ValueError((label, findings, result.returncode, result.stderr))

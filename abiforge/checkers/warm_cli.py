@@ -1,0 +1,276 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Run ``python -m abicheck`` as a fresh process without paying its imports again.
+
+Importing the CLI takes most of a small ``abicheck`` run, and the integration
+lanes start it thousands of times. A server process imports it once and forks a
+child per command. The child gets the caller's arguments, working directory,
+environment and standard streams, starts with no state from another command, and
+its exit status becomes the client's. So a caller still spawns one process per
+command and sees the same result.
+
+``ABICHECK_WARM_CLI=1`` asks ``tests/conftest.py`` for a server, and the variable
+then holds its socket. Pull request lanes set it; every other run, the weekly full
+one included, starts a plain interpreter. A command whose environment sets a
+variable that is read at interpreter start also starts one.
+
+This file is run by path with ``-S -E`` as the client, so the client part
+imports only light standard modules.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+ENV = "ABICHECK_WARM_CLI"
+#: Variables that must be in place before the interpreter starts. abicheck's own
+#: are not among them: no module reads the environment at import
+#: (``tests/test_warm_cli.py``).
+_START_UP = ("PYTHON", "COVERAGE", "COV_CORE", "LD_", "MALLOC")
+
+
+def command(*args: str | os.PathLike[str]) -> list[str]:
+    """The argv that runs ``abicheck`` with *args*, warm when a server is running."""
+    texts = [str(arg) for arg in args]
+    if os.environ.get(ENV):
+        return [sys.executable, "-S", "-E", os.path.abspath(__file__), *texts]
+    return [sys.executable, "-m", "abicheck", *texts]
+
+
+def _start_up(env: dict[str, str]) -> dict[str, str]:
+    return {key: value for key, value in env.items() if key.startswith(_START_UP)}
+
+
+# --- client -----------------------------------------------------------------
+
+
+def _client(args: list[str]) -> int:
+    import json
+    import socket
+
+    def plain() -> int:
+        argv = [sys.executable, "-m", "abicheck", *args]
+        os.execv(sys.executable, argv)
+
+    env = dict(os.environ)
+    request = {
+        "args": args,
+        "cwd": os.getcwd(),
+        "env": env,
+        "umask": os.umask(0),
+    }
+    os.umask(request["umask"])
+    try:
+        # A closed standard stream cannot be passed on.
+        for fd in (0, 1, 2):
+            os.fstat(fd)
+        connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        connection.connect(env[ENV])
+    except (KeyError, OSError):
+        return plain()
+    payload = json.dumps(request).encode("utf-8", "surrogateescape")
+    socket.send_fds(connection, [len(payload).to_bytes(8, "big")], [0, 1, 2])
+    connection.sendall(payload)
+    reply = connection.recv(16)
+    if reply == b"plain":
+        return plain()
+    if not reply:
+        sys.stderr.write("abicheck warm CLI server closed the connection\n")
+        return 70
+    status = int(reply)
+    if status < 0:
+        import signal
+
+        signal.signal(-status, signal.SIG_DFL)
+        os.kill(os.getpid(), -status)
+    return status
+
+
+# --- server -----------------------------------------------------------------
+
+
+def _preload() -> None:
+    """Import every module a command may load lazily."""
+    import gc
+    import importlib
+    import pkgutil
+
+    import abicheck
+
+    for module in pkgutil.walk_packages(abicheck.__path__, "abicheck."):
+        if module.name.endswith("__main__"):
+            continue
+        try:
+            importlib.import_module(module.name)
+        except ImportError:
+            # An optional dependency is missing; the command reports it if used.
+            continue
+    # Keep the collector from touching, and so copying, the shared pages.
+    gc.collect()
+    gc.freeze()
+
+
+def _run(request: dict, fds: list[int]) -> None:
+    """Become the requested command; never returns."""
+    import runpy
+
+    os.setsid()
+    for target, fd in enumerate(fds):
+        os.dup2(fd, target)
+    for fd in fds:
+        if fd > 2:
+            os.close(fd)
+    os.chdir(request["cwd"])
+    os.umask(request["umask"])
+    os.environ.clear()
+    os.environ.update(request["env"])
+    del os.environ[ENV]
+    sys.argv = ["abicheck", *request["args"]]
+    # ``python -m`` puts the working directory first on the import path.
+    sys.path.insert(0, request["cwd"])
+    code = 1
+    try:
+        runpy.run_module("abicheck", run_name="__main__", alter_sys=True)
+        code = 0
+    except SystemExit as exc:
+        if exc.code is None:
+            code = 0
+        elif isinstance(exc.code, int):
+            code = exc.code & 0xFF
+        else:
+            print(exc.code, file=sys.stderr)
+    except BaseException:
+        import traceback
+
+        traceback.print_exc()
+    finally:
+        # Run what a normal exit runs: thread joins, atexit handlers, flushes.
+        import atexit
+        import threading
+
+        threading._shutdown()  # type: ignore[attr-defined]
+        atexit._run_exitfuncs()
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                stream.flush()
+            except (OSError, ValueError):
+                code = code or 120
+        os._exit(code)
+
+
+def _receive(connection) -> tuple[dict, list[int]] | None:
+    import json
+    import socket
+
+    header, fds, _flags, _address = socket.recv_fds(connection, 8, 3)
+    if len(header) < 8 or len(fds) != 3:
+        return None
+    left = int.from_bytes(header, "big")
+    parts = []
+    while left:
+        part = connection.recv(min(left, 1 << 20))
+        if not part:
+            return None
+        parts.append(part)
+        left -= len(part)
+    return json.loads(b"".join(parts).decode("utf-8", "surrogateescape")), fds
+
+
+def _serve_one(connection, start_up: dict[str, str]) -> None:
+    """Supervise one command: forward its status, or kill it with its client."""
+    import select
+    import signal
+
+    received = _receive(connection)
+    if received is None:
+        return
+    request, fds = received
+    if _start_up(request["env"]) != start_up:
+        connection.sendall(b"plain")
+        return
+    pid = os.fork()
+    if pid == 0:
+        connection.close()
+        _run(request, fds)
+    for fd in fds:
+        os.close(fd)
+    child = os.pidfd_open(pid)
+    ready, _, _ = select.select([child, connection], [], [])
+    if child not in ready:
+        # The client was killed, for example by a caller's timeout.
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            os.kill(pid, signal.SIGKILL)
+    _, status = os.waitpid(pid, 0)
+    try:
+        connection.sendall(str(os.waitstatus_to_exitcode(status)).encode())
+    except OSError:
+        pass
+
+
+def _serve(path: str) -> None:
+    import signal
+    import socket
+
+    start_up = _start_up(dict(os.environ))
+    _preload()
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(path)
+    listener.listen(128)
+    # The kernel reaps the supervisors.
+    signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+    print("ready", flush=True)
+    while True:
+        connection, _ = listener.accept()
+        if os.fork() == 0:
+            signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+            listener.close()
+            _serve_one(connection, start_up)
+            os._exit(0)
+        connection.close()
+
+
+def start() -> Callable[[], None]:
+    """Start a server when ``ABICHECK_WARM_CLI=1`` asks; returns what stops it."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    if os.environ.get(ENV) != "1":
+        return lambda: None
+    del os.environ[ENV]
+    if not hasattr(os, "pidfd_open"):  # Linux only
+        return lambda: None
+    directory = tempfile.mkdtemp(prefix="abicheck-warm-")
+    path = os.path.join(directory, "s")
+    server = subprocess.Popen(
+        [sys.executable, "-m", "abiforge.checkers.warm_cli", "--serve", path],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+
+    def stop() -> None:
+        os.environ.pop(ENV, None)
+        server.kill()
+        server.communicate()
+        shutil.rmtree(directory, ignore_errors=True)
+
+    assert server.stdout is not None
+    if server.stdout.readline() != "ready\n":
+        stop()
+        raise RuntimeError("the warm abicheck CLI server did not start")
+    os.environ[ENV] = path
+    return stop
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--serve"]:
+        _serve(sys.argv[2])
+    else:
+        sys.exit(_client(sys.argv[1:]))

@@ -11,6 +11,7 @@ suite as a whole is not quick: budget ~12 minutes at 4-way parallelism.
 | `integration` | castxml + gcc/g++ | DWARF/ELF parsing changes |
 | `libabigail` | abidiff + gcc/g++ | parity vs libabigail |
 | `abicc` | `abi-compliance-checker` + gcc/g++ | parity vs ABICC |
+| `bazel` | bazel or bazelisk + network | real Bazel workspace; `integration.yml`'s `bazel` job, not the shards |
 | `msvc` | MSVC `cl.exe` (Windows) | MSVC+PDB end-to-end (`msvc` step, `integration.yml` Windows leg) |
 | `slow` | varies | hypothesis / property-based / perf — CI's `slow-tests` job (`slow and not integration`; a test with both markers runs in the integration lane) |
 | `golden` | golden files in `tests/golden/` | output-format snapshots |
@@ -40,6 +41,11 @@ left out. Change the rule for one test with `@pytest.mark.sparse_matrix(...)`:
   together they still visit every case.
 - `full_only=True`: weekly only. For a test that certifies a reduced set by
   replaying the whole space.
+
+`ABICHECK_WARM_CLI=1` also runs each `abicheck_command(...)` as a fork of one
+process that has already imported the CLI (`abiforge/checkers/warm_cli.py`); the
+sparse Linux integration run sets it. Each command is still its own process. To
+rule the server out, unset the variable.
 
 ## Test-quality guards (don't just chase coverage)
 

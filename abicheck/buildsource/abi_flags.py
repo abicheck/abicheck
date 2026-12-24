@@ -52,7 +52,7 @@ ABI_MODE_FLAGS: dict[str, tuple[str, str]] = {
     # LTO), so the build-evidence diff can compare an explicit value against an
     # omitted flag; char signedness is target-dependent and handled with a
     # both-sides-explicit rule in build_diff. Keys are intentionally bare (not
-    # in _LANG_QUALIFIED_MODE_KEYS) so they are recorded unqualified.
+    # in LANG_QUALIFIED_MODE_KEYS) so they are recorded unqualified.
     "-fshort-enums": ("enum_size", "short"),
     "-fno-short-enums": ("enum_size", "int"),
     # Keep the enabling key/value readable against older generic options.
@@ -61,6 +61,16 @@ ABI_MODE_FLAGS: dict[str, tuple[str, str]] = {
     "-fno-pack-struct": ("struct_packing", "natural"),
     "-fsigned-char": ("char_signedness", "signed"),
     "-funsigned-char": ("char_signedness", "unsigned"),
+    "-fno-signed-char": ("char_signedness", "unsigned"),
+    "-fno-unsigned-char": ("char_signedness", "signed"),
+    # C++ features that change a type or an overload set the headers declare.
+    # Their default follows the language standard, see STANDARD_DEFAULT_MODES.
+    "-fchar8_t": ("char8_t", "on"),
+    "-fno-char8_t": ("char8_t", "off"),
+    "-faligned-new": ("aligned_new", "on"),
+    "-fno-aligned-new": ("aligned_new", "off"),
+    "-fsized-deallocation": ("sized_deallocation", "on"),
+    "-fno-sized-deallocation": ("sized_deallocation", "off"),
     "-flto": ("lto", "on"),
     "-fno-lto": ("lto", "off"),
     # Whole-program devirtualization: enabling it lets the linker elide/rewrite
@@ -71,6 +81,62 @@ ABI_MODE_FLAGS: dict[str, tuple[str, str]] = {
     SYCL_ALLOW_UNNAMED_LAMBDA: (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_ALLOW_UNNAMED_LAMBDA),
     SYCL_REQUIRE_NAMED_LAMBDA: (SYCL_ALLOW_UNNAMED_LAMBDA, SYCL_REQUIRE_NAMED_LAMBDA),
 }
+
+#: Runtime-mode keys whose compiler default depends on the source language
+#: (C++ vs C), so the option is recorded as ``<key>:<lang>`` (like ``std:<lang>``)
+#: and the build-evidence diff infers the per-language default for an omitted
+#: flag. TLS keys are language-agnostic and are not qualified.
+LANG_QUALIFIED_MODE_KEYS: frozenset[str] = frozenset(
+    {"exceptions", "rtti", "threadsafe_statics"}
+)
+# Known limitation: a TU that omits a runtime-mode flag entirely contributes no
+# option (the compiler default is implicit), so a *mixed* build where some TUs
+# are default-on and others carry an explicit ``-fno-*`` records only the
+# explicit value. A partial flip within such a heterogeneous library can be
+# under-reported here; the artifact diff still proves any concrete break, and
+# building a whole library half-and-half is rare. The common all-or-nothing
+# mode flip across versions is detected.
+
+#: ``-flto*`` spellings that only *tune* an existing LTO build (backend
+#: parallelism / partitioning / compression) rather than enabling LTO. They are
+#: not ABI-relevant on their own, but they share the ``-flto`` prefix, so they
+#: must be explicitly excluded from extraction or the generic option path would
+#: report a standalone tuning flag as ABI_RELEVANT_BUILD_FLAG_CHANGED (Codex).
+NON_ABI_LTO_TUNING_PREFIXES: tuple[str, ...] = (
+    "-flto-partition=",
+    "-flto-jobs=",
+    "-flto-compression-level=",
+    "-flto-incremental=",
+)
+
+#: Mode keys the language standard turns on, with the first C++ year that does.
+#: An explicit value equal to that default is recorded as
+#: :data:`STANDARD_DEFAULT`, so it compares equal to an omitted flag.
+STANDARD_DEFAULT_MODES: dict[str, int] = {
+    "char8_t": 2020,
+    "aligned_new": 2017,
+    "sized_deallocation": 2014,
+}
+STANDARD_DEFAULT = "standard-default"
+
+#: ``c++NN`` spellings, drafts included, to the published year.
+_STANDARD_YEARS = {
+    "98": 1998, "03": 2003, "0x": 2011, "11": 2011, "1y": 2014, "14": 2014,
+    "1z": 2017, "17": 2017, "2a": 2020, "20": 2020, "2b": 2023, "23": 2023,
+    "2c": 2026, "26": 2026, "latest": 2026,
+}  # fmt: skip
+#: What current compilers assume without ``-std=``.
+_DEFAULT_CXX_YEAR = 2017
+
+
+def standard_relative_mode(key: str, value: str, standard: str) -> str:
+    """*value*, or :data:`STANDARD_DEFAULT` when *standard* implies it anyway."""
+    since = STANDARD_DEFAULT_MODES.get(key)
+    if since is None:
+        return value
+    year = _STANDARD_YEARS.get(standard.lower().rpartition("++")[2], _DEFAULT_CXX_YEAR)
+    return STANDARD_DEFAULT if value == ("on" if year >= since else "off") else value
+
 
 ADAPTIVECPP_TARGET_FLAG_PREFIXES = (
     "--acpp-targets=",
@@ -154,6 +220,17 @@ ABI_RELEVANT_FLAG_PREFIXES: tuple[str, ...] = (
     "-fno-pack-struct",
     "-fsigned-char",
     "-funsigned-char",
+    "-fno-signed-char",
+    "-fno-unsigned-char",
+    "-fchar8_t",
+    "-fno-char8_t",
+    "-faligned-new",
+    "-fno-aligned-new",
+    "-fsized-deallocation",
+    "-fno-sized-deallocation",
+    "-fms-extensions",
+    "-fno-ms-extensions",
+    "-fabi-compat-version",
     "-fabi-version",
     "-fclang-abi-compat=",
     "-fdefine-target-os-macros",

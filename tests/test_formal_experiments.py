@@ -143,7 +143,7 @@ def test_e8_failed_member_never_reads_clean_on_real_code() -> None:
 
 
 # --- TLC / Python correspondence (formal/tla/compare_tlc.py) ---------------
-# TLC itself runs in the `tlc` job of .github/workflows/formal-lean.yml. These
+# TLC itself runs in the `tlc` job of .github/workflows/formal-tla.yml. These
 # tests pin the parts that do not need Java: the TLA+ value and DOT parsers,
 # and that each Python checker's full graph agrees with its own BFS.
 
@@ -234,7 +234,7 @@ def test_tlc_and_python_state_graphs_agree() -> None:
 
 # --- E11: trace validation of DispositionPipeline.tla ----------------------
 # The corpus-wide run (every abiforge default cell, TLC included) is the
-# `trace-validation` job of .github/workflows/formal-lean.yml. These pin the
+# `trace-validation` job of .github/workflows/formal-tla.yml. These pin the
 # recorder and the Python trace checker on compiler-free pipeline runs.
 
 

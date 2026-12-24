@@ -87,6 +87,7 @@
     "abicheck/compare/parameter_facts.py(ParameterView.__init__.<locals>.value)": 333,
     "abicheck/compare/parameter_facts.py(_count)": 1618,
     "abicheck/compare/parameter_facts.py(_depth_comparable)": 800,
+    "abicheck/compare/parameter_spellings.py(enum_parameter_spellings)": 204,
     "abicheck/compare/public_surface.py(public_functions)": 6,
     "abicheck/compare/public_surface.py(reconciled_function_surfaces)": 218,
     "abicheck/compare/public_surface.py(reconciled_variable_surfaces)": 42,
@@ -268,7 +269,7 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 5141,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 5169,
     "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 566,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 192,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
@@ -345,5 +346,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 234659
+  "total": 234891
 }

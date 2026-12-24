@@ -43,7 +43,7 @@ class _Side:
     lp64_x86_64: bool = False
     returned_by_value: frozenset[str] = frozenset()
 
-    def entity_for(self, record: RecordType) -> None:
+    def entity_for(self, _record: RecordType) -> None:
         return None
 
     def convention(self, record: RecordType) -> tuple[str, ...] | None:

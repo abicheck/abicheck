@@ -25,13 +25,13 @@ INTEGER eightbyte winning over an SSE one that shares it.
 The classification reads only what the header records: each member's spelling
 and its ``offset_bits``, and the record's size from the semantic IR. A member
 this table does not decide (an unresolved record or array, a vector wider than
-16 bytes) makes the convention unknown, and an unknown side yields no finding. The check runs only on LP64 x86_64 ELF snapshots, which is the model
-the table is written for.
+16 bytes) makes the convention unknown, and an unknown side yields no finding.
+The check runs only on LP64 x86_64 ELF snapshots, which is the model the table
+is written for.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from math import prod
@@ -72,7 +72,7 @@ class LayoutIndex(Protocol):
     @property
     def records_by_name(self) -> dict[str, RecordType]: ...
 
-    def entity_for(self, record: RecordType) -> CanonicalEntity | None: ...
+    def entity_for(self, _record: RecordType) -> CanonicalEntity | None: ...
 
 
 @dataclass(frozen=True)
@@ -86,7 +86,19 @@ class Piece:
     align: int
 
 
-_POINTER = re.compile(r"[^:]\s*[*&]\s*(?:const|volatile|\s)*$|(?<!:)\(\*\)")
+_POINTER_CV = frozenset({"const", "volatile", "restrict", "__restrict"})
+
+
+def _is_pointer(spelling: str) -> bool:
+    """Whether *spelling* is a pointer or reference, not one to a member."""
+    if "[" in spelling:
+        return False
+    if "(*)" in spelling:
+        return True
+    words = spelling.replace("*", " * ").replace("&", " & ").split()
+    while words and words[-1] in _POINTER_CV:
+        words.pop()
+    return len(words) > 1 and words[-1] in ("*", "&") and words[-2][-1] != ":"
 
 
 #: How GCC and Clang name the complex types in debug info.
@@ -119,8 +131,7 @@ def member_pieces(member: TypeField) -> list[Piece] | None:
         parts = _COMPLEX.get(member.type)
         if parts:
             return [Piece(at + n, parts, "FLOAT", parts) for n in (0, parts)]
-        pointer = _POINTER.search(member.type) and "[" not in member.type
-        return [Piece(at, 64, "POINTER", 64)] if pointer else None
+        return [Piece(at, 64, "POINTER", 64)] if _is_pointer(member.type) else None
     size = abi.size * 8
     if abi.indirection is not Indirection.NONE:
         return [Piece(at, size, "POINTER", size)]
@@ -211,14 +222,12 @@ def _cleaned(eightbytes: list[str | None]) -> tuple[str, ...] | None:
     classes = [str(c) for c in eightbytes]
     if classes == ["X87", "X87UP"]:
         return ("x87",)
-    if any(c == "MEMORY" or c.startswith("X87") for c in classes):
+    if not {"MEMORY", "X87", "X87UP"}.isdisjoint(classes):
         return ("memory",)
     if classes[0] != "SSE":
         classes = ["SSE" if c == "SSEUP" else c for c in classes]
     return ("regs", *classes)
 
-
-_ARRAY = re.compile(r"^(?P<element>[\w :]+?)\s*(?P<bounds>(?:\[\d+\])+)$")
 
 #: The most elements an aggregate passed in registers can hold.
 _MAX_ELEMENTS = 64
@@ -226,10 +235,14 @@ _MAX_ELEMENTS = 64
 
 def _array_elements(member: TypeField, index: LayoutIndex) -> list[TypeField] | None:
     """The scalar leaves of an array member, or ``None`` when undecided."""
-    found = _ARRAY.match(member.type.strip())
-    if found is None or member.is_bitfield or member.offset_bits is None:
+    element, _, bounds = member.type.strip().partition("[")
+    extents = bounds[:-1].split("][")
+    plain = all(c.isalnum() or c in "_ :" for c in element)
+    if not plain or not all(n.isdecimal() for n in extents):
         return None
-    count = prod(int(n) for n in re.findall(r"\d+", found["bounds"]))
+    if member.is_bitfield or member.offset_bits is None:
+        return None
+    count = prod(int(n) for n in extents)
     if not 0 < count <= _MAX_ELEMENTS:
         return None
     ids = member.type_identities_fact
@@ -241,10 +254,10 @@ def _array_elements(member: TypeField, index: LayoutIndex) -> list[TypeField] | 
         one = _scalar_fields(record, index, 0, set())
         size = record.size_bits
     else:
-        abi = lp64_scalar(found["element"])
+        abi = lp64_scalar(element)
         if abi is None:
             return None
-        one = [TypeField(member.name, found["element"], 0)]
+        one = [TypeField(member.name, element.strip(), 0)]
         one[0].type_abi_fact = Fact.present(abi)
         size = abi.size * 8
     if one is None:
@@ -436,6 +449,8 @@ def record_return_convention_changes(
 def _describe(conv: tuple[str, ...]) -> str:
     if conv[0] == "memory":
         return "memory (sret)"
+    if conv[0] == "x87":
+        return "x87 register"
     return "regs(" + ",".join(conv[1:]) + ")"
 
 

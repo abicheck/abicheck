@@ -8,7 +8,7 @@
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
       "abicheck/dwarf_metadata.py": "12fe9104d647633cad30382f85b21b07a82d8c9a4e8bb8186a894d686ca71491",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "e377ab52c8c465f31761c71a5f534c8a348f997d4b4d8b9674fb372ef4f4f725",
+      "abicheck/dwarf_snapshot.py": "372c4719fe2a27f8f2b6007b213484cba1df63e8d439340fda1e73554fac3de4",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
       "abicheck/dwarf_utils.py": "502cd3c4c503c3f190e486cc2ae6a253c0f7764054010afe9dd5e6177032890e",
@@ -78,7 +78,7 @@
       "abicheck/extract/dwarf_type_names.py": "dab8b4167a3c69e3e8d92b4e1cb08ba58df4e9c59fd5f8d064e83c84405c016a",
       "abicheck/extract/dwarf_units.py": "3c27079090dd323b2cf43cedbf1c4601c3a1e8d1521c6c79ab6d7a893e463d74",
       "abicheck/extract/dwarf_value_abi_trait.py": "8e267721de59192b610d835d597c09a66e1e0369338e59a950e8b79c54692af2",
-      "abicheck/extract/dwarf_variable_alignment.py": "6cde3924759139165a986e11be29da479fc0f09626f6e877167acb4527aceb58",
+      "abicheck/extract/dwarf_variable_alignment.py": "f0362189a9cc3e698b6af3bac74a77c4a27273760c10c7a7fd6f48496f18446e",
       "abicheck/extract/dwarf_vptr_resolution.py": "756dfe22e692c77de3b06fa3d86959b4e1c1bdd0d3729fae66743e923bbc2a68",
       "abicheck/extract/dwarf_vtable_completeness.py": "dc79514f133a5368be0b04bb31e3863337b876c1ba017c4b3023eb1609e1a4c2",
       "abicheck/extract/elf_abi_flags.py": "426d6d97328e32071a84422c130bdefebe31cee85a91146efe8c01f7ce97d87f",
@@ -373,7 +373,7 @@
       "abicheck/workflows/dump/native.py": "e6fe852d7f719e0169fa9d87208ebb8cdd6b7be6725d73ef0089257f59b610a1",
       "abicheck/workflows/dump/pe.py": "b599c6b3e9142fdeedc5c3dabb164ea1bf11715d80d98a2c7f0439aade2c512d"
     },
-    "fingerprint": "805d493e6cffeb372bfa0adb91ffab1bedad19873c7cd6880202b4c15a31828d",
+    "fingerprint": "97282d5db9400b6d36bda71ce332e9a05b25c381b81af492e8d359185876e2b3",
     "generation": 150,
     "pending_release": true,
     "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members."
@@ -405,7 +405,7 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/abi_flags.py": "46e0cb490e83ce80c5dec9738ea437167dc3fdcc6a4fa0049ca06a936c055fe2",
+      "abicheck/buildsource/abi_flags.py": "9e3dc2879e85f1ed177d930d841e6ef7d13eced9e3c5d6c8b25f7d18535e6510",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
       "abicheck/buildsource/header_compiler.py": "7285a45a42f7ddf97805d5695df608218c7a9a34d3d2d2a610e8d24321ab2d4c",
@@ -464,9 +464,9 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "494cc07899017df9cf2c742efeffeac75d1683f46d920a326de9e86bdfb061c6",
+    "fingerprint": "855b81cd87f6738b5a00ad6fe0f521767e8d81f8daa182a75bb4ecd44a0c56d5",
     "generation": 26,
     "pending_release": true,
-    "reason": "CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory."
+    "reason": "Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets. Redact the home directory only where a path names it."
   }
 }

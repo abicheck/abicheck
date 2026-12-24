@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from abicheck.buildsource.redaction import RedactionPolicy
 
 # ── Redaction (ADR-032 D7) ───────────────────────────────────────────────────
@@ -202,3 +204,26 @@ def test_compile_db_split_define_secret_not_leaked_in_argv(tmp_path):
     assert cu.defines["API_TOKEN"] == "<redacted>"
     # The split-form ABI macro is still captured as a diffable option.
     assert any(o.key == "define:_GLIBCXX_USE_CXX11_ABI" for o in ev.build_options)
+
+
+@pytest.mark.parametrize("home", ["/root", "/home/bob"])
+@pytest.mark.parametrize(
+    ("token", "expected"),
+    [
+        ("{h}", "~"),
+        ("{h}/inc", "~/inc"),
+        ("-I{h}/inc", "-I~/inc"),
+        ("/I{h}/inc", "/I~/inc"),
+        ("-DROOT={h}", "-DROOT=~"),
+        ('-DROOT="{h}"', '-DROOT="~"'),
+        ("-ffile-prefix-map={h}/a={h}/b", "-ffile-prefix-map=~/a=~/b"),
+        ("file://{h}/x", "file://~/x"),
+        ("{h}ed/x", "{h}ed/x"),
+        ("{h}.bak", "{h}.bak"),
+        ("/srv{h}/x", "/srv{h}/x"),
+        ("-I/srv{h}ed", "-I/srv{h}ed"),
+    ],
+)
+def test_only_the_home_directory_itself_is_replaced(home, token, expected) -> None:
+    policy = RedactionPolicy(home_replacements={home: "~"})
+    assert policy.path(token.format(h=home)) == expected.format(h=home)

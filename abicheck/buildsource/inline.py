@@ -68,6 +68,13 @@ from .build_config import (
     discover_build_config as discover_build_config,
     load_build_config as load_build_config,
 )
+from .build_dir_discovery import (
+    COMPILE_DB_NAME,
+    autodiscover_compile_db as _autodiscover_compile_db,
+    compile_db_at as _compile_db_at,
+    find_build_tree,
+    passed_over,
+)
 from .build_evidence import BuildEvidence, comdat_scan_requested, l3_coverage_fields
 from .l5_ast_pass import plan_shared_l5_run
 from .model import (
@@ -80,6 +87,7 @@ from .model import (
 from .pack import BuildSourcePack
 from .pack_shape import is_pack_dir as is_pack_dir
 from .redaction import DEFAULT_REDACTION
+from .target_scope import scope_to_targets
 
 if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary
@@ -87,13 +95,7 @@ if TYPE_CHECKING:
     from .source_abi import SourceAbiSurface
     from .source_extractors import SourceAbiExtractor
 
-#: Default places to look for a compile DB inside a source checkout, in order.
 logger = logging.getLogger(__name__)
-
-_COMPILE_DB_NAME = "compile_commands.json"
-#: ``builddir`` is the name the Meson docs/tutorials use for `meson setup builddir`
-#: (P12); ``build``/``_build``/``out`` cover CMake/Ninja conventions.
-_COMPILE_DB_HINTS = ("", "build", "builddir", "out", "_build", "cmake-build-debug")
 
 #: Build-query subprocess wall-clock ceiling. A query/extraction command
 #: (cquery/aquery/ninja -t/make -n) should be fast; a runaway one is treated as
@@ -228,7 +230,16 @@ def collect_inline_pack(
                 allow_inferred_build_query=allow_inferred_build_query,
             )
         if compile_db is not None:
-            _run_compile_db(compile_db, cfg.system, merged, extractors, build_cache_dir)
+            _run_compile_db(
+                compile_db,
+                cfg.system,
+                merged,
+                extractors,
+                build_cache_dir,
+                allow_tools=allow_inferred_build_query,
+            )
+        if merged.compile_units:
+            scope_to_targets(merged, cfg.targets)
 
         # Opt-in; needs the *merged* compile-unit set (BuildEvidence.scan_comdat).
         if comdat_scan_requested():
@@ -376,6 +387,7 @@ def collect_inline_pack(
 #: comes from, decided before anything runs.
 VIA_BUILD_INFO = "build_info"
 VIA_BUILD_QUERY = "build_query"
+VIA_BUILD_TREE = "build_tree"
 VIA_CONFIG_COMPILE_DB = "config_compile_db"
 VIA_DISCOVERED = "discovered"
 VIA_EXPLICIT_MISSED = "explicit_missed"
@@ -392,8 +404,9 @@ class CompileDbPlan:
     an explicit ``--build-info`` path (file or dir) → a trusted ``--config``
     ``build.query`` (``via == VIA_BUILD_QUERY``: its result is only known by
     running it) → ``build.compile_db`` in the source tree → an auto-discovered
-    ``compile_commands.json`` → abicheck's own inferred build-system query
-    (``VIA_INFERRED_QUERY``). An explicit input that resolved to nothing stops
+    ``compile_commands.json`` → a configured build dir that has none but
+    describes its compiles another way (``VIA_BUILD_TREE``, ``path`` is the
+    dir) → abicheck's own inferred build-system query (``VIA_INFERRED_QUERY``). An explicit input that resolved to nothing stops
     the chain (``VIA_EXPLICIT_MISSED``): a cleaned or mistyped path must
     surface, not be masked by a stale DB or a query under different flags.
     """
@@ -422,6 +435,8 @@ def plan_compile_db(
         found = _compile_db_at(build_info)
         if found is not None:
             return CompileDbPlan(VIA_BUILD_INFO, found)
+        if (tree := find_build_tree(build_info)) is not None:
+            return CompileDbPlan(VIA_BUILD_TREE, tree)
         build_info_missed = True
     # build.query (ADR-032 D5 query_build_system): a tree-supplied command that
     # EMITS a compile DB / exports without a full build. Runs only when the config
@@ -451,6 +466,8 @@ def plan_compile_db(
     discovered = _autodiscover_compile_db(sources)
     if discovered is not None:
         return CompileDbPlan(VIA_DISCOVERED, discovered, False, untrusted_query)
+    if (tree := find_build_tree(sources)) is not None:
+        return CompileDbPlan(VIA_BUILD_TREE, tree, False, untrusted_query)
     return CompileDbPlan(VIA_INFERRED_QUERY, None, False, untrusted_query)
 
 
@@ -483,7 +500,7 @@ def _resolve_compile_db(
     )
     if plan.build_info_missed:
         merged.diagnostics.append(
-            f"build-info {build_info}: no {_COMPILE_DB_NAME} found"
+            f"build-info {build_info}: no {COMPILE_DB_NAME} found"
         )
     if plan.untrusted_query_skipped:
         extractors.append(
@@ -496,10 +513,28 @@ def _resolve_compile_db(
                 ),
             )
         )
+    if plan.via != VIA_INFERRED_QUERY and cfg.configure_args:
+        merged.diagnostics.append(
+            "build.configure_args not applied: this run did not configure the "
+            "build itself, it used an existing build description"
+        )
     if plan.via == VIA_BUILD_QUERY:
         # A failed operator query is surfaced, never masked by a compile_db
         # glob, a stale DB or the inferred query (its diagnostic explains it).
         return _run_build_query(cfg, sources, merged, extractors)
+    if plan.via == VIA_BUILD_TREE and plan.path is not None:
+        from .build_tree_facts import collect_build_tree
+
+        ev = BuildEvidence()
+        collect_build_tree(
+            plan.path, ev, extractors, allow_tools=allow_inferred_build_query
+        )
+        merged.merge(ev)
+        return None
+    if plan.via in (VIA_DISCOVERED, VIA_BUILD_INFO) and plan.path is not None:
+        searched = sources if plan.via == VIA_DISCOVERED else build_info
+        if advice := passed_over(plan.path, searched):
+            merged.diagnostics.append(advice)
     if plan.via != VIA_INFERRED_QUERY:
         return plan.path
 
@@ -527,24 +562,14 @@ def _resolve_compile_db(
     from .build_query import run_inferred_build_query
 
     return run_inferred_build_query(
-        sources, merged, extractors, cleanup=cleanup, bazel_targets=tuple(cfg.targets)
+        sources,
+        merged,
+        extractors,
+        cleanup=cleanup,
+        bazel_targets=tuple(cfg.targets),
+        configure_args=tuple(cfg.configure_args),
+        declared_system=cfg.system,
     )
-
-
-def _compile_db_at(path: Path) -> Path | None:
-    """Resolve a build-info input to a concrete ``compile_commands.json``.
-
-    A directory is searched with the shared P4 strategy (hint dirs + any
-    immediate subdirectory) so ``--build-info <dir>`` honours the same contract
-    as ``--sources`` auto-discovery (Codex review).
-    """
-    if path.is_file():
-        # An explicit --build-info file is honoured as the compile DB whatever
-        # its name (the user pointed straight at it).
-        return path
-    if path.is_dir():
-        return _find_compile_db_in_dir(path)
-    return None
 
 
 #: How many bytes to sniff from the head of a ``--build-info`` file when
@@ -666,73 +691,41 @@ def _maybe_collect_bazel_build_info(
     return True
 
 
-def _find_compile_db_in_dir(
-    directory: Path, skip_segments: frozenset[str] = frozenset()
-) -> Path | None:
-    """Locate a ``compile_commands.json`` under *directory* (the P4 strategy).
-
-    Conventional build-dir hints first (fast, deterministic), then a fallback to
-    *any* immediate subdirectory holding a compile DB — so a non-standard but
-    common out-of-tree dir (``cmake-build-debug-gcc``, ``build-release``, an
-    IDE/preset dir, …) is still found instead of silently yielding no L3
-    evidence. The fallback stays at depth 1 to remain cheap and is deterministic
-    (sorted). Shared by ``--sources`` auto-discovery and ``--build-info <dir>``
-    resolution so both honour the same "any immediate subdirectory" contract.
-
-    *skip_segments* names immediate subdirectories to ignore — used by
-    auto-discovery to skip a stale ``.abicheck-build`` left by an older in-tree
-    inferred-CMake run, so it can't short-circuit a fresh out-of-tree query with
-    stale flags (Codex P2).
-    """
-    for hint in _COMPILE_DB_HINTS:
-        if hint in skip_segments:
-            continue
-        candidate = (
-            (directory / hint / _COMPILE_DB_NAME)
-            if hint
-            else (directory / _COMPILE_DB_NAME)
-        )
-        if candidate.is_file():
-            return candidate
-    fallback = sorted(
-        p
-        for p in directory.glob("*/" + _COMPILE_DB_NAME)
-        if p.is_file() and p.parent.name not in skip_segments
-    )
-    return fallback[0] if fallback else None
-
-
-def _autodiscover_compile_db(source_tree: Path | None) -> Path | None:
-    """Best-effort search for a ``compile_commands.json`` inside a source tree.
-
-    Skips a stale ``.abicheck-build/compile_commands.json`` (an older in-tree
-    inferred-CMake artifact) so a zero-config ``--sources`` run refreshes the build
-    query instead of replaying with stale flags/include paths (Codex P2).
-    """
-    if source_tree is None or not source_tree.is_dir():
-        return None
-    from .build_query import ABICHECK_BUILD_DIR
-
-    return _find_compile_db_in_dir(
-        source_tree, skip_segments=frozenset({ABICHECK_BUILD_DIR})
-    )
-
-
 def _run_compile_db(
     compile_db: Path,
     system: str,
     merged: BuildEvidence,
     extractors: list[ExtractorRecord],
     cache_dir: Path | None = None,
+    *,
+    allow_tools: bool = False,
 ) -> None:
     """Normalize a compile DB into L3 build evidence (never raises).
+
+    The targets, link steps and toolchains its build directory states are joined
+    on (:mod:`.build_tree_facts`); *allow_tools* permits ``ninja -t`` for that.
 
     With ``cache_dir`` set, a content-addressed L3 cache (ADR-033 D5) skips the
     adapter when the same compile DB was normalized before (false-miss-preferring).
     """
     from .adapters import CompileDbAdapter
+    from .build_tree_facts import enrich_from_build_tree, find_build_root
 
     hint = system if system in ("cmake", "ninja", "bazel", "make") else "generic"
+
+    def finish(ev: BuildEvidence, note: str = "") -> None:
+        extractors.append(
+            ExtractorRecord(
+                name="compile_commands",
+                status="ok",
+                inputs=[DEFAULT_REDACTION.path(str(compile_db))],
+                detail=f"{len(ev.compile_units)} compile units{note}",
+            )
+        )
+        root = find_build_root(compile_db, ev.compile_units)
+        enrich_from_build_tree(root, ev, extractors, allow_tools=allow_tools)
+        merged.merge(ev)
+
     cache = None
     key = None
     if cache_dir is not None:
@@ -742,15 +735,7 @@ def _run_compile_db(
         key = compute_build_cache_key(compile_db, hint)
         cached = cache.get(key)
         if cached is not None:
-            merged.merge(cached)
-            extractors.append(
-                ExtractorRecord(
-                    name="compile_commands",
-                    status="ok",
-                    inputs=[DEFAULT_REDACTION.path(str(compile_db))],
-                    detail=f"{len(cached.compile_units)} compile units (cached)",
-                )
-            )
+            finish(cached, " (cached)")
             return
     try:
         ev = CompileDbAdapter(compile_db, build_system=hint).collect()
@@ -767,15 +752,7 @@ def _run_compile_db(
         return
     if cache is not None and key is not None:
         cache.put(key, ev)
-    merged.merge(ev)
-    extractors.append(
-        ExtractorRecord(
-            name="compile_commands",
-            status="ok",
-            inputs=[DEFAULT_REDACTION.path(str(compile_db))],
-            detail=f"{len(ev.compile_units)} compile units",
-        )
-    )
+    finish(ev)
 
 
 def _run_build_query(

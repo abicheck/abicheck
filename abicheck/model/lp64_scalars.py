@@ -12,6 +12,7 @@ __all__ = ["lp64_scalar"]
 
 _FLOATS = {"float": 4, "double": 8, "_Float32": 4, "_Float64": 8}
 _QUALIFIERS = frozenset({"const", "volatile"})
+_SIGNS = frozenset({"signed", "unsigned"})
 _FIXED = {"char": 1, "char8_t": 1, "bool": 1, "_Bool": 1, "char16_t": 2, "char32_t": 4}
 
 
@@ -22,8 +23,8 @@ def lp64_scalar(spelling: str) -> AbiFundamental | None:
     if len(words) == 1 and words[0] in _FLOATS:
         size = _FLOATS[words[0]]
         return AbiFundamental(FundamentalEncoding.FLOAT, size, size)
-    signs = [word for word in words if word in ("signed", "unsigned")]
-    rest = [word for word in words if word not in signs]
+    signs = [word for word in words if word in _SIGNS]
+    rest = [word for word in words if word not in _SIGNS]
     if len(signs) > 1:
         return None
     if len(rest) == 1 and rest[0] in _FIXED and (rest[0] == "char" or not signs):

@@ -40,20 +40,20 @@ def _homogeneous(
     return ("vector", f"{count}x{bits}-bit")
 
 
-def aapcs64(size: int, pieces: list[Piece], union: bool) -> Convention:
+def aapcs64(size: int, pieces: list[Piece], _union: bool) -> Convention:
     """AAPCS64 6.8.2: homogeneous aggregates of up to four members."""
     found = _homogeneous(size, pieces, 4, (64, 128))
     return found or (("memory",) if size > 128 else _GENERAL)
 
 
-def aapcs_vfp(size: int, pieces: list[Piece], union: bool) -> Convention:
+def aapcs_vfp(size: int, pieces: list[Piece], _union: bool) -> Convention:
     """AAPCS32 with the VFP variant: the same, in ``s0``-``s15``."""
     if any(piece.kind == "FLOAT" and piece.size < 32 for piece in pieces):
         return None  # GCC and Clang differ on a half-precision member
     return _homogeneous(size, pieces, 4, (64, 128)) or _GENERAL
 
 
-def elfv2(size: int, pieces: list[Piece], union: bool) -> Convention:
+def elfv2(size: int, pieces: list[Piece], _union: bool) -> Convention:
     """64-bit PowerPC ELFv2 2.2.2.3: up to eight members, 16-byte vectors."""
     found = _homogeneous(size, pieces, 8, (128,))
     if found is None:
