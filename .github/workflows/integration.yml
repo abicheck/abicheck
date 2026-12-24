@@ -123,11 +123,6 @@ jobs:
         uses: ./.github/actions/install-system-deps
         with:
           packages: golang-go
-      - name: Select Clang 19 for specialization checks
-        if: runner.os == 'Linux' && matrix.shard == 3
-        run: |
-          /usr/lib/llvm-19/bin/clang++ --version
-          echo '/usr/lib/llvm-19/bin' >> "$GITHUB_PATH"
       - name: Install abidiff (Linux)
         if: matrix.shard == 3
         # Spelled `abigail-tools` on some releases, `libabigail-tools` on
@@ -178,7 +173,12 @@ jobs:
         env:
           COVERAGE_FILE: .coverage-standalone-modules
           PYTEST_ADDOPTS: -n 4 --dist worksteal ${{ env.ABICHECK_TEST_MATRIX == 'full' && '--cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-standalone-modules.xml' || '' }}
-        run: python scripts/verify.py --profile full --only standalone-module-coverage --require-complete
+        # Clang 19 for this step and the next only: the integration tests below
+        # expect the distribution's clang on every shard.
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          clang++ --version
+          python scripts/verify.py --profile full --only standalone-module-coverage --require-complete
       - name: Upload native CLI coverage to Codecov
         if: ${{ always() && matrix.shard == 3 && hashFiles('coverage-standalone-modules.xml') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
@@ -197,6 +197,7 @@ jobs:
           COVERAGE_CORE: sysmon
           C_ABI_WITNESS_DIR: ${{ runner.temp }}/c-abi-linux
         run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
           # The sparse matrix runs every family, on one of its header
           # frontends; the full one runs every family on every frontend.
           if [ "$ABICHECK_TEST_MATRIX" = full ]; then
