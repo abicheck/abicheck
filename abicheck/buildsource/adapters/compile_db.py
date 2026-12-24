@@ -26,8 +26,8 @@ import posixpath
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from ...build_context import BuildContext, _extract_flags, load_compile_db
+from ...model.link_facts import export_policy_from_argv, normalize_source_path
 from ..build_evidence import BuildEvidence, CompileUnit, LinkUnit
-from ..link_attribution import normalize_source_path
 from ..redaction import DEFAULT_REDACTION, RedactionPolicy
 from ..source_extractors._argv import is_msvc_mode
 from ..source_extractors.compile_action import (
@@ -43,6 +43,7 @@ from .adapter_shared import (
     effective_language,
     extract_abi_relevant_flags,
 )
+from .link_flags import stamp_export_map_digests
 
 
 class CompileDbAdapter:
@@ -139,17 +140,22 @@ class CompileDbAdapter:
     def _link_unit(self, gnu: GnuOperands, argv: list[str], directory: str) -> LinkUnit:
         output = self.redaction.path(_operand_path(gnu.link_output, directory))
         shared = "-shared" in argv or "-dynamiclib" in argv
-        return LinkUnit(
+        export_map, soname = export_policy_from_argv(argv)
+        # The sources are inputs too: that is what ties their compile units to
+        # this output when one command compiles and links.
+        inputs = [*gnu.link_inputs, *(o.source for o in gnu.operands)]
+        unit = LinkUnit(
             id=f"link://{output}",
             output=output,
             kind="shared_library" if shared else "executable",
-            inputs=[
-                self.redaction.path(_operand_path(i, directory))
-                for i in gnu.link_inputs
-            ],
+            inputs=[self.redaction.path(_operand_path(i, directory)) for i in inputs],
             linker_argv=self.redaction.argv(argv),
+            version_script=self.redaction.path(export_map) if export_map else "",
+            soname=soname,
             directory=self.redaction.path(normalize_source_path(directory)),
         )
+        stamp_export_map_digests([unit])
+        return unit
 
 
 def _gnu_operands(argv: list[str], directory: str) -> GnuOperands | None:

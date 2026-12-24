@@ -34,10 +34,11 @@ from pathlib import Path
 from .model import ExtractorRecord
 
 #: Marker files at the source root, in detection order: a CMake project often
-#: ships a convenience Makefile, so CMake wins over Make.
+#: ships a convenience Makefile, so CMake wins over Make (likewise Meson).
 BUILD_SYSTEM_MARKERS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("cmake", ("CMakeLists.txt",)),
     ("bazel", ("MODULE.bazel", "WORKSPACE.bazel", "WORKSPACE")),
+    ("meson", ("meson.build",)),
     ("make", ("GNUmakefile", "makefile", "Makefile")),
 )
 
@@ -46,7 +47,7 @@ _AUTO = frozenset({"", "auto"})
 
 
 def detect_build_system(sources: Path | None) -> str:
-    """Return ``"cmake"`` / ``"bazel"`` / ``"make"`` for *sources*, else ``""``.
+    """Return ``"cmake"``/``"bazel"``/``"meson"``/``"make"`` for *sources*, else ``""``.
 
     Pure: inspects only the presence of marker files at the tree root.
     """

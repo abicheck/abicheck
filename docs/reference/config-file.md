@@ -163,13 +163,13 @@ never from an auto-discovered config; no separate opt-in flag exists. See
 
 `system:` matters when the source tree holds more than one build system, or
 none that detection should pick. `auto` takes the first one whose files are at
-the source root: CMake, then Bazel, then Make. `cmake`, `bazel` or `make` runs
-that system's query and never another's. If its files are not there, or the name
-is one abicheck has no query for (`meson`, `ninja`), no query runs, the L3
-coverage row says why, and `--depth build` fails instead of reporting evidence
-from the wrong build. The key chooses abicheck's own query only: `--build-info`,
-`query:`, `compile_db:` and a `compile_commands.json` already in the tree are
-used first, whichever tool wrote them.
+the source root: CMake, then Bazel, then Meson, then Make. `cmake`, `bazel`,
+`meson` or `make` runs that system's query and never another's. If its files
+are not there, or the name is one abicheck has no query for (`ninja`), no query
+runs, the L3 coverage row says why, and `--depth build` fails instead of
+reporting evidence from the wrong build. The key chooses abicheck's own query
+only: `--build-info`, `query:`, `compile_db:` and a `compile_commands.json`
+already in the tree are used first, whichever tool wrote them.
 
 ---
 

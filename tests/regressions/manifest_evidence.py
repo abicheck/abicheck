@@ -1043,6 +1043,31 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="evidence.build_fact_attributed_to_the_wrong_target",
+        invariant=(
+            "A build fact is judged for the target it belongs to, whichever "
+            "build system states it. A flag only a test or tool uses never "
+            "reads as a risk to the library; a flag of the library, or of a "
+            "unit no target claims, always does; and an edited export map is "
+            "reported from its contents. The defect shape: options were pooled "
+            "over the whole build tree, the adapters that knew the targets "
+            "were not wired into any run, and an export map was compared by "
+            "path. When only one side knows its targets, neither is narrowed."
+        ),
+        fixed_by=(2407,),
+        seed_tests=(
+            "tests/test_build_target_scope.py",
+            "tests/test_build_flags_and_configure_args.py",
+            "tests/test_real_build_systems.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "build_system": ("cmake", "meson", "make", "bazel"),
+            "owner": ("library", "other_target", "unknown"),
+            "operand": ("both_attributed", "one_attributed"),
+        },
+    ),
+    BugClass(
         id="evidence.distinct_encoded_states_collapsed_to_one_value",
         invariant=(
             "Distinct states in producer output stay distinct in the model. An export bound "

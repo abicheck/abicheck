@@ -20,9 +20,14 @@ from abicheck.buildsource.build_config import BuildConfig, load_build_config
 from abicheck.buildsource.inline import collect_inline_pack
 
 #: Marker file and the program its query runs, written out rather than imported.
-_FILE = {"cmake": "CMakeLists.txt", "bazel": "WORKSPACE", "make": "Makefile"}
+_FILE = {
+    "cmake": "CMakeLists.txt",
+    "bazel": "WORKSPACE",
+    "meson": "meson.build",
+    "make": "Makefile",
+}
 #: What ``auto`` picks, most specific first.
-_ORDER = ("cmake", "bazel", "make")
+_ORDER = ("cmake", "bazel", "meson", "make")
 
 
 @pytest.fixture
@@ -60,7 +65,7 @@ def _collect(tree: Path, system: str):  # noqa: ANN202
 @pytest.mark.parametrize("stated", [*_ORDER, "auto", "MAKE"])
 @pytest.mark.parametrize(
     "present",
-    [c for n in range(1, 4) for c in itertools.combinations(_ORDER, n)],
+    [c for n in range(1, 5) for c in itertools.combinations(_ORDER, n)],
     ids="+".join,
 )
 def test_the_stated_system_is_the_one_queried(
@@ -79,7 +84,8 @@ def test_the_stated_system_is_the_one_queried(
     [
         ("make", ("cmake",), "Makefile"),
         ("cmake", ("make", "bazel"), "CMakeLists.txt"),
-        ("meson", ("make",), "no query for"),
+        ("meson", ("make",), "meson.build"),
+        ("scons", ("make",), "no query for"),
         ("ninja", ("cmake",), "no query for"),
     ],
 )

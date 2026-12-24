@@ -1,6 +1,6 @@
 # G18 — Bazel build-evidence, validated end-to-end
 
-**Registry:** `UC-TC-bazel-build-evidence` (`modeled`)
+**Registry:** `UC-TC-bazel-build-evidence` (`partial`)
 **Effort:** M · **Risk:** medium (Bazel toolchain is heavy; jsonproto schema drift)
 
 ## Problem
@@ -44,4 +44,13 @@ parser exists, the coverage claim is not backed by a real run.
 
 ## Status
 
-`modeled` — adapter code exists; no real-project validation yet (this gap).
+`partial`. `tests/test_real_build_systems.py` builds a small C++ library with a
+real Bazel 9 (bzlmod and `rules_cc`) and checks targets, compile and link units, export policy, target
+scoping and `build.configure_args` through the CLI. The adapter's unit tests cover
+pre-captured `aquery`/`cquery` jsonproto without Bazel. The problem statement
+above describes the state before that.
+
+CI runs it on the newest Bazel 9 in its own job (`bazel` in
+`integration.yml`). It is skipped on a machine without Bazel, and no automated use-case
+scenario runs it yet. Not covered: a project that needs its own heavyweight toolchain (oneDAL with
+DPC++ and oneMKL).

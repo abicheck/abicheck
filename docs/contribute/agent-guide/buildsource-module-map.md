@@ -104,6 +104,17 @@ caller — both were deleted (not renamed) when `scan` itself was deleted
 | `source_selection.py` | `sources.exclude` and `sources.public_headers`: the glob rule, dropping compile units from the merged L3 evidence (recorded in the ledger and the surface coverage), and expanding the public roots of the L4 replay. | 028 |
 | `source_exclusion_compare.py` | Withholds source-level removals when `sources.exclude` narrowed only the new side, and reports that it did. | 028 |
 | `checkout_match.py` | `check_build_info_source_mismatch()`: the collection-time diagnostic for build metadata and a `--sources` tree that are different checkouts. | 028 |
+| `adapters/link_commands.py` | A recorded recipe line → link/archive `LinkUnit`; shared by Make, Ninja and CMake `link.txt` | 053 D2 |
+| `adapters/link_flags.py` | Export-map content digest, shared-link test (argv parsing is in `model/link_facts.py`) | 029 D9 |
+| `adapters/meson_intro.py` | `meson-info/intro-*.json` → targets/link units/toolchains | 029 D4 |
+| `adapters/unit_from_argv.py` | One compile argv → `CompileUnit`, for adapters without a compile DB | 029 D7 |
+| `build_dir_discovery.py` | Which build dir / `compile_commands.json` of a checkout is used, and which were passed over | 029 D3 |
+| `build_tree_facts.py` | `enrich_from_build_tree()`: joins a build dir's targets, link steps and toolchains onto compile-DB units; `collect_build_tree()` for a dir without a DB | 029 D4/D5 |
+| `query_ingest.py` | Output of abicheck's own build query → evidence (`build_query.py` chooses and runs it) | 029 |
+| `configure_args.py` | Which `build.configure_args` each build system accepts | 032 D5 |
+| `target_scope.py` | `scope_to_targets()` (`build.targets`) and `attribute_library()` (which options are the analyzed library's) | 029 D9 |
+| `msvc_flags.py` | ABI-affecting `cl` options → the shared mode options | 029 D9 |
+| `build_diff_export_policy.py` | Export map / SONAME part of `build_diff.py` | 029 D9 |
 | `adapters/bazel.py` | Bazel `cquery`/`aquery` jsonproto → targets/compile+link units (live or pre-captured). `bazel_deps_expression()` (P0.2) builds the `deps(...)` query-language scope — `//...` (workspace-wide) when no root targets given, else the bare target or a `set(...)` union of several — shared by this adapter's own live-query path (`BazelAdapter(targets=...)`) and `build_query.py`'s zero-config inferred-query path so the two can't independently drift. `BazelAdapter.collect()` stamps `BuildEvidence.target_scope` (requested vs. resolved roots + transitive count) whenever `targets`/`target` is given | 029 D6 |
 | `adapters/make.py` | Make `-n`/`--trace` dry-run transcript → reduced-confidence compile units | 029 D7 |
 | `compiler_record.py` | ELF `.GCC.command.line` + DWARF `DW_AT_producer` → toolchain/options (advisory) | 029 D8 |

@@ -365,7 +365,7 @@
     "fingerprint": "ce1eaf860c81fe7e3c8a6f992cf15ba957e6af0bf0699c8367e8d0b2fe8f54b8",
     "generation": 150,
     "pending_release": true,
-    "reason": "A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read"
+    "reason": "A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. The build tree a query configured supplies targets and link steps."
   },
   "resolver": {
     "files": {
@@ -394,7 +394,7 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/abi_flags.py": "46e0cb490e83ce80c5dec9738ea437167dc3fdcc6a4fa0049ca06a936c055fe2",
+      "abicheck/buildsource/abi_flags.py": "9e3dc2879e85f1ed177d930d841e6ef7d13eced9e3c5d6c8b25f7d18535e6510",
       "abicheck/buildsource/call_graph.py": "17239a230a134e2d95f2ab572dfffecb539e9a43e32826060568f7531c94c836",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
       "abicheck/buildsource/header_compiler.py": "7285a45a42f7ddf97805d5695df608218c7a9a34d3d2d2a610e8d24321ab2d4c",
@@ -453,9 +453,9 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "ad50de36305715e8e530b07ea4c42280fa603bdc6abd464f676415eed0f9b5fc",
+    "fingerprint": "f1e84c9aa6fb74a1ca7196a2c2507a8281361d20745b957dde5063fbef128d20",
     "generation": 26,
     "pending_release": true,
-    "reason": "A class fingerprint hashes the class as written: members the compiler adds because one translation unit uses the class no longer enter it. CastXML C source replay records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory."
+    "reason": "Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets. A class fingerprint hashes the class as written: members the compiler adds because one translation unit uses the class no longer enter it."
   }
 }

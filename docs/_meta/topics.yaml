@@ -887,7 +887,7 @@ topics:
       - learn/abi-series/04-cpp-abi.md
       - learn/abi-series/05-linker-elf.md
 
-  # P0.2: explicit build-system root-target scoping (Bazel only so far) --
+  # P0.2: explicit build-system root-target scoping --
   # dump/scan/the typed API/the Action all declaring which specific
   # target(s) are the library under test instead of a workspace-wide query.
   # learn/build-source-data.md's own "Scoping a Bazel query to specific root

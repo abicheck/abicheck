@@ -71,9 +71,9 @@ How many registry use cases serve each stage, by status (counted from
 | Stage | complete | partial | modeled | planned | by_design_excluded |
 |---|---:|---:|---:|---:|---:|
 | `first_check` | 10 | 2 | 0 | 2 | 1 |
-| `adopt_ci` | 9 | 0 | 1 | 0 | 1 |
+| `adopt_ci` | 9 | 1 | 0 | 0 | 1 |
 | `pr_review` | 16 | 3 | 0 | 2 | 0 |
-| `trust` | 10 | 6 | 1 | 0 | 0 |
+| `trust` | 10 | 7 | 0 | 0 | 0 |
 | `tune` | 6 | 0 | 0 | 0 | 2 |
 | `release` | 9 | 4 | 0 | 0 | 0 |
 | `downstream` | 4 | 1 | 0 | 0 | 1 |
@@ -115,7 +115,7 @@ UC-TC-bazel-build-evidence, UC-WF-abicc-compat.
 **Friction:**
 - The Action still encodes some CLI semantics (ADR-070 D1, D2, D4).
 - The lifecycle model's P2 is open (ADR-047, G30).
-- Bazel build evidence is modeled but not validated (G18).
+- Bazel build evidence has no automated use-case scenario (G18).
 
 ### `pr_review`
 
