@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'abicheck/**/*sycl*'
+      - 'abicheck/**/*dpcpp*'
       - 'abicheck/**/*fortran*'
       - 'abiforge/**/*sycl*'
       - 'abiforge/**/*fortran*'
@@ -23,6 +24,7 @@ on:
       - 'scripts/install_intel_sycl_aot.sh'
       - 'scripts/run_sycl_lane.py'
       - 'scripts/verify.py'
+      - 'scripts/verify_module_lane.py'
       - 'pyproject.toml'
       - '.github/workflows/sycl.yml'
   schedule:

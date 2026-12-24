@@ -76,6 +76,7 @@ def _ids(proc: subprocess.Popen[str]) -> set[str]:
 
 
 @pytest.mark.slow
+@pytest.mark.sparse_matrix(full_only=True)  # nightly
 def test_slices_partition_the_real_fast_lane() -> None:
     n = 3
     full_proc = _collect()
