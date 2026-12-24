@@ -301,7 +301,8 @@ fourth is abicheck's own **L4 source ABI replay** (`--sources`) — not a separa
 | `#define` macro constant changed ([`case156`](../reference/examples/case156_public_macro_removed.md)) | ❌ invisible | Small integer literals in a single public header | ✅ `public_macro_value_changed`/`_removed` |
 | Inline/`constexpr`/template function *body* change (signature unchanged) | ❌ invisible | ❌ (declaration only; body not modelled) | ✅ `inline_body_changed`/`template_body_changed` |
 | Public header-only inline function *removed* entirely ([`case157`](../reference/examples/case157_inline_function_removed.md)) | ❌ invisible | ❌ (no exported symbol to compare) | ✅ `inline_function_removed` |
-| Uninstantiated template signature/body changed ([`case122`](../reference/examples/case122_template_signature_uninstantiated.md)) | ❌ invisible | ❌ (castxml omits uninstantiated templates) | ✅ `template_body_changed` (a template that disappears entirely is `uninstantiated_template_removed`) |
+| Uninstantiated template signature changed ([`case122`](../reference/examples/case122_template_signature_uninstantiated.md)) | ❌ invisible | ✅ `header_only_function_params_changed` | ✅ |
+| Uninstantiated template body changed | ❌ invisible | ❌ (declaration only; body not modelled) | ✅ `template_body_changed` (a template that disappears entirely is `uninstantiated_template_removed`) |
 
 The upper rows are recovered by **supplying public headers** (L2/`header_aware`)
 — note that several (default-argument values, `const`/`constexpr` constant

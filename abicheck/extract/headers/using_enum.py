@@ -11,7 +11,7 @@ from ..declaration_provenance import classify_origin
 from .clang.ast_inner import ast_inner
 from .clang.explicit_specialization_records import (
     SpecializationContext,
-    is_explicit_specialization,
+    is_complete_specialization,
 )
 from .clang.template_param_indexes import build_template_param_indexes
 from .std_reexports import _loc_file
@@ -94,7 +94,7 @@ def enum_using_rows(
                 unscoped_enumerators(scope, child)
 
     def specialized_record(scope: str, name: str, node: dict[str, Any]) -> None:
-        if not is_explicit_specialization(node, in_template=False):
+        if not is_complete_specialization(node):
             return
         nonlocal specializations
         if specializations is None:

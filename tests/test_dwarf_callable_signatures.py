@@ -46,4 +46,4 @@ def test_abstract_destructor_is_not_reported_as_an_emitted_variant(tmp_path):
     compiler = shutil.which("g++")
     if compiler is None or shutil.which("readelf") is None:
         pytest.skip("requires GCC and GNU readelf")
-    assert replay_structors(tmp_path, compiler)["findings"] == ["virtual_method_added"]
+    assert replay_structors(tmp_path, compiler)["findings"] == ["func_added"]

@@ -546,6 +546,7 @@ def parse_function_element(
                 file_name,
                 bool(noexcept_re),
                 artificial=el.get("artificial") == "1",
+                destructor=el.tag == "Destructor",
             )
         )
         ref_qualifier = function_ref_qualifier(el, spelling)

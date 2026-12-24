@@ -227,7 +227,7 @@ def test_operator_names_are_unique_and_nonempty() -> None:
 
 def test_seed_names_are_unique() -> None:
     names = [s.name for s in SEEDS]
-    assert len(names) == len(set(names)) == 17
+    assert len(names) == len(set(names)) == 21
 
 
 def test_every_template_placeholder_is_a_known_role() -> None:
@@ -450,7 +450,13 @@ def _assert_edit_ground_truth(
         _skip_wrong_width(seed, config)
         # A seed linked with ELF-only build roles (a version script, -z,
         # --as-needed) is a host gap off ELF, as in the tier matrix.
-        gap = elf_link_unavailable(seed, config) or capability_gap(op, config)
+        # The matrix chose the edit under the reference backend; another one may
+        # not record the fact at all.
+        gap = (
+            op.requires(config)
+            or elf_link_unavailable(seed, config)
+            or capability_gap(op, config)
+        )
         if gap:
             pytest.skip(gap)
     except pytest.skip.Exception as skip:

@@ -26,6 +26,7 @@ import collections
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
+from ..model.record_reexport_targets import reexported_records
 from ..model.type_spelling_resolve import TypeResolver, record_key, scope_of
 from .internal_leak_names import (
     INTERNAL_NAMESPACE,
@@ -483,11 +484,14 @@ def compute_leak_paths(
         is_dwarf_fallback=is_dwarf_fallback,
     )
 
-    for alias, target in (snap.public_record_reexports or {}).items():
-        if target in type_map and not INTERNAL_NAMESPACE.matches(
+    def internal(alias: str) -> bool:
+        return INTERNAL_NAMESPACE.matches(
             alias, internal_namespaces=internal_set, qualified_index={}
-        ):
-            queue.append((target, [f"type:{alias}"], None, ()))
+        )
+
+    reexported = reexported_records(snap.public_record_reexports, type_map, internal)
+    for target, alias in reexported.items():
+        queue.append((target, [f"type:{alias}"], None, ()))
 
     paths = _dedup_paths(
         _bfs_collect_paths(

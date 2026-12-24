@@ -38,7 +38,6 @@ from ...._compiler_options import (
     explicit_target_triple as _explicit_target_triple,
     forwarded_driver_mode_token as _forwarded_driver_mode_token,
     forwards_response_file as _forwards_response_file,
-    split_gcc_options,
 )
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
 from ....dumper_clang import _ClangAstParser
@@ -61,7 +60,6 @@ from ....storage.header_ast_cache import (
 from ... import cache_dep_manifest
 from ...builtin_abi import (
     BuiltinAbi,
-    builtin_layout_options,
     dpcpp_rejects_c_probe,
     probe_builtin_abi,
 )
@@ -119,26 +117,14 @@ from .header_probes import record_header_probes
 from .i386_transport import i386_metadata
 from .locations import materialize_locations
 from .module_reexports import collect_module_reexports
+from .named_specializations import complete_named_specializations
+from .option_tokens import probe_option_tokens
 
 # The orchestrator's logger name, kept from before the move so callers and
 # tests capturing "abicheck.dumper" logging see no change.
 log = logging.getLogger("abicheck.dumper")
 
 ClangAstRunner = Callable[..., subprocess.CompletedProcess[str]]
-
-
-def parse_option_tokens(
-    gcc_options: str | None, gcc_option_tokens: tuple[str, ...]
-) -> tuple[str, ...]:
-    """Match the header command's order so ABI probes see flags like ``-m32``."""
-    return (*split_gcc_options(gcc_options or ""), *gcc_option_tokens)
-
-
-def probe_option_tokens(
-    gcc_options: str | None, gcc_option_tokens: tuple[str, ...]
-) -> tuple[str, ...]:
-    """The header's target and ABI options, for the C builtin-layout probe."""
-    return builtin_layout_options(parse_option_tokens(gcc_options, gcc_option_tokens))
 
 
 def _builtin_abi_for_context(
@@ -559,18 +545,30 @@ def clang_header_dump(
             and manifest is not None
             and cache_dep_manifest.write_sidecar(write_cached, manifest)
         )
-        root = _parse_clang_ast_result(
-            result,
-            write_cached,
-            _ast_paths[-1],
-            cache_write=identities_stable,
-            discard_raw_ast=not cache_ast,
-            dpcpp_capable=dpcpp_multi_context,
-            frontend_context=frontend_context,
-            header_roots=pruning_header_roots
-            if pruning_header_roots is not None
-            else tuple(str(h) for h in headers),
-        )
+
+        def _parse(finished: subprocess.CompletedProcess[str]) -> dict[str, Any]:
+            return _parse_clang_ast_result(
+                finished,
+                write_cached,
+                _ast_paths[-1],
+                cache_write=identities_stable,
+                discard_raw_ast=not cache_ast,
+                dpcpp_capable=dpcpp_multi_context,
+                frontend_context=frontend_context,
+                header_roots=pruning_header_roots
+                if pruning_header_roots is not None
+                else tuple(str(h) for h in headers),
+            )
+
+        root = _parse(result)
+        if cur_fcpp and module_input is None and resolved_kind is None:
+            root = complete_named_specializations(
+                root,
+                active_headers,
+                agg_path,
+                lambda: _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc),
+                _parse,
+            )
         _read_probes(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
             # The graph handoff looks up the original pre-retry key.

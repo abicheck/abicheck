@@ -30,12 +30,17 @@ NOEXCEPT_GAP_DIMENSION = (
 
 
 def _unobserved_count(snap: AbiSnapshot) -> int:
-    """Count visible functions whose exception specification is unobserved."""
+    """Count visible functions whose exception specification is unobserved.
+
+    A compiler-generated member spells none: its specification follows from
+    the subobjects, whose own specifications are compared themselves.
+    """
     return sum(
         1
         for f in snap.declarations.functions
         if f.is_noexcept_fact is not None
         and f.is_noexcept_fact.status is FactStatus.NOT_COLLECTED
+        and not f.is_compiler_generated
         and is_abi_visible(f)
     )
 

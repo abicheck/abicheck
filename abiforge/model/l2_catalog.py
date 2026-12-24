@@ -12,16 +12,20 @@ from collections import Counter
 from typing import Any
 
 from abiforge.checkers.kind_catalog import default_verdict, observable_at
-from abiforge.coverage import in_scope, scope_buckets
 from abiforge.model.config import Config
 from abiforge.model.expect import kind_observable
-from abiforge.model.l2_checklist import Observation, Target, check_inventory, targets
+from abiforge.model.l2_checklist import (
+    Observation,
+    Target,
+    audited_kinds,
+    check_inventory,
+    targets,
+)
 from abiforge.model.l2_header_trials import TRIALS
 
 # The checker can consume B+H for these kinds, but the specified single-DSO
 # comparison lacks some other part of the contract. Keep these in the denominator.
 LIMITS = {
-    "BUILD_CONFIG_LAYOUT_HAZARD": "Single-version hazard lint requires --no-baseline.",
     "CHAR_SIGNEDNESS_CHANGED": "The unsigned-char rebuild needs side-specific header flags to establish signedness.",
     "RTTI_FOR_INTERNAL_TYPE": "The internal RTTI edit needs a private source tree to establish ownership.",
     "RUNTIME_NEEDED_UNRESOLVED": "Requires an installation and dependency search, see import_left_unprovided.",
@@ -42,6 +46,17 @@ SURFACE = {
 # A target is a setup and subject, never the first observed finding for a kind.
 # Registry obligations additionally require the operator itself to demand the kind.
 REGISTRY = {
+    "USING_DECLARATION_REMOVED": Target(
+        "cxx_names", "using_declaration_dropped", "NmUd::g"
+    ),
+    "NAMESPACE_ALIAS_CHANGED": Target(
+        "cxx_names", "namespace_alias_retargeted", "nm_al"
+    ),
+    "BASE_MEMBER_HIDDEN": Target("cxx_names", "overload_hides_base_member", "NmHd::g"),
+    "DELETED_OVERLOAD_ADDED": Target("cxx_names", "deleted_overload_added", "g"),
+    "ENUM_UNDERLYING_SIGNEDNESS_CHANGED": Target(
+        "cxx_names", "scoped_enum_became_unsigned", "NmSg"
+    ),
     "STACK_CANARY_REMOVED": Target(
         "c_elf", "stack_protector_dropped", "__stack_chk_fail"
     ),
@@ -393,7 +408,7 @@ def inventory(c: Config, cxx: Config) -> dict[str, Target | None]:
     check_inventory(c, cxx)
     scope = {
         k
-        for k in in_scope() - set(scope_buckets()["sycl"])
+        for k in audited_kinds() | TRIALS.keys()
         if observable_at(k) and (kind_observable(k, c) or kind_observable(k, cxx))
     }
     entries: dict[str, Target | None] = {}

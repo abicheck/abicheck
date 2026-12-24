@@ -448,6 +448,9 @@ def project(
                 is_virtual=protocol_flag(r, "virtual", language),
                 is_pure_virtual=protocol_flag(r, "pure_virtual", language),
                 is_deleted=protocol_flag(r, "deleted", language),
+                constexpr_function_fact=Fact.present(r["constexpr"], producer="gcc")
+                if "constexpr" in r and r.get("immediate") is False
+                else None,
                 is_noexcept_fact=Fact.present(r["noexcept"])
                 if r.get("noexcept") is not None
                 else Fact.not_collected(),

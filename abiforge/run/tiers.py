@@ -57,6 +57,7 @@ from abiforge.model.config import (
 )
 from abiforge.model.seeds import SEED_BY_NAME, Seed
 from abiforge.operators import OP_BY_NAME, EditOp, matrix
+from abiforge.operators.api_names import API_NAME_OPERATORS
 from abiforge.operators.build_data import BUILD_DATA_OPERATORS
 from abiforge.operators.source_evidence import SOURCE_EVIDENCE_OPERATORS
 from abiforge.operators.source_tree import SOURCE_TREE_OPERATORS
@@ -158,6 +159,56 @@ DEPENDENCY_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     ("import_left_unprovided", "c_elf", "clang", {"follow_deps": True}),
 )
 
+
+#: The evidence axis value of the stripped primary configuration (plan §4 B0):
+#: ``headers`` evidence on a stripped library. A row or factor names it as one
+#: value, so it is one more axis value in every pair draw, not a side flag.
+STRIPPED_HEADERS = "headers.stripped"
+
+
+def _api_name_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
+    """One PR row per ``cxx_names`` operator at the primary {B,H} evidence,
+    alternating the producer family together with its header backend."""
+    rows: list[tuple[str, str, str, dict[str, object]]] = []
+    for i, op in enumerate(API_NAME_OPERATORS):
+        family, backend = (("gcc", "castxml"), ("clang", "clang"))[i % 2]
+        changes: dict[str, object] = {
+            "evidence": STRIPPED_HEADERS,
+            "header_backend": backend,
+        }
+        if op.standards:
+            changes["std"] = "c++20"
+        rows.append((op.name, "cxx_names", family, changes))
+    return tuple(rows)
+
+
+#: The PR tier's guards for names, overloads and templates a header offers
+#: (``abiforge.operators.api_names``).
+API_NAMES_PR = _api_name_rows()
+
+#: The PR tier's guards for the binary facts of
+#: ``abiforge.operators.binary_facts``, from symbols (or BTF) alone.
+BINARY_FACTS_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
+    ("object_alias_split", "c_facts", "clang", {"evidence": "binary"}),
+    (
+        "needed_library_misplaced",
+        "c_facts",
+        "gcc",
+        {"evidence": "binary", "follow_deps": True},
+    ),
+    ("btf_record_grew", "c_btf", "gcc", {"evidence": "dwarf"}),
+    ("btf_field_moved", "c_btf", "gcc", {"evidence": "dwarf"}),
+    ("btf_field_removed", "c_btf", "gcc", {"evidence": "dwarf"}),
+    ("btf_field_retyped", "c_btf", "gcc", {"evidence": "dwarf"}),
+    (
+        "spirv_kernel_needs_more_local_memory",
+        "c_sycl_mod",
+        "gcc",
+        {"evidence": "binary"},
+    ),
+    ("spirv_builtin_became_input", "c_sycl_mod", "clang", {"evidence": "binary"}),
+)
+
 #: Rows that exist because a ChangeKind is reachable only in one corner of
 #: the config space the axis guards never build, so the PR floor verifies it.
 KIND_REACH_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
@@ -184,11 +235,6 @@ ATTRIBUTION_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     ("func_removed_and_private_record_grew", "c_opaque", "clang", {}),
     ("func_removed_and_private_record_grew", "c_opaque", "gcc", {"evidence": "dwarf"}),
 )
-
-#: The evidence axis value of the stripped primary configuration (plan §4 B0):
-#: ``headers`` evidence on a stripped library. A row or factor names it as one
-#: value, so it is one more axis value in every pair draw, not a side flag.
-STRIPPED_HEADERS = "headers.stripped"
 
 
 #: Stripped C++ libraries whose public headers expose a change to base layout
@@ -327,6 +373,8 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     # sees (abiforge.operators.source_evidence), one row per operator.
     *SOURCE_EVIDENCE_PR,
     *DEPENDENCY_PR,
+    *API_NAMES_PR,
+    *BINARY_FACTS_PR,
     *KIND_REACH_PR,
     *ATTRIBUTION_PR,
     *FRAGMENTS_PR,

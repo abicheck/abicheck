@@ -33,6 +33,7 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.compare.enum_underlying import underlying_byte_size
+from abicheck.elf_metadata import ElfMetadata
 from abicheck.model.declarations import Function, Param
 from abicheck.model.entities import EnumMember, EnumType
 from abicheck.model.snapshot import AbiSnapshot
@@ -178,3 +179,47 @@ def test_macho_long_follows_the_selected_slice(
     snap.platform = "macho"
     snap.macho = MachoMetadata(cpu_type=cpu_type)
     assert long_byte_size(snap) == expected
+
+
+#: spelling -> whether the host C ABI's type holds negative values.
+_SIGNED = {
+    "signed char": True,
+    "unsigned char": False,
+    "short": True,
+    "std::uint16_t": False,
+    "int": True,
+    "const unsigned int": False,
+    "long": True,
+    "unsigned long": False,
+    "std::int64_t": True,
+    "uint64_t": False,
+}
+
+
+@pytest.mark.parametrize(("old", "new"), list(itertools.permutations(_SIGNED, 2)))
+def test_signedness_is_reported_at_an_equal_size(old: str, new: str) -> None:
+    def kinds(scoped: bool) -> list[str]:
+        sides = [_snap("1", old), _snap("2", new)]
+        for side in sides:
+            side.elf = ElfMetadata()
+            side.declarations.enums[0].is_scoped = scoped
+        return [
+            c.kind.value
+            for c in compare(*sides).changes
+            if c.kind.value == "enum_underlying_signedness_changed"
+        ]
+
+    sizes = [underlying_byte_size(s, ElfMetadata().pointer_size) for s in (old, new)]
+    expected = sizes[0] == sizes[1] and _SIGNED[old] != _SIGNED[new]
+    assert kinds(scoped=True) == (
+        ["enum_underlying_signedness_changed"] if expected else []
+    )
+    # An unscoped enum's type may come from its enumerators.
+    assert kinds(scoped=False) == []
+
+
+def test_the_sign_of_plain_char_is_the_targets() -> None:
+    sides = [_snap("1", "char"), _snap("2", "unsigned char")]
+    for side in sides:
+        side.declarations.enums[0].is_scoped = True
+    assert not any("signedness" in c.kind.value for c in compare(*sides).changes)

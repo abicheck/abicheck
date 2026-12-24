@@ -7,7 +7,10 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
-from ....model.specialization_spelling import specialized_template
+from ....model.specialization_spelling import (
+    canonical_specialization_spelling,
+    specialized_template,
+)
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
 from .base_resolution import resolver_for
@@ -86,6 +89,68 @@ def _base_alias_ids(instance: _Node) -> dict[str, set[str]]:
     return ids
 
 
+def _concrete_base(
+    base: _Node, node: _Node, families: Mapping[str, list[tuple[str, _Node]]]
+) -> str | None:
+    """The specialization *node* derives from through *base*.
+
+    A complete class has complete bases, so the one it names is among the
+    complete specializations of the same template. Clang omits the arguments
+    a default supplies, which leaves the written ones as a prefix."""
+    spelling = canonical_specialization_spelling(
+        str(base.get("type", {}).get("desugaredQualType") or "")
+    )
+    template = specialized_template(spelling)
+    if template is None:
+        return None
+    prefix = spelling[:-1]
+    found = [
+        (name, candidate)
+        for name, candidate in families.get(template, ())
+        if canonical_specialization_spelling(name).startswith((spelling, prefix + ","))
+    ]
+    if len(found) > 1:
+        ids = _base_alias_ids(node).get(
+            base.get("type", {}).get("desugaredQualType"), set()
+        )
+        found = [(name, c) for name, c in found if {c.get("id")} == ids]
+    return found[0][0] if len(found) == 1 else None
+
+
+def _attach_instance_bases(
+    base_index: dict[str, _Node], records: Mapping[str, RecordType]
+) -> None:
+    """Link a concrete specialization to the base record its spelling hides.
+
+    Clang writes ``Base<int, 2U>`` for a base whose record is
+    ``Base<int, 2, Mode<true>>``, so the written name reaches no record."""
+    concrete = {
+        name: node
+        for name, record in records.items()
+        if not record.is_template_pattern
+        and (node := base_index.get(name)) is not None
+        and node.get("kind") == "ClassTemplateSpecializationDecl"
+    }
+    families: dict[str, list[tuple[str, _Node]]] = defaultdict(list)
+    if any(node.get("bases") for node in concrete.values()):
+        for name, node in base_index.items():
+            if node.get("kind") == "ClassTemplateSpecializationDecl" and node.get(
+                "completeDefinition"
+            ):
+                families[specialized_template(name) or ""].append((name, node))
+    for name, node in concrete.items():
+        record = records[name]
+        hidden = {
+            target
+            for base in node.get("bases") or ()
+            if (target := _concrete_base(base, node, families)) is not None
+            and target in records
+            and not {target, records[target].name} & set(record.resolved_bases())
+        }
+        if hidden:
+            record.instantiated_base_patterns = tuple(sorted(hidden))
+
+
 def attach_instantiated_bases(
     root: _Node,
     primary: Iterable[_Decl],
@@ -97,6 +162,7 @@ def attach_instantiated_bases(
     records_by_name = {
         record.qualified_name or record.name: record for record in records
     }
+    _attach_instance_bases(base_index, records_by_name)
     for name, targets in root.get(WITNESSED_PATTERNS, {}).items():
         if name in records_by_name:
             observed = tuple(target for target in targets if target in records_by_name)

@@ -38,10 +38,10 @@ import logging
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
-from xml.etree.ElementTree import Element, tostring
+from xml.etree.ElementTree import Element
 
 from ...._compiler_options import split_gcc_options
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
@@ -73,7 +73,6 @@ from ..ast_config import (
 )
 from ..backend_protocol import HeaderParseRequest
 from ..clang.abi_target import compile_binary_abi_tokens, exported_cxx_abi
-from ..preprocessor_branches import hidden_declarations_for_headers
 from ..toolchain import (
     _allow_unsupported_castxml_enabled,
     _resolve_force_cpp,
@@ -87,12 +86,12 @@ from .abi_fundamental import (
     probe_sysv_long_double_encoding,
     probe_target_triple,
 )
-from .calling_convention import calling_conventions_in
 from .clang_semantics_join import join_clang_semantics
+from .document_evidence import (
+    record_calling_convention_macros as _record_calling_convention_macros,
+)
 from .dumper import _CastxmlParser
-from .hidden_declarations import attach_hidden_declarations
 from .policy import evaluate_castxml_version
-from .preprocessed_text import attach_preprocessed_text, resolve_preprocessed_text
 from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
@@ -105,6 +104,7 @@ from .probe import (
     run_castxml,
 )
 from .source_contracts import mark_source_contracts, native_options as _native_options
+from .specialization_completion import complete_named_specializations
 from .template_evidence import NATIVE_TEMPLATE_EVIDENCE
 from .variable_template_join import (
     attach_native_variable_templates,
@@ -519,6 +519,31 @@ def castxml_dump(
         if entry is None:  # a probe
             check_deadline()
             return root
+        if final_force_cpp and clang_module_input(headers) is None:
+            root = complete_named_specializations(
+                root,
+                headers,
+                out_xml,
+                functools.partial(
+                    _run_castxml_attempt,
+                    cc_bin,
+                    cc_id,
+                    headers,
+                    extra_includes,
+                    sysroot=sysroot,
+                    nostdinc=nostdinc,
+                    gcc_options=gcc_options,
+                    gcc_option_tokens=gcc_option_tokens,
+                    force_cpp=True,
+                    castxml_templates=castxml_supports_templates(castxml_bin),
+                    castxml_features=_native_options(
+                        source_options, native_template_evidence
+                    ),
+                    castxml_bin=castxml_bin,
+                    run=run,
+                    dep_args=parse_deps.args,
+                ),
+            )
         manifest = parse_deps.manifest(
             search_dirs=compiler_search_dirs(cc_bin, cpp=final_force_cpp),
             exclude=is_aggregate_file,
@@ -578,13 +603,21 @@ def _run_castxml_attempt(
     run: CastxmlRunner = run_castxml,
     dep_args: Callable[[], list[str]] = list,
     outcome_only: bool = False,
+    completions: tuple[str, ...] = (),
 ) -> Element:
-    """Parse one language mode, skipping XML and preprocessing for probes."""
+    """Parse one language mode, skipping XML and preprocessing for probes.
+
+    *completions* are lines appended after the headers
+    (:mod:`.specialization_completion`).
+    """
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     agg_ext = ".hpp" if force_cpp else ".h"
 
     module = clang_module_input(headers) if force_cpp else None
     aggregate = write_castxml_aggregate(headers, agg_ext)
+    if completions:
+        with aggregate.open("a", encoding="utf-8") as driver:
+            driver.writelines(completions)
 
     cmd = _build_castxml_command(
         cc_bin,
@@ -603,7 +636,9 @@ def _run_castxml_attempt(
         castxml_bin=castxml_bin,
     )
     # Only the parse requests a depfile.
-    parse_cmd = [*cmd[:-1], *dep_args(), cmd[-1]]
+    # A completion run reads every rejected line, not clang's first twenty.
+    limit = ["-ferror-limit=0"] if completions else []
+    parse_cmd = [*cmd[:-1], *limit, *dep_args(), cmd[-1]]
 
     try:
         try:
@@ -639,43 +674,6 @@ def _run_castxml_attempt(
         return root
     finally:
         shutil.rmtree(aggregate.parent, ignore_errors=True)
-
-
-def _record_calling_convention_macros(
-    root: Element,
-    cmd: list[str],
-    out_xml: Path,
-    work_dir: Path,
-    run: CastxmlRunner,
-    headers: Sequence[Path] = (),
-) -> None:
-    present: dict[str, set[int]] = {}
-    defined: set[str] = set()
-    table = resolve_preprocessed_text(
-        cmd,
-        root,
-        work_dir,
-        run,
-        lambda t: bool(calling_conventions_in(t)),
-        present,
-        defined,
-        headers[0] if len(headers) == 1 else None,
-    )
-    if table is None:
-        return
-    extra = Element("_")
-    attach_preprocessed_text(extra, table)
-    attach_preprocessed_text(root, table)
-    hidden = hidden_declarations_for_headers(headers, present, defined)
-    if hidden is not None:
-        attach_hidden_declarations(extra, hidden)
-        attach_hidden_declarations(root, hidden)
-    data = out_xml.read_bytes()
-    close_at = data.rfind(b"</")
-    if close_at == -1:
-        return
-    payload = b"".join(tostring(el) for el in extra)
-    out_xml.write_bytes(data[:close_at] + payload + data[close_at:])
 
 
 class CastxmlBackend:

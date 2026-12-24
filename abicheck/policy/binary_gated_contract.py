@@ -105,6 +105,7 @@ BINARY_GATED: frozenset[ChangeKind] = frozenset(
         ChangeKind.TYPE_BECAME_FINAL,
         ChangeKind.TYPEDEF_REMOVED,
         ChangeKind.ENUM_BECAME_SCOPED,
+        ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,
         ChangeKind.ENUM_MEMBER_RENAMED,
         ChangeKind.FIELD_ACCESS_CHANGED,
         ChangeKind.FIELD_BECAME_CONST,
@@ -158,6 +159,11 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CXX_STANDARD_FLOOR_RAISED: "build configuration (diff_build_config)",
     ChangeKind.CONSTANT_CHANGED: "header macro and constant data (compare/constants)",
     ChangeKind.CONSTANT_REMOVED: "header macro and constant data (compare/constants)",
+    ChangeKind.USING_DECLARATION_REMOVED: "header source-name table (compare/source_names)",
+    ChangeKind.MODULE_EXPORT_REMOVED: "header source-name table (compare/source_names)",
+    ChangeKind.NAMESPACE_ALIAS_CHANGED: "header source-name table (compare/source_names)",
+    ChangeKind.BASE_MEMBER_HIDDEN: "header source-name table (compare/source_names)",
+    ChangeKind.DELETED_OVERLOAD_ADDED: "header deleted definitions (compare/source_names)",
     ChangeKind.PARAM_DEFAULT_VALUE_REMOVED: (
         "header default-argument spellings (parameter_facts) or L4 source replay"
     ),
