@@ -54,7 +54,6 @@ _CHARACTER_PREFIXES = {
     "unsigned char": "(unsigned char)",
 }
 _ESCAPES = {
-    0: r"\0",
     7: r"\a",
     8: r"\b",
     9: r"\t",

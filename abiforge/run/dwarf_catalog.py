@@ -330,14 +330,19 @@ def run_cell(
     usable = [c for c in constructs if supported(tc, c, encoding.target)]
     result.unsupported = [c.name for c in constructs if c not in usable]
     try:
-        old_so = build(tc, encoding, "old", usable, work / "old")
-        new_so = build(tc, encoding, "new", usable, work / "new")
-        reference = build(
-            tc, ENCODING_BY_NAME[encoding.reference], "old", usable, work / "ref"
-        )
+        build(tc, encoding, "old", usable, work / "old")
+        build(tc, encoding, "new", usable, work / "new")
+        build(tc, ENCODING_BY_NAME[encoding.reference], "old", usable, work / "ref")
     except Unavailable as exc:
         result.status, result.reason = "unavailable", str(exc)
         return result
+    return judge_cell(result, encoding, usable, work)
+
+
+def judge_cell(
+    result: CellResult, encoding: Encoding, usable: Sequence[Construct], work: Path
+) -> CellResult:
+    """Judge the libraries built in *work*'s ``old``, ``new`` and ``ref``."""
     try:
         old, new, ref = (
             snapshot(
@@ -349,7 +354,8 @@ def run_cell(
                 gcc_options=None,
                 public_dump=True,
             )
-            for so, label in ((old_so, "old"), (new_so, "new"), (reference, "ref"))
+            for label in ("old", "new", "ref")
+            for so in (work / label / LIBRARY,)
         )
         findings = _judge(old, new)
         drift = _judge(ref, old)

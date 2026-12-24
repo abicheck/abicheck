@@ -72,7 +72,7 @@
       "abicheck/extract/dwarf_signature_limits.py": "1e666297dd6562db3b8b73e56c20329e5b0de0e582a46d3fd255136fe10904e8",
       "abicheck/extract/dwarf_standard_layout.py": "e7a62911c8093c68fd78292f1cb3d68b63451a5c93da2037c38e3b185a349d19",
       "abicheck/extract/dwarf_subtree_index.py": "7bae3fc6d512bae289f68c2900ee22c32106b63f9951ffd8950d65d86d5a5a19",
-      "abicheck/extract/dwarf_template_names.py": "d25a683f76b9b1c339f45d5546039479da14b4ff6c849e7e8eaf51a2bd0fbab7",
+      "abicheck/extract/dwarf_template_names.py": "552ede66a251d07fadca5b3a9a1cfc7bb389f3940ef93e4e55137fa304e4f3a4",
       "abicheck/extract/dwarf_type_alignment.py": "26897230d2b88662cd61e3e64180f6ca57a6ff361baebe33e61b046ebee68951",
       "abicheck/extract/dwarf_type_identities.py": "2ee03cff1d44a7cb67d9c2cdca983ab2fdd191b87d45ed2222e9323c1b501ff0",
       "abicheck/extract/dwarf_type_names.py": "dab8b4167a3c69e3e8d92b4e1cb08ba58df4e9c59fd5f8d064e83c84405c016a",
@@ -373,10 +373,10 @@
       "abicheck/workflows/dump/native.py": "e6fe852d7f719e0169fa9d87208ebb8cdd6b7be6725d73ef0089257f59b610a1",
       "abicheck/workflows/dump/pe.py": "b599c6b3e9142fdeedc5c3dabb164ea1bf11715d80d98a2c7f0439aade2c512d"
     },
-    "fingerprint": "cf8d8497b6924c72cd42c9354d2f2c5f61f6f4b62fc93caec538407fd1e54a23",
+    "fingerprint": "52283ed622abe9d41e56ab565774a4af684af273ba22d689dded0b9d17914b63",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does."
   },
   "resolver": {
     "files": {

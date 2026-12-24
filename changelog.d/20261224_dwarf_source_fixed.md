@@ -21,3 +21,5 @@
   break, like the other source-level facts a binary-only run observes.
 - **Home directory redaction** replaces the directory itself only: with the home
   `/root`, `/tmp/rooted` is no longer stored as `/tmp/~ed`.
+- **`-gsimple-template-names`**: a null character argument is spelled `'\x00'`, as
+  Clang spells it in full names.

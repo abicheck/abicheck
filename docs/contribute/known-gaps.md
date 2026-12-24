@@ -576,6 +576,11 @@ extraction profile, compared on both sides.
 `false-positive` — latent: a private declaration sharing a re-exported name's bare tail could be kept in scope if a probe shape exposes it. The removed re-export itself is still reported.
 <!-- no-canary: no spurious finding has been observed in any probe shape, so there is no gapped answer to pin; tests/test_std_reexport_using_class.py asserts the correct answer for the collision shape -->
 
+#### Clang's `-gsimple-template-names` loses the `const` of a function type (2026-12-24)
+
+**Status (2026-12-24): OPEN, producer limit.** Clang 14 to 20 write no DIE for the `const` or `volatile` of a function type that belongs to no member (`T<void() const>`). With `-gsimple-template-names` the instance's name has no arguments either, so abicheck restores `T<void ()>`, and a change between the two is not visible in DWARF. Without the option the name itself records it.
+<!-- no-canary: the fact is absent from the debug info; tests/test_dwarf_template_names.py pins the restored spelling -->
+
 #### A public alias retargeted to a same-layout type gates as `typedef_base_changed` (2026-11-09)
 
 **Status (2026-11-09): OPEN.** `using V = fakevec::vec<float>;` held by a public struct field, rebuilt so the alias names `basic_vec<float, avx512_tag>` instead of `basic_vec<float, avx2_tag>` (same size, alignment and members; no exported function takes `V`), reads `typedef_base_changed` (BREAKING) on `V` under both the header lane and, since extractor generation 45 records namespace-scope functions and the typedefs they reach, the DWARF-only lane. The struct's layout and every exported mangling are unchanged, so the release is compatible with risk. A retarget whose old and new targets are distinct record identities is gated whatever their layout; telling a layout-identical retarget from one a consumer's code would observe needs the record layouts the snapshot already holds. `false-positive`. Owner: `compare/` typedef detector and `policy/` classification.
