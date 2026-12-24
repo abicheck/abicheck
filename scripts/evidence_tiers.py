@@ -518,9 +518,9 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # Fact-set/coverage compatibility of the L4 evidence itself (ADR-038 C.8):
     # only meaningful once L4 source-fact records carry fact_set/coverage.
     "source_fact_coverage_incomplete": "L4",
-    # An uninstantiated function template's body/signature change (ADR-026):
-    # no symbol is ever emitted and castxml doesn't parse the body, so only
-    # L4 source-ABI replay observes it (see case122's known_gap).
+    # An uninstantiated function template's body change (ADR-026): no symbol is
+    # ever emitted and the header backends don't read the body, so only L4
+    # source-ABI replay observes it.
     "template_body_changed": "L4",
     # ── L5: needs the L5 source graph's decl-dependency edges (the check skips
     # cleanly when no call-graph pass populated the graph), so its minimum
