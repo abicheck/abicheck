@@ -209,8 +209,15 @@ def _removed_field_changes(
     name order). Pure renames are then paired one-to-one over the candidates
     the reserved pass left free, by :func:`_rename_pairs`. Changes are emitted
     in the removed fields' name order.
+
+    A vptr member that is gone is no data member removed: a class that gains a
+    polymorphic base keeps its vptr in that base. The vtable detectors judge it.
     """
-    removed_names = sorted(old_fields.keys() - new_fields.keys())
+    removed_names = sorted(
+        name
+        for name in old_fields.keys() - new_fields.keys()
+        if not old_fields[name].is_vptr_member
+    )
     added_by_offset = _added_fields_by_offset(
         new_fields.keys() - old_fields.keys(), new_fields
     )
@@ -299,6 +306,9 @@ def _existing_field_changes(
             old_f.byte_offset is not None
             and new_f.byte_offset is not None
             and old_f.byte_offset != new_f.byte_offset
+            # A bit-field states its place from a unit, not from its own byte.
+            and old_f.byte_offset * 8 + old_f.bit_offset
+            != new_f.byte_offset * 8 + new_f.bit_offset
         ):
             changes.append(
                 make_change(

@@ -139,6 +139,10 @@ FAMILIES: dict[str, Family] = {
             harness_tests=(
                 "tests/test_family_f3_identity.py",
                 "tests/test_graph_source_roots.py",
+                # Spellings, link orders and templates that name one entity.
+                "tests/test_conflicting_debug_records.py",
+                "tests/test_template_renames.py",
+                "tests/test_record_homonym_removal.py",
                 # Root type identity: generated spellings, one edit or two.
                 "tests/test_root_type_matching.py",
                 "tests/test_graph_reconcile_specializations.py",
@@ -656,6 +660,9 @@ _F2 = (
 )
 _F3 = (
     "identity.per_use_ast_state_hashed_as_definition",
+    "identity.first_definition_of_a_tag_wins",
+    "identity.template_switch_read_as_rename",
+    "identity.record_removal_hidden_by_homonym",
     "classification.redundancy_absorbs_independent_edit",
     "classification.method_qualifier_replacement_identity",
     "classification.member_pointer_base_layout_impact_identity",
@@ -846,6 +853,8 @@ _F23 = ("ci.action_install_outside_worker_environment",)
 _F21 = (
     "extraction.header_only_name_unobserved",
     "compare.implicit_member_semantics",
+    "extraction.unnamed_record_layout_dropped",
+    "scoping.visible_template_treated_as_opaque",
     "classification.removed_virtual_slot_read_as_plain_removal",
     "comparability.runtime_abi_selector_refused_instead_of_reported",
     "classification.demangled_signature_used_as_entity_name",

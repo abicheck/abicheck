@@ -135,11 +135,14 @@ def _implicit_keys(records: list[tuple[str, str]]) -> set[str]:
 
 
 _SURVIVOR = [("_a_t", "")]
-#: Several sibling shapes: a C struct, a second one, and a namespaced class.
+#: Several sibling shapes: a C struct, a second one, a namespaced class, and
+#: classes that share their last name with a record both sides have.
 _NEW_RECORDS = [
     [("_b_t", "")],
     [("_b_t", ""), ("_c_t", "")],
     [("Widget", "ns")],
+    [("_a_t", "ns")],
+    [("_a_t", "ns"), ("_a_t", "ns::in")],
 ]
 
 
@@ -187,6 +190,18 @@ def test_implicit_members_of_one_sided_record_never_reported(
         not str(c.get("symbol", "")).startswith(SYNTHETIC_CTOR_KEY_PREFIX)
         for c in payload.get("changes", [])
     )
+
+
+@pytest.mark.parametrize("symbols_only", [True, False])
+@pytest.mark.parametrize("direction", ["added", "removed"])
+def test_first_record_of_a_library(symbols_only: bool, direction: str) -> None:
+    """Declarations without a record prove its absence. Symbols do not."""
+    small = _snap("1", [], ["f"])
+    big = _snap("2", [("_b_t", "")], ["f"])
+    small.elf_only_mode = symbols_only
+    old, new = (small, big) if direction == "added" else (big, small)
+    reported = {c.symbol for c in compare(old, new).changes}
+    assert bool(reported & _implicit_keys([("_b_t", "")])) is symbols_only
 
 
 def test_implicit_member_change_on_surviving_record_is_kept() -> None:
@@ -303,3 +318,11 @@ def test_a_specialization_has_one_owner_under_both_spellings() -> None:
     old = {gone.mangled: gone}
     assert drop_replaced_implicit_members(old, {declared.mangled: declared}) == {}
     assert drop_replaced_implicit_members(old, {other.mangled: other}) == old
+
+
+def test_a_record_without_a_scope_may_be_its_namespaced_homonym() -> None:
+    """Only ``_a_t`` against only ``ns::_a_t`` proves neither side's absent."""
+    result = compare(
+        _snap("1", [("_a_t", "")], ["f"]), _snap("2", [("_a_t", "ns")], ["f"])
+    )
+    assert {c.symbol for c in result.changes} & _implicit_keys([("_a_t", "ns")])

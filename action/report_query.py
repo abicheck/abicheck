@@ -578,9 +578,7 @@ def answer(report: dict[str, Any], query: str, arg: str = "") -> str | None:
     if query == "assurance_axis":
         return assurance_axis(report)
     if query == "comparison_label":
-        if arg not in ("old", "new"):
-            raise CannotTell
-        label = report.get(f"{arg}_version")
+        label = report.get(f"{arg}_version") if arg in ("old", "new") else None
         if not isinstance(label, str) or not label.strip():
             raise CannotTell
         return _markdown_safe(label)

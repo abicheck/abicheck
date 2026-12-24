@@ -13,6 +13,7 @@
     "abicheck/compare/call_axis_shadow.py(abi_of)": 19,
     "abicheck/compare/call_interface.py(_convention)": 191,
     "abicheck/compare/call_interface.py(_unknown)": 93,
+    "abicheck/compare/conflicting_debug_records.py(_names)": 2,
     "abicheck/compare/debug_function_surface.py(is_stripped_symbols_only)": 28,
     "abicheck/compare/debug_layout_view.py(_layout_channel)": 140,
     "abicheck/compare/debug_layout_view.py(debug_layout_view)": 140,
@@ -61,6 +62,7 @@
     "abicheck/compare/function_signature.py(signature_of.<locals>.value)": 716,
     "abicheck/compare/function_signature_context.py(return_spellings_differ)": 343,
     "abicheck/compare/implicit_member_surface.py(_is_orphan_implicit_member)": 164,
+    "abicheck/compare/implicit_member_surface.py(_maybe_present)": 5,
     "abicheck/compare/implicit_member_surface.py(is_unexported_implicit_member)": 328,
     "abicheck/compare/internal_leak_names.py(_internal_subject)": 687,
     "abicheck/compare/internal_leak_names.py(_root_type_name_for_change)": 1036,
@@ -259,7 +261,7 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 4867,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 4899,
     "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 378,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 192,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
@@ -335,5 +337,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 233457
+  "total": 233496
 }

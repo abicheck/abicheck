@@ -51,6 +51,7 @@ __all__ = [
     "advanced_dwarf_support",
     "debug_layout_declarations",
     "debug_layout_view",
+    "layout_record",
     "restrict_debug_layout",
 ]
 
@@ -133,7 +134,8 @@ _ENUM_UNDERLYING_BY_SIZE: dict[int, str] = {
 }
 
 
-def _layout_record(name: str, layout: StructLayout) -> RecordType:
+def layout_record(name: str, layout: StructLayout) -> RecordType:
+    """The record a debug layout describes."""
     vptr_offsets = [
         fi.byte_offset * 8
         for fi in layout.fields
@@ -204,7 +206,7 @@ def debug_layout_declarations(
     if not view.present:
         return [], []
     records = [
-        _layout_record(name, layout)
+        layout_record(name, layout)
         for name, layout in view.records.items()
         if record_scope is None or name in record_scope
     ]

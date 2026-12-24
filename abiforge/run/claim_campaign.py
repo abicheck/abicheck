@@ -96,8 +96,11 @@ def build(pair: Pair, side: Side, work: Path, toolchain: str) -> Built:
     header = work / f"api.{pair.suffix}"
     header.write_text(side.header, encoding="utf-8")
     cxx = pair.lang == "c++"
-    source = work / ("api.cpp" if cxx else "api.c")
-    source.write_text(f'#include "{header.name}"\n{side.source}', encoding="utf-8")
+    sources = []
+    for i, text in enumerate((side.source, *side.more_sources)):
+        source = work / f"api{i or ''}.{'cpp' if cxx else 'c'}"
+        source.write_text(f'#include "{header.name}"\n{text}', encoding="utf-8")
+        sources.append(str(source))
     library = work / "libapi.so"
     link = []
     if side.version_script:
@@ -106,13 +109,23 @@ def build(pair: Pair, side: Side, work: Path, toolchain: str) -> Built:
         link = [f"-Wl,--version-script={script}"]
     driver = DRIVERS[toolchain][cxx]
     subprocess.run(
-        [driver, "-g", "-shared", "-fPIC", *link, str(source), "-o", str(library)],
+        [
+            driver,
+            "-g",
+            "-shared",
+            "-fPIC",
+            *side.flags,
+            *link,
+            *sources,
+            "-o",
+            str(library),
+        ],
         check=True,
         capture_output=True,
         text=True,
         timeout=120,
     )
-    return Built(library, header, pair.lang, driver=driver)
+    return Built(library, header, pair.lang, side.flags, driver)
 
 
 def _visible(side: Built, debug: bool, work: Path) -> Path:
@@ -177,6 +190,8 @@ def _run_pair(job: tuple[Pair, str, Path, tuple[str, ...]]) -> list[Outcome]:
             problem = f"control pair judged {verdict}"
         elif result.omissions and verdict in _POSITIVE:
             problem = f"judged {verdict} over a measured change it does not report"
+        elif worse := result.understated(verdict):
+            problem = f"judged {verdict} over its own {worse.claim.kind}"
         out.append(
             Outcome(pair.name, pair.family, toolchain, lane, verdict, problem, result)
         )
