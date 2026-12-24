@@ -117,7 +117,7 @@ from .header_probes import record_header_probes
 from .i386_transport import i386_metadata
 from .locations import materialize_locations
 from .module_reexports import collect_module_reexports
-from .named_specializations import complete_named_specializations
+from .named_specializations import entry_needs_completion, parse_completed
 from .option_tokens import probe_option_tokens
 
 # The orchestrator's logger name, kept from before the move so callers and
@@ -401,7 +401,9 @@ def clang_header_dump(
             entry_gate=cache_dep_manifest.entry_gate,
         )
     )
-    if _cached_result is not None:
+    if _cached_result is not None and not entry_needs_completion(
+        _cached_result, headers, cached
+    ):
         manifest = cache_dep_manifest.take_verified()
         cache_dep_manifest.note(manifest)
         root = cast("dict[str, Any]", _cached_result)
@@ -560,20 +562,21 @@ def clang_header_dump(
                 else tuple(str(h) for h in headers),
             )
 
-        root = _parse(result)
         if cur_fcpp and module_input is None and resolved_kind is None:
-            root = complete_named_specializations(
-                root,
+            root = parse_completed(
+                result,
+                write_cached if identities_stable else None,
                 active_headers,
                 agg_path,
                 lambda: _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc),
                 _parse,
             )
+        else:
+            root = _parse(result)
         _read_probes(root, active_headers, cur_fcpp, cur_fcpp20, cur_sysinc, manifest)
         if identities_stable and _memoize:
-            # The graph handoff looks up the original pre-retry key.
-            # Validated by its own manifest: a retry stored the disk entry
-            # under another key, so the lookup has no entry to check.
+            # The graph looks up the pre-retry key. Its manifest validates it:
+            # a retry stored the disk entry under another key.
             store_cached_ast(
                 key,
                 "clang",

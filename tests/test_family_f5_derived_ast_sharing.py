@@ -103,6 +103,10 @@ def _force_join_after_prefetch(mp: pytest.MonkeyPatch, seen: dict[str, int]) -> 
 
     def join_after_prefetch(*args: Any, **kwargs: Any) -> Any:
         for handle in started:
+            if handle.handoff is not None:
+                # The join never waits for the whole prefetch: say that no
+                # tree will be offered, so the prefetch streams its own.
+                handle.handoff.finish()
             try:
                 handle.future.result(timeout=300)
             except BaseException:  # noqa: BLE001 -- only its settling matters

@@ -22,18 +22,20 @@ dump it ran beside fails.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
 from concurrent.futures import Future
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ...deadline import CancelToken, cancel_scope
+from ...model.execution_cache import reference_mode
 from ...service_header_graph_attach import HeaderGraphAst
+from ...storage.ast_handoff import AstHandoff, ast_handoff_scope
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from ...compile_context import CompileContext
 
 
@@ -43,6 +45,8 @@ class HeaderGraphPrefetch:
 
     future: Future[HeaderGraphAst]
     token: CancelToken
+    #: The AST it shares with the dump it runs beside, when it does.
+    handoff: AstHandoff | None = None
 
     def cancel(self) -> None:
         """Stop the parse: kill its clang child so its thread returns soon."""
@@ -72,16 +76,27 @@ def prefetch_header_graph_ast(
     from ...service_header_graph_attach import acquire_header_graph_ast
 
     token = CancelToken()
+    # The document passes between the two through the AST cache, which
+    # reference mode does not have.
+    handoff = None if reference_mode() else AstHandoff()
+    caller = threading.get_ident()
 
     def _acquire() -> HeaderGraphAst:
-        with cancel_scope(token):
-            return acquire_header_graph_ast(headers, includes, lang, compile)
+        # Run inline, nothing runs beside this parse and nothing would end
+        # its wait.
+        beside = None if threading.get_ident() == caller else handoff
+        try:
+            with cancel_scope(token), ast_handoff_scope(beside):
+                return acquire_header_graph_ast(headers, includes, lang, compile)
+        finally:
+            if handoff is not None:
+                handoff.stored()
 
     pool = BudgetedExecutor(1, thread_name_prefix="abicheck-hgraph")
     ctx = contextvars.copy_context()
     future = pool.submit(ctx.run, _acquire)
     future.add_done_callback(lambda _f: pool.shutdown(wait=False))
-    return HeaderGraphPrefetch(future, token)
+    return HeaderGraphPrefetch(future, token, handoff)
 
 
 #: Longest a failed dump waits for its cancelled header-graph prefetch.
@@ -100,8 +115,14 @@ def prefetch_settled_on_failure(
     An ordinary failure waits a bounded time for that, so the error is not
     held up by a slow kill. An interrupt cancels and propagates at once.
     """
+    handoff = None if prefetch is None else prefetch.handoff
     try:
-        yield
+        try:
+            with ast_handoff_scope(handoff):
+                yield
+        finally:
+            if handoff is not None:
+                handoff.finish()
     except Exception:
         if prefetch is not None:
             prefetch.cancel()

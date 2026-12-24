@@ -63,17 +63,20 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import suppress
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
 from ..storage.acyclic_json import loads_acyclic
 from ..storage.code_identity import abicheck_code_fingerprint
+from ..storage.cross_process_lock import single_flight
 from .call_graph import CallEdge
 from .callback_graph import CallbackEdge
 from .header_graph_ast_projection import (
     HeaderGraphAstProjection,
     current_bisection_memo,
+    project_header_graph_ast,
 )
 from .override_graph import OverrideEdge
 from .semantic_fact_folds import SemanticFacts
@@ -87,6 +90,7 @@ __all__ = [
     "load_cached_projection",
     "projection_sidecar_path",
     "store_cached_projection",
+    "store_tree_projection",
 ]
 
 #: Bumped only for a change the field lists below cannot describe (a changed
@@ -320,3 +324,17 @@ def store_cached_projection(
         # these calls to raise a second time -- and "never raises" must hold
         # on the failure path too, not only the happy one.
         _discard_sidecar(tmp)
+
+
+def store_tree_projection(ast_cache_path: Path, tree: dict[str, Any]) -> None:
+    """Project *tree*, decoded from *ast_cache_path*, unless one is stored.
+
+    A tree the projector cannot read costs nothing here: the header graph's
+    own pass reads the entry and reports what is wrong with it.
+    """
+    with (
+        suppress(ValueError, TypeError, AttributeError, RecursionError),
+        single_flight(f"projection:{projection_sidecar_path(ast_cache_path)}"),
+    ):
+        if load_cached_projection(ast_cache_path) is None:
+            store_cached_projection(ast_cache_path, project_header_graph_ast(tree))
