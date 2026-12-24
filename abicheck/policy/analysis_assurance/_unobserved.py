@@ -61,6 +61,7 @@ from ._extraction_limitations import (
     EXTRACTION_LIMITATIONS_DIMENSION,
     extraction_limitation_findings,
 )
+from ._macro_values import MACRO_VALUE_DIMENSION, macro_value_findings
 from ._noexcept import NOEXCEPT_GAP_DIMENSION, noexcept_findings
 from ._payload import PAYLOAD_DIMENSION, payload_findings
 from ._scope_fallback import SCOPE_FALLBACK_DIMENSION, scope_fallback_findings
@@ -179,6 +180,9 @@ UNOBSERVED_DIMENSIONS: tuple[UnobservedDimension, ...] = (
     ),
     UnobservedDimension(VARIADIC_DIMENSION, f"{_PKG}._variadic", variadic_findings),
     UnobservedDimension(PAYLOAD_DIMENSION, f"{_PKG}._payload", payload_findings),
+    UnobservedDimension(
+        MACRO_VALUE_DIMENSION, f"{_PKG}._macro_values", macro_value_findings
+    ),
 )
 
 

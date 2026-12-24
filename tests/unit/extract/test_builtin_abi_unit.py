@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -490,8 +491,8 @@ def test_plain_char_without_a_probed_layout_has_no_fact() -> None:
         "double _Complex",
         "float _Complex",
         "_BitInt(8)",
-        "const int",
-        "volatile unsigned long",
+        "const wchar_t",
+        "const int[4]",
         "int *",
         "int &",
         "int[4]",
@@ -499,10 +500,36 @@ def test_plain_char_without_a_probed_layout_has_no_fact() -> None:
     ],
 )
 def test_names_outside_the_builtin_set_have_no_fact(spelling: str) -> None:
-    """A typedef name, a cv-qualified or pointer spelling, a complex or
+    """A typedef name, a pointer or array spelling, a complex or
     bit-precise type, or a user type is not a builtin here: the caller keeps
     its name-based verdict (the spelling is expected desugared)."""
     assert builtin_type_fact(spelling, _LP64) is None
+
+
+@pytest.mark.parametrize(
+    ("qualified", "plain"),
+    [
+        ("const long double", "long double"),
+        ("const volatile char", "char"),
+        ("volatile _Atomic(int)", "_Atomic(int)"),
+        ("void *const", "void *"),
+        ("void *const volatile", "void *"),
+        ("char *restrict", "char *"),
+        ("const char *__restrict const", "char *"),
+        ("int (*const)(const char *)", "int (*)(const char *)"),
+        (
+            "const __attribute__((__vector_size__(4 * sizeof(float)))) float",
+            "__attribute__((__vector_size__(4 * sizeof(float)))) float",
+        ),
+    ],
+)
+def test_a_qualified_type_has_the_fact_of_the_unqualified_one(
+    qualified: str, plain: str
+) -> None:
+    abi = replace(_LP64, layout={**_LP64.layout, "void *": (8, 8)})
+    fact = builtin_type_fact(plain, abi)
+    assert fact is not None
+    assert builtin_type_fact(qualified, abi) == fact
 
 
 def test_surrounding_whitespace_is_ignored_but_inner_spacing_is_not() -> None:

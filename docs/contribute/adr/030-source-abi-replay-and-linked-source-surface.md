@@ -584,3 +584,12 @@ carry a target suffix such as `[SYCL device spir64_x86_64]`, so the same
 macro or inline function can yield distinct findings for the host and each
 device. Incomplete or missing evidence yields a coverage finding for that
 target when either snapshot recorded a replay or an unsupported target.
+
+## Amendment (2026-12-23) for macros that hide an enumerator
+
+The L2 macro inventory also compares a new public macro with the old unscoped
+enumerator of the same name. A different plain integer is
+`PUBLIC_MACRO_VALUE_CHANGED` (`API_BREAK`, exit 2, previously `NO_CHANGE`),
+because a rebuilt client reads the macro. `#define NAME NAME` keeps the
+enumerator, so the inventory records it as `?self`. A value that the header pass
+does not evaluate gives a scope note and no finding.
