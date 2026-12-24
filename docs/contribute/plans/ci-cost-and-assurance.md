@@ -276,6 +276,10 @@ a change kind cannot drop out unnoticed.
   surfaces nightly. It used to surface on the next `main` push.
 - Two PRs that pass alone and break integration together surface on the next
   PR, which runs on top of both.
+- An Action wrapper test that breaks through a change outside the paths in
+  `tests/pr_unit_selection.py` surfaces on the push to `main`. Those tests are
+  over a third of the unit suite and about a quarter of pull requests touch
+  what they check.
 - A 3.15 regression that touches only the files this PR's half leaves out, or
   that 3.15t does not share, surfaces on a later PR or weekly. This narrows
   the 2026-10-11 decision to run both builds in full on every PR.
