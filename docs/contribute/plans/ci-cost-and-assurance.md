@@ -282,6 +282,30 @@ run (each pull request already runs it on top of `main`), the per-PR GCC 13
 and Clang 18 legs (`integration.yml` uses both), and the nightly rerun of the
 canonical unit jobs.
 
+The last push of #2414, with those cuts, measured 278 minutes without the macOS
+integration job, 19 of them for the DPC++ lane.
+
+What followed it:
+
+- The macOS jobs moved to `macos.yml`, which 9 of the last 40 merged changes
+  would have started instead of all 40. Each ran for one or two minutes after
+  waiting up to two hours for a runner.
+- `formal-lean.yml` stopped replaying its language witnesses with Clang on pull
+  requests, for C++20 and for C++26 with CastXML. `integration.yml` has a test
+  that calls the same replay with the same compiler for most of them.
+  `integration.yml` now also starts for a change to `formal/**/*.py`, so that
+  the replay runs whenever the witness changes.
+- `clang-latest.yml` and `sycl.yml` never set `ABICHECK_TEST_MATRIX`, so they ran
+  the full matrix on every pull request. `tests/test_sparse_ci_lanes.py` now
+  requires it of every pull request lane whose tests the matrix thins.
+- The full replay that checks the preselected L2 layouts is weekly, and the two
+  L2 calibration jobs share a runner.
+
+Two more cuts were examined and rejected. Selecting integration tests by the
+import graph saves nothing: 57 of the last 60 merged changes reach every test,
+through the product or the shared harness. The edit corpus is already at one
+cell per operator and outcome.
+
 **The mechanism.** `ABICHECK_TEST_MATRIX=sparse`
 (`tests/pytest_sparse_matrix.py`) keeps a covering subset of each
 `integration`/`slow` test's parameters: every value of every axis appears in
@@ -293,8 +317,12 @@ a change kind cannot drop out unnoticed.
 
 - A failure that needs one particular *pair* of values (this compiler with
   that standard) surfaces in the weekly run, or on the PR with `ci:full`.
-- A macOS- or Windows-only regression outside the platform-dependent files
-  surfaces nightly. It used to surface on the next `main` push.
+- A Windows-only regression outside the platform-dependent files surfaces
+  nightly. It used to surface on the next `main` push.
+- A macOS-only regression from a change outside the paths in `macos.yml`
+  surfaces nightly, and one in the Action's macOS install weekly.
+- A language witness that no integration test replays, and that breaks with Clang
+  before C++26 only, surfaces weekly.
 - Two PRs that pass alone and break integration together surface on the next
   PR, which runs on top of both.
 - An Action wrapper test that breaks through a change outside the paths in
