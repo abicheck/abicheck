@@ -177,6 +177,60 @@ def test_no_module_reads_the_environment_at_import() -> None:
     assert readers == []
 
 
+#: Prints each abicheck module whose import looks up a variable, however many
+#: calls away the lookup is. Reads made while importing another package are its own.
+_TRACE_IMPORTS = """
+import importlib, os, pkgutil, sys
+import abicheck
+
+root = os.path.dirname(abicheck.__file__) + os.sep
+environ = type(os.environ)
+plain = environ.__getitem__
+reads = set()
+
+def traced(self, key):
+    frame = sys._getframe(1)
+    while frame and frame.f_code.co_name != "<module>":
+        frame = frame.f_back
+    if frame and frame.f_code.co_filename.startswith(root):
+        reads.add((frame.f_globals["__name__"], key))
+    return plain(self, key)
+
+environ.__getitem__ = traced
+for module in pkgutil.walk_packages(abicheck.__path__, "abicheck."):
+    if not module.name.endswith("__main__"):
+        try:
+            importlib.import_module(module.name)
+        except ImportError:
+            pass
+for name, key in sorted(reads):
+    print(name, key)
+"""
+
+#: Click translates its default help strings when a command is declared.
+_LOCALE = {"LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES"}
+
+
+def test_no_import_reads_the_environment_through_a_call() -> None:
+    """``X = f()`` reads it as much as ``X = os.environ[...]`` does.
+
+    The snapshot cache directory was bound that way, so every command of one
+    server shared a cache whatever ``XDG_CACHE_HOME`` it was given.
+    """
+    traced = subprocess.run(
+        [sys.executable, "-c", _TRACE_IMPORTS],
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    reads = {tuple(line.split()) for line in traced.stdout.splitlines()}
+    assert {(module, key) for module, key in reads if key not in _LOCALE} == {
+        # The home directory to redact: the user's, not one command's.
+        ("abicheck.buildsource.redaction", "HOME")
+    }
+
+
 def test_only_sparse_linux_integration_runs_ask_for_the_server() -> None:
     import _yaml_fast
 
