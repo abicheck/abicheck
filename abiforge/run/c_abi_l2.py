@@ -14,6 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.abicheck_readers import (
     c_abi_profile,
     dependency_witness,
@@ -340,6 +341,8 @@ def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str
         }
     ):
         return "COMPATIBLE_WITH_RISK", required
+    if family in {"preserved_signature_edits", "trailing_parameter_call_preserved"}:
+        return "API_BREAK", required
     if family in NATIVE_COMPATIBLE or family == "tls_desc":
         return "COMPATIBLE", required
     return "BREAKING", required
@@ -347,7 +350,7 @@ def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str
 
 def _cli(*args: str | Path, expected: int = 0) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "abicheck", *args],
+        warm_cli.command(*args),
         text=True,
         capture_output=True,
         check=False,
@@ -602,7 +605,7 @@ def _check_report(
         *comparison_args,
         "-o",
         f"json={report}",
-        expected=4 if verdict == "BREAKING" else 0,
+        expected={"BREAKING": 4, "API_BREAK": 2}.get(verdict, 0),
     )
     data = json.loads(report.read_text())
     changes = {(row["kind"], row["symbol"]) for row in data["changes"]}
@@ -1104,7 +1107,7 @@ def _run_family(
                 snapshot, baseline, family, config, deps, verdict, required
             )
             if family == "preserved_signature_edits" and variant == "break":
-                witness["adr_094_preview"] = verify_preserved(folder, witness)
+                witness["signature_verdicts"] = verify_preserved(folder, witness)
             if family == "ms_bitfield_profiles":
                 verify_ms_bitfield_reports(folder, compiler_options(family, variant))
         rows[f"{family}/{variant}"] = witness

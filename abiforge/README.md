@@ -93,8 +93,9 @@ checks the resulting binaries, client behavior and ABI verdicts. The
 `abiforge_full` tests rebuild the complete compiler option domains and verify
 the compact schedules against their reference observations. The
 [AbiForge matrices workflow](../.github/workflows/abiforge-matrices.yml) runs
-these tests weekly and on manual dispatch. On a pull request or a push to
-`main`, it runs the matrices whose test or AbiForge dependencies changed.
+these tests weekly and on manual dispatch. On a pull request it runs the
+matrices whose own test changed; the label `ci:full` adds those whose AbiForge
+dependencies changed.
 Mark new complete-matrix tests with both `integration` and `abiforge_full`.
 If the campaign is reached only through a subprocess, pass its module name
 to `abiforge_full` so the planner can follow its dependencies.
@@ -2673,6 +2674,67 @@ python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-compact.json --re
 python -m abiforge.run.clang_ms_bitfields /tmp/clang-bitfields-artifacts.json --reference /tmp/clang-bitfields-full.json --artifacts
 ```
 
+### C evidence profiles on Linux x86-64
+
+Run seven pairs per frontend in a fresh directory. GCC builds the C17
+providers and the frozen clients. GNU binutils, Clang and CastXML are
+required to reproduce both runs.
+
+```sh
+python -m abiforge.run.c_contract_evidence /tmp/c-evidence-clang --backend clang
+python -m abiforge.run.c_contract_evidence /tmp/c-evidence-castxml --backend castxml
+```
+
+Each run writes a checked `summary.json`. Keep these observations separate
+from the main L2 denominator because they deliberately vary the inputs.
+
+| Change | Independent observation | Expected comparison |
+| --- | --- | --- |
+| Pointer to a record with packing 1, 2 or 4 | Measure layout and read byte 4 from an old client | Packing 1 and 2 give a risk without flags and a field-offset break with flags. Packing 4 stays clean. |
+| Unnamed argument changes from double to int | A frozen SysV caller puts 17 in XMM0 and 29 in RSI. The callee returns 29. A body-only edit still returns 17. | L2 and L2 plus DWARF see the same prototype and explain the unverified variadic protocol. Count the missed client break separately. |
+| A public macro needs another argument | The old executable returns 17 but its source stops compiling. A private macro edit keeps both clients working. | L2 sees no change. L4 replay identifies the public edit and leaves the control clean. |
+
+### Hidden C contracts with a frozen caller
+
+Run on Linux x86-64 glibc with GCC and GNU binutils. Supply a fresh output
+directory per frontend. The providers are stripped C17 shared objects built
+with `-O2 -g0`. Each family links a client once against the old provider.
+Every execution checks the same client digest. Each comparison runs through
+both the live CLI and stored snapshots, with L2 present and L1 absent.
+
+```sh
+python -m abiforge.run.c_hidden_contracts /tmp/hidden-clang --backend clang
+python -m abiforge.run.c_hidden_contracts /tmp/hidden-castxml --backend castxml
+```
+
+One family passes two words through `const void *`. The other places a double
+in XMM0 and an integer in ESI using a SysV machine caller. Keys 0 and 1 can
+independently select the original or alternate source. Both old calls return 17.
+The table applies separately to each family.
+
+| Replacement | Key 0 | Key 1 | L2 verdict | Old client contract |
+| --- | ---: | ---: | --- | --- |
+| Different code, same protocol | 17 | 17 | NO_CHANGE | Preserved |
+| Only key 0 changes | 29 | 17 | NO_CHANGE | Broken |
+| Only key 1 changes | 17 | 29 | NO_CHANGE | Broken |
+| Both change | 29 | 29 | NO_CHANGE | Broken |
+| Export renamed | Missing symbol | Missing symbol | BREAKING | Broken |
+
+The last row requires the loader diagnostic for `entry`. Status 127 alone
+is ambiguous. For retained declarations the assurance note names the
+unverified protocol. Neither the note nor a changed instruction sequence
+establishes a break.
+
+In `summary.json`, `rows` contains the 20 observations and `proof` compares
+four schedules per family against the [Lean model](../formal/lean/AbiLean/HiddenContracts.lean).
+The bridge groups replacements by the same public prototype, exported name
+and selected client results. If the full client outcomes in a group disagree
+on compatibility, the answer is `unknown`. One observed failure is decisive.
+Both selectors are necessary to certify the compatible rewrite. These labels
+apply to the specified clients and remain separate from the static exit code.
+The two frontends repeat the same ten replacement scenarios. Keep them outside
+the primary L2 inventory.
+
 ### C ABI at L2 on Linux x86-64
 
 Run the main matrix with Clang and CastXML and the GCC-specific cases with the native GCC frontend.
@@ -2778,7 +2840,7 @@ compatible. Those cases need producer evidence or an independent client.
 
 The C inventory contains 207 families and 420 comparisons per Clang and
 CastXML frontend. Their expected outcomes are 209 unchanged controls,
-186 breaking comparisons, 22 risks and three compatible changes per frontend.
+184 ABI breaks, two source breaks, 22 risks and three compatible changes per frontend.
 The native GCC profile adds 12 families with 12 unchanged controls and 11
 breaking comparisons. These counts measure the selected C cases. Running
 two frontends on one case checks agreement on that case.
@@ -2808,13 +2870,16 @@ loader independently of the checker.
 The five signature edits remove a trailing integer or an intervening SSE
 argument, change a word argument or result between integer and pointer,
 or add a previously ignored result. The `preserved_signature_edits` receipt
-records an `adr_094_preview` only when the machine client passes, each old
-typed assignment fails and both reports agree on the preserved SysV call.
-It shows the proposed `API_BREAK` classification for these five examples.
-The current CLI still returns `BREAKING` and exit 4. Default policy under
-[ADR-094](../docs/contribute/adr/094-one-change-assessment-across-axes.md)
-remains open, so `target_profile_complete` stays false even after a complete
-matrix run. A sample client establishes its observed behavior only.
+records the real per-symbol verdicts in `signature_verdicts`. It requires
+each old typed assignment to fail, the original machine client to pass,
+both comparisons to return `API_BREAK` and every affected finding to
+contribute exit 2. A second frozen client calls the edited function after
+the removal of a trailing argument.
+
+The inventory's `target_profile_complete` flag describes the listed
+obligations after a complete receipt check. It gives no percentage for
+all C programs or other platforms. The [C coverage plan](../docs/contribute/plans/abiforge-c-language-basis.md)
+separates compiler, loader, evidence and source-client coverage.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

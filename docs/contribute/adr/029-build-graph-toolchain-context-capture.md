@@ -443,3 +443,33 @@ pre-captured pack from *any* location; when omitted, abicheck auto-discovers a
 `not_collected`. A prebuilt package with no build tree still gets L4/L5 from its
 source checkout. Driving the build system to *emit* flags/exports is the ADR-032
 D5 `query_build_system` action (read-by-default, query-opt-in, never a full build).
+
+## Amendment (2026-12-23): facts of the build directory, and library attribution
+
+**D4, D5: the build directory is read, not only its compile database.** The CMake
+and Ninja adapters existed but no run used them, so an ordinary CMake or Meson
+scan had no targets, link steps or compiler version. A compile database found in
+a build directory is now joined with what that directory states: the CMake File
+API reply (abicheck's own configure asks for one), Meson introspection, CMake's
+`link.txt`, or `ninja -t compdb`. A build directory without a compile database is
+read from the File API reply or `build.ninja`. Meson joins the systems abicheck
+configures itself. `ninja -t` runs only where build-system queries are allowed.
+
+**D9: a flag is compared for the target it belongs to.** The analyzed binary is
+matched by file name to the target that outputs it (`BuildEvidence.library_targets`,
+additive). An option only other targets use gets `BuildOption.scope:
+other-targets`, and its change is `BUILD_CONTEXT_CHANGED`: recorded, informational.
+Missing evidence never hides a change: a unit without a known target counts as
+the library's, an ambiguous match attributes nothing, and a comparison with one
+unattributed side uses all options of both.
+
+**D9: an export map is compared by contents.** `LinkUnit.export_map_digest`
+(additive) records the file at collection time. It decides when both sides have
+it; the path decides otherwise, and absolute paths compare by file name because
+they hold the checkout's own location.
+
+**D9: more flags.** MSVC runtime (`/MD` and siblings), `/EH`, `/GR`, `/Zc:*`,
+calling convention and pointer-to-member options; `-fchar8_t`, `-faligned-new`,
+`-fsized-deallocation`, whose default follows the language standard. An older
+baseline lacks them in its options, so they are looked up in its recorded
+commands before a change is reported.

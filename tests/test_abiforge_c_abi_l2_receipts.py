@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from abiforge.run import c_abi_l2_receipts
 from abiforge.run.c_abi_l2 import case_expectation
-from abiforge.run.c_abi_l2_receipts import comparison_reports
+from abiforge.run.c_abi_l2_receipts import FAMILIES, comparison_reports
 
 
 @pytest.mark.parametrize(
@@ -133,8 +134,10 @@ def test_case_reports_require_the_live_artifact_and_witness(
     ]
 
 
-@pytest.mark.parametrize("failure", ["client", "source", "live", "stored", "gate"])
-def test_signature_preview_requires_both_axes_and_reports(
+@pytest.mark.parametrize(
+    "failure", ["client", "source", "live", "stored", "gate", "finding", "pointer"]
+)
+def test_signature_verdict_requires_both_axes_and_reports(
     tmp_path: Path, failure: str
 ) -> None:
     from abiforge.run.c_abi_l2_policy import verify_preserved
@@ -145,12 +148,27 @@ def test_signature_preview_requires_both_axes_and_reports(
             "symbol": name,
             "abi": "sysv_amd64",
             "status": "preserved",
-            "disagreement": "breaking_but_call_preserved",
+            "disagreement": None,
+            "existing_verdict": "API_BREAK",
         }
         for name in symbols
     ]
     witness: dict[str, object] = {"client_exit": 17, "source_assignments": "rejected"}
-    report = {"call_axis_shadow": axes, "exit": {"code": 4}}
+    changes = [
+        {
+            "kind": kind,
+            "symbol": symbol,
+            "severity": "api_break",
+            "gate_contribution": 2,
+        }
+        for kind, symbol in case_expectation("preserved_signature_edits", "break")[1]
+    ]
+    report = {
+        "call_axis_shadow": axes,
+        "verdict": "API_BREAK",
+        "changes": changes,
+        "exit": {"code": 2, "compatibility_contribution": 2},
+    }
     live = tmp_path / "report-live.json"
     stored = tmp_path / "report.json"
     for path in (live, stored):
@@ -161,9 +179,70 @@ def test_signature_preview_requires_both_axes_and_reports(
     elif failure == "source":
         witness["source_assignments"] = "accepted"
     elif failure == "gate":
-        stored.write_text(json.dumps({**report, "exit": {"code": 2}}))
+        stored.write_text(json.dumps({**report, "exit": {"code": 4}}))
+    elif failure == "finding":
+        changes[0]["gate_contribution"] = 4
+        live.write_text(json.dumps(report))
+    elif failure == "pointer":
+        changes[:] = [
+            row for row in changes if row["kind"] != "param_pointer_level_changed"
+        ]
+        stored.write_text(json.dumps(report))
     else:
         axes[-1]["status"] = "unknown"
         (live if failure == "live" else stored).write_text(json.dumps(report))
     with pytest.raises(ValueError):
         verify_preserved(tmp_path, witness)
+
+
+def _write_receipts(root: Path, pairs: list[tuple[str, str]]) -> None:
+    for frontend, family in pairs:
+        folder = root / frontend / family
+        folder.mkdir(parents=True)
+        (folder / "receipt.json").write_text(
+            json.dumps(
+                {
+                    "frontend": frontend,
+                    "target": "linux-x86_64",
+                    "abi": "sysv-amd64-lp64",
+                    "libc": "glibc 2.39",
+                    "inventory": {"tested_families": [family]},
+                    "cases": {
+                        f"{family}/{variant}": {"verdict": "COMPATIBLE"}
+                        for variant in ("old", *FAMILIES[family])
+                    },
+                }
+            )
+        )
+
+
+def test_a_sparse_summary_needs_every_family_but_not_every_pair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(c_abi_l2_receipts, "comparison_reports", lambda *a, **k: [])
+    summarize = c_abi_l2_receipts.summarize_receipts
+    pairs = [
+        (frontend, family)
+        for frontend in ("clang", "castxml", "gcc")
+        for family in c_abi_l2_receipts.frontend_families(frontend)
+    ]
+    one_each = list({family: (fe, family) for fe, family in pairs}.values())
+    assert len(one_each) < len(pairs)
+
+    _write_receipts(tmp_path / "sparse", one_each)
+    with pytest.raises(ValueError, match="missing C ABI receipts"):
+        summarize(tmp_path / "sparse")
+    summary = summarize(tmp_path / "sparse", sparse=True)
+    assert summary["implemented_matrix_complete"] is False
+    assert summary["target_profile_complete"] is False
+
+    _write_receipts(tmp_path / "full", pairs)
+    for sparse in (False, True):
+        assert summarize(tmp_path / "full", sparse=sparse)[
+            "implemented_matrix_complete"
+        ]
+
+    # A family no frontend checked blocks a sparse run too.
+    _write_receipts(tmp_path / "gap", one_each[1:])
+    with pytest.raises(ValueError, match=one_each[0][1]):
+        summarize(tmp_path / "gap", sparse=True)

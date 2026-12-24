@@ -44,6 +44,11 @@ def test_selects_changed_campaign_and_its_importers(tmp_path: Path) -> None:
     assert plan.select(tmp_path, {"tests/conftest.py"}) == first + second
     assert plan.select(tmp_path, None) == first + second
 
+    # A pull request without `ci:full` runs a campaign only with its own test.
+    changed = {"tests/conftest.py", "abiforge/run/shared.py", "tests/test_second.py"}
+    assert plan.select_changed_tests(tmp_path, changed) == second
+    assert plan.select_changed_tests(tmp_path, {"tests/test_ordinary.py"}) == []
+
 
 def test_series_plans_all_full_matrices_once() -> None:
     files = plan.select(plan.ROOT, None)

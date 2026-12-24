@@ -1,7 +1,23 @@
 # ADR-094: One Assessment per Change, on Independent Compatibility Axes, from All the Evidence That Observes It
 
 **Date:** 2026-11-17
-**Status:** Proposed — roadmap ADR, partially implemented: D8's `call` evaluator exists and is checked against E13/E14 (D7), but decides no verdict yet. It changes how a verdict is derived, adds a report field and changes some exit codes (D9), so it needs maintainer acceptance. Its first slice (D8, the call axis) is backed by the closed fragments E13 and E14. The open questions are at the end.
+**Status:** Accepted for D8 and the D9 call verdict switch on Linux x86-64. Partially implemented. The broader multi-axis assessment and report design remain proposed.
+
+**2026-12-23 amendment.** The default policy uses the call proof for the
+five edit forms below. Both operands must provide matching Linux x86-64
+LP64 header targets, ELF64 evidence and a unique header declaration and
+export for the symbol. The existing evaluator must establish a preserved
+SysV call. The change must be a single removal, a `long` and `void *`
+exchange in one slot, or a previously void function gaining a register
+result. The proof also covers the positional pointer-level observations
+of that edit. A pointee substitution, simultaneous parameter and result
+edits, or incomplete evidence leaves the original classification in place.
+
+The proof is recorded on the affected findings before policy evaluation.
+Selectors, policy overrides and stricter findings still decide the final
+gate. The existing `call_axis_shadow` report remains an explanation of
+the call and effective verdict. No report is read back as proof.
+See the [upgrade notes](../../start/upgrading-to-0.9.md) for the exit change.
 
 Governed by and extending:
 
@@ -170,7 +186,7 @@ It may answer `Preserved` only when all of these hold:
 - **The function** is the same symbol on both sides, prototyped and non-variadic, with at most 6 INTEGER and 8 SSE arguments.
 - **Every type is in the fragments' domain:**
   - parameters `int`, `long`, `double`, object pointer;
-  - returns `void`, those four, and trivially copyable structs classified INTEGER:INTEGER, SSE:SSE or MEMORY from the snapshot's DWARF facts (`return_value_sizes`, `return_memory_classified`, the value-ABI trait).
+  - returns `void`, those four, and classified trivial struct returns. The header record layout can establish the SysV classes without DWARF. A C++ record needs additional evidence of trivial call transport.
 - **The proved model says the interface survives.** That is, no parameter was inserted, every surviving argument keeps its register and representation, no hidden sret pointer appears or disappears, and the old caller reads nothing (`void`) or reads the result in the place and form the new function leaves it.
 
 This matches the theorems `set_compatible_iff`, `rem_compatible_iff`, `ins_never_compatible`, `args_intact_iff` and `call_compatible_iff`.
@@ -226,6 +242,8 @@ A non-static C++ member's implicit `this` is a prepended pointer argument (after
 - **Q3. DWARF-only signatures.** Should the `call` axis be claimed from `D` without `H`? The fragments supplied headers. It needs a DWARF-only fragment lane first.
 - **Q4. `struct_return_convention_changed`.** It fires only when both sides return a struct, and its description shows the triviality trait instead of the mechanism (`formal/RET_FRAGMENT.md`, "Observations"). Under D8 the `call` axis states the mechanism for scalar ↔ sret as well. Should the kind be widened, or left as a sub-observation?
 
-## Not done
+## Remaining work
 
-Nothing is implemented. The evidence exists: the fragments, their theorems and execution runs, and the known-gaps entry. The assessment type, the axes in the catalog, the evaluators, the report field, the shadow comparison and the migration do not.
+The general event model, remaining axis evaluators and new `assessments`
+report have not shipped. DWARF-only inputs and cross-platform extension
+of the call policy require independent evidence.

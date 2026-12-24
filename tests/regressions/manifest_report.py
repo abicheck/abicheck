@@ -663,6 +663,8 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
         fixed_by=(1324,),
         seed_tests=(
             "tests/unit/report/test_change_inventory.py",
+            "tests/test_analysis_assurance_unobserved_registry.py",
+            "tests/test_abiforge_c_hidden_contracts.py",
             "tests/test_analysis_assurance_implicit_depth.py",
             "tests/test_header_exclusion_primitives.py",
         ),

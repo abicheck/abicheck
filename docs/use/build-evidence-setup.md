@@ -245,7 +245,7 @@ abicheck compare old.abi.json new.abi.json \
 ### The one-step inline flow replaces `collect` + a separate embed
 
 `dump --sources <tree>` **is** the collection step now — it resolves the
-compile database (inferring and running the CMake/Bazel/Make query itself
+compile database (inferring and running the CMake/Meson/Bazel/Make query itself
 when none is given), runs the L4 replay, and folds the L5 graph, embedding
 everything straight into the `.abi.json` in the same invocation that dumps
 the binary+headers:
@@ -271,7 +271,7 @@ underlying library functions were *not* deleted, only their Click wiring:
 
 | `collect` flag (removed) | Library function to call instead |
 |---|---|
-| `--from cmake/ninja/bazel/make` (explicit build-system adapter) | `abicheck.buildsource.adapters.{cmake_file_api,ninja,bazel,make}` — `--sources` already infers one of these automatically for the common case |
+| `--from cmake/ninja/bazel/make` (explicit build-system adapter) | `abicheck.buildsource.adapters.{cmake_file_api,meson_intro,ninja,bazel,make}` — `--sources` and `--build-info DIR` already read these automatically |
 | `--read-compiler-record` | `abicheck.buildsource.compiler_record.extract_compiler_record()` (ELF `.GCC.command.line` / DWARF `DW_AT_producer`, advisory) |
 | `--source-abi-cache` (persistent per-TU replay cache) | `abicheck.buildsource.source_replay.SourceAbiCache` / the `ABICHECK_L4_CACHE_DIR` env var still works with `dump --sources` |
 | `--extractor-manifest` (external CLI extractors) | `abicheck.buildsource.extractor_manifest.load_extractor_manifest()` / `run_external_extractor()` — see "External CLI extractors" below |

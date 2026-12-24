@@ -234,3 +234,12 @@ abicheck/buildsource/link_attribution.py`; `ruff check`;
   extends here.
 - `docs/contribute/plans/g30-github-actions-integration-model.md` — "P2 —
   Deeper architecture," the backlog entry this ADR resolves.
+
+## Amendment (2026-12-23): link units for every build system
+
+D2 gave Make real link capture. The link parser now lives in
+`buildsource/adapters/link_commands.py` and serves Make, Ninja and CMake's
+`link.txt`; `model/link_facts.py` holds the pure facts both collection and
+comparison read. A command that compiles and links at once (`g++ -shared a.cpp -o
+liba.so`) yields a compile unit per source and a link unit whose inputs are those
+sources, so attribution can follow it.

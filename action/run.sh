@@ -2216,7 +2216,7 @@ fi
 # unconditionally, before any mode dispatch, the identical check
 # `action/validate-inputs.sh` already runs (this is the copy for anyone
 # invoking run.sh directly, e.g. tests). Put root target(s) in
-# `.abicheck.yml`'s `build.targets` instead (Bazel only so far) --
+# `.abicheck.yml`'s `build.targets` instead --
 # `mode: dump`'s own `config`/`sources` inputs reach it exactly as they did
 # before this input existed.
 if [[ -n "${INPUT_BUILD_TARGET:-}" ]]; then

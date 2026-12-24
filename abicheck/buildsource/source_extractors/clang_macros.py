@@ -172,7 +172,7 @@ def _unfold_continuations(lines: list[str]) -> list[str]:
 
 
 def macros_from_preprocessor(
-    text: str, public_header_roots: list[str]
+    text: str, public_header_roots: list[str], *, directory: str = ""
 ) -> tuple[list[SourceEntity], list[str]]:
     """Parse ``clang -E -dD`` output into public-header macro entities (ADR-030 D6).
 
@@ -201,6 +201,10 @@ def macros_from_preprocessor(
         if marker:
             current = marker.group(1)
             if current and not current.startswith("<"):
+                if directory:
+                    # Relative line markers refer to the replay cwd, including
+                    # any env -C prefix, not the scanner's own directory.
+                    current = str(Path(directory) / current)
                 touched.add(current)
             continue
         if line.startswith("#define "):

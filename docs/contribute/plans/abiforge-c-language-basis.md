@@ -33,6 +33,78 @@ None of these inventories enumerates C language rules independently of
 the implemented cases. The C++ Annex A index in `abiforge/run/single_factors.py`
 has a separate edition and grammar domain.
 
+## Which profiles add new evidence?
+
+The Linux x86-64 glibc L2 registry has witnesses for all 13 tracked
+subcases across eight obligations after the ADR-094 call policy change.
+That closes the current list. It does not bound C by those examples.
+Keep the release gate on stripped ELF plus matching public headers and
+the actual flags. Track each target, evidence level and consumer separately.
+
+Start with these small differential tests before multiplying the build matrix.
+The observations below are local probes. Only the L2 inventory counts towards
+the existing CI gate.
+
+1. **Audit L2 on the same build.** Build with GCC at `-O2 -gdwarf-5`,
+   retain matching debug information, and compare again after
+   `strip --strip-debug`. In a by-value `struct Pair { int tag, value; }`,
+   reverse the fields and keep `get(p)` returning `p.value`. A frozen caller
+   passing `{29, 17}` sees 29 instead of 17. Matching headers found the
+   break at L2. Reusing the old header on both sides produced `NO_CHANGE`
+   at L2. Adding DWARF recovered `BREAKING` with the stale header.
+   Sample records, bit-fields, packing and flag-dependent typedefs with
+   matching, missing and stale headers. Require build identity for detached
+   debug files. A missing debug type gives no evidence of compatibility.
+2. **Exercise ILP32 on x86.** On glibc 2.41, compile
+   `struct index { int id; off_t off; time_t timestamp; }` and call
+   `stat(".",&info)` with default flags, then `-D_FILE_OFFSET_BITS=64`,
+   then also `-D_TIME_BITS=64`. On i386 under QEMU the record occupied
+   12, 16 and 20 bytes, and the imports were `stat`, `stat64` and
+   `__stat64_time64`. Check layout and dynamic symbol versions separately.
+   Preserve the x86-64 control, where all sizes were 24 bytes and the
+   second build still switched the import to `stat64`.
+3. **Add AArch64 for call rules.** Cross-compile and run frozen clients
+   with QEMU user mode and a target sysroot for dynamic tests. Start with
+   homogeneous floating-point aggregates, indirect returns and varargs.
+   A Clang 19 freestanding probe linked an unchanged object calling
+   `keep(3.0, 17)` to old `int keep(double unused, int x)` and new
+   `int keep(int x)` providers, both returning `x`. All old pairs returned
+   17. The new pair retained 17 on x86-64 and AArch64, and lost it on
+   i386. This measures one machine call. Each ABI needs its own proof
+   before changing any verdict. Confirm hardware-specific claims natively.
+4. **Add x86-64 musl for libc contracts.** Keep each old/new pair on its
+   own loader and sysroot. The same flag probe on musl 1.2.5 kept a
+   24-byte record and an unversioned `stat` import in all three builds.
+   Test feature exposure, callback typedefs and loader behavior. Carry
+   glibc symbol-version tests only where applicable.
+
+The Linux L2 checklist also runs two separate hidden-contract families
+with a frozen caller. For a tagged pointer and for an ellipsis, independently
+change either or both of two selector cases. The same public prototype and
+export can yield a preserved or a broken call. Lean checks the minimal
+selector set and the verdict possible with partial observations.
+See [the native replay](https://github.com/abicheck/abicheck/blob/main/abiforge/README.md#hidden-c-contracts-with-a-frozen-caller).
+Keep these client-specific results separate from the eight ABI obligations.
+
+For **C API**, rebuild unchanged old consumers against each header set and
+record compiler diagnostics separately from frozen binary execution.
+For example, changing `GET(p)` to `GET(p, offset)` left the binary client
+working but broke its source. Both L2 and L2 with DWARF returned
+`NO_CHANGE`. With both source roots and compilation databases,
+`compare --depth source` reported `public_macro_value_changed` and
+`API_BREAK`. Keep a harmless spelling change and a private macro as
+controls. Start with typed callback assignments, macros, designated
+initializers, constants, inline functions and `_Generic` selection.
+Include the dialect, feature macros and diagnostic flags in each case.
+A source finding alone does not prove a client fails to compile.
+
+Promote a profile when it distinguishes a previously indistinguishable
+pair. For every rule track a failing witness, a compatible control,
+unavailable evidence, false negatives and false positives. Keep the
+cross-target probes outside the per-PR matrix until this yields a small
+reviewed set. A reduction proof must preserve all these observations
+for the specified domain.
+
 ## Branch C1 — establish the independent inventory
 
 Start with C11 to reuse the existing qualifier proofs. Next add C17 and

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import platform
 import shutil
 import subprocess
 import sys
@@ -367,11 +368,18 @@ def test_cli_compare_reports_public_role_change(
     )
     assert report.is_file(), result.stderr
     payload = json.loads(report.read_text())
-    # The role finding explains; the artifact diff decides. A changed case is
-    # BREAKING / exit 4 from its signature findings, the unchanged one is clean.
-    assert (payload["verdict"], result.returncode) == (
-        ("BREAKING", 4) if expected else ("NO_CHANGE", 0)
-    ), (case, payload["verdict"], result.returncode)
+    # An old void caller ignores the added pointer in RAX. Changing both
+    # roles also changes the argument list and remains outside this proof.
+    gate = ("BREAKING", 4) if expected else ("NO_CHANGE", 0)
+    if (
+        case == "second_role_added"
+        and platform.machine() == "x86_64"
+        and sys.maxsize > 2**32
+    ):
+        gate = ("API_BREAK", 2)
+        (axis,) = payload["call_axis_shadow"]
+        assert (axis["symbol"], axis["status"]) == ("api", "preserved")
+    assert (payload["verdict"], result.returncode) == gate, case
     changes = payload["changes"]
     role = [
         (c["old_value"], c["new_value"])

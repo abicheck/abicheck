@@ -16,6 +16,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from abicheck.checker_policy import (
     ChangeKind,
     EvidenceStatus,
@@ -42,6 +44,26 @@ def test_no_override_is_noop() -> None:
     c = _change(ChangeKind.TYPE_SIZE_CHANGED)
     assert effective_category(c, *sets) == Verdict.BREAKING
     assert compute_verdict([c]) == Verdict.BREAKING
+
+
+def test_call_proof_requires_true_and_respects_frozen_namespace() -> None:
+    sets = policy_kind_sets("strict_abi")
+    kind = ChangeKind.FUNC_PARAMS_CHANGED
+    # HasKind only promises a kind. A partial record can carry call proof
+    # without recording a namespace policy, or lack the proof altogether.
+    assert effective_category(SimpleNamespace(kind=kind), *sets) is Verdict.BREAKING
+    assert (
+        effective_category(SimpleNamespace(kind=kind, call_preserved=1), *sets)
+        is Verdict.BREAKING
+    )
+    assert (
+        effective_category(SimpleNamespace(kind=kind, call_preserved=True), *sets)
+        is Verdict.API_BREAK
+    )
+    frozen = _change(kind, call_preserved=True, frozen_namespace_violation="abi_v1")
+    assert effective_category(frozen, *sets) is Verdict.BREAKING
+    overridden = _change(kind, call_preserved=True, effective_verdict=Verdict.BREAKING)
+    assert effective_category(overridden, *sets) is Verdict.BREAKING
 
 
 def test_override_demotes_category() -> None:

@@ -515,6 +515,8 @@ class Change:
     source_device_target: str | None = field(default=None, kw_only=True, compare=False)
     #: Original declaration name before the device target is added to the label.
     source_device_symbol: str | None = field(default=None, kw_only=True, compare=False)
+    # ADR-094 D8. Transient comparison evidence, independent of policy.
+    call_preserved: bool = field(default=False, kw_only=True, repr=False)
 
 
 @dataclass

@@ -1791,7 +1791,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     # Filter cases
-    names = sorted(verdicts.keys())
+    names = sorted(verdicts.keys())[args.slice]
     if args.filters:
         names = [n for n in names if any(f in n for f in args.filters)]
     if args.category:

@@ -360,14 +360,16 @@ INVENTORY: tuple[ToolLookup, ...] = (
             "which:abicheck/buildsource/adapters/bazel.py:'bazel'",
             "which:abicheck/buildsource/adapters/bazel.py:'bazelisk'",
             "which:abicheck/buildsource/adapters/ninja.py:'ninja'",
+            "which:abicheck/buildsource/build_dir_discovery.py:'ninja'",
             "which:abicheck/buildsource/build_query.py:name",
             "which:abicheck/buildsource/build_query.py:tool",
             "which:abicheck/buildsource/build_query.py:'bazel'",
             "which:abicheck/buildsource/build_query.py:'bazelisk'",
             "argv:abicheck/buildsource/build_query.py:bazel",
             "argv:abicheck/buildsource/build_query.py:cmake",
+            "argv:abicheck/buildsource/build_query.py:meson",
         ),
-        binaries=("bazel", "bazelisk", "ninja", "cmake"),
+        binaries=("bazel", "bazelisk", "ninja", "cmake", "meson"),
         depths=("build",),
         without=(
             "L3 build-graph queries. Without the build tool the adapter is "

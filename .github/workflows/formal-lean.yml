@@ -16,11 +16,11 @@ name: formal (Lean / TLA+)
 #   * the TLA+ disposition model is explored by check_disposition.py and its
 #     outcomes are asserted (MC_noadds: invariant holds; MC_adds: the
 #     documented counterexample is found);
-#   * job `tlc` runs TLC itself (tla2tools.jar pinned by release and sha256,
+#   * job `tlc` of formal-tla.yml runs TLC itself (tla2tools.jar pinned by release and sha256,
 #     Temurin JRE pinned by version) on every formal/tla/MC_*.cfg and compares
 #     TLC's reachable state graph with the Python BFS checkers'
 #     (formal/tla/compare_tlc.py); any difference turns it red;
-#   * job `e16-full` (nightly and on dispatch only) runs the full E16
+#   * job `e16-full` (weekly and on dispatch only) runs the full E16
 #     record-edit space (9252 cases x gcc/clang x three evidence lanes,
 #     ~15-30 min), which is opt-in (ABICHECK_E16_FULL=1) everywhere else
 #     because it exceeds the 600 s per-test timeout; PRs run the reduced set.
@@ -51,49 +51,26 @@ on:
       - 'tests/test_formal_member_fragment.py'
       - 'tests/test_formal_record_edit_fragment.py'
       - '.github/workflows/formal-lean.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'abicheck/policy/finding_disposition/**'
-      - 'abicheck/dwarf_metadata.py'
-      - 'abicheck/dwarf_snapshot.py'
-      - 'abicheck/extract/dwarf_records.py'
-      - 'abicheck/compare/layout_build_config.py'
-      - 'abiforge/**'
-      - 'research/standard-space/**'
-      - 'tests/test_linux_map_layout.py'
-      - '.github/actions/install-system-deps/action.yml'
-      - '.github/actions/setup-castxml/action.yml'
-      - 'action/install-castxml.sh'
-      - 'pyproject.toml'
-      - 'formal/**'
-      - 'tests/test_lean_field_offset_rule.py'
-      - 'tests/test_formal_experiments.py'
-      - 'tests/test_formal_layout_fragment.py'
-      - 'tests/test_formal_enum_fragment.py'
-      - 'tests/test_formal_func_fragment.py'
-      - 'tests/test_formal_ret_fragment.py'
-      - 'tests/test_formal_struct_ret_fragment.py'
-      - 'tests/test_formal_member_fragment.py'
-      - 'tests/test_formal_record_edit_fragment.py'
-      - '.github/workflows/formal-lean.yml'
   schedule:
-    # 02:41 UTC daily: off the hour, outside the 06:00-09:00 PT busy window.
-    # Run both full bounded matrices on the schedule.
-    - cron: "41 2 * * *"
+    # Weekly, Saturday 02:41 UTC: every job, over the full bounded matrices.
+    # A pull request replays reduced sets on a sparse choice of standards,
+    # compilers and header backends, each value at least once.
+    - cron: "41 2 * * 6"
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  FORMAL_FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+
 jobs:
   lean-and-tla:
     name: lean build, table drift, TLA+ disposition
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -134,6 +111,15 @@ jobs:
           "$bin/lean" --version
           "$bin/lake" --version
 
+      - name: Reuse the build of identical Lean sources
+        # Exact key, no restore-keys: a changed source or toolchain rebuilds
+        # every proof. Scheduled runs always build from nothing.
+        if: github.event_name == 'pull_request'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: formal/lean/.lake
+          key: lake-${{ runner.os }}-${{ hashFiles('formal/lean/**/*.lean', 'formal/lean/lean-toolchain', 'formal/lean/lakefile*', 'formal/lean/lake-manifest.json') }}
+
       - name: lake build
         working-directory: formal/lean
         run: |
@@ -147,6 +133,10 @@ jobs:
           diff -u edit_pairs.csv "$RUNNER_TEMP/edit_pairs.csv"
           lake env lean --run CompatibilityBasisExport.lean > "$RUNNER_TEMP/array_address_basis.csv"
           diff -u ../fixtures/array_address_basis.csv "$RUNNER_TEMP/array_address_basis.csv"
+          lake env lean --run HiddenContractsExport.lean > "$RUNNER_TEMP/hidden_contracts.csv"
+          diff -u ../fixtures/hidden_contracts.csv "$RUNNER_TEMP/hidden_contracts.csv"
+          lake env lean --run HiddenContractsExport.lean -- --schedules > "$RUNNER_TEMP/hidden_schedules.csv"
+          diff -u ../fixtures/hidden_schedules.csv "$RUNNER_TEMP/hidden_schedules.csv"
           lake env lean --run CalibrationSelectionExport.lean > "$RUNNER_TEMP/calibration_selection.csv"
           diff -u ../fixtures/calibration_selection.csv "$RUNNER_TEMP/calibration_selection.csv"
           lake env lean --run FamilyReductionExport.lean > "$RUNNER_TEMP/family_reduction.csv"
@@ -434,158 +424,6 @@ jobs:
             grep -q '^VIOLATED: ' <<<"$out" || { echo "mutant $mutant not caught"; exit 1; }
           done
 
-  tlc:
-    name: TLC model check + TLC/Python state-graph correspondence
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      # tla2tools.jar is never committed (.gitignore). It is downloaded from
-      # the immutable v1.7.4 release (not the rolling v1.8.0 pre-release,
-      # whose assets are replaced) and checked against this sha256 before use.
-      TLA_VERSION: 'v1.7.4'
-      TLA_SHA256: '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
-      # The banner that jar prints; a different TLC behind the same URL fails.
-      TLC_BANNER: 'TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)'
-      JAVA_VERSION: '21.0.5'
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520  # v5.4.0
-        with:
-          distribution: temurin
-          java-package: jre
-          java-version: ${{ env.JAVA_VERSION }}
-
-      - name: Check the Java version
-        run: |
-          set -euo pipefail
-          java -version 2>&1 | tee "${RUNNER_TEMP}/java-version.txt"
-          grep -q "\"${JAVA_VERSION}\"" "${RUNNER_TEMP}/java-version.txt"
-
-      - name: Download tla2tools.jar (pinned by sha256)
-        run: |
-          set -euo pipefail
-          dir="${RUNNER_TEMP}/tla"
-          mkdir -p "$dir"
-          curl -fsSL --retry 3 -o "$dir/tla2tools.jar" \
-            "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
-          echo "${TLA_SHA256}  $dir/tla2tools.jar" | sha256sum -c -
-          echo "TLA2TOOLS_JAR=$dir/tla2tools.jar" >> "$GITHUB_ENV"
-
-      - name: Compare TLC outcomes with Lean cases and native upgrade traces
-        run: python3 -m formal.tla.check_language_scenarios --jar "$TLA2TOOLS_JAR"
-
-      - name: TLC on every spec, compared with the Python BFS
-        # Verdict run on each checked-in MC_*.cfg (MC_noadds and MC_scope must
-        # hold, MC_adds must violate NothingVanishes), then a full -dump dot run
-        # whose initial states, reachable states, transitions and terminal
-        # states must equal check_disposition.py / check_scope.py's for the
-        # same constants.
-        run: |
-          set -euo pipefail
-          python3 -I formal/tla/compare_tlc.py --jar "$TLA2TOOLS_JAR" --workdir "${RUNNER_TEMP}/tlc-work" \
-            | tee "${RUNNER_TEMP}/tlc.out"
-          grep -qxF "TLC: $TLC_BANNER" "${RUNNER_TEMP}/tlc.out"
-          test "$(grep -c ' AGREE$' "${RUNNER_TEMP}/tlc.out")" -eq "$(ls formal/tla/MC_*.cfg | wc -l)"
-
-      - name: TLC on the ChangeKind decision model (ChangeKindDecision.tla)
-        # Its cfgs are not MC_*.cfg: the graph comparison above does not map
-        # this model's states. The faithful cfg must hold with the state count
-        # the Python BFS reaches (tests/test_changekind_decision_model.py
-        # pins it); each seeded mutant must violate its named invariant.
-        run: |
-          set -euo pipefail
-          cd formal/tla
-          tlc() { java -XX:+UseParallelGC -cp "$TLA2TOOLS_JAR" tlc2.TLC -deadlock -workers 2 \
-            -metadir "${RUNNER_TEMP}/ckd-$1" -config "ChangeKindDecision_$1.cfg" MC_ChangeKindDecision.tla 2>&1 || true; }
-          out="$(tlc ok)"; echo "$out" | tail -3
-          grep -q 'No error has been found' <<<"$out"
-          grep -q ' 1056212 distinct states found, 0 states left on queue' <<<"$out"
-          for pair in weak:SeverityPreserved unrecorded:NoSilentLoss silent:NoSilentLoss \
-                      facts:PolicyDoesNotChangeFacts exit:ExitMatchesVerdict \
-                      escalate:EvidenceMonotone lower:TwinVerdictEqual; do
-            out="$(tlc "${pair%%:*}")"
-            grep -q "Invariant ${pair##*:} is violated" <<<"$out" \
-              || { echo "$out" | tail -5; echo "mutant ${pair%%:*} not caught" >&2; exit 1; }
-          done
-
-      - name: The comparison detects a wrong Python checker
-        # Each seeded-wrong check_scope.py variant must make the comparison
-        # fail; a comparison that can never fail proves nothing.
-        run: |
-          set -euo pipefail
-          for m in classify-unguarded warn-clean-zero failed-ops-dropped; do
-            if python3 -I formal/tla/compare_tlc.py --jar "$TLA2TOOLS_JAR" --python-mutant "$m" > "${RUNNER_TEMP}/mut-$m.out" 2>&1; then
-              cat "${RUNNER_TEMP}/mut-$m.out"
-              echo "mutant $m was not detected" >&2
-              exit 1
-            fi
-            grep -m1 '^ERROR' "${RUNNER_TEMP}/mut-$m.out"
-          done
-
-  trace-validation:
-    # E11: record every disposition-pipeline run of abiforge's default edit
-    # corpus (gcc, castxml) and check each run against DispositionPipeline.tla,
-    # in Python and with TLC. A pipeline change that makes a real run leave
-    # the spec (a finding vanishing, a bucket shrinking, a ledger record
-    # lost) turns this job red. Seeded-wrong traces must be rejected by both.
-    name: TLA+ trace validation of the real disposition pipeline (E11)
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      TLA_VERSION: 'v1.7.4'
-      TLA_SHA256: '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
-      JAVA_VERSION: '21.0.5'
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/install-system-deps
-        with:
-          packages: gcc g++ binutils curl ca-certificates
-
-      - uses: ./.github/actions/setup-castxml
-
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
-        with:
-          python-version: "3.13"
-          cache: "pip"
-
-      - name: Install abicheck
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e .
-
-      - uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520  # v5.4.0
-        with:
-          distribution: temurin
-          java-package: jre
-          java-version: ${{ env.JAVA_VERSION }}
-
-      - name: Download tla2tools.jar (pinned by sha256)
-        run: |
-          set -euo pipefail
-          dir="${RUNNER_TEMP}/tla"
-          mkdir -p "$dir"
-          curl -fsSL --retry 3 -o "$dir/tla2tools.jar" \
-            "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
-          echo "${TLA_SHA256}  $dir/tla2tools.jar" | sha256sum -c -
-          echo "TLA2TOOLS_JAR=$dir/tla2tools.jar" >> "$GITHUB_ENV"
-
-      - name: Record the corpus's disposition traces
-        run: python formal/tla/trace_corpus.py --out "${RUNNER_TEMP}/traces.json"
-
-      - name: Every trace refines the spec (Python and TLC)
-        run: python formal/tla/check_trace.py "${RUNNER_TEMP}/traces.json" --tlc "$TLA2TOOLS_JAR"
-
-      - name: Seeded-wrong traces are rejected by both checkers
-        run: python formal/tla/check_trace.py "${RUNNER_TEMP}/traces.json" --mutants --tlc "$TLA2TOOLS_JAR"
-
   language-scenarios:
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
@@ -618,10 +456,21 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/language"
           selection=()
-          if [[ "$GITHUB_EVENT_NAME" != schedule && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+          all_stds=(c++11 c++14 c++17 c++20 c++23)
+          modern_stds=(c++20 c++23)
+          if [[ "$FORMAL_FULL" != true ]]; then
             selection+=(--reduced)
+            # Each standard on one compiler: the other pairs run weekly.
+            if [[ "$CC" == gcc ]]; then
+              all_stds=(c++11 c++17 c++23)
+              modern_stds=(c++23)
+            else
+              all_stds=(c++14 c++20)
+              modern_stds=(c++20)
+            fi
           fi
-          python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} | tee "$RUNNER_TEMP/language/witnesses.json"
+          . formal/experiments/parallel_witnesses.sh
+          python -m formal.experiments.language_scenarios --cc "$CC" --cxx "$CXX" ${selection[@]+"${selection[@]}"} > "$RUNNER_TEMP/language/witnesses.json"
           python -m formal.experiments.call_site_upgrade "$RUNNER_TEMP/language/call-site.json" --cxx "$CXX" ${selection[@]+"${selection[@]}"}
           python -m formal.experiments.overload_upgrade "$RUNNER_TEMP/language/overload-upgrade.json" --cxx "$CXX" ${selection[@]+"${selection[@]}"}
           if [[ "$CC" == gcc ]]; then
@@ -643,7 +492,7 @@ jobs:
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/lambda-compilers/g++"
           ln -s "$(command -v clang-19)" "$RUNNER_TEMP/lambda-compilers/clang"
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/lambda-compilers/clang++"
-          for std in c++11 c++14 c++17 c++20 c++23; do
+          for std in "${all_stds[@]}"; do
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.noexcept_overrides "$RUNNER_TEMP/language/noexcept-overrides-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
@@ -672,7 +521,7 @@ jobs:
               python -m formal.experiments.floating_user_literal "$RUNNER_TEMP/language/floating-user-literal-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
           done
-          for std in c++20 c++23; do
+          for std in "${modern_stds[@]}"; do
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.builtin_floating_literal "$RUNNER_TEMP/language/builtin-floating-literal-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
@@ -792,7 +641,7 @@ jobs:
               --cc "$CXX" --backend "$modern_backend" --std c++23 --all-edits ${selection[@]+"${selection[@]}"}
           python -m formal.experiments.constraint_overload "$RUNNER_TEMP/language/constraint-overload.json" \
             --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
-          for std in c++20 c++23; do
+          for std in "${modern_stds[@]}"; do
             PATH="$RUNNER_TEMP/lambda-compilers:$PATH" \
               python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-expanded-subsumption-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
@@ -803,11 +652,12 @@ jobs:
               python -m formal.experiments.fold_expanded_subsumption "$RUNNER_TEMP/language/fold-disjunctive-base-$std.json" \
                 --cc "$CXX" --backend "$modern_backend" --std "$std" --compound-operands --base-disjunction ${selection[@]+"${selection[@]}"}
           done
-          for std in c++17 c++20 c++23; do
+          for std in "${all_stds[@]}"; do
+            [[ "$std" == c++11 || "$std" == c++14 ]] && continue
             python -m abiforge.run.line_markers "$RUNNER_TEMP/language/line-markers-$std.json" \
               --std "$std" --cc "$CXX" --backend "$modern_backend" ${selection[@]+"${selection[@]}"}
           done
-          for std in c++20 c++23; do
+          for std in "${modern_stds[@]}"; do
             python -m abiforge.run.three_way_comparison "$RUNNER_TEMP/language/three-way-comparison-$std.json" \
               --cc "$CXX" --backend "$modern_backend" --std "$std" ${selection[@]+"${selection[@]}"}
             python -m abiforge.run.comparison_families "$RUNNER_TEMP/language/comparison-families-$std.json" \
@@ -828,6 +678,7 @@ jobs:
           python -m formal.experiments.modern_client_matrix "$modern-compact.json" --cc "$CXX" --backend "$modern_backend" --reduced
           if (( ${#selection[@]} == 0 )); then
             python -m formal.experiments.modern_client_matrix "$modern-reference.json" --cc "$CXX" --backend "$modern_backend"
+            finish_witnesses
             python -m formal.experiments.modern_client_matrix "$modern-audit.json" --audit-schedules "$modern-reference.json" "$modern-compact.json"
           fi
           for backend in castxml clang; do
@@ -839,7 +690,9 @@ jobs:
           python -m formal.experiments.linux_l2_contracts "$RUNNER_TEMP/language/linux-l2.json" --cc "$CC" --cxx "$CXX"
           python -m formal.experiments.mixed_upgrade --cc "$CC" > "$RUNNER_TEMP/language/upgrades.json"
           python -m formal.experiments.language_evidence "$RUNNER_TEMP/language/evidence.json" --cc "$CC" --cxx "$CXX" --family "$CC" --operator-records "$RUNNER_TEMP/language/records" ${selection[@]+"${selection[@]}"}
+          finish_witnesses
           python -m abiforge.coverage report "$RUNNER_TEMP/language/records" --check-floor language-scenarios
+          finish_witnesses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
@@ -848,7 +701,6 @@ jobs:
 
   cxx26-witnesses:
     name: C++26 language witnesses
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -871,6 +723,9 @@ jobs:
           ln -s "$(command -v clang++-19)" "$RUNNER_TEMP/clang-19/clang++"
           ln -s "$(command -v g++-14)" "$RUNNER_TEMP/clang-19/g++"
           export PATH="$RUNNER_TEMP/clang-19:$PATH"
+          # Every witness on both compilers and both backends, but a matrix of
+          # the two runs only its diagonal in a pull request.
+          . formal/experiments/parallel_witnesses.sh
           python -m formal.experiments.embed_resources "$RUNNER_TEMP/language/embed-resources-c++26.json" \
             --cc clang++ --reduced
           python -m formal.experiments.deleted_function_bodies "$RUNNER_TEMP/language/deleted-function-bodies-c++26.json" \
@@ -898,7 +753,15 @@ jobs:
           for cc in g++ clang++; do
             python -m formal.experiments.static_assert_messages "$RUNNER_TEMP/language/static-assert-messages-c++26-$cc.json" \
               --cc "$cc" --reduced
-            for backend in castxml clang; do
+            keyword_backend=clang
+            if [[ "$cc" == g++ ]]; then
+              keyword_backend=castxml
+            fi
+            backends=("$keyword_backend")
+            if [[ "$FORMAL_FULL" == true ]]; then
+              backends=(castxml clang)
+            fi
+            for backend in "${backends[@]}"; do
               python -m formal.experiments.class_property_sequences "$RUNNER_TEMP/language/class-properties-c++26-$cc-$backend.json" \
                 --cc "$cc" --backend "$backend" --reduced
               python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/simple-template-names-c++26-$cc-$backend.json" \
@@ -910,10 +773,6 @@ jobs:
             done
             python -m formal.experiments.simple_template_names "$RUNNER_TEMP/language/template-argument-names-c++26-$cc.json" \
               --cc "$cc" --backend clang --template-arguments --reduced
-            keyword_backend=clang
-            if [[ "$cc" == g++ ]]; then
-              keyword_backend=castxml
-            fi
             python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/keyword-c++26-$cc.json" \
               --cc "$cc" --std c++26 --backend "$keyword_backend" --reduced
             python -m formal.experiments.keyword_identifiers "$RUNNER_TEMP/language/unicode-identifiers-c++26-$cc.json" \
@@ -948,7 +807,17 @@ jobs:
               --backend "$backend" --reduced
             python -m abiforge.run.named_unicode "$RUNNER_TEMP/language/named-unicode-c++26-$backend.json" \
               --cc clang++ --backend "$backend" --std c++26 --reduced
-            for cc in g++ clang++; do
+            compilers=(clang++)
+            enum_stds=(c++23)
+            if [[ "$backend" == castxml ]]; then
+              compilers=(g++)
+              enum_stds=(c++20 c++26)
+            fi
+            if [[ "$FORMAL_FULL" == true ]]; then
+              compilers=(g++ clang++)
+              enum_stds=(c++20 c++23 c++26)
+            fi
+            for cc in "${compilers[@]}"; do
               python -m formal.experiments.asm_declaration "$RUNNER_TEMP/language/asm-declaration-c++26-$backend-$cc.json" \
                 --cc "$cc" --backend "$backend" --std c++26 --reduced
               python -m formal.experiments.floating_user_literal "$RUNNER_TEMP/language/floating-user-literal-c++26-$backend-$cc.json" \
@@ -1020,7 +889,7 @@ jobs:
               --std c++26 --cc clang++ --backend "$backend" --literal-seeds --reduced
             python -m abiforge.run.lambda_binary_pack "$RUNNER_TEMP/language/lambda-binary-value-pack-c++26-$backend.json" \
               --std c++26 --cc clang++ --backend "$backend" --all-edits --reduced
-            for std in c++20 c++23 c++26; do
+            for std in "${enum_stds[@]}"; do
               python -m abiforge.run.using_enum "$RUNNER_TEMP/language/using-enum-$std-$backend.json" \
                 --std "$std" --cc clang++ --backend "$backend" --reduced
               python -m abiforge.run.using_enum_access "$RUNNER_TEMP/language/using-enum-access-$std-$backend.json" \
@@ -1031,6 +900,7 @@ jobs:
                 --std "$std" --cc clang++ --backend "$backend" --reduced
             done
           done
+          finish_witnesses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
@@ -1182,7 +1052,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: [castxml, clang]
+        # The map below runs on Clang in a pull request.
+        backend: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '["castxml", "clang"]' || '["castxml"]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -1194,27 +1065,24 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e . build 'setuptools>=70' wheel 'numpy>=2,<3'
-      - name: Check Linux release diagnostics and compatible rebuilds
-        env:
-          BACKEND: ${{ matrix.backend }}
-          PYTHONHASHSEED: "0"
-        run: python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
-      - name: Replay mixed transport and hidden layout switches
-        env:
-          BACKEND: ${{ matrix.backend }}
-          PYTHONHASHSEED: "0"
-        run: python -m abiforge.run.l2_mechanisms "$RUNNER_TEMP/mechanisms.json" --backend "$BACKEND"
-      - name: Replay stripped builds, native providers and a frozen NumPy wheel
+      - name: Release diagnostics, hidden contracts, layout switches and upgrades
         env:
           BACKEND: ${{ matrix.backend }}
           PYTHONHASHSEED: "0"
         run: |
+          set -euo pipefail
+          . formal/experiments/parallel_witnesses.sh
+          python -m abiforge.run.l2_checklist "$RUNNER_TEMP/checklist.json" --backend "$BACKEND"
+          python -m abiforge.run.c_hidden_contracts "$RUNNER_TEMP/hidden-contracts" --backend "$BACKEND"
+          python -m abiforge.run.l2_mechanisms "$RUNNER_TEMP/mechanisms.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_inventory "$RUNNER_TEMP/inventory.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_flags "$RUNNER_TEMP/flags.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_product "$RUNNER_TEMP/product" --backend "$BACKEND" --foreign fortran --foreign go --foreign rust
           python -m abiforge.run.upgrade_wheel "$RUNNER_TEMP/wheel.json" --backend "$BACKEND"
           python -m abiforge.run.upgrade_packages "$RUNNER_TEMP/packages.json" --backend "$BACKEND"
+          finish_witnesses
           python -m abiforge.run.upgrade_summary "$RUNNER_TEMP" --backend "$BACKEND"
+          finish_witnesses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() }}
         with:
@@ -1222,6 +1090,7 @@ jobs:
           path: |
             ${{ runner.temp }}/checklist.json
             ${{ runner.temp }}/mechanisms.json
+            ${{ runner.temp }}/hidden-contracts/summary.json
             ${{ runner.temp }}/inventory.json
             ${{ runner.temp }}/flags.json
             ${{ runner.temp }}/product/receipt.json
@@ -1237,7 +1106,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: [castxml, clang]
+        # The checklist above runs on CastXML in a pull request.
+        backend: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '["castxml", "clang"]' || '["clang"]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -1249,25 +1119,24 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
-      - name: Replay the bounded map and record registry gaps
+      - name: Bounded map, registry gaps, audits and certified transitions
         env:
           BACKEND: ${{ matrix.backend }}
         run: |
+          set -euo pipefail
+          . formal/experiments/parallel_witnesses.sh
           opts=(--backend "$BACKEND")
           if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             opts+=(--silent-inventory)
           fi
-          PYTHONPATH=. python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" "${opts[@]}"
-      - name: Replay compatibility audits and certify directed transitions
-        env:
-          BACKEND: ${{ matrix.backend }}
-        run: |
           c_opts=(--backend "$BACKEND")
           if [[ "$BACKEND" == castxml ]]; then
             c_opts+=(--sycl-host)
           fi
+          PYTHONPATH=. python research/standard-space/map-cells.py "$RUNNER_TEMP/map.json" "${opts[@]}"
           python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c17" "${c_opts[@]}"
           python -m abiforge.run.compatibility_audit "$RUNNER_TEMP/audit/c++17" --std c++17 --backend "$BACKEND"
+          finish_witnesses
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: compatibility-audit-${{ matrix.backend }}
@@ -1328,7 +1197,7 @@ jobs:
     # controls on every (compiler, lane) cell (formal/RECORD_EDIT_FRAGMENT.md).
     # Report-only: scheduled runs are on main; a red run is a disagreement
     # with the Lean oracle on some case.
-    name: E16 full record-edit space (nightly)
+    name: E16 full record-edit space (weekly)
     if: >-
       (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
       || github.event_name == 'workflow_dispatch'

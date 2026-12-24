@@ -353,11 +353,14 @@ default, trusted query opt-in, full build never**):
 # .abicheck.yml at the source-tree root for non-executing settings
 # (pass a trusted --config <path> before build.query can run)
 build:
-  system: bazel            # bazel | cmake | make | meson | auto (default: auto-detect)
-  # A command that EMITS flags/exports without performing a full project build —
-  # e.g. a configured-graph/action query, not `cmake --build` / `make all`.
-  query: "bazel cquery 'deps(//cpp/oneapi/dal:core)' --output=jsonproto"
-  compile_db: bazel-out/.../compile_commands.json   # where the flags land
+  system: cmake            # bazel | cmake | make | meson | auto (default: auto-detect)
+  targets: [dal]           # what the library is built from (default: whole tree)
+  # Options the shipped library is configured with, for abicheck's own query.
+  configure_args: ["-DWITH_GPU=ON"]
+  # Only if that query does not fit: a command that WRITES a compile database
+  # to `compile_db` without a full project build. Its output is not read.
+  query: "python tools/gen_compile_db.py"
+  compile_db: out/compile_commands.json
 sources:
   public_headers: ["cpp/oneapi/dal/**/*.hpp"]
   exclude: ["**/test/**", "**/backend/**"]
@@ -367,7 +370,7 @@ sources:
   the checkout already has. No config needed.
 - **`query_build_system` (automatic when `--sources` is given):** if no compile
   DB exists, abicheck **detects the build system and runs its own fixed query**
-  (`cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`, `bazel aquery`, or a GNU Make
+  (`cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`, `meson setup`, `bazel aquery`, or a GNU Make
   dry-run `make -B -n -k -w`) to emit flags/exports — no opt-in flag needed
   (the old `--allow-build-query` was always a no-op and has since been
   removed outright). Make dry-run evidence is reduced confidence
@@ -393,22 +396,69 @@ sources:
   can still execute recursive/`+` recipes on some Makefiles; this is now part of
   the default source-query trust boundary.
 
-### Scoping a Bazel query to specific root targets
+### Configuring the build the way it is shipped
 
-The zero-config inferred Bazel query above (`query_build_system`) collects the
-**whole workspace** (`deps(//...)`) by default — everything reachable from
-every package, not just the library under test. In a multi-package workspace
-with fixture/test targets alongside the real library, that captures unrelated
-compile units too, polluting L3 evidence. `build.targets` declares the actual
-root target(s) instead, scoping the inferred `aquery`/`cquery` to just those
-targets' transitive dependency closure:
+abicheck's own query configures the project with its defaults. When the shipped
+library is built with other options, state them in `build.configure_args`; without
+them the analysis describes a build nobody ships.
+
+| System | Accepted arguments |
+|---|---|
+| CMake | `-DNAME=VALUE`, `--preset=NAME` |
+| Meson | `-Doption=VALUE`, `--buildtype=TYPE`, `--native-file=FILE`, `--cross-file=FILE` |
+| Bazel | `--config=`, `--define=`, `--copt=`, `--cxxopt=`, `--conlyopt=`, `--linkopt=`, `--compilation_mode=`, `--platforms=`, `--cpu=`, `--features=`, `--//pkg:flag=VALUE` |
+| Make | `NAME=VALUE`, without `$` |
+
+Anything else is refused, because an auto-discovered `.abicheck.yml` may set
+project options but not choose what runs. The key has no effect when a build
+directory or compile database already exists, and the run says so.
+
+### Which flags belong to the library
+
+A build tree also compiles tests, examples and tools. abicheck matches the
+analyzed binary's file name (or SONAME) to the target that outputs it. Flags
+used only by other targets are then reported as `build_context_changed`
+(informational), not as a risk to the library. This needs to know the targets:
+
+| Build description | Targets | Link step (export map, SONAME) | Compiler version |
+|---|---|---|---|
+| CMake (abicheck's query, or a tree with a File API reply) | yes | yes | yes |
+| CMake (existing build dir, Makefiles) | yes | yes | no |
+| CMake with Ninja (existing build dir) | yes, with `ninja` installed | yes, with `ninja` installed | no |
+| Meson | yes | yes | yes |
+| Bazel | yes | yes | no |
+| Make, configured Autotools | by output file | yes | no |
+| A lone `compile_commands.json` | no | no | no |
+
+A flag whose owner is unknown counts as the library's. When two targets write a
+file of the same name, nothing is attributed. If only one side of a comparison
+is attributed, the comparison uses every flag on both sides.
+
+The export map is compared by its contents when both sides recorded them, so an
+edited map is reported even though its path stays the same.
+
+### Several build directories
+
+When a checkout has more than one build directory, abicheck uses the first of
+`.`, `build`, `builddir`, `out`, `_build`, `cmake-build-debug`, then the others in
+alphabetical order, and prints a warning that names the ones it passed over.
+Select one with `--build-info DIR` or `build.compile_db`.
+
+### Scoping collection to specific root targets
+
+`build.targets` removes every other target from the evidence. It names the root
+target(s); their static dependencies stay in, and shared libraries they link do
+not. For Bazel it scopes the inferred `aquery`/`cquery` to the targets'
+dependency closure instead of the whole workspace (`deps(//...)`):
 
 ```yaml
 build:
-  system: bazel
   targets:
-    - //:math
+    - //:math        # Bazel label; CMake/Meson: target name; Make: libmath.so
 ```
+
+If no name matches, a CMake, Meson or Make run keeps all its evidence and warns;
+a Bazel query fails.
 
 `.abicheck.yml`'s `build.targets` is the only way to set this from the CLI
 or the composite Action (`dump`'s own `--build-target` CLI flag was retired
@@ -489,22 +539,27 @@ your numbers scale with translation-unit count and per-TU header weight.)
 | Just the `.so`/`.dll`/`.dylib` | L0 | added/removed/renamed symbols, SONAME, linkage, symbol-versioning, binary-only vtable/RTTI size deltas | no types/layout — shipped release binaries are usually DWARF-stripped, so you run `elf_only` (LOW confidence) | dump 0.3–0.6 s small, ~17 s for a 150 MB/150k-symbol lib |
 | + debug info (DWARF/PDB/BTF/CTF) | +L1 | struct layout, member/enum/typedef changes, calling convention, signatures | only as good as the debug info shipped; release packages rarely include it (install the `-dbg`/`debuginfo` package) | adds a few seconds + a larger snapshot |
 | + public headers (`-H`) | +L2 | API decls absent from the symbol table; **public-surface scoping** to cut internal noise | needs an AST frontend (`--ast-frontend auto\|castxml\|clang\|hybrid`): castxml is the default/reference but castxml ≤0.6.3 cannot parse a modern libstdc++ (`<string>` etc.), so on heavy C++ prefer the **clang** backend (syntactic AST — declarations/signatures only, no record layout/offsets/vtables, so pair it with DWARF/L1 for layout); `hybrid` runs both and merges them (needs both tools, ~2x cost); `-H` should be given the build's `-I` dirs (generated headers) | sub-second per header set |
-| + build dir / compile DB (`--build-info`, or a `--config` `build.query`) | +L3 | toolchain & build-flag drift (visibility, `-std`, ABI flags), target/source/option graph | a plain `compile_commands.json` carries compile units but not targets/toolchains (use the CMake File API for those); command-string DBs under-report normalized options | **flat ~0.3–0.5 s** regardless of project size — it only parses the DB |
+| + build dir / compile DB (`--build-info`, or a `--config` `build.query`) | +L3 | toolchain & build-flag drift (visibility, `-std`, ABI flags), target/source/option graph | a `compile_commands.json` on its own carries compile units but not targets/toolchains (point at the build directory instead, which has them); command-string DBs under-report normalized options | **flat ~0.3–0.5 s** regardless of project size — it only parses the DB |
 | + source checkout (`--sources`) | +L4+L5 | macro / default-arg / inline / template / constexpr **body** changes; full source→symbol graph | **needs clang** and the **generated headers to exist** (configure-only fails on tablegen `*.inc`); the default clang extractor emits body fingerprints, not full decl tables (a pure-C public API yields little) | **dominated by clang re-parsing every TU**: ~0.3 s/TU (simple C) → ~2 s/TU (C++); LLVM-scale = tens of minutes to hours |
 
 ### Source-phase by build system
 
-`--sources` needs a `compile_commands.json`. How you get one differs:
+`--sources` needs each file's compile command. Where it comes from differs:
 
-| Build system | Compile DB | abicheck flow |
+| Build system | From a build directory you have | Without one |
 |---|---|---|
-| **CMake** | `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` at configure | auto-discovered if it lands in `build/` (or pass `--build-info`) |
-| **Meson** | always emitted by `meson setup` (no build needed) | auto-discovered in `build/`/`builddir` — the smoothest path |
-| **Autotools** | none, ever | run `bear -- make` (a real build), or wire `build.query` in an explicit `--config` |
-| **Bazel / custom** | via `bazel aquery` or a wrapper | pre-capture and pass `--build-info`; heavyweight toolchains (e.g. oneDAL: Bazel + oneMKL/DPC++) are impractical to configure in a generic CI box — use the artifact tiers there |
+| **CMake** | `compile_commands.json`; else a File API reply; else `build.ninja` if `ninja` is installed | abicheck runs a configure out of tree |
+| **Meson** | `compile_commands.json`, always written by `meson setup` | abicheck runs `meson setup` out of tree |
+| **Make** | — | abicheck reads a `make -n` dry run (reduced confidence); `bear -- make` is more exact |
+| **Autotools** | — | run `./configure` first, then the same `make -n` dry run applies |
+| **Bazel** | a captured `aquery`/`cquery` jsonproto via `--build-info` | abicheck runs `bazel aquery` and `cquery` |
+| **SCons / custom** | a `compile_commands.json` your tool writes | not detected; wire `build.query` in an explicit `--config` |
 
-abicheck never runs your build by default. To let it run the configure/query step
-itself, put the command in a config file and pass that file explicitly:
+Heavyweight toolchains (for example oneDAL: Bazel with oneMKL and DPC++) are
+impractical to configure on a generic CI machine; use the artifact tiers there.
+
+abicheck never runs your build. To replace its own configure step with a command
+of yours, put the command in a config file and pass that file explicitly:
 
 ```yaml
 # build-query.yml (any filename; it is passed explicitly, so it need not be

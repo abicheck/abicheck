@@ -1356,9 +1356,8 @@ class TestCheckProjectFixtureDoesNotFailTheRequiredWorkflow:
         moved to test-check-project-failure-path.yml's own paths)."""
         data = _load(TEST_ACTION)
         pr_paths = data[True]["pull_request"]["paths"]
-        push_paths = data[True]["push"]["paths"]
         assert ".github/workflows/check-project.yml" not in pr_paths
-        assert ".github/workflows/check-project.yml" not in push_paths
+        assert "push" not in data[True]
 
     def test_failure_path_workflow_does_not_trigger_on_pull_request_or_push(
         self,

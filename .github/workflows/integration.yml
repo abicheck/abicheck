@@ -18,12 +18,16 @@ name: Integration
 # existed so a skipped job still reported a stable required check; no check
 # has been merge-blocking since 2026-09, so that reason is gone.
 #
-# `push` to main deliberately carries no `paths:` filter: the gate ran every
-# heavy job on every non-PR event, and a runner-image or toolchain update can
-# change these lanes' outcome on a commit that touched none of their inputs.
+# Which cells run (tests/pytest_sparse_matrix.py):
+#   * pull requests: a covering subset of every compiler matrix on Linux, and
+#     on macOS/Windows only the files whose result depends on the platform
+#     (verify.py's `integration-platform` step);
+#   * nightly: the same subset of the whole lane, on macOS and Windows;
+#   * weekly, on dispatch, and on a PR labelled `ci:full`: every cell.
+# Nothing runs on a push to main: the pull request already tested the merge
+# commit, and the next one catches two merges that break each other or a
+# runner-image change.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
     # Exactly the gate's former filter set. The last four are the lanes' own
@@ -47,32 +51,31 @@ on:
       # The Linux leg's demo-libz step (formerly ci.yml's `e2e` job).
       - 'scripts/demo_libz.py'
       - 'scripts/verify_module_lane.py'
-      # The sycl-dpcpp job's toolchain installers.
-      - 'scripts/download_micromamba_linux64.sh'
-      - 'scripts/install_dpcpp.sh'
-      - 'scripts/install_adaptivecpp.sh'
-      - 'scripts/install_intel_sycl_aot.sh'
-      # The sycl job's lane runner (tests + sycl coverage floor).
-      - 'scripts/run_sycl_lane.py'
+  schedule:
+    - cron: '37 2 * * 1-6'
+    # The full matrix: ABICHECK_TEST_MATRIX below names this cron.
+    - cron: '37 2 * * 0'
   workflow_dispatch:
 
 concurrency:
-  # Same grouping as ci.yml (see its comment): PRs by number, main pushes by
-  # ref, manual runs isolated by run_id.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  # PRs by number; scheduled and manual runs isolated by run_id.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 env:
-  LINUX_INTEGRATION_SHARDS: '6'
+  LINUX_INTEGRATION_SHARDS: '3'
+  ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
 
 jobs:
   integration:
+    # Not nightly: every pull request runs this on top of the latest main.
+    if: github.event.schedule != '37 2 * * 1-6'
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.shard == 4 && 210 || 75 }}
+    timeout-minutes: ${{ matrix.shard == 3 && 270 || 140 }}
     permissions:
       contents: read
       id-token: write  # Codecov OIDC upload (Linux)
@@ -80,7 +83,7 @@ jobs:
       fail-fast: false
       # Balance Linux shards by measured integration durations.
       # Assign files before collection so each worker only imports its own
-      # shard. The fourth shard also runs the independent parity and demo
+      # shard. The last shard also runs the independent parity and demo
       # steps. Codecov merges every shard under its integration flag.
       matrix:
         include:
@@ -90,12 +93,6 @@ jobs:
             shard: 2
           - os: ubuntu-24.04
             shard: 3
-          - os: ubuntu-24.04
-            shard: 4
-          - os: ubuntu-24.04
-            shard: 5
-          - os: ubuntu-24.04
-            shard: 6
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -120,19 +117,14 @@ jobs:
         # `collect2: ld returned 1` without it).
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ cmake clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 4 && 'abi-compliance-checker abi-dumper gfortran rustc cbindgen' || '' }}
+          packages: gcc g++ cmake ninja-build meson autoconf automake libtool clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 3 && 'abi-compliance-checker abi-dumper gfortran rustc cbindgen' || '' }}
       - name: Install Go for the C facade checks
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         uses: ./.github/actions/install-system-deps
         with:
           packages: golang-go
-      - name: Select Clang 19 for specialization checks
-        if: runner.os == 'Linux' && matrix.shard == 4
-        run: |
-          /usr/lib/llvm-19/bin/clang++ --version
-          echo '/usr/lib/llvm-19/bin' >> "$GITHUB_PATH"
       - name: Install abidiff (Linux)
-        if: matrix.shard == 4
+        if: matrix.shard == 3
         # Spelled `abigail-tools` on some releases, `libabigail-tools` on
         # others -- its own either/or step because the package list above
         # cannot express an alternative. If neither lands, the
@@ -147,6 +139,11 @@ jobs:
           cache: 'pip'
       - name: Install package
         run: pip install -e ".[dev]"
+      - name: Import the CLI once for all of this shard's commands
+        # abiforge/checkers/warm_cli.py. A full run starts plain interpreters, so a
+        # difference between the two shows up weekly.
+        if: env.ABICHECK_TEST_MATRIX == 'sparse'
+        run: echo "ABICHECK_WARM_CLI=1" >> "$GITHUB_ENV"
       - name: Build the native GCC header plugin (Linux)
         if: runner.os == 'Linux'
         # The edit corpus dumps its headers lane with castxml, clang and the
@@ -160,7 +157,7 @@ jobs:
           python -m abicheck.extract.headers.gcc.build --compiler g++
 
       - name: Set up SPIR-V assembler and validator (Linux)
-        if: runner.os == 'Linux' && matrix.shard == 4
+        if: runner.os == 'Linux' && matrix.shard == 3
         # This release assembles SPV_KHR_untyped_pointers test modules.
         run: |
           set -euo pipefail
@@ -173,15 +170,22 @@ jobs:
           "$work/tools/usr/bin/spirv-val" --version
           echo "$work/tools/usr/bin" >> "$GITHUB_PATH"
       - name: Measure native CLI integration coverage
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
         # These ABIForge cases invoke the CLI in fresh Python processes.
         # Keep their coverage separate so tracing stays out of corpus subprocesses.
+        # Tracing every subprocess doubles this step and the next one, so only
+        # the full matrix does it.
         env:
           COVERAGE_FILE: .coverage-standalone-modules
-          PYTEST_ADDOPTS: -n 3 --dist worksteal --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-standalone-modules.xml
-        run: python scripts/verify.py --profile full --only standalone-module-coverage --require-complete
+          PYTEST_ADDOPTS: -n 4 --dist worksteal ${{ env.ABICHECK_TEST_MATRIX == 'full' && '--cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-standalone-modules.xml' || '' }}
+        # Clang 19 for this step and the next only: the integration tests below
+        # expect the distribution's clang on every shard.
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          clang++ --version
+          python scripts/verify.py --profile full --only standalone-module-coverage --require-complete
       - name: Upload native CLI coverage to Codecov
-        if: ${{ always() && matrix.shard == 4 && hashFiles('coverage-standalone-modules.xml') != '' }}
+        if: ${{ always() && matrix.shard == 3 && hashFiles('coverage-standalone-modules.xml') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
         with:
           use_oidc: true
@@ -191,19 +195,30 @@ jobs:
           fail_ci_if_error: false
 
       - name: Linux x86-64 C ABI at L2
-        if: (success() || failure()) && matrix.shard == 4
+        if: (success() || failure()) && matrix.shard == 3
         timeout-minutes: 125
         env:
           COVERAGE_FILE: .coverage-c-abi-linux
           COVERAGE_CORE: sysmon
           C_ABI_WITNESS_DIR: ${{ runner.temp }}/c-abi-linux
         run: |
-          PYTEST_ADDOPTS="-n 4 --dist worksteal --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-c-abi-linux.xml --basetemp \"$C_ABI_WITNESS_DIR\"" \
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          # The sparse matrix runs every family, on one of its header
+          # frontends; the full one runs every family on every frontend.
+          if [ "$ABICHECK_TEST_MATRIX" = full ]; then
+            cov="--cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-c-abi-linux.xml"
+            receipts=()
+          else
+            cov=""
+            receipts=(--sparse)
+            export ABICHECK_MIN_EXECUTED=200
+          fi
+          PYTEST_ADDOPTS="-n 4 --dist worksteal $cov --basetemp \"$C_ABI_WITNESS_DIR\"" \
             python scripts/verify.py --profile full --only c-abi-linux --require-complete --junit-dir .
-          python -m abiforge.run.c_abi_l2_receipts "$C_ABI_WITNESS_DIR" "$RUNNER_TEMP/c-abi-linux-inventory.json"
+          python -m abiforge.run.c_abi_l2_receipts ${receipts[@]+"${receipts[@]}"} "$C_ABI_WITNESS_DIR" "$RUNNER_TEMP/c-abi-linux-inventory.json"
 
       - name: Upload Linux C ABI coverage to Codecov
-        if: ${{ always() && matrix.shard == 4 && hashFiles('coverage-c-abi-linux.xml') != '' }}
+        if: ${{ always() && matrix.shard == 3 && hashFiles('coverage-c-abi-linux.xml') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
         with:
           use_oidc: true
@@ -213,7 +228,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload Linux C ABI receipts
-        if: ${{ always() && matrix.shard == 4 }}
+        if: ${{ always() && matrix.shard == 3 }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: linux-c-abi-l2-receipts
@@ -235,12 +250,11 @@ jobs:
       # consumer, so coverage stays -- only its serial cost goes.
       - name: Integration tests (Linux, with coverage)
         if: (success() || failure()) && runner.os == 'Linux'
-        # Shard 4 has the longer job budget for its parity and demo steps.
-        # Its integration run exceeded 60 minutes before compiling coverage.
-        timeout-minutes: ${{ matrix.shard == 4 && 75 || 60 }}
+        # A full shard can reach the end of the tests near the step deadline.
+        # Leave time for the coverage report, followed by artifact uploads
+        # within the job's separate deadline.
+        timeout-minutes: 120
         env:
-          # Only PRs use the representative default-corpus matrix.
-          ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
           # Linux's ELF integration count is known (~900), so it gets a real
           # floor; the step's own default is the host-agnostic '1'. Each shard
           # runs enough tests to set a higher floor.
@@ -325,18 +339,18 @@ jobs:
       - name: libabigail parity
         # Marker-scoped, and the step sets its own ABICHECK_MIN_EXECUTED.
         # This tail (libabigail, ABICC, libz demo) runs on one Linux shard.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
         run: python scripts/verify.py --profile full --only libabigail-parity --require-complete
       - name: ABICC parity
         # Native `compare` verdicts against the real abi-compliance-checker;
         # the step sets its own ABICHECK_MIN_EXECUTED.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
         run: python scripts/verify.py --profile full --only abicc-parity --require-complete
       - name: End-to-end demo (libz)
         # Formerly ci.yml's `e2e` job: the distro libz dumped with its real
         # zlib.h through CastXML, then mutated and classified. The demo takes
         # ~3 s; as its own job it paid a full runner's setup on every PR.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 4
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
         run: python scripts/verify.py --profile full --only demo-libz --require-complete
       - name: Upload integration coverage to Codecov
         if: ${{ always() && runner.os == 'Linux' }}
@@ -352,6 +366,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     # The macOS suite alone took 54 minutes on PR #2284, leaving no time for setup and uploads.
     timeout-minutes: ${{ matrix.os == 'macos-latest' && 70 || 55 }}
+    env:
+      # Pull requests: only what depends on the platform (see the header).
+      LANE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'integration' || 'integration-platform' }}
     strategy:
       fail-fast: false
       matrix:
@@ -412,8 +429,6 @@ jobs:
           # input file on Windows. Build the catalog with the MSVC driver.
           CC: ${{ runner.os == 'Windows' && 'cl' || '' }}
           CXX: ${{ runner.os == 'Windows' && 'cl' || '' }}
-          # Only PRs use the representative default-corpus matrix.
-          ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}
           ABICHECK_DURATIONS_JSON: integration-durations-platform.json
           # The Mach-O/PE subset counts are not pinned, so the step default
           # "> 0" floor catches a missing toolchain without platform guesswork.
@@ -424,7 +439,8 @@ jobs:
           # castxml/compiler subprocesses (Windows process start is the cost),
           # not on the CPU.
           PYTEST_ADDOPTS: -n ${{ runner.os == 'Windows' && '8' || 'auto' }} --dist worksteal -v
-        run: python scripts/verify.py --profile full --only integration --require-complete --junit-dir .
+        run: python scripts/verify.py --profile full --only "$LANE" --require-complete --junit-dir .
+        shell: bash
       - name: Upload platform integration durations and test results
         if: always() && runner.os != 'Linux'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -432,7 +448,7 @@ jobs:
           name: integration-durations-${{ runner.os }}
           path: |
             integration-durations-platform.json
-            test-results-integration.xml
+            test-results-integration*.xml
           if-no-files-found: ignore
       - name: Native PE/Mach-O compare workflows
         # Formerly the `cross-platform-e2e` job. Apple clang -> .dylib,
@@ -512,61 +528,36 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  sycl-dpcpp:
-    # SYCL findings on libraries built by the real DPC++ compiler
-    # (tests/test_sycl_icpx.py). Its own job: the pinned compiler is a ~1 GB
-    # conda-forge install the integration shards do not need. The
-    # ABICHECK_MIN_EXECUTED floor fails the job if icpx went missing and every
-    # test skipped.
-    name: sycl (DPC++ icpx, AdaptiveCpp)
+  bazel:
+    # Build evidence from a real Bazel workspace, on the newest Bazel 9
+    # (tests/test_real_build_systems.py). Its own job: each case starts a Bazel
+    # server, and a new release must not redden an integration shard.
+    if: github.event.schedule != '37 2 * * 1-6'
+    name: bazel (9.x)
     runs-on: ubuntu-24.04
-    # The compiler and its child CLI processes all run under coverage.
-    timeout-minutes: 50
-    permissions:
-      contents: read
-      id-token: write  # Codecov OIDC upload
+    timeout-minutes: 30
+    env:
+      # Resolved by the runner image's bazelisk; overrides .bazelversion.
+      USE_BAZEL_VERSION: 9.x
+      # Every case: the floor counts them, and one build system is one axis value.
+      ABICHECK_TEST_MATRIX: full
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
-          python-version: '3.13'
+          python-version: '3.14'
           cache: 'pip'
       - name: Install package
         run: pip install -e ".[dev]"
-      - name: Install pinned DPC++
-        id: intel-toolchain
-        env:
-          ABICHECK_INSTALL_IFX: '1'
-        run: scripts/install_dpcpp.sh "$RUNNER_TEMP/dpcpp" >> "$GITHUB_PATH"
-      - name: Install pinned AdaptiveCpp
-        run: scripts/install_adaptivecpp.sh "$RUNNER_TEMP/acpp" >> "$GITHUB_PATH"
-      - name: Install pinned Intel GPU offline compiler
-        run: scripts/install_intel_sycl_aot.sh "$RUNNER_TEMP/sycl-intel-aot" >> "$GITHUB_PATH"
-      - name: Install pinned CUDA offline tools
+      - name: Show the Bazel version
+        # Fails here, not as a skipped lane, when the image has no bazelisk or
+        # it resolved another major.
         run: |
-          python -m pip install --no-deps --target "$RUNNER_TEMP/sycl-cuda" \
-            nvidia-cuda-nvcc==13.2.86 nvidia-cuda-cuobjdump==13.2.86
-          echo "$RUNNER_TEMP/sycl-cuda/nvidia/cu13/bin" >> "$GITHUB_PATH"
-      - name: Stage historical DPC++ release binaries
-        run: python -m abiforge.run.sycl_releases "$RUNNER_TEMP/sycl-release-fixtures"
-      - name: Real-compiler SYCL tests
+          set -euo pipefail
+          bazel --version | tee /dev/stderr | grep -q '^bazel 9\.'
+      - name: Real Bazel build evidence
         env:
-          ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
-          PYTEST_ADDOPTS: -rs --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-sycl.xml
-        run: python scripts/verify.py --profile full --only sycl --require-complete
-      - name: Intel Fortran module replay
-        if: ${{ !cancelled() && steps.intel-toolchain.outcome == 'success' }}
-        env:
-          COVERAGE_FILE: .coverage-ifx
-          PYTEST_ADDOPTS: --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-ifx.xml
-        run: python scripts/verify.py --profile full --only intel-fortran-module --require-complete
-      - name: Upload SYCL and Fortran coverage to Codecov
-        if: ${{ always() && (hashFiles('coverage-sycl.xml') != '' || hashFiles('coverage-ifx.xml') != '') }}
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
-        with:
-          use_oidc: true
-          files: coverage-sycl.xml,coverage-ifx.xml
-          flags: integration
-          fail_ci_if_error: false
+          PYTEST_ADDOPTS: -n 2 -rs
+        run: python scripts/verify.py --profile full --only bazel --require-complete

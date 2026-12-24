@@ -89,7 +89,8 @@ def _validate_report(
     observed = {(row["kind"], row["symbol"]) for row in report["changes"]}
     if (
         expected != report["verdict"]
-        or report.get("exit", {}).get("code") != (4 if expected == "BREAKING" else 0)
+        or report.get("exit", {}).get("code")
+        != {"BREAKING": 4, "API_BREAK": 2}.get(expected, 0)
         or findings != observed
         or not report_has_l2_header_evidence(report)
         or not _operands_match(report, profile, live_sides)
@@ -171,8 +172,8 @@ def comparison_reports(
                 )
             )
         if family == "preserved_signature_edits" and variant == "break":
-            if case.get("adr_094_preview") != verify_preserved(folder, case):
-                raise ValueError(f"{folder}: inconsistent ADR-094 preview")
+            if case.get("signature_verdicts") != verify_preserved(folder, case):
+                raise ValueError(f"{folder}: inconsistent ADR-094 verdicts")
         if family == "dependency_record":
             reports.extend(_dependency_reports(root, folder, case, frontend, variant))
     return reports
@@ -199,7 +200,8 @@ def family_obligations() -> dict[str, str]:
     return mapped
 
 
-def summarize_receipts(root: Path) -> dict[str, object]:
+def summarize_receipts(root: Path, *, sparse: bool = False) -> dict[str, object]:
+    """Validate every receipt; a sparse run needs each family on one frontend."""
     obligation_for = family_obligations()
     expected = {
         (frontend, family)
@@ -248,9 +250,15 @@ def summarize_receipts(root: Path) -> dict[str, object]:
                 root, path.parent, family, cases, frontend=frontend
             ),
         }
-    if missing := expected - seen.keys():
+    missing = expected - seen.keys()
+    if sparse:
+        covered = {family for _, family in seen}
+        blocking = {pair for pair in missing if pair[1] not in covered}
+    else:
+        blocking = missing
+    if blocking:
         names = ", ".join(
-            f"{frontend}/{family}" for frontend, family in sorted(missing)
+            f"{frontend}/{family}" for frontend, family in sorted(blocking)
         )
         raise ValueError(f"missing C ABI receipts: {names}")
     open_obligations = {
@@ -261,8 +269,8 @@ def summarize_receipts(root: Path) -> dict[str, object]:
     return {
         "target": "linux-x86_64",
         "abi": "sysv-amd64-lp64",
-        "implemented_matrix_complete": True,
-        "target_profile_complete": not open_obligations,
+        "implemented_matrix_complete": not missing,
+        "target_profile_complete": not open_obligations and not missing,
         "source_references": SOURCE_REFERENCES,
         "obligations": {
             name: {
@@ -287,10 +295,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipts", type=Path)
     parser.add_argument("summary", type=Path)
+    parser.add_argument(
+        "--sparse",
+        action="store_true",
+        help="accept a run that checked each family on only some frontends",
+    )
     args = parser.parse_args()
     args.summary.unlink(missing_ok=True)
     args.summary.write_text(
-        json.dumps(summarize_receipts(args.receipts), indent=2) + "\n"
+        json.dumps(summarize_receipts(args.receipts, sparse=args.sparse), indent=2)
+        + "\n"
     )
 
 

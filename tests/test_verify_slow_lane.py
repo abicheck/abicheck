@@ -140,7 +140,8 @@ class TestTheSlowLaneHasExactlyOneOwner:
 
     def test_the_slow_steps_split_parallel_from_wall_clock_tests(self) -> None:
         parallel, serial = (_step(n).cmd for n in _SLOW_STEPS)
-        assert "slow" in parallel and "-n" in parallel, parallel
+        # A slow integration test runs once, in the integration lane.
+        assert "slow and not integration" in parallel and "-n" in parallel, parallel
         assert "-n" not in serial, (
             "the wall-clock-timed perf tests must run serially "
             f"(concurrency makes scheduler contention part of the measurement): {serial}"
