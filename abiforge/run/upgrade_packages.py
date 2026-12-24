@@ -9,13 +9,13 @@ import json
 import os
 import platform
 import subprocess
-import sys
 import tarfile
 import tempfile
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from abiforge.checkers import warm_cli
 from abiforge.model.upgrade_minimum import Profile, check_transfer, profiles
 from abiforge.run.upgrade_flags import _LIB, _PROVIDER, _build, _call, _flags, _freeze
 
@@ -42,7 +42,7 @@ def _compare(
 ) -> dict[str, Any]:
     report = new.parent / "result.json"
     run = subprocess.run(
-        [sys.executable, "-m", "abicheck", "compare", old, new, "-o", f"json={report}"],
+        warm_cli.command("compare", old, new, "-o", f"json={report}"),
         capture_output=True,
         text=True,
         timeout=120,

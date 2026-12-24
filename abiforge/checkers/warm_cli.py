@@ -11,7 +11,9 @@ command and sees the same result.
 ``ABICHECK_WARM_CLI=1`` asks ``tests/conftest.py`` for a server, and the variable
 then holds its socket. Pull request lanes set it; every other run, the weekly full
 one included, starts a plain interpreter. A command whose environment sets a
-variable that is read at interpreter start also starts one.
+variable that is read at interpreter start also starts one, the first time. If
+the same start-up environment comes back (many witnesses run under ``LC_ALL=C``),
+it gets a server of its own, started in that environment.
 
 This file is run by path with ``-S -E`` as the client, so the client part
 imports only light standard modules.
@@ -59,7 +61,31 @@ def _start_up(env: dict[str, str]) -> dict[str, str]:
     return {key: value for key, value in env.items() if key.startswith(_START_UP)}
 
 
+#: Start-up environments, beyond the first, that may have a server at a time.
+_MAX_EXTRA = 3
+
+
+def _socket_for(path: str, start_up: dict[str, str]) -> str:
+    """Where the server for *start_up* listens, next to the first one's *path*."""
+    import hashlib
+
+    text = "\0".join(f"{key}={value}" for key, value in sorted(start_up.items()))
+    digest = hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
+    return f"{path}-{digest[:16]}"
+
+
 # --- client -----------------------------------------------------------------
+
+
+def _shadowed(cwd: str) -> bool:
+    """Whether ``python -m abicheck`` run in *cwd* finds another ``abicheck``
+    there than the one the server imported."""
+    package = os.path.join(cwd, "abicheck")
+    ours = os.path.join(os.path.dirname(__file__), "..", "..", "abicheck")
+    return os.path.exists(f"{package}.py") or (
+        os.path.exists(os.path.join(package, "__init__.py"))
+        and os.path.realpath(package) != os.path.realpath(ours)
+    )
 
 
 def _client(args: list[str]) -> int:
@@ -78,12 +104,17 @@ def _client(args: list[str]) -> int:
         "umask": os.umask(0),
     }
     os.umask(request["umask"])
+    if _shadowed(request["cwd"]):
+        return plain()
     try:
         # A closed standard stream cannot be passed on.
         for fd in (0, 1, 2):
             os.fstat(fd)
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        connection.connect(env[ENV])
+        try:
+            connection.connect(_socket_for(env[ENV], _start_up(env)))
+        except OSError:
+            connection.connect(env[ENV])
     except (KeyError, OSError):
         return plain()
     payload = json.dumps(request).encode("utf-8", "surrogateescape")
@@ -194,7 +225,28 @@ def _receive(connection) -> tuple[dict, list[int]] | None:
     return json.loads(b"".join(parts).decode("utf-8", "surrogateescape")), fds
 
 
-def _serve_one(connection, start_up: dict[str, str]) -> None:
+def _become_server(path: str, env: dict[str, str]) -> None:
+    """Turn this process into the server for *env*'s start-up variables, unless
+    they are new here, already served, or one environment too many."""
+    import glob
+
+    def first(name: str) -> bool:
+        try:
+            os.close(os.open(name, os.O_CREAT | os.O_EXCL))
+        except FileExistsError:
+            return False
+        return True
+
+    own = _socket_for(path, _start_up(env))
+    # Once is not a pattern: a test that sets its own HOME never comes back.
+    if first(f"{own}.seen") or len(glob.glob(f"{path}-*.server")) >= _MAX_EXTRA:
+        return
+    if first(f"{own}.server"):
+        module = "abiforge.checkers.warm_cli"
+        os.execve(sys.executable, [sys.executable, "-m", module, "--serve", own], env)
+
+
+def _serve_one(connection, path: str, start_up: dict[str, str]) -> None:
     """Supervise one command: forward its status, or kill it with its client."""
     import select
     import signal
@@ -205,6 +257,10 @@ def _serve_one(connection, start_up: dict[str, str]) -> None:
     request, fds = received
     if _start_up(request["env"]) != start_up:
         connection.sendall(b"plain")
+        connection.close()
+        for fd in fds:
+            os.close(fd)
+        _become_server(path, request["env"])
         return
     pid = os.fork()
     if pid == 0:
@@ -244,7 +300,7 @@ def _serve(path: str) -> None:
         if os.fork() == 0:
             signal.signal(signal.SIGCHLD, signal.SIG_DFL)
             listener.close()
-            _serve_one(connection, start_up)
+            _serve_one(connection, path, start_up)
             os._exit(0)
         connection.close()
 
@@ -252,6 +308,7 @@ def _serve(path: str) -> None:
 def start() -> Callable[[], None]:
     """Start a server when ``ABICHECK_WARM_CLI=1`` asks; returns what stops it."""
     import shutil
+    import signal
     import subprocess
     import tempfile
 
@@ -267,11 +324,16 @@ def start() -> Callable[[], None]:
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         text=True,
+        # A process group of its own, which the extra servers join.
+        start_new_session=True,
     )
 
     def stop() -> None:
         os.environ.pop(ENV, None)
-        server.kill()
+        try:
+            os.killpg(server.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
         server.communicate()
         shutil.rmtree(directory, ignore_errors=True)
 

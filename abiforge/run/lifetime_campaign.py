@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from abiforge.checkers import warm_cli
+
 HEADER = """
 struct Value {
     int slot;
@@ -136,9 +138,7 @@ def run(root: Path) -> None:
             report.unlink(missing_ok=True)
             comparison = subprocess.run(
                 [
-                    sys.executable,
-                    "-m",
-                    "abicheck.cli",
+                    *warm_cli.command(),
                     "compare",
                     root / "old/libvalue.so",
                     lib,

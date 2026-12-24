@@ -80,6 +80,7 @@ PROFILES = (FAST, PR, FULL)
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_clang_lane import clang_lane_steps  # noqa: E402 -- sibling leaf
+from verify_jobs import run_steps  # noqa: E402 -- sibling leaf
 from verify_module_lane import (  # noqa: E402 -- sibling leaf
     module_lane_steps,
     standalone_module_ignores,
@@ -953,6 +954,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Comma-separated step names to run (subset of the profile)",
     )
     parser.add_argument("--skip", default="", help="Comma-separated step names to skip")
+    parser.add_argument("--jobs", type=int, default=1, help="Steps to run at once")
     parser.add_argument(
         "--list", action="store_true", help="List the steps for --profile and exit"
     )
@@ -1000,13 +1002,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         return 0
 
-    results = []
-    for step in selected:
-        results.append(run_step(step, args.junit_dir))
-
-    n_passed = sum(1 for r in results if r["status"] == "passed")
-    n_failed = sum(1 for r in results if r["status"] == "failed")
-    n_skipped = sum(1 for r in results if r["status"] == "skipped")
+    results = run_steps(selected, args, run_step)
+    n_passed, n_failed, n_skipped = (
+        sum(r["status"] == status for r in results)
+        for status in ("passed", "failed", "skipped")
+    )
     skipped_names = [str(r["name"]) for r in results if r["status"] == "skipped"]
 
     # `pr` steps are documented as "always-required CI-equivalent checks" — a
