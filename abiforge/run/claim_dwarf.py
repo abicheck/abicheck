@@ -19,7 +19,7 @@ from pathlib import Path
 from abiforge.model.claims import Evidence, Key, Profile, Side, Value
 from abiforge.model.sysv_return import Kind, Scalar, returned_in
 
-_DIE = re.compile(r"\s*<([0-9a-f]+)><([0-9a-f]+)>: Abbrev Number: \d+ \((DW_TAG_\w+)\)")
+_DIE = re.compile(r"\s*<(\d+)><([0-9a-f]+)>: Abbrev Number: \d+ \((DW_TAG_\w+)\)")
 _NULL = re.compile(r"\s*<([0-9a-f]+)><([0-9a-f]+)>: Abbrev Number: 0")
 _ATTR = re.compile(r"\s*<[0-9a-f]+>\s+(DW_AT_\w+)\s*:\s?(.*)")
 # binutils 2.42 prefixes the form (``(data1) 4``). Older releases do not.
@@ -81,7 +81,7 @@ def _parse(text: str) -> dict[int, _Die]:
     current: _Die | None = None
     for line in text.splitlines():
         if match := _DIE.match(line):
-            depth = int(match[1], 16)
+            depth = int(match[1])
             del stack[depth:]
             current = _Die(int(match[2], 16), match[3], stack[-1] if stack else None)
             if current.parent:
@@ -287,7 +287,10 @@ class DwarfReader:
 
     def _enum(self, die: _Die) -> None:
         name = self.qualified(die)
-        if name is None or "DW_AT_declaration" in die.attrs:
+        if "DW_AT_declaration" in die.attrs:
+            return
+        if name is None:
+            self.gaps.append(f"unplaced enum at 0x{die.offset:x}")
             return
         rows: dict[Key, Value] = {}
         if (size := die.number("DW_AT_byte_size")) is not None:

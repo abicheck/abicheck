@@ -159,7 +159,9 @@ class _Verifier:
         if rule is None:
             return Check(claim, "unsupported", "no independent rule for this kind")
 
-        def answer(status: Status, reason: str, key: Key | None = None) -> Check:
+        def answer(
+            status: Status, reason: str, key: Key | None = None, used: ClaimRule = rule
+        ) -> Check:
             sources: set[str] = set()
             after = key
             if key is not None:
@@ -173,7 +175,7 @@ class _Verifier:
                 status,
                 reason,
                 entity=key.entity if key else "",
-                rule=f"{rule.aspect}/{rule.relation}",
+                rule=f"{used.aspect}/{used.relation}",
                 old=self.old.values.get(key) if key else None,
                 new=self.new.values.get(after) if after else None,
                 evidence=tuple(sorted(sources)),
@@ -208,6 +210,7 @@ class _Verifier:
                 | self.new.slots[entity, rule.aspect]
             )
             keys = [Key(entity, rule.aspect, s) for s in sorted(slots)]
+        used = rule
         results = [self._decide(claim, rule, key) for key in keys]
         if (
             rule.also
@@ -221,9 +224,9 @@ class _Verifier:
                 )
             )
         ):
-            other = replace(rule, aspect=rule.also, also="")
+            used = replace(rule, aspect=rule.also, also="")
             keys = [Key(key.entity, rule.also, key.slot) for key in keys]
-            results = [self._decide(claim, other, key) for key in keys]
+            results = [self._decide(claim, used, key) for key in keys]
         # Without a named slot the claim is about some slot. The best supported
         # one answers, so a slot that refutes it cannot mask one that does not.
         rank = ("independently_checked", "insufficient_evidence")
@@ -232,7 +235,7 @@ class _Verifier:
             key=lambda i: rank.index(results[i][0]) if results[i][0] in rank else 2,
         )
         status, reason = results[best]
-        return answer(status, reason, keys[best])
+        return answer(status, reason, keys[best], used)
 
     def _decide(self, claim: Claim, rule: ClaimRule, key: Key) -> tuple[Status, str]:
         if key in self.conflicts:

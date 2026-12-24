@@ -20,7 +20,7 @@ import pytest
 from abiforge.model.claim_fixtures import pairs
 from abiforge.model.claims import Key, Profile
 from abiforge.run.claim_campaign import build
-from abiforge.run.claim_dwarf import dwarf_evidence
+from abiforge.run.claim_dwarf import DwarfReader, dwarf_evidence
 from abiforge.run.claim_observers import observe
 
 pytestmark = [
@@ -165,3 +165,41 @@ def test_only_an_object_the_header_names_is_public(tmp_path: Path) -> None:
     }
     assert names <= sized
     assert seen.public & names == {"_ZN1n5shownE", "bare"}
+
+
+def test_siblings_below_ten_scopes_keep_their_own_names() -> None:
+    """``readelf`` prints a nesting depth in decimal and an offset in hex."""
+    lines = []
+    for depth in range(12):
+        tag = "DW_TAG_namespace" if depth else "DW_TAG_compile_unit"
+        lines.append(f" <{depth}><{depth + 1:x}>: Abbrev Number: 1 ({tag})")
+        lines.append(f"    <{depth + 1:x}>   DW_AT_name        : n{depth}")
+    for offset, name in ((0x1A, "A"), (0x2B, "B")):
+        lines.append(f" <12><{offset:x}>: Abbrev Number: 2 (DW_TAG_structure_type)")
+        lines.append(f"    <{offset:x}>   DW_AT_name        : {name}")
+    reader = DwarfReader("\n".join(lines))
+    scope = "::".join(f"n{i}" for i in range(1, 12))
+    names = [reader.qualified(reader.dies[offset]) for offset in (0x1A, 0x2B)]
+    assert names == [f"{scope}::A", f"{scope}::B"]
+
+
+@pytest.mark.parametrize(
+    ("text", "placed"),
+    [
+        ("typedef enum { A, B } R; R v;", False),
+        ("enum { A, B } v;", False),
+        ("enum R { A, B }; enum R v;", True),
+        ("enum R { A, B }; typedef enum R T; T v;", True),
+    ],
+)
+def test_an_unnamed_enum_leaves_the_measurement_open(
+    tmp_path: Path, text: str, placed: bool
+) -> None:
+    source, library = tmp_path / "a.c", tmp_path / "lib.so"
+    source.write_text(text, encoding="utf-8")
+    subprocess.run(
+        ["gcc", "-g", "-shared", "-fPIC", "-o", str(library), str(source)], check=True
+    )
+    facts, gaps = dwarf_evidence(library, "old", Profile("X86-64", 64))
+    assert (Key("R", "enum.value", "B") in facts.facts) == placed
+    assert any("unplaced enum" in gap for gap in gaps) != placed

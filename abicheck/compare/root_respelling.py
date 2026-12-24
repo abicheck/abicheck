@@ -8,7 +8,8 @@ text, although the function changed only through the record.
 
 The two are linked when each side's own typedefs turn the record's name into
 what that side's signature says. An alias that is unknown or ambiguous, or that
-kept its target, links nothing.
+kept its target, links nothing. A name inside a target is looked up from the
+scope of the alias that states it, as the language does.
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ class RootRespellings:
             old, new = self._sides
             self._indexes = typedef_spelling_index(old), typedef_spelling_index(new)
         before, after = (
-            head + bracket + _resolved(arguments, snap, index)
+            head + bracket + _resolved(arguments, snap, index, _tags(snap))
             for snap, index in zip(self._sides, self._indexes, strict=True)
         )
         if before == after:
@@ -75,19 +76,51 @@ class RootRespellings:
         )
 
 
-def _resolved(text: str, snap: AbiSnapshot, index: TypedefSpellingIndex) -> str:
+def _tags(snap: AbiSnapshot) -> frozenset[str]:
+    """The records and enums of *snap*, by full name."""
+    decls = snap.declarations
+    records = {t.qualified_name or t.name for t in decls.types}
+    return frozenset(records | {t.qualified_name or t.name for t in decls.enums})
+
+
+def _alias_seen_from(
+    scope: str, name: str, index: TypedefSpellingIndex, tags: frozenset[str]
+) -> str | None:
+    """The alias *name* denotes inside *scope*: the innermost declaration wins."""
+    while True:
+        key = f"{scope}::{name}" if scope else name
+        if key in tags:
+            return None
+        if key in (index.qualified if index.has_qualified else index.bare):
+            return key
+        if not scope:
+            return None
+        scope = scope.rpartition("::")[0]
+
+
+def _resolved(
+    text: str, snap: AbiSnapshot, index: TypedefSpellingIndex, tags: frozenset[str]
+) -> str:
     """*text* with every name that is one known alias replaced by its target."""
 
-    def target(name: str, seen: frozenset[str]) -> str:
-        keys = index.keys_for(name)
-        if len(keys) != 1 or keys[0] in seen:
-            return name
-        inside = seen | {keys[0]}
-        return _NAME.sub(
-            lambda m: target(m.group(), inside), typedef_target(snap, keys[0])
-        )
+    def expanded(key: str, seen: frozenset[str]) -> str:
+        scope, inside = key.rpartition("::")[0], seen | {key}
 
-    return _NAME.sub(lambda m: target(m.group(), frozenset()), text)
+        def nested(match: re.Match[str]) -> str:
+            alias = _alias_seen_from(scope, match.group(), index, tags)
+            if alias is None or alias in inside:
+                return match.group()
+            return expanded(alias, inside)
+
+        text: str = _NAME.sub(nested, typedef_target(snap, key))
+        return text
+
+    def named(match: re.Match[str]) -> str:
+        # The record's name does not say where its arguments were written.
+        keys = index.keys_for(match.group())
+        return expanded(keys[0], frozenset()) if len(keys) == 1 else match.group()
+
+    return _NAME.sub(named, text)
 
 
 def _pattern(spelling: str) -> re.Pattern[str]:

@@ -11,7 +11,7 @@ import pytest
 
 from abicheck.compare import finding_redundancy
 from abicheck.compare.finding_redundancy import split_redundant
-from abicheck.model import AbiSnapshot
+from abicheck.model import AbiSnapshot, EnumType, RecordType
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 
@@ -181,3 +181,60 @@ def test_order_and_kind_do_not_change_what_a_root_explains() -> None:
 def test_one_snapshot_proves_no_respelling() -> None:
     changes = [_grown(ROOT), _params(f"({OLD})", f"({NEW})")]
     assert split_redundant(changes, _snap("1", MOVED[0])) == (changes, [])
+
+
+def _aliases(old: str, new: str, changed: str) -> tuple[dict[str, str], ...]:
+    """``simd::native`` names *old*; *changed* is the typedef that moved."""
+    return tuple({"simd::native": old, changed: t} for t in (new, new * 2))
+
+
+@pytest.mark.parametrize(
+    ("target", "changed", "folds"),
+    [
+        ("best", "simd::best", True),
+        ("best", "best", True),
+        ("detail::best", "simd::detail::best", True),
+        ("simd::best", "simd::best", True),
+        ("best", "other::best", False),
+        ("best", "simd::detail::best", False),
+        ("detail::best", "other::detail::best", False),
+    ],
+)
+def test_a_target_is_looked_up_from_the_scope_of_its_alias(
+    target: str, changed: str, folds: bool
+) -> None:
+    sides = _aliases(target, "a", changed)
+    found = _split("(vec<float, a>)", "(vec<float, aa>)", sides)
+    assert found == ([ChangeKind.FUNC_PARAMS_CHANGED] if folds else [])
+
+
+@pytest.mark.parametrize("hidden_by", ["alias", "record", "enum"])
+def test_an_inner_declaration_hides_the_outer_alias(hidden_by: str) -> None:
+    changes = [_grown(ROOT), _params("(vec<float, a>)", "(vec<float, aa>)")]
+    snaps = [_snap(str(i), s) for i, s in enumerate(_aliases("best", "a", "best"))]
+    for snap in snaps:
+        if hidden_by == "alias":
+            snap.declarations.typedefs_qualified["simd::best"] = "b"
+        elif hidden_by == "record":
+            snap.declarations.types.append(
+                RecordType("best", "struct", qualified_name="simd::best")
+            )
+        else:
+            snap.declarations.enums.append(EnumType("simd::best"))
+    assert split_redundant(changes, *snaps) == (changes, [])
+
+
+@pytest.mark.parametrize("aliases", [{"a::x": "y", "a::y": "x"}, {"a::x": "x"}])
+def test_aliases_that_name_each_other_end(aliases: dict[str, str]) -> None:
+    root = _grown("vec<a::x>")
+    use = _params("(vec<1>)", "(vec<2>)")
+    snaps = _snap("1", aliases), _snap("2", {**aliases, "a::z": "x"})
+    assert split_redundant([root, use], *snaps) == ([root, use], [])
+
+
+def test_an_old_snapshot_without_scopes_follows_its_chain() -> None:
+    changes = [_grown("vec<native>"), _params("(vec<a>)", "(vec<b>)")]
+    snaps = [_snap(t, {}) for t in ("a", "b")]
+    for snap in snaps:
+        snap.declarations.typedefs.update(native="best", best=snap.version)
+    assert split_redundant(changes, *snaps) == (changes[:1], changes[1:])

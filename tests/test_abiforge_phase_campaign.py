@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import shutil
 import sys
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -19,6 +21,7 @@ from abiforge.checkers.claim_phases import Phases, run_phases
 from abiforge.checkers.claim_reports import from_sarif
 from abiforge.model.claim_fixtures import pairs
 from abiforge.model.claims import Claim, Key
+from abiforge.run import phase_campaign
 from abiforge.run.claim_campaign import build, run as run_claims
 from abiforge.run.claim_observers import Observed, observe
 from abiforge.run.phase_campaign import (
@@ -157,6 +160,40 @@ def test_a_fault_is_reported_at_its_own_phase(
     assert first_divergence(old, new, phases) is None
     found = first_divergence(old, new, damage(phases))
     assert found is not None and found.phase == phase, found
+
+
+@pytest.mark.parametrize(
+    ("cli", "faulty", "phases"),
+    [(True, False, 9), (False, False, 8), (True, True, 8)],
+)
+def test_a_command_that_did_not_run_is_not_counted(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    cli: bool,
+    faulty: bool,
+    phases: int,
+) -> None:
+    ran: list[str] = []
+    measured = Phases(({}, {}), ({}, {}), (), (), Counter(), "NO_CHANGE", 0, (), ())
+    fault = phase_campaign.Divergence("gate", "x") if faulty else None
+
+    def command(*_: object) -> tuple[object, ...]:
+        ran.append("cli")
+        return 0, "NO_CHANGE", (), ()
+
+    for name, fake in {
+        "build": lambda pair, side, out, toolchain: SimpleNamespace(
+            library=out, header=out
+        ),
+        "observe": lambda *_: None,
+        "run_phases": lambda *_: measured,
+        "first_divergence": lambda *_: fault,
+        "run_cli": command,
+    }.items():
+        monkeypatch.setattr(phase_campaign, name, fake)
+    outcome = phase_campaign._run_pair((next(iter(pairs())), "gcc", tmp_path, cli))
+    assert (outcome.phases, outcome.divergence) == (phases, fault)
+    assert len(ran) == phases - 8
 
 
 @pytest.mark.parametrize("findings", [True, False])

@@ -264,14 +264,15 @@ def _run_pair(job: tuple[Pair, str, Path, bool]) -> PhaseOutcome:
     operands = [(s.library, [s.header]) for s in sides]
     phases = run_phases(operands[0], operands[1], work)
     found = first_divergence(old, new, phases)
-    if found is None and cli:
+    commanded = found is None and cli
+    if commanded:
         found = command_divergence(phases, *run_cli(operands[0], operands[1], work))
     kinds = {c.kind for c in phases.detected} | {c.kind for c in phases.classified}
     return PhaseOutcome(
         pair.name,
         pair.family,
         toolchain,
-        len(PHASES) - (not cli),
+        len(PHASES) - (not commanded),
         tuple(sorted(kinds)),
         found,
     )

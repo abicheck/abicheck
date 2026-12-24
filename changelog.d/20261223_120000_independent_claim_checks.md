@@ -15,7 +15,7 @@
   the same source built at `-O0` and `-O2` exited 4 while both files existed
   and 0 from stored snapshots. An out-of-line constructor that loses its
   export still breaks, also when another declared constructor is still
-  exported. A variadic constructor is told from one without `...`.
+  exported, and `--contract exports` still reports every lost export. A variadic constructor is told from one without `...`.
 - **A packed record that stays packed reports no packing change** — with debug
   information alone, reordering the members of a packed record could read as
   `packed -> standard`. A side whose layout does not show its packing is now

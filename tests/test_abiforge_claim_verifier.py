@@ -376,7 +376,13 @@ def test_alignment_alone_is_no_packing_change(
         if is_packed is not None:
             facts[-1][Key("R", "record.packed")] = is_packed
     claim = Claim("struct_packing_changed", "R", decision="BREAKING")
-    assert _status(_both(facts[0], facts[1]), claim) == [status]
+    sides = _both(facts[0], facts[1])
+    assert _status(sides, claim) == [status]
+    # The answer names the rule whose values it shows.
+    (check,) = verify(sides, [claim]).checks
+    aspect = check.rule.partition("/")[0]
+    assert aspect == ("record.align" if packed == (True, True) else "record.packed")
+    assert (check.old, check.new) == tuple(f.get(Key("R", aspect)) for f in facts)
 
 
 def test_a_lost_size_finding_is_an_omission() -> None:
