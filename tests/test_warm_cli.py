@@ -15,7 +15,13 @@ from pathlib import Path
 import pytest
 
 from abiforge.checkers import warm_cli
-from tests._abicheck_subprocess import REPO_ROOT, abicheck_env, abicheck_module_command
+from tests._abicheck_subprocess import (
+    REPO_ROOT,
+    WARM_CLI_ENV,
+    abicheck_command,
+    abicheck_env,
+    abicheck_module_command,
+)
 
 pytestmark = pytest.mark.skipif(
     not hasattr(os, "pidfd_open"), reason="the server needs Linux pidfds"
@@ -121,8 +127,11 @@ def test_a_killed_client_takes_its_command_with_it(warm_env, tmp_path) -> None:
 def test_command_is_plain_without_a_server(monkeypatch) -> None:
     monkeypatch.delenv(warm_cli.ENV, raising=False)
     assert warm_cli.command("x", Path("y")) == [*PLAIN, "x", "y"]
+    assert abicheck_command("x", Path("y")) == [*PLAIN, "x", "y"]
+    assert WARM_CLI_ENV == warm_cli.ENV
     monkeypatch.setenv(warm_cli.ENV, "/some/socket")
     assert warm_cli.command("x", Path("y")) == [*CLIENT, "x", "y"]
+    assert abicheck_command("x", Path("y")) == [*CLIENT, "x", "y"]
 
 
 def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:

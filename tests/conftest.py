@@ -17,7 +17,7 @@ import pytest
 
 from abicheck.workflows.dump.cache import store as dump_cache_store
 from tests import pytest_collect_partition as partition
-from tests._abicheck_subprocess import pin_repo_on_path
+from tests._abicheck_subprocess import WARM_CLI_ENV, pin_repo_on_path
 
 _COLLECTION_ASSIGNMENT = pytest.StashKey[dict[str, int]]()
 
@@ -753,7 +753,6 @@ def _make_git_hermetic() -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    from abiforge.checkers import warm_cli
     from tests._abiforge_pytest import apply_pytest_options
 
     if spec := config.getoption(partition.OPTION):
@@ -776,7 +775,9 @@ def pytest_configure(config: pytest.Config) -> None:
     apply_pytest_options(config)
     # Last, so the server inherits the environment set above. Workers use the
     # controller's.
-    if not hasattr(config, "workerinput"):
+    if os.environ.get(WARM_CLI_ENV) and not hasattr(config, "workerinput"):
+        from abiforge.checkers import warm_cli
+
         config.add_cleanup(warm_cli.start())
     config.addinivalue_line(
         "markers",

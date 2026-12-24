@@ -15,6 +15,9 @@ Imports inside string literals (the regression-test template in
 from __future__ import annotations
 
 import ast
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -169,3 +172,31 @@ def test_registering_the_options_needs_no_abiforge() -> None:
         for a in n.names
     }
     assert "abiforge" not in top_level
+
+
+def test_a_session_starts_and_spawns_without_abiforge(tmp_path: Path) -> None:
+    """The wheel smoke lane loads the real conftest, and its tests run the CLI."""
+    (tmp_path / "no_abiforge.py").write_text(
+        "import sys\nsys.modules['abiforge'] = None\n"
+    )
+    probe = tmp_path / "test_probe.py"
+    probe.write_text(
+        "import sys\n"
+        "from tests._abicheck_subprocess import abicheck_command\n"
+        "def test_probe():\n"
+        "    assert sys.modules['abiforge'] is None\n"
+        "    assert abicheck_command('x') == [sys.executable, '-m', 'abicheck', 'x']\n"
+    )
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST", "COV"))}
+    env.pop("ABICHECK_WARM_CLI", None)
+    env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), str(ROOT.parent)])
+    argv = "-m pytest -q -p no_abiforge -p no:cacheprovider -c pyproject.toml".split()
+    argv += ["--rootdir", ".", "--confcutdir", ".", "-p", "tests.conftest"]
+    ran = subprocess.run(
+        [sys.executable, *argv, str(probe)],
+        cwd=ROOT.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert ran.returncode == 0, ran.stdout + ran.stderr
