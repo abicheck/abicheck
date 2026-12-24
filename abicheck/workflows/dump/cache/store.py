@@ -58,8 +58,14 @@ def _get_cache_dir() -> Path:
     return base / "abi_check" / "snapshots"
 
 
-# Module-level reference (can be monkeypatched in tests).
-_CACHE_DIR: Path = _get_cache_dir()
+#: A directory that replaces the one the environment names; tests set it.
+_CACHE_DIR: Path | None = None
+
+
+def _cache_dir() -> Path:
+    """The cache root, read from the environment on each use, not at import."""
+    return _get_cache_dir() if _CACHE_DIR is None else _CACHE_DIR
+
 
 #: The whole-snapshot disk cache's policy and counters (design-hardening
 #: plan, Phase 4): ``ABICHECK_REFERENCE_MODE=1`` makes every lookup a miss
@@ -115,7 +121,7 @@ def _entry_dir(subdir: str) -> Path:
     sub-directory keeps its own LRU budget (:func:`_evict_if_needed` globs
     one directory), so finished entries (:mod:`.finished`) never evict the
     raw entries they are derived from, nor the reverse."""
-    return _CACHE_DIR / subdir if subdir else _CACHE_DIR
+    return _cache_dir() / subdir if subdir else _cache_dir()
 
 
 def _read_entry(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | None:
@@ -279,7 +285,7 @@ def _evict_if_needed(base: Path | None = None, *, protect: str = "") -> None:
     from ....storage.byte_quota_lru import evict_directory_to_quota
 
     evict_directory_to_quota(
-        _CACHE_DIR if base is None else base,
+        _cache_dir() if base is None else base,
         suffixes=(
             ".json.zst",
             ".json",
