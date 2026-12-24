@@ -16,6 +16,7 @@ from ...model.public_macro_values import (
     HEADER_KEY,
     NON_INTEGER_VALUES,
     PRODUCER_KEY,
+    SELF_VALUE,
     UNMODELLED_VALUE,
 )
 from ...model.snapshot import AbiSnapshot
@@ -58,6 +59,8 @@ def macro_value_findings(
         if before != GUARD_VALUE
         and (
             before == UNMODELLED_VALUE
+            # A macro that named a declaration now hides it.
+            or (before == SELF_VALUE and after.get(name, before) != before)
             # A macro without a known value, also one that hides an enumerator.
             or (before != after.get(name) and after.get(name) in NON_INTEGER_VALUES)
         )

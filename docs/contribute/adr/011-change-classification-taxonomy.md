@@ -281,5 +281,7 @@ typedef can carry `aligned`, `may_alias` or another attribute that no header
 frontend records, and an old client can crash on it. Such a change keeps its
 break. This includes a record that is only declared, because the library
 that defines it can rely on the alignment of the public alias. An alias of
-`void`, a function type, or a C or POSIX library name is looked through. If either side declares a typedef
+`void`, a function type, or a C or POSIX library name is looked through. A tag that a namespace or a
+record also declares proves nothing, because an `extern "C"` function in that
+scope writes the inner tag without its scope. If either side declares a typedef
 named `bool`, no spelling with `bool` or `_Bool` is proven.

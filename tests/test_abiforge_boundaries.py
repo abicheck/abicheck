@@ -189,6 +189,7 @@ def test_a_session_starts_and_spawns_without_abiforge(tmp_path: Path) -> None:
     )
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST", "COV"))}
     env.pop("ABICHECK_WARM_CLI", None)
+    env.pop("ABICHECK_MIN_EXECUTED", None)  # a floor for the outer session
     env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), str(ROOT.parent)])
     argv = "-m pytest -q -p no_abiforge -p no:cacheprovider -c pyproject.toml".split()
     argv += ["--rootdir", ".", "--confcutdir", ".", "-p", "tests.conftest"]

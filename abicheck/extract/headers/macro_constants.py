@@ -82,7 +82,7 @@ def _include_guard(source: str) -> str | None:
     return None
 
 
-def _entry(name: str, tail: str, guards: list[str], include_guard: str | None) -> str:
+def _entry(name: str, tail: str, guards: set[str], include_guard: str | None) -> str:
     if tail.split() == [name]:
         return SELF_VALUE
     # ``#ifndef OPT_A`` before a default value of ``OPT_A`` is no header guard.
@@ -107,7 +107,7 @@ def observe(text: str, header: Path) -> str | None:
         or "\ufffd" in text
     ):
         return None
-    guards = _GUARD.findall(source)
+    guards = set(_GUARD.findall(source))
     include_guard = _include_guard(source)
     path = os.path.normpath(header)
     current = ""

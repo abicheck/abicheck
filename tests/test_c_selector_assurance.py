@@ -53,6 +53,8 @@ def _macros(table: dict[str, str] | None, **kw) -> AbiSnapshot:
         ({"A": "?"}, {}, "'A'"),
         ({"A": "?self"}, {"A": "?self"}, None),  # it names a function, say
         ({"A": "1"}, {"A": "?self"}, "'A'"),
+        ({"A": "?self"}, {"A": "1"}, "'A'"),  # the function is hidden now
+        ({"A": "?self"}, {}, None),
         ({"A": "1"}, {"A": "1", "@producer": "castxml"}, "frontend"),
         ({"A": "1"}, {"A": "1", "@header": "b.h"}, "public header"),
         ({"A": "1"}, {"A": "1", "@environment": "f"}, "outside that header"),

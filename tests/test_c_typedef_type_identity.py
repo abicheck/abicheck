@@ -21,7 +21,7 @@ from abicheck.checker import compare
 from abicheck.cli import main
 from abicheck.compare.typedef_type_identity import CTypeNames
 from abicheck.model import AbiSnapshot, Function, Param, Variable
-from abicheck.model.entities import RecordType, TypeField
+from abicheck.model.entities import EnumType, RecordType, TypeField
 
 TYPEDEFS = {
     "handle_t": "void *",
@@ -651,3 +651,72 @@ def test_a_respelled_slot_does_not_hide_a_qualifier_in_the_next(
 
     alone = [kinds((old,), (new,)) for old, new in zip(before, after)]
     assert kinds(before, after) == alone[0] | alone[1] != set()
+
+
+@pytest.mark.parametrize("shape", ["void (*)({0}, {0})", "{0} (*)({0}, {0} *)"])
+def test_a_branching_typedef_graph_is_not_expanded_without_a_bound(shape: str) -> None:
+    """Each level at least doubles the expansion, far below the depth limit."""
+    graph = {"t0": "void (*)(void)"}
+    graph |= {f"t{n}": shape.format(f"t{n - 1}") for n in range(1, 31)}
+    names = CTypeNames(_snapshot(typedefs=graph))
+    assert names.types["t3", True] == names.types[graph["t3"], True] is not None
+    # Without a bound this takes 2**30 steps or more.
+    assert names.types["t30", True] is None
+    # The work spent on one spelling does not count against the next.
+    assert names.types["t3 *", False] is not None
+
+
+@pytest.mark.parametrize("scoped", ["record", "enum"])
+@pytest.mark.parametrize("spelling", ["o *", "struct o *", "h", "int (*)(o *)"])
+def test_a_tag_that_a_scope_also_declares_proves_nothing(
+    scoped: str, spelling: str
+) -> None:
+    """An ``extern "C"`` function in ``m`` writes ``m::o`` as ``o``."""
+    typedefs = {"h": "o *"}
+    snapshot = _snapshot(typedefs=typedefs, tags=("o",))
+    assert CTypeNames(snapshot).types[spelling, False] is not None
+    if scoped == "record":
+        snapshot.declarations.types.append(
+            RecordType(name="o", kind="struct", qualified_name="m::o")
+        )
+    else:
+        snapshot.declarations.enums.append(EnumType("o", [], qualified_name="m::o"))
+    assert CTypeNames(snapshot).types[spelling, False] is None
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(platform.system() != "Linux", reason="stripped ELF")
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("body", [" { long b[4]; }", ""])
+def test_a_namespaced_c_function_keeps_a_break_between_namesakes(
+    tmp_path: Path, backend: str, body: str
+) -> None:
+    from click.testing import CliRunner
+
+    from abicheck.cli import main
+
+    if not shutil.which(backend) or not shutil.which("g++"):
+        pytest.skip("missing native frontend or compiler")
+    args: list[str] = ["compare"]
+    selected: list[str] = []
+    for side, written in (("old", "o *"), ("new", "h")):
+        root = tmp_path / side
+        root.mkdir()
+        (root / "api.h").write_text(
+            "struct o { int a; }; typedef o *h;\n"
+            f'namespace m {{ struct o{body}; extern "C" int f({written} p); }}\n'
+        )
+        subprocess.run(
+            ["g++", "-O2", "-g0", "-s", "-shared", "-fPIC", "-xc++", "-"]
+            + ["-I", root, "-o", root / "libpx.so"],
+            input='#include "api.h"\n'
+            f"namespace m {{ int f({written} p) {{ return p != 0; }} }}\n",
+            text=True,
+            check=True,
+        )
+        args.append(str(root / "libpx.so"))
+        selected += ["-H", f"{side}={root / 'api.h'}"]
+    args += [*selected, "--set", "compile.lang=c++"]
+    args += ["--set", f"compile.frontend={backend}"]
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 4, result.output

@@ -71,6 +71,9 @@ _LIBRARY_NAMES = frozenset(
 _BOOL = frozenset({"bool", "_Bool"})
 _NO_CV: frozenset[str] = frozenset()
 _MAX_DEPTH = 32
+#: Type names parsed for one spelling. A typedef that names another one twice
+#: doubles the expansion at each level, so depth alone does not bound it.
+_MAX_TYPE_NAMES = 1024
 
 
 _K = TypeVar("_K")
@@ -191,6 +194,9 @@ class CTypeNames:
         for record in declarations.types:
             name = record.qualified_name or record.name
             self._tags[name] = "union" if record.kind == "union" else "struct"
+        # An ``extern "C"`` function in namespace ``m`` writes ``m::o`` as ``o``.
+        self._scoped = {tag.rsplit("::", 1)[1] for tag in self._tags if "::" in tag}
+        self.type_names_left = 0
         #: The type each ``(spelling, is a parameter)`` names, or ``None`` when
         #: that is not proven.
         self.types: Computed[tuple[str | None, bool], CType | None] = Computed(
@@ -201,6 +207,7 @@ class CTypeNames:
         spelling, parameter = key
         if not spelling:
             return None
+        self.type_names_left = _MAX_TYPE_NAMES
         try:
             ctype = self._parse(spelling, ())
             return _parameter(ctype) if parameter else _value(ctype)
@@ -222,6 +229,8 @@ class CTypeNames:
         return ("leaf", _NO_CV, _arithmetic_name(words))
 
     def tag(self, name: str, keyword: str | None = None) -> CType:
+        if name in self._scoped:
+            raise _Unproven
         # A name that nothing declares can equal only itself, never a tag.
         return ("leaf", _NO_CV, f"{keyword or self._tags.get(name, '?')} {name}")
 
@@ -286,6 +295,9 @@ class _Parser:
         return frozenset(found)
 
     def type_name(self) -> CType:
+        self.names.type_names_left -= 1
+        if self.names.type_names_left < 0:
+            raise _Unproven
         cv = set(self._qualifiers())
         words: list[str] = []
         tag = ""
