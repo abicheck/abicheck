@@ -115,6 +115,31 @@ def test_every_step_that_starts_parallel_witnesses_waits_for_them() -> None:
         assert "| tee" not in run
 
 
+def test_a_change_to_the_language_witnesses_starts_their_clang_replays() -> None:
+    """formal-lean.yml leaves the Clang replays to integration tests on a PR."""
+    import _yaml_fast
+    from test_workflow_path_filter_closure import _covers
+
+    def paths(workflow: str) -> list[str]:
+        doc = _yaml_fast.safe_load(
+            read_repo_text(REPO_ROOT / ".github/workflows" / workflow)
+        )
+        return doc.get("on", doc.get(True))["pull_request"]["paths"]
+
+    witnesses = set(
+        re.findall(
+            r"python -m ((?:abiforge\.run|formal\.experiments)\.\w+)",
+            read_repo_text(REPO_ROOT / ".github/workflows/formal-lean.yml"),
+        )
+    )
+    assert len(witnesses) > 50
+    for module in witnesses:
+        file = module.replace(".", "/") + ".py"
+        assert (REPO_ROOT / file).is_file()
+        assert _covers(paths("integration.yml"), file), file
+        assert _covers(paths("formal-lean.yml"), file), file
+
+
 def test_tla_jobs_run_when_what_they_check_changes() -> None:
     import _yaml_fast
 
@@ -157,3 +182,38 @@ def test_the_canary_runs_what_the_integration_step_leaves_out(monkeypatch) -> No
     steps = [step for job in jobs.values() for step in job.get("steps", ())]
     alone = [s for s in steps if "--only integration " in str(s.get("run", ""))]
     assert alone and all(s["env"]["ABICHECK_INTEGRATION_ALONE"] == "1" for s in alone)
+
+
+def test_every_pull_request_lane_of_thinned_tests_is_sparse() -> None:
+    """A lane that leaves the variable unset silently runs the full matrix."""
+    import _yaml_fast
+    import verify
+    from _workflow_files import workflow_paths
+
+    thinned = {
+        step.name
+        for step in verify.STEPS
+        if verify._is_pytest_step(step)
+        and not all(x in " ".join(step.cmd) for x in ("not integration", "not slow"))
+        and "repo_scan" not in step.cmd
+        # The full campaigns: a pull request runs those whose test it changes.
+        and step.name != "abiforge-matrices"
+    }
+    assert {"integration", "clang-sensitive", "sycl", "slow"} <= thinned
+    lanes = {}
+    for path in workflow_paths():
+        text = read_repo_text(path)
+        doc = _yaml_fast.safe_load(text)
+        if "pull_request" not in (doc.get("on", doc.get(True)) or {}):
+            continue
+        named = {
+            name
+            for group in re.findall(r"--only[ =]([\w,-]+)", text)
+            for name in group.split(",")
+        }
+        if named & thinned:
+            lanes[path.name] = "ABICHECK_TEST_MATRIX:" in text
+    assert {"integration.yml", "clang-latest.yml", "sycl.yml", "macos.yml"} <= set(
+        lanes
+    )
+    assert all(lanes.values()), lanes
