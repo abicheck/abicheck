@@ -20,7 +20,7 @@ import sys
 import tempfile
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
-from functools import partial
+from functools import cache, partial
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -64,15 +64,20 @@ def sparse(cells):  # type: ignore[no-untyped-def]
 _CELLS: list = []
 
 
+@cache
+def _baselines(root: Path) -> BaselineCache:
+    """This worker's baseline builds, shared by the cells it runs."""
+    return BaselineCache(root / f"baseline{os.getpid()}")
+
+
 def _run_cell(index: int, compiler: str, root: Path) -> tuple[list[dict], str]:
     """The cell's traces, or why it was skipped."""
     op, seed = _CELLS[index]
     label = f"{op.name}/{seed.name}/{compiler}"
     with recording(label) as rec:
         try:
-            cache = BaselineCache(root / f"baseline{os.getpid()}")
             cfg = _as_config(seed, compiler)
-            run_operator(op, seed, cfg, cache, root / f"cell{index}")
+            run_operator(op, seed, cfg, _baselines(root), root / f"cell{index}")
         except CompileError as exc:
             # Only a cell the toolchain cannot build is skipped (e.g. the
             # -m32/-mx32 rebuilds without multilib). A comparison or

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -54,8 +55,14 @@ PLATFORM_INTEGRATION_FILES = (
 
 
 def standalone_module_ignores() -> tuple[str, ...]:
-    """What the `integration` step leaves to `standalone-module-coverage`."""
-    if not sys.platform.startswith("linux"):
+    """What the `integration` step leaves to `standalone-module-coverage`.
+
+    Nothing where that step does not run: off Linux, and in the toolchain
+    canary, which sets ``ABICHECK_INTEGRATION_ALONE``.
+    """
+    if not sys.platform.startswith("linux") or os.environ.get(
+        "ABICHECK_INTEGRATION_ALONE"
+    ):
         return ()
     return tuple(f"--ignore={path}" for path in STANDALONE_MODULE_FILES)
 
