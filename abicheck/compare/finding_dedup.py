@@ -49,6 +49,7 @@ from .finding_identity import resolve_change_identity
 from .finding_representative import RepresentativeIndex
 from .identity_memo import INPUT_FIELDS, IdentityMemo
 from .qualified_field_transitions import QualifiedFieldTransitions
+from .record_tier_twins import ast_qualified_hint, drop_record_tier_twins
 from .source_replay_twins import drop_replay_twins
 from .variable_names import qualified_variable_name
 
@@ -321,15 +322,6 @@ def _dedup_enum_same_kind(
     return result
 
 
-def _ast_qualified_hint(c: Change, ambiguous: Mapping[EntityId, str]) -> str | None:
-    """The producer-stamped name or the AST entity of an ambiguous leaf."""
-    if c.qualified_name is not None:
-        return c.qualified_name
-    if c.entity_id is not None:
-        return ambiguous.get(c.entity_id)
-    return None
-
-
 def _sorted_kinds(kinds: Iterable[ChangeKind]) -> list[ChangeKind]:
     """Kinds in a fixed (value) order, so a tie between partners is reproducible."""
     return sorted(kinds, key=lambda k: k.value)
@@ -373,7 +365,7 @@ def _dedup_cross_kind(
 
     _relevant_ast = {ak for aks in _SUBSUMED_AST_KINDS.values() for ak in aks}
     for c in (c for c in changes if c.kind in _relevant_ast):
-        hint = _ast_qualified_hint(c, known_ambiguous)
+        hint = ast_qualified_hint(c, known_ambiguous)
         key = (c.symbol, hint, c.field_name)
         canon = canonical.get(key) or canonical.setdefault(
             key, canonicalize_record_symbol(c.symbol, names, hint, c.field_name)
@@ -500,10 +492,11 @@ def deduplicate_ast_dwarf(
 ) -> list[Change]:
     """Remove DWARF findings that duplicate an AST finding for the same symbol.
 
-    Three dedup passes: (1) exact dedup on ``(kind, description)``; (2)
-    same-kind symbol dedup (FIX-C) for enum kinds; (3) cross-kind dedup,
-    bridging a bare-vs-qualified spelling mismatch via *old*/*new* first
-    (see :func:`_dedup_cross_kind`).
+    Four dedup passes: (1) exact dedup on ``(kind, description)``; (2)
+    same-kind symbol dedup (FIX-C) for enum kinds; (3) same-kind dedup for the
+    record kinds both tiers emit (:mod:`.record_tier_twins`); (4) cross-kind
+    dedup. (3) and (4) first bridge a bare-vs-qualified spelling mismatch via
+    *old*/*new* (see :func:`_dedup_cross_kind`).
     """
     from .type_symbol_disambiguation import ambiguous_type_spellings
 
@@ -511,16 +504,17 @@ def deduplicate_ast_dwarf(
     stage1 = _dedup_exact(changes, ambiguous, identity_memo)
     stage2 = _dedup_enum_same_kind(stage1, ambiguous)
     record_names = {**record_canonical_names(old), **record_canonical_names(new)}
+    stage3 = drop_record_tier_twins(stage2, record_names, ambiguous)
     field_types = (
         QualifiedFieldTransitions(old, new)
         if old
         and new
         and any(
-            change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED for change in stage2
+            change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED for change in stage3
         )
         else None
     )
-    return _dedup_cross_kind(stage2, record_names, ambiguous, on_subsumed, field_types)
+    return _dedup_cross_kind(stage3, record_names, ambiguous, on_subsumed, field_types)
 
 
 # Keep the finding with declaration evidence when the header-aware and ELF

@@ -140,6 +140,30 @@ class TestPhases:
             "unavailable": 1,
         }
 
+    @pytest.mark.parametrize(
+        ("reports", "manifest"),
+        [
+            (".abicheck-reports", ".abicheck-expected-checks.json"),  # the defaults
+            ("out/reports", "out/expected.json"),
+            ("a/b/reports", "expected.json"),
+            ("reports", "./meta/expected.json"),
+        ],
+    )
+    def test_relative_paths_are_relative_to_the_caller(
+        self, tmp_path: Path, reports: str, manifest: str
+    ) -> None:
+        env = {"INPUT_REPORTS_DIR": reports, "INPUT_MANIFEST_PATH": manifest}
+        (tmp_path / manifest).parent.mkdir(parents=True, exist_ok=True)
+        collect, _ = _run(
+            "collect", {"INPUT_CHECKS": _declaration(tmp_path), **env}, tmp_path
+        )
+        assert collect.returncode == 0, collect.stdout + collect.stderr
+        aggregate, out = _run("aggregate", env, tmp_path)
+        assert aggregate.returncode == 0, aggregate.stdout + aggregate.stderr
+        document = json.loads((tmp_path / out["aggregate-path"]).read_text())
+        # Both declared checks arrive, so the manifest itself was read.
+        assert "libbar" in json.dumps(document) and "libfoo" in json.dumps(document)
+
     def test_a_refused_declaration_fails_the_step(self, tmp_path: Path) -> None:
         """A configuration error is operational, never a compatibility result."""
         reports = tmp_path / "reports"

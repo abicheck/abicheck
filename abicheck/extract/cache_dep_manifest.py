@@ -59,9 +59,11 @@ from ..storage.cache_integrity import DEPS_SUFFIX
 from .cache_input_digest import (
     content_tree_digest,
     content_tree_witness,
+    env_include_material,
     file_digest,
     flush_digest_store,
 )
+from .cache_tree_bounds import UNDIGESTED
 
 __all__ = [
     "DepManifest",
@@ -334,7 +336,10 @@ class ParseDeps:
     builds the entry's manifest -- or, when the frontend wrote no depfile
     (*enabled* false, or an injected runner that ignores the flags), the
     full-content fallback over the project roots. With *require_depfile*, a
-    parse without a usable depfile cannot be cached.
+    parse without a usable depfile cannot be cached. Neither can one with a
+    search root too large to digest, depfile or not: the key does not see a
+    change under it, and abicheck's own passes over the headers read files no
+    depfile lists.
     """
 
     def __init__(
@@ -362,6 +367,8 @@ class ParseDeps:
         exclude: Callable[[str], bool],
         require_depfile: bool = False,
     ) -> DepManifest | None:
+        if UNDIGESTED in self.witness.values() or UNDIGESTED in env_include_material():
+            return None
         deps = read_depfile(self.depfile) if self.enabled else None
         if require_depfile and not deps:
             return None

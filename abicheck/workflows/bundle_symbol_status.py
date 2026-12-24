@@ -38,6 +38,7 @@ full-snapshot member from ever disagreeing.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 from ..bundle_models import (
     BundleSignatureEvidence,
@@ -53,6 +54,7 @@ from ..model.surface_facts import (
 
 __all__ = [
     "build_bundle_signature_evidence",
+    "share_convention_evidence",
     "symbol_signature_statuses",
 ]
 
@@ -158,6 +160,54 @@ def _type_spelling_is_unresolved(spelling: str) -> bool:
     )
 
 
+def _recorded_conventions(snapshot: AbiSnapshot) -> Mapping[str, str]:
+    """Function -> the calling convention *snapshot*'s DWARF records.
+
+    A producer omits ``DW_AT_calling_convention`` for the default one, and
+    ``dwarf_advanced`` writes ``"normal"`` for it, so an entry is a
+    determination and a missing entry is not. ``dwarf_advanced``'s own
+    calling-convention diff compares exactly these entries."""
+    advanced = snapshot.declarations.debug_advanced
+    if advanced is None or not advanced.has_dwarf:
+        return {}
+    return advanced.calling_conventions
+
+
+def _debug_only_conventions(
+    snapshot: AbiSnapshot, recorded: frozenset[str]
+) -> frozenset[str]:
+    functions = snapshot.function_map
+    alone = frozenset(s for s in recorded if functions[s].contract_attributes is None)
+    # Without headers the two sets are equal; share one object.
+    return recorded if len(alone) == len(recorded) else alone
+
+
+def share_convention_evidence(
+    symbol: str,
+    old: AbiSnapshot | BundleSignatureEvidence,
+    new: AbiSnapshot | BundleSignatureEvidence,
+) -> bool:
+    """Did some producer state *symbol*'s calling convention on both sides?
+
+    Headers state it in ``contract_attributes`` and DWARF in its own table,
+    and each is diffed only against itself. A side that knows it from DWARF
+    alone therefore cannot be compared with one that knows it from headers
+    alone, although each is sufficient by itself. Asked only of a symbol that
+    :func:`_symbol_evidence_sufficient` accepted on both sides."""
+    sides = []
+    for snapshot in (old, new):
+        if isinstance(snapshot, BundleSignatureEvidence):
+            in_debug = symbol in snapshot.debug_conventions
+            only_debug = symbol in snapshot.debug_only_conventions
+        else:
+            fn = snapshot.function_map.get(symbol)
+            in_debug = fn is not None and symbol in _recorded_conventions(snapshot)
+            only_debug = fn is not None and fn.contract_attributes is None
+        sides.append((in_debug, only_debug))
+    (old_debug, old_only), (new_debug, new_only) = sides
+    return (old_debug and new_debug) or not (old_only or new_only)
+
+
 def _symbol_evidence_sufficient(
     symbol: str, snapshot: AbiSnapshot | BundleSignatureEvidence
 ) -> bool:
@@ -183,8 +233,8 @@ def _symbol_evidence_sufficient(
       symbol crosschecked against *some* declaration whose own type
       resolution still failed, wholly or partway through a composite
       type).
-    - (for a function) `is_variadic is None` or `contract_attributes is
-      None` -- both real tri-state fields where `None` means "not
+    - (for a function) `is_variadic is None`, or `contract_attributes is
+      None` with no calling convention recorded in DWARF either -- both real tri-state fields where `None` means "not
       captured by this backend" rather than a negative determination
       (`is_variadic=False`/`contract_attributes=[]` are the corresponding
       "captured, and it's not/there are none" states).
@@ -224,7 +274,9 @@ def _symbol_evidence_sufficient(
             # nor this module's own unverified-risk one -- total silence
             # on a real ABI-relevant unknown.
             return False
-        if fn.contract_attributes is None:
+        if fn.contract_attributes is None and symbol not in _recorded_conventions(
+            snapshot
+        ):
             # Codex review, fresh evidence: the identical shape as the
             # is_variadic gap above, for a different tri-state field.
             # `contract_attributes` (calling-convention attributes such as
@@ -236,7 +288,8 @@ def _symbol_evidence_sufficient(
             # is `None`, so treating an unknown value as sufficient would
             # let a real calling-convention transition produce neither a
             # confirmed diff-level finding nor this module's own risk
-            # finding.
+            # finding. DWARF never fills this field, but records the same
+            # fact in its own table, which has its own diff.
             return False
         if _type_spelling_is_unresolved(fn.return_type):
             return False
@@ -348,6 +401,8 @@ def build_bundle_signature_evidence(
     # otherwise be unrecoverable from the compact form (see the field's own
     # docstring for the release-reconciliation failure that caused).
     raw_exports = build_raw_export_index(snapshot)
+    recorded = _recorded_conventions(snapshot)
+    debug = frozenset(s for s in snapshot.function_map if s in recorded)
     return BundleSignatureEvidence(
         symbol_status=symbol_signature_statuses(snapshot),
         elf_only_mode=snapshot.elf_only_mode,
@@ -356,4 +411,6 @@ def build_bundle_signature_evidence(
         # `None` for an unread table too (gap A4): unknown, not "exports nothing".
         export_names=read_default_export_names(snapshot),
         export_platform=None if raw_exports is None else raw_exports.platform,
+        debug_conventions=debug,
+        debug_only_conventions=_debug_only_conventions(snapshot, debug),
     )

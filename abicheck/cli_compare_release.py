@@ -290,6 +290,7 @@ def compare_release_cmd(
     manifest_path: Path | None,
     bundle_system_providers: tuple[str, ...],
     bundle_cohorts: tuple[str, ...],
+    config_libraries: tuple[str, ...],
     bundle_facts_out: Path | None,
     include_dependencies: bool,
     probe_matrix_old: Path | None,
@@ -576,6 +577,8 @@ def compare_release_cmd(
             severity_addition=severity_addition,
             on_incomplete_scope=on_incomplete_scope,
             fail_on_removed_library=fail_on_removed,
+            # Binary depth reads no headers, so there is nothing to apply.
+            config_libraries=() if depth == "binary" else config_libraries,
         )
         try:
             plan = resolve_release_compare_plan(request)

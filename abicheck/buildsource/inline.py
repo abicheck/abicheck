@@ -58,7 +58,7 @@ import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .. import deadline
@@ -76,6 +76,7 @@ from .build_dir_discovery import (
     passed_over,
 )
 from .build_evidence import BuildEvidence, comdat_scan_requested, l3_coverage_fields
+from .checkout_match import check_build_info_source_mismatch
 from .l5_ast_pass import plan_shared_l5_run
 from .model import (
     CoverageStatus,
@@ -87,6 +88,13 @@ from .model import (
 from .pack import BuildSourcePack
 from .pack_shape import is_pack_dir as is_pack_dir
 from .redaction import DEFAULT_REDACTION
+from .source_exclusion_compare import COVERAGE_KEY as EXCLUSION_COVERAGE_KEY
+from .source_selection import (
+    EXCLUDE_RECORD,
+    configured_public_header_roots,
+    exclude_compile_units,
+    with_exclusion,
+)
 from .target_scope import scope_to_targets
 
 if TYPE_CHECKING:
@@ -109,8 +117,9 @@ _BUILD_QUERY_DIAG_STATUSES = ("failed", "skipped", "partial")
 # Extractor names that carry a build-query no-facts diagnostic: the explicit
 # trusted `build.query` ("build_query") and the zero-config inferred query
 # ("build_query_auto"). Both must be treated alike in the pack-survival gate and
-# the L3 coverage row so an inferred-query-only run keeps its explanation.
-_BUILD_QUERY_DIAG_NAMES = ("build_query", "build_query_auto")
+# the L3 coverage row so an inferred-query-only run keeps its explanation. A
+# ``sources.exclude`` that left no compile unit explains an empty L3 the same way.
+_BUILD_QUERY_DIAG_NAMES = ("build_query", "build_query_auto", EXCLUDE_RECORD)
 
 # ``BuildConfig``/``load_build_config``/``discover_build_config`` are
 # re-exported above (``import ... as ...``) for the callers that have always
@@ -232,7 +241,6 @@ def collect_inline_pack(
         if compile_db is not None:
             _run_compile_db(
                 compile_db,
-                cfg.system,
                 merged,
                 extractors,
                 build_cache_dir,
@@ -249,7 +257,8 @@ def collect_inline_pack(
         # metadata describes a different checkout than the source tree (decoupled
         # inputs assembled from different trees). Collection-time diagnostic, not a
         # ChangeKind — collection has no findings list (cf. A2).
-        _check_build_info_source_mismatch(merged, sources, extractors)
+        check_build_info_source_mismatch(merged, sources, extractors)
+        exclusion = exclude_compile_units(merged, sources, cfg.exclude, extractors)
 
         surface = None
         call_graph_units: list[Any] | None = None
@@ -293,9 +302,15 @@ def collect_inline_pack(
                 exported_symbols=exported_symbols,
                 source_abi_cache_dir=l4_cache_dir,
                 changed_paths=changed_paths,
-                public_header_roots=public_header_roots,
+                public_header_roots=(
+                    *public_header_roots,
+                    *configured_public_header_roots(
+                        sources, cfg.public_headers, cfg.exclude, extractors
+                    ),
+                ),
                 l5_wanted=with_call_graph,
             )
+            with_exclusion(surface, exclusion)
             # Gap-1: on an unseeded headers-only replay, scope the L5 call-graph
             # pass to the *same* TU set L4 used instead of the whole compile DB.
             # (Seeded runs scope by changed_paths; full/target keep the broad pass.)
@@ -568,7 +583,7 @@ def _resolve_compile_db(
         cleanup=cleanup,
         bazel_targets=tuple(cfg.targets),
         configure_args=tuple(cfg.configure_args),
-        declared_system=cfg.system,
+        build_system=cfg.system,
     )
 
 
@@ -693,7 +708,6 @@ def _maybe_collect_bazel_build_info(
 
 def _run_compile_db(
     compile_db: Path,
-    system: str,
     merged: BuildEvidence,
     extractors: list[ExtractorRecord],
     cache_dir: Path | None = None,
@@ -710,8 +724,6 @@ def _run_compile_db(
     """
     from .adapters import CompileDbAdapter
     from .build_tree_facts import enrich_from_build_tree, find_build_root
-
-    hint = system if system in ("cmake", "ninja", "bazel", "make") else "generic"
 
     def finish(ev: BuildEvidence, note: str = "") -> None:
         extractors.append(
@@ -732,13 +744,13 @@ def _run_compile_db(
         from .build_cache import BuildEvidenceCache, compute_build_cache_key
 
         cache = BuildEvidenceCache(cache_dir)
-        key = compute_build_cache_key(compile_db, hint)
+        key = compute_build_cache_key(compile_db, "generic")
         cached = cache.get(key)
         if cached is not None:
             finish(cached, " (cached)")
             return
     try:
-        ev = CompileDbAdapter(compile_db, build_system=hint).collect()
+        ev = CompileDbAdapter(compile_db).collect()
     except (OSError, ValueError) as exc:
         extractors.append(
             ExtractorRecord(
@@ -867,103 +879,6 @@ def _run_build_query(
 
 
 # ── L4: source ABI replay ─────────────────────────────────────────────────────
-
-
-# A4 thresholds: fire only on a *strong* signal (almost no compile-DB source
-# resolves under the tree) over a non-trivial number of units, so an unusual
-# build layout is not mistaken for a wrong checkout.
-_MISMATCH_MIN_UNITS = 3
-_MISMATCH_THRESHOLD = 0.9
-
-
-def _check_build_info_source_mismatch(
-    merged: BuildEvidence,
-    sources: Path | None,
-    extractors: list[ExtractorRecord],
-) -> None:
-    """A4: record a diagnostic when the L3 compile units describe a different
-    checkout than the ``--sources`` tree.
-
-    Collection-time only: ``merge``/collection has no ``DiffResult`` list, so this
-    is **not** a ``ChangeKind`` — it rides in the extractor ledger and
-    ``BuildEvidence.diagnostics`` (the channels the later compare's coverage
-    report surfaces), never as a verdict-bearing finding. Conservative by design
-    (see thresholds) so it does not trip the FP-rate gate on unusual layouts.
-    """
-    if sources is None or not merged.compile_units:
-        return
-    tree = Path(sources)
-    if not tree.is_dir():
-        return
-
-    # Match each compile-DB source against the tree by its *relative* path
-    # (directory-prefix-stripped, forward-slash normalized), falling back to the
-    # basename only when the source is not under its own compile-DB directory.
-    # All comparison is string-based on precomputed posix paths — no filesystem
-    # resolution — so it is robust to platform separators/drives (Windows CI) and
-    # to redacted home prefixes (`~/proj/...`), while still distinguishing two
-    # different checkouts that merely share filenames (review).
-    tree_rel: set[str] = set()
-    tree_names: set[str] = set()
-    # Two-component suffixes (`parent/name`) of every tree file, so an
-    # absolute/redacted compile-DB source can be matched on more than its bare
-    # basename — a wrong checkout that ships `tests/foo.cpp` must not satisfy a
-    # compile unit whose source is `src/foo.cpp` (review).
-    tree_tail2: set[str] = set()
-    for root, _dirs, files in os.walk(tree):
-        for fn in files:
-            rel = (Path(root) / fn).relative_to(tree).as_posix()
-            tree_rel.add(rel)
-            tree_names.add(fn)
-            parts = rel.split("/")
-            if len(parts) >= 2:
-                tree_tail2.add("/".join(parts[-2:]))
-
-    def _present(cu: object) -> bool | None:
-        src = getattr(cu, "source", "")
-        if not src:
-            return None
-        posix = str(src).replace("\\", "/")
-        name = PurePosixPath(posix).name
-        directory = (
-            str(getattr(cu, "directory", "") or "").replace("\\", "/").rstrip("/")
-        )
-        if directory and posix.startswith(directory + "/"):
-            return posix[len(directory) + 1 :] in tree_rel
-        # A genuinely relative source (not rooted at "/", a drive "X:", or a
-        # redacted home "~") can be matched against the tree's relative paths.
-        rooted = (
-            posix.startswith("/")
-            or posix.startswith("~")
-            or (len(posix) >= 2 and posix[1] == ":")
-        )
-        if not rooted:
-            return posix in tree_rel
-        # Absolute / redacted with an unknown root → the redacted/abs prefix is
-        # unrecoverable, but require the source's `parent/name` suffix to exist in
-        # the tree rather than its basename alone, so a same-named file in a
-        # different subtree does not mask a checkout mismatch. Sources with no
-        # parent component fall back to the basename.
-        parts = [p for p in posix.split("/") if p and p != "~"]
-        if len(parts) >= 2:
-            return "/".join(parts[-2:]) in tree_tail2
-        return name in tree_names
-
-    flags = [r for r in (_present(cu) for cu in merged.compile_units) if r is not None]
-    if len(flags) < _MISMATCH_MIN_UNITS:
-        return
-    missing = sum(1 for present in flags if not present)
-    if missing / len(flags) >= _MISMATCH_THRESHOLD:
-        detail = (
-            f"{missing}/{len(flags)} compile-DB source files are absent from the "
-            "--sources tree; build metadata and sources may be different checkouts"
-        )
-        extractors.append(
-            ExtractorRecord(
-                name="build_info_source_tree_mismatch", status="failed", detail=detail
-            )
-        )
-        merged.diagnostics.append(f"build_info/source mismatch: {detail}")
 
 
 def _run_inline_source_abi(
@@ -1309,6 +1224,9 @@ def _l4_coverage_detail(surface: SourceAbiSurface) -> str:
         total = hits + misses
         if total:
             parts.append(f"cache {hits}/{total} hit ({hits / total:.0%})")
+    excluded = (cov.get(EXCLUSION_COVERAGE_KEY) or {}).get("units")
+    if excluded:
+        parts.append(f"{len(excluded)} excluded by sources.exclude")
     if cov.get("scope_widened_to_full"):
         parts.append("headers-only widened to full")
     uncovered = int(cov.get("public_headers_uncovered", 0) or 0)
@@ -1376,7 +1294,11 @@ def build_inline_coverage(
                 layer=DataLayer.L3_BUILD.value,
                 status=CoverageStatus.PARTIAL,
                 confidence=LayerConfidence.UNKNOWN,
-                detail=f"build query {bq.status}: {bq.detail}",
+                detail=(
+                    bq.detail
+                    if bq.name == EXCLUDE_RECORD
+                    else f"build query {bq.status}: {bq.detail}"
+                ),
             )
         else:
             l3 = LayerCoverage(

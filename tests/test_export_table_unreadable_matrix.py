@@ -19,7 +19,7 @@ The matrix has two groups, split by what the dynamic loader itself needs:
   OLD, NEW and both sides.
 * **Refused** -- the dynamic table itself is corrupt (a ``.dynsym`` filled
   with ``0xff``, names outside ``.dynstr``, truncated) or cannot be found at
-  all (no ``PT_DYNAMIC`` either). The CLI must refuse with exit 1 and an error
+  all (no ``PT_DYNAMIC`` either). The CLI must refuse with exit 64 and an error
   line, never exit 0, never a compatibility verdict, never a traceback.
 
 The invariant is stated over the matrix rather than one reported repro. The
@@ -214,7 +214,7 @@ def _dump(binary: Path, out: Path) -> subprocess.CompletedProcess[str]:
 def _assert_refused(proc: subprocess.CompletedProcess[str]) -> None:
     output = proc.stdout + proc.stderr
     assert "Traceback" not in output, output
-    assert proc.returncode == 1, output
+    assert proc.returncode == 64, output
     assert "Error:" in output, output
     assert "COMPATIBLE" not in output and "NO_CHANGE" not in output, output
 

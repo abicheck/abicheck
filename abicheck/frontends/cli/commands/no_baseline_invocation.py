@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 
     from ....compile_context import CompileContext
     from ....environment_matrix import EnvironmentMatrix
+    from ....model.ownership_rules import OwnershipRequest
 
 from ....cli_resolve import _click_notify
 from ....model.sided_inputs import compose_sided_paths
@@ -54,6 +55,7 @@ from ....workflows.no_baseline_compare import (
     NoBaselineAuditInputs,
     public_header_sets_for_candidate,
 )
+from ....workflows.ownership_request import project_ownership_request
 from ..options.contract import resolve_contract_domain, resolve_contract_evaluation
 from ..options.params import _load_suppression_and_policy
 from .no_baseline_rulings import (
@@ -225,6 +227,9 @@ class ResolvedNoBaselineInvocation:
     contract: _ContractChoices
     scope: _ScopeChoices
     suppression: _SuppressionChecks
+    #: ADR-075: the ``scope:`` block's rules for whose a declaration is
+    #: (``scope.dependencies``, ``scope.private_*``).
+    ownership: OwnershipRequest | None
     #: ADR-020b / ADR-068 D5: the `.abicheck.yml` `deployment:`-resolved
     #: `EnvironmentMatrix`, threaded through so the candidate-only
     #: declared-runtime-floor/wheel-packaging checks run on this audit too
@@ -328,11 +333,6 @@ def resolve_no_baseline_invocation(
         config_explicit=kwargs.get("config") is not None,
     )
     includes = list(merged_includes)
-    public_headers, public_header_dirs = public_header_sets_for_candidate(
-        headers,
-        list(kwargs.get("public_headers") or ()),
-        list(kwargs.get("public_header_dirs") or ()),
-    )
     # The project config, resolved exactly as a two-sided `compare` resolves
     # it -- same function, same auto-discovery, same CLI > config > default
     # precedence. Running before this resolution (and never reaching it) is
@@ -351,6 +351,18 @@ def resolve_no_baseline_invocation(
     )
     _reject_config_scoping_for_no_baseline(
         project_cfg, follow_deps=kwargs.get("follow_deps")
+    )
+    from ....workflows.public_header_boundary import (
+        project_config_public_header_dirs,
+    )
+
+    public_headers, public_header_dirs = public_header_sets_for_candidate(
+        headers,
+        list(kwargs.get("public_headers") or ()),
+        [
+            *(kwargs.get("public_header_dirs") or ()),
+            *project_config_public_header_dirs(project_cfg),
+        ],
     )
     from ....workflows.compare.project_inputs import note_unapplied_post_manifest
 
@@ -454,6 +466,7 @@ def resolve_no_baseline_invocation(
             dwarf_only=run_settings.dwarf_only,
             debug_format=run_settings.effective_debug_format,
         ),
+        ownership=project_ownership_request(project_cfg, _cfg_path),
         scope=scope,
         contract=_ContractChoices(
             mode=resolve_contract_domain(contract_mode_raw, ctx),
@@ -545,6 +558,7 @@ def audit_inputs(
         include_labels=inv.compile.include_labels,
         include_dependencies=inv.compile.include_dependencies,
         compile=inv.compile.context,
+        ownership=inv.ownership,
         notify=_click_notify,
         suppression=suppression,
         policy=policy,

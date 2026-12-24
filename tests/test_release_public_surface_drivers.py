@@ -623,7 +623,7 @@ class TestEveryUnavailableMemberNarrowsCoverage:
     missing on evidence nobody gathered.
     """
 
-    def _run(self, unavailable):
+    def _run(self, unavailable, removed=()):
         new = {
             "liba.so": _snapshot("liba.so", declares=_PRODUCT_API, exports=("api_a",))
         }
@@ -633,7 +633,11 @@ class TestEveryUnavailableMemberNarrowsCoverage:
             )
         }
         return stored_old_live_new_reconciliation(
-            _Facts(_members(count=2)), new, surfaces, unavailable=unavailable
+            _Facts(_members(count=2)),
+            new,
+            surfaces,
+            unavailable=unavailable,
+            removed=removed,
         )
 
     @pytest.mark.parametrize(
@@ -653,11 +657,21 @@ class TestEveryUnavailableMemberNarrowsCoverage:
 
     def test_with_every_member_read_the_finding_is_reported(self) -> None:
         """The vacuity guard on all four: the identical inputs with nothing
-        unavailable do produce the finding."""
-        reconciliation = self._run({})
+        unavailable, and libb proven gone from NEW, do produce the finding."""
+        reconciliation = self._run({}, removed=["libb.so"])
         assert reconciliation is not None
         assert reconciliation.new.coverage_complete is True
         assert _missing_symbols(reconciliation) == ["api_b", "api_c"]
+
+    def test_a_member_new_was_not_given_withholds_only_its_own_symbols(self) -> None:
+        """Without that proof libb is *not supplied* (ADR-065), so what it
+        exported is unknown; api_c, which nobody exported, is still missing."""
+        reconciliation = self._run({})
+        assert reconciliation is not None
+        assert reconciliation.new.coverage_complete is False
+        withheld = [o.symbol for o in reconciliation.new.unresolved]
+        assert withheld == ["api_b"]
+        assert _missing_symbols(reconciliation) == ["api_c"]
 
 
 class TestAnUnresolvedContractIsStatedNotOmitted:

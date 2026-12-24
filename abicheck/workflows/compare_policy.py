@@ -116,11 +116,11 @@ def load_policy_inputs(
     The one loader both front ends share. Every refusal is a
     :class:`~abicheck.workflows.run_input_errors.RunInputError` carrying the
     loader's own message and how the CLI reports it (a
-    :class:`PolicyInputError`) -- an unreadable or
-    malformed file is a bad ``--suppress``/``--policy`` value (exit 64); a
-    rule without the ``reason`` *require_justification* demands, an expired
-    rule under *strict_suppressions*, and a policy document needing an
-    uninstalled extra are operational (exit 1). The typed API words them
+    :class:`PolicyInputError`) -- a file the run refuses is a bad
+    ``--suppress``/``--policy`` value (exit 64), whether it is unreadable,
+    malformed, holds a rule without the ``reason`` *require_justification*
+    demands, or an expired rule under *strict_suppressions*; only a policy
+    document needing an uninstalled extra is operational (exit 1). The typed API words them
     its own way (:func:`load_suppression_and_policy`). Emits no warnings:
     each caller reports the policy's pending ``validate_overrides()``
     warnings through its own channel.
@@ -141,17 +141,14 @@ def load_policy_inputs(
                 str(e), InputRefusal.PARAMETER, "--suppress", bad_suppression
             ) from e
         except ValueError as e:
-            msg = str(e)
-            if "no 'reason' field" in msg:
-                raise PolicyInputError(
-                    msg, InputRefusal.OPERATIONAL, None, bad_suppression
-                ) from e
             raise PolicyInputError(
-                msg, InputRefusal.PARAMETER, "--suppress", bad_suppression
+                str(e), InputRefusal.PARAMETER, "--suppress", bad_suppression
             ) from e
         expired_message = strict_expiry_message(suppression, strict_suppressions)
         if expired_message:
-            raise PolicyInputError(expired_message, InputRefusal.OPERATIONAL)
+            raise PolicyInputError(
+                expired_message, InputRefusal.PARAMETER, "--suppress"
+            )
 
     pf: PolicyFile | None = None
     if policy_file_path is not None:

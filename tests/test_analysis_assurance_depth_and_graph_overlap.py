@@ -944,7 +944,7 @@ class TestSourceTreeMismatchFailure:
     """Round-7 review, Finding 3 (``discussion_r3787513768``): inline
     collection records ``ExtractorRecord(name=
     "build_info_source_tree_mismatch", status="failed", ...)``
-    (``inline._check_build_info_source_mismatch``) when most of a compile
+    (``checkout_match.check_build_info_source_mismatch``) when most of a compile
     database's own source files are absent from the ``--sources`` tree --
     i.e. the build metadata and the checked-out sources may not even be the
     same codebase. The previous ``_manifest_layer_incompleteness`` only

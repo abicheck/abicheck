@@ -239,8 +239,9 @@ def test_real_clang_dump_records_a_dropped_header(tmp_path: Path) -> None:
 def test_dependency_scope_never_drops_an_unnamed_dwarf_type_under_partial_parse(
     excluded: bool,
 ) -> None:
-    """With the parse partial, the DWARF filter drops only confirmed
-    dependency types; a type no parsed header names is kept (unknown)."""
+    """The DWARF filter drops only confirmed dependency types. A type no
+    parsed header names is the library's own or unknown, whether or not the
+    parse was partial, so it is kept for the comparison to record."""
     from abicheck.workflows.dump.dependency_scope import (
         scope_snapshot_excluding_dependencies,
     )
@@ -258,8 +259,7 @@ def test_dependency_scope_never_drops_an_unnamed_dwarf_type_under_partial_parse(
     )
     scoped = scope_snapshot_excluding_dependencies(snap, header_roots=["/inc"])
     kept = set(scoped.declarations.debug_layout.structs)
-    # Oracle, by hand: the dependency type always goes, the public one stays,
-    # the unnamed one stays exactly when the parse was partial.
+    # Oracle, by hand: only the dependency type goes.
     assert "DepT" not in kept
     assert "Pub" in kept
-    assert ("Hidden" in kept) is excluded
+    assert "Hidden" in kept

@@ -357,7 +357,7 @@ abicheck compare old.so new.so --suppress suppressions.yaml
 If any rule has an empty or missing `reason` field, the command fails immediately:
 
 ```
-Error: Invalid value for '--suppress': Suppression rule 3 has no 'reason' field.
+Error: Invalid value for --suppress: Suppression rule 3 has no 'reason' field.
 All suppression rules must include a justification when suppression.require_justification: true is set.
 ```
 
@@ -384,11 +384,15 @@ abicheck compare old.so new.so --suppress suppressions.yaml
 If any rule is past its `expires` date:
 
 ```
-Error: ERROR: 2 expired suppression rule(s) found in suppressions.yaml:
+Error: Invalid value for --suppress: ERROR: 2 expired suppression rule(s) found in suppressions.yaml:
   Rule 2: symbol_pattern="_ZN3foo.*Internal.*" expired on 2026-01-15
   Rule 5: symbol="_ZN3bar6legacyEv" expired on 2026-03-01
 Remove or renew expired rules before proceeding.
 ```
+
+A suppression file the run refuses — expired under `strict`, missing a `reason`
+under `require_justification`, or malformed — always exits `64`, the usage-error
+code, so it is never mistaken for an ABI finding.
 
 This prevents stale suppressions from accumulating. When a rule expires, the team
 must explicitly decide: remove it (the change is no longer expected), or renew it

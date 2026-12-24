@@ -237,3 +237,21 @@ def test_cached_elf_observes_install_and_removal_of_sycl_runtime(cache_dir, tmp_
     store._store_key(hit, key, binary)
     marker.unlink()
     assert store._lookup_key(key, binary).sycl is None
+
+
+@pytest.mark.parametrize(
+    ("variable", "below"),
+    [
+        ("XDG_CACHE_HOME", ("abi_check", "snapshots")),
+        ("ABICHECK_TEMPORARY_SNAPSHOT_DIR", ()),
+    ],
+)
+@pytest.mark.parametrize("tier", ["", "finished"])
+def test_the_directory_follows_the_environment_of_each_use(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variable: str, below, tier: str
+) -> None:
+    monkeypatch.setattr(store, "_CACHE_DIR", None)
+    monkeypatch.delenv("ABICHECK_TEMPORARY_SNAPSHOT_DIR", raising=False)
+    for name in ("first", "second"):
+        monkeypatch.setenv(variable, str(tmp_path / name))
+        assert store._entry_dir(tier) == (tmp_path / name).joinpath(*below, tier)

@@ -127,9 +127,9 @@ script still passing one of these flags exits `64` — see
 
 ## Preprocessor macros: `-D`
 
-The one L2 compile-context setting that kept a CLI spelling (the long
-`--define` form was removed; use `-D`, or the config key `compile.defines` in
-`.abicheck.yml`, or `--set 'compile.defines=[NAME=VALUE]'`). It takes
+The one L2 compile-context setting that kept a CLI spelling: `-D`, or its long
+form `--define`. The config key is `compile.defines` in `.abicheck.yml`;
+`--set` refuses it because the flag exists. It takes
 a **logical macro definition**, `NAME` or `NAME=VALUE`, never a compiler flag,
 and is repeatable on both `dump` and `compare`:
 
@@ -181,7 +181,8 @@ are refused as `profile_mismatch` rather than silently diffed.
 | `-D"NAME=a b"` (whitespace in the value) | rejected — no portable GNU/MSVC spelling; use `compile.options` |
 | `-DF(x)=x+1` (function-like) | rejected — same reason |
 | `-D-DFOO`, `-D-Xclang`, `-D@resp.txt` | rejected with a targeted hint |
-| `--define NAME` (long form, removed) | usage error (exit 64); use `-D NAME` or `--set 'compile.defines=[NAME]'` |
+| `--define NAME` (long form) | accepted, the same as `-D NAME` |
+| `--set 'compile.defines=[NAME]'` | usage error (exit 64); use `-D NAME` |
 | `-U`/undefine | no CLI spelling; remove the entry from `compile.defines` |
 
 ### Undeclared exports with conditional name matches
@@ -273,10 +274,10 @@ cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON .
 cmake --build build
 
 # Dump ABI with exact build flags derived automatically
-abicheck dump build/libfoo.so -H include/ -p build/
+abicheck dump build/libfoo.so -H include/ --build-info build/
 ```
 
-The `-p build/` flag tells abicheck to look for `build/compile_commands.json`
+The `--build-info build/` flag tells abicheck to look for `build/compile_commands.json`
 and derive all flags automatically: defines, include paths, language standard,
 target triple, sysroot, and ABI-affecting options like `-fvisibility=hidden`.
 
@@ -303,7 +304,7 @@ compile:
 ```
 
 ```bash
-abicheck dump libfoo.so -H include/ -p build/ --config .abicheck.yml
+abicheck dump libfoo.so -H include/ --build-info build/ --config .abicheck.yml
 ```
 
 ## Evidence packs — build & source context (L3 / L4)

@@ -2,7 +2,7 @@
   "extractor": {
     "files": {
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
-      "abicheck/ctf_metadata.py": "97413edf3222a6c2355d3c7f8731859f759411a58876c211713c616a4fc3d689",
+      "abicheck/ctf_metadata.py": "f8343acc02714aea39a6c278a4560189831352d9e6d9fdd49e7c4c33b0284f25",
       "abicheck/dumper.py": "496a4f00cadb3618055e998afcfa7f7152cccf1563e50ad58ed0df1afde0407c",
       "abicheck/dumper_clang.py": "ca47a0cab5601704c1d14f60ff934378826f596bc23d94762229ade4c99d8fd6",
       "abicheck/dwarf_advanced.py": "ec368b180c2e1920e068323563eb8c52b5316b6ff8cfa7f82af28136ec55e621",
@@ -12,7 +12,7 @@
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "4cef17c9d4ed06c753e792e3b9d448b2412dd76d505bf3607902f0f5ee869fc8",
       "abicheck/dwarf_utils.py": "7d94088db18ebd8e734e6259c5fa784709fd19417ad02c3e243c8b41a18212eb",
-      "abicheck/elf_metadata.py": "058a027af8ce76efe9eed6c1a1d05c5cb2c683a8e45ebf0b9f3bfea68809e706",
+      "abicheck/elf_metadata.py": "ad6061295e64ba424840d1877c0dcc710bf5908fcb784c603a8c8a32d088a9b6",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
       "abicheck/extract/ar_archive.py": "b62c98844bf0191648d83ac8dd6790b738a072150543016d24485d21072848b3",
       "abicheck/extract/ar_archive_format.py": "38a51cae7762eb269af3788d5dca9cfe50de38d9b315f34fa31427f791cb7e62",
@@ -25,19 +25,22 @@
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "3240d14ece169053c94b532f1a15c23fb70f3b7d02f09af8080a57260d06e3be",
       "abicheck/extract/builtin_abi.py": "3299a7405cb3290503ea70d4043d3a336a8660f785d1afc163dbd7d4a7c1e02a",
-      "abicheck/extract/cache_dep_manifest.py": "22293d4f231056252fa5792347eed2a5b9d68eb76be576d54bee066e56e6758a",
+      "abicheck/extract/cache_dep_manifest.py": "951ad2e1327f55269cf7f48e3481d9f88ac17d6c9195e22dc2448a840577e2b6",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
-      "abicheck/extract/cache_header_scan.py": "2b89c5d48bd51df7be81c32fa46b14f18e1df066d80aa7ffd14b79e4db9d5982",
-      "abicheck/extract/cache_input_digest.py": "50b7233431670a80f9c31b887da0f45af30ca89fa25cc50cd786b10cde5d5289",
+      "abicheck/extract/cache_header_scan.py": "bba8bbb10ecaf39f7fdd7450d453d7b624188f99843efdf777eb8495e0347cfe",
+      "abicheck/extract/cache_input_digest.py": "b1c2e44668c8efffafb6a53d81bcd0827500d07640e2e700052ee30c3f5bc733",
+      "abicheck/extract/cache_tree_bounds.py": "ddcab1b232888997e20ad4c32e545e2e7469b22461c6b466a3c3b32d61ebde55",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
       "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
       "abicheck/extract/compiler_driver.py": "1349b8f212c8cc5c6a8b6a577ab5f8f72446fca63a774a33c4399f59d20b27e6",
       "abicheck/extract/consumer_imports.py": "d39028d59a0b985e61e53ae4b152422285cff0778da5fb39adeb9361478c1781",
       "abicheck/extract/cpp20_header_prep.py": "bfc43b5382a9e60e83a022979b25e91dce311813b06b592ede31e099889228fe",
+      "abicheck/extract/ctf_gnu.py": "52d7926c0dc7e53e8293663d9ea113e921402df33095d57122ef26186e823c18",
+      "abicheck/extract/ctf_section.py": "c6797ab91dcfdeceba8e2d3ef9497786a91163f92d16ac13d1f54882d4299d2c",
       "abicheck/extract/cxx_digit_separator.py": "04956886d39b50304096a99c11b434fa7f3edd648efb3a3be3cb8b6d12480bfd",
       "abicheck/extract/debug_artifact.py": "e93c500a1bbaf795abc74d91487f038f3ca6337c1243f3a33b4af2850f41e058",
-      "abicheck/extract/debug_dump.py": "fb2c1f922be134c3aedd9d9c6db817709ceae59abf4112a03ea1fd7d9a9fa9b6",
+      "abicheck/extract/debug_dump.py": "084c38d72df9e8ffc6b3f1be42edf1728d0614c98aa6a2a3eb1e7ea1f69f9154",
       "abicheck/extract/debug_layout_semantic_ir.py": "b4cc00e22312c64e6905ef0aa6a716e3feb258be48f93a20ee1b6472aa69e89a",
       "abicheck/extract/debug_section_presence.py": "7604222ad6db748c6772539dbafd1ac4cedf0f580b9a258d2a4ec2959dd82f57",
       "abicheck/extract/declaration_provenance.py": "bcc45741306cb42c41e7ea7fad2f0057001d1fbc72d90ef944c9d81d0ca0c084",
@@ -80,7 +83,7 @@
       "abicheck/extract/elf_rtti_access.py": "fd55979d6699644e28b2c8255f8295614abfec5341c2324d0bad77cd407af656",
       "abicheck/extract/elf_static_tls.py": "218380a7e5cfc14f9dbc068b175f154d34d79866aba26309604d61eed971ef9f",
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
-      "abicheck/extract/elf_symbol_classify.py": "3ae1b9f183d7f6a77e2f5be64f9a7ae0deb9da104d46d0f7b6eb631a103e073c",
+      "abicheck/extract/elf_symbol_classify.py": "e763f709ce165dd3fccbf08b89a609af71f1143bbd52c4e049eab57c8ea684b0",
       "abicheck/extract/elf_symbol_fastpath.py": "4bf3d98c345fc0df7af3c77b6de9018e6195204159ddc8ac6a91bec093ea711d",
       "abicheck/extract/elf_symbol_origin.py": "76f60854630bb95db00f0dcccb24c0d14a847ee1b9f6816eadae1a8f1f692e2d",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
@@ -88,7 +91,7 @@
       "abicheck/extract/elf_vtt_entries.py": "9fc193cfc2aa13bdbc473b75e549180e0ac2ed20910fb42cae26c99a5564692d",
       "abicheck/extract/env_flags.py": "88309c015823d64dc0da533be46f9ef053146f89b1fecc75cad83df6f96ef45d",
       "abicheck/extract/export_symbol_identity.py": "03676a2c2f9363999b4c2bcb97977e10de1099b90c43a020d766cd9280d3c978",
-      "abicheck/extract/export_table_read.py": "60fbf398e40df9cd48a9146ae1b79910cb7da865015a171405a727284848f7bd",
+      "abicheck/extract/export_table_read.py": "9ed9e5ce3cc7a1161092a16e151fab96088b59abab94b6a872ad48d96ed68c26",
       "abicheck/extract/extraction_limitations.py": "98652f97b1233e78119c0d501e0bda840f5eb66420067010baa4c16e9ade6921",
       "abicheck/extract/flat_map_dependency_scope.py": "5fa66ab2f8ebdbc37d735e3dbad3b6fe1ae3907d7a98eab5c6e6257842e2ea07",
       "abicheck/extract/fortran_ifx_interfaces.py": "698cf41bcf124ab95b55146e5fc0fb19d821043fcee1f3f257a71e26e644df63",
@@ -297,13 +300,13 @@
       "abicheck/extract/macho_object_sizes.py": "389f2f7a510b4b490fb591f8aaa7cc01f72e00b0f4d0c00afe68aed69df35ef4",
       "abicheck/extract/manifest_semantic_ir.py": "618d95d4da3a60c3f60ffd9f22e59d0f51a7cc4bbca045daa8086e2fbe459211",
       "abicheck/extract/member_identity.py": "9045a480f6715aa8e3242b147c88eed503566487a49b7ecc6c57209aabbab102",
-      "abicheck/extract/metadata_attach.py": "a4d2cba939ecf96036f0c974e723c15e68699d9f5ce847c8e9f8b04f0440fa6d",
+      "abicheck/extract/metadata_attach.py": "fcea138c0a27ff6bffdc1f6e64f6c308e0d307814452993b1c2ed64f38123d5c",
       "abicheck/extract/module_private_types.py": "c35e51edfdecf130f8e02319f621efe407bc608bb1e1f78da48f5b0045210188",
       "abicheck/extract/occurrence_dependency_scope.py": "d28ca573fecaecec3c67b784c9d44d516d039824e744179f852f5a89dc135d8e",
       "abicheck/extract/ownership.py": "9285bfc00b5dc3948749004cbe9881b5eb034696b59d405bd0e579f9664fb036",
       "abicheck/extract/ownership_stamp.py": "07e5714eac1e1770aa53f09479b7ae240f2f123ee2b7bf223241f6880233d8d7",
       "abicheck/extract/packages.py": "dbf0f50b9025623e2502c802c25b3735637be4700df25ee0fc88bb90a3db2172",
-      "abicheck/extract/parse_failures.py": "9e526f3cd1a732fa83d1b5e83af06a00c5572034c8416119c8743c5522f4e8c4",
+      "abicheck/extract/parse_failures.py": "fdf38e73acdf9897a8f7ff5fb0051888397a67ae0f7d20fb1fa07fbc9eec36be",
       "abicheck/extract/path_aliases.py": "e4df448bdadc691475adfca99c567df6aa76e5cb421d6faf5de1307d368d1560",
       "abicheck/extract/path_segments.py": "c96f59df6fc126e26c6ca2052c6040d3180aa49f6c1265029eeb7206f0466b22",
       "abicheck/extract/pdb_codeview_types.py": "1bad7440b2b2aa734ee4c292781905eaec8c8c6b34f27bc743a6e5a0705e57d1",
@@ -364,15 +367,15 @@
       "abicheck/symvers_metadata.py": "372737765cd132e6e87ed891dd465d2958e04debbef774e45212ceb3036871cb",
       "abicheck/type_metadata.py": "9997189de8dac522fd1db8be5ae491d811139503f83abaaded89038eb4aa9cdf",
       "abicheck/workflows/dump/elf_fallback.py": "31947cad933371a0d3863476ad34e1f9e3e60f8474b2eddbe161fdc1182eb2fa",
-      "abicheck/workflows/dump/formats.py": "b63993cc108dd1278516afaf44f277ef3bf966bfb54cf0ad33a2a931ec31d776",
-      "abicheck/workflows/dump/macho.py": "ee301926fd430c4eed3128e75b07fc494805ff76d0b2acbcd83fa7a8fc9f424e",
-      "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
-      "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
+      "abicheck/workflows/dump/formats.py": "aef88a622960b96f1758db134660d7980e9e4619fbe9a852a6d792df885c5201",
+      "abicheck/workflows/dump/macho.py": "6a895089b1d3f00cd6cf57840c32f5e64a2e3714e66427c0b7342e986941b24f",
+      "abicheck/workflows/dump/native.py": "26ac51754e67bfeeda1a4f67125695d9f4b991115274374f7bf2bb223e7c5ce7",
+      "abicheck/workflows/dump/pe.py": "b5950147810e19eca68675ba6c11e85dd536888ec3db80b178f93cfe5d3d49aa"
     },
-    "fingerprint": "a854625c57d742e4583dcdb08442c8bc27f95780185f53731bc70660cd9938e5",
+    "fingerprint": "663ee8d9303f0c6b55b1319e0aaf6a9e7e6c7d704d97d7cf00a8809187c715f7",
     "generation": 150,
     "pending_release": true,
-    "reason": "Keep canonical typedef targets and inline dependency evidence after merging current main"
+    "reason": "Retain concrete typedef targets and inline reach evidence on current main"
   },
   "resolver": {
     "files": {
@@ -392,12 +395,12 @@
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
-      "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
+      "abicheck/workflows/elf_dependency_resolver.py": "5aec302027f2a4693a855dec58cf57d30bea8363e3f859a4b3a517ba167fff4e"
     },
-    "fingerprint": "478ef92f56291392e902799dfadf77eaf5ddf70293ed07895793d7ddb815765e",
+    "fingerprint": "74041ddf6c69c2ff47b0d2d40c44ff7a683ad438776cca8fface0803ff64926c",
     "generation": 10,
     "pending_release": true,
-    "reason": "Retain the checked public surface and inline dependency proofs on the merged resolver"
+    "reason": "Merge the existing resolution and cross-tier evidence proofs"
   },
   "source": {
     "files": {
@@ -423,10 +426,10 @@
       "abicheck/buildsource/source_extractors/base.py": "6e58567edf53d8883f749828e0ab12be61ed2a3a18369023e6e5ba38d5e3c1ce",
       "abicheck/buildsource/source_extractors/castxml.py": "b883afc809b89250759af25d8b2813d176047df3c4f2b27d519dfdbfc3bd054c",
       "abicheck/buildsource/source_extractors/castxml_evidence.py": "ce69b014d43f98e1b0229a892ed12dad2acfc583e3ddedf23df1f8e87b13932f",
-      "abicheck/buildsource/source_extractors/clang.py": "5035d215cae9c785fa321335ea5d7ed476337ad47da9c81998f135d8486feb03",
+      "abicheck/buildsource/source_extractors/clang.py": "cdb57bc1effde53b857a587adad82966a673f11d0730b0ab9d1927e28cbbd7fd",
       "abicheck/buildsource/source_extractors/clang_command.py": "c53cece0c81502a583a704c4fa080d3b736bd89f1bb8ded576fdb40508cff466",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
-      "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "86a2ac4c3e3f376de82dfec7d0b279d577fe0f9ff3106874ad30254d43023994",
+      "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "2243d4679d52ba5593321abfebb9b9971e4393dc4c3c4fa5be405322a0b60c6a",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
       "abicheck/buildsource/source_extractors/clang_labels.py": "4a29468388b82a2d6816c501de674720e4771b3eb3f9efa442829add7f5976fd",
       "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "9a3adf6cf377e3018c2af2eaa1acf5bc1bbc7cce7f1f2bbb1dc98fe66b3be36d",
@@ -460,9 +463,9 @@
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "855b81cd87f6738b5a00ad6fe0f521767e8d81f8daa182a75bb4ecd44a0c56d5",
+    "fingerprint": "f1e84c9aa6fb74a1ca7196a2c2507a8281361d20745b957dde5063fbef128d20",
     "generation": 26,
     "pending_release": true,
-    "reason": "Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets"
+    "reason": "Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets. A class fingerprint hashes the class as written: members the compiler adds because one translation unit uses the class no longer enter it."
   }
 }

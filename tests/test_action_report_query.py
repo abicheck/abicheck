@@ -116,6 +116,7 @@ QUERIES = (
     "annotations",
     "operational_verdict",
     "comparison_label",
+    "stack_loadability",
 )
 
 

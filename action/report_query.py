@@ -570,6 +570,11 @@ def answer(report: dict[str, Any], query: str, arg: str = "") -> str | None:
         # construction -- `main` answers every other validity token without
         # ever calling this function.
         return VALIDITY_OK
+    if query == "stack_loadability":
+        # `deps compare` only: will the candidate stack load (pass/warn/fail)?
+        if not _is_stack_verdict(report.get("verdict")):
+            raise CannotTell(query)
+        return str(report["verdict"]["loadability"])
     if query == "assurance_axis":
         return assurance_axis(report)
     if query == "comparison_label":
