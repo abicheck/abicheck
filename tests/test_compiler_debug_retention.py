@@ -36,7 +36,6 @@ def test_debug_retention_model_separates_compiler_and_artifact_policies():
 
 @pytest.mark.abiforge_full
 @pytest.mark.integration
-@pytest.mark.known_gap_canary
 def test_rebuild_debug_retention_schedules_and_class_diagnostics(tmp_path: Path):
     if (platform.system(), platform.machine()) != ("Linux", "x86_64") or not all(
         which(tool) for tool in ("g++", "nm", "readelf")
@@ -81,6 +80,7 @@ def test_rebuild_debug_retention_schedules_and_class_diagnostics(tmp_path: Path)
     assert public["declaration_layout_change"] == {
         "exit": 0,
         "verdict": "NO_CHANGE",
+        "assurance": "partial",
         "changes": [],
     }
     assert public["class_definition_layout_change"]["exit"] == 4
@@ -92,6 +92,7 @@ def test_rebuild_debug_retention_schedules_and_class_diagnostics(tmp_path: Path)
     )
     assert public["class_definition_same_layout"] == {
         "exit": 0,
-        "verdict": "COMPATIBLE_WITH_RISK",
-        "changes": ["public_surface_shrank", "type_removed"],
+        "verdict": "NO_CHANGE",
+        "assurance": "partial",
+        "changes": [],
     }

@@ -405,8 +405,8 @@ split DWARF, distro debuginfo packages, dSYM bundles, PDB files). abicheck
 automatically searches for debug artifacts across multiple locations:
 
 ```text
-1. Split DWARF (.dwo files or .dwp package)
-2. Embedded DWARF (binary itself has .debug_info)
+1. Embedded DWARF (binary itself has .debug_info), with its .dwo/.dwp files
+2. The file .gnu_debuglink names, beside the binary
 3. Build-id tree (/usr/lib/debug/.build-id/<ab>/<cdef...>.debug)
 4. Path mirror (/usr/lib/debug/usr/lib/libfoo.so.debug)
 5. dSYM bundle (macOS: Foo.dylib.dSYM/Contents/Resources/DWARF/Foo.dylib)
@@ -416,7 +416,7 @@ automatically searches for debug artifacts across multiple locations:
 
 | Flag / config key | Description |
 |------|-------------|
-| `--debug-info <path>` | The separate-debug-info input, over all of its transports: a directory containing separate debug files, a detached DWARF debug file (a `.debug` sidecar), or -- on `compare` with directory/package operands -- a debug package (RPM/Deb/tar). Which one a given operand is comes from its content, not its name. Naming a `.pdb` or a DWARF-package (`.dwp`) file *directly* is a usage error: no extraction path reads one, so it would be accepted and silently ignored -- pass the directory holding it (which the resolver searches), or set `debug.pdb_path` for a PDB. Can be repeated. A per-run evidence input -- stays a CLI flag on `dump`/`compare`. Spelled `--debug-root` before plan Phase 7n merged the two; the old spelling exits 64. |
+| `--debug-info <path>` | The separate-debug-info input, over all of its transports: a directory containing separate debug files, a detached DWARF debug file (a `.debug` sidecar, a `.dwp` or `.dwo` file, a dSYM bundle), or -- on `compare` with directory/package operands -- a debug package (RPM/Deb/tar). Which one a given operand is comes from its content, not its name. A `.dwp` package, a `.dwo` file or a dSYM bundle can be named directly too. Naming a `.pdb` is a usage error: set `debug.pdb_path` instead. Can be repeated. A per-run evidence input -- stays a CLI flag on `dump`/`compare`. Spelled `--debug-root` before plan Phase 7n merged the two; the old spelling exits 64. |
 | `--debug-info old=<path>` | Debug info for the old side only (`compare` command). |
 | `--debug-info new=<path>` | Debug info for the new side only (`compare` command). |
 | `dump --debug-info <pkg>` | A usage error: `dump`'s operand is one binary, with no package-extraction stage. Pass the extracted directory, or use `compare --debug-info` on the release packages. |
@@ -442,25 +442,26 @@ export DEBUGINFOD_URLS="https://debuginfod.fedoraproject.org/"
 abicheck compare old-libfoo.so new-libfoo.so
 ```
 
-!!! note "What `--debug-info`/`debug.debuginfod` feed into the DWARF parse today"
-    On `dump` and `compare`, a build-id-tree, path-mirror, or debuginfod-fetched
-    `.debug` file — a separate ELF file distinct from the input binary — is
-    parsed for DWARF instead of the (stripped) input itself: the commands above
-    correctly detect the `libpng16` struct-layout example even though
-    `old/usr/lib64/libfoo.so.1`/`new/usr/lib64/libfoo.so.1` carry no `.debug_info`
-    of their own (P1.1). **Split DWARF** (`.dwo`/`.dwp`, the first entry in the
-    resolver chain above) and **dSYM bundles** (macOS) are resolved and reported
-    (`Debug info: <source>`) but not yet threaded into the parse — a binary
-    whose only debug info takes one of those two shapes still analyzes
-    symbols-only. For those, package the debug info as its own artifact
-    (RPM/Deb/tar, or a dSYM bundle) and pass it on directory/package inputs with
-    the side-aware `--debug-info` flag, which *is* wired into the dump:
+### Which debug files are read
 
-    ```bash
-    abicheck compare libfoo-1.0.rpm libfoo-1.1.rpm \
-        --debug-info old=libfoo-debuginfo-1.0.rpm \
-        --debug-info new=libfoo-debuginfo-1.1.rpm
-    ```
+| Shape | Where it is looked for |
+|---|---|
+| Sections in the binary, plain or compressed (zlib, Zstandard) | the binary. A MinGW DLL carries its DWARF this way too. |
+| `.debug` file | the build-id tree, the path mirror, debuginfod, or the file that `.gnu_debuglink` names: beside the binary, in `.debug/`, or in a `--debug-info` directory. Its checksum must match. |
+| Split DWARF: `.dwo` files or a `.dwp` package | the path recorded in the binary, beside the binary, and in `--debug-info`. A file from another build is not used. |
+| dwz supplementary file | the recorded path, the build-id tree, and in `--debug-info`. |
+| dSYM bundle | beside the `.dylib`, or in `--debug-info`. Its UUID must match. |
+
+When some of this is missing, the comparison continues with what was found and
+the report says what it could not assess, for example `reduced debug info: 2 of
+9 compilation units were built with -g1`. It does not report the types it could
+not read as removed. If nothing describes the types on either side, a run
+without other findings is `UNCONFIRMED` (exit 1), not a clean pass.
+
+Some facts have no DWARF form in older versions: `_Atomic` needs DWARF 5, an
+rvalue reference DWARF 4, a namespace DWARF 3. When the two sides use different
+versions, they are compared in the terms both can express, and the report names
+the construct that was not told apart.
 
 > **What these binary shapes actually look like** (`nm`/`readelf` output for a
 > debug build vs. a fully stripped release vs. a split `.debug` file) is shown

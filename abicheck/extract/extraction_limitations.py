@@ -35,6 +35,8 @@ from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import Element
 
+from ..model.debug_vocabulary import DEBUG_VOCABULARY_KEY
+
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, RecordType, Variable
 
@@ -224,3 +226,49 @@ def record_extraction_limitation(reason: str) -> None:
     sink = _LIMITATION_SINK.get()
     if sink is not None and reason not in sink:
         sink.append(reason)
+
+
+class DebugLimitation(str):
+    """A gap in debug info; headers, when the dump has them, do not share it."""
+
+    __slots__ = ()
+
+
+def record_debug_limitation(reason: str) -> None:
+    """Record *reason*, which concerns only a snapshot read from debug info."""
+    record_extraction_limitation(DebugLimitation(reason))
+
+
+class VocabularyGap(str):
+    """Not a reason but a construct the debug info writes as something else."""
+
+    __slots__ = ()
+
+
+def record_vocabulary_gap(gap: str) -> None:
+    """Record a ``model/debug_vocabulary.py`` *gap* for the snapshot being built."""
+    record_extraction_limitation(VocabularyGap(gap))
+
+
+def add_recorded_limitations(snap: AbiSnapshot, recorded: Iterable[str]) -> None:
+    """Write what a builder's sink collected to the snapshot it built."""
+    recorded = list(dict.fromkeys(recorded))
+    gaps = sorted(entry for entry in recorded if isinstance(entry, VocabularyGap))
+    if gaps:
+        snap.dump_provenance = {
+            **(snap.dump_provenance or {}),
+            DEBUG_VOCABULARY_KEY: [str(gap) for gap in gaps],
+        }
+    for entry in recorded:
+        if isinstance(entry, VocabularyGap) or (
+            isinstance(entry, DebugLimitation) and snap.from_headers
+        ):
+            continue
+        add_snapshot_limitation(snap, str(entry))
+
+
+#: Clang writes a bit-precise integer's storage size and drops its width.
+BIT_INT_WIDTH_UNRECORDED = (
+    "DWARF records only the storage size of this library's _BitInt types, so a "
+    "width change that keeps the storage size is not visible in debug info"
+)

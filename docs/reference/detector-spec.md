@@ -17,7 +17,7 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `api_depends_on_consumer_env` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `api_depends_on_consumer_env` | — |
 | `array_cookie_changed` | breaking | `BREAKING` | `error` | L2 | `array_cookie_changed` | — |
 | `atomic_qualifier_changed` | breaking | `BREAKING` | `error` | L1 | `atomic_qualifier_changed` | [case116](examples/case116_atomic_qualifier_changed.md) |
-| `base_class_access_narrowed` | api_break | `API_BREAK` | `warning` | L2 | `base_class_access_narrowed` | — |
+| `base_class_access_narrowed` | api_break | `API_BREAK` | `warning` | L1 | `base_class_access_narrowed` | — |
 | `base_class_offset_changed` | breaking | `BREAKING` | `error` | L1 | `base_class_offset_changed` | [case140](examples/case140_empty_base_optimization_lost.md) |
 | `base_class_position_changed` | breaking | `BREAKING` | `error` | L1 | `base_class_position_changed` | [case60](examples/case60_base_class_position_changed.md) |
 | `base_class_virtual_changed` | breaking | `BREAKING` | `error` | L1 | `base_class_virtual_changed` | [case167](examples/case167_base_became_virtual.md) |
@@ -165,9 +165,9 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `func_removed_elf_only` | breaking | `BREAKING` | `error` | L0 | `func_removed_elf_only` | [case182](examples/case182_accidental_export_removed_still_breaking.md), [case217](examples/case217_export_loss_weak_binding_demoted.md), [case218](examples/case218_export_loss_strong_binding_stays_breaking.md), [case86](examples/case86_tag_struct_renamed.md), +1 |
 | `func_return_changed` | breaking | `BREAKING` | `error` | L1 | `func_return_changed` | [case102](examples/case102_frozen_runtime_signature_changed.md), [case10](examples/case10_return_type.md), [case46](examples/case46_pointer_chain_type_change.md), [case70](examples/case70_flexible_array_member_changed.md), +1 |
 | `func_return_covariant_narrowed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `func_return_covariant_narrowed` | — |
-| `func_return_pointee_qualifier_added` | api_break | `API_BREAK` | `warning` | L2 | `func_return_pointee_qualifier_added` | [case211](examples/case211_return_pointee_gained_const.md) |
-| `func_return_pointee_qualifier_changed` | api_break | `API_BREAK` | `warning` | L2 | `func_return_pointee_qualifier_changed` | [case215](examples/case215_return_double_pointer_lost_const.md) |
-| `func_return_pointee_qualifier_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `func_return_pointee_qualifier_removed` | — |
+| `func_return_pointee_qualifier_added` | api_break | `API_BREAK` | `warning` | L1 | `func_return_pointee_qualifier_added` | [case211](examples/case211_return_pointee_gained_const.md) |
+| `func_return_pointee_qualifier_changed` | api_break | `API_BREAK` | `warning` | L1 | `func_return_pointee_qualifier_changed` | [case215](examples/case215_return_double_pointer_lost_const.md) |
+| `func_return_pointee_qualifier_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `func_return_pointee_qualifier_removed` | — |
 | `func_static_changed` | breaking | `BREAKING` | `error` | L1 | `func_static_changed` | [case21](examples/case21_method_became_static.md) |
 | `func_variadic_added` | breaking | `BREAKING` | `error` | L2 | `func_variadic_added` | — |
 | `func_variadic_removed` | breaking | `BREAKING` | `error` | L2 | `func_variadic_removed` | — |
@@ -256,8 +256,8 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `param_default_value_changed` | quality | `COMPATIBLE` | `warning` | L2 | `param_default_value_changed` | [case32](examples/case32_param_defaults.md) |
 | `param_default_value_removed` | api_break | `API_BREAK` | `warning` | L2 | `param_default_value_removed` | [case123](examples/case123_default_argument_removed.md), [case32](examples/case32_param_defaults.md) |
 | `param_lost_va_list` | quality | `COMPATIBLE` | `warning` | L2 | `param_lost_va_list` | — |
-| `param_pointee_qualifier_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `param_pointee_qualifier_added` | [case186](examples/case186_c_api_pointee_const_abi_neutral.md) |
-| `param_pointee_qualifier_changed` | api_break | `API_BREAK` | `warning` | L2 | `param_pointee_qualifier_changed` | — |
+| `param_pointee_qualifier_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `param_pointee_qualifier_added` | [case186](examples/case186_c_api_pointee_const_abi_neutral.md) |
+| `param_pointee_qualifier_changed` | api_break | `API_BREAK` | `warning` | L1 | `param_pointee_qualifier_changed` | — |
 | `param_pointer_level_changed` | breaking | `BREAKING` | `error` | L1 | `param_pointer_level_changed` | [case33](examples/case33_pointer_level.md) |
 | `param_renamed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `param_renamed` | — |
 | `param_restrict_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `param_restrict_added` | [case207](examples/case207_pointer_parameter_gained_restrict.md) |
@@ -423,7 +423,7 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `type_added` | addition | `COMPATIBLE` | `warning` | L2 | `type_added` | — |
 | `type_alignment_changed` | breaking | `BREAKING` | `error` | L1 | `type_alignment_changed` | [case42](examples/case42_type_alignment_changed.md) |
 | `type_base_changed` | breaking | `BREAKING` | `error` | L1 | `type_base_changed` | [case188](examples/case188_public_class_private_base_class.md), [case37](examples/case37_base_class.md), [case72](examples/case72_covariant_return_changed.md) |
-| `type_became_abstract` | api_break | `API_BREAK` | `warning` | L2 | `type_became_abstract` | — |
+| `type_became_abstract` | api_break | `API_BREAK` | `warning` | L1 | `type_became_abstract` | — |
 | `type_became_final` | api_break | `API_BREAK` | `warning` | L2 | `type_became_final` | [case125](examples/case125_class_became_final.md) |
 | `type_became_opaque` | breaking | `BREAKING` | `error` | L1 | `type_became_opaque` | [case28](examples/case28_typedef_opaque.md) |
 | `type_deprecated_added` | quality | `COMPATIBLE` | `warning` | L2 | `type_deprecated_added` | — |

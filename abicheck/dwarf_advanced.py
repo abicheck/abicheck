@@ -55,6 +55,8 @@ from .dwarf_utils import (
     resolve_type_die as _resolve_type_die,
 )
 from .extract import dwarf_subtree_index as _dsi
+from .extract.dwarf_records import is_static_data_member
+from .extract.dwarf_refs import absolute_ref, die_at
 from .extract.dwarf_type_alignment import (
     _NATURAL_ALIGN,
     _aggregate_has_unaligned_member,
@@ -461,10 +463,7 @@ def _type_ref_offset(die: Any, CU: Any) -> int | None:
     attr = die.attributes.get("DW_AT_type")
     if attr is None:
         return None
-    raw = attr.value
-    if not isinstance(raw, int):
-        return None
-    return raw if attr.form == "DW_FORM_ref_addr" else raw + CU.cu_offset
+    return absolute_ref(attr, CU) if isinstance(attr.value, int) else None
 
 
 def _param_trait(die: Any, CU: Any, cache: _DwarfTypeCache | None) -> str | None:
@@ -492,7 +491,7 @@ def _param_trait_for_ref(
     if cache is not None and ref in cache.param_trait:
         return cache.param_trait[ref]
     try:
-        t0 = CU.get_DIE_from_refaddr(ref)
+        t0 = die_at(CU, ref)
     except Exception:  # noqa: BLE001 -- same tolerance as resolve_type_die
         t0 = None
     trait = _value_abi_trait_for_type(t0, CU, cache)
@@ -642,7 +641,7 @@ def _check_packed(
     meta.all_struct_names.add(name)
 
     for child in die.iter_children():
-        if child.tag != "DW_TAG_member":
+        if child.tag != "DW_TAG_member" or is_static_data_member(child):
             continue
         if _attr_int(child, "DW_AT_bit_size"):
             continue  # bitfields: skip (always "misaligned" by nature)

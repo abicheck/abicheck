@@ -55,10 +55,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...pr_comment import build_model, render_comment, should_post
-from ...pr_comment_render import insert_notes
-from ...pr_comment_sections import _close_open_details
-
 #: GitHub's documented comment-body limit, in characters.
 GITHUB_COMMENT_CHAR_LIMIT = 65_536
 #: The byte limit behind it (the column is a 262,144-byte ``mediumblob``).
@@ -238,6 +234,8 @@ def bound_to_bytes(text: str, max_bytes: int, note: str) -> tuple[str, bool]:
         return "", bool(text)
     if _byte_len(text) <= max_bytes:
         return text, False
+    from ...pr_comment_sections import _close_open_details
+
     budget = max_bytes - _byte_len(note)
     lines = text.split("\n")
     kept: list[str] = []
@@ -340,6 +338,11 @@ def render_report(
         return RenderedReport(
             body="", has_content=False, truncated=False, reason="never"
         )
+    # Here, not at the top: every Action helper command loads this module, and
+    # only this function needs the comparison classifiers the renderer imports.
+    from ...pr_comment import build_model, render_comment, should_post
+    from ...pr_comment_render import insert_notes
+
     model = build_model(
         dict(report),
         gate_api_break=gate_api_break,

@@ -1,11 +1,9 @@
-"""Known-gap canary: a record the old binary only declares in DWARF reads as added.
+"""A record one side only declares in DWARF is neither added nor removed.
 
 GCC emits only a declaration DIE for a class with a virtual base and no key
-function in a TU that never constructs it. When the new library carries the
-definition, abicheck reads the type as added and the run as COMPATIBLE, so
-the 16 -> 8 byte size change and the lost virtual base vanish at DWARF-only
-depth. ``docs/contribute/known-gaps.md`` names this canary; when it fails the
-gap moved.
+function in a TU that never constructs it. When the other library carries the
+definition, the layouts cannot be compared: no type appeared or vanished, and
+the run says what it did not compare.
 """
 
 from __future__ import annotations
@@ -55,9 +53,13 @@ def _build(tmp: Path, name: str, src: str) -> Path:
     return out
 
 
-@pytest.mark.known_gap_canary
-def test_declaration_only_old_record_reads_as_added(tmp_path: Path) -> None:
-    old, new = _build(tmp_path, "old", OLD), _build(tmp_path, "new", NEW)
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_one_sided_definition_is_undecided(tmp_path: Path, reverse: bool) -> None:
+    sources = [("declares", OLD), ("defines", NEW)]
+    old, new = (
+        _build(tmp_path, name, text)
+        for name, text in (reversed(sources) if reverse else sources)
+    )
     report = tmp_path / "r.json"
     subprocess.run(
         abicheck_command("compare", str(old), str(new), "-o", f"json={report}"),
@@ -66,12 +68,7 @@ def test_declaration_only_old_record_reads_as_added(tmp_path: Path) -> None:
         timeout=600,
     )
     data = json.loads(report.read_text())
-    kinds = {c["kind"] for c in data.get("changes", [])}
-    # The gapped answer: only additions, no size or base change, not breaking.
-    assert "type_added" in kinds
-    assert not kinds & {
-        "type_size_changed",
-        "base_class_virtual_changed",
-        "type_base_changed",
-    }
-    assert data["verdict"] in ("COMPATIBLE", "NO_CHANGE")
+    assert [c["kind"] for c in data["changes"] if c["symbol"] != "DT_SONAME"] == []
+    assurance = data["analysis_assurance"]
+    assert assurance["status"] == "partial"
+    assert "only declares LD2" in json.dumps(assurance)

@@ -58,26 +58,30 @@ from .extract import (
     dwarf_member_functions as _members,
     dwarf_member_pointer as _member_pointer,
     dwarf_standard_layout as _sl,
+    dwarf_type_identities as _ti,
     dwarf_unnamed_records as _unnamed,
     dwarf_vtable_completeness as _dvc,
 )
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact as _type_abi_fact
+from .extract.dwarf_access import access_from_dwarf as _access_from_dwarf
 from .extract.dwarf_decl_file import decl_header_location
 from .extract.dwarf_declaration_signatures import (
     pointer_depth as _pointer_depth,
-    value_record_identity as _value_record_identity,
 )
+from .extract.dwarf_definition_view import definition_view
 from .extract.dwarf_records import (
-    access_from_dwarf as _access_from_dwarf,
     admit_subprogram as _admit_subprogram,
     backfill_variable_alignment as _backfill_variable_alignment,
     bitfield_offset_bits,
-    default_member_access_for_tag as _default_member_access_for_tag,
     format_qualified_type_name as _format_qualified_type_name,
+    is_static_data_member,
     local_vptr_member_offset_bits as _local_vptr_member_offset_bits,
     record_kind_from_tag as _record_kind_from_tag,
+    value_cv,
     variable_is_const as _variable_is_const,
 )
+from .extract.dwarf_reduced_units import described_units
+from .extract.dwarf_refs import full_member_declaration
 from .extract.dwarf_scope import (
     function_entity_id as _dwarf_function_entity_id,
     namespace_scope_segment as _namespace_scope_segment,
@@ -86,9 +90,11 @@ from .extract.dwarf_scope import (
 )
 from .extract.dwarf_signature_limits import missing_record_definitions
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
-from .extract.dwarf_type_names import strip_type_decorators as _strip_type_decorators
-from .extract.dwarf_variable_alignment import dwarf_variable_layout_facts
-from .extract.dwarf_variable_identity import variable_definition_view
+from .extract.dwarf_template_names import declared_name
+from .extract.dwarf_variable_alignment import (
+    RecordAlignments as _RecordAlignments,
+    dwarf_variable_layout_facts,
+)
 from .extract.dwarf_vptr_resolution import finalize_vptr_offsets
 from .extract.elf_pure_virtual_slots import PureVirtualEvidence
 from .extract.parse_failures import note_debug_info_read_failure
@@ -110,6 +116,7 @@ from .model import (
     record_layout_facts,
 )
 from .model.abi_fundamental import AbiFundamental
+from .model.atomic_spelling import atomic_spelling
 from .model.export_index import ExportMatch, match_export
 from .model.identity import (
     EntityId,
@@ -149,6 +156,8 @@ class DwarfDeclarations:
     )
 
     extraction_limitations: tuple[str, ...] = ()
+    #: Records the debug info names but never defines.
+    undefined_records: tuple[str, ...] = ()
 
 
 def extract_dwarf_declarations(
@@ -174,6 +183,9 @@ def extract_dwarf_declarations(
             builder._record_leaf_owner,
             builder.typedefs,
             builder.functions,
+        ),
+        undefined_records=tuple(
+            sorted(builder._declaration_only.keys() - builder._record_by_qualified_name)
         ),
         functions=builder.functions,
         variables=builder.variables,
@@ -281,9 +293,9 @@ class _DwarfSnapshotBuilder:
         # Type resolution cache: (cu_offset, die_offset) -> (name, byte_size)
         self._type_cache: dict[tuple[int, int], tuple[str, int]] = {}
 
-        # Track types referenced by exported functions/variables for
-        # transitive reachability filtering
-        self._referenced_type_names: set[str] = set()
+        # Qualified names of the types each slot names (dwarf_type_identities).
+        self._identities = _ti.TypeIdentities()
+        self._alignments = _RecordAlignments()
 
         # Dedup: prevent double-registration of types/enums across CUs
         self._seen_type_names: set[str] = set()
@@ -409,7 +421,7 @@ class _DwarfSnapshotBuilder:
         """
         low_memory = dwarf_low_memory_mode(dwarf)
         # First pass: extract all functions, variables, types, enums, typedefs
-        for CU in dwarf.iter_CUs():
+        for CU in described_units(dwarf, self._elf_path, self.variables):
             try:
                 self._process_cu(CU)
             except Exception as exc:  # noqa: BLE001
@@ -425,6 +437,7 @@ class _DwarfSnapshotBuilder:
         # Second pass: resolve vptr_offset_bits for types whose vtable is
         # entirely inherited — needs every record type in self.types, not
         # just this CU's (see extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring).
+        self._alignments.finish()
         finalize_vptr_offsets(
             self.types,
             record_die_index=self._record_die_index,
@@ -436,9 +449,7 @@ class _DwarfSnapshotBuilder:
         _sl.collector_for(self).finalize()  # standard layout: needs every record
         _dvc.finalize_vtable_evidence_completeness(self)  # T9, needs every CU walked
 
-        # Third pass: filter types to only those reachable from
-        # exported symbols (transitive closure)
-        self._filter_types_by_reachability()
+        self._identities.finalize()  # needs every type DIE named
 
     def _process_cu(self, CU: Any) -> None:
         """Walk all DIEs in one Compilation Unit."""
@@ -467,7 +478,7 @@ class _DwarfSnapshotBuilder:
             next_scope_path = scope_path
             # Absent DW_AT_accessibility matches the ENCLOSING default (PR #1015).
             next_default_access = (
-                _default_member_access_for_tag(tag)
+                _ti.default_member_access(tag, CU)
                 if tag in _RECORD_TYPE_TAGS
                 else default_access
             )
@@ -490,6 +501,8 @@ class _DwarfSnapshotBuilder:
             elif tag == "DW_TAG_variable":
                 self._process_variable(die, CU, scope, scope_path)
             elif tag in _RECORD_TYPE_TAGS:
+                die, scope, scope_path = definition_view(die, CU, scope, scope_path)
+                die_name = declared_name(die)
                 qualified = f"{scope}::{die_name}" if (scope and die_name) else die_name
                 children = list(die.iter_children())
                 self._process_record_type(die, CU, scope, scope_path, children)
@@ -507,6 +520,7 @@ class _DwarfSnapshotBuilder:
                 # Enumerators are consumed here; the enum itself is not descended
                 # (not in _DESCEND_TAGS), so this list is used exactly once.
                 children = list(die.iter_children())
+                die, scope, scope_path = definition_view(die, CU, scope, scope_path)
                 self._process_enum(die, CU, scope, scope_path, children)
             elif tag == "DW_TAG_typedef":
                 self._process_typedef(die, CU, scope, scope_path)
@@ -545,6 +559,8 @@ class _DwarfSnapshotBuilder:
         if resolved is None:
             return
         name, decl, scope, scope_path, default_access = resolved
+        if decl is not None:
+            decl = full_member_declaration(decl)
         mangled = _members.chained_linkage_name(die, CU) or name
         qualified_name = f"{scope}::{name}" if scope else name
 
@@ -629,12 +645,13 @@ class _DwarfSnapshotBuilder:
         """
         attrs = decl if decl is not None else die
         # A definition usually leaves the return type on its declaration.
-        typed = die if "DW_AT_type" in die.attributes else attrs
+        typed = _members.typed_link(die, CU)
+        if "DW_AT_type" not in typed.attributes:
+            typed = attrs
         ret_type, ret_ptr_depth = "void", 0
         if "DW_AT_type" in typed.attributes:
             ret_type, _ = self._resolve_type(typed, CU)
             ret_ptr_depth = _pointer_depth(typed, CU)
-        self._referenced_type_names.add(ret_type)
 
         param_dies, is_variadic = _members.parameters_and_variadic(die, CU)
         params = [
@@ -659,7 +676,7 @@ class _DwarfSnapshotBuilder:
 
         vtable_index = _members.vtable_slot(attrs)
 
-        return Function(
+        function = Function(
             name=qualified_name if scope else name,
             mangled=mangled,
             return_type=ret_type,
@@ -670,7 +687,7 @@ class _DwarfSnapshotBuilder:
             is_virtual=is_virtual,
             is_extern_c=is_extern_c,
             vtable_index=vtable_index,
-            is_static=quals.is_static,
+            is_static=quals.is_static and not _members.has_explicit_object(mangled),
             is_pure_virtual=is_pure_virtual,
             access=access,
             return_pointer_depth=ret_ptr_depth,
@@ -679,7 +696,8 @@ class _DwarfSnapshotBuilder:
             is_explicit=is_explicit,
             is_const=quals.is_const,
             is_volatile=quals.is_volatile,
-            ref_qualifier=quals.ref_qualifier,
+            ref_qualifier=quals.ref_qualifier
+            or _members.mangled_ref_qualifier(mangled),
             is_variadic=is_variadic,
             # ADR-063 Phase 2 -- see dwarf_scope.function_entity_id.
             entity_id=_dwarf_function_entity_id(
@@ -692,6 +710,8 @@ class _DwarfSnapshotBuilder:
             ),
             is_explicit_fact=is_explicit_fact,
         )
+        self._identities.slot(function, "return_type_identities_fact", typed, CU)
+        return function
 
     def _is_abi_relevant_export(self, name: str) -> bool:
         """Return True when *name* belongs to this DSO's own ABI surface."""
@@ -708,7 +728,6 @@ class _DwarfSnapshotBuilder:
             return Param(name=name, type="?", is_va_list_fact=Fact.unsupported())
 
         type_name, _ = self._resolve_type(die, CU)
-        self._referenced_type_names.add(type_name)
 
         ptr_depth = _pointer_depth(die, CU)
         kind = ParamKind.VALUE
@@ -723,15 +742,16 @@ class _DwarfSnapshotBuilder:
             elif type_die.tag == "DW_TAG_rvalue_reference_type":
                 kind = ParamKind.RVALUE_REF
 
-        return Param(
+        param = Param(
             name=name,
             type=type_name,
             kind=kind,
             pointer_depth=ptr_depth,
             is_va_list_fact=Fact.unsupported(),
             type_abi_fact=_type_abi_fact(die, CU),
-            type_identities_fact=_value_record_identity(die, CU),
         )
+        self._identities.slot(param, "type_identities_fact", die, CU)
+        return param
 
     # -------------------------------------------------------------------
     # Variable extraction
@@ -741,7 +761,7 @@ class _DwarfSnapshotBuilder:
         self, die: Any, CU: Any, scope: str, scope_path: ScopePath = ()
     ) -> None:
         """Extract a variable from DW_TAG_variable."""
-        die, scope, scope_path = variable_definition_view(die, CU, scope, scope_path)
+        die, scope, scope_path = definition_view(die, CU, scope, scope_path)
         if not _attr_bool(die, "DW_AT_external"):
             return
         name = _attr_str(die, "DW_AT_name")
@@ -763,26 +783,26 @@ class _DwarfSnapshotBuilder:
         type_name, is_const = "?", False
         if "DW_AT_type" in die.attributes:
             type_name, _ = self._resolve_type(die, CU)
-            self._referenced_type_names.add(type_name)
             type_die = _resolve_type_die(die, CU)  # see variable_is_const's docstring
             is_const = _variable_is_const(type_die, CU)
 
         qualified_name = f"{scope}::{name}" if scope else name
 
-        self.variables.append(
-            Variable(
-                name=qualified_name if scope else name,
-                mangled=mangled,
-                type=type_name,
-                visibility=Visibility.PUBLIC,
-                **debug_info_surface_facts(exported=var_export),
-                is_const=is_const,
-                **dwarf_variable_layout_facts(die, CU),
-                entity_id=_dwarf_variable_entity_id(  # ADR-063 Phase 2: dwarf_scope
-                    scope_path, name, mangled, bool(linkage_name)
-                ),
-            )
+        variable = Variable(
+            name=qualified_name if scope else name,
+            mangled=mangled,
+            type=type_name,
+            visibility=Visibility.PUBLIC,
+            **debug_info_surface_facts(exported=var_export),
+            is_const=is_const,
+            **dwarf_variable_layout_facts(die, CU),
+            entity_id=_dwarf_variable_entity_id(  # ADR-063 Phase 2: dwarf_scope
+                scope_path, name, mangled, bool(linkage_name)
+            ),
+            embedded_aggregate=_unnamed.owned_by(die, CU, self._resolve_type),
         )
+        self._identities.slot(variable, "type_identities_fact", die, CU)
+        self.variables.append(variable)
 
     # -------------------------------------------------------------------
     # Record type (struct/class/union) extraction
@@ -831,6 +851,7 @@ class _DwarfSnapshotBuilder:
         typedef path (``typedef struct { ... } Point;``) the TYPEDEF's own
         bare name, the same borrowing *qualified* already does.
         """
+        self._identities.name(die, qualified)
         byte_size = _attr_int(die, "DW_AT_byte_size")
         short = leaf_name or qualified
         if self._record_leaf_owner.setdefault(short, qualified) != qualified:
@@ -875,7 +896,6 @@ class _DwarfSnapshotBuilder:
             virtual_base_edges,
         ) = self._collect_record_type_children(die, CU, children)
 
-        alignment = _attr_int(die, "DW_AT_alignment")
         is_opaque = byte_size == 0 and not fields
         source_loc = self._resolve_decl_file(die, CU)
 
@@ -887,7 +907,6 @@ class _DwarfSnapshotBuilder:
             kind=kind,
             entity_id=entity_id_for_type(scope_path, leaf_name),
             size_bits=byte_size * 8 if byte_size > 0 else None,
-            alignment_bits=alignment * 8 if alignment > 0 else None,
             fields=fields,
             bases=bases,
             virtual_bases=virtual_bases,
@@ -905,6 +924,9 @@ class _DwarfSnapshotBuilder:
             ),
         )
         self.types.append(rec)
+        self._identities.of_bases(rec, die, children, CU)
+        kids = children if children is not None else list(die.iter_children())
+        self._alignments.add(rec, die, kids)
         _sl.collector_for(self).add(die, children, rec)
         self._record_by_qualified_name[qualified] = rec
         # Registered unconditionally, so extract.dwarf_vptr_resolution.finalize_vptr_offsets can resolve THIS type as somebody else's
@@ -1010,7 +1032,7 @@ class _DwarfSnapshotBuilder:
         base_edges: list[tuple[str, int | None, tuple[int, int] | None]] = []
         virtual_base_edges: list[tuple[str, tuple[int, int] | None]] = []
         own_vptr_offset_bits: int | None = None
-        default_access = _default_member_access_for_tag(die.tag)
+        default_access = _ti.default_member_access(die.tag, CU)
 
         kids = children if children is not None else die.iter_children()
         for child in kids:
@@ -1117,6 +1139,8 @@ class _DwarfSnapshotBuilder:
         under the clang+DWARF backend instead of always resolving to
         ``offset_bits=None`` (Codex review).
         """
+        if is_static_data_member(die):
+            return []  # not in the object: the variable DIE describes it
         name = _attr_str(die, "DW_AT_name")
         if not name:
             return self._flatten_anonymous_member(die, CU, default_access)
@@ -1163,16 +1187,9 @@ class _DwarfSnapshotBuilder:
         access = _access_from_dwarf(access_val, default_access)
 
         # Const / volatile
-        is_const = False
-        is_volatile = False
-        type_die = _resolve_type_die(die, CU)
-        if type_die is not None:
-            if type_die.tag == "DW_TAG_const_type":
-                is_const = True
-            elif type_die.tag == "DW_TAG_volatile_type":
-                is_volatile = True
+        is_const, is_volatile = value_cv(die, CU)
 
-        return [
+        field = [
             TypeField(
                 name=name,
                 type=type_name,
@@ -1199,6 +1216,8 @@ class _DwarfSnapshotBuilder:
                 deprecated_fact=Fact.unsupported(),
             )
         ]
+        self._identities.slot(field[0], "type_identities_fact", die, CU)
+        return field
 
     def _flatten_anonymous_member(
         self,
@@ -1359,16 +1378,16 @@ class _DwarfSnapshotBuilder:
         *scope_path*/*leaf_name* mirror ``_process_record_type_named``'s own
         ``EntityId`` components -- see that method's docstring.
         """
+        self._identities.name(die, qualified)
+        byte_size = _attr_int(die, "DW_AT_byte_size")
+        if byte_size == 0 or "DW_AT_declaration" in die.attributes:
+            return  # its enumerators are in the definition, or nowhere
         if qualified in self._seen_enum_names:
             if qualified not in self._logged_enum_dups:
                 self._logged_enum_dups.add(qualified)
                 log.debug("Duplicate enum skipped (first-wins): %s", qualified)
             return
         self._seen_enum_names.add(qualified)
-
-        byte_size = _attr_int(die, "DW_AT_byte_size")
-        if byte_size == 0:
-            return  # declaration-only
 
         # Underlying type
         underlying = "int"
@@ -1426,6 +1445,8 @@ class _DwarfSnapshotBuilder:
                 target_tag = target.tag
 
                 if target_tag in _RECORD_TYPE_TAGS:
+                    if not target_name:
+                        self._identities.name(target, qualified)
                     if not target_name and qualified not in self._seen_type_names:
                         # Anonymous struct/union — register under the qualified
                         # typedef name so same-named typedefs in different
@@ -1434,6 +1455,8 @@ class _DwarfSnapshotBuilder:
                             target, CU, qualified, scope_path, name
                         )
                 elif target_tag == "DW_TAG_enumeration_type":
+                    if not target_name:
+                        self._identities.name(target, qualified)
                     if not target_name and qualified not in self._seen_enum_names:
                         # Anonymous enum — register under the qualified typedef name
                         self._process_enum_named(
@@ -1491,58 +1514,6 @@ class _DwarfSnapshotBuilder:
             demangled_dynamic=self._demangled_exports,
             demangle=_demangle_mod.demangle,
         )
-
-    def _filter_types_by_reachability(self) -> None:
-        """Filter types and enums to only those reachable from exports.
-
-        After functions and variables are extracted, _referenced_type_names
-        contains the directly referenced types. We transitively include
-        types referenced by fields of those types.
-        """
-        type_map: dict[str, RecordType] = {t.name: t for t in self.types}
-
-        queue = collections.deque(self._referenced_type_names)
-        reachable: set[str] = set(self._referenced_type_names)
-
-        while queue:
-            type_name = queue.popleft()
-            rec = type_map.get(type_name)
-            if rec is None:
-                continue
-            for field in rec.fields:
-                # Strip pointer/reference/const/volatile/array suffixes
-                base = _strip_type_decorators(field.type)
-                if base not in reachable:
-                    reachable.add(base)
-                    queue.append(base)
-            # Follow only present base facts (ADR-063).
-            bases_fact = rec.bases_fact
-            rec_bases = (
-                bases_fact.value
-                if bases_fact is not None
-                and bases_fact.is_present
-                and bases_fact.value is not None
-                else []
-            )
-            virtual_bases_fact = rec.virtual_bases_fact
-            rec_virtual_bases = (
-                virtual_bases_fact.value
-                if virtual_bases_fact is not None
-                and virtual_bases_fact.is_present
-                and virtual_bases_fact.value is not None
-                else []
-            )
-            for base_name in rec_bases + rec_virtual_bases:
-                if base_name not in reachable:
-                    reachable.add(base_name)
-                    queue.append(base_name)
-
-        # Filter: keep all types for now (DWARF types from file-scope are
-        # generally ABI-relevant). The reachability set is stored for
-        # future stricter filtering if needed.
-        # NOTE: We don't filter aggressively because DWARF file-scope types
-        # (structs, enums visible in headers) are almost always ABI-relevant.
-        # Over-filtering would miss important type changes.
 
     # -------------------------------------------------------------------
     # Type resolution helpers
@@ -1611,12 +1582,11 @@ class _DwarfSnapshotBuilder:
             )
 
         if tag == "DW_TAG_atomic_type":
-            # Spelled "_Atomic" (not the generic tag.split() lowercase form) so
-            # it matches the C11 keyword diff_atomic.py's _has_atomic() looks for.
+            # The C11 keyword diff_atomic.py's _has_atomic() looks for.
             inner_info = self._resolve_inner_info(die, CU, depth)
             if inner_info is None:
                 return ("_Atomic", 0)
-            return (f"_Atomic {inner_info[0]}", inner_info[1])
+            return (atomic_spelling(inner_info[0]), inner_info[1])
 
         if tag == "DW_TAG_typedef":
             name = _attr_str(die, "DW_AT_name")

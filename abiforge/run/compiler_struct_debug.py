@@ -324,6 +324,7 @@ def _public_controls(work: Path, cover: dict[Profile, Profile]) -> dict[str, Any
         result[case] = {
             "exit": command.steps[-1].exit,
             "verdict": report["verdict"],
+            "assurance": report["analysis_assurance"]["status"],
             "changes": sorted(
                 (change["kind"], change["symbol"]) for change in report["changes"]
             ),

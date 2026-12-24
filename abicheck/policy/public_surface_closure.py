@@ -138,6 +138,7 @@ from .public_template_instantiations import (
     admit_public_template_instantiations,
     admitted_template_exports,
 )
+from .rtti_surface_seeds import exported_typeinfo_records
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
@@ -732,7 +733,8 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         record_identities,
         INTERNAL_NAMESPACE_SEED_VETO.matches,
     )
-    seed_types |= _public_header_typedef_seeds(snap) | reexported.keys()
+    seed_types |= _public_header_typedef_seeds(snap) | exported_typeinfo_records(snap)
+    seed_types |= reexported.keys()
     collect_header_origin_unknown_types(
         snap,
         surface,
@@ -742,9 +744,8 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         ),
     )
 
-    # CastXML can omit all uninstantiated declarations in a template-only
-    # header. Joined reachability can still prove a public root. Together
-    # with declaration origins, it supplies the scoping provenance.
+    # CastXML can omit all uninstantiated declarations in a template-only header.
+    # Joined reachability can still prove a public root and scoping provenance.
     inline_reach = snap.cxx_inline_reach
     has_inline_roots = bool(
         inline_reach and (inline_reach.reached or inline_reach.symbols)

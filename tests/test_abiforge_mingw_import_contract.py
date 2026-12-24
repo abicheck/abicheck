@@ -104,7 +104,6 @@ def test_optimized_dll_satisfies_declared_imports_but_loses_old_export(tmp_path)
     compared_snapshots = compare(baseline, candidate)
     assert compared_snapshots.verdict.value == "BREAKING"
     assert any(
-        change.symbol == length.decode()
-        and change.kind.value == "func_removed_elf_only"
+        change.symbol == length.decode() and change.kind.value == "func_removed"
         for change in compared_snapshots.changes
     )

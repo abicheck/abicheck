@@ -68,8 +68,10 @@ from .extract.debug_section_presence import (
     note_orphaned_debug_sections,
     note_unit_past_section,
 )
+from .extract.dwarf_reduced_units import record_vocabulary
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.parse_failures import note_debug_info_read_failure
+from .extract.pe_dwarf import read_pe_dwarf
 from .extract.progress import timed
 from .model.dwarf_facts import AdvancedExtractionStatus
 
@@ -223,6 +225,17 @@ def _macho_dsym_session(
     return session, AdvancedExtractionStatus.COMPLETED
 
 
+def open_dsym_session(so_path: Path, dsym: Path | None) -> DwarfSession | None:
+    """The DWARF of Mach-O *so_path* from *dsym*, or from the bundle beside it."""
+    if dsym is None:
+        return open_dwarf_session(so_path)
+    f = open(so_path, "rb")  # noqa: SIM115 - owned by the session
+    session, _reason = _macho_session_from_bundle(so_path, dsym, f)
+    if session is None:
+        f.close()
+    return session
+
+
 def parse_dwarf_from_macho_dsym(
     so_path: Path,
     dsym: Path,
@@ -308,6 +321,18 @@ def _open_dwarf_session_with_status(
             f.close()
             return None, AdvancedExtractionStatus.NOT_RUN
 
+        if magic[:2] == b"MZ":
+            located = True
+            found = read_pe_dwarf(Path(so_path))
+            if found is None:
+                f.close()
+                return None, AdvancedExtractionStatus.COMPLETED
+            dwarf, arch = found
+            return (
+                DwarfSession(Path(so_path), f, elf=None, dwarf=dwarf, arch=arch),
+                AdvancedExtractionStatus.COMPLETED,
+            )
+
         elf = ELFFile(f)  # type: ignore[no-untyped-call]
 
         if not has_real_dwarf_info(elf):
@@ -369,6 +394,7 @@ def parse_dwarf_from_session(
     for CU in session.dwarf.iter_CUs():
         note_unit_past_section(CU, session.dwarf)
         try:
+            record_vocabulary(CU)
             _meta_process_cu(CU, meta, type_cache)
         except Exception as exc:  # noqa: BLE001
             log.warning("parse_dwarf: meta CU skipped in %s: %s", session.path, exc)

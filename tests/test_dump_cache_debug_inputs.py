@@ -67,13 +67,15 @@ INPUTS = [
         True,
         id="pe-adjacent-pdb",
     ),
+    # No ``.gnu_debuglink`` section names the file; a library with one is covered
+    # by ``test_dwarf_transports_integration.py``.
     pytest.param(
         "elf",
         "libk.so",
         b"\x7fELF" + b"\0" * 60,
         _elf_debuglink,
         False,
-        id="elf-gnu-debuglink-not-read-by-default",
+        id="elf-debug-file-no-link-names",
     ),
 ]
 

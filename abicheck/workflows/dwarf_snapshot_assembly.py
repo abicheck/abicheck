@@ -27,11 +27,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..dwarf_snapshot import extract_dwarf_declarations
+from ..dwarf_snapshot import DwarfDeclarations, extract_dwarf_declarations
 from ..extract.dwarf_declaration_signatures import (
     capture_dwarf_function_signatures,
     capture_dwarf_variable_signatures,
 )
+from ..model.undefined_records import UNDEFINED_RECORDS_KEY
 from .snapshot_factory import new_snapshot
 
 if TYPE_CHECKING:
@@ -89,9 +90,18 @@ def build_snapshot_from_dwarf(
         platform="elf",
         language_profile=language_profile,
     )
-    if decls.extraction_limitations:
+    state_limitations(snap, decls)
+    return snap
+
+
+def state_limitations(snap: AbiSnapshot, decls: DwarfDeclarations) -> None:
+    """Record in *snap*'s provenance what *decls* could not describe."""
+    stated = {
+        "extraction_limitations": list(decls.extraction_limitations),
+        UNDEFINED_RECORDS_KEY: list(decls.undefined_records),
+    }
+    if any(stated.values()):
         snap.dump_provenance = {
             **(snap.dump_provenance or {}),
-            "extraction_limitations": list(decls.extraction_limitations),
+            **{key: value for key, value in stated.items() if value},
         }
-    return snap

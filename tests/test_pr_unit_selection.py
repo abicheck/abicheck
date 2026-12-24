@@ -21,7 +21,7 @@ import shlex
 import pytest
 from _workflow_files import REPO_ROOT, read_repo_text
 
-from tests.pr_unit_selection import ACTION_TESTS, ignored
+from tests.pr_unit_selection import ACTION_TESTS, environment, ignored, sliced
 
 
 @pytest.mark.parametrize(
@@ -62,6 +62,39 @@ def test_a_change_the_wrappers_depend_on_runs_their_tests(path: str) -> None:
 )
 def test_a_change_they_cannot_see_leaves_them_to_main(paths: list[str]) -> None:
     assert ignored(paths) == ACTION_TESTS
+
+
+@pytest.mark.parametrize(
+    ("path", "part"),
+    [
+        ("action/run.sh", False),
+        ("abicheck/frontends/action/cli.py", False),
+        (".github/workflows/check-project.yml", False),
+        ("tests/_workflow_exec.py", False),
+        ("abicheck/report/document.py", True),
+        ("abicheck/frontends/cli/main.py", True),
+        ("scripts/verify.py", True),
+        ("tests/_detector_mutations.py", True),
+        # Not a trigger: the tests do not run at all.
+        ("abicheck/compare/engine.py", False),
+    ],
+)
+def test_a_part_of_the_wrapper_tests_is_enough_for(path: str, part: bool) -> None:
+    assert sliced([path, "docs/index.md"]) is part
+    assert not sliced([path, "action/run.sh"])
+
+
+def test_the_environment_lists_the_changed_test_files_only() -> None:
+    lines = environment(
+        ["tests/test_x.py", "abicheck/a.py", '"tests/test_\\n.py"', "tests/a b.py"]
+    )
+    assert lines[-1] == "ABICHECK_TEST_CHANGED=tests/test_x.py"
+    assert lines[1] == "ABICHECK_SLICE_ACTION_TESTS=0"
+    assert environment([]) == [
+        "PYTEST_ADDOPTS=",
+        "ABICHECK_SLICE_ACTION_TESTS=0",
+        "ABICHECK_TEST_CHANGED=",
+    ]
 
 
 def test_an_unreadable_diff_runs_everything() -> None:

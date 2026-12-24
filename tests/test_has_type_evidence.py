@@ -1,4 +1,4 @@
-"""``diff_types._has_type_evidence``: each type-evidence source, alone."""
+"""``stripped_sides.has_type_evidence``: each type-evidence source, alone."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def _evidence_snapshot(source: str) -> AbiSnapshot:
 )
 def test_has_type_evidence_each_source_alone(source: str, expected: bool) -> None:
     """Each evidence source, alone, decides the answer: dropping or weakening
-    any one disjunct of ``_has_type_evidence`` flips exactly one row."""
-    from abicheck.diff_types import _has_type_evidence
+    any one disjunct of ``has_type_evidence`` flips exactly one row."""
+    from abicheck.compare.stripped_sides import has_type_evidence
 
-    assert _has_type_evidence(_evidence_snapshot(source)) is expected
+    assert has_type_evidence(_evidence_snapshot(source)) is expected

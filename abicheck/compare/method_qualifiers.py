@@ -29,6 +29,7 @@ from ..model.mangled_name import (
     msvc_scope_components,
 )
 from ..model.snapshot import AbiSnapshot
+from ..model.surface_facts import EXPORT_STUB_TYPE
 from .public_surface import reconciled_function_surfaces
 from .pure_virtual_peers import PureVirtualPeers
 
@@ -72,6 +73,8 @@ def diff_method_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             disappeared.append(f_old)
             continue
 
+        if EXPORT_STUB_TYPE in (f_old.return_type, f_new.return_type):
+            continue  # an export-table record states no member property
         if f_old.is_static != f_new.is_static:
             changes.append(
                 make_change(

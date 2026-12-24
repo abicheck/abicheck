@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The DWARF source catalog: constructs x producers x encodings.
+
+``abiforge.model.dwarf_catalog`` states, from the language and ABI rules, which
+finding each edit must yield. The PR lane builds one library per sampled cell;
+``abiforge_full`` runs every installed producer under every encoding.
+"""
+
+from __future__ import annotations
+
+import platform
+import re
+import sys
+
+import pytest
+
+from abiforge.model.dwarf_catalog import (
+    CONSTRUCTS,
+    ENCODING_BY_NAME,
+    ENCODINGS,
+    Encoding,
+)
+from abiforge.run import dwarf_catalog, toolchains
+
+_IMAGES = {"elf", "pe", "macho"}
+_LINUX_X86 = pytest.mark.skipif(
+    sys.platform != "linux" or platform.machine() != "x86_64",
+    reason="the PR sample builds native x86-64 ELF",
+)
+#: One encoding per reader: plain, version 4 units, type units, split units,
+#: compressed sections, a separate debug file, the 32-bit ABI, reduced levels.
+_PR_ENCODINGS = (
+    "dwarf4",
+    "types5",
+    "split5",
+    "split4-types",
+    "zlib",
+    "debuglink",
+    "g1",
+    "split5-lost",
+)
+
+
+def test_names_are_unique_and_never_prefix_each_other() -> None:
+    names = [c.name for c in CONSTRUCTS]
+    assert len(names) == len(set(names))
+    assert len(ENCODING_BY_NAME) == len(ENCODINGS)
+
+
+def test_a_claim_needs_an_edit_and_an_edit_of_the_abi_needs_a_claim() -> None:
+    for construct in CONSTRUCTS:
+        if construct.claims:
+            assert construct.old != construct.new, construct.name
+            assert all(claim.kinds for claim in construct.claims), construct.name
+        assert "$" in construct.old and "$" in construct.new, construct.name
+
+
+def test_claimed_kinds_exist() -> None:
+    from abiforge.checkers.kind_catalog import kind_names
+
+    known = set(kind_names())
+    claimed = {k for c in CONSTRUCTS for claim in c.claims for k in claim.kinds}
+    claimed |= {k for c in CONSTRUCTS for k in c.at_type}
+    assert claimed <= known
+
+
+def test_every_silence_names_a_real_scope() -> None:
+    producer = re.compile(r"(gcc|clang)\d*(-\w+)?")
+    for construct in CONSTRUCTS:
+        for who, why in construct.silent:
+            only, _, scope = who.rpartition("/")
+            assert why, construct.name
+            assert not only or producer.fullmatch(only), (construct.name, who)
+            assert (
+                scope in ENCODING_BY_NAME
+                or scope in _IMAGES
+                or re.fullmatch(r"dwarf<\d", scope)
+                or producer.fullmatch(scope)
+            ), (construct.name, who)
+
+
+@pytest.mark.parametrize("encoding", ENCODINGS, ids=lambda e: e.name)
+def test_a_reference_is_a_lossless_encoding_of_the_same_target(
+    encoding: Encoding,
+) -> None:
+    reference = ENCODING_BY_NAME[encoding.reference]
+    assert not reference.reduced
+    assert (reference.image, reference.target) == (encoding.image, encoding.target)
+    assert set(encoding.families) <= set(reference.families)
+
+
+def test_silence_is_scoped_to_the_named_producer() -> None:
+    cdouble = next(c for c in CONSTRUCTS if c.name == "cdouble")
+    dll, elf = ENCODING_BY_NAME["mingw-clang5"], ENCODING_BY_NAME["dwarf5"]
+    assert cdouble.silence("clang14", dll)
+    assert not cdouble.silence("clang18", dll)
+    assert not cdouble.silence("clang14", elf)
+
+
+def _explain(result: dwarf_catalog.CellResult) -> str:
+    lines = [
+        *(f"missing {m}" for m in result.missing),
+        *(f"noise {n}" for n in result.noise),
+        *(f"drift {d}" for d in result.drift),
+        *(f"undisclosed {u}" for u in result.undisclosed),
+    ]
+    return "\n".join([f"{result.producer} {result.encoding} {result.reason}", *lines])
+
+
+@pytest.mark.integration
+@_LINUX_X86
+@pytest.mark.parametrize("encoding", _PR_ENCODINGS)
+@pytest.mark.parametrize("family", ["gcc", "clang"])
+def test_pr_sample(family: str, encoding: str) -> None:
+    native = [t for t in toolchains.build_toolchains() if t.family == family]
+    if not native:
+        pytest.skip(f"no {family} installed")
+    newest = max(native, key=lambda t: t.version)
+    (result,) = dwarf_catalog.run_catalog([newest], [ENCODING_BY_NAME[encoding]])
+    if result.status in ("unavailable", "not-applicable"):
+        pytest.skip(result.reason)
+    assert result.passed, _explain(result)
+    assert result.checked > 100
+
+
+@pytest.mark.integration
+@pytest.mark.abiforge_full
+@_LINUX_X86
+@pytest.mark.parametrize("encoding", ENCODINGS, ids=lambda e: e.name)
+def test_every_producer_under(encoding: Encoding) -> None:
+    producers = [t for t in toolchains.build_toolchains() if t.gnu_like]
+    producers += dwarf_catalog.cross_toolchains()
+    results = dwarf_catalog.run_catalog(producers, [encoding])
+    failed = [
+        r for r in results if r.status == "error" or (r.status == "ok" and not r.passed)
+    ]
+    assert not failed, "\n\n".join(map(_explain, failed))
+    if not any(r.status == "ok" for r in results):
+        pytest.skip("; ".join(sorted({r.reason for r in results})))

@@ -43,8 +43,14 @@ ORACLE = {
         "API_BREAK",
         "API_BREAK",
     ),
+    "BASE_CLASS_ACCESS_NARROWED": (
+        "COMPATIBLE_WITH_RISK",
+        "COMPATIBLE_WITH_RISK",
+        "API_BREAK",
+        "API_BREAK",
+    ),
     # Header-gated: no binary-depth cap; the verdict holds at every depth.
-    "BASE_CLASS_ACCESS_NARROWED": ("API_BREAK", "API_BREAK", "API_BREAK", "API_BREAK"),
+    "FUNC_BECAME_FINAL": ("API_BREAK", "API_BREAK", "API_BREAK", "API_BREAK"),
 }
 
 _CONFIGS = [

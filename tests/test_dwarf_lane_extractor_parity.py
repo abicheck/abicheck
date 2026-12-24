@@ -539,20 +539,51 @@ def test_a_debug_build_and_its_stripped_copy_report_no_signature_change(
 
 @pytest.mark.integration
 @_ELF_HOST
-def test_a_stripped_copy_compared_with_its_debug_build_removes_nothing(
+def test_a_stripped_copy_compared_with_its_debug_build_loses_nothing(
     tmp_path: Path,
 ) -> None:
-    """The stripped side records the D1 variant and the _ZTI/_ZTS/_ZTV objects and
-    the debug side does not. Both files export them, so no removal is reported.
-    Formerly the canary of a known gap that read them BREAKING."""
+    """The stripped side records the D1 variant and the _ZTI/_ZTS/_ZTV objects,
+    the debug side does not; the export table has them on both, so neither
+    direction reads them added or removed."""
     dbg, stripped = _debug_and_stripped(tmp_path, "g++")
-    result = _compare(stripped, dbg)
-    assert not [
-        c.symbol
-        for c in result.changes
-        if c.kind in (ChangeKind.FUNC_REMOVED_ELF_ONLY, ChangeKind.VAR_REMOVED_ELF_ONLY)
-    ]
-    assert result.verdict != Verdict.BREAKING
+    for old, new in ((stripped, dbg), (dbg, stripped)):
+        result = _compare(old, new)
+        assert not {
+            (c.kind, c.symbol) for c in result.changes if c.symbol.startswith("_Z")
+        }
+        assert result.verdict != Verdict.BREAKING
+
+
+@pytest.mark.integration
+@_ELF_HOST
+@pytest.mark.parametrize("cxx", ["g++", "clang++"])
+def test_a_virtual_base_splits_a_constructor_without_adding_one(
+    tmp_path: Path, cxx: str
+) -> None:
+    """C1 and C2 share a body until the class gains a virtual base. Both
+    exports exist before and after, so neither is an added function; a second
+    constructor in the same build is one."""
+    if shutil.which(cxx) is None:
+        pytest.skip(f"{cxx} is not installed")
+    source = (
+        "struct B { int b; }; struct S : %s B { S(); %s int v; };"
+        "S::S() : v(1) {} %s int use(S *s) { return s->v; }"
+    )
+    old = _build(tmp_path, "one", source % ("", "", ""), cxx)
+    split = _build(tmp_path, "two", source % ("virtual", "", ""), cxx)
+    more = _build(
+        tmp_path, "three", source % ("virtual", "S(int);", "S::S(int) : v(2) {}"), cxx
+    )
+
+    def presence(a: Path, b: Path) -> set[str]:
+        return {
+            c.symbol
+            for c in _compare(a, b).changes
+            if c.kind.value.startswith(("func_added", "func_removed"))
+        }
+
+    assert presence(old, split) == presence(split, old) == set()
+    assert presence(old, more) and presence(more, old)
 
 
 @pytest.mark.integration

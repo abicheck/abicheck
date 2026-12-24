@@ -603,11 +603,10 @@ class TestDocumentClassificationDegradesGracefully:
 
 
 class TestUnconsumableTransportsAreRefused:
-    """A named PDB or DWARF-package file is refused, not silently ignored.
+    """A named PDB file is refused, not silently ignored.
 
-    Codex review, PR #1253: the ELF dump reads only
-    ``DebugArtifact.dwarf_path`` and the PE dump never consults
-    ``debug_roots``, so resolving one of these would have meant a stripped
+    Codex review, PR #1253: the PE dump never consults ``debug_roots``, so
+    resolving one would have meant a
     binary compared with none of the requested debug evidence and reported
     clean. Worse still, this resolver runs *first*, so it would have ended
     the chain before ``EmbeddedDwarfResolver`` ever looked at the binary's
@@ -645,16 +644,12 @@ class TestUnconsumableTransportsAreRefused:
         resolved = DetachedDebugFileResolver().resolve(binary, debug_roots=[sidecar])
         assert resolved is not None and resolved.dwarf_path == sidecar
 
-    @pytest.mark.parametrize("kind", ["pdb", "dwp"])
     @pytest.mark.parametrize("command", ["compare", "dump"])
     def test_naming_one_is_a_usage_error_on_both_commands(
-        self, tmp_path: Path, command: str, kind: str
+        self, tmp_path: Path, command: str
     ) -> None:
         artifact = tmp_path / "artifact-no-suffix"
-        if kind == "pdb":
-            artifact.write_bytes(b"Microsoft C/C++ MSF 7.00" + b"\x00" * 16)
-        else:
-            _elf_with_sections(artifact, [".debug_info.dwo"])
+        artifact.write_bytes(b"Microsoft C/C++ MSF 7.00" + b"\x00" * 16)
         old = _snapshot(tmp_path / "old.json", funcs=["foo"], version="1.0")
         new = _snapshot(tmp_path / "new.json", funcs=["foo"], version="2.0")
         operands = (

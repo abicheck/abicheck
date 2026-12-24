@@ -195,6 +195,8 @@ def test_real_adapter_forwards_every_extractor_parameter(
     values: dict[str, Any] = {
         f: object() for f in NativeExtractRequest.__dataclass_fields__
     }
+    # The adapter searches the debug roots itself, so theirs is a real one.
+    values["debug_roots"] = (Path("/a-debug-root"),)
     request = NativeExtractRequest(**values)
     received: dict[str, Any] = {}
 

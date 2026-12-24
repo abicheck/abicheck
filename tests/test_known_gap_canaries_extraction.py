@@ -136,28 +136,6 @@ def _kinds(report: dict[str, Any]) -> set[str]:
     return {c["kind"] for c in report["changes"]}
 
 
-# -- "`debug = 1` DWARF has no function types, so a return-type break reads
-#    NO_CHANGE with assurance: complete" (reproduced with C and gcc -g1)
-
-
-@pytest.mark.integration
-@_LINUX_ONLY
-def test_g1_dwarf_return_type_change_reads_complete_no_change(tmp_path: Path) -> None:
-    """Line-tables-only DWARF has no `DW_AT_type`: the return change is missed, assurance complete."""
-    _require("gcc")
-    report = _pair(
-        tmp_path,
-        ("int f(int x) { return x; }\n", "long f(int x) { return x; }\n"),
-        lang="c",
-        flags=["-g1"],
-    )
-    assert "func_return_changed" not in _kinds(report)
-    assert (report["verdict"], report["analysis_assurance"]["status"]) == (
-        "NO_CHANGE",
-        "complete",
-    )
-
-
 # -- "A typedef retargeted inside a template argument still reads as a
 #    removal plus an addition under headers"
 
@@ -309,7 +287,7 @@ def test_depth_binary_projection_of_header_snapshots_misses_a_return_change(
     data = json.loads(report.read_text(encoding="utf-8"))
     assert data["changes"] == []
     assert (data["verdict"], data["analysis_assurance"]["status"]) == (
-        "NO_CHANGE",
+        "UNCONFIRMED",
         "partial",
     )
     assert any(

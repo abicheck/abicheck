@@ -73,12 +73,11 @@ Clang.
 
 ## Minimum evidence
 
-`min_evidence: L2` — a mechanical type-spelling diff would need only DWARF
-to see `char *` vs `const char *` as differing strings and misreport a
-break; the public header AST is what lets abicheck recognize the top-level
-`*`-plus-`const`-only shape, keep it out of the binary-signature detector
-and report the source-level condition with the right direction. castxml is the documented default backend for this
-evidence layer; clang (`compile.frontend: clang` (via `.abicheck.yml`), used above) is a supported
+`min_evidence: L1` — DWARF keeps one entry per qualifier, so it states
+`const char *` as exactly as the public header does; a stripped library needs
+the header. Either way the change stays out of the binary-signature detector
+and is reported as the source-level condition with its direction. castxml is the default header
+backend; clang (`compile.frontend: clang` (via `.abicheck.yml`), used above) is a supported
 alternative AST frontend for hosts without castxml installed.
 
 ## Why abicheck catches it
@@ -90,9 +89,8 @@ source-level effect is decided separately by
 `compare/parameter_facts.py`'s `pointee_qualifier_changes()`: a qualifier
 gained by the single pointee is `param_pointee_qualifier_added` (risk —
 function-pointer consumers), anything else (removed, or gained deeper) is
-`param_pointee_qualifier_changed` (API break — direct callers). Both are
-header-tier findings; a DWARF-only side carries no reliable qualifier
-spelling.
+`param_pointee_qualifier_changed` (API break — direct callers). Both
+need the same evidence on each side: two header views or two DWARF views.
 
 ## Runtime failure demonstration
 

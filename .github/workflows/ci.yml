@@ -251,6 +251,8 @@ jobs:
       # interpreters coverage.py falls back to the C tracer. See
       # tests/test_coverage_core_effectiveness.py for the backend contract.
       COVERAGE_CORE: sysmon
+      # One part of the long test lists per pull request (tests/pytest_pr_slice.py).
+      ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -321,8 +323,7 @@ jobs:
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
         run: |
           set -euo pipefail
-          options="$(git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py)"
-          echo "PYTEST_ADDOPTS=$options" | tee -a "$GITHUB_ENV"
+          git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py | tee -a "$GITHUB_ENV"
       - name: Start CLI commands from one warm server on an ordinary pull request
         # abiforge/checkers/warm_cli.py. Coverage is unaffected: it never
         # followed the tests' child processes. Main and `ci:full` keep the
@@ -632,8 +633,7 @@ jobs:
         if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
         run: |
           set -euo pipefail
-          options="$(git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py)"
-          echo "PYTEST_ADDOPTS=$options" | tee -a "$GITHUB_ENV"
+          git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py | tee -a "$GITHUB_ENV"
       - name: Run slow tests (hypothesis / property-based)
         # Routed through scripts/verify.py (CLAUDE.md "M0-3"): its `slow`
         # step (xdist-parallel) and `slow-perf` step (serial -- every test in
@@ -645,6 +645,7 @@ jobs:
         # --junit-dir writes test-results-slow.xml / test-results-slow-perf.xml
         # for the upload below.
         env:
+          ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || '' }}
           ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
         run: python scripts/verify.py --profile full --only slow,slow-perf --junit-dir .
       - name: Upload JUnit test results

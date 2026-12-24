@@ -149,6 +149,7 @@ from .workflows.dump.elf_fallback import (
     _build_symbol_only_snapshot as _build_symbol_only_snapshot,
     _try_dwarf_snapshot as _try_dwarf_snapshot,
 )
+from .workflows.dump.image_dwarf import with_image_dwarf
 from .workflows.dump.pe import pe_pdb_debug_kwargs
 from .workflows.snapshot_factory import finish_scoped_dump, new_snapshot
 
@@ -727,7 +728,6 @@ def _dump_macho(
         macho_vars = [exp for exp in _relevant if exp.is_data]
 
         _dylib_mtime, _dylib_mtime_epoch = _safe_mtime(dylib_path)
-        # ADR-063 Phase 2: see extract.export_symbol_identity's own docstring.
         return new_snapshot(
             **macho_dwarf_kwargs(dylib_path, debug_format, debug_kwargs),
             library=dylib_path.name,
@@ -978,14 +978,14 @@ _FORMAT_HANDLERS: tuple[_FormatHandler, ...] = (
     ),
     _FormatHandler(
         name="macho",
-        builder=with_extraction_limitations(_dump_macho),
+        builder=with_image_dwarf(_dump_macho),
         magics=MACHO_MAGICS,
         accepts_dwarf_only=True,
         accepts_debug_format=True,
     ),
     _FormatHandler(
         name="pe",
-        builder=_dump_pe,
+        builder=with_image_dwarf(_dump_pe),
         magic_prefix=b"MZ",
     ),
 )

@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unnamed records a DWARF member declares as its own type.
+"""Unnamed records a DWARF member or variable declares as its own type.
 
 ``struct { int x; int y; } s;`` reaches the snapshot as a member of type
 ``<anon>``. Its layout belongs to the member, so it is recorded there, in the
-form the header producers use (``headers/castxml/unnamed_records.py``).
+form the header producers use (``headers/castxml/unnamed_records.py``). So does
+the one behind a pointer: nothing else in the snapshot names it.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -22,7 +24,21 @@ _KINDS = {
     "DW_TAG_class_type": "struct",
     "DW_TAG_union_type": "union",
 }
-_TRANSPARENT = ("DW_TAG_const_type", "DW_TAG_volatile_type", "DW_TAG_array_type")
+#: What a declarator wraps around the record. A typedef is not among them: that
+#: name is the type's own.
+_TRANSPARENT = frozenset(
+    {
+        "DW_TAG_const_type",
+        "DW_TAG_volatile_type",
+        "DW_TAG_restrict_type",
+        "DW_TAG_atomic_type",
+        "DW_TAG_array_type",
+        "DW_TAG_pointer_type",
+        "DW_TAG_reference_type",
+        "DW_TAG_rvalue_reference_type",
+    }
+)
+_DECLARATOR = re.compile(r"\[\w*\]|[*&]")
 
 #: ``(member DIE, CU) -> (type spelling, byte size)``.
 Spell = Callable[[Any, Any], tuple[str, int]]
@@ -37,17 +53,23 @@ def owned(
         if child.tag != "DW_TAG_member" or attr_bool(child, "DW_AT_external"):
             continue
         name = attr_str(child, "DW_AT_name")
-        if name and (shape := _owned(child, CU, spell, 0)) is not None:
+        if name and (shape := owned_by(child, CU, spell)) is not None:
             found[name] = shape
     return found or None
 
 
-def _owned(member: Any, CU: Any, spell: Spell, depth: int) -> EmbeddedAggregate | None:
-    die = member
+def owned_by(
+    declared: Any, CU: Any, spell: Spell, depth: int = 0
+) -> EmbeddedAggregate | None:
+    """The unnamed record the member or variable *declared* has as its type."""
+    die = declared
     for _ in range(_MAX_HOPS):
         if "DW_AT_type" not in die.attributes:
             return None
-        die = resolve_die_ref(die, "DW_AT_type", CU)
+        try:
+            die = resolve_die_ref(die, "DW_AT_type", CU)
+        except Exception:  # noqa: BLE001 - an unreadable type is unknown
+            return None
         if die is None or die.tag not in _TRANSPARENT:
             break
     else:
@@ -68,9 +90,9 @@ def _owned(member: Any, CU: Any, spell: Spell, depth: int) -> EmbeddedAggregate 
         if not name:
             return None
         spelled = spell(child, CU)[0]
-        inner = _owned(child, CU, spell, depth + 1)
+        inner = owned_by(child, CU, spell, depth + 1)
         if inner is not None:
-            spelled = nested_member_type(inner, spelled.replace("<anon>", "").strip())
+            spelled = nested_member_type(inner, "".join(_DECLARATOR.findall(spelled)))
         if not spelled or "?" in spelled:
             return None
         bits = attr_int(child, "DW_AT_bit_size") or None

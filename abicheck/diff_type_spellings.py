@@ -40,6 +40,7 @@ from .model import (
     stdlib_namespaces_excluded,
 )
 from .model.abi_fundamental import AbiFundamental
+from .model.surface_facts import EXPORT_STUB_TYPE
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,13 @@ class TypeSlotChange:
 def _spelling_differ(a: object, b: object) -> bool:
     # Only compare plain string spellings; guard against None/other shapes
     # so a malformed snapshot cannot crash (and thus disable) the caller.
-    return isinstance(a, str) and isinstance(b, str) and a != b
+    # An export-table record's type is unknown: no spelling to differ from.
+    return (
+        isinstance(a, str)
+        and isinstance(b, str)
+        and a != b
+        and EXPORT_STUB_TYPE not in (a, b)
+    )
 
 
 def _emit_function_slot_changes(of: Function, nf: Function) -> Iterator[TypeSlotChange]:

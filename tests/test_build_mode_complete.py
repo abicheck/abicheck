@@ -582,6 +582,10 @@ def test_read_producer_needs_real_dwarf(monkeypatch: pytest.MonkeyPatch) -> None
     elf = type(
         "_E", (), {"get_dwarf_info": lambda self: _Dwarf({"DW_AT_producer": _GCC})}
     )()
+    monkeypatch.setattr(
+        "abicheck.extract.dwarf_subtree_index.open_indexed_dwarf_info",
+        lambda e: e.get_dwarf_info(),
+    )
     monkeypatch.setattr(dwarf_utils, "has_real_dwarf_info", lambda _e: False)
     assert build_mode_capture._read_producer(elf) == (None, None, None)
     monkeypatch.setattr(dwarf_utils, "has_real_dwarf_info", lambda _e: True)

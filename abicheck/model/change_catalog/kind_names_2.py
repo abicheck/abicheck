@@ -621,7 +621,7 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     (
         "BASE_CLASS_ACCESS_NARROWED",
         "base_class_access_narrowed",
-        "a base-class specifier narrowed (public -> protected/private, or protected -> private): consumers that convert a derived pointer to the base or reach the base's members through the derived type no longer compile. Layout and symbols are unchanged -- header-only (castxml/clang) evidence -- so this is API_BREAK, not BREAKING. Widening is compatible and not reported. -- base access narrowed -> API_BREAK",
+        "a base-class specifier narrowed (public -> protected/private, or protected -> private): consumers that convert a derived pointer to the base or reach the base's members through the derived type no longer compile. Layout and symbols are unchanged, so this is API_BREAK, not BREAKING. Widening is compatible and not reported. -- base access narrowed -> API_BREAK",
     ),
     (
         "FUNC_BECAME_FINAL",

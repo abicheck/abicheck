@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import platform
-from collections import Counter
 from pathlib import Path
 from shutil import which
 
@@ -65,10 +64,10 @@ def test_rebuild_type_unit_schedules_against_every_order_and_version(tmp_path: P
             == layout["rows"][layout_rep]["layout_observation"]
         ), name
         assert row["observation"]["client"] == {"original": 61, "swapped": 62}
-    assert Counter(
+    assert {
         row["observation"]["checker"]["same_profile"]["verdict"]
         for row in full["rows"].values()
-    ) == {"BREAKING": 150, "NO_CHANGE": 100}
+    } == {"BREAKING"}
     for version, section in ((4, ".debug_types"), (5, ".debug_info")):
         row = full["rows"][f"dwarf{version}---fdebug-types-section--default--default"]
         stages = row["layout_observation"]
@@ -78,12 +77,4 @@ def test_rebuild_type_unit_schedules_against_every_order_and_version(tmp_path: P
         assert original["type_signatures"] != swapped["type_signatures"]
         assert original["fields"] == {"left_sentinel": "0", "right_sentinel": "4"}
         assert swapped["fields"] == {"left_sentinel": "4", "right_sentinel": "0"}
-        against_plain = stages["checker"]["plain"]["original"]["findings"]
-        assert {
-            symbol
-            for kind, symbol, *_ in against_plain
-            if kind == "FUNC_PARAMS_CHANGED"
-        } == {
-            "read_left",
-            "read_right",
-        }
+        assert stages["checker"]["plain"]["original"]["findings"] == []

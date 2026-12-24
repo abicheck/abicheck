@@ -77,7 +77,7 @@ PLATFORM_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "value_abi_trait_changed",
         _B,
-        impact="Whether this type is trivial to copy changed, and calling conventions use that to decide how a value is passed: in registers or through a hidden pointer. A caller built against the old definition may pass or receive it the wrong way.",
+        impact="Whether this type is trivial to copy changed, and calling conventions use that to decide how a value is passed: in registers or through a hidden pointer. A caller built against the old definition may pass or receive it the wrong way. It is also reported when a structure or union passed by value keeps its size but moves to other registers because its members changed.",
         policy_overrides={"plugin_abi": _C},
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,

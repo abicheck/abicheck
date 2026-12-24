@@ -132,10 +132,11 @@ def _read_producer(
     *exported* is the image's exported function addresses (its own when the
     DWARF is detached), checked against the units' code ranges."""
     from ..dwarf_utils import has_real_dwarf_info
+    from .dwarf_subtree_index import open_indexed_dwarf_info
 
     if not has_real_dwarf_info(elf):
         return _NO_DWARF
-    read = read_cu_units(elf.get_dwarf_info())  # type: ignore[attr-defined]
+    read = read_cu_units(open_indexed_dwarf_info(elf))
     producer, lang = best_cu_from(read.units)
     census = stack_protector_census(
         read.units,

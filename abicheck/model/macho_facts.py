@@ -44,7 +44,7 @@ class MachoExport:
     name: str
     sym_type: MachoSymbolType = MachoSymbolType.EXPORTED
     is_weak: bool = False
-    is_data: bool = False  # True when symbol lives in __DATA segment (global variable)
+    is_data: bool = False  # True when the symbol's section holds no code
     # Derived byte size of a ``_ZTV``/``_ZTI``/``_ZTT`` object: the distance to
     # the next defined symbol of its section (extract/macho_object_sizes.py),
     # the Mach-O stand-in for ELF ``st_size``. None = not derived (a

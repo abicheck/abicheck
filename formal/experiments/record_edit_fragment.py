@@ -90,10 +90,6 @@ LANES = ("hdr", "dwarf", "both")
 #: The checker under test: this interpreter's ``abicheck`` package, so the
 #: receipt's provenance (``abicheck_module``) names the code that ran.
 ABICHECK = (sys.executable, "-m", "abicheck")
-#: Kinds a lane cannot observe, by the kind's own ``observable_at``
-#: declaration: record alignment is a header fact; DWARF records it only when
-#: explicit (model/change_catalog/types_3.py, _OBS_ALIGN_H).
-LANE_UNOBSERVABLE = {"dwarf": {"type_alignment_changed"}}
 SENTINEL = 0x5A
 
 
@@ -572,9 +568,9 @@ def observed(changes: list[dict]) -> tuple[list[str], dict[str, tuple], str]:
     return sorted(fs), vals, verdict
 
 
-def expected(cls: dict, lane: str) -> list[str]:
-    drop = LANE_UNOBSERVABLE.get(lane, set())
-    return sorted(f for f in cls["findings"] if f.split(":")[0] not in drop)
+def expected(cls: dict) -> list[str]:
+    """The findings of an edit; every lane observes each of them."""
+    return sorted(cls["findings"])
 
 
 #: Every spelling a producer uses for the fragment's types (clang: ``short``;
@@ -601,7 +597,7 @@ def _canon(v: object) -> object:
 def judge(
     row: dict, cls: dict, lane: str, changes: list[dict], layout_ok: bool
 ) -> dict:
-    want = expected(cls, lane)
+    want = expected(cls)
     got, vals, verdict = observed(changes)
     ev = expected_values(row)
     bad_vals = {

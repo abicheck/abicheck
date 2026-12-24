@@ -16,12 +16,13 @@ from abicheck.buildsource.source_abi import SourceAbiSurface, SourceEntity
 from abicheck.buildsource.source_graph import GraphNode, SourceGraphSummary
 from abicheck.dwarf_advanced import AdvancedDwarfMetadata
 from abicheck.dwarf_metadata import DwarfMetadata, StructLayout
-from abicheck.dwarf_snapshot import (
-    _strip_type_decorators,
-    show_data_sources,
-)
-from abicheck.dwarf_utils import _evaluate_location_expr
+from abicheck.dwarf_snapshot import show_data_sources
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol, SymbolBinding, SymbolType
+from abicheck.extract.dwarf_location import evaluate_location_expr
+from abicheck.extract.dwarf_type_identities import TypeIdentities
+from abicheck.extract.dwarf_type_names import (
+    strip_type_decorators as _strip_type_decorators,
+)
 from abicheck.model import Visibility
 from abicheck.workflows.dwarf_snapshot_assembly import build_snapshot_from_dwarf
 
@@ -114,50 +115,50 @@ class TestStripTypeDecorators:
         assert _strip_type_decorators("restrict int[]") == "int"
 
 
-# ── _evaluate_location_expr ─────────────────────────────────────────────────
+# ── evaluate_location_expr ─────────────────────────────────────────────────
 
 
 class TestEvaluateLocationExpr:
     def test_empty_list(self) -> None:
-        assert _evaluate_location_expr([]) == 0
+        assert evaluate_location_expr([]) == 0
 
     def test_plus_uconst_raw(self) -> None:
         """DW_OP_plus_uconst (0x23) with raw int operand."""
-        assert _evaluate_location_expr([0x23, 16]) == 16
+        assert evaluate_location_expr([0x23, 16]) == 16
 
     def test_constu_raw(self) -> None:
         """DW_OP_constu (0x10) with raw int operand."""
-        assert _evaluate_location_expr([0x10, 8]) == 8
+        assert evaluate_location_expr([0x10, 8]) == 8
 
     def test_consts_raw(self) -> None:
         """DW_OP_consts (0x11) with raw int operand."""
-        assert _evaluate_location_expr([0x11, 12]) == 12
+        assert evaluate_location_expr([0x11, 12]) == 12
 
     def test_lit_opcodes(self) -> None:
         """DW_OP_lit0..DW_OP_lit31."""
         # DW_OP_lit5 = 0x35
-        assert _evaluate_location_expr([0x35]) == 5
+        assert evaluate_location_expr([0x35]) == 5
 
     def test_plus_op(self) -> None:
         """DW_OP_plus (0x22) pops and adds two stack values."""
         # Push 10 via constu, push 20 via constu, then plus
-        assert _evaluate_location_expr([0x10, 10, 0x10, 20, 0x22]) == 30
+        assert evaluate_location_expr([0x10, 10, 0x10, 20, 0x22]) == 30
 
     def test_tuple_plus_uconst(self) -> None:
         """Tuple-style (opcode, operand) as emitted by some pyelftools versions."""
-        assert _evaluate_location_expr([(0x23, 24)]) == 24
+        assert evaluate_location_expr([(0x23, 24)]) == 24
 
     def test_tuple_constu(self) -> None:
         """Tuple-style DW_OP_constu."""
-        assert _evaluate_location_expr([(0x10, 32)]) == 32
+        assert evaluate_location_expr([(0x10, 32)]) == 32
 
     def test_tuple_lit(self) -> None:
         """Tuple-style DW_OP_lit7."""
-        assert _evaluate_location_expr([(0x37, 0)]) == 7
+        assert evaluate_location_expr([(0x37, 0)]) == 7
 
     def test_tuple_plus(self) -> None:
         """Tuple-style DW_OP_plus."""
-        result = _evaluate_location_expr([(0x10, 5), (0x10, 3), (0x22, 0)])
+        result = evaluate_location_expr([(0x10, 5), (0x10, 3), (0x22, 0)])
         assert result == 8
 
     def test_dwarf_expr_op_namedtuple(self) -> None:
@@ -165,14 +166,14 @@ class TestEvaluateLocationExpr:
         from elftools.dwarf.dwarf_expr import DWARFExprOp
 
         op = DWARFExprOp(op=0x23, op_name="DW_OP_plus_uconst", args=[48], offset=0)
-        assert _evaluate_location_expr([op]) == 48
+        assert evaluate_location_expr([op]) == 48
 
     def test_dwarf_expr_op_constu(self) -> None:
         """DWARFExprOp DW_OP_constu decoded correctly."""
         from elftools.dwarf.dwarf_expr import DWARFExprOp
 
         op = DWARFExprOp(op=0x10, op_name="DW_OP_constu", args=[64], offset=0)
-        assert _evaluate_location_expr([op]) == 64
+        assert evaluate_location_expr([op]) == 64
 
     def test_dwarf_expr_op_multi(self) -> None:
         """Multiple DWARFExprOp entries: constu + plus."""
@@ -183,15 +184,15 @@ class TestEvaluateLocationExpr:
             DWARFExprOp(op=0x10, op_name="DW_OP_constu", args=[20], offset=2),
             DWARFExprOp(op=0x22, op_name="DW_OP_plus", args=[], offset=4),
         ]
-        assert _evaluate_location_expr(ops) == 30
+        assert evaluate_location_expr(ops) == 30
 
     def test_raw_leb128_plus_uconst(self) -> None:
         """DW_OP_plus_uconst with multi-byte ULEB128 operand: 130 = 0x82 0x01."""
-        assert _evaluate_location_expr([0x23, 0x82, 0x01]) == 130
+        assert evaluate_location_expr([0x23, 0x82, 0x01]) == 130
 
     def test_raw_leb128_constu(self) -> None:
         """DW_OP_constu with ULEB128 operand: 300 = 0xAC 0x02."""
-        assert _evaluate_location_expr([0x10, 0xAC, 0x02]) == 300
+        assert evaluate_location_expr([0x10, 0xAC, 0x02]) == 300
 
 
 # ── show_data_sources ───────────────────────────────────────────────────────
@@ -1640,10 +1641,9 @@ def test_build_function_is_isolated_from_elf_and_filter():
     from abicheck.dwarf_snapshot import _DwarfSnapshotBuilder
     from abicheck.model import AccessLevel, Function
 
-    # Bypass __init__ (which opens the ELF) — _build_function only needs the
-    # referenced-type-name sink.
+    # Bypass __init__ (which opens the ELF): _build_function needs only this sink.
     builder = _DwarfSnapshotBuilder.__new__(_DwarfSnapshotBuilder)
-    builder._referenced_type_names = set()
+    builder._identities = TypeIdentities()
 
     # Minimal fake DIE: a void, no-parameter, external C function. attr_* read
     # die.attributes[name].value, so absent attributes take their defaults.
@@ -1671,8 +1671,6 @@ def test_build_function_is_isolated_from_elf_and_filter():
     assert fn.access == AccessLevel.PUBLIC
     assert fn.vtable_index is None
     assert fn.is_deleted is False
-    # The parse step records the (void) return type for reachability.
-    assert "void" in builder._referenced_type_names
 
 
 def test_build_function_reads_virtual_and_access_from_die():
@@ -1684,7 +1682,7 @@ def test_build_function_reads_virtual_and_access_from_die():
     from abicheck.model import AccessLevel
 
     builder = _DwarfSnapshotBuilder.__new__(_DwarfSnapshotBuilder)
-    builder._referenced_type_names = set()
+    builder._identities = TypeIdentities()
 
     def _av(value):
         return SimpleNamespace(value=value)
@@ -1733,7 +1731,7 @@ class TestDwarfExplicitFactEligibility:
         from abicheck.dwarf_snapshot import _DwarfSnapshotBuilder
 
         builder = _DwarfSnapshotBuilder.__new__(_DwarfSnapshotBuilder)
-        builder._referenced_type_names = set()
+        builder._identities = TypeIdentities()
 
         attributes = {}
         if explicit_attr is not None:

@@ -27,14 +27,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...dwarf_advanced import AdvancedDwarfMetadata
+from ...dwarf_unified import parse_dwarf
 from ...errors import SnapshotError, UnusableInputError, ValidationError
 from ...extract.binary_identity import stamp_binary_identity
 from ...extract.export_symbol_identity import msvc_export_function, msvc_export_variable
+from ...extract.pe_dwarf import embeds_dwarf
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, EnumType, Function, RecordType, Visibility
 from ...model.dwarf_facts import AdvancedExtractionStatus
 from ...model.pe_facts import PeSymbolType
 from ..snapshot_factory import new_snapshot
+from .image_dwarf import with_image_dwarf
 from .scoped import try_header_scoped_dump
 
 if TYPE_CHECKING:
@@ -78,6 +81,19 @@ def extract_pdb_debug(
     return meta, adv
 
 
+def embedded_dwarf(
+    path: Path,
+) -> tuple[DwarfMetadata | None, AdvancedDwarfMetadata | None, str | None]:
+    """The DWARF a MinGW toolchain keeps in *path* itself, as
+    :func:`extract_pdb_debug_outcome` answers for a PDB."""
+    if not embeds_dwarf(path):
+        return None, None, None
+    meta, adv = parse_dwarf(path)
+    if adv.extraction is AdvancedExtractionStatus.FAILED:
+        return None, None, f"dwarf: {path.name}: unreadable debug sections"
+    return (meta, adv, None) if meta.has_dwarf else (None, None, None)
+
+
 def extract_pdb_debug_outcome(
     path: Path, pdb_path: Path | None
 ) -> tuple[DwarfMetadata | None, AdvancedDwarfMetadata | None, str | None]:
@@ -103,7 +119,7 @@ def extract_pdb_debug_outcome(
         return None, None, f"pdb lookup: {path.name}: {exc}"
     if pdb_file is None:
         _logger.debug("No PDB file found for %s", path)
-        return None, None, None
+        return embedded_dwarf(path)
     try:
         meta, adv = parse_pdb_debug_info(pdb_file)
     except Exception as exc:  # noqa: BLE001
@@ -113,6 +129,7 @@ def extract_pdb_debug_outcome(
     return meta, adv, None
 
 
+@with_image_dwarf
 def extract_pe(
     path: Path,
     version: str,

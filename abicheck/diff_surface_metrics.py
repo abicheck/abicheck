@@ -30,6 +30,8 @@ from .diff_helpers import make_change
 from .model import AbiSnapshot
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.type_evidence import side_has_type_evidence
+from .model.undefined_records import undefined_records
 from .surface_graph import (
     SurfaceMetrics,
     compute_surface_metrics,
@@ -47,6 +49,14 @@ _RATIO_EPSILON = 0.01
 
 def _public_decl_count(m: SurfaceMetrics) -> int:
     return m.public_functions + m.public_variables + m.public_types + m.public_enums
+
+
+def _count_alike(old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """Whether both sides describe their types equally far: one that names none,
+    or leaves other records undefined, counts fewer of the same library."""
+    return side_has_type_evidence(old) == side_has_type_evidence(
+        new
+    ) and undefined_records(old) == undefined_records(new)
 
 
 def diff_surface_metrics(
@@ -94,6 +104,8 @@ def diff_surface_metrics(
 
     old_count = _public_decl_count(om)
     new_count = _public_decl_count(nm)
+    if not _count_alike(old, new):
+        new_count = old_count
     if new_count > old_count:
         changes.append(
             make_change(

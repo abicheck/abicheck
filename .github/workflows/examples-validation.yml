@@ -66,7 +66,7 @@ jobs:
   # failing check still fails the leg without skipping the checks after it --
   # the per-check isolation the separate jobs used to provide.
   examples-gcc:
-    name: Examples (gcc; clang half on PRs; runtime smoke, build-source, owner lanes)
+    name: Examples (gcc; clang part on PRs; runtime smoke, build-source, owner lanes)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -110,29 +110,45 @@ jobs:
 
       # The gcc run of the Python-API pytest pass is not repeated here:
       # integration.yml's Linux leg runs it on every PR this workflow runs on.
+      - name: Choose this pull request's examples
+        # A quarter with gcc and another with clang, by the pull request's
+        # number; all of them, half with each, when it changes an example. The
+        # weekly run validates every example with both.
+        if: ${{ !cancelled() && env.FULL != 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gcc=1/2 clang=2/2
+          changed="$(git diff --name-only HEAD^1 HEAD)"
+          if ! grep -qE '^(catalog|examples)/|^tests/.*validate_(examples|results)' <<< "$changed"; then
+            gcc="$((PR_NUMBER % 4 + 1))/4"
+            clang="$(((PR_NUMBER + 2) % 4 + 1))/4"
+          fi
+          echo "GCC_SLICE=--slice $gcc" | tee -a "$GITHUB_ENV"
+          echo "CLANG_SLICE=--slice $clang" | tee -a "$GITHUB_ENV"
       - name: Validate examples via CLI (gcc, debug-headers)
         if: ${{ !cancelled() }}
         env:
           CC: gcc
           CXX: g++
-          GCC_SLICE: ${{ env.FULL != 'true' && '--slice 1/2' || '' }}
         run: |
           mkdir -p results
-          PYTHONPATH=. python tests/validate_examples.py --toolchain gcc --jobs 0 --json $GCC_SLICE \
+          PYTHONPATH=. python tests/validate_examples.py --toolchain gcc --jobs 0 --json ${GCC_SLICE:-} \
             > results/validate_examples-gcc.json
           # check/summarize_validate_results.py read this fixed path.
           cp results/validate_examples-gcc.json results/validate_examples.json
           python tests/summarize_validate_results.py >> "$GITHUB_STEP_SUMMARY" || true
           python tests/check_validate_results.py
 
-      - name: Validate the other half of the examples via CLI (clang, debug-headers)
+      - name: Validate other examples via CLI (clang, debug-headers)
         if: ${{ !cancelled() && env.FULL != 'true' }}
         env:
           CC: clang
           CXX: clang++
         run: |
           mkdir -p results
-          PYTHONPATH=. python tests/validate_examples.py --toolchain clang --jobs 0 --json --slice 2/2 \
+          PYTHONPATH=. python tests/validate_examples.py --toolchain clang --jobs 0 --json $CLANG_SLICE \
             > results/validate_examples-clang.json
           cp results/validate_examples-clang.json results/validate_examples.json
           python tests/summarize_validate_results.py >> "$GITHUB_STEP_SUMMARY" || true

@@ -120,6 +120,16 @@ class _FakeELF:
         return self._dwarf
 
 
+@pytest.fixture
+def fake_dwarf(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake ELF's own DWARF, not the joined view of a real file."""
+    monkeypatch.setattr(
+        "abicheck.extract.dwarf_subtree_index.open_indexed_dwarf_info",
+        lambda elf: elf.get_dwarf_info(),
+    )
+
+
+@pytest.mark.usefixtures("fake_dwarf")
 def test_extract_compiler_record_success(tmp_path, monkeypatch):
     binpath = tmp_path / "libfoo.so"
     binpath.write_bytes(b"\x7fELF placeholder")
@@ -184,6 +194,7 @@ def test_extract_compiler_record_skips_malformed_and_sourceless_commands(
     assert [c.source for c in ev.compile_units] == ["ok.c"]
 
 
+@pytest.mark.usefixtures("fake_dwarf")
 def test_extract_compiler_record_producer_attr_absent(tmp_path, monkeypatch):
     binpath = tmp_path / "nd.so"
     binpath.write_bytes(b"\x7fELF")

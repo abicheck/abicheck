@@ -60,7 +60,8 @@ Same result with the CastXML and the Clang header backend
 
 ## Minimum evidence
 
-`L2` (headers): the pointee qualifiers of a return type are not in the Itanium mangled name of a free function, and DWARF alone is not read for them.
+`L1` (DWARF or headers): the pointee qualifiers of a return type are not in the Itanium mangled name of a free function. On that evidence alone the finding is a risk: without a public header
+abicheck cannot tell that consumers compile against the declaration.
 
 ## Why abicheck catches it
 

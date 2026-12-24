@@ -290,6 +290,18 @@ def _removed_field_changes(
     return changes
 
 
+def _start_byte(field: FieldInfo) -> int | None:
+    """The byte *field* starts in.
+
+    DWARF 5 places a bit-field from the start of its record and leaves its byte
+    offset 0; older DWARF places it inside its storage unit. One that stays in
+    its place while its unit changes has not moved.
+    """
+    if field.byte_offset is None or not field.bit_size:
+        return field.byte_offset
+    return field.byte_offset + field.bit_offset // 8
+
+
 def _existing_field_changes(
     name: str, old_fields: dict[str, FieldInfo], new_fields: dict[str, FieldInfo]
 ) -> list[Change]:
@@ -302,13 +314,12 @@ def _existing_field_changes(
 
         # Fires only when both offsets are known and differ (Lean rule,
         # formal/lean/AbiLean/FieldOffset.lean): unknown is never a change.
+        old_byte, new_byte = _start_byte(old_f), _start_byte(new_f)
         if (
-            old_f.byte_offset is not None
-            and new_f.byte_offset is not None
+            old_byte is not None
+            and new_byte is not None
+            and old_byte != new_byte
             and old_f.byte_offset != new_f.byte_offset
-            # A bit-field states its place from a unit, not from its own byte.
-            and old_f.byte_offset * 8 + old_f.bit_offset
-            != new_f.byte_offset * 8 + new_f.bit_offset
         ):
             changes.append(
                 make_change(
@@ -316,8 +327,8 @@ def _existing_field_changes(
                     symbol=f"{name}::{fname}",
                     name=name,
                     detail=fname,
-                    old=str(old_f.byte_offset),
-                    new=str(new_f.byte_offset),
+                    old=str(old_byte),
+                    new=str(new_byte),
                     field_name=fname,
                 )
             )

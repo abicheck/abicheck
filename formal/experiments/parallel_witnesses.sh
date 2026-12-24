@@ -8,10 +8,27 @@
 # A failure is recorded in a file, not in a `wait -n` status, so it survives
 # subshells and pipelines.
 
+# With WITNESS_SLICE=NUMBER/PARTS it runs every PARTS-th call, starting from
+# NUMBER modulo PARTS. Only for a step whose calls do not read each other's
+# output; consecutive pull requests take consecutive parts. A pull request that
+# changes an experiment, or whose changes git cannot list, runs every call.
+
 witness_slots=$(nproc)
+witness_slice=${WITNESS_SLICE:-0/1}
+witness_calls=0
+if [[ "$witness_slice" != */1 ]]; then
+  witness_changes=$(git diff --name-only HEAD^1 HEAD) || witness_changes=formal/experiments/
+  if grep -q '^formal/experiments/' <<< "$witness_changes"; then
+    witness_slice=0/1
+  fi
+fi
 witness_failures=$(mktemp)
 
 python() {
+  local turn=$(( (witness_calls++ - ${witness_slice%/*}) % ${witness_slice#*/} ))
+  if (( turn != 0 )); then
+    return 0
+  fi
   while (( $(jobs -rp | wc -l) >= witness_slots )); do
     wait -n || true
   done
