@@ -96,7 +96,7 @@ def test_public_macro_client(
 
 def test_only_active_owned_constants(tmp_path: Path) -> None:
     header = tmp_path / "api.h"
-    header.write_text("#if !defined(GUARD)\n#define GUARD 1\n#endif\n")
+    header.write_text("#if !defined(GUARD)\n#define GUARD 1\nint api(void);\n#endif\n")
     begin = f'# 1 "agg.c"\n#define BUILD 8\n# 1 "{header}" 1\n'
     end = '# 2 "agg.c" 2\n'
     body = """#define GUARD 1
@@ -175,3 +175,40 @@ def test_replay_twin_is_subject_specific(kind: ChangeKind) -> None:
         evidence_category=SOURCE_REPLAY_EVIDENCE,
     )
     assert drop_replay_twins([direct, replay, other]) == [direct, other]
+
+
+_LICENSE = "/* Copyright.\n   #ifndef OTHER */\n// one line\n"
+
+
+@pytest.mark.parametrize(
+    ("source", "value"),
+    [
+        # The conditional spans the header, so it is an include guard.
+        ("#ifndef OPT_A\n#define OPT_A 1\nint api(void);\n#endif\n", "?guard"),
+        (_LICENSE + "#ifndef OPT_A\n#define OPT_A 1\nint f;\n#endif // A\n", "?guard"),
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\nint f;\n#endif\n", "?guard"),
+        ("#if !defined ( OPT_A )\n#define OPT_A 1\nint f;\n#endif /*\n*/\n", "?guard"),
+        (
+            "#ifndef OPT_A\n#define OPT_A 1\n#if X\nint f;\n#else\nint g;\n#endif\n#endif\n",
+            "?guard",
+        ),
+        # Something of the header is outside it, so it is a default value.
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
+        ("int f;\n#ifndef OPT_A\n#define OPT_A 1\nint g;\n#endif\n", "?"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\n#if X\nint f;\n#endif\n", "?"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#else\nint f;\n#endif\n", "?"),
+        ("#if !defined(OPT_A) && X\n#define OPT_A 1\nint f;\n#endif\n", "?"),
+        ("#ifndef API_H\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n#endif\n", "?"),
+        # A header of nothing but one default, such as a configuration header.
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n", "?"),
+    ],
+)
+def test_only_a_conditional_around_the_header_is_its_guard(
+    tmp_path: Path, source: str, value: str
+) -> None:
+    header = tmp_path / "api.h"
+    header.write_text(source)
+    text = f'# 1 "a.c"\n# 1 "{header}" 1\n#define OPT_A 1\n# 2 "a.c" 2\n'
+    table = json.loads(observe(text, header) or "{}")
+    assert table["OPT_A"] == value

@@ -279,6 +279,7 @@ The proof needs file-scope names. It also stops at an alias of an object type
 behind a pointer or array, and at an alias of a record passed by value: a
 typedef can carry `aligned`, `may_alias` or another attribute that no header
 frontend records, and an old client can crash on it. Such a change keeps its
-break. An alias of `void`, a function type, a record that is only declared, or a
-C or POSIX library name is looked through. If either side declares a typedef
+break. This includes a record that is only declared, because the library
+that defines it can rely on the alignment of the public alias. An alias of
+`void`, a function type, or a C or POSIX library name is looked through. If either side declares a typedef
 named `bool`, no spelling with `bool` or `_Bool` is proven.

@@ -6,8 +6,9 @@
   (exit 0) instead of a breaking type change (exit 4). If the typedef also
   changes a qualifier behind the pointer of a parameter or result, the report
   gives the qualifier finding that the direct spelling gives. A typedef that
-  names another type is still a break. So is a complete type behind a pointer
-  that is respelled through a typedef (`struct s *` to `s_t *`), because the
+  names another type is still a break. So is a record or another object type
+  behind a pointer that is respelled through a typedef (`struct s *` to
+  `s_t *`), also when the record is only declared, because the
   header frontends do not record attributes such as `aligned` on a typedef.
 - **Opaque C handles no longer lower Clang assurance.** Headers whose only
   records are forward declarations (`struct db; int db_open(struct db *);`)

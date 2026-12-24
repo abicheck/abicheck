@@ -37,7 +37,7 @@ def macro_value_findings(
         return []
     left, right = old.public_macro_constants, new.public_macro_constants
     if not left or not right:
-        if old.language_profile == new.language_profile == "c" and old.elf and new.elf:
+        if old.language_profile == new.language_profile == "c":
             return _note(
                 "no inventory was recorded on "
                 f"{'both sides' if not left and not right else 'one side'} (it "

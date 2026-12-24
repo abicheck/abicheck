@@ -32,7 +32,7 @@ def _macros(table: dict[str, str] | None, **kw) -> AbiSnapshot:
         library="l",
         version="1",
         from_headers=kw.pop("from_headers", True),
-        elf=ElfMetadata(),
+        elf=kw.pop("elf", ElfMetadata()),
         language_profile=kw.pop("language", "c"),
         public_macro_constants=None if table is None else {**_SCOPE, **table},
     )
@@ -102,6 +102,10 @@ def test_macro_note_needs_two_header_views() -> None:
     assert not macro_value_findings(_macros(table, from_headers=False), _macros(table))
     cpp = _macros(None, language="cpp")
     assert not macro_value_findings(cpp, cpp)
+    # The headers decide what was compared, not the binary format.
+    for table in ({"A": "?"}, None):
+        side = _macros(table, elf=None)
+        assert macro_value_findings(side, side)
 
 
 @pytest.mark.parametrize(
@@ -184,6 +188,11 @@ _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | None]] = {
     "overridable_default": (
         {"api.h": _GUARDED.format(_DEFAULT.format(4))},
         {"api.h": _GUARDED.format(_DEFAULT.format(5))},
+        _MACRO,
+    ),
+    "overridable_first_default": (
+        {"api.h": "#pragma once\n" + _DEFAULT.format(1) + "int px_set(int option);\n"},
+        {"api.h": "#pragma once\n" + _DEFAULT.format(2) + "int px_set(int option);\n"},
         _MACRO,
     ),
     "va_list": ({"api.h": _VA},) * 2 + (_VARIADIC,),

@@ -188,12 +188,9 @@ class CTypeNames:
             self._index.keys_for("bool") or self._index.keys_for("_Bool")
         )
         self._tags = {e.qualified_name or e.name: "enum" for e in declarations.enums}
-        self._opaque: set[str] = set()
         for record in declarations.types:
             name = record.qualified_name or record.name
             self._tags[name] = "union" if record.kind == "union" else "struct"
-            if record.is_opaque:
-                self._opaque.add(name)
         #: The type each ``(spelling, is a parameter)`` names, or ``None`` when
         #: that is not proven.
         self.types: Computed[tuple[str | None, bool], CType | None] = Computed(
@@ -252,14 +249,14 @@ class CTypeNames:
             return target
         return ("alias", _NO_CV, name, target)
 
-    def _transparent(self, target: CType) -> bool:
+    @staticmethod
+    def _transparent(target: CType) -> bool:
         """Whether an alias of *target* has no alignment or access to alter."""
         if target[0] == "()":
             return True
-        if target[0] != "leaf":
-            return False
-        name: str = target[2]
-        return name == "void" or name.partition(" ")[2] in self._opaque
+        # A record that is only declared can have an aligned alias too, and the
+        # library, which defines the record, then relies on that alignment.
+        return bool(target[0] == "leaf" and target[2] == "void")
 
 
 class _Parser:

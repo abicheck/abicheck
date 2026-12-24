@@ -127,6 +127,13 @@ CASES = {
         "v[1] = 1; return f() != 1;",
         False,
     ),
+    "opaque_record_alias": Case(
+        "struct o; void f(struct o *, struct o *);",
+        "struct o; typedef struct o h __attribute__((aligned(16))); void f(h *, h *);",
+        "struct o { long a[4]; }; void f(h *d, h *p) { *d = *p; }",
+        "_Alignas(16) char m[96] = {0}; f((void *)(m + 8), (void *)(m + 56)); return 0;",
+        False,
+    ),
     # Controls: the alias is the slot's own type, or names nothing alignable.
     "record_pointer_alias": Case(
         _REC + _PAIR.format(t="struct s *"),
@@ -135,10 +142,10 @@ CASES = {
         _BUFFERS.format(call="f(y, x)"),
         True,
     ),
-    "opaque_record_alias": Case(
+    "opaque_record_pointer_alias": Case(
         "struct o; int f(struct o *);",
-        "struct o; typedef struct o h; int f(h *);",
-        "int f(h *p) { return p != 0; }",
+        "struct o; typedef struct o *h; int f(h);",
+        "int f(h p) { return p != 0; }",
         "return f((void *)8) != 1;",
         True,
     ),
@@ -158,7 +165,9 @@ _OLD_LIBRARY = {
     "array_alias": "void f(long (*d)[2], long (*p)[2]) { (*d)[0] = (*p)[0]; }",
     "bool_result": "bool f(int x) { return x; }",
     "bool_array": "bool v[4]; int f(void) { return v[1]; }",
-    "opaque_record_alias": "int f(struct o *p) { return p != 0; }",
+    "opaque_record_alias": "struct o { long a[4]; };"
+    " void f(struct o *d, struct o *p) { *d = *p; }",
+    "opaque_record_pointer_alias": "int f(struct o *p) { return p != 0; }",
     "stdbool": "_Bool f(_Bool *p) { return *p; }",
 }
 

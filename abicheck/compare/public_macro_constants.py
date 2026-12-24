@@ -54,7 +54,7 @@ def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Chan
     after_values = selector_values(new)
     changes = []
     for name, before in sorted(selector_values(old).items()):
-        if not _is_integer(before) or name not in left.keys() | right.keys():
+        if not _is_integer(before) or (name not in left and name not in right):
             continue
         # A macro replaces the enumerator of the same name in every later use,
         # so a rebuilt client gets the macro's value though the enum is equal.

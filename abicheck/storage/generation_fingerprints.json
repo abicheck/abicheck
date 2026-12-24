@@ -265,7 +265,7 @@
       "abicheck/extract/headers/gcc/gcc_facts.cc": "14e8f0729c7735c5e7c556904152f3f315d4f0e79db653b7ace580c742178914",
       "abicheck/extract/headers/gcc/projection.py": "ec552b655bc0688967cbb8c3dbcded8be437d645c564bb72e37fcdb52d9568d6",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
-      "abicheck/extract/headers/macro_constants.py": "5975eb2a33c743dc4cd09065568b7d87ecfd49c6eb7ea0de901efa66c6d4611b",
+      "abicheck/extract/headers/macro_constants.py": "996e1d176194bb973b5284ca0beaad7f3ce10e4b09f03d12a29b06dbd02b76a9",
       "abicheck/extract/headers/manifest.py": "bdc696cb6e3d4b43e740990b5d35873ab8844ca14bfda6b728c5bce359b386df",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
@@ -359,10 +359,10 @@
       "abicheck/workflows/dump/native.py": "74f57e82393127a5f78cbe4cfc9f1cac894b41c73bec2ea93a8363556bbab836",
       "abicheck/workflows/dump/pe.py": "07cebaa353760a43aab0c8b39635bc1d2bf02e836b7dc4d402bf80e93bbdc0d8"
     },
-    "fingerprint": "2d5d3fee70c2e7aae076391572394b4627a5e9f77d63bae9d2fbb5a86b9371ce",
+    "fingerprint": "797990b02867a2bf90f727c8b856e1cf42a9889363fad4e96199e8ea22356ac4",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Opaque records are not reported as a failed Clang layout pass. The public macro inventory records a header guard as ?guard, apart from unmodelled values. An overridable default is not a guard, and a macro for its own name reads ?self. The CastXML cache key also covers the macro inventory markers."
+    "reason": "generation 150 is unreleased; an include guard must now span its header"
   },
   "resolver": {
     "files": {

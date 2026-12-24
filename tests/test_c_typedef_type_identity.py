@@ -316,7 +316,7 @@ def test_a_typedef_named_bool_leaves_every_bool_unproven(
     )
 
 
-def test_an_alias_of_an_opaque_record_or_a_library_name_is_transparent() -> None:
+def test_only_a_library_name_is_transparent_behind_a_pointer() -> None:
     snapshot = _snapshot(
         typedefs={"h": "struct o", "size_t": "size_impl", "size_impl": "unsigned long"}
         | {"mine": "size_t"}
@@ -325,7 +325,10 @@ def test_an_alias_of_an_opaque_record_or_a_library_name_is_transparent() -> None
         RecordType(name="o", kind="struct", is_opaque=True)
     )
     names = CTypeNames(snapshot)
-    assert names.types["h *", False] == names.types["struct o *", False] is not None
+    # The library can define the record privately and rely on the alignment
+    # that the public alias gives it.
+    assert names.types["h *", False] != names.types["struct o *", False] is not None
+    assert names.types["h **", False] != names.types["struct o **", False]
     assert names.types["size_t *", False] == names.types["unsigned long *", False]
     assert names.types["mine *", False] != names.types["size_t *", False]
 
@@ -604,3 +607,47 @@ def test_a_cxx_slot_is_proven_only_at_file_scope(
         assert kinds or slot in {"parameter", "field"}
     else:
         assert "abi_equivalent_type_changed" not in kinds
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (("void *", "void *"), ("handle_t", "const void *")),
+        (("void *", "void *"), ("const void *", "handle_t")),
+        (("handle_t", "const void *"), ("alias_t", "void *")),
+        (("struct rec *", "int"), ("const struct rec *", "count_t")),
+        (("void *", "void *"), ("cbuf_t", "const void *")),
+    ],
+)
+def test_a_respelled_slot_does_not_hide_a_qualifier_in_the_next(
+    before: tuple[str, str], after: tuple[str, str]
+) -> None:
+    """Each slot gets the finding it would get alone, whatever its neighbour."""
+
+    def kinds(old: tuple[str, ...], new: tuple[str, ...]) -> set[str]:
+        sides = [
+            AbiSnapshot(
+                library="libdemo.so",
+                version=str(n),
+                typedefs=dict(TYPEDEFS),
+                types=[RecordType(name="rec", kind="struct")],
+                language_profile="c",
+                from_headers=True,
+                functions=[
+                    Function(
+                        "api",
+                        "api",
+                        "int",
+                        params=[Param(f"p{i}", t) for i, t in enumerate(types)],
+                        is_extern_c=True,
+                    )
+                ],
+            )
+            for n, types in enumerate((old, new))
+        ]
+        changes = compare(*sides).changes
+        assert "func_params_changed" not in {c.kind.value for c in changes}
+        return {c.kind.value for c in changes} - {"abi_equivalent_type_changed"}
+
+    alone = [kinds((old,), (new,)) for old, new in zip(before, after)]
+    assert kinds(before, after) == alone[0] | alone[1] != set()

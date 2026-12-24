@@ -229,7 +229,9 @@ def _global_function(mangled: str) -> bool:
 
 def _qualifier_only_respelling(change: Change, index: _Index) -> list[Change] | None:
     """The qualifier findings that replace a signature change made only of
-    typedef respellings and qualifiers behind a pointer; ``None`` otherwise."""
+    typedef respellings and qualifiers behind a pointer; ``None`` otherwise.
+
+    An empty list means that the parameter detector reports all of them."""
     old_fn, new_fn = index.functions[change.symbol]
     if old_fn is None or new_fn is None or not index.c_functions[change.symbol]:
         return None
@@ -251,6 +253,7 @@ def _qualifier_only_respelling(change: Change, index: _Index) -> list[Change] | 
     if len(old_fn.params) != len(new_fn.params):
         return None
     found: list[Change] = []
+    requalified = False
     for old_p, new_p in zip(old_fn.params, new_fn.params):
         if old_p.type == new_p.type:
             continue
@@ -266,9 +269,10 @@ def _qualifier_only_respelling(change: Change, index: _Index) -> list[Change] | 
         )
         if not resolved:
             return None
+        requalified = True
         # The parameter detector already reports a directly spelled slot.
         found.extend(() if written else resolved)
-    return found or None
+    return found if requalified else None
 
 
 def _slot_qualifier_changes(

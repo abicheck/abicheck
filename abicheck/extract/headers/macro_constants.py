@@ -33,6 +33,10 @@ _NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 _GUARD = re.compile(
     r"(?m)^[ \t]*#\s*(?:ifndef\s+|if\s*!\s*defined\s*\(?\s*)([A-Za-z_]\w*)"
 )
+_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*', re.DOTALL)
+_OPENING = re.compile(
+    r"#\s*(?:ifndef\s+(\w+)|if\s*!\s*defined\s*(?:\(\s*(\w+)\s*\)|(\w+)))"
+)
 _INTEGER = re.compile(r"0[xX][a-fA-F0-9]+|0[0-7]*|[1-9][0-9]*")
 
 
@@ -50,13 +54,41 @@ def _value(tail: str) -> str:
     return str(number) if number <= 32767 else UNMODELLED_VALUE
 
 
-def _entry(name: str, tail: str, guards: list[str]) -> str:
+def _include_guard(source: str) -> str | None:
+    """The name whose ``#ifndef`` spans the whole header, not only a default."""
+    text = _COMMENT.sub(
+        lambda m: m[0] if m[0][0] == '"' else " ", source.replace("\\\n", "")
+    )
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    while lines and re.fullmatch(r"#\s*pragma\s+once", lines[0]):
+        del lines[0]
+    opening = _OPENING.fullmatch(lines[0]) if lines else None
+    if opening is None:
+        return None
+    depth = 0
+    for at, line in enumerate(lines):
+        directive = re.match(r"#\s*(if|endif|el)", line)
+        if directive is None:
+            continue
+        if directive[1] == "el":
+            if depth == 1:
+                return None
+            continue
+        depth += 1 if directive[1] == "if" else -1
+        if depth == 0:
+            # Between the test and its end: the definition and a body.
+            spans = at == len(lines) - 1 and at > 2
+            return next(filter(None, opening.groups())) if spans else None
+    return None
+
+
+def _entry(name: str, tail: str, guards: list[str], include_guard: str | None) -> str:
     if tail.split() == [name]:
         return SELF_VALUE
     # ``#ifndef OPT_A`` before a default value of ``OPT_A`` is no header guard.
-    # A header guard is empty, or the header's first tested name defined as 1.
+    # A header guard is empty, or it is 1 and its test spans the header.
     if name in guards and (
-        not tail.strip() or (name == guards[0] and tail.strip() == "1")
+        not tail.strip() or (name == include_guard and tail.strip() == "1")
     ):
         return GUARD_VALUE
     return UNMODELLED_VALUE if name in guards else _value(tail)
@@ -76,6 +108,7 @@ def observe(text: str, header: Path) -> str | None:
     ):
         return None
     guards = _GUARD.findall(source)
+    include_guard = _include_guard(source)
     path = os.path.normpath(header)
     current = ""
     parent = ""
@@ -107,7 +140,7 @@ def observe(text: str, header: Path) -> str | None:
         elif op == "undef":
             table.pop(name, None)
         elif _NAME.fullmatch(name):
-            table[name] = _entry(name, tail, guards)
+            table[name] = _entry(name, tail, guards, include_guard)
     if not parent or not returned:
         return None
     table[ENVIRONMENT_KEY] = external.hexdigest()
