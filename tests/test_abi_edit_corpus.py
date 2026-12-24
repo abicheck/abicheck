@@ -19,6 +19,7 @@ import dataclasses
 import os
 import shutil
 import sys
+from collections import Counter
 from contextlib import nullcontext
 from functools import cache
 from pathlib import Path
@@ -101,15 +102,55 @@ def _is_known_cell(op, seed, compiler, backend):
     return known_mismatch(op.name, seed.name, config) is not None
 
 
-# GCC can predefine __CET__, making this edit observable only with Clang.
-_COMPILER_SENSITIVE_OPERATORS = frozenset({"cet_enabled", "gnu_unique_disabled"})
+# Host-free stand-ins, so every shard and machine selects the same cells.
+_REFERENCE_TOOLCHAINS = {
+    "gcc": Toolchain("gcc", 14, "gcc", "g++"),
+    "clang": Toolchain("clang", 19, "clang", "clang++"),
+}
+
+
+def _outcome(op, seed, compiler: str, backend: str) -> tuple:
+    """What tells this cell apart from the operator's other cells.
+
+    The declared ground truth, plus the compiler when the edit runs only where
+    a flag is accepted or a macro is predefined: a compiler for which the edit
+    is invisible or unavailable cannot stand in for the one that shows it.
+    """
+    config = default_config(seed.lang, _REFERENCE_TOOLCHAINS[compiler]).with_(
+        header_backend=backend
+    )
+    truth = op.expect(config)
+    probed = compiler if op.probe_flags or op.default_macro else None
+    return (
+        op.name,
+        truth.expected,
+        truth.any_of,
+        truth.verdict_min,
+        truth.verdict_max,
+        truth.observable,
+        probed,
+    )
+
+
+def _one_cell_per_outcome() -> list[int]:
+    groups: dict[tuple, list[int]] = {}
+    for index, cell in enumerate(CELLS):
+        groups.setdefault(_outcome(*cell.values), []).append(index)
+    outcomes = Counter(key[0] for key in groups)
+    # Rotate through a group so these picks do not all share one backend.
+    return [
+        group[position % len(group)]
+        for position, (key, group) in enumerate(groups.items())
+        if outcomes[key[0]] > 1
+    ]
 
 
 def _sparse_cells():
     """Every operator, seed, compiler and backend, not their combinations.
 
     Consecutive operators alternate backends and compilers. Recorded mismatches
-    and compiler-sensitive edits keep each of their cells.
+    keep each of their cells, and an operator whose result depends on the
+    compiler or backend keeps a cell for each result.
     """
     keep = covering_subset(
         [
@@ -121,12 +162,10 @@ def _sparse_cells():
             }
             for op, seed, compiler, backend in (cell.values for cell in CELLS)
         ],
-        [
-            index
-            for index, cell in enumerate(CELLS)
-            if cell.values[0].name in _COMPILER_SENSITIVE_OPERATORS
-            or _is_known_cell(*cell.values)
-        ],
+        sorted(
+            {i for i, cell in enumerate(CELLS) if _is_known_cell(*cell.values)}
+            | set(_one_cell_per_outcome())
+        ),
     )
     return [cell for index, cell in enumerate(CELLS) if index in keep]
 
@@ -153,10 +192,11 @@ def test_sparse_corpus_retains_every_axis_value_and_known_cells() -> None:
     for axis, values in ((2, COMPILERS), (3, HEADER_BACKENDS)):
         shares = [sum(c[axis] == value for c in selected) for value in values]
         assert max(shares) - min(shares) <= len(selected) // 10
-    for name in _COMPILER_SENSITIVE_OPERATORS:
-        assert {_cell_id(*cell) for cell in selected if cell[0].name == name} == {
-            _cell_id(*cell) for cell in full if cell[0].name == name
-        }
+    # Dropping a cell must not drop a result only that cell could show.
+    assert {_outcome(*cell) for cell in selected} == {_outcome(*cell) for cell in full}
+    compilers = {(c[0].name, c[2]) for c in selected}
+    for name in ("short_wchar", "cet_disabled", "gnu_unique_disabled"):
+        assert {(name, "gcc"), (name, "clang")} <= compilers
     assert {
         _cell_id(op, seed, compiler, backend)
         for op, seed, compiler, backend in selected
