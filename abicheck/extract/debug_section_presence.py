@@ -28,6 +28,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from elftools.dwarf.compileunit import CompileUnit
+
 from .parse_failures import note_debug_info_read_failure
 
 __all__ = [
@@ -79,17 +81,19 @@ def note_unread_unit_rest(cu: Any) -> None:
     padding. A corrupt abbreviation that still decodes ends the list early, and
     the walk reads the rest as nothing.
     """
+    if not isinstance(cu, CompileUnit):
+        return  # not a unit read from a file
     top = cu.get_top_DIE()
     last = top._terminator if top.has_children else top
-    stream = getattr(getattr(cu.dwarfinfo, "debug_info_sec", None), "stream", None)
-    if last is None or stream is None:
+    section = cu.dwarfinfo.debug_info_sec
+    if last is None or section is None:
         return
     end = last.offset + last.size
     rest = cu.cu_offset + cu.size - end
     if rest <= 0:
         return
-    stream.seek(end)
-    if stream.read(rest).strip(b"\0"):
+    section.stream.seek(end)
+    if section.stream.read(rest).strip(b"\0"):
         note_debug_info_read_failure(
             f"CU at {cu.cu_offset}: {rest} bytes follow its last entry"
         )

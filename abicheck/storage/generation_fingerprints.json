@@ -40,7 +40,7 @@
       "abicheck/extract/debug_dump.py": "fb2c1f922be134c3aedd9d9c6db817709ceae59abf4112a03ea1fd7d9a9fa9b6",
       "abicheck/extract/debug_layout_semantic_ir.py": "b4cc00e22312c64e6905ef0aa6a716e3feb258be48f93a20ee1b6472aa69e89a",
       "abicheck/extract/debug_link.py": "81a0d2a6b16c024f806f6c7325ba3ecff6a82b380bf862e778d6476dc6337b3a",
-      "abicheck/extract/debug_section_presence.py": "c8f8a94a4b25c909087feb3a26114120dbf3f67258f17572c65c0c63a55d31b0",
+      "abicheck/extract/debug_section_presence.py": "64165add03a0c77e2a63711fcc149b040b7f242d7c27c7357c0758d284823e05",
       "abicheck/extract/declaration_provenance.py": "ecbd14db3507f3dd6833e3abdfbc59233b7e5dfa7998892e81b3a68162f9f618",
       "abicheck/extract/dependency_exclusion.py": "19e89c24283d10700af2b725896cf9f68b52d9df1a1a9f72879051df17c6902c",
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
@@ -373,7 +373,7 @@
       "abicheck/workflows/dump/native.py": "e6fe852d7f719e0169fa9d87208ebb8cdd6b7be6725d73ef0089257f59b610a1",
       "abicheck/workflows/dump/pe.py": "b599c6b3e9142fdeedc5c3dabb164ea1bf11715d80d98a2c7f0439aade2c512d"
     },
-    "fingerprint": "5c17c4adf12b14dbfbfda3d437180d58d4ccbfa9bab1a319be4d925b3647997f",
+    "fingerprint": "bc0282badf75ec13954d61a3183eb7b6c3dc7404d6804a72b51b1d0b24716b4d",
     "generation": 150,
     "pending_release": true,
     "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct. Refuse a unit whose entries end early and a reference broken inside its unit."
