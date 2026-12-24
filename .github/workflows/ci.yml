@@ -584,9 +584,10 @@ jobs:
     # workflow rather than adding to it. Total compute is unchanged; what
     # changes is PR feedback time.
     #
-    # Still a required check, and still every `slow` test function. On PRs and
+    # Still a required check. On PRs and
     # pushes each runs a covering subset of its parameters
-    # (tests/pytest_sparse_matrix.py); the nightly run uses all of them.
+    # (tests/pytest_sparse_matrix.py); the nightly run uses all of them, and
+    # alone runs the tests marked `full_only`.
     #
     # One configuration on purpose, matching the `if:` guard it carried as a
     # step (`matrix.python-version == '3.14' && matrix.os == 'ubuntu-latest'`)
@@ -600,6 +601,8 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
           persist-credentials: false
+          # The base commit too, for the changed files below.
+          fetch-depth: 2
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: '3.14'
@@ -616,6 +619,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+      - name: Leave the Action wrapper tests to main when this change cannot affect them
+        # tests/pr_unit_selection.py has the paths that keep them.
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+        run: |
+          set -euo pipefail
+          options="$(git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py)"
+          echo "PYTEST_ADDOPTS=$options" | tee -a "$GITHUB_ENV"
       - name: Run slow tests (hypothesis / property-based)
         # Routed through scripts/verify.py (CLAUDE.md "M0-3"): its `slow`
         # step (xdist-parallel) and `slow-perf` step (serial -- every test in

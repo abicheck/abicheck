@@ -156,6 +156,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -347,14 +348,6 @@ _MEMORY_FIXTURE_DEP_HEADERS: tuple[str, ...] = (
     "<unordered_map>",
     "<functional>",
 )
-
-#: Declaration count for the memory fixture. Deliberately tiny: the
-#: dependency headers above, not this number, are what makes the AST large,
-#: and measurement says growing it buys a nearly flat curve for real time
-#: (n=4 -> 573 MiB peak in 8.1s; n=20 -> 634 MiB in 9.8s). So the cheapest
-#: point that already reproduces the shape is the right one -- this gate
-#: runs on every performance-workflow invocation.
-MEMORY_FIXTURE_SIZE = 4
 
 
 def _synthesize_memory_header(n: int) -> str:
@@ -839,6 +832,7 @@ def _measure_size(
     backends: tuple[str, ...],
     *,
     require_castxml: bool = False,
+    probe_memory: bool = True,
 ) -> list[dict[str, Any]]:
     from abicheck.errors import SnapshotError, UnsupportedCastxmlVersionError
 
@@ -847,30 +841,12 @@ def _measure_size(
         try:
             result = _measure_one(n, backend, repeat)
         except SnapshotError as exc:
-            # Only the one narrow, genuinely-optional condition self-skips:
-            # a castxml build present on PATH but rejected by abicheck's own
-            # version gate (measure()'s _have("castxml") filter already
-            # excludes a fully-absent castxml before this point is ever
-            # attempted, so reaching here with any *other* SnapshotError --
-            # a timeout, a crash, malformed output -- on an otherwise-
-            # supported castxml install is a real extraction regression, not
-            # an expected condition (Codex review, fresh evidence: the
-            # previous "any SnapshotError on castxml" catch was still too
-            # broad -- it also swallowed those). Same for clang, the backend
-            # main() already required before measure() was ever called:
-            # silently dropping either kind of real failure would let
-            # main() see only the points that did succeed and potentially
-            # still report a clean "OK".
-            #
-            # --require-castxml (set by callers that explicitly installed a
-            # pinned castxml, e.g. the header-graph-perf/-regression CI jobs
-            # via action/install-castxml.sh) additionally forbids even the
-            # narrow UnsupportedCastxmlVersionError skip: there, a version
-            # rejection means the pinned installer or the version gate
-            # itself regressed, not "castxml is an optional local tool" --
-            # silently dropping the whole default-backend axis would let a
-            # gating run report OK having compared nothing on it (Codex
-            # review, fresh evidence).
+            # Only one condition self-skips: a castxml on PATH that abicheck's
+            # version gate rejects. Any other SnapshotError, on either backend,
+            # is a real failure that main() must not report as OK.
+            # --require-castxml (CI jobs that installed a pinned castxml)
+            # forbids that skip too: there a rejected version means the
+            # installer or the version gate regressed.
             if (
                 backend != "castxml"
                 or not isinstance(exc, UnsupportedCastxmlVersionError)
@@ -879,9 +855,10 @@ def _measure_size(
                 raise
             print(f"SKIP: size={n} backend={backend}: {exc}")
             continue
-        points.append(
-            {"size": n, "backend": backend, **result, **_measure_memory(n, backend)}
+        memory = (
+            _measure_memory(n, backend) if probe_memory else {"memory_probed": False}
         )
+        points.append({"size": n, "backend": backend, **result, **memory})
     return points
 
 
@@ -891,6 +868,7 @@ def measure(
     backends: tuple[str, ...] = BACKENDS,
     *,
     require_castxml: bool = False,
+    memory_sizes: Sequence[int] | None = None,
 ) -> list[dict[str, Any]]:
     # "clang" needs no external optional tool (already required by main()'s
     # own SKIP check before measure() is ever called); every other backend
@@ -905,7 +883,15 @@ def measure(
     active = tuple(b for b in backends if b == "clang" or require_castxml or _have(b))
     points: list[dict[str, Any]] = []
     for n in sizes:
-        points.extend(_measure_size(n, repeat, active, require_castxml=require_castxml))
+        points.extend(
+            _measure_size(
+                n,
+                repeat,
+                active,
+                require_castxml=require_castxml,
+                probe_memory=memory_sizes is None or n in memory_sizes,
+            )
+        )
     return points
 
 
@@ -1016,6 +1002,8 @@ def ungated_metrics(
         for metric in metrics:
             if is_gateable(base.get(metric)) and is_gateable(p.get(metric)):
                 continue
+            if metric in MEMORY_METRICS and p.get("memory_probed") is False:
+                continue  # --memory-sizes left this size out
             if _point_key(p) not in baseline:
                 reason = "no baseline entry for this (size, backend)"
             elif not is_gateable(base.get(metric)):
@@ -1225,6 +1213,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Declaration counts to sweep (default: %(default)s)",
     )
     p.add_argument(
+        "--memory-sizes",
+        type=_positive_int,
+        nargs="+",
+        default=None,
+        help="The --sizes whose memory is probed too (default: all); a probe "
+        "takes 33s at size 100 and 120s at size 400, a timed repeat about 1s.",
+    )
+    p.add_argument(
         "--repeat",
         type=_positive_int,
         default=DEFAULT_REPEAT,
@@ -1315,7 +1311,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "means the install/policy regressed, not that the tool is merely "
         "an optional local convenience",
     )
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.memory_sizes and not set(args.memory_sizes) <= set(args.sizes):
+        p.error("--memory-sizes must be a subset of --sizes")
+    return args
 
 
 def _measure_under_a_throwaway_cache(
@@ -1348,6 +1347,7 @@ def _measure_under_a_throwaway_cache(
                     tuple(args.sizes),
                     args.repeat,
                     require_castxml=args.require_castxml,
+                    memory_sizes=args.memory_sizes,
                 ),
                 None,
             )

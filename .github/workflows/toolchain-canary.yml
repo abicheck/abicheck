@@ -421,6 +421,8 @@ jobs:
         env:
           ABICHECK_MIN_EXECUTED: ${{ matrix.min_executed }}
           PYTEST_ADDOPTS: ${{ matrix.addopts }}
+          # No standalone-module-coverage step here, so this one runs its files.
+          ABICHECK_INTEGRATION_ALONE: '1'
           # castxml leg only: let a release past MAX_CASTXML run, so the leg
           # reports output-format drift instead of stopping at the version
           # gate (whose answer the step above asserts separately).

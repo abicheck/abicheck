@@ -761,6 +761,9 @@ class TestThePrTrendPointComesFromTheRegressionJob:
         for inv in invocations:
             assert "--sizes 25 100 400" in inv and "--sizes 25 100 400" in trend_run
             assert "--require-castxml" in inv
+            # Memory is compared at one size here and at every size by the trend.
+            assert "--memory-sizes 100 " in inv
+            assert "--memory-sizes" not in trend_run
             assert "--json-out reports/perf/header_graph.json" in inv, inv
 
     def test_regression_job_uploads_under_the_trend_artifact_name(self):

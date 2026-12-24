@@ -993,7 +993,18 @@ def _short_work_root(tmp_path: Path) -> Path:
     return Path(tempfile.mkdtemp(prefix="ss"))
 
 
+# This is validate_examples.run_case, which examples-validation.yml runs over
+# the same catalog on Linux pull requests. No other job runs it on macOS or
+# Windows.
+_EXAMPLES_VALIDATION_RUNS_IT = (
+    pytest.mark.sparse_matrix(full_only=True)
+    if sys.platform == "linux"
+    else pytest.mark.sparse_matrix()
+)
+
+
 @pytest.mark.integration
+@_EXAMPLES_VALIDATION_RUNS_IT
 @pytest.mark.parametrize("case_name", sorted(SOURCE_SMOKE_CASES))
 def test_example_source_smoke(case_name: str, tmp_path: Path) -> None:
     """Run consumer compile/link smoke proofs declared in ground_truth.json."""

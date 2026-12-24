@@ -939,6 +939,8 @@ class TestRealL2Execution:
             "did not actually perform L2" in p for p in result["validation_problems"]
         )
 
+    # performance.yml runs this suite on pull requests.
+    @pytest.mark.sparse_matrix(full_only=True)
     @requires_toolchain
     def test_the_whole_pr_suite_passes_and_writes_a_valid_receipt(self, tmp_path):
         out = tmp_path / "receipt.json"
