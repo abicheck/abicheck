@@ -105,8 +105,10 @@ from ...model import AbiSnapshot, EnumType, Function, RecordType, Variable
 from ...model.dwarf_facts import AdvancedDwarfMetadata, DwarfMetadata
 from ...model.header_parse_coverage import AllBut, header_parse_excluded
 from ...model.semantic_ir import SemanticIR, semantic_ir_conflict_key
+from ...model.stdlib_surface import stdlib_namespaces_excluded
 from ...model.surface_facts import in_public_surface
 from ...model.vocabulary import NON_PUBLIC_ORIGINS
+from ...name_classification import is_non_abi_surface_type
 from .dependency_retention import (
     candidate_spelling,
     directly_referenced_dependency_names,
@@ -117,32 +119,53 @@ from .dependency_retention import (
 )
 
 
+class _LibraryDebugTypes(Container[str]):
+    """The debug type names :func:`_scoped_dwarf` keeps.
+
+    A debug type no parsed header names is the library's own private type (a
+    ``src/`` struct), as much as a kept private declaration is, so it stays:
+    dropping it here lost a private layout change before any comparison could
+    record it. Only a type a dependency header declares, or one the ABI
+    surface rule calls standard-library, anonymous or compiler-internal, goes.
+    """
+
+    def __init__(
+        self, kept: Container[str], dependencies: AllBut, exclude_stdlib: bool
+    ) -> None:
+        self._kept = kept
+        self._dependencies = dependencies
+        self._exclude_stdlib = exclude_stdlib
+
+    def __contains__(self, name: object) -> bool:
+        return isinstance(name, str) and (
+            name_matches(name, self._kept)
+            or (
+                name_matches(name, self._dependencies)
+                and not is_non_abi_surface_type(
+                    name, exclude_stdlib_namespaces=self._exclude_stdlib
+                )
+            )
+        )
+
+
 def _scoped_dwarf(
-    dwarf: DwarfMetadata | None, kept_identifiers: Container[str]
+    dwarf: DwarfMetadata | None, kept: Container[str]
 ) -> DwarfMetadata | None:
-    """Filter a DWARF layout map to the declarations kept from the flat
-    ``types``/``enums`` lists (same dependency-exclusion decision, applied
-    to the DWARF side so a later ``diff_platform._diff_dwarf`` can't
-    silently re-expand to comparing an excluded dependency type's layout)."""
+    """Filter a DWARF layout map by the dependency-exclusion decision applied
+    to the flat ``types``/``enums`` lists, so a later
+    ``diff_platform._diff_dwarf`` can't silently re-expand to comparing an
+    excluded dependency type's layout."""
     if dwarf is None or not dwarf.has_dwarf:
         return dwarf
     return dataclasses.replace(
         dwarf,
-        structs={
-            k: v for k, v in dwarf.structs.items() if name_matches(k, kept_identifiers)
-        },
-        enums={
-            k: v for k, v in dwarf.enums.items() if name_matches(k, kept_identifiers)
-        },
+        structs={k: v for k, v in dwarf.structs.items() if k in kept},
+        enums={k: v for k, v in dwarf.enums.items() if k in kept},
         struct_odr_conflicts={
-            k: v
-            for k, v in dwarf.struct_odr_conflicts.items()
-            if name_matches(k, kept_identifiers)
+            k: v for k, v in dwarf.struct_odr_conflicts.items() if k in kept
         },
         enum_odr_conflicts={
-            k: v
-            for k, v in dwarf.enum_odr_conflicts.items()
-            if name_matches(k, kept_identifiers)
+            k: v for k, v in dwarf.enum_odr_conflicts.items() if k in kept
         },
     )
 
@@ -440,13 +463,13 @@ def scope_snapshot_excluding_dependencies(
     # names this DWARF type" is not evidence it is a dependency's -- keep all
     # but the confidently-identified dependency types (never silently drop).
     deps: list[RecordType | EnumType] = [*dep_types, *dep_enums]
-    dwarf_ids = (
-        AllBut(
-            ({candidate_spelling(t) for t in deps} | {t.name for t in deps})
-            - kept_identifiers
-        )
-        if header_parse_excluded(snap)
-        else kept_identifiers
+    not_dependencies = AllBut(
+        ({candidate_spelling(t) for t in deps} | {t.name for t in deps})
+        - kept_identifiers
+    )
+    dwarf_ids = not_dependencies if header_parse_excluded(snap) else kept_identifiers
+    library_types = _LibraryDebugTypes(
+        dwarf_ids, not_dependencies, stdlib_namespaces_excluded(snap, snap)
     )
     excluded_functions = [f for f in decls.functions if _is_dep(f.source_header)]
     # A kept function's own header-AST spelling can be exactly this same
@@ -501,7 +524,7 @@ def scope_snapshot_excluding_dependencies(
         variables=kept_variables,
         types=kept_types,
         enums=kept_enums,
-        dwarf=_scoped_dwarf(snap.declarations.debug_layout, dwarf_ids),
+        dwarf=_scoped_dwarf(snap.declarations.debug_layout, library_types),
         dwarf_advanced=_scoped_dwarf_advanced(
             snap.declarations.debug_advanced, dwarf_ids, excluded_symbols
         ),

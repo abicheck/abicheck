@@ -171,7 +171,7 @@ class SpirvAdapter:
     format = "spirv"
 
     def extract(self, request: NativeExtractRequest) -> AbiSnapshot:
-        from ...errors import SnapshotError, ValidationError
+        from ...errors import UnusableInputError, ValidationError
         from ...extract.sycl_images import standalone_spirv_entries
         from ...extract.sycl_spirv_arguments import MAX_SPIRV_IMAGE_BYTES
         from ..snapshot_factory import new_snapshot
@@ -184,12 +184,14 @@ class SpirvAdapter:
             with request.path.open("rb") as stream:
                 data = stream.read(MAX_SPIRV_IMAGE_BYTES + 1)
         except OSError as exc:
-            raise SnapshotError(f"Cannot read SPIR-V module: {exc}") from exc
+            raise UnusableInputError(f"Cannot read SPIR-V module: {exc}") from exc
         if len(data) > MAX_SPIRV_IMAGE_BYTES:
-            raise SnapshotError("Standalone SPIR-V exceeds the device image size limit")
+            raise UnusableInputError(
+                "Standalone SPIR-V exceeds the device image size limit"
+            )
         entries = standalone_spirv_entries(data)
         if entries is None:
-            raise SnapshotError("Invalid or unsupported OpenCL SPIR-V module")
+            raise UnusableInputError("Invalid or unsupported OpenCL SPIR-V module")
         return new_snapshot(
             library=request.path.name,
             version=request.version,

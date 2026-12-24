@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Exception specifications on direct callable declarators."""
+"""Spelling and exception specifications for direct callable declarators."""
 
 from __future__ import annotations
 
 import re
 from typing import NamedTuple
+
+from .qualified_name_split import enclosing_close_positions
 
 CallableQualifier = bool | str
 MEMBER_POINTER_REFERENCE_EVIDENCE = "member-pointer-reference:"
@@ -39,6 +41,51 @@ _ORDINARY_MEMBER_POINTER_WRAPPER = re.compile(
 MEMBER_POINTER_SUFFIXES = frozenset(
     {"", " &", " &&", " noexcept", " & noexcept", " && noexcept"}
 )
+
+
+def normalize_callable_parentheses(spelling: str) -> str:
+    """Canonicalize spacing around parentheses unless literals are present."""
+    if '"' in spelling or "'" in spelling:
+        return spelling
+    return re.sub(r"\s*([()])\s*", r"\1", spelling)
+
+
+def rvalue_std_function(
+    declared: str, resolved: str, identities: tuple[str, ...] | None
+) -> str | None:
+    """Read a non-cv rvalue reference to a known std::function specialization."""
+    if not resolved.endswith(("&&", "& &")) or declared.strip().startswith(
+        ("const ", "volatile ")
+    ):
+        return None
+    target = resolved.rstrip(" &")
+    head, sep, argument = target.partition("<")
+    if not sep or not argument.endswith(">"):
+        return None
+    signature = argument[:-1].rstrip()
+    if not signature.endswith(")"):
+        return None
+    # std::function accepts R(Args...), with a single top-level parameter
+    # group and no exception specification or cv/ref qualifier.
+    first_group = next(
+        (
+            index
+            for index, char in enumerate(signature)
+            if char == "(" and not enclosing_close_positions(signature, index)
+        ),
+        0,
+    )
+    if not first_group or enclosing_close_positions(signature, first_group + 1) != [
+        len(signature)
+    ]:
+        return None
+    if head == "std::function":
+        return target
+    # A bare name needs the producer's exact standard-library identity.
+    qualified = f"std::{target}"
+    if head == "function" and identities == (qualified,):
+        return qualified
+    return None
 
 
 def valid_callable_qualifier(value: object) -> bool:

@@ -67,15 +67,14 @@ from tests._abicheck_subprocess import abicheck_command
 # records why no cell reaches the site today.
 
 R, B, H = "release.memo", "binary.memo", "headers.memo"
-#: A stored snapshot compared with a copy of itself: the one shape whose
-#: front end asks for ``snapshot_content_digest`` (no binary metadata, and the
-#: verbatim-field prefilter cannot tell the two apart).
-D = "same_content.memo"
+D = "same_content.memo"  # Stored copies that require snapshot_content_digest.
 L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
+F = "field_transitions.memo"  # tests/test_struct_field_type_cross_tier_fold.py
 _NEEDS_L5 = "UNCOVERED: L3-L5 build-source graph extraction (needs a compile database + clang); no in-process fixture reaches it"
 COVERAGE: dict[str, str] = {
     "abicheck.compare.naming_conventions::memoized::demangled_signature": "UNCOVERED: a pure function of one mangled name (demangle then split); H5 has no symbols-only SYCL overload cell. Pinned by tests/test_sycl_overload_mangled_evidence.py",
     "abicheck.compare.naming_conventions::memoized::_mangled_first_param_is_sycl_queue": "UNCOVERED: a pure predicate over one mangled name; H5 has no SYCL queue-parameter cell. Pinned by tests/test_sycl_overload_mangled_evidence.py",
+    "abicheck.buildsource.source_selection::memoized::_pattern_regex": "UNCOVERED: a pure compile of one glob pattern; no H5 cell excludes sources. Pinned by tests/test_source_selection.py (patterns against hand-listed matches)",
     "abicheck.model.knowledge.rules::memoized::load_pack": "UNCOVERED: reads the packaged pack.json once per process; the file is immutable package data. Pinned by tests/test_knowledge_pack_layout.py (LAYOUT_SWITCHES equals the pre-migration set) and tests/test_knowledge_pack.py (committed pack validates)",
     "abicheck.model.knowledge.rules::memoized::parse_config": "UNCOVERED: a pure parse of one '{B,H}' string into an atom set. Pinned by tests/test_knowledge_pack.py (exhaustive 1-3 atom configurations against set arithmetic)",
     "abicheck.model.knowledge.rules::memoized::parse_version": "UNCOVERED: a pure parse of one dotted version string. Pinned by tests/test_knowledge_pack.py (range check vs toolchain_scope over a version grid, malformed-version refusals)",
@@ -163,6 +162,8 @@ COVERAGE: dict[str, str] = {
     "abicheck.schemas.documents::memoized::load_compare_summary_schema": "UNCOVERED: packaged summary schema for validation tooling only, exercised by tests/test_cli_compare_summary.py",
     "abicheck.storage.closure_identity::memoized::_anon_type_ordinal_matches_cached": "UNCOVERED: stored-closure identity for anonymous types; needs a ProjectSnapshot fixture",
     # ---- memoized properties ----
+    "abicheck.compare.qualified_field_transitions::memoized_property::_Side.headers": F,
+    "abicheck.compare.qualified_field_transitions::memoized_property::_Side.resolver": F,
     "abicheck.buildsource.source_extractors.clang_lambda_scope::memoized_property::CaptureSource.data": L,
     "abicheck.extract.headers.clang.explicit_specialization_records::memoized_property::SpecializationContext._scalar_member_aliases": "UNCOVERED: H5 has no dependent partial specialization that forwards a scalar member alias",
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence._ambiguous_spellings": "UNCOVERED: edge queries over a header-graph projection; needs L5 source graph",
@@ -270,7 +271,7 @@ def test_inventory_has_no_stale_entry() -> None:
 
 
 def test_every_coverage_value_is_a_known_cell_or_a_reasoned_gap() -> None:
-    cells = {R, B, H, D, L, "release.threads", "binary.sides"}
+    cells = {R, B, H, D, L, F, "release.threads", "binary.sides"}
     bad = {
         k: v
         for k, v in COVERAGE.items()

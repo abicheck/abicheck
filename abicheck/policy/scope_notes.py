@@ -27,11 +27,11 @@ _WARNINGS = {
     ),
     INLINE_REACH_NOT_COLLECTED: (
         "which exports public inline and template bodies reach was not "
-        "collected (inline-reach-not-collected; the castxml frontend sees no "
-        "function bodies): exported internal-namespace entities and template "
+        "collected (inline-reach-not-collected): exported internal-namespace "
+        "entities and template "
         "instantiations those bodies call stay outside the public contract, "
-        "so a break in one may be under-reported; the clang frontend "
-        "(--set compile.frontend=clang) collects this evidence"
+        "so a break in one may be under-reported. Clang collects this "
+        "evidence directly or through the CastXML Clang join"
     ),
     INLINE_REACH_PARTIAL: (
         "some references in public inline and template bodies could not be "

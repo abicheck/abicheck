@@ -1207,7 +1207,7 @@ deliberately narrower than the full phase:
   evidence") is not built yet — a decision today is the relevance/reason/
   assurance triple only, with no persisted per-provider evidence record.
 - A finding a pipeline step has already demoted to the audit ledger
-  (`post_processing.py`'s `DemoteOffPythonSurface`/
+  (`finding_disposition.python_surface`'s `DemoteOffPythonSurface`/
   `DemoteUnreachableInternalChurn`, ADR-024/ADR-028) carries that step's own
   `Change.surface_exclusion_reason` — `evaluate_change_contract_relevance`
   consults it directly before falling back to a from-scratch

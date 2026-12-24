@@ -132,6 +132,7 @@ from .public_surface_index import (
     _is_real_type,
     _record_origin,
     _symbol_keys,
+    observed_complete_destructor,
 )
 from .public_template_instantiations import (
     admit_public_template_instantiations,
@@ -290,22 +291,22 @@ def _seed_public_roots(
 ) -> tuple[set[str], bool]:
     """Record public symbols on *surface*; return (seed type names, has_public).
 
-    Seeds the type-closure work-list from the return/parameter/variable types of
-    public functions and variables, using *refs*, a directly-computed :class:`~abicheck.compare.surface_graph.
-    ReferencedIdentifiers`, rather than re-parsing ``fn.return_type``/
-    ``p.type``/``var.type`` here a second time (falling back to a direct,
-    per-declaration recomputation on a detected node-id collision -- see
-    :func:`_referenced_identifiers_for_function`).
+    Use captured signature identifiers, with a direct fallback on collision.
     """
     seed_types: set[str] = set()
     has_public = False
     declarations = snap.declarations
     index_method_removals(snap, surface, declarations.functions)
+    elf = snap.elf
     for fn in declarations.functions:
         keys = _symbol_keys(fn.name, fn.mangled)
+        public = in_public_surface(fn)
+        if public and elf is not None and fn.mangled[:1] == "~":
+            if (dtor := observed_complete_destructor(fn, elf)) is not None:
+                keys.add(dtor)
         surface.all_symbols |= keys
         _record_origin(surface, keys, getattr(fn, "origin", ScopeOrigin.UNKNOWN))
-        if in_public_surface(fn):
+        if public:
             has_public = True
             surface.public_symbols |= keys
             if fn.params or _is_real_type(fn.return_type):
@@ -732,8 +733,8 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         record_identities,
         INTERNAL_NAMESPACE_SEED_VETO.matches,
     )
-    seed_types |= _public_header_typedef_seeds(snap) | reexported.keys()
-    seed_types |= exported_typeinfo_records(snap)
+    seed_types |= _public_header_typedef_seeds(snap) | exported_typeinfo_records(snap)
+    seed_types |= reexported.keys()
     collect_header_origin_unknown_types(
         snap,
         surface,
@@ -743,17 +744,22 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         ),
     )
 
-    # Provenance is available iff some declaration was classified to a real
-    # origin (only happens when the snapshot was dumped with a public-header
-    # set). Used by the classifier to emit the ``no-provenance`` ledger reason.
-    surface.has_provenance = any(
+    # CastXML can omit all uninstantiated declarations in a template-only header.
+    # Joined reachability can still prove a public root and scoping provenance.
+    inline_reach = snap.cxx_inline_reach
+    has_inline_roots = bool(
+        inline_reach and (inline_reach.reached or inline_reach.symbols)
+    )
+    surface.has_provenance = has_inline_roots or any(
         o != ScopeOrigin.UNKNOWN for o in surface.origin_by_key.values()
     )
 
     _seed_undeclared_exports(snap, surface, refs.ids)
 
-    # Scoping needs declarations: an export table alone places no type.
-    surface.resolvable = (has_public or bool(reexported)) and not snap.elf_only_mode
+    # ELF-only scans have no header contract to scope.
+    surface.resolvable = (
+        has_public or bool(reexported) or has_inline_roots
+    ) and not snap.elf_only_mode
     if not surface.resolvable:
         return surface
 
@@ -792,8 +798,3 @@ def resolve_admitted_template_exports(snapshot: AbiSnapshot) -> dict[str, str]:
     return admitted_template_exports(
         snapshot, _resolve_public_surface_from_snapshot(snapshot)
     )
-
-
-# ``type_reachability.directly_referenced_stdlib_types()`` is deliberately not
-# migrated here: it would add a ``policy -> extract`` edge through
-# ``diff_cxx_rules.py``/``type_reachability_spelling.py``. A named follow-up.

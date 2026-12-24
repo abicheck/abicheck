@@ -5702,8 +5702,15 @@ if [[ "${INPUT_ADD_JOB_SUMMARY:-true}" == "true" && "$MODE" != "dump" ]]; then
       fi
       printf '%s\n' "| Depth | $(_sanitize_annotation "${INPUT_DEPTH:-headers}") |"
     elif [[ "$MODE" == "compare" ]]; then
-      echo "| Old | \`${INPUT_OLD_LIBRARY:-}\` (${INPUT_OLD_LABEL:-old}) |"
-      echo "| New | \`${INPUT_NEW_LIBRARY:-}\` (${INPUT_NEW_LABEL:-new}) |"
+      _summary_report=$(_json_report_src)
+      _summary_old=$(_report_query "$_summary_report" comparison_label old || true)
+      _summary_new=$(_report_query "$_summary_report" comparison_label new || true)
+      _summary_old=${_summary_old%$'\r'}
+      _summary_new=${_summary_new%$'\r'}
+      _summary_old=${_summary_old:+\`$_summary_old\`}
+      _summary_new=${_summary_new:+\`$_summary_new\`}
+      echo "| Old | \`${INPUT_OLD_LIBRARY:-}\` (${_summary_old:-${INPUT_OLD_LABEL:-old}}) |"
+      echo "| New | \`${INPUT_NEW_LIBRARY:-}\` (${_summary_new:-${INPUT_NEW_LABEL:-new}}) |"
       echo "| Policy | ${INPUT_POLICY:-strict_abi} |"
     elif [[ "$MODE" == "deps-compare" ]]; then
       echo "| Binary | \`${INPUT_NEW_LIBRARY:-}\` |"
@@ -6497,9 +6504,20 @@ elif [[ "$VERDICT" == "ERROR" ]]; then
   FINAL_EXIT=1
 
 elif [[ "$MODE" == "deps-compare" || "$MODE" == "deps-tree" ]]; then
-  # deps-compare: FAIL always fails; WARN fails when fail-on-breaking is true
-  # deps-tree: FAIL always fails the step
-  if [[ "$VERDICT" == "FAIL" ]]; then
+  # A stack that does not load always fails the step, and so does a FAIL whose
+  # report cannot say which kind it is. fail-on-breaking governs the rest of
+  # deps-compare: an ABI break (exit 4) and a WARN.
+  _deps_src=""
+  _deps_loadability=""
+  if [[ "$MODE" == "deps-compare" && "$VERDICT" == "FAIL" ]]; then
+    _deps_src=$(_json_report_src)
+    if [[ -n "$_deps_src" ]]; then
+      _deps_loadability=$(_report_query "$_deps_src" stack_loadability) || _deps_loadability=""
+    fi
+  fi
+  if [[ "${INPUT_FAIL_ON_BREAKING:-true}" == "false" && ( "$_deps_loadability" == "pass" || "$_deps_loadability" == "warn" ) ]]; then
+    echo "::warning::ABI break detected in the dependency stack; not failing because fail-on-breaking is false."
+  elif [[ "$VERDICT" == "FAIL" ]]; then
     echo "::error::Full-stack check failed (load failure or ABI break)."
     FINAL_EXIT=1
   elif [[ "$VERDICT" == "WARN" && "${INPUT_FAIL_ON_BREAKING:-true}" == "true" ]]; then

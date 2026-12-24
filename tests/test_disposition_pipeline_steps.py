@@ -26,6 +26,7 @@ class TestDispositionPipeline:
             "deduplicate_cross_detector",
             "downgrade_opaque_type_changes",
             "enrich_source_locations",
+            "scope_undeclared_debug_types",
             "filter_non_public_surface",
             "demote_off_python_surface",
             "annotate_layout_unverifiable_covered_by_vtable_changed",

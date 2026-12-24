@@ -551,7 +551,7 @@ def test_sc_suppression_expiry(tmp_path: Path) -> None:
         "--config",
         str(_strict_suppressions_config(tmp_path)),
     )
-    assert res.exit_code == 1  # the expired waiver fails the run
+    assert res.exit_code == 64  # the expired waiver file is refused
 
 
 def test_sc_contract_domain_coverage(tmp_path: Path) -> None:
@@ -741,13 +741,13 @@ def test_sc_consume_json(tmp_path: Path) -> None:
 
 
 def test_sc_malformed_input(tmp_path: Path) -> None:
-    # Degraded-mode contract: a corrupt snapshot must fail cleanly (exit 1 with a
+    # Degraded-mode contract: a corrupt snapshot must fail cleanly (exit 64 with a
     # diagnostic), never crash or silently read as compatible (exit 0).
     good = _save(_lib("1", [_fn("a")]), tmp_path / "good.json")
     corrupt = tmp_path / "corrupt.json"
     corrupt.write_text("{ not valid json ]", encoding="utf-8")
     res = _cli("compare", good, str(corrupt))
-    assert res.exit_code == 1
+    assert res.exit_code == 64
     assert "Failed to load" in res.output
 
 

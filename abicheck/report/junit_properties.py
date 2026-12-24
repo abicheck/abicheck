@@ -163,7 +163,7 @@ def add_contract_properties(
         contract_relevance_of,
         evaluation_status_of,
     )
-    from ..policy.gate_contribution import gate_contribution_for_change
+    from ..policy.gate_contribution import finding_gate_contribution
 
     relevance = contract_relevance_of(change)
     if relevance is None:
@@ -193,11 +193,10 @@ def add_contract_properties(
     _prop(
         "abicheck.gate_contribution",
         str(
-            gate_contribution_for_change(
+            finding_gate_contribution(
                 change,
+                result,
                 severity_config,
-                policy=result.policy,
-                policy_file=result.policy_file,
                 today=today,
             )
         ),

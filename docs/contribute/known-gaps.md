@@ -132,7 +132,7 @@ dependency walk and debug roots to every member. No open gap remains.
 
 #### An exported instantiation of a `detail::` base of a public class template is out of contract (2026-12-09)
 
-**Status (2026-12-11): PARTIAL.** Clang and CastXML use the compiler witness for the exact accessible members of a selected public base with Itanium mangling, with or without a member alias naming the base (ADR-049, 2026-12-11 amendment). Both report the default-specialization retype as breaking, matching the frozen consumer. Coverage still depends on the compiler being able to instantiate a supported default specialization and selecting it within the bounded probe. Internal exports reached from public inline bodies without a base (a free function, a non-base helper, a member template) are in contract on clang since the 2026-12-12 amendment; castxml reports `inline-reach-not-collected`. Owner: `policy/public_template_instantiations.py`, `extract/headers/clang/template_base_probe.py`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
+**Status (2026-12-11): PARTIAL.** Clang and CastXML use the compiler witness for the exact accessible members of a selected public base with Itanium mangling, with or without a member alias naming the base (ADR-049, 2026-12-11 amendment). Both report the default-specialization retype as breaking, matching the frozen consumer. Coverage still depends on the compiler being able to instantiate a supported default specialization and selecting it within the bounded probe. Both frontends can place internal exports reached from public inline bodies. CastXML relies on its Clang AST join and reports `inline-reach-not-collected` when that evidence is unavailable. Owner: `policy/public_template_instantiations.py`, `extract/headers/clang/template_base_probe.py`. [Full write-up](known-gaps/an-internal-namespace-base-of-a-public-class-template-is-out-of-contract.md)
 <!-- no-canary: tests/test_internal_namespace_template_base_gap_integration.py verifies the witnessed default specialization on both frontends -->
 
 
@@ -314,7 +314,7 @@ and exception-handler behavior with identical export names.
 
 #### `--depth binary` on a header-built snapshot misses debug-only declaration findings (2026-10-25)
 
-**Status (2026-12-09): PARTIAL, narrowed.** Fresh ELF header snapshots preserve exported DWARF return types, parameter types, pointer depths, and object types and alignment for binary-depth comparison. The checker compares these declarations when both sides carry matching DWARF evidence. Legacy snapshots still lack that evidence. Typedefs and full record relations remain outside this projection. The report lists unassessed evidence under `partial` assurance (`policy/depth_projection_gaps.py`).
+**Status (2026-12-09): PARTIAL, narrowed.** Fresh ELF header snapshots preserve exported DWARF return types, parameter types, pointer depths, and object types and alignment for binary-depth comparison. The checker compares these declarations when both sides carry matching DWARF evidence. Legacy snapshots still lack that evidence. Typedefs and full record relations remain outside this projection, and so do the debug types no header declares: `--depth binary` on stored header snapshots keeps only the layouts the headers name, so `--contract all` does not see a private type there as it does at any other depth. The report lists unassessed evidence under `partial` assurance (`policy/depth_projection_gaps.py`).
 
 `coverage` — A comparison of legacy header snapshots of a library whose debug info holds no record reads `UNCONFIRMED` while a direct binary comparison reports a return-type change; one that holds a record reads `NO_CHANGE` with `partial` assurance. [Full write-up](known-gaps/depth-binary-projection-cannot-reproduce-debug-declaration-findings.md)
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_depth_binary_projection_of_header_snapshots_misses_a_return_change -->
@@ -959,6 +959,21 @@ Deliberate rulings and scope limits, not defects. Changing one needs the decisio
 | Declarations under an `#ifdef` the parse does not define (e.g. `SYCL_LANGUAGE_VERSION` `sycl::queue&` overloads) are not header-checked by default; the hidden exports are counted in the coverage block (sycl as a named cause), and `-D` plus a user stub header parses them. No stub is bundled. | [`docs/use/dump-compare-flags.md`](../use/dump-compare-flags.md#declarations-behind-ifdef-sycl_language_version) |
 | A release binary without debug info disables the DWARF layout detectors by design; layout then comes only from headers. Not a bug. | [Evidence depth](../use/evidence-depth.md) |
 | Local-exec TLS in an AArch64 shared object leaves no binary evidence; toolchain limit. | [Local-exec TLS in an AArch64 shared object leaves no binary evidence](known-gaps/local-exec-tls-in-an-aarch64-shared-object-leaves-no-binary.md) |
+
+## `release.libraries` is not applied when both release operands are live
+
+**Status (2026-12-23): OPEN.** `compare OLD_DIR NEW_DIR` with
+`release.libraries` in the config parses every member with the run's one `-H`
+set and says so in a warning (stderr and the report's `warnings`); before that
+warning it ignored the key silently. A stored OLD side
+(`compare OLD.bundle-facts.json NEW_DIR`) and `dump --bundle-facts-out` apply
+it. The live fan-out would need per-member headers, includes and compile
+contexts resolved separately under each SDK root, a rule for a listed library
+that only one side ships (the stored route refuses an unknown name), and a
+release public surface taken as the union of the members' own surfaces.
+Refusing the run instead would break a project that keeps one `.abicheck.yml`
+for both routes.
+<!-- canary: tests/test_release_libraries_live_warning.py::test_a_live_pair_says_the_key_is_not_applied -->
 
 ## Unreached oneDAL profiling hotspots (perf, 2026-10-23)
 

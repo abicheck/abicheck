@@ -770,17 +770,18 @@ def underlying_type_name(ctx: CastxmlParserContext, id_: str, depth: int = 0) ->
     el = ctx.resolve(id_)
     if el is None:
         return "?"
-    if el.tag == "Typedef":
+    alias_tags = {"Typedef", "ElaboratedType"}
+    if el.tag in alias_tags:
         return underlying_type_name(ctx, el.get("type", ""), depth + 1)
     if el.tag == "CvQualifiedType":
         # Canonical typedef targets expand aliases even underneath a qualifier.
         # Keep ordinary declarations spelled as written in type_name().
         inner_id = el.get("type", "")
         inner = ctx.resolve(inner_id)
-        if inner is not None and inner.tag == "Typedef":
+        if inner is not None and inner.tag in alias_tags:
             qualified = Element(el.tag, el.attrib)
             for _ in range(20 - depth):
-                if inner is None or inner.tag not in {"Typedef", "CvQualifiedType"}:
+                if inner is None or inner.tag not in alias_tags | {"CvQualifiedType"}:
                     break
                 if inner.tag == "CvQualifiedType":
                     for qualifier in ("const", "volatile", "restrict"):

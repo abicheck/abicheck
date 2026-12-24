@@ -63,6 +63,11 @@ def class_template_decls(root: dict[str, Any]) -> ClassTemplateDecls:
         if not isinstance(node, dict):
             return
         kind = node.get("kind")
+        # Clang nests friend declarations under the befriending record,
+        # including instantiated copies before the namespace definition.
+        # They cannot supply class template defaults and do not own this scope.
+        if kind == "FriendDecl":
+            return
         name = str(node.get("name") or "")
         if kind == "ClassTemplateDecl" and name:
             out.append(("::".join((*scope, name)) if scope else name, node))

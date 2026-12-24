@@ -323,6 +323,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs": _DWARF_SCOPE,
             "declarations.typedefs_qualified": _DWARF_SCOPE,
             "declarations.types": _DWARF_SCOPE,
+            "from_headers": _FROM_HEADERS,
         },
     ),
     "elf_deleted_fallback": _NONE,

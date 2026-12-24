@@ -32,8 +32,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ..compare.export_names import default_export_names
-from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
+from ..model.cxx_artifact_symbols import (
+    KIND_CONSTRUCTOR,
+    KIND_DESTRUCTOR,
+    cxx_class_artifact_kind,
+)
 from ..model.export_entity_name import entity_name_components
+from ..model.vocabulary import ScopeOrigin
 from .export_account_decision import account_export, accounting_context
 from .export_accounting import (
     ACCOUNT_EXTERNAL_DEP,
@@ -105,7 +110,7 @@ def unresolved_owner(symbol: str) -> tuple[str, str]:
 
     The owner is the entity name up to its first templated component (a
     template); for a class artifact the class (a vtable, typeinfo or VTT
-    names it; a thunk names the method it adjusts, within it); otherwise the enclosing scope.
+    names it; a structor or thunk has a final member component); otherwise the enclosing scope.
     ``<global>`` for an unscoped or C symbol, and for a name the mangling
     walker does not model.
     """
@@ -117,8 +122,11 @@ def unresolved_owner(symbol: str) -> tuple[str, str]:
         return "::".join(comps[: min(name.template_positions) + 1]), "template"
     artifact = cxx_class_artifact_kind(symbol)
     if artifact is not None:
-        # a thunk names the method it adjusts; its owner is that class
-        owner = comps[:-1] if artifact == "thunk" else comps
+        owner = (
+            comps[:-1]
+            if artifact in {"thunk", KIND_CONSTRUCTOR, KIND_DESTRUCTOR}
+            else comps
+        )
         return ("::".join(owner) if owner else _GLOBAL), "class"
     scope = comps[:-1]
     return ("::".join(scope) if scope else _GLOBAL), "namespace"
@@ -146,6 +154,13 @@ def _hint(owner: str, kind: str, declared: bool) -> str:
             f"no parsed public header declares these exports of namespace "
             f"`{owner}`: {_TAIL.replace('it', 'them', 1)}"
         )
+    if kind == "class":
+        if declared:
+            return (
+                f"class `{owner}` is declared in the parsed public headers, but "
+                "these C++ ABI symbols were not matched to its public contract"
+            )
+        return f"class `{owner}` has no confirmed public-header declaration: {_TAIL}"
     return f"{kind} `{owner}` is not declared in the parsed public headers: {_TAIL}"
 
 
@@ -224,6 +239,11 @@ def export_resolution(
         return None
     exported = frozenset(names)
     ctx = accounting_context(snapshot, exported, admitted_templates)
+    declared_classes = {
+        rec.qualified_name or rec.name
+        for rec in snapshot.declarations.types
+        if rec.origin is ScopeOrigin.PUBLIC_HEADER
+    }
     in_contract = internal = 0
     members: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
     for sym in sorted(exported):
@@ -247,7 +267,13 @@ def export_resolution(
                 count=len(entries),
                 reasons=dict(Counter(cat for _, cat in entries)),
                 examples=tuple(sym for sym, _ in entries[:_MAX_EXAMPLES]),
-                hint=_hint(owner, kind, owner in declared_templates),
+                hint=_hint(
+                    owner,
+                    kind,
+                    owner in declared_templates
+                    if kind == "template"
+                    else owner in declared_classes,
+                ),
             )
             for (owner, kind), entries in members.items()
         ),
@@ -267,8 +293,12 @@ def contract_export_resolution(
     """:func:`export_resolution` against *snapshot*'s own resolved contract,
     read from *surfaces* (the comparison's shared resolutions) when it is a
     ``ComparisonPublicSurfaces``; anything else resolves anew."""
-    if not snapshot.from_headers or default_export_names(snapshot) is None:
+    if not snapshot.from_headers:
         return None
+    exported = default_export_names(snapshot)
+    if exported is None:
+        return None
+    from ..policy.class_metadata_identity import class_metadata_owner_confirmed
     from ..policy.public_surface_query import (
         ComparisonPublicSurfaces,
         public_surface_of,
@@ -282,9 +312,18 @@ def contract_export_resolution(
     )
 
     surface = public_surface_of(snapshot, surfaces)
+    # The public contract already confirms findings on metadata whose class
+    # is an exact public type. Apply the same proof in the export census.
+    metadata = {
+        symbol
+        for symbol in exported - surface.public_symbols
+        if class_metadata_owner_confirmed(
+            symbol, surface.exact_type_identities, surface.class_owner_scopes
+        )
+    }
     return export_resolution(
         snapshot,
-        frozenset(surface.public_symbols),
+        frozenset(surface.public_symbols | metadata),
         admitted_template_exports(snapshot, surface),
         frozenset("::".join(t) for t in public_template_names(snapshot)),
     )

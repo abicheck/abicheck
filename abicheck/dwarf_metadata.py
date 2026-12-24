@@ -54,6 +54,7 @@ import collections
 import logging
 import os
 import stat
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -433,18 +434,7 @@ def _expand_anonymous_member(
         if fi.byte_offset is None:
             return Fact.failed("inner member offset is unknown")
         # Adjust offset: anonymous member byte_offset + inner field offset
-        fields.append(
-            FieldInfo(
-                name=fi.name,
-                type_name=fi.type_name,
-                byte_offset=byte_offset + fi.byte_offset,
-                byte_size=fi.byte_size,
-                bit_offset=fi.bit_offset,
-                bit_size=fi.bit_size,
-                type_abi_fact=fi.type_abi_fact,
-                legacy_unit_bytes=fi.legacy_unit_bytes,
-            )
-        )
+        fields.append(replace(fi, byte_offset=byte_offset + fi.byte_offset))
     return Fact.present(fields)
 
 
@@ -498,6 +488,9 @@ def _process_member(
         # reads (dwarf_snapshot.py), so the layout the depth projection rebuilds
         # from carries it too.
         type_abi_fact=_member_abi_fundamental(die, CU),
+        qualified_type_name=_member_pointer.scoped_template_member_type(
+            die, CU, type_name
+        ),
     )
 
 

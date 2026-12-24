@@ -98,8 +98,9 @@ rather than guessing the base.
 Internal exports reached from public inline bodies *other than* through a
 base (a free function, a member of a non-base helper template, a static data
 member, an internal-argument member template instantiation) are in contract
-on the clang frontend since ADR-049's 2026-12-12 amendment
-(`extract/headers/clang/inline_reach.py`). The castxml frontend sees no
-bodies: it keeps the earlier answer and reports `inline-reach-not-collected`.
+on both frontends when Clang provides the body evidence for ADR-049's
+2026-12-12 amendment. CastXML reuses its Clang AST join. A skipped or failed
+join leaves the fact absent and reports `inline-reach-not-collected` when
+the missing evidence affects contract coverage.
 Owner: `policy/public_template_instantiations.py`, `policy/inline_reach_exports.py`,
 `extract/headers/`.

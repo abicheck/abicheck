@@ -17,10 +17,11 @@ from pathlib import Path
 
 import pytest
 from _detector_mutations import MUTATIONS, build_snapshot
+from _non_detector_kinds import NON_DETECTOR_KINDS
 
 from abicheck.detector_registry import registry
 from abicheck.model.change_catalog.kinds import ChangeKind
-from abicheck.policy.detector_kind_map import DETECTOR_KINDS, NON_DETECTOR_KINDS
+from abicheck.policy.detector_kind_map import DETECTOR_KINDS
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -55,7 +55,8 @@
       "properties": {
         "status": {
           "type": "string",
-          "enum": ["complete", "partial", "empty"]
+          "enum": ["complete", "partial", "empty"],
+          "description": "empty: nothing was analyzed -- every required target is missing, or a --discovered-only run found no usable report."
         },
         "required_targets": {"type": "integer", "minimum": 0},
         "analyzed_required_targets": {"type": "integer", "minimum": 0},
@@ -65,7 +66,7 @@
         },
         "blocking": {
           "type": "boolean",
-          "description": "True when the required-coverage gap contributes to the exit code."
+          "description": "True when the required-coverage gap, or a --discovered-only run that analyzed nothing, contributes 1 to the exit code."
         }
       }
     },

@@ -37,7 +37,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
-from ..errors import SnapshotError
+from ..errors import SnapshotError, UnusableInputError
 
 _SINK: ContextVar[list[str] | None] = ContextVar(
     "abicheck_export_read_failures", default=None
@@ -78,15 +78,15 @@ def export_table_read_required(binary: Any) -> Iterator[None]:
     an unreadable export table looks like one that exports nothing; a dump
     built on that becomes a clean baseline or a clean comparison. Wrap the
     dump's reads of *binary* in this block: any failure noted inside it
-    raises :class:`~abicheck.errors.SnapshotError` (the same exit-1 error a
-    truncated binary gets) instead of producing an empty surface. An
+    raises :class:`~abicheck.errors.UnusableInputError` (the same exit-64 error
+    a truncated binary gets) instead of producing an empty surface. An
     exception raised by the body propagates unchanged.
     """
     with recording_export_read_failures() as failures:
         yield
     if failures:
         reasons = "; ".join(dict.fromkeys(failures))
-        raise SnapshotError(f"export table of {binary} was not read: {reasons}")
+        raise UnusableInputError(f"export table of {binary} was not read: {reasons}")
 
 
 _DEBUG_SINK: ContextVar[list[str] | None] = ContextVar(

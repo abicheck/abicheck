@@ -2410,10 +2410,9 @@ restores both layout descriptions.
 
 GNU readelf decodes the CTF member offsets, and independent ELF reads
 observe the BTF and DWARF layouts. The public AbiCheck comparison
-reports `UNCONFIRMED` with the CTF-only provider and `BREAKING` with
-BTF alone or either format alongside full DWARF. The line-only control
-is `UNCONFIRMED`: the client observes the field swap, and the provider
-describes no types.
+reports `BREAKING` with CTF alone, BTF alone or either format alongside
+full DWARF. The line-only control is `UNCONFIRMED`: the client observes the
+field swap, and the provider describes no types.
 The CTF fixture uses a stable primary filename in GCC's preprocessed
 input to support byte comparisons across independent work directories.
 

@@ -92,9 +92,8 @@ VALIDITY_UNPARSEABLE = "unparseable"
 VALIDITY_NOT_OBJECT = "not_object"
 #: An empty object. Called out separately from ``not_object`` because it is
 #: a *known* artifact rather than a corruption: a PR-comment re-run can
-#: leave ``{}`` in ``PR_JSON`` when the primary run wrote no report, and a
-#: macOS CI lane really did observe the final gate consulting one and
-#: dropping an axis the dispatch had already announced (see
+#: leave ``{}`` in ``PR_JSON`` when the primary run wrote no report, and the
+#: final gate then dropped an axis the dispatch had already announced (see
 #: ``scope_contribution``'s own comment in this file).
 VALIDITY_EMPTY = "empty"
 #: A non-empty JSON object that carries no abicheck result at all --
@@ -570,8 +569,20 @@ def answer(report: dict[str, Any], query: str, arg: str = "") -> str | None:
         # construction -- `main` answers every other validity token without
         # ever calling this function.
         return VALIDITY_OK
+    if query == "stack_loadability":
+        # `deps compare` only: will the candidate stack load (pass/warn/fail)?
+        if not _is_stack_verdict(report.get("verdict")):
+            raise CannotTell(query)
+        return str(report["verdict"]["loadability"])
     if query == "assurance_axis":
         return assurance_axis(report)
+    if query == "comparison_label":
+        if arg not in ("old", "new"):
+            raise CannotTell
+        label = report.get(f"{arg}_version")
+        if not isinstance(label, str) or not label.strip():
+            raise CannotTell
+        return _markdown_safe(label)
     if query == "no_baseline_audit":
         # `compare --no-baseline`'s own discriminator: this report's
         # top-level `verdict` is always null (no comparison ran at all), so

@@ -56,6 +56,7 @@ __all__ = [
     "release_analysis_assurance_contribution",
     "release_bundle_analysis_contribution",
     "release_evidence_contract_contribution",
+    "release_legacy_exit_code",
     "resolve_release_exit_decision_for_report",
     "resolve_release_exit_decision_with_assurance",
 ]
@@ -234,7 +235,7 @@ def release_evidence_contract_contribution(
     )
 
 
-def _compute_release_legacy_exit_code(
+def release_legacy_exit_code(
     worst_verdict: str,
     library_results: list[dict[str, object]],
     release_global_verdict: str = "NO_CHANGE",
@@ -274,6 +275,12 @@ def _compute_release_legacy_exit_code(
     Folded in via the same ``max()`` treatment as a library's own verdict,
     so a real release-global break is never silently dropped just because
     some other library's operational failure happens to rank higher.
+
+    A member that accepted a break (ADR-067 ``breaks: accept``) states its own
+    ``compatibility_exit_contribution``, which replaces the code its verdict
+    maps to: the verdict still counts the accepted break. *worst_verdict*
+    counts it too, so it is not folded then; the members and
+    *release_global_verdict* it was collapsed from are both read directly.
     """
     # `policy.classification`, not the legacy `checker_policy` facade:
     # origin/main moved this import to the canonical owner in the same
@@ -284,13 +291,19 @@ def _compute_release_legacy_exit_code(
     from .severity import legacy_exit_code
 
     worst = 0
+    accepted_somewhere = False
     for entry in library_results:
         if not isinstance(entry, dict):
+            continue
+        stated = entry.get("compatibility_exit_contribution")
+        if isinstance(stated, int):
+            accepted_somewhere = True
+            worst = max(worst, stated)
             continue
         verdict_str = entry.get("verdict")
         if isinstance(verdict_str, str) and verdict_str in Verdict.__members__:
             worst = max(worst, legacy_exit_code(Verdict[verdict_str]))
-    if worst_verdict in Verdict.__members__:
+    if worst_verdict in Verdict.__members__ and not accepted_somewhere:
         worst = max(worst, legacy_exit_code(Verdict[worst_verdict]))
     if release_global_verdict in Verdict.__members__:
         worst = max(worst, legacy_exit_code(Verdict[release_global_verdict]))
@@ -334,13 +347,13 @@ def resolve_release_exit_decision_for_report(
     unrelated library that failed to compare (an ``"ERROR"`` verdict)
     collapses to ``worst_verdict == "ERROR"`` in
     ``release_outcome.RELEASE_VERDICT_ORDER``; this function still finds the
-    ``BREAKING`` member via :func:`_compute_release_legacy_exit_code` and
+    ``BREAKING`` member via :func:`release_legacy_exit_code` and
     names both ``COMPATIBILITY_GATE`` and ``OPERATIONAL_ERROR`` in
     ``reasons``, tied at ``4``.
 
     *library_results* alone does not capture a bundle/probe-matrix-only
     break (no library's own verdict changes) -- see
-    :func:`_compute_release_legacy_exit_code`'s own docstring for how the
+    :func:`release_legacy_exit_code`'s own docstring for how the
     legacy branch also folds in *worst_verdict* itself to cover that case,
     and *release_global_verdict* (Codex review, fresh evidence, second
     round) for the sibling case that fix alone still missed: an unrelated
@@ -396,7 +409,7 @@ def resolve_release_exit_decision_for_report(
     verdict_or_severity_contribution = (
         (severity_exit_code or 0)
         if severity_scheme_active
-        else _compute_release_legacy_exit_code(
+        else release_legacy_exit_code(
             worst_verdict, library_results, release_global_verdict
         )
     )

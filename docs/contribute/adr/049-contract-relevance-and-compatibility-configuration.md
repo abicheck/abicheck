@@ -1229,8 +1229,9 @@ root), one referenced only from internal bodies no public body reaches, from
 bodies in non-public headers, or from out-of-line `.cpp` code, which no
 consumer compiles.
 
-Evidence. The castxml backend sees no function bodies, so it records no fact
-(`None`, never an empty set) and keeps its earlier answer. When such a side
+Evidence. CastXML collects the fact through its Clang AST join, using the
+same public header scope as the snapshot. Without that join the fact is
+absent. When a side without the fact
 has an export the rule could have admitted (an internal-namespace entity or a
 template instantiation) outside the public surface, the run adds the scope
 note `inline-reach-not-collected`, lowers `surface_scope.confidence` to

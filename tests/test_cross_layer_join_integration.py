@@ -201,27 +201,17 @@ class TestCompareUsesTheJoins:
         assert proc.returncode in (0, 2, 4), proc.stderr
         return json.loads(proc.stdout)
 
-    def test_private_type_sharing_a_bare_name_is_not_diffed(
+    def test_private_type_sharing_a_bare_name_is_scoped_out(
         self, dumps: dict[str, Path]
     ) -> None:
-        # Before Phase 2 the DWARF tier scoped by bare name, so `impl::Foo`
-        # rode in on the public `api::Foo`: its growth was diffed, then
-        # filtered out again as out-of-surface
-        # (`surface_scope.out_of_surface_changes`). Its qualified name joins no
-        # header type, so it is now never in the DWARF tier's scope -- exactly
-        # like any other header-less private type.
+        # `impl::Foo` joins no header type, so it never rides in on the public
+        # `api::Foo`: its growth is recorded, and scoped out of the public
+        # contract as a type no public API root reaches.
         report = self._compare(dumps)
-        described = [
-            c
-            for section in (
-                report.get("changes", []),
-                report.get("surface_scope", {}).get("out_of_surface_changes", []),
-                report.get("scope", {}).get("filtered_internal_changes", []),
-            )
-            for c in section
-            if c.get("symbol") == "impl::Foo"
-        ]
-        assert described == []
+        assert "impl::Foo" not in {c.get("symbol") for c in report["changes"]}
+        ledger = report["surface_scope"]["out_of_surface_changes"]
+        reasons = {c["reason"] for c in ledger if c["symbol"] == "impl::Foo"}
+        assert reasons == {"non-public-type"}
         # The public type's growth is still reported.
         assert "Plain" in {c.get("symbol") for c in report["changes"]}
 

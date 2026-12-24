@@ -991,7 +991,25 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "struct Plain { int a; int get(); };",
         "int Plain::get() { return a + 1; }",
     ),
+    "x.config": (
+        "struct RecordConfig { unsigned inherited; unsigned local; };\n"
+        "unsigned config_local_offset();",
+        "#include <cstdint>\nunsigned config_local_offset() { RecordConfig v{}; "
+        "return reinterpret_cast<std::uintptr_t>(&v.local) - "
+        "reinterpret_cast<std::uintptr_t>(&v); }",
+    ),
     "x.over": ("int pick(int a);", "int pick(int a) { return a; }"),
+    "x.callback": (
+        "int set_callback(std::function<int()>&& callback);",
+        "int set_callback(std::function<int()>&& callback) { return callback ? callback() : 0; }",
+    ),
+    "x.callbackfield": (
+        "namespace slot { template<class Signature> struct CallbackSlot { Signature* call; }; }\n"
+        "namespace callbacks { struct Notice {};\n"
+        "struct CallbackRecord { slot::CallbackSlot<void()> handler; }; }\n"
+        "bool callback_present(const callbacks::CallbackRecord&);",
+        "bool callback_present(const callbacks::CallbackRecord& r) { return r.handler.call != nullptr; }",
+    ),
     "x.tone": (
         "enum tone { T_LO, T_HI };\nint tone_code(tone t);",
         "int tone_code(tone t) { return t == T_LO ? 1 : 2; }",
@@ -1347,6 +1365,7 @@ XCXX_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_MORE_HPP",
         "#define EDIT_SEED_MORE_HPP",
+        "#include <functional>",
         _VIS_OPEN,
         "@@x.widget@@",
         "@@x.gadget@@",
@@ -1358,7 +1377,10 @@ XCXX_SEED = Seed(
         "@@x.vbase@@",
         "@@x.multi@@",
         "@@x.plain@@",
+        "@@x.config@@",
         "@@x.over@@",
+        "@@x.callback@@",
+        "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
         "@@x.cmp@@",
@@ -1392,7 +1414,10 @@ XCXX_SEED = Seed(
         "@@x.vbase@@",
         "@@x.multi@@",
         "@@x.plain@@",
+        "@@x.config@@",
         "@@x.over@@",
+        "@@x.callback@@",
+        "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
         "@@x.quals@@",
@@ -1535,6 +1560,10 @@ _SRC_ROLES: dict[str, RoleText] = {
         "int src_take(int a, int b) { return a + b; }",
     ),
     "src.inl": ("inline int src_twice(int v) { return v * 2; }", ""),
+    "src.callback": (
+        "inline std::function<int()> src_wrap(std::function<int()> cb) { return cb; }",
+        "",
+    ),
     "src.tmpl": ("template <class T> T src_scale(T v) { return v * 2; }", ""),
     "src.call": (
         "int src_entry(int v);",
@@ -1560,10 +1589,12 @@ SRC_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_SRC_HPP",
         "#define EDIT_SEED_SRC_HPP",
+        "#include <functional>",
         _VIS_OPEN,
         "@@src.macro@@",
         "@@src.dflt@@",
         "@@src.inl@@",
+        "@@src.callback@@",
         "@@src.tmpl@@",
         "@@src.call@@",
         "@@src.vd@@",
@@ -1948,6 +1979,41 @@ TMPL_SEED = Seed(
 )
 
 
+# Implicit derived and complete-object destructor imports (Itanium ABI).
+# Keep their extra ABI entry points out of the template export census.
+LIFETIME_SEED = Seed(
+    name="cxx_lifetime",
+    lang="c++",
+    header_template=(
+        "#ifndef EDIT_SEED_LIFETIME_H",
+        "#define EDIT_SEED_LIFETIME_H",
+        _VIS_OPEN,
+        "@@life.base_dtor@@",
+        "@@life.complete_dtor@@",
+        _VIS_CLOSE,
+        "#endif",
+    ),
+    source_template=(
+        '#include "edit_seed.h"',
+        "@@life.base_dtor@@",
+        "@@life.complete_dtor@@",
+    ),
+    roles={
+        "life.gate": ("", ""),
+        "life.base_dtor": (
+            "namespace detail { struct LifeBase { ~LifeBase(); }; }\n"
+            "struct LifeDerived : detail::LifeBase {};",
+            "detail::LifeBase::~LifeBase() {}",
+        ),
+        "life.complete_dtor": (
+            "struct LifeValue { ~LifeValue(); };",
+            "LifeValue::~LifeValue() {}",
+        ),
+    },
+    gate_role="life.gate",
+)
+
+
 # Names, overloads, templates and constant expressions a public header offers
 # (``abiforge.model.api_names_seed``; ``abiforge.operators.api_names``).
 NAMES_SEED = Seed(
@@ -1990,6 +2056,7 @@ SEEDS: tuple[Seed, ...] = (
     SYCL_RT_SEED,
     SYCL_QUEUE_SEED,
     TMPL_SEED,
+    LIFETIME_SEED,
     NAMES_SEED,
     FACTS_SEED,
     BTF_SEED,

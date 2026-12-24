@@ -127,9 +127,9 @@ script still passing one of these flags exits `64` — see
 
 ## Preprocessor macros: `-D`
 
-The one L2 compile-context setting that kept a CLI spelling (the long
-`--define` form was removed; use `-D`, or the config key `compile.defines` in
-`.abicheck.yml`, or `--set 'compile.defines=[NAME=VALUE]'`). It takes
+The one L2 compile-context setting that kept a CLI spelling: `-D`, or its long
+form `--define`. The config key is `compile.defines` in `.abicheck.yml`;
+`--set` refuses it because the flag exists. It takes
 a **logical macro definition**, `NAME` or `NAME=VALUE`, never a compiler flag,
 and is repeatable on both `dump` and `compare`:
 
@@ -181,19 +181,20 @@ are refused as `profile_mismatch` rather than silently diffed.
 | `-D"NAME=a b"` (whitespace in the value) | rejected — no portable GNU/MSVC spelling; use `compile.options` |
 | `-DF(x)=x+1` (function-like) | rejected — same reason |
 | `-D-DFOO`, `-D-Xclang`, `-D@resp.txt` | rejected with a targeted hint |
-| `--define NAME` (long form, removed) | usage error (exit 64); use `-D NAME` or `--set 'compile.defines=[NAME]'` |
+| `--define NAME` (long form) | accepted, the same as `-D NAME` |
+| `--set 'compile.defines=[NAME]'` | usage error (exit 64); use `-D NAME` |
 | `-U`/undefine | no CLI spelling; remove the entry from `compile.defines` |
 
-### Exports declared only under an `#ifdef`
+### Undeclared exports with conditional name matches
 
 A header parse sees one preprocessor configuration. A declaration under
 `#ifdef FOO` is removed before castxml parses it when `FOO` is not defined,
 so the export it declares has no header declaration and its API changes go
-unchecked. abicheck finds those declarations and reports, per side and per
-macro, one coverage line:
+unchecked. ABICheck matches undeclared exports by unqualified name against
+tokens from excluded branches. It reports one coverage line per side and macro.
 
 ```text
-old side headers: 2 exported symbols declared only under #ifdef FOO (not defined; pass -D FOO); their API changes are not header-checked
+old side headers: 2 undeclared exports share a name with tokens in branches guarded by FOO in the scanned headers. The match does not establish declaration identity
 ```
 
 and the same counts, with up to three demangled examples per macro, in the
@@ -214,14 +215,12 @@ How the macro is found:
   `#ifndef X`, `!defined(X)` and `#else` arms name no guard ("pass -D X"
   would be wrong advice for them), and a classic `#ifndef X` / `#define X`
   include guard is ignored.
-- **An export is matched to a hidden declaration by its function name**
-  (the last `::` component, template arguments dropped). Variables are not
-  matched.
-- **Only a side parsed in this run carries the scan.** It is not stored in a
-  snapshot, so comparing `abicheck dump` outputs, or a castxml parse whose
-  `-E` step failed, or a clang header frontend (`compile.frontend: clang`), falls back to
-  the name rule below. The census reads the ELF export table, so it is
-  reported for ELF libraries only.
+- **The match uses the unqualified function name.** It drops template arguments
+  and cannot distinguish unrelated scopes, overloads, or call sites.
+- **Snapshots retain the scan.** Older snapshots that lack it, CastXML
+  parses whose `-E` step failed, and the Clang frontend
+  (`compile.frontend: clang`) use the name rule below. The census reads the
+  ELF export table and applies to ELF libraries.
 
 The name rule: an undeclared export whose demangled signature names
 `sycl::` is reported as
@@ -275,10 +274,10 @@ cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON .
 cmake --build build
 
 # Dump ABI with exact build flags derived automatically
-abicheck dump build/libfoo.so -H include/ -p build/
+abicheck dump build/libfoo.so -H include/ --build-info build/
 ```
 
-The `-p build/` flag tells abicheck to look for `build/compile_commands.json`
+The `--build-info build/` flag tells abicheck to look for `build/compile_commands.json`
 and derive all flags automatically: defines, include paths, language standard,
 target triple, sysroot, and ABI-affecting options like `-fvisibility=hidden`.
 
@@ -305,7 +304,7 @@ compile:
 ```
 
 ```bash
-abicheck dump libfoo.so -H include/ -p build/ --config .abicheck.yml
+abicheck dump libfoo.so -H include/ --build-info build/ --config .abicheck.yml
 ```
 
 ## Evidence packs — build & source context (L3 / L4)

@@ -156,7 +156,10 @@ handled by `acknowledgments.breaks`:
   disposition moves from `gating` to `non_gating`, recorded under the
   `acknowledgment` application point, with the record that accepted it. Only
   that break is affected: an unacknowledged sibling break on the same run still
-  exits `4`.
+  exits `4`. The finding's own `gate_contribution` is `0`, `run_outcome.gate`
+  names the gate the exit took (`none` when every break was accepted), JUnit
+  records the finding as a passing test case, and a release or package
+  comparison leaves the accepted break out of its exit too.
 
 Under `accept` the **verdict is still `BREAKING`**, the finding stays in the
 report, and the release recommendation still reads it as a major-class break.

@@ -422,7 +422,7 @@ def test_bundle_signature_changed_needs_dwarf(tmp_path: Path) -> None:
     )
 
 
-def test_bundle_provider_changed_needs_dwarf(tmp_path: Path) -> None:
+def test_bundle_provider_changed_needs_only_the_export_tables(tmp_path: Path) -> None:
     other = "int other_fn(int x) { return x; }\n"
     old = [
         ("libcore", CORE_OLD, []),
@@ -437,7 +437,7 @@ def test_bundle_provider_changed_needs_dwarf(tmp_path: Path) -> None:
     assert "bundle_provider_changed" in _bundle_kinds(
         tmp_path, "prov", old, new, dbg=True
     )
-    assert "bundle_provider_changed" not in _bundle_kinds(
+    assert "bundle_provider_changed" in _bundle_kinds(
         tmp_path, "provb", old, new, dbg=False
     )
 

@@ -202,7 +202,7 @@ from .compare_routing import _RELEASE_FORMATS
     "--search-path",
     "search_paths",
     multiple=True,
-    type=click.Path(exists=True, path_type=Path),
+    type=click.Path(path_type=Path),
     help="Additional directory to search for shared libraries (with --follow-deps).",
 )
 @click.option(

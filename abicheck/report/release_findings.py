@@ -216,7 +216,7 @@ def release_finding_dicts(
     way the retired ``cli_scan_baseline._baseline_summary`` did, instead of a bare
     ``findings_truncated`` boolean that hides the shape of what was cut.
     """
-    from ..policy.gate_contribution import gate_contribution_for_change
+    from ..policy.gate_contribution import finding_gate_contribution
 
     cap = None if uncapped else MAX_RELEASE_FINDINGS_PER_LIBRARY
     kind_sets = effective_kind_sets(diff)
@@ -242,12 +242,8 @@ def release_finding_dicts(
                     c,
                     bucket_name,
                     diff.policy_file,
-                    gate_contribution=gate_contribution_for_change(
-                        c,
-                        severity_config,
-                        policy=diff.policy,
-                        kind_sets=kind_sets,
-                        policy_file=diff.policy_file,
+                    gate_contribution=finding_gate_contribution(
+                        c, diff, severity_config, kind_sets=kind_sets
                     )
                     if c.review_evidence
                     else 0,

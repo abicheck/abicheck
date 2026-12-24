@@ -55,11 +55,9 @@ class CompileDbAdapter:
         self,
         compile_db: Path | str,
         *,
-        build_system: str = "generic",
         redaction: RedactionPolicy | None = None,
     ) -> None:
         self.compile_db = Path(compile_db)
-        self.build_system = build_system
         self.redaction = redaction or DEFAULT_REDACTION
 
     def collect(self) -> BuildEvidence:

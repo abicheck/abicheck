@@ -36,7 +36,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from ..model.knowledge import load_pack
-from ..policy.acknowledgment_breaks import accepted_break_ids as accepted_break_ids
+from ..policy.acknowledgment_breaks import (
+    accepted_break_ids as accepted_break_ids,
+    is_accepted_break as is_accepted_break,
+)
 from ..policy.classification import evidence_status_for_result, impact_for
 from ..policy.evaluate import effective_kind_sets, evaluate
 from ..policy.gate_decision import gate_decision_for_result

@@ -48,8 +48,7 @@ __all__ = [
 #: document that is published is castxml's XML plus what abicheck splices into
 #: it, and whether a result is published at all.
 CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
-    # Runs the castxml step, splices the calling-convention and hidden-scan
-    # payloads into the document, validates the output and publishes it.
+    # Runs the castxml step, validates the output and publishes it.
     "abicheck.extract.headers.castxml.backend",
     # Splices the preprocessed run's payloads into the document.
     "abicheck.extract.headers.castxml.document_evidence",

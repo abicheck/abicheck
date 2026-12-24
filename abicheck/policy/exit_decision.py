@@ -654,11 +654,11 @@ def resolve_compare_exit_decision(
     forwarded to :func:`~.severity.compute_exit_code`, keeps this agreeing
     with an already-frozen ``ReportEnvelope`` (Codex review, fresh evidence).
     """
-    from .acknowledgment_breaks import accepted_break_ids, gate_population
+    from .acknowledgment_breaks import gate_population
     from .acknowledgment_gate import additions_review_exit_contribution
     from .analysis_assurance import analysis_assurance_exit_contribution
     from .contract_coverage_exit import coverage_exit_floor
-    from .severity import compute_exit_code, legacy_exit_code
+    from .severity import compute_exit_code
     from .unconfirmed_compatibility import unconfirmed_exit_contribution
     from .unused_rules_gate import unused_rules_exit_contribution
 
@@ -666,12 +666,6 @@ def resolve_compare_exit_decision(
     assurance_contribution = analysis_assurance_exit_contribution(
         result, require_complete=gate.require_complete_analysis
     )
-    # ADR-067 `acknowledgments.breaks: accept`: an acknowledged break the run
-    # accepted is not in the population the compatibility exit is decided
-    # over. Every run that did not opt in takes the pre-existing branches
-    # below, unchanged.
-    accepted = bool(accepted_break_ids(result))
-
     # *gate* is the one resolved gate object (duplication-and-convergence
     # P0): its severity is `None` exactly when the legacy scheme is in
     # effect, so the scheme and the severity map can no longer be passed
@@ -685,28 +679,9 @@ def resolve_compare_exit_decision(
             policy_file=result.policy_file,
             today=today,
         )
-    elif not accepted and today is None:
-        # No caller passed a captured date -- every pre-existing invocation
-        # (the real CLI process exit runs synchronously right after
-        # `compare()`) keeps reading the cached verdict exactly as before.
-        compatibility_contribution = legacy_exit_code(result.verdict)
-    elif not accepted:
-        # Codex review, fresh evidence: `result.verdict` was frozen at
-        # `compare()` time. A render happening later under a captured
-        # `today` (an already-frozen `ReportEnvelope`) must agree with the
-        # same today-aware per-finding resolution `change_to_dict` already
-        # uses for `changes[]`, or a dated `reclassify:` rule's expiry
-        # between `compare()` and render could report a finding as breaking
-        # there while this exit code stayed the stale, pre-expiry verdict's.
-        compatibility_contribution = legacy_exit_code(
-            _worst_effective_verdict(result, today)
-        )
     else:
-        # `result.verdict` still counts the accepted break (the verdict is a
-        # fact about the comparison), so the legacy fold re-derives the worst
-        # verdict over what the gate still scores.
-        compatibility_contribution = legacy_exit_code(
-            _worst_effective_verdict(result, today, changes=gate_population(result))
+        compatibility_contribution = legacy_compatibility_contribution(
+            result, today=today
         )
     return resolve_exit_decision(
         compatibility_contribution=compatibility_contribution,
@@ -716,6 +691,37 @@ def resolve_compare_exit_decision(
         unused_rules_contribution=unused_rules_exit_contribution(result, today=today),
         unconfirmed_contribution=unconfirmed_exit_contribution(result),
     )
+
+
+def legacy_compatibility_contribution(
+    result: DiffResult, *, today: date | None = None
+) -> int:
+    """The compatibility exit code of the legacy (verdict-based) scheme.
+
+    The one answer both the process exit and the report's
+    ``run_outcome.gate`` state, so neither can name a gate the other did not
+    take. Ordinarily ``result.verdict``'s own code. Two runs re-derive the
+    worst verdict instead:
+
+    - a break the run accepted (ADR-067 ``acknowledgments.breaks: accept``) is
+      not in the population the exit is decided over, while ``result.verdict``
+      still counts it, because the verdict is a fact about the comparison;
+    - a render under a captured *today* (an already-frozen ``ReportEnvelope``)
+      must agree with the today-aware resolution ``changes[]`` uses, or a dated
+      ``reclassify:`` rule expiring between ``compare()`` and the render would
+      leave this at the stale verdict (Codex review, fresh evidence).
+    """
+    from .acknowledgment_breaks import accepted_break_ids, gate_population
+    from .severity import legacy_exit_code
+
+    if accepted_break_ids(result):
+        population = gate_population(result)
+        return legacy_exit_code(
+            _worst_effective_verdict(result, today, changes=population)
+        )
+    if today is None:
+        return legacy_exit_code(result.verdict)
+    return legacy_exit_code(_worst_effective_verdict(result, today))
 
 
 def _worst_effective_verdict(

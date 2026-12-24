@@ -226,6 +226,25 @@ def incomplete_families(coverage: dict[str, str]) -> list[str]:
     )
 
 
+def surface_fact_set(surface: SourceAbiSurface) -> dict[str, object]:
+    """The rolled-up ``fact_set`` a surface's ``coverage`` carries, or ``{}``."""
+    cov = surface.coverage if isinstance(surface.coverage, dict) else {}
+    raw = cov.get("fact_set")
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
+def surface_fact_set_inconsistent(surface: SourceAbiSurface) -> bool:
+    """Whether this surface's own TUs disagreed on ``fact_set`` -- see
+    ``fact_set.fact_set_rollup_is_inconsistent``'s docstring.
+
+    ``bool(...)`` alone would misread a hand-edited/forward-produced
+    ``source_abi.json`` storing this flag as the string ``"false"`` as
+    truthy (Codex review) -- require the actual JSON boolean ``True``.
+    """
+    cov = surface.coverage if isinstance(surface.coverage, dict) else {}
+    return cov.get("fact_set_inconsistent") is True
+
+
 def surface_family_states(surface: SourceAbiSurface) -> dict[str, str]:
     """Read rolled-up states, treating unknown serialized values as failed."""
     coverage = surface.coverage if isinstance(surface.coverage, dict) else {}

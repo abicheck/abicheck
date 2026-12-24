@@ -28,7 +28,8 @@ from typing import TYPE_CHECKING, Any
 
 from ...dwarf_advanced import AdvancedDwarfMetadata
 from ...dwarf_unified import parse_dwarf
-from ...errors import SnapshotError, ValidationError
+from ...errors import SnapshotError, UnusableInputError, ValidationError
+from ...extract.binary_identity import stamp_binary_identity
 from ...extract.export_symbol_identity import msvc_export_function, msvc_export_variable
 from ...extract.pe_dwarf import embeds_dwarf
 from ...extract.surface_fact_producers import export_table_surface_facts
@@ -162,10 +163,10 @@ def extract_pe(
     except ImportError as exc:
         raise SnapshotError(str(exc)) from exc
     except (RuntimeError, OSError, ValueError) as exc:
-        raise SnapshotError(f"Failed to parse PE '{path}': {exc}") from exc
+        raise UnusableInputError(f"Failed to parse PE '{path}': {exc}") from exc
 
     if not pe_meta.machine:
-        raise SnapshotError(
+        raise UnusableInputError(
             f"Failed to extract PE metadata from '{path}'. "
             "The file may be corrupt or not a valid PE binary."
         )
@@ -266,6 +267,7 @@ def extract_pe(
         scope_fallback=scope_fallback,
         semantic_ir=pdb_ir,
     )
+    stamp_binary_identity(snap, path)  # the .pyi lookup starts from source_path
     _record_pdb_failure(snap, pdb_failure)
     return snap
 

@@ -48,7 +48,7 @@ steps:
       exit_code: 4
       stdout_contains:
         - "**Verdict** | ❌ `BREAKING`"
-        - "**Bundle** | ❌ `BREAKING` (2 cross-library findings)"
+        - "**Bundle** | ❌ `BREAKING` (1 cross-library finding)"
         - "bundle_intra_dep_removed** — `core_mul` (consumer: `libalgo.so`)"
     # Re-run the identical command with a machine-readable format so the
     # project-level and bundle-level verdicts can be asserted structurally.

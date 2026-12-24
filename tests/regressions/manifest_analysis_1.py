@@ -370,6 +370,9 @@ ANALYSIS_1_BUG_CLASSES: tuple[BugClass, ...] = (
             # under one record still raise. Pinned at the CLI and as a unit.
             "tests/test_acknowledgment_twin_e2e.py",
             "tests/test_acknowledgment_twin_identity.py",
+            # A record change both type tiers emit under one kind (field rename,
+            # reserved field used) under two spellings of the record.
+            "tests/test_record_tier_twins.py",
         ),
         public_surfaces=("cli",),
         # Phase 5's own two originally-tracked gaps here (a compare()-level

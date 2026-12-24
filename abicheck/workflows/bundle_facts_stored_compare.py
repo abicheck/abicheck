@@ -33,7 +33,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..errors import PolicyError, ReleaseOperandUsageError, SnapshotError
+from ..errors import (
+    PolicyError,
+    ReleaseOperandUsageError,
+    SnapshotError,
+    UnusableInputError,
+)
 from ..model.bundle_facts import DEFAULT_MAX_JSON_OBJECT_NODES
 from ..policy.release_assurance import ReleaseAssuranceDecision
 from ..policy.scope_completeness import ScopeDecision
@@ -238,6 +243,8 @@ def _compare_stored_pair(
             depth=request.depth,
             env_matrix=env_matrix,
         )
+    except UnusableInputError as exc:
+        raise BundleFactsCompareError(str(exc), usage=True) from exc
     except (SnapshotError, TypeError, ValueError, OSError) as exc:
         raise BundleFactsCompareError(str(exc), usage=False) from exc
 
@@ -361,10 +368,11 @@ def _compare_stored_against_live(
             # A manifest entry that names no library, or a bad key, is a
             # malformed-input case, not an operational failure.
             raise BundleFactsCompareError(str(exc), usage=True) from exc
+        except UnusableInputError as exc:
+            # A malformed or too-new OLD_FACTS document, a container-node-budget
+            # rejection, or a NEW member that is not a readable binary.
+            raise BundleFactsCompareError(str(exc), usage=True) from exc
         except (SnapshotError, TypeError, ValueError, OSError) as exc:
-            # Covers a malformed OLD_FACTS document (json.JSONDecodeError is a
-            # ValueError), a container-node-budget rejection, and an unreadable
-            # OLD_INPUT that turns out to be a directory.
             raise BundleFactsCompareError(str(exc), usage=False) from exc
     finally:
         for temp_dir in temp_dir_paths:

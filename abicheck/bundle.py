@@ -1346,9 +1346,9 @@ def compare_bundle(
     #    appears in a public symbol of a sibling library.
     findings.extend(_detect_intra_type_changed(new, diff_by_library))
 
-    # 5. bundle_provider_changed: same mangled name appears as func_removed
-    #    in library A's diff AND func_added in library B's diff.
-    findings.extend(_detect_provider_changed(new, diff_by_library))
+    # 5. bundle_provider_changed: library A stopped exporting a symbol its diff
+    #    names, and a sibling that did not export it now does.
+    findings.extend(_detect_provider_changed(old, new, diff_by_library))
 
     # 6. bundle_intra_dep_resolved_to_different_version: same symbol but
     #    different gnu.version_d between old and new providers.

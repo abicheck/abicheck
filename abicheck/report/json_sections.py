@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..policy.acknowledgment_breaks import is_accepted_break
 from ..policy.evaluate import effective_verdict
 from ..policy.unconfirmed_compatibility import report_compatibility, unconfirmed_block
 from .change_json import (
@@ -130,6 +131,7 @@ def add_changes_block(
             evidence_tiers=result.evidence_tiers,
             severity_config=severity_config,
             today=today,
+            accepted_break=is_accepted_break(c, result),
         )
         for c in changes
     ]

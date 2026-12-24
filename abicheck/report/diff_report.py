@@ -69,7 +69,12 @@ from .finding_evolution_section import (
 from .outcome_summary import (
     project_outcome,
 )
-from .policy_facts import policy_facts_for, stat_facts_for, summary_for
+from .policy_facts import (
+    is_accepted_break,
+    policy_facts_for,
+    stat_facts_for,
+    summary_for,
+)
 from .render_json import render_json
 from .root_cause_lookup import (
     root_cause_lookup_for_changes,
@@ -316,6 +321,7 @@ def _to_json_root_cause(
             impact_group_id=_ig_lookup.get(finding_id(c)),
             evidence_tiers=result.evidence_tiers,
             severity_config=severity_config,
+            accepted_break=is_accepted_break(c, result),
         )
         for c in changes
     }

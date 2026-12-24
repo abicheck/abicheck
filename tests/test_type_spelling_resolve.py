@@ -50,6 +50,22 @@ RECORDS = [
 ]
 
 
+def test_qualification_inside_a_specialized_owner_keeps_its_arguments() -> None:
+    resolver = TypeResolver(
+        [
+            _rec("api::Owner<int>::Event"),
+            _rec("api::Owner<double>::Event"),
+            _rec("api::Callback<int>"),
+        ]
+    )
+    assert resolver.qualify_in_scope("Callback<Event>", "api::Owner<int>") == (
+        "api::Callback<api::Owner<int>::Event>"
+    )
+    assert resolver.qualify_in_scope("Callback<Event>", "api::Owner<double>") == (
+        "api::Callback<api::Owner<double>::Event>"
+    )
+
+
 @pytest.fixture
 def resolver() -> TypeResolver:
     return TypeResolver([_rec(q) for q in RECORDS], extra_names=["lib::detail::Mode"])

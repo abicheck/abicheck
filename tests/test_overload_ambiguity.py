@@ -122,6 +122,102 @@ def _fires_set(old_types: list[str], added: str) -> bool:
     return _KIND in {c.kind for c in compare(_snap(base), new).changes}
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        ("std::function<int()> &&", "std::function<int(int)> &&", True),
+        ("function<int()> &&", "function<int(int)> &&", False),
+        ("std::function<int()> &", "std::function<int(int)> &&", False),
+        ("std::function<int() noexcept> &&", "std::function<void()> &&", False),
+        ("std::function<int() noexcept(true)> &&", "std::function<void()> &&", False),
+        ("std::function<int(*)()> &&", "std::function<void()> &&", False),
+        (
+            "std::function<int(void (*)() noexcept)> &&",
+            "std::function<void()> &&",
+            True,
+        ),
+    ],
+)
+def test_callback_witness_requires_a_proven_standard_temporary(
+    first: str, second: str, expected: bool
+) -> None:
+    before = _ctor("C", first, "a")
+    added = _ctor("C", second, "b")
+    result = compare(_snap([before]), _snap([before, added]))
+    assert any(c.kind is _KIND for c in result.changes) is expected
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("std", ["c++11", "c++17"])
+def test_abi_forge_callback_mutation_against_compiler(tmp_path: Path, std: str) -> None:
+    from abiforge.model.seeds import XCXX_SEED
+    from abiforge.operators import OP_BY_NAME
+
+    compiler = shutil.which("g++")
+    if compiler is None:
+        pytest.skip("g++ not available")
+    edit = OP_BY_NAME["callback_overload_accepts_empty_initializer"]
+    header = tmp_path / "edit_seed.h"
+    source = tmp_path / "probe.cpp"
+    for mutated in (False, True):
+        header.write_text(
+            XCXX_SEED.render(edit.edit(XCXX_SEED.roles) if mutated else None)[0],
+            encoding="utf-8",
+        )
+        for call, ambiguous in (("{}", mutated), ("[] { return 7; }", False)):
+            source.write_text(
+                f'#include "edit_seed.h"\nint use() {{ return set_callback({call}); }}\n',
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [compiler, f"-std={std}", "-fsyntax-only", str(source)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert (result.returncode != 0) is ambiguous, result.stderr
+            if ambiguous:
+                assert "ambiguous" in result.stderr
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("std", ["c++11", "c++17"])
+def test_abi_forge_empty_callback_behavior(tmp_path: Path, std: str) -> None:
+    from abiforge.model.seeds import SRC_SEED
+    from abiforge.operators import OP_BY_NAME
+    from abiforge.run.consumers import CONSUMERS
+
+    compiler = shutil.which("g++")
+    if compiler is None:
+        pytest.skip("g++ not available")
+    edit = OP_BY_NAME["src_empty_callback_wrapped"]
+    consumer = tmp_path / "consumer.cpp"
+    consumer.write_text(CONSUMERS[SRC_SEED.name]["call"], encoding="utf-8")
+    for mutated, outcome in ((False, "skipped"), (True, "throws")):
+        header, source = SRC_SEED.render(edit.edit(SRC_SEED.roles) if mutated else None)
+        (tmp_path / "edit_seed.h").write_text(header, encoding="utf-8")
+        library = tmp_path / "implementation.cpp"
+        library.write_text(source, encoding="utf-8")
+        executable = tmp_path / "witness"
+        subprocess.run(
+            [
+                compiler,
+                f"-std={std}",
+                str(consumer),
+                str(library),
+                "-o",
+                str(executable),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        result = subprocess.run(
+            [executable], capture_output=True, text=True, check=True
+        )
+        assert result.stdout.splitlines()[:2] == [f"empty={outcome}", "nonempty=11"]
+
+
 def _no_error_limit() -> str:
     """g++'s flag lifting the error cap; Apple's ``g++`` is clang, which
     ignores ``-fmax-errors`` and stops after 20 errors."""

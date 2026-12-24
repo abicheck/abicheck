@@ -27,7 +27,6 @@ from ...post_processing import (
     AttributeStdlibEmbedding,
     ClearOrphanedVtableGapCorrelation,
     DeduplicateCrossDetector,
-    DemoteOffPythonSurface,
     DemoteUnreachableInternalChurn,
     DetectCppPatterns,
     DetectInternalLeaks,
@@ -51,8 +50,10 @@ from ..export_existence_fold import FoldExportHygieneIntoExistence
 from .binary_gate import DemoteUnprovenBinaryApiBreaks
 from .dedup_ast_dwarf_step import DeduplicateAstDwarf
 from .pipeline import DispositionPipeline
+from .python_surface import DemoteOffPythonSurface
 from .suppression import ApplySuppression
 from .target_isa import AttributeTargetIsaConsequences
+from .undeclared_debug_types import ScopeUndeclaredDebugTypes
 
 DEFAULT_PIPELINE = DispositionPipeline(
     [
@@ -63,6 +64,8 @@ DEFAULT_PIPELINE = DispositionPipeline(
         DeduplicateCrossDetector(),
         DowngradeOpaqueTypeChanges(),
         EnrichSourceLocations(),
+        # Ahead of FilterNonPublicSurface, which keeps a type it cannot place.
+        ScopeUndeclaredDebugTypes(),
         FilterNonPublicSurface(),
         # Runs immediately after FilterNonPublicSurface so it can read the
         # resolved C-header surface (ctx.surf_new) and defer to it; otherwise it

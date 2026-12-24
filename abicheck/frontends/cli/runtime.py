@@ -193,7 +193,7 @@ class _AbicheckGroup(_RootGroupBase):
     collides with ``compare``'s documented ``2 = source break`` result. Remap
     just that code to ``_EXIT_USAGE_ERROR`` so an invalid invocation is never
     mistaken for an ABI verdict. Other ``ClickException``s (exit 1, used for
-    operational failures such as malformed input or an expired strict waiver),
+    an analysis that failed on usable input, such as a header parse error),
     and verdict exits (``SystemExit`` 2/4) are deliberately left untouched.
     """
 

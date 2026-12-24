@@ -67,6 +67,19 @@ def scoped_die_name(die: Any) -> str | None:
     return "::".join(reversed(components))
 
 
+def scoped_template_member_type(member: Any, cu: Any, spelling: str) -> str | None:
+    """Read the scope of a direct specialization field from the referenced DIE."""
+    if "<" not in spelling:
+        return None
+    try:
+        target = resolve_die_ref(member, "DW_AT_type", cu)
+    except Exception:  # noqa: BLE001 - incomplete type links are unknown
+        return None
+    if target is not None and target.tag in _RECORD_TAGS:
+        return scoped_die_name(target)
+    return None
+
+
 def _owner_name(die: Any, cu: Any) -> str | None:
     try:
         owner = resolve_die_ref(die, "DW_AT_containing_type", cu)

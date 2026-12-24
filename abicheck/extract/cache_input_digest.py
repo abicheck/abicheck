@@ -54,7 +54,7 @@ import abicheck.deadline as deadline
 
 from ..model.execution_cache import request_key
 from ..model.execution_cache_scoped import ScopedCache
-from . import cache_digest_store
+from . import cache_digest_store, cache_tree_bounds
 from .cache_header_scan import iter_cache_input_rel_parts
 
 __all__ = [
@@ -147,7 +147,9 @@ def file_digest(path: Path | str) -> str:
         pre = os.stat(key)
     except OSError:
         pre = None
-    if pre is not None and stat.S_ISREG(pre.st_mode):
+    if pre is not None and not stat.S_ISREG(pre.st_mode):
+        return "nonregular"  # not even opened: opening a device can act on it
+    if pre is not None:
         _load_store_once()
         with _LOCK:
             hit = _FILE_MEMO.get(key)
@@ -213,7 +215,9 @@ def tree_digest(root: Path | str) -> str:
     A regular file digests as itself; a directory as the ordered
     ``(relative path, content digest)`` sequence of
     :func:`~.cache_header_scan.iter_cache_input_rel_parts`; anything else as a
-    fixed marker. Paths inside a directory are hashed relative to it, so the
+    fixed marker. A tree no key may digest (the root of a running system, or
+    one with too many files) is :data:`~.cache_tree_bounds.UNDIGESTED`, which
+    no cache stores or serves. Paths inside a directory are hashed relative to it, so the
     digest is a property of the tree's content, and the caller decides
     whether the root's own spelling is part of its key.
     """
@@ -325,11 +329,15 @@ def _walk_tree_digest(
             return "file:" + _marked_digest(p)
         if not p.is_dir():
             return "missing"
+        if cache_tree_bounds.is_live_system_root(p):
+            return cache_tree_bounds.UNDIGESTED
     except OSError:
         return "unreadable"
     h = hashlib.sha256()
     try:
         children = iter_cache_input_rel_parts(p)
+    except cache_tree_bounds.TreeTooLarge:
+        return cache_tree_bounds.UNDIGESTED
     except OSError:
         return "unreadable"
     base = os.fspath(p)

@@ -56,6 +56,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .compare.finding_identity import IDENTITY_TIER_REDUCED, resolve_change_identity
+from .compare.undeclared_debug_types import is_undeclared_debug_type_finding
 from .contract_relevance_types import (
     CONTRACT_REASON_CODES,
     NON_ENTITY_RELEVANCE,
@@ -1012,17 +1013,16 @@ def _exports_mode_decision(
     # of its own that could contain this very type, so it must not permit an
     # exclusion either (ADR-024 D5.2's rule, applied to this domain; Codex
     # review). That used to be a second check right here; it now lives
-    # inside `exclusion_is_provable` above, which is where the property's own
-    # docstring always claimed every incompleteness signal was (CodeRabbit
-    # review). Both paths returned the identical decision, so folding them
-    # loses nothing and leaves one place to add the next signal to.
+    # inside `exclusion_is_provable` above, the one place that owns every
+    # incompleteness signal.
     # An unknown symbol (a macro name, a Python-API entity, a synthetic
     # per-batch sentinel) is unplaceable, not proven-excluded. `all_symbols`
-    # is keyed by `surface._symbol_keys` exactly like the root set, so the
-    # same membership rule applies -- hence `_symbol_matches` again rather
-    # than a second copy of it (CodeRabbit review).
-    if known_types or _symbol_matches(
-        change, auth.all_symbols, allow_tail_fallback=False
+    # is keyed by `surface._symbol_keys` like the root set, hence `_symbol_matches`.
+    # With every root declared, a debug type no header declares is reached by none.
+    if (
+        known_types
+        or is_undeclared_debug_type_finding(change)
+        or _symbol_matches(change, auth.all_symbols, allow_tail_fallback=False)
     ):
         return ContractEvaluationDecision(
             relevance=ContractRelevance.PROVEN_OUT_OF_CONTRACT,

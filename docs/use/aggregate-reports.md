@@ -192,7 +192,9 @@ cannot tell a missing required target from an intentionally absent one):
   artifact can arrive under any name the CI job gives it.
 - `--discovered-only` — aggregate whatever reports are present with **no
   required-target coverage gate** (a missing target is simply not counted,
-  never a coverage failure). This disables only the `coverage` axis — the
+  never a coverage failure). A run that analyzes **no** report at all (an
+  empty directory, or only reports without a result) exits `1` with coverage
+  `empty`: nothing was compared, so it is not a pass. The flag disables only the `coverage` axis — the
   `contract_coverage`/`analysis_assurance` axes are unaffected: a report
   that *is* present with an incomplete contract-evidence or
   analysis-assurance domain still floors the exit at `1`, the same as in

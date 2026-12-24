@@ -67,15 +67,14 @@ PARSER_LIMITATIONS_ATTR = "_abicheck_extraction_limitations"
 #: list of reasons), on a copy of the root -- the parsed tree is never written.
 JOIN_GAPS_ATTR = "abicheck-clang-join-gaps"
 
-#: castxml's spelling of a type it cannot express (a vector, complex or
-#: bit-precise integer) when the clang join did not supply one.
+#: CastXML falls back to this spelling for unsupported type nodes whose
+#: spelling the extractor could not recover.
 _UNRESOLVED_TOKEN = re.compile(r"\bUnimplemented\b")
 
 UNRESOLVED_SPELLING_LIMITATION = (
-    "unresolved type spellings: {count} recorded declaration type(s) are "
-    "spelled 'Unimplemented' (a vector, complex or _BitInt type castxml cannot "
-    "express and its clang join did not resolve), so a change to that type is "
-    "not assessed"
+    "unresolved type spellings: {count} recorded declaration type(s) contain "
+    "the 'Unimplemented' placeholder ({slots}); changes to those spellings "
+    "could not be assessed"
 )
 
 
@@ -148,16 +147,24 @@ def unresolved_spelling_limitation(
     field and typedef spellings -- so a placeholder in a declaration the
     parse never recorded does not count.
     """
-    spellings: list[str] = []
-    for fn in functions:
-        spellings.append(fn.return_type)
-        spellings.extend(p.type for p in fn.params)
-    spellings.extend(v.type for v in variables)
-    for rec in types:
-        spellings.extend(f.type for f in rec.fields)
-    spellings.extend(typedefs.values())
-    count = sum(1 for s in spellings if s and _UNRESOLVED_TOKEN.search(s))
-    return UNRESOLVED_SPELLING_LIMITATION.format(count=count) if count else None
+    functions = tuple(functions)
+    slots = (
+        ("return type", (fn.return_type for fn in functions)),
+        ("parameter type", (p.type for fn in functions for p in fn.params)),
+        ("variable type", (v.type for v in variables)),
+        ("field type", (f.type for rec in types for f in rec.fields)),
+        ("typedef target", typedefs.values()),
+    )
+    total = 0
+    details = []
+    for label, spellings in slots:
+        count = sum(1 for spelling in spellings if _UNRESOLVED_TOKEN.search(spelling))
+        if count:
+            total += count
+            details.append(f"{count} {label}" + ("s" if count != 1 else ""))
+    if not total:
+        return None
+    return UNRESOLVED_SPELLING_LIMITATION.format(count=total, slots=", ".join(details))
 
 
 def provenance_with_limitations(

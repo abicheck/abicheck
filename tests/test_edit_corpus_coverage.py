@@ -657,8 +657,11 @@ def test_cli_reports_and_gates_the_floor(
 
 
 def test_every_seed_role_has_a_construct() -> None:
+    assert {seed.gate_role for seed in SEEDS if seed.gate_role} == space.GATE_ROLES
     for seed in SEEDS:
         for role in seed.roles:
+            if role == seed.gate_role:
+                continue
             assert space.role_construct(role) in space.CONSTRUCT_BY_NAME, role
 
 

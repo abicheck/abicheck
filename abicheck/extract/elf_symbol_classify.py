@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..elf_symbol_filter import is_abi_relevant_elf_symbol
-from ..errors import SnapshotError
+from ..errors import UnusableInputError
 from ..model import AbiSnapshot, ElfVisibility, Fact, is_cxx_runtime_library
 from .elf_bulk_entries import symbols_of
 from .elf_data_initializer import (
@@ -274,4 +274,4 @@ def _pyelftools_exported_symbols(so_path: Path) -> tuple[set[str], set[str]]:
                 exported_static = set(exported_dynamic)
             return exported_dynamic, exported_static
     except (ELFError, OSError) as exc:
-        raise SnapshotError(f"Failed to parse ELF file {so_path}: {exc}") from exc
+        raise UnusableInputError(f"Failed to parse ELF file {so_path}: {exc}") from exc

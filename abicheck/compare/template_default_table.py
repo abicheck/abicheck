@@ -30,6 +30,7 @@ from ..model import source_contract_evidence as _contract
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.identity import InlineNamespace, Namespace, Record
+from ..model.qualified_name_split import enclosing_close_positions
 from ..model.snapshot import AbiSnapshot
 from ..model.template_default_table import (
     TemplateDefaults,
@@ -52,7 +53,11 @@ __all__ = [
 def _template_name(family: str, name: str) -> str:
     """The qualified template name of a key's *name* (a function key carries
     its function type after the name)."""
-    return name.split("(", 1)[0] if family == "function" else name
+    if family == "function":
+        for i, char in enumerate(name):
+            if char == "(" and not enclosing_close_positions(name, i):
+                return name[:i]
+    return name
 
 
 def _fact_evaluated(old: AbiSnapshot, new: AbiSnapshot) -> set[tuple[str, str]]:

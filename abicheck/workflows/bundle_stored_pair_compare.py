@@ -232,7 +232,6 @@ def compare_stored_bundle_facts_pair(
     from ..bundle_manifest import load_manifest
     from ..policy.analysis_assurance import compute_analysis_assurance
     from ..policy.depth_projection import project_snapshot_to_depth
-    from ..serialization import load_bundle_facts
     from ..storage.snapshot_codec import same_persisted_content
     from .artifact.execute import enforce_requested_depth
     from .bundle_facts_capture import (
@@ -241,16 +240,17 @@ def compare_stored_bundle_facts_pair(
     )
     from .bundle_facts_compare import compare_bundle_from_facts
     from .compare_policy import compare_snapshots
+    from .unusable_input import load_bundle_facts_operand
 
     # Both sides keyed by the live match key, so two documents pair the
     # same members however each was captured.
     old_facts = facts_keyed_by_match_key(
-        load_bundle_facts(
+        load_bundle_facts_operand(
             old_facts_path, max_json_object_nodes=old_max_json_object_nodes
         )
     )
     new_facts = facts_keyed_by_match_key(
-        load_bundle_facts(
+        load_bundle_facts_operand(
             new_facts_path, max_json_object_nodes=new_max_json_object_nodes
         )
     )

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 from xml.etree.ElementTree import Element
 
@@ -40,8 +41,14 @@ from ....model.fundamental_type import is_fundamental_type_spelling
 from ..clang.ast_inner import ast_inner
 from ..clang.context import C_TYPEOF_DECLARATOR_BASE_KEY
 from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
+from ..clang.specialization_arguments import _specialization_spelling
 from ..clang.typedefs import pack_index_alias_target
 from .context import CastxmlParserContext
+from .unary_transforms import (
+    dependent_cv_aliases,
+    dependent_cv_key,
+    recover_dependent_cv,
+)
 
 __all__ = [
     "VECTOR_SPELLINGS_ATTR",
@@ -74,6 +81,7 @@ UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
         "TypeOf",
         "TypeOfExpr",
         "VariableArray",
+        "UnaryTransform",
     }
 )
 
@@ -267,19 +275,33 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
     """
     typedefs: dict[str, str] = {}
     keyed: list[tuple[str, str]] = []
+    unary: dict[str, set[str]] = {}
 
-    def walk(node: Any, scope: list[str], function: str | None) -> None:
+    def walk(
+        node: Any, scope: list[str], function: str | None, qualified: bool = True
+    ) -> None:
         if isinstance(node, list):
             for child in node:
-                walk(child, scope, function)
+                walk(child, scope, function, qualified)
             return
         if not isinstance(node, dict):
             return
         kind = node.get("kind")
         name = node.get("name") or ""
         inner = ast_inner(node)
+        if kind == "ClassTemplateDecl" and name and function is None and qualified:
+            primary = _clang_qualified(scope, name)
+            for alias, line in dependent_cv_aliases(node):
+                keyed.append((dependent_cv_key(primary, alias, line), "remove_cv"))
         if kind in {"TypeAliasDecl", "TypedefDecl"} and name:
-            if target := pack_index_alias_target(node):
+            if (
+                qualified
+                and function is None
+                and (target := _unary_transform_target(inner))
+            ):
+                key = _unary_key(_clang_qualified(scope, name))
+                unary.setdefault(key, set()).add(target)
+            if qualified and (target := pack_index_alias_target(node)):
                 keyed.append((f"pack:typedef:{_clang_qualified(scope, name)}", target))
             elif kind == "TypedefDecl":
                 spelling = _typeof_node_spelling(node) or _declared_spelling(
@@ -316,15 +338,48 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
                     if pointee := _variable_array_pointee(qual_type):
                         keyed.append((f"vla:param:{fn_key}#{index}", pointee))
                     index += 1
-            walk(inner, scope, fn_key)
+            walk(inner, scope, fn_key, qualified)
             return
         if kind in ("NamespaceDecl", "RecordDecl", "CXXRecordDecl") and name:
-            walk(inner, [*scope, name], None)
+            if node.get("isImplicit"):
+                return
+            walk(inner, [*scope, name], None, qualified)
             return
-        walk(inner, scope, function)
+        if kind in {
+            "ClassTemplateSpecializationDecl",
+            "ClassTemplatePartialSpecializationDecl",
+        }:
+            if spelling := _specialization_spelling(node, name, None):
+                walk(inner, [*scope, spelling], function, qualified)
+            else:
+                walk(inner, scope, function, False)
+            return
+        walk(inner, scope, function, qualified)
 
     walk(ast_inner(clang_root), [], None)
-    return dict(keyed)
+    return dict(keyed) | {
+        key: next(iter(values)) for key, values in unary.items() if len(values) == 1
+    }
+
+
+def _unary_transform_target(nodes: list[Any]) -> str | None:
+    if len(nodes) != 1 or not isinstance(node := nodes[0], dict):
+        return None
+    if node.get("kind") != "UnaryTransformType" or node.get("isDependent"):
+        return None
+    parts = ast_inner(node)
+    if len(parts) != 2 or not isinstance(result := parts[1], dict):
+        return None
+    type_obj = result.get("type") or {}
+    target = type_obj.get("desugaredQualType") or type_obj.get("qualType")
+    return target if isinstance(target, str) and target else None
+
+
+def _unary_key(qname: str) -> str:
+    # The two printers place spaces differently around pointers and templates.
+    if '"' not in qname and "'" not in qname:
+        qname = re.sub(r"\s*([<>,*&()])\s*", r"\1", qname)
+    return "unary:typedef:" + qname
 
 
 def _before_parameter_list(qual_type: str) -> str:
@@ -428,6 +483,8 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
         node = _unexpressible_under(type_id, index, unexpressible)
         if node is None:
             return
+        if index[node].get("type_class") == "UnaryTransform":
+            return  # needs a qualified alias anchor
         if is_pack_index_node(index[node]):
             if pack_key is None:
                 return
@@ -443,7 +500,12 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
             scope = _castxml_scope(el, index)
             name = el.get("name", "")
             qname = f"{scope}::{name}" if scope else name
-            add(el.get("type", ""), f"typedef:{name}", f"pack:typedef:{qname}")
+            type_id = el.get("type", "")
+            target = index.get(type_id)
+            if target is not None and target.get("type_class") == "UnaryTransform":
+                keys.setdefault(type_id, []).append(_unary_key(qname))
+            else:
+                add(type_id, f"typedef:{name}", f"pack:typedef:{qname}")
         elif el.tag == "Field" and el.get("name"):
             scope = _castxml_scope(el, index)
             add(el.get("type", ""), f"field:{scope}::{el.get('name')}")
@@ -482,11 +544,43 @@ def resolve_vector_spellings(
     """
     by_key = clang_vector_spellings(clang_root)
     resolved: dict[str, str] = {}
+    disagreements: set[str] = set()
     for node, candidates in castxml_declaration_keys(root).items():
+        if candidates and candidates[0].startswith("unary:typedef:"):
+            values = {by_key[key] for key in candidates if key in by_key}
+            if len(values) == 1:
+                resolved[node] = next(iter(values))
+            elif values:
+                disagreements.add(node)
+            continue
         for key in candidates:
             if key in by_key:
                 resolved[node] = by_key[key]
                 break
+    index = {el.get("id", ""): el for el in root}
+    dependent: dict[str, set[str]] = {}
+    for alias in root.iter("Typedef"):
+        target_id = alias.get("type", "")
+        target = index.get(target_id)
+        owner = index.get(alias.get("context", ""))
+        if (
+            target_id in resolved
+            or target_id in disagreements
+            or target is None
+            or owner is None
+            or target.get("type_class") != "UnaryTransform"
+            or owner.tag not in {"Class", "Struct"}
+        ):
+            continue
+        if spelling := recover_dependent_cv(
+            alias, owner, _castxml_scope(alias, index), by_key
+        ):
+            dependent.setdefault(target_id, set()).add(spelling)
+    resolved.update(
+        (key, next(iter(values)))
+        for key, values in dependent.items()
+        if len(values) == 1
+    )
     return resolved
 
 
@@ -518,16 +612,77 @@ def needs_type_spelling(el: Element) -> bool:
     )
 
 
-def has_vector_nodes(root: Element) -> bool:
+def has_vector_nodes(root: Element, *, include_unary: bool = True) -> bool:
     """Whether CastXML emitted any type that needs a spelling fallback."""
     dependent_pack = False
     for element in root:
+        if not include_unary and element.get("type_class") == "UnaryTransform":
+            continue
         if not needs_type_spelling(element):
             continue
         if element.tag == "Unimplemented":
             return True
         dependent_pack = True
     return dependent_pack and bool(castxml_declaration_keys(root))
+
+
+def _unary_ids(root: Element) -> frozenset[str]:
+    return frozenset(
+        element.get("id", "")
+        for element in root.iter("Unimplemented")
+        if element.get("type_class") == "UnaryTransform"
+    ) - {""}
+
+
+def has_owned_unary_transforms(
+    root: Element, is_dependency: Callable[[str | None], bool]
+) -> bool:
+    """An owned declaration needs its spelling even without another join."""
+    unresolved = _unary_ids(root)
+    if not unresolved:
+        return False
+    dependencies = {
+        file.get("id") for file in root.iter("File") if is_dependency(file.get("name"))
+    }
+    index = {el.get("id", ""): el for el in root}
+    for el in root:
+        if el.get("file") in dependencies or el.tag not in {
+            "Typedef",
+            "Field",
+            "Variable",
+            "Function",
+            "Method",
+            "Constructor",
+            "Converter",
+            "OperatorFunction",
+            "OperatorMethod",
+        }:
+            continue
+        slots = [el.get("type", ""), el.get("returns", "")]
+        slots.extend(arg.get("type", "") for arg in el if arg.tag == "Argument")
+        if any(_unexpressible_under(slot, index, unresolved) for slot in slots):
+            return True
+    return False
+
+
+def deferred_type_spellings(
+    root: Element, clang_root: dict[str, Any]
+) -> dict[str, str]:
+    """Resolve remaining dependency traits using an AST already acquired."""
+    if VECTOR_SPELLINGS_ATTR in root.attrib or not _unary_ids(root):
+        return {}
+    return resolve_vector_spellings(root, clang_root)
+
+
+def restore_deferred_type_spellings(root: Element, value: object) -> Element:
+    if (
+        isinstance(value, dict)
+        and value
+        and VECTOR_SPELLINGS_ATTR not in root.attrib
+        and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items())
+    ):
+        return with_vector_spellings(root, value)
+    return root
 
 
 def load_vector_spellings(ctx: CastxmlParserContext) -> dict[str, str]:

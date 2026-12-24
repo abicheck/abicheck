@@ -618,7 +618,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
             "states that inline-reach evidence was not collected. Oracle: a "
             "consumer built against v1 and run against v2 (undefined symbol)."
         ),
-        fixed_by=(2311,),
+        fixed_by=(2311, 2402),
         seed_tests=(
             "tests/test_inline_reach.py",
             "tests/test_inline_reach_internal_contract_integration.py",
@@ -632,6 +632,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
                 "dependent_member",
                 "unresolved_lookup",
                 "dependent_decl_ref",
+                "dependent_type_alias",
                 "unresolved_member",
                 "decl_ref",
                 "transitive_body",
