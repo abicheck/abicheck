@@ -168,7 +168,12 @@ SYSTEMS = {
 }
 
 
-@pytest.fixture(params=sorted(SYSTEMS))
+@pytest.fixture(
+    params=[
+        pytest.param(name, marks=[pytest.mark.bazel] if name == "bazel" else [])
+        for name in sorted(SYSTEMS)
+    ]
+)
 def system(request: pytest.FixtureRequest) -> System:
     chosen = SYSTEMS[request.param]
     if shutil.which(chosen.tool) is None:

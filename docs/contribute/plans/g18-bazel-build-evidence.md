@@ -50,6 +50,7 @@ scoping and `build.configure_args` through the CLI. The adapter's unit tests cov
 pre-captured `aquery`/`cquery` jsonproto without Bazel. The problem statement
 above describes the state before that.
 
-The test is skipped on a machine without Bazel, and no automated use-case
+CI runs it on the newest Bazel 9 in its own job (`bazel` in
+`integration.yml`). It is skipped on a machine without Bazel, and no automated use-case
 scenario runs it yet. Not covered: a project that needs its own heavyweight toolchain (oneDAL with
 DPC++ and oneMKL).
