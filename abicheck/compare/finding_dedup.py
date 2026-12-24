@@ -511,18 +511,20 @@ def deduplicate_ast_dwarf(
     stage1 = _dedup_exact(changes, ambiguous, identity_memo)
     stage2 = _dedup_enum_same_kind(stage1, ambiguous)
     record_names = {**record_canonical_names(old), **record_canonical_names(new)}
-    field_types = QualifiedFieldTransitions(old, new) if old and new else None
+    field_types = (
+        QualifiedFieldTransitions(old, new)
+        if old
+        and new
+        and any(
+            change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED for change in stage2
+        )
+        else None
+    )
     return _dedup_cross_kind(stage2, record_names, ambiguous, on_subsumed, field_types)
 
 
-#: An ELF-only removal and a header-aware visibility finding name one export
-#: loss. ``func_visibility_changed`` fires when the public declaration survives
-#: but its export is gone (``diff_symbols._check_removed_function``); the L0
-#: symbols-only fold (``l0_export_delta.fold_l0_hard_removals``) reports the
-#: same loss again as ``func_removed_elf_only``, because it is appended to the
-#: header-scoped diff without reading it. One event at two evidence tiers: the
-#: header-aware finding is kept, since it also carries the declaration's
-#: surface facts. The pair is keyed on the mangled symbol both producers share.
+# Keep the finding with declaration evidence when the header-aware and ELF
+# producers both report the loss of the same mangled export.
 _EXPORT_LOSS_ELF_ONLY_PARTNER: dict[ChangeKind, ChangeKind] = {
     ChangeKind.FUNC_VISIBILITY_CHANGED: ChangeKind.FUNC_REMOVED_ELF_ONLY,
     ChangeKind.VAR_VISIBILITY_CHANGED: ChangeKind.VAR_REMOVED_ELF_ONLY,
@@ -532,12 +534,8 @@ _EXPORT_LOSS_ELF_ONLY_PARTNER: dict[ChangeKind, ChangeKind] = {
 def _drop_elf_only_duplicates_of_visibility(changes: list[Change]) -> list[Change]:
     """Drop an ELF-only removal whose symbol a visibility finding already reports.
 
-    Matches the exact ``(ELF-only kind, symbol)`` pair each visibility finding
-    implies, so a variable visibility finding never covers a function removal.
-    Only the ELF-only half is dropped; the visibility finding stays, and a
-    symbol with no visibility partner is untouched. The drop is recorded as
-    ``deduplicated`` by the disposition pipeline, so it stays auditable
-    (``AGENTS.md``: record before disposing).
+    Match the exact removal kind and symbol. The disposition pipeline records
+    the discarded ELF-only finding as ``deduplicated``.
     """
     covered = {
         (_EXPORT_LOSS_ELF_ONLY_PARTNER[c.kind], c.symbol)

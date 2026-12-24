@@ -235,10 +235,9 @@ jobs:
       # consumer, so coverage stays -- only its serial cost goes.
       - name: Integration tests (Linux, with coverage)
         if: (success() || failure()) && runner.os == 'Linux'
-        # A full shard can reach the end of the tests near the step deadline.
-        # Leave time for the coverage report, followed by artifact uploads
-        # within the job's separate deadline.
-        timeout-minutes: 60
+        # Shard 4 has the longer job budget for its parity and demo steps.
+        # Its integration run exceeded 60 minutes before compiling coverage.
+        timeout-minutes: ${{ matrix.shard == 4 && 75 || 60 }}
         env:
           # Only PRs use the representative default-corpus matrix.
           ABICHECK_EDIT_CORPUS_SAMPLE: ${{ github.event_name == 'pull_request' }}

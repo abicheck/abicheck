@@ -33,6 +33,7 @@ from abicheck.cli import main
 from abicheck.errors import SnapshotError
 from abicheck.extract.headers.clang.inline_reach import collect_inline_reach
 from abicheck.policy.inline_reach_exports import inline_reached_exports
+from abicheck.policy.public_surface_closure import resolve_public_surface
 from abicheck.serialization import load_snapshot
 
 pytestmark = [pytest.mark.integration]
@@ -465,6 +466,64 @@ def _compare_stored(
     if contract:
         args += ["--contract", contract]
     return CliRunner().invoke(main, args).exit_code
+
+
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+def test_exported_destructors_bound_by_the_consumer_are_public(
+    tmp_path: Path, backend: str
+) -> None:
+    _need("g++", "clang++", "nm", *(("castxml",) if backend == "castxml" else ()))
+    sides = {}
+    for revision, body in [("v1", ";"), ("v2", " {}")]:
+        out = tmp_path / revision
+        out.mkdir()
+        (out / "lib.hpp").write_text(
+            _PRELUDE
+            + f"""
+namespace lib {{
+namespace detail {{
+  struct LIB_EXPORT Base {{ ~Base(){body} }};
+  struct LIB_EXPORT Unused {{ ~Unused(); }};
+}}
+struct Derived : detail::Base {{}};
+struct LIB_EXPORT Value {{ ~Value(){body} }};
+struct LIB_EXPORT LibraryOwned : detail::Unused {{ ~LibraryOwned(); }};
+}}
+"""
+        )
+        definitions = """
+lib::detail::Unused::~Unused() {}
+lib::LibraryOwned::~LibraryOwned() {}
+"""
+        if revision == "v1":
+            definitions += "lib::detail::Base::~Base() {}\nlib::Value::~Value() {}\n"
+        (out / "lib.cpp").write_text('#include "lib.hpp"\n' + definitions)
+        _compile_library(out)
+        sides[revision] = out
+    base = "_ZN3lib6detail4BaseD2Ev"
+    complete = "_ZN3lib5ValueD1Ev"
+    unused = "_ZN3lib6detail6UnusedD2Ev"
+    consumer = "int main() { lib::Derived derived; lib::Value value; }"
+    _assert_consumer_breaks(sides, consumer)
+    assert {base, complete} <= _nm(sides["v1"] / "app", "--undefined-only")
+    assert unused not in _nm(sides["v1"] / "app", "--undefined-only")
+    assert unused in _nm(sides["v2"] / "liblib.so")
+
+    old, new = (_dump(sides[s], backend) for s in ("v1", "v2"))
+    snapshot = load_snapshot(old)
+    reached = inline_reached_exports(snapshot)
+    assert base in reached
+    assert "_ZN3lib6detail4BaseD1Ev" not in reached
+    surface = resolve_public_surface(snapshot)
+    assert {base, complete} <= surface.public_symbols
+    assert unused not in surface.public_symbols
+    report = tmp_path / "live.json"
+    assert _compare_live(sides, backend, report, contract="public") == 4
+    stored = tmp_path / "stored.json"
+    assert _compare_snapshots(old, new, stored, "--contract", "public") == 4
+    gating = _gating(json.loads(stored.read_text()))
+    assert gating == _gating(json.loads(report.read_text()))
+    assert {base, complete} <= {symbol for _, symbol in gating}
 
 
 @pytest.mark.parametrize("shape", _ALL_SHAPES)

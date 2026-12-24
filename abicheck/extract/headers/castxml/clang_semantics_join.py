@@ -121,7 +121,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v109"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v110"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -537,7 +537,7 @@ def join_clang_semantics(
         and (
             wants_cpp_semantics
             or any(
-                el.get("inline") == "1"
+                (el.get("inline") == "1" or el.tag == "Destructor")
                 and el.get("artificial") != "1"
                 and el.get("file") in local_ids
                 for el in root
@@ -654,6 +654,10 @@ def join_clang_semantics(
                 lang=lang,
                 resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
+                # The sidecar persists the derived facts. Keeping the
+                # auxiliary AST in the primary backend's graph handoff
+                # retains a second compiler tree through CastXML binding.
+                memoize=False,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(
@@ -725,6 +729,7 @@ def join_clang_semantics(
         if cxx and have_scope
         else None
     )
+    del clang_root
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(

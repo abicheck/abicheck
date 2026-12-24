@@ -372,6 +372,14 @@ _TMPL_INLINE = r"""#include "edit_seed.h"
 int main() { return ReachApi<int>{}.run(7) == 9 ? 0 : 1; }
 """
 
+_TMPL_DESTRUCTION = r"""#include "edit_seed.h"
+int main() {
+  LifeDerived base;
+  LifeValue value;
+  return 0;
+}
+"""
+
 # c_opaque: the handle lifecycle (create, use, free) and the free functions,
 # as separate shapes so a removed f breaks only the shape that calls it.
 _OPQ_HANDLE = r"""#include <stdio.h>
@@ -479,5 +487,9 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_tree": {"call": _TREE_CALL},
     "cxx_dialect": {"callback": _DL_CB, "char": _DL_U8, "keep": _DL_KEEP},
     "c_sycl_rt": {"call": _SY_CALL},
-    "cxx_tmpl": {"call": _TMPL_CALL, "inline": _TMPL_INLINE},
+    "cxx_tmpl": {
+        "call": _TMPL_CALL,
+        "inline": _TMPL_INLINE,
+        "destruction": _TMPL_DESTRUCTION,
+    },
 }

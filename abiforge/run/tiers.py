@@ -291,6 +291,14 @@ DIALECT_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
 #: under ``--contract public`` on each header backend, so the export
 #: placement (and every export resolving) holds whichever parser ran.
 TEMPLATES_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
+    ("inline_base_destructor_export_removed", "cxx_tmpl", "gcc", {}),
+    (
+        "inline_base_destructor_export_removed",
+        "cxx_tmpl",
+        "gcc",
+        {"header_backend": "clang"},
+    ),
+    ("inline_complete_destructor_export_removed", "cxx_tmpl", "gcc", {}),
     ("inline_template_helper_retyped", "cxx_tmpl", "gcc", {}),
     ("inline_template_helper_retyped", "cxx_tmpl", "gcc", {"header_backend": "clang"}),
     ("unreached_template_helper_retyped", "cxx_tmpl", "gcc", {}),

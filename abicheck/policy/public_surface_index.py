@@ -46,10 +46,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from ..model.elf_facts import SymbolType
+from ..model.name_decoration.itanium_structors import plain_complete_destructor
 from ..model.vocabulary import AccessLevel, ScopeOrigin
 
 if TYPE_CHECKING:
     from ..model.change import Change
+    from ..model.declarations import Function
+    from ..model.elf_facts import ElfMetadata
     from ..model.entities import EnumType, RecordType
     from ..model.snapshot import AbiSnapshot
 
@@ -222,6 +226,25 @@ def _symbol_keys(name: str, mangled: str) -> set[str]:
     if name and "::" in name:
         keys.add(name.rsplit("::", 1)[1])
     return keys
+
+
+def observed_complete_destructor(fn: Function, elf: ElfMetadata) -> str | None:
+    """Join a public synthetic destructor declaration to its exact ELF D1."""
+    if (
+        fn.origin is not ScopeOrigin.PUBLIC_HEADER
+        or fn.access is not AccessLevel.PUBLIC
+    ):
+        return None
+    owner = fn.mangled[1:]
+    if fn.name.rpartition("::")[2] != f"~{owner.rpartition('::')[2]}":
+        return None
+    symbol = plain_complete_destructor(owner)
+    if symbol is not None and any(
+        item.is_default and item.sym_type is SymbolType.FUNC
+        for item in elf.symbol_aliases.get(symbol, ())
+    ):
+        return symbol
+    return None
 
 
 # Origins that justify demoting a finding out of the public surface.

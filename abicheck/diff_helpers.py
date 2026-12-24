@@ -542,7 +542,7 @@ def _normalize_type_spelling(name: str, *, strip_indirection: bool) -> str:
     # CastXML and DWARF spell array bounds with different spacing.
     s = re.sub(r"\s*\[\s*", "[", s)
     s = re.sub(r"\s*\]", "]", s)
-    if not strip_indirection:
+    if not strip_indirection and "(" in s:
         # In a field transition, void () and void() name the same function type.
         s = normalize_callable_parentheses(s)
     if strip_indirection:

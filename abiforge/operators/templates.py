@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from abiforge.model.config import Config
 from abiforge.model.finding import EntityClaim, EntityRef
-from abiforge.model.opkit import EditOp, Roles, _set
+from abiforge.model.opkit import Edit, EditOp, Roles, _set
 from abiforge.model.seeds import RoleText
 from abiforge.model.template_seed import helper_role
 
@@ -43,6 +43,8 @@ _BOX_VTABLE = "_ZTV3BoxI1WE"
 _HBOX_F = "_ZN3BoxIN6detail1HEE1fEv"
 _REACHED_VALUE = "_ZN6detail10ReachProbeIiE5valueEii"
 _UNREACHED_VALUE = "_ZN6detail11UnusedProbeIiE5valueEii"
+_BASE_DTOR = "_ZN6detail8LifeBaseD2Ev"
+_COMPLETE_DTOR = "_ZN9LifeValueD1Ev"
 
 
 def _headers_only(config: Config) -> str | None:
@@ -51,6 +53,12 @@ def _headers_only(config: Config) -> str | None:
     if config.evidence != "headers":
         return "--contract public places exports only from public headers"
     return None
+
+
+def _has_inline_reach(config: Config) -> str | None:
+    if config.header_backend == "gcc":
+        return "the native GCC header plugin does not emit inline body dependencies"
+    return _headers_only(config)
 
 
 def _inst(source: str):  # noqa: ANN202 - an Edit
@@ -84,6 +92,14 @@ def _unreached_retyped(r: Roles) -> dict[str, RoleText]:
     return _set(r, "tm.unreached", *helper_role("UnusedProbe", "long"))
 
 
+def _inline_destructor(role: str) -> Edit:
+    def edit(roles: Roles) -> dict[str, RoleText]:
+        header, _ = roles[role]
+        return _set(roles, role, header.replace("();", "() {}"), "")
+
+    return edit
+
+
 def _in_contract(symbol: str, kinds: frozenset[str], why: str) -> EntityClaim:
     return EntityClaim(
         EntityRef(symbol, symbol=symbol),
@@ -97,6 +113,32 @@ def _in_contract(symbol: str, kinds: frozenset[str], why: str) -> EntityClaim:
 
 TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
     EditOp(
+        "inline_base_destructor_export_removed",
+        ("tm.base_dtor", _GATE),
+        _inline_destructor("tm.base_dtor"),
+        "the old implicit derived destructor imports the base-object destructor",
+        any_of=(_FUNC_GONE,),
+        contract="public",
+        precondition=_has_inline_reach,
+        touches=("tm.base_dtor",),
+        constructs=("function",),
+        edit_classes=("function/became_inline",),
+        claims=(_in_contract(_BASE_DTOR, _FUNC_GONE, "the old client imports D2"),),
+    ),
+    EditOp(
+        "inline_complete_destructor_export_removed",
+        ("tm.complete_dtor", _GATE),
+        _inline_destructor("tm.complete_dtor"),
+        "the old client destroys a complete public value through its exported destructor",
+        any_of=(_FUNC_GONE,),
+        contract="public",
+        precondition=_headers_only,
+        touches=("tm.complete_dtor",),
+        constructs=("function",),
+        edit_classes=("function/became_inline",),
+        claims=(_in_contract(_COMPLETE_DTOR, _FUNC_GONE, "the old client imports D1"),),
+    ),
+    EditOp(
         "inline_template_helper_retyped",
         ("tm.reached", _GATE),
         _reached_retyped,
@@ -104,7 +146,7 @@ TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
         any_of=(_HELPER_RETYPED,),
         verdict_min="BREAKING",
         contract="public",
-        precondition=_headers_only,
+        precondition=_has_inline_reach,
         touches=("tm.reached",),
         claims=(
             _in_contract(
@@ -121,7 +163,7 @@ TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="NO_CHANGE",
         verdict_max="COMPATIBLE_WITH_RISK",
         contract="public",
-        precondition=_headers_only,
+        precondition=_has_inline_reach,
         touches=("tm.unreached",),
         claims=(
             EntityClaim(

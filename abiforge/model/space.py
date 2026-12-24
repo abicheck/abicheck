@@ -366,6 +366,8 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "td": "typedef",
     "tp": "template",
     # cxx_tmpl (abiforge.operators.templates)
+    "tm.base_dtor": "function",
+    "tm.complete_dtor": "function",
     "tm": "template",
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",

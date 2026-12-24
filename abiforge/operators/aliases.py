@@ -35,7 +35,7 @@ _TYPEDEFS = (
         _replace("td.unary", "TdUnderlying : short", "TdUnderlying : unsigned short"),
         "the instantiated compiler trait changes the alias and remangles its exported user",
         expected=frozenset({"TYPEDEF_BASE_CHANGED"}),
-        any_of=(_REMOVED,),
+        any_of=(_REMOVED | {"FUNC_PARAMS_CHANGED"},),
         edit_classes=("typedef/retarget_same_size",),
     ),
     _op(

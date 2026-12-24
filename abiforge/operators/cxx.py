@@ -286,8 +286,8 @@ _MEMBERS = (
                 "Clang and DWARF must report the qualified callback transition once",
             ),
         ),
-        constructs=("class", "function_pointer"),
-        edit_classes=("struct/field_type_changed",),
+        constructs=("struct",),
+        edit_classes=("struct/retype_same_layout",),
     ),
     _op(
         "method_became_static",

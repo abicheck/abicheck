@@ -131,6 +131,7 @@ from .public_surface_index import (
     _is_real_type,
     _record_origin,
     _symbol_keys,
+    observed_complete_destructor,
 )
 from .public_template_instantiations import (
     admit_public_template_instantiations,
@@ -288,22 +289,22 @@ def _seed_public_roots(
 ) -> tuple[set[str], bool]:
     """Record public symbols on *surface*; return (seed type names, has_public).
 
-    Seeds the type-closure work-list from the return/parameter/variable types of
-    public functions and variables, using *refs*, a directly-computed :class:`~abicheck.compare.surface_graph.
-    ReferencedIdentifiers`, rather than re-parsing ``fn.return_type``/
-    ``p.type``/``var.type`` here a second time (falling back to a direct,
-    per-declaration recomputation on a detected node-id collision -- see
-    :func:`_referenced_identifiers_for_function`).
+    Use captured signature identifiers, with a direct fallback on collision.
     """
     seed_types: set[str] = set()
     has_public = False
     declarations = snap.declarations
     index_method_removals(snap, surface, declarations.functions)
+    elf = snap.elf
     for fn in declarations.functions:
         keys = _symbol_keys(fn.name, fn.mangled)
+        public = in_public_surface(fn)
+        if public and elf is not None and fn.mangled[:1] == "~":
+            if (dtor := observed_complete_destructor(fn, elf)) is not None:
+                keys.add(dtor)
         surface.all_symbols |= keys
         _record_origin(surface, keys, getattr(fn, "origin", ScopeOrigin.UNKNOWN))
-        if in_public_surface(fn):
+        if public:
             has_public = True
             surface.public_symbols |= keys
             if fn.params or _is_real_type(fn.return_type):

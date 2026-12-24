@@ -20,8 +20,8 @@ _DWARF_RETYPE = ChangeKind.STRUCT_FIELD_TYPE_CHANGED
 
 class _Side:
     def __init__(self, snapshot: AbiSnapshot) -> None:
-        self.layout = snapshot.declarations.debug_layout
         self.declarations = snapshot.declarations
+        self.layout = self.declarations.debug_layout
 
     @memoized_property
     def headers(self) -> dict[str, RecordType]:
