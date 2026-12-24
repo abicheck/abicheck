@@ -12,13 +12,13 @@ import contextlib
 import io
 import json
 import subprocess
-import sys
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.claim_reports import (
     from_changes,
     from_json,
@@ -203,10 +203,7 @@ def run_cli(
     ]
     done = subprocess.run(
         [
-            sys.executable,
-            "-m",
-            "abicheck",
-            "compare",
+            *warm_cli.command("compare"),
             str(old[0]),
             str(new[0]),
             *headers,
