@@ -76,9 +76,14 @@ def record_call_trait(node: dict[str, Any]) -> bool | None:
         return None
     if data.get("canPassInRegisters") is True:
         return True
-    if any(
-        data.get(slot, {}).get("nonTrivial")
-        for slot in ("copyCtor", "moveCtor", "dtor")
+    slots = [data.get(slot) or {} for slot in ("copyCtor", "moveCtor", "dtor")]
+    if any(slot.get("nonTrivial") for slot in slots):
+        return False
+    # Clang omits a false flag. With every member trivial it is false only when
+    # all copy and move constructors are deleted, which passes the class by
+    # address too (Itanium C++ ABI 1.1, "non-trivial for the purposes of calls").
+    if any(slot.get("userDeclared") for slot in slots[:2]) or any(
+        slot.get("needsOverloadResolution") for slot in slots[:2]
     ):
         return False
     return None

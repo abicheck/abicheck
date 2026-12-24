@@ -100,7 +100,9 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
     findings = sorted(
         row["kind"] for row in payload["changes"] if row["symbol"] == _BASE_VARIANT
     )
-    if findings != ["virtual_method_added"] or result.returncode != 4:
+    # ~Derived overrides Base's virtual destructor in the slot the implicit one
+    # already filled, so only the emitted symbol is new.
+    if findings != ["func_added"] or result.returncode != 0:
         raise ValueError((findings, result.returncode, result.stderr))
     receipt = {
         "observations": observations,

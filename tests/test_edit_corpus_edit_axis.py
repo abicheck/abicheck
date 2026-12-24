@@ -184,6 +184,9 @@ EXPECTED_VARIABLE = {
     "binding_change",
     "alignment_change",
     "version_change",
+    # Dynamic linking resolves each name of an object on its own, so sharing
+    # one address between two names is a property a consumer can observe.
+    "shared_storage_change",
     "variable_added",
     "variable_removed",
     "variable_renamed",
@@ -438,7 +441,10 @@ def test_coverage_counts_the_edit_class_that_ran() -> None:
         assert rows[cls]["covered"] == 0, cls
     per_class = rep["edit_classes"]["struct"]["remove_middle_absorbed"]  # type: ignore[index]
     assert per_class["covered"] == len(covered)
-    assert per_class["operators"] == ["field_removed_without_shrink"]
+    assert per_class["operators"] == [
+        "btf_field_removed",
+        "field_removed_without_shrink",
+    ]
 
 
 @pytest.mark.parametrize(

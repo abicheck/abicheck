@@ -20,6 +20,7 @@ from ...target_platform import target_platform_metadata
 from ..backend_protocol import HeaderParseRequest
 from .acquisition import acquire
 from .discovery import find_plugin, resolve_compiler
+from .named_specializations import acquire_completed
 from .projection import project
 
 
@@ -121,7 +122,17 @@ class GccBackend:
                         for p in request.headers
                     )
                 )
-                rows = acquire(wrapper, compiler, plugin, flags, language=language)
+
+                def read() -> list[dict[str, Any]]:
+                    return list(
+                        acquire(wrapper, compiler, plugin, flags, language=language)
+                    )
+
+                rows = (
+                    acquire_completed(wrapper, request.headers, read)
+                    if language == "c++"
+                    else read()
+                )
                 rows[0]["includes"] = [
                     p for p in rows[0]["includes"] if p != str(wrapper)
                 ]

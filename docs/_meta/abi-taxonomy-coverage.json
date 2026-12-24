@@ -147,7 +147,7 @@
       "learn_pages": ["learn/abi-series/04-cpp-abi.md", "learn/class-layout-abi.md"],
       "topics": ["class-layout"],
       "catalog_cases": ["case69_trivial_to_nontrivial", "case129_struct_return_convention"],
-      "detector_kinds": ["value_abi_trait_changed", "trivially_copyable_lost", "standard_layout_lost", "struct_return_convention_changed"],
+      "detector_kinds": ["value_abi_trait_changed", "trivially_copyable_lost", "array_cookie_changed", "standard_layout_lost", "struct_return_convention_changed"],
       "status": "COVERED"
     },
     "calling-contract.pass-by-value-threshold-change": {
@@ -205,7 +205,7 @@
       "learn_pages": ["learn/abi-series/03-type-layout.md"],
       "topics": [],
       "catalog_cases": ["case57_enum_underlying_size_changed", "case152_enum_size_flag_flip"],
-      "detector_kinds": ["enum_underlying_size_changed", "enum_size_flag_changed", "enum_became_scoped", "enum_lost_scoped"],
+      "detector_kinds": ["enum_underlying_size_changed", "enum_underlying_signedness_changed", "enum_size_flag_changed", "enum_became_scoped", "enum_lost_scoped"],
       "status": "COVERED"
     },
     "data-layout.union-active-member-change": {
@@ -567,7 +567,7 @@
       "learn_pages": ["learn/abi-series/06-transitive-breaks.md", "learn/modern-cpp-toolchain-hazards.md"],
       "topics": ["modern-cpp-toolchain-hazards"],
       "catalog_cases": ["case169_overload_added", "case111_enumerable_thread_specific_lambda_ambiguity"],
-      "detector_kinds": ["overload_added", "overload_set_rerouted", "ctor_overload_ambiguity_risk", "removed_const_overload", "ctor_explicit_added", "ctor_explicit_removed"],
+      "detector_kinds": ["overload_added", "overload_set_rerouted", "deleted_overload_added", "base_member_hidden", "using_declaration_removed", "ctor_overload_ambiguity_risk", "removed_const_overload", "ctor_explicit_added", "ctor_explicit_removed"],
       "status": "COVERED"
     },
 
@@ -592,7 +592,7 @@
       "learn_pages": ["learn/abi-series/07-designing-for-stability.md", "learn/modern-cpp-toolchain-hazards.md", "learn/system-library-discipline.md"],
       "topics": ["modern-cpp-toolchain-hazards", "system-library-discipline"],
       "catalog_cases": ["case101_inline_namespace_version_bumped", "case71_inline_namespace_moved", "case100_experimental_removed_without_replacement"],
-      "detector_kinds": ["inline_namespace_version_bumped", "inline_namespace_moved", "experimental_removed_without_replacement", "experimental_graduated"],
+      "detector_kinds": ["inline_namespace_version_bumped", "inline_namespace_moved", "module_export_removed", "namespace_alias_changed", "experimental_removed_without_replacement", "experimental_graduated"],
       "status": "COVERED"
     },
     "header-only.template-heavy-recompilation-drift": {

@@ -885,6 +885,22 @@ class TestOverloadSetRerouted:
         assert changes[0].public_reachable is True
         assert changes[0].reachability_kind == "direct_public_symbol"
 
+    def test_constructors_of_one_class_form_the_set(self) -> None:
+        """castxml names a constructor without its class; the key has it."""
+
+        def side(owner: str, *params: str) -> AbiSnapshot:
+            return _snap(
+                funcs=[
+                    _fn("S", f"__abicheck_ctor__{owner}({p})", params=[("a", p)])
+                    for p in params
+                ]
+            )
+
+        old = side("n::S<A>", "int*", "long*")
+        assert detect_overload_set_rerouted(old, side("n::S<B>", "int*", "char*")) == []
+        (change,) = detect_overload_set_rerouted(old, side("n::S<A>", "int*", "char*"))
+        assert change.symbol == "n::S<A>::S"
+
     def test_pure_addition_no_finding(self) -> None:
         old = _snap(
             funcs=[

@@ -99,6 +99,7 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     }
     snap.castxml_source_contracts = {"explicit C::C(int)": "explicit(false)"}
     snap.cxx_deduction_guides = {"Box: auto (int) -> Box<int>": "Box"}
+    snap.cxx_source_names = {"using lib::f": "[]"}
     snap.class_template_min_args = {"Box": 1}
     snap.class_template_defined = {"Box": True}
     snap.cxx_template_defaults = {"class Box": (None, "int")}

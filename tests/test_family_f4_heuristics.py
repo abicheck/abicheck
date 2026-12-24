@@ -121,8 +121,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # Thirteen C declarator sites recognize struct/union tags, callback
     # punctuation and array bounds. They read type syntax independently of
     # the spelling of any declared symbol.
-    # 106: the C type name tokenizer of compare/typedef_type_identity.
-    "spelling": 106,
+    # 111: plus reference declarators, template arguments and `~T` names of special members, `N::` qualification.
+    # 112: the C type name tokenizer of compare/typedef_type_identity.
+    "spelling": 112,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -149,9 +150,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # local-entity typeinfo name (_ZTSZ) or the DPC++ runtime's own
     # sycl::_V1::detail mangling -- mangling grammar, not a naming guess.
     # LLVM reserved intrinsic names, C++ global qualification, and SPIR-V ABI attribute grammar.
-    # 73: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
+    # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
+    # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
     # a global function or variable from a scoped or template one.
-    "grammar": 73,
+    "grammar": 77,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -164,7 +166,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # Probe rejection parses the harness error prefix and compiler location.
     # 53: the contract rule's two tests for entity_name_components' own
     # "{ctor}"/"{op:...}" placeholder components.
-    "own_format": 53,
+    # 59: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
+    "own_format": 59,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

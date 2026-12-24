@@ -93,6 +93,7 @@ __all__ = [
     "PLAIN_CHAR_ENCODINGS",
     "CXX_CONCEPT_CONSTRAINTS",
     "CXX_DEDUCTION_GUIDES",
+    "CXX_SOURCE_NAMES",
     "CXX_DESIGNATOR_ORDERS",
     "CXX_DIRECT_BASES",
     "CXX_TEMPLATE_DEFAULTS",
@@ -318,6 +319,17 @@ CXX_DEDUCTION_GUIDES: ExtensionFact[dict[str, str]] = ExtensionFact(
     section="debug",
     semantics=ReaderSemantics.OPTIONAL,
     absent_reads_as="explicit deduction guide signatures were not observed",
+    owner="ADR-062",
+    encode=validated_str_map,
+    decode=validated_str_map,
+)
+
+
+CXX_SOURCE_NAMES: ExtensionFact[dict[str, str]] = ExtensionFact(
+    name="abicheck.cxx_source_names",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="source-only names (model/source_name_table) were not observed",
     owner="ADR-062",
     encode=validated_str_map,
     decode=validated_str_map,
@@ -743,6 +755,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         PUBLIC_MACRO_CONSTANTS,
         CXX_CONCEPT_CONSTRAINTS,
         CXX_DEDUCTION_GUIDES,
+        CXX_SOURCE_NAMES,
         CXX_TEMPLATE_DEFAULTS,
         CXX_WITNESSED_BASE_MEMBERS,
         CXX_INLINE_REACH,

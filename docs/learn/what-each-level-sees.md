@@ -324,9 +324,8 @@ reaches no lower level. This is the residual the whole source scan exists for:
 [case124](../reference/examples/case124_header_constant_value_changed.md) (a header
 constant value change) is *detected* as `API_BREAK`, while
 [case122](../reference/examples/case122_template_signature_uninstantiated.md) (an
-uninstantiated template *signature* change) is the documented `NO_CHANGE` **gap**
-that even L4 cannot close — a reminder that the top of the ladder still has a
-blind spot.
+uninstantiated template *signature* change) needs only the public headers (L2):
+the declaration changed, so `API_BREAK` does not wait for a source scan.
 
 !!! warning "The L4 blind spot"
     It is only as good as the source checkout matching the binary. Point it at the
@@ -496,7 +495,7 @@ rule](build-source-data.md#the-authority-rule-the-one-rule-that-matters)):
 |---|:---:|:---:|:---:|---|------|
 | ABI-relevant build-flag / toolchain drift (`-std`, `_GLIBCXX_USE_CXX11_ABI`, `-fvisibility`, `-fexceptions`, `-frtti`) | ✅ | ✅ | ✅ | 🟡 risk | no compile DB — a command-string DB under-reports normalized flags |
 | Macro value change outside the L2 literal subset | ❌ | ✅ | ✅ | 🟠 API_BREAK | no sources **or** no clang — L4 is reported `not_collected` (coverage shows the check was skipped, never a silent pass), so the macro check simply does not run (a `const`/`constexpr`/default-arg **value** change is L2, already caught by `compare -H`) |
-| Inline / template **body** change (signature unchanged) | ❌ | ✅ | ✅ | 🟡 risk | body never becomes a symbol; only L4 replay fingerprints it — an *uninstantiated template signature* change ([case122](../reference/examples/case122_template_signature_uninstantiated.md)) is a documented `NO_CHANGE` gap even at L4 |
+| Inline / template **body** change (signature unchanged) | ❌ | ✅ | ✅ | 🟡 risk | body never becomes a symbol; only L4 replay fingerprints it — an *uninstantiated template signature* change ([case122](../reference/examples/case122_template_signature_uninstantiated.md)) is a declaration change, seen at L2 |
 | Intra-version hygiene: accidental export, private-header leak, unversioned export, RTTI-for-internal | ⚠️ partial | ❌ | ✅ localizes | 🟡 risk | resolves at L0+L2 (binary exports **and** the header AST); the scan's cross-source pass computes it — no L4 replay needed |
 | Cross-source disagreement — *minimum evidence varies by check* | ⚠️ header↔build | ⚠️ ODR only | ✅ | 🟠 API_BREAK / 🟡 risk | evidence on only one side → the check is *skipped*, never faked green. Export↔decl & provider checks need only L0+L2; header↔build needs L3; ODR variant needs L4 |
 | Cross-symbol impact / reachability (what a changed internal reaches) | ⚠️ structural | ✅ | ✅ | 🟡 risk | the structural graph alone has no call edges — call-impact needs the full L4 replay (`--depth source`) |

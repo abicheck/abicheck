@@ -35,13 +35,15 @@ from __future__ import annotations
 
 import re
 
+from ..model import Function
 from ..model.execution_cache import memoized
 from ..model.specialization_spelling import (
     canonical_specialization_spelling,
     split_top_level,
 )
+from ..model.synthetic_key import synthetic_ctor_owner
 
-__all__ = ["overload_set_key"]
+__all__ = ["function_overload_set_key", "overload_set_key"]
 
 _TRAILING_QUALIFIERS = ("const", "volatile", "&&", "&", "noexcept")
 
@@ -150,3 +152,13 @@ def overload_set_key(qname: str) -> str:
     components = split_top_level(text, "::")
     components[-1] = _without_own_arguments(components[-1])
     return "::".join(components)
+
+
+def function_overload_set_key(func: Function, qualified: str) -> str:
+    """The overload-set key of *func*, whose resolved name is *qualified*.
+
+    CastXML spells a constructor without its class, which its synthesized key
+    names; ``Box<int>`` and ``Box<long>`` have separate constructor sets."""
+    if "::" not in qualified and (owner := synthetic_ctor_owner(func.mangled)):
+        qualified = f"{owner}::{qualified}"
+    return overload_set_key(qualified)

@@ -249,16 +249,6 @@
    ]
   },
   "case105_concept_tightening": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "exported_not_public"
-     ],
-     "only_in": "clang",
-     "reason": "UNEXPLAINED: only clang reports it; root cause not yet traced",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": false,
    "api_break": true,
    "bad_practice": false,
@@ -401,16 +391,6 @@
    ]
   },
   "case109_flow_graph_policy_renames": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "tag_type_renamed"
-     ],
-     "only_in": "castxml",
-     "reason": "clang records only explicitly instantiated specializations, so the tag rename is castxml-only",
-     "known_gap": "The clang header backend records only explicitly instantiated"
-    }
-   ],
    "abi_break": false,
    "api_break": true,
    "bad_practice": false,
@@ -739,24 +719,11 @@
    "skip": true
   },
   "case122_template_signature_uninstantiated": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "header_only_function_params_changed"
-     ],
-     "only_in": "clang",
-     "modes": [
-      "debug-headers"
-     ],
-     "reason": "UNEXPLAINED: only clang reports it; root cause not yet traced",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": false,
    "api_break": true,
    "bad_practice": false,
    "category": "api_break",
-   "description": "An uninstantiated function template's parameter types change (int -> long). The library instantiates nothing, so its binary is unchanged and no compiled consumer binds to a library symbol: there is no ABI break of the library. It is a source/API break: consumer source that names the exact instantiation type -- `int (*)(int,int,int) p = &clamp<int>;` (consumer_address.cpp, the source_smoke witness) -- compiles against v1 and is rejected against v2, while a plain call `clamp<int>(5, 0, 10)` compiles against both. The parameter list is compared structurally (template parameters positionally normalized), never from a body hash: the direct-Clang header path reports it on the never-exported pattern and the L4 clang replay on the template, both as header_only_function_params_changed (API_BREAK). A body-only edit stays template_body_changed (RISK), and an exported explicit instantiation keeps its artifact-tier ABI grading. Previously labelled COMPATIBLE_WITH_RISK/template_body_changed; the consumer witness contradicts that label.",
+   "description": "An uninstantiated function template's parameter types change (int -> long). The library instantiates nothing, so its binary is unchanged and no compiled consumer binds to a library symbol: there is no ABI break of the library. It is a source/API break: consumer source that names the exact instantiation type -- `int (*)(int,int,int) p = &clamp<int>;` (consumer_address.cpp, the source_smoke witness) -- compiles against v1 and is rejected against v2, while a plain call `clamp<int>(5, 0, 10)` compiles against both. The parameter list is compared structurally (template parameters positionally normalized), never from a body hash: both header backends report it on the never-exported pattern and the L4 clang replay on the template, all as header_only_function_params_changed (API_BREAK). A body-only edit stays template_body_changed (RISK), and an exported explicit instantiation keeps its artifact-tier ABI grading. Previously labelled COMPATIBLE_WITH_RISK/template_body_changed; the consumer witness contradicts that label.",
    "expected": "API_BREAK",
    "expected_absent_kinds": [
     "func_params_changed",
@@ -767,17 +734,11 @@
    "expected_kinds": [
     "header_only_function_params_changed"
    ],
-   "known_gap": "CastXML omits uninstantiated function templates, so the default castxml L2 lane observes NO_CHANGE: a missed API_BREAK from insufficient evidence. The direct-Clang L2 header path and the L4 clang replay both detect it.",
    "min_evidence": "L2",
    "platforms": [
     "linux",
     "macos",
     "windows"
-   ],
-   "known_gap_variants": [
-    "debug-headers",
-    "release-headers",
-    "stripped-headers"
    ],
    "source_abi_extractor": "clang",
    "source_abi_scope": "headers-only",
@@ -1882,7 +1843,6 @@
     {
      "kinds": [
       "func_lost_inline",
-      "inline_function_removed",
       "public_surface_shrank"
      ],
      "only_in": "castxml",
@@ -2584,7 +2544,6 @@
    "frontend_kind_differences": [
     {
      "kinds": [
-      "inline_function_removed",
       "public_surface_shrank"
      ],
      "only_in": "castxml",
@@ -2598,13 +2557,18 @@
    "lane_kind_exceptions": [
     {
      "kinds": [
-      "inline_function_removed",
       "public_surface_shrank"
      ],
      "reason": "refinement, not a loss: these are C++ implicit special members (Context()/operator=/~Context) castxml synthesizes when debug-headers parses the C header as C++; build-source's --build-info compile command (-std=gnu11) parses it as C, where those members do not exist",
      "frontends": [
       "castxml"
      ]
+    },
+    {
+     "kinds": [
+      "inline_function_removed"
+     ],
+     "reason": "refinement, not a loss: the removed member is SensorConfig's implicit C++ copy or move assignment; build-source's compile command parses the header as C, where it does not exist"
     }
    ],
    "abi_break": false,
@@ -2715,14 +2679,6 @@
    ]
   },
   "case36_anon_struct": {
-   "lane_kind_exceptions": [
-    {
-     "kinds": [
-      "declaration_moved"
-     ],
-     "reason": "build-source refines the anonymous-struct move into declaration_renamed (it reports declaration_renamed instead); a refinement, not a loss"
-    }
-   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,
@@ -3358,7 +3314,6 @@
     {
      "kinds": [
       "func_lost_inline",
-      "inline_function_removed",
       "public_surface_shrank"
      ],
      "only_in": "castxml",
@@ -3395,15 +3350,6 @@
    "frontend_kind_differences": [
     {
      "kinds": [
-      "func_noexcept_added"
-     ],
-     "only_in": "castxml",
-     "reason": "TRACED backend limit: CastXML emits the old implicit destructor without an exception specification and the Clang join observes the new user-declared destructor as noexcept. Direct Clang extraction has no old destructor declaration to pair with the new one.",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    },
-    {
-     "kinds": [
-      "inline_function_removed",
       "public_surface_shrank"
      ],
      "only_in": "castxml",
@@ -3681,9 +3627,7 @@
    "frontend_kind_differences": [
     {
      "kinds": [
-      "inline_function_removed",
-      "public_surface_shrank",
-      "struct_field_type_changed"
+      "public_surface_shrank"
      ],
      "only_in": "castxml",
      "reason": "UNEXPLAINED: only castxml reports it; root cause not yet traced",
@@ -3702,20 +3646,11 @@
     },
     {
      "kinds": [
-      "type_removed",
-      "typedef_base_changed"
+      "type_removed"
      ],
      "only_in": "clang",
      "reason": "UNEXPLAINED: only clang reports it; root cause not yet traced",
      "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
-   "lane_kind_exceptions": [
-    {
-     "kinds": [
-      "func_removed_elf_only"
-     ],
-     "reason": "not an evidence loss: the build-source lane compiles the library as Release (CMake -O3, direct -O2) while debug-headers compiles Debug (-O0/-Og), so the two lanes compare different binaries; with identical binaries build-source reports these kinds too (verified 2026-11-06). At -O0 the out-of-line inline/template instances that read as ELF-only adds/removes are emitted; optimized, they are inlined away"
     }
    ],
    "abi_break": true,
@@ -3862,16 +3797,6 @@
    ]
   },
   "case86_tag_struct_renamed": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "overload_set_rerouted"
-     ],
-     "only_in": "castxml",
-     "reason": "UNEXPLAINED: only castxml reports it; root cause not yet traced",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,

@@ -11,6 +11,7 @@ from .extension_fact_catalog import (
     CLASS_TEMPLATE_MIN_ARGS,
     CXX_CONCEPT_CONSTRAINTS,
     CXX_DEDUCTION_GUIDES,
+    CXX_SOURCE_NAMES,
     CXX_TEMPLATE_DEFAULTS,
     PACK_INDEX_CONSTANT_VALUES,
 )
@@ -34,6 +35,7 @@ HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("castxml_source_contracts", CASTXML_SOURCE_CONTRACTS),
     ("public_macro_constants", PUBLIC_MACRO_CONSTANTS),
     ("cxx_deduction_guides", CXX_DEDUCTION_GUIDES),
+    ("cxx_source_names", CXX_SOURCE_NAMES),
     ("class_template_min_args", CLASS_TEMPLATE_MIN_ARGS),
     ("class_template_defined", CLASS_TEMPLATE_DEFINED),
     ("cxx_witnessed_base_members", CXX_WITNESSED_BASE_MEMBERS),
