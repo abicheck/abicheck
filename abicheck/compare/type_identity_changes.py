@@ -80,6 +80,9 @@ def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 
 def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
+    """The enums the signature comparison resolves: those headers declare."""
+    if not snap.from_headers:
+        return frozenset()
     return frozenset(
         e.qualified_name or e.name for e in snap.declarations.enums if e.name
     )
