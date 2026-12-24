@@ -6,12 +6,12 @@
       "abicheck/dumper.py": "c06de0fea282e380479e9ec8620188fa2612dcf95ec1a11e7150845668ddae2b",
       "abicheck/dumper_clang.py": "85339fc0199c851106cd9025d90759bff04ea47ab2d6c82a94bd013063e7fac2",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
-      "abicheck/dwarf_metadata.py": "12fe9104d647633cad30382f85b21b07a82d8c9a4e8bb8186a894d686ca71491",
+      "abicheck/dwarf_metadata.py": "642903a775598317665afb2634a58152046fbc7673316930a5a76c6e5305b3d1",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "372c4719fe2a27f8f2b6007b213484cba1df63e8d439340fda1e73554fac3de4",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
-      "abicheck/dwarf_utils.py": "502cd3c4c503c3f190e486cc2ae6a253c0f7764054010afe9dd5e6177032890e",
+      "abicheck/dwarf_utils.py": "873597615939fee4551004ea6f40e7fa59d9a1ab0d3995547fbe1489faca779a",
       "abicheck/elf_metadata.py": "058a027af8ce76efe9eed6c1a1d05c5cb2c683a8e45ebf0b9f3bfea68809e706",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
       "abicheck/extract/ar_archive.py": "b62c98844bf0191648d83ac8dd6790b738a072150543016d24485d21072848b3",
@@ -78,7 +78,7 @@
       "abicheck/extract/dwarf_type_names.py": "dab8b4167a3c69e3e8d92b4e1cb08ba58df4e9c59fd5f8d064e83c84405c016a",
       "abicheck/extract/dwarf_units.py": "3c27079090dd323b2cf43cedbf1c4601c3a1e8d1521c6c79ab6d7a893e463d74",
       "abicheck/extract/dwarf_value_abi_trait.py": "8e267721de59192b610d835d597c09a66e1e0369338e59a950e8b79c54692af2",
-      "abicheck/extract/dwarf_variable_alignment.py": "f0362189a9cc3e698b6af3bac74a77c4a27273760c10c7a7fd6f48496f18446e",
+      "abicheck/extract/dwarf_variable_alignment.py": "b905f960168dc085fecba1956d33de9ae0af1a38a2ebebe48616e47a78a92c79",
       "abicheck/extract/dwarf_vptr_resolution.py": "756dfe22e692c77de3b06fa3d86959b4e1c1bdd0d3729fae66743e923bbc2a68",
       "abicheck/extract/dwarf_vtable_completeness.py": "dc79514f133a5368be0b04bb31e3863337b876c1ba017c4b3023eb1609e1a4c2",
       "abicheck/extract/elf_abi_flags.py": "426d6d97328e32071a84422c130bdefebe31cee85a91146efe8c01f7ce97d87f",
@@ -373,10 +373,10 @@
       "abicheck/workflows/dump/native.py": "e6fe852d7f719e0169fa9d87208ebb8cdd6b7be6725d73ef0089257f59b610a1",
       "abicheck/workflows/dump/pe.py": "b599c6b3e9142fdeedc5c3dabb164ea1bf11715d80d98a2c7f0439aade2c512d"
     },
-    "fingerprint": "52283ed622abe9d41e56ab565774a4af684af273ba22d689dded0b9d17914b63",
+    "fingerprint": "114dcea88e72064f69a9a9f117f9e278940eaacad5e96c9d6f8f78c46157938d",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct."
   },
   "resolver": {
     "files": {

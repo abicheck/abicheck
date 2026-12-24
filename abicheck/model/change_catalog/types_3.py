@@ -58,12 +58,13 @@ _OBS_DH = observable(
 )
 
 #: Record alignment is a layout fact the public header determines. DWARF
-#: carries DW_AT_alignment only for explicitly aligned records, so an
-#: unannotated record's alignment change is not observable at {B,D}
+#: carries DW_AT_alignment only for explicitly aligned records. The members
+#: give the alignment of the others, except of a packed one, so not every
+#: alignment change is observable at {B,D}
 #: (test_pack_rebuild_alignment_only_needs_the_header_dump, nightly #1992).
 _OBS_ALIGN_H = observable(
     ("B", "H"),
-    rationale="record alignment is a header layout fact; DWARF records it only when explicit",
+    rationale="record alignment is a header layout fact; DWARF names no packed record",
 )
 
 TYPES_ENTRIES_3: list[ChangeKindMeta] = [

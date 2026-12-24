@@ -90,6 +90,7 @@ from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
 from .extract.dwarf_template_names import declared_name
+from .extract.dwarf_variable_alignment import record_alignment
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
 from .model.atomic_spelling import atomic_spelling
@@ -312,12 +313,10 @@ def _process_struct_named(
         return  # declaration-only (DW_AT_declaration) — no layout info
 
     is_union = die.tag == "DW_TAG_union_type"
-    alignment = _attr_int(die, "DW_AT_alignment")  # DWARF 5; 0 if absent
-
     layout = StructLayout(
         name=name,
         byte_size=byte_size,
-        alignment=alignment,
+        alignment=record_alignment(die),
         is_union=is_union,
     )
 

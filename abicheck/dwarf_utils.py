@@ -626,6 +626,8 @@ def free_cu_die_cache(CU: Any) -> None:
     diemap = getattr(CU, "_diemap", None)
     if diemap is not None:
         diemap.clear()
+    # Record alignments worked out so far hold DIEs of the unit.
+    getattr(CU, "__dict__", {}).pop("_abicheck_alignments", None)
     # The indexed child iterator's per-unit table holds the unit's raw
     # bytes; it is rebuilt on next use, so dropping it keeps the bound.
     drop_index(CU)

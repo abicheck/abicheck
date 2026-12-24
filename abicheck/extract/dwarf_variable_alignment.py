@@ -39,7 +39,8 @@ The default is recorded only where DWARF states it unambiguously:
 A record without ``DW_AT_alignment`` has the alignment of its most aligned
 member (:class:`RecordAlignments`), unless a member's offset or the
 record's size shows it is packed. A packed record whose layout looks natural is
-not told apart: producers write no word for ``packed``. A variable of such a
+not told apart: producers write no word for ``packed``, only GCC names the
+``-fpack-struct`` option, which leaves its records undecided. A variable of such a
 record type, and any variable of a DWARF 4 unit, stays ``None`` (unknown).
 
 The default is *declared* (``Fact`` PRESENT) only on a standalone definition,
@@ -74,6 +75,7 @@ __all__ = [
     "dwarf_variable_alignment_bits",
     "dwarf_variable_alignment_fact",
     "dwarf_variable_layout_facts",
+    "record_alignment",
 ]
 
 _THROUGH = frozenset(
@@ -151,10 +153,37 @@ def _states_alignments(cu: Any) -> bool:
     if stated is not None:
         return stated
     try:
-        answers = {_extends_alignment(unit) for unit in cu.dwarfinfo.iter_CUs()}
+        dwarf = cu.dwarfinfo
+        known: bool | None = getattr(dwarf, "_abicheck_extends_alignment", None)
+        if known is None:
+            answers = {_extends_alignment(unit) for unit in dwarf.iter_CUs()}
+            known = dwarf._abicheck_extends_alignment = answers - {None} == {True}
     except Exception:  # noqa: BLE001 - the walk meets and reports the defect
         return False
-    return answers - {None} == {True}
+    return known
+
+
+def _packs_records(cu: Any) -> bool:
+    """Whether GCC says it packed every record of *cu* (``-fpack-struct``): no
+    member then shows the alignment of its record."""
+    try:
+        producer = cu.get_top_DIE().attributes.get("DW_AT_producer")
+    except Exception:  # noqa: BLE001 - the walk meets and reports the defect
+        return False
+    raw = b"" if producer is None else producer.value
+    return (b"-fpack-struct" if isinstance(raw, bytes) else "-fpack-struct") in raw
+
+
+def record_alignment(die: Any) -> int:
+    """The alignment in bytes of the record *die* defines, ``0`` for unknown."""
+    own = attr_int(die, "DW_AT_alignment")
+    unit = getattr(die, "cu", None)
+    if own > 0 or unit is None:
+        return max(own, 0)
+    known = getattr(unit, "_abicheck_alignments", None)
+    if known is None:
+        known = unit._abicheck_alignments = RecordAlignments()
+    return known.of(die)
 
 
 def _extends_alignment(cu: Any) -> bool | None:
@@ -201,6 +230,7 @@ class RecordAlignments:
         self._shapes: dict[tuple[int, int], _Shape] = {}
         self._natural: dict[tuple[int, int], int] = {}
         self._units: dict[int, tuple[Any, bool]] = {}
+        self._packs: dict[int, tuple[Any, bool]] = {}
         self._open: list[tuple[RecordType, Any]] = []
 
     def add(self, record: RecordType, die: Any, children: Iterable[Any]) -> None:
@@ -215,11 +245,17 @@ class RecordAlignments:
     def finish(self) -> None:
         """Set the alignment of each noted record that its members decide."""
         for record, die in self._open:
-            shape = self._shapes[self._key(die)]
-            if shape.spelled or self._stated(die.cu):
-                natural = self._default(die)
-                record.alignment_bits = natural * 8 if natural else None
+            record.alignment_bits = self.of(die) * 8 or None
         self._open.clear()
+
+    def of(self, die: Any) -> int:
+        """The alignment in bytes the members of *die* decide, ``0`` for none."""
+        key = self._key(die)
+        shape = self._shapes.get(key)
+        if shape is None:
+            shape = self._shapes[key] = _shape(die, die.iter_children())
+        stated = self._stated(die.cu)
+        return self._default(die) if shape.spelled or stated else 0
 
     def _key(self, die: Any) -> tuple[int, int]:
         return id(getattr(die, "cu", None)), die.offset
@@ -228,6 +264,11 @@ class RecordAlignments:
         if id(cu) not in self._units:
             self._units[id(cu)] = (cu, _states_alignments(cu))
         return self._units[id(cu)][1]
+
+    def _packed(self, cu: Any) -> bool:
+        if id(cu) not in self._packs:
+            self._packs[id(cu)] = (cu, _packs_records(cu))
+        return self._packs[id(cu)][1]
 
     def _default(self, die: Any) -> int:
         key = self._key(die)
@@ -238,7 +279,7 @@ class RecordAlignments:
         if shape is None:  # a second definition, which the walk skipped
             self._stated(die.cu)  # keeps the unit, whose identity is in the key
             shape = _shape(die, die.iter_children())
-        widest = shape.widest
+        widest = 0 if self._packed(die.cu) else shape.widest
         for offset, target in shape.records if widest else ():
             aligned = attr_int(target, "DW_AT_alignment")
             if aligned <= 0:
