@@ -8,6 +8,7 @@ both spellings. Any other edit in the same signature keeps it visible.
 from __future__ import annotations
 
 import pytest
+from hypothesis import given, strategies as st
 
 from abicheck.compare import finding_redundancy
 from abicheck.compare.finding_redundancy import split_redundant
@@ -195,6 +196,9 @@ def _aliases(old: str, new: str, changed: str) -> tuple[dict[str, str], ...]:
         ("best", "best", True),
         ("detail::best", "simd::detail::best", True),
         ("simd::best", "simd::best", True),
+        ("::simd::best", "simd::best", True),
+        ("::best", "best", True),
+        ("::best", "simd::best", False),
         ("best", "other::best", False),
         ("best", "simd::detail::best", False),
         ("detail::best", "other::detail::best", False),
@@ -238,3 +242,81 @@ def test_an_old_snapshot_without_scopes_follows_its_chain() -> None:
     for snap in snaps:
         snap.declarations.typedefs.update(native="best", best=snap.version)
     assert split_redundant(changes, *snaps) == (changes[:1], changes[1:])
+
+
+@pytest.mark.parametrize(
+    "written", ["struct a::{}", "::a::{}", "enum ::a::{}", "a::{}"]
+)
+@pytest.mark.parametrize("alias", ["simd::native", "native"])
+def test_a_target_is_matched_however_it_names_its_record(
+    written: str, alias: str
+) -> None:
+    sides = tuple({alias: written.format(name)} for name in ("A", "B"))
+    root, use = _grown(f"vec<float, {alias}>"), _params("(vec<float, a::A>)", None)
+    use.new_value = "(vec<float, a::B>)"
+    snaps = _snap("1", sides[0]), _snap("2", sides[1])
+    assert split_redundant([root, use], *snaps) == ([root], [use])
+
+
+def test_an_elaborated_target_names_the_tag_and_no_alias() -> None:
+    sides = _aliases("struct best", "a", "best")
+    assert _split("(vec<float, a>)", "(vec<float, aa>)", sides) == []
+
+
+@pytest.mark.parametrize("kind", ["record", "enum"])
+@pytest.mark.parametrize("tag", ["native", "app::native"])
+def test_a_bare_argument_that_may_be_a_type_is_no_alias(kind: str, tag: str) -> None:
+    changes = [_grown("vec<native>"), _params("(vec<a>)", "(vec<b>)")]
+    snaps = [_snap(t, {"simd::native": t}) for t in ("a", "b")]
+    assert split_redundant(changes, *snaps) == (changes[:1], changes[1:])
+    for snap in snaps:
+        if kind == "record":
+            snap.declarations.types.append(RecordType(tag, "struct"))
+        else:
+            snap.declarations.enums.append(EnumType(tag))
+    assert split_redundant(changes, *snaps) == (changes, [])
+
+
+_PART = st.sampled_from(["a", "b", "c"])
+_FULL = st.lists(_PART, min_size=1, max_size=3).map("::".join)
+
+
+class TestRootRespellingProperties:
+    """The contract, over generated scopes, against a lookup written from scratch."""
+
+    @staticmethod
+    def _means(scope: list[str], name: str, aliases: dict[str, str]) -> str:
+        """What *name* denotes, trying each enclosing scope from the inside."""
+        for depth in range(len(scope), -1, -1):
+            key = "::".join([*scope[:depth], name])
+            if key in aliases:
+                return aliases[key]
+        return name
+
+    @given(
+        scope=st.lists(_PART, max_size=3),
+        target=_FULL,
+        others=st.sets(_FULL, max_size=4),
+        edit=st.sampled_from(["", ", int", "*"]),
+    )
+    def test_a_signature_folds_exactly_when_lookup_reaches_the_moved_alias(
+        self, scope: list[str], target: str, others: set[str], edit: str
+    ) -> None:
+        root = "::".join([*scope, "native"])
+        # Every other alias moves too, each to a target of its own.
+        sides = [
+            {root: target, **{o: f"t{side}_{o.replace('::', '_')}" for o in others}}
+            for side in ("1", "2")
+        ]
+        reached = [self._means(scope, target, side) for side in sides]
+        other = sorted(others)[0] if others else "x"
+        for name in {target, other}:
+            spelled = [self._means(scope, name, side) for side in sides]
+            changes = [
+                _grown(f"vec<{root}>"),
+                _params(f"(vec<{spelled[0]}>)", f"(vec<{spelled[1]}>{edit})"),
+            ]
+            snaps = [_snap(str(i), side) for i, side in enumerate(sides)]
+            folds = spelled == reached and reached[0] != reached[1] and not edit
+            expected = (changes[:1], changes[1:]) if folds else (changes, [])
+            assert split_redundant(changes, *snaps) == expected

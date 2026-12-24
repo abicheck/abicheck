@@ -20,13 +20,13 @@ from difflib import SequenceMatcher
 
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.snapshot import AbiSnapshot
-from .typedef_spelling_keys import (
-    TypedefSpellingIndex,
-    typedef_spelling_index,
-    typedef_target,
-)
+from .typedef_spelling_keys import typedef_spelling_index, typedef_target
 
 _NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+#: A name as source writes it: an elaborated keyword, a leading ``::``, the name.
+_WRITTEN_NAME = re.compile(
+    rf"(?<![\w:])(?:(struct|class|union|enum)\s+)?(::\s*)?({_NAME.pattern})"
+)
 #: A side's pattern, and which of its names the other side's root has too.
 _Form = tuple[re.Pattern[str], tuple[int, ...]]
 
@@ -36,7 +36,7 @@ class RootRespellings:
 
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._sides = old, new
-        self._indexes: tuple[TypedefSpellingIndex, TypedefSpellingIndex] | None = None
+        self._scopes: tuple[_Scopes, _Scopes] | None = None
         self._patterns: dict[str, tuple[_Form, _Form] | None] = {}
 
     def explains(self, root: str, old_value: str, new_value: str) -> bool:
@@ -58,12 +58,11 @@ class RootRespellings:
         head, bracket, arguments = root.partition("<")
         if not bracket or not _NAME.search(arguments):
             return None
-        if self._indexes is None:
+        if self._scopes is None:
             old, new = self._sides
-            self._indexes = typedef_spelling_index(old), typedef_spelling_index(new)
+            self._scopes = _Scopes(old), _Scopes(new)
         before, after = (
-            head + bracket + _resolved(arguments, snap, index, _tags(snap))
-            for snap, index in zip(self._sides, self._indexes, strict=True)
+            head + bracket + scopes.resolved(arguments) for scopes in self._scopes
         )
         if before == after:
             return None
@@ -76,51 +75,55 @@ class RootRespellings:
         )
 
 
-def _tags(snap: AbiSnapshot) -> frozenset[str]:
-    """The records and enums of *snap*, by full name."""
-    decls = snap.declarations
-    records = {t.qualified_name or t.name for t in decls.types}
-    return frozenset(records | {t.qualified_name or t.name for t in decls.enums})
+class _Scopes:
+    """What the names in one snapshot's typedef targets and roots denote."""
 
+    def __init__(self, snap: AbiSnapshot) -> None:
+        decls = snap.declarations
+        self._snap = snap
+        self._index = typedef_spelling_index(snap)
+        #: Records and enums by full name.
+        self._tags = {t.qualified_name or t.name for t in decls.types}
+        self._tags |= {t.qualified_name or t.name for t in decls.enums}
+        self._tag_tails = {tag.rpartition("::")[2] for tag in self._tags}
 
-def _alias_seen_from(
-    scope: str, name: str, index: TypedefSpellingIndex, tags: frozenset[str]
-) -> str | None:
-    """The alias *name* denotes inside *scope*: the innermost declaration wins."""
-    while True:
-        key = f"{scope}::{name}" if scope else name
-        if key in tags:
-            return None
-        if key in (index.qualified if index.has_qualified else index.bare):
-            return key
-        if not scope:
-            return None
-        scope = scope.rpartition("::")[0]
+    def resolved(self, arguments: str) -> str:
+        """*arguments* with each name that is one known alias replaced."""
+        return self._replaced(arguments, None, frozenset())
 
+    def _replaced(self, text: str, scope: str | None, seen: frozenset[str]) -> str:
+        def one(match: re.Match[str]) -> str:
+            keyword, rooted, name = match.groups()
+            # ``struct X`` names a tag, never an alias.
+            alias = None if keyword else self._alias("" if rooted else scope, name)
+            if alias is None or alias in seen:
+                return str(name)
+            target = typedef_target(self._snap, alias)
+            return self._replaced(target, alias.rpartition("::")[0], seen | {alias})
 
-def _resolved(
-    text: str, snap: AbiSnapshot, index: TypedefSpellingIndex, tags: frozenset[str]
-) -> str:
-    """*text* with every name that is one known alias replaced by its target."""
+        replaced: str = _WRITTEN_NAME.sub(one, text)
+        return replaced
 
-    def expanded(key: str, seen: frozenset[str]) -> str:
-        scope, inside = key.rpartition("::")[0], seen | {key}
-
-        def nested(match: re.Match[str]) -> str:
-            alias = _alias_seen_from(scope, match.group(), index, tags)
-            if alias is None or alias in inside:
-                return match.group()
-            return expanded(alias, inside)
-
-        text: str = _NAME.sub(nested, typedef_target(snap, key))
-        return text
-
-    def named(match: re.Match[str]) -> str:
-        # The record's name does not say where its arguments were written.
-        keys = index.keys_for(match.group())
-        return expanded(keys[0], frozenset()) if len(keys) == 1 else match.group()
-
-    return _NAME.sub(named, text)
+    def _alias(self, scope: str | None, name: str) -> str | None:
+        if scope is None:
+            # The record's name does not say where its arguments were written, so
+            # a bare name counts only when one declaration in all has it.
+            if name in self._tags or ("::" not in name and name in self._tag_tails):
+                return None
+            keys = self._index.keys_for(name)
+            return keys[0] if len(keys) == 1 else None
+        index = self._index
+        known = index.qualified if index.has_qualified else index.bare
+        # The innermost declaration wins, as the language has it.
+        while True:
+            key = f"{scope}::{name}" if scope else name
+            if key in self._tags:
+                return None
+            if key in known:
+                return key
+            if not scope:
+                return None
+            scope = scope.rpartition("::")[0]
 
 
 def _pattern(spelling: str) -> re.Pattern[str]:
