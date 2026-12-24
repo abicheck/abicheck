@@ -10,18 +10,49 @@ in ``record_return_convention``, which also judges returned records.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from itertools import pairwise
 
 from ..model import AbiSnapshot
 from .record_return_convention import Piece
 
-__all__ = ["Convention", "Rule", "rule_of"]
+__all__ = ["ByUse", "Convention", "Rule", "differ", "rule_of"]
 
 Convention = tuple[str, ...] | None
 #: ``(size in bits, scalars, whether a union holds some of them)``.
 Rule = Callable[[int, list[Piece], bool], Convention]
 
 _GENERAL = ("general",)
+_MEMORY = ("memory",)
+#: A convention that places each scalar on its own: ``("at", "0:vector", ...)``.
+_AT = "at"
+
+
+@dataclass(frozen=True)
+class ByUse:
+    """A target that returns an aggregate by another rule than it takes one."""
+
+    argument: Rule
+    result: Rule
+
+
+def differ(was: tuple[str, ...], now: tuple[str, ...]) -> bool:
+    """Whether a caller of *was* and a callee of *now* disagree on a scalar.
+
+    Where each scalar has a place of its own, one added in former padding moves
+    none of the others.
+    """
+    if was[0] != _AT or now[0] != _AT:
+        return was != now
+    then, since = (dict(e.split(":") for e in side[1:]) for side in (was, now))
+    return any(since[at] != then[at] for at in then.keys() & since.keys())
+
+
+def _placed(pieces: list[Piece], in_vector: Callable[[Piece], bool]) -> Convention:
+    return (
+        _AT,
+        *(f"{p.offset}:{'vector' if in_vector(p) else 'general'}" for p in pieces),
+    )
 
 
 def _homogeneous(
@@ -98,6 +129,64 @@ def s390x(size: int, pieces: list[Piece], union: bool) -> Convention:
     return ("vector",) if pieces[0].size == size else None
 
 
+def _mips_argument(_size: int, pieces: list[Piece], _union: bool) -> Convention:
+    """MIPS n64: a ``double`` that is itself a member and fills a doubleword."""
+    return _placed(
+        pieces,
+        lambda p: (
+            p.held == "own" and (p.kind, p.size) == ("FLOAT", 64) and p.offset % 64 == 0
+        ),
+    )
+
+
+def _mips_result(size: int, pieces: list[Piece], _union: bool) -> Convention:
+    """A structure of just one or two floating members returns in ``$f0``, ``$f2``."""
+    if size > 128:
+        return _MEMORY
+    floating = len(pieces) <= 2 and all(
+        p.held == "own" and p.kind in ("FLOAT", "X87") for p in pieces
+    )
+    return _placed(pieces, lambda _: floating)
+
+
+def _sparc(most: int) -> Rule:
+    """SPARC V9: each floating scalar in the register of its place."""
+
+    def rule(size: int, pieces: list[Piece], union: bool) -> Convention:
+        if size > most:
+            return _MEMORY
+        kinds = {p.kind for p in pieces}
+        # GCC and Clang differ on a short vector and on a union's floating member.
+        if "VECTOR" in kinds or (union and not kinds <= {"INTEGER", "POINTER"}):
+            return None
+        return _placed(
+            pieces, lambda p: p.kind in ("FLOAT", "X87") and p.held != "array"
+        )
+
+    return rule
+
+
+def _elfv1_argument(size: int, pieces: list[Piece], union: bool) -> Convention:
+    """64-bit PowerPC ELFv1: a structure of one scalar is passed as it."""
+    if len({(p.kind, p.size) for p in pieces}) > 1 or not (union or len(pieces) == 1):
+        return _GENERAL
+    kind, bits = pieces[0].kind, pieces[0].size
+    if kind in ("INTEGER", "POINTER") or (kind, bits) == ("VECTOR", 64):
+        return _GENERAL
+    # GCC and Clang differ on a union of one floating or vector type.
+    if union or size != bits or (kind, bits) == ("FLOAT", 128):
+        return None
+    return ("vector", kind)
+
+
+def _in_memory(_size: int, _pieces: list[Piece], _union: bool) -> Convention:
+    return _MEMORY
+
+
+def _unmodeled(_size: int, _pieces: list[Piece], _union: bool) -> Convention:
+    return None
+
+
 def _undecided_overlap(rule: Rule) -> Rule:
     """*rule*, which treats a union apart, for scalars that share storage with no
     union in sight: debug info flattens an anonymous one into its record, and
@@ -117,6 +206,11 @@ def _undecided_overlap(rule: Rule) -> Rule:
 
 _FLATTENED = {bits: _undecided_overlap(_flattened(bits)) for bits in (32, 64)}
 _S390X = _undecided_overlap(s390x)
+_MIPS_N64 = ByUse(_undecided_overlap(_mips_argument), _undecided_overlap(_mips_result))
+_SPARC_V9 = ByUse(_undecided_overlap(_sparc(128)), _undecided_overlap(_sparc(256)))
+_ELFV1 = ByUse(_undecided_overlap(_elfv1_argument), _in_memory)
+#: Targets that pass every aggregate of one size in one place.
+_UNIFORM = {("EM_386", 32), ("EM_ARM", 32), ("EM_RISCV", 64), ("EM_LOONGARCH", 64)}
 _MACHO: dict[str, Rule | str] = {
     "X86_64": "sysv",
     "ARM64": aapcs64,
@@ -124,9 +218,10 @@ _MACHO: dict[str, Rule | str] = {
 }
 
 
-def rule_of(snap: AbiSnapshot) -> Rule | str | None:
+def rule_of(snap: AbiSnapshot) -> Rule | ByUse | str | None:
     """*snap*'s rule, ``"sysv"`` for System V x86-64, ``None`` for a target that
-    passes every aggregate of one size in one place, or that is not modeled."""
+    passes every aggregate of one size in one place. A target with no model gets a
+    rule that decides nothing."""
     elf = snap.elf
     if elf is None:
         cpu = snap.macho.cpu_type.upper() if snap.macho is not None else ""
@@ -148,4 +243,10 @@ def rule_of(snap: AbiSnapshot) -> Rule | str | None:
         return _FLATTENED[32 if flags & 7 == 2 else 64]
     if target == ("EM_S390", 64):
         return _S390X
-    return None
+    if target == ("EM_MIPS", 64):
+        return _MIPS_N64
+    if target == ("EM_SPARCV9", 64):
+        return _SPARC_V9
+    if target == ("EM_PPC64", 64) and flags & 3 == 1:
+        return _ELFV1
+    return None if target in _UNIFORM or not elf.machine else _unmodeled

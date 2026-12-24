@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from abicheck.compare.record_return_convention import Piece, return_convention
-from abicheck.compare.register_conventions import rule_of
+from abicheck.compare.register_conventions import ByUse, differ, rule_of
 from abicheck.elf_metadata import ElfMetadata
 from abicheck.model import AbiSnapshot, Fact, TypeField
 from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
@@ -25,6 +25,9 @@ _TARGETS = {
     "loongarch64d": ("EM_LOONGARCH", 64, 3),
     "loongarch64f": ("EM_LOONGARCH", 64, 2),
     "s390x": ("EM_S390", 64, 0),
+    "mips64": ("EM_MIPS", 64, 0x80000007),
+    "sparc64": ("EM_SPARCV9", 64, 0),
+    "ppc64v1": ("EM_PPC64", 64, 1),
 }
 _SCALARS = {
     "f": ("FLOAT", 32),
@@ -116,16 +119,75 @@ def test_each_shape_is_where_the_psabi_puts_it(
     "target",
     [
         ("EM_ARM", 32, 0),  # soft float
-        ("EM_PPC64", 64, 1),  # ELFv1
         ("EM_RISCV", 64, 0),
         ("EM_386", 32, 0),
-        ("EM_X86_64", 32, 0),  # x32
     ],
 )
 def test_a_target_without_the_distinction_has_no_rule(
     target: tuple[str, int, int],
 ) -> None:
     assert rule_of(_snapshot(*target)) is None
+
+
+#: Read from the MIPSpro n64 ABI handbook, SPARC compliance definition 2.4 and
+#: 64-bit PowerPC ELF 1.9, and checked against GCC's and Clang's output. One
+#: letter per scalar: ``v`` floating or vector register, ``g`` general; ``M``
+#: memory, ``?`` undecided. Upper case holds an array element or nested member.
+@pytest.mark.parametrize(
+    ("target", "argument", "result"),
+    [
+        ("mips64", "d:v f:g ff:gg dd:vv ddd:vvv id:gv df:vg", "d:v f:v ff:vv dd:vv"),
+        ("mips64", "D:g Di:gg u:d:g u:di:gg [d:g [dd:gg", "ddd:M id:gg df:vv D:g"),
+        ("sparc64", "f:v ff:vv fff:vvv id:gv fi:vg ii:gg", "ddd:vvv iii:ggg dd:vv"),
+        ("sparc64", "D:v u:di:? u:ip:gg [dd:gg V:? ddd:M", "ddddd:M u:d:?"),
+        ("ppc64v1", "f:v d:v D:v V:v i:g p:g dd:g ff:g fi:g", "f:M d:M ii:M"),
+        ("ppc64v1", "u:d:? u:di:g u:dd:?", "u:d:M"),
+    ],
+)
+def test_the_value_and_the_result_go_where_the_psabi_puts_them(
+    target: str, argument: str, result: str
+) -> None:
+    rules = rule_of(_snapshot(*_TARGETS[target]))
+    assert isinstance(rules, ByUse)
+    for rule, cases in ((rules.argument, argument), (rules.result, result)):
+        for case in cases.split():
+            shape, _, expected = case.rpartition(":")
+            union, members = shape.startswith("u:"), shape.removeprefix("u:")
+            pieces, at, end = [], 0, 0
+            for letter in members.removeprefix("["):
+                nested = letter.isupper() and letter != "V"
+                kind, size = _SCALARS[letter.lower() if nested else letter]
+                held = "nested" if nested or union else "own"
+                held = "array" if members[0] == "[" else held
+                at = 0 if union else (at + size - 1) // size * size
+                pieces.append(Piece(at, size, kind, size, held))
+                at += size
+                end = max(end, at)
+            align = max(piece.align for piece in pieces)
+            found = rule((end + align - 1) // align * align, pieces, union)
+            if found is None:
+                seen = "?"
+            elif found[0] == "at":
+                seen = "".join(place.split(":")[1][0] for place in found[1:])
+            else:
+                seen = {"memory": "M", "general": "g", "vector": "v"}[found[0]]
+            assert seen == expected, (case, found)
+
+
+def test_a_scalar_added_in_padding_moves_no_other() -> None:
+    before = ("at", "0:vector", "64:general")
+    assert not differ(before, (*before, "96:vector"))
+    assert differ(before, ("at", "0:general", "64:general"))
+    assert differ(before, ("memory",))
+    assert differ(("regs", "SSE"), ("regs", "INTEGER"))
+
+
+@pytest.mark.parametrize("target", [("EM_IA_64", 64, 0), ("EM_X86_64", 32, 0)])
+def test_an_unmodeled_target_decides_nothing(target: tuple[str, int, int]) -> None:
+    """Never ``None``: that would read as a target where nothing moves."""
+    rule = rule_of(_snapshot(*target))
+    assert callable(rule)
+    assert rule(64, [Piece(0, 64, "FLOAT", 64)], False) is None
 
 
 def _field(spelling: str, at: int, abi: AbiFundamental | None) -> TypeField:

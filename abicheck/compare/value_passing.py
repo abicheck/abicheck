@@ -15,7 +15,7 @@ a convention either side cannot decide yields none.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..detector_registry import registry
 from ..diff_helpers import make_change
@@ -24,13 +24,22 @@ from ..model.abi_fundamental import AbiFundamental
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.header_lang_mode import recorded_lang_mode
+from .declined_comparisons import record_declined
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
 from .public_surface import reconciled_function_surfaces
-from .record_return_convention import member_pieces, return_convention, scalar_leaves
-from .register_conventions import Rule, rule_of
+from .record_return_convention import (
+    ARRAY_ELEMENT,
+    Piece,
+    member_pieces,
+    return_convention,
+    scalar_leaves,
+)
+from .register_conventions import ByUse, Rule, differ, rule_of
 
 __all__ = ["passing_side"]
 
+#: Eight 16-byte vectors (PowerPC ELFv2); every target passes more in memory.
+_MOST_IN_REGISTERS = 1024
 _Identities = Fact[tuple[str, ...]] | None
 
 
@@ -38,7 +47,7 @@ _Identities = Fact[tuple[str, ...]] | None
 class _Side:
     """One library's records by identity (the ``LayoutIndex`` of the leaves)."""
 
-    rule: Rule | str
+    rule: Rule | ByUse | str
     records_by_name: dict[str, RecordType]
     lp64_x86_64: bool = False
     returned_by_value: frozenset[str] = frozenset()
@@ -46,14 +55,40 @@ class _Side:
     def entity_for(self, _record: RecordType) -> None:
         return None
 
-    def convention(self, record: RecordType) -> tuple[str, ...] | None:
+    def convention(
+        self, record: RecordType, returned: bool = False
+    ) -> tuple[str, ...] | None:
         leaves = scalar_leaves(record, self)
         if not leaves or not record.size_bits:
             return None
         if isinstance(self.rule, str):
             return return_convention(record.size_bits, leaves)
-        pieces = [piece for leaf in leaves for piece in member_pieces(leaf) or ()]
-        return self.rule(record.size_bits, pieces, self._holds_union(record))
+        own = set() if record.is_union else {id(member) for member in record.fields}
+        pieces: list[Piece] = []
+        for leaf in leaves:
+            found = member_pieces(leaf) or ()
+            held = "own" if id(leaf) in own and len(found) == 1 else "nested"
+            held = "array" if leaf.name == ARRAY_ELEMENT else held
+            pieces.extend(replace(piece, held=held) for piece in found)
+        rule = self.rule
+        if isinstance(rule, ByUse):
+            rule = rule.result if returned else rule.argument
+        return rule(record.size_bits, pieces, self._holds_union(record))
+
+    def shape(self, record: RecordType, active: frozenset[int] = frozenset()) -> object:
+        """What *record* holds and where, for telling whether that changed."""
+        if id(record) in active:
+            return None
+        active = active | {id(record)}
+        held = [*record.resolved_bases()]
+        members: list[object] = [record.embedded_aggregates, record.base_offsets]
+        for member in record.fields:
+            members.append((member.offset_bits, member.bitfield_bits, member.type))
+            ids = member.type_identities_fact
+            if ids is not None and ids.is_present and "*" not in member.type:
+                held.extend(ids.value or ())
+        found = (self.records_by_name.get(name) for name in held)
+        return members, [self.shape(r, active) for r in found if r is not None]
 
     def _holds_union(self, record: RecordType) -> bool:
         """Whether *record*, whose leaves are decided, is or holds a union."""
@@ -150,7 +185,9 @@ def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if before is None or after is None or before.rule is not after.rule:
         return []
     changes = []
-    decided: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...]] | None] = {}
+    decided: dict[
+        tuple[str, str, bool], tuple[tuple[str, ...], tuple[str, ...]] | None
+    ] = {}
     for symbol, f_old, f_new in iter_matched_function_pairs(
         *reconciled_function_surfaces(old, new)
     ):
@@ -160,21 +197,28 @@ def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             peer = new_slots.get(slot)
             if peer is None or (slot == "ret" and _reported(before, f_old, f_new)):
                 continue
-            if (name, peer) not in decided:
-                decided[name, peer] = _moved(before, after, name, peer)
-            pair = decided[name, peer]
+            was, now = before.records_by_name.get(name), after.records_by_name.get(peer)
+            if was is None or now is None:
+                continue
+            if not _trivial(old, f_old, slot, was) or not _trivial(
+                new, f_new, slot, now
+            ):
+                continue
+            key = name, peer, slot == "ret"
+            if key not in decided:
+                decided[key] = _moved(before, after, *key)
+            pair = decided[key]
             if pair is not None and slot != "ret":
                 pair = _as_argument(pair[0]), _as_argument(pair[1])
-            if (
-                pair is not None
-                and pair[0] != pair[1]
-                and _trivial(old, f_old, slot, before.records_by_name[name])
-                and _trivial(new, f_new, slot, after.records_by_name[peer])
-            ):
+            if pair is not None and pair[0] != pair[1]:
                 moved.append((slot, *pair))
         if moved:
-            was = "|".join(f"{slot}:{_words(then)}" for slot, then, _ in moved)
-            now = "|".join(f"{slot}:{_words(since)}" for slot, _, since in moved)
+            places_before = "|".join(
+                f"{slot}:{_words(then)}" for slot, then, _ in moved
+            )
+            places_after = "|".join(
+                f"{slot}:{_words(since)}" for slot, _, since in moved
+            )
             changes.append(
                 make_change(
                     ChangeKind.VALUE_ABI_TRAIT_CHANGED,
@@ -182,10 +226,10 @@ def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     name=f_old.name,
                     description=(
                         f"By-value aggregate passing changed: {f_old.name} "
-                        f"({was} → {now})"
+                        f"({places_before} → {places_after})"
                     ),
-                    old=was,
-                    new=now,
+                    old=places_before,
+                    new=places_after,
                     entity_id=f_old.entity_id or f_new.entity_id,
                 )
             )
@@ -201,15 +245,28 @@ def _reported(side: _Side, *functions: Function) -> bool:
 
 
 def _moved(
-    before: _Side, after: _Side, old_name: str, new_name: str
+    before: _Side, after: _Side, old_name: str, new_name: str, returned: bool
 ) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
-    """The two conventions of one record, when its size stayed and they differ."""
+    """The two conventions of one record, when its size stayed and they differ.
+
+    A record whose members changed under a convention that stays undecided is
+    recorded as not compared.
+    """
     old = before.records_by_name.get(old_name)
     new = after.records_by_name.get(new_name)
     if old is None or new is None or old.size_bits != new.size_bits:
         return None
-    was, now = before.convention(old), after.convention(new)
-    return None if was is None or now is None or was == now else (was, now)
+    was, now = before.convention(old, returned), after.convention(new, returned)
+    if was is None or now is None:
+        size = old.size_bits or 0
+        if size <= _MOST_IN_REGISTERS and before.shape(old) != after.shape(new):
+            record_declined(
+                old_name,
+                "its members changed at one size, and whether that moves the value "
+                "to other registers is not decided on this target",
+            )
+        return None
+    return (was, now) if differ(was, now) else None
 
 
 def _as_argument(convention: tuple[str, ...]) -> tuple[str, ...]:

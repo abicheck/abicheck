@@ -55,6 +55,7 @@ __all__ = [
     "return_convention",
     "scalar_leaves",
     "attribute_return_exports",
+    "ARRAY_ELEMENT",
     "Piece",
     "member_pieces",
 ]
@@ -84,6 +85,9 @@ class Piece:
     #: ``INTEGER``, ``POINTER``, ``FLOAT``, ``VECTOR`` or ``X87``.
     kind: str
     align: int
+    #: ``own`` for a scalar member of the passed structure itself, ``array`` for
+    #: an element of an array, else ``nested``.
+    held: str = "nested"
 
 
 _POINTER_CV = frozenset({"const", "volatile", "restrict", "__restrict"})
@@ -231,6 +235,8 @@ def _cleaned(eightbytes: list[str | None]) -> tuple[str, ...] | None:
 
 #: The most elements an aggregate passed in registers can hold.
 _MAX_ELEMENTS = 64
+#: The name a leaf that is part of an array carries.
+ARRAY_ELEMENT = "[]"
 
 
 def _array_elements(member: TypeField, index: LayoutIndex) -> list[TypeField] | None:
@@ -264,7 +270,9 @@ def _array_elements(member: TypeField, index: LayoutIndex) -> list[TypeField] | 
         return None
     return [
         replace(
-            leaf, offset_bits=member.offset_bits + i * size + (leaf.offset_bits or 0)
+            leaf,
+            name=ARRAY_ELEMENT,
+            offset_bits=member.offset_bits + i * size + (leaf.offset_bits or 0),
         )
         for i in range(count)
         for leaf in one

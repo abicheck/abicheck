@@ -318,6 +318,98 @@ def test_each_target_rule_is_the_compilers(tmp_path: Path, target: str) -> None:
     assert judged > 25
 
 
+HELD_SHAPES = """
+struct I{double d;}; struct R{struct I i;} | struct I{double d;}; struct R{struct I i; int j;}
+struct R{int a,b;double d;} | struct R{double d[2];} | struct R{long a,b,c;} | union R{double d;}
+struct R{float a;double b;} | struct R{float a;int b;double c;} | struct R{double a;float b,c;}
+struct R{double a,b,c,d;} | struct R{long a,b,c;double d;} | struct R{float f;} | union R{float f;}
+"""
+#: Clang's target and the linker for it, LLD where it has one.
+PLACING = {
+    "mips64el-linux-gnuabi64": ["-fuse-ld=lld"],
+    "sparc64-linux-gnu": ["-fuse-ld=lld"],
+    "powerpc64-linux-gnu": ["--ld-path=powerpc64-linux-gnu-ld"],
+}
+_LOWERED = {"double": 64, "float": 32, "fp128": 128, "ppc_fp128": 128, "ptr": 64}
+
+
+def _lowered_places(types: str) -> dict[int, str]:
+    """``{bit offset: register file}`` of the scalars Clang lowered a value to."""
+    places, at = {}, 0
+    for one in re.findall(r"\b(double|float|fp128|ppc_fp128|ptr|i\d+)\b", types):
+        bits = _LOWERED.get(one) or int(one[1:])
+        at = (at + min(bits, 64) - 1) // min(bits, 64) * min(bits, 64)
+        places[at] = "vector" if "double" in one or "f" in one else "general"
+        at += bits
+    return places
+
+
+@pytest.mark.parametrize("target", PLACING)
+def test_each_scalar_is_placed_where_the_compiler_puts_it(
+    tmp_path: Path, target: str
+) -> None:
+    """Targets whose argument and result rules differ, one scalar at a time."""
+    linker = PLACING[target]
+    if not all(map(shutil.which, ("clang", linker[0].partition("=")[2]))) and (
+        shutil.which("clang") is None or shutil.which("ld.lld") is None
+    ):
+        pytest.skip("clang or a linker for the target is not installed")
+    if "ld-path" in linker[0] and shutil.which(linker[0].partition("=")[2]) is None:
+        pytest.skip("no linker for the target")
+    text = SHAPES + MORE_SHAPES + HELD_SHAPES
+    judged = 0
+    for number, shape in enumerate(s for s in re.split(r"[|\n]", text) if s.strip()):
+        source = tmp_path / f"r{number}.c"
+        found_tag = re.search(r"(struct|union) R", shape)
+        assert found_tag is not None
+        tag = found_tag[1]
+        source.write_text(
+            f"{TYPES}{shape};\nvoid take({tag} R r) {{ (void)r; }}\n"
+            f"{tag} R source; {tag} R give(void) {{ return source; }}\n"
+        )
+        library = source.with_suffix(".so")
+        clang = ["clang", f"--target={target}", "-O0", "-g", source]
+        link = ["-fPIC", "-shared", "-nostdlib", *linker, "-o", library]
+        done = subprocess.run([*clang, *link], capture_output=True, text=True)
+        if "No available targets" in done.stderr or "unknown target" in done.stderr:
+            pytest.skip(f"this clang has no {target} backend")
+        assert done.returncode == 0, done.stderr
+        lowered = subprocess.run(
+            [*clang, "-S", "-emit-llvm", "-o", "-"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        taken = re.search(r"define[^\n]*@take\((.*)\)[^)\n]*\{", lowered)
+        given = re.search(r"define (.*)@give\((.*)\)[^)\n]*\{", lowered)
+        assert taken is not None and given is not None
+        structs = dict(re.findall(r"(%\S+) = type (.*)", lowered))
+        side = passing_side(_snapshot(library))
+        assert side is not None
+        record = side.records_by_name["R"]
+        for returned, types in ((False, taken[1]), (True, given[1])):
+            found = side.convention(record, returned)
+            if found is None:
+                assert "union" in shape or re.search(r"\bV[24]\b", shape), shape
+                continue
+            judged += 1
+            for name, body in structs.items():
+                types = types.replace(name, body)
+            in_memory = "sret" in given[2] if returned else "ptr noundef" in types
+            assert (found == ("memory",)) == in_memory, (shape, returned, types)
+            if in_memory:
+                continue
+            places = _lowered_places(types)
+            if found[0] != "at":
+                assert (found[0] == "vector") == ("vector" in places.values()), shape
+                continue
+            for place in found[1:]:
+                at, where = place.split(":")
+                word = max(p for p in places if p <= int(at))
+                assert places[word] == where, (shape, returned, found, types)
+    assert judged > 50
+
+
 @pytest.mark.parametrize("arch", ["arm64", "x86_64"])
 def test_a_union_moves_in_a_dylib(tmp_path: Path, arch: str) -> None:
     """Apple's targets follow the same two conventions."""
@@ -376,3 +468,27 @@ def test_scalar_sizes_are_the_compilers() -> None:
         "bool int",
     ):
         assert lp64_scalar(other) is None, other
+
+
+WIDE = "typedef float V8 __attribute__((vector_size(32)));\n"
+
+
+@pytest.mark.parametrize(
+    ("old_record", "new_record", "declined"),
+    [
+        ("union R { V8 v; };", "union R { V8 v; int i; };", True),
+        ("union R { V8 v; };", "union R { V8 v; };", False),
+        ("union R { long l[4]; };", "union R { long l[4]; double d[4]; };", False),
+    ],
+)
+def test_an_undecided_move_is_stated(
+    tmp_path: Path, old_record: str, new_record: str, declined: bool
+) -> None:
+    """A 32-byte vector's place depends on the caller's CPU flags."""
+    body = "void take(union R r) { (void)r; }"
+    old, _ = _build(tmp_path / "old", "gcc", WIDE + old_record, body)
+    new, _ = _build(tmp_path / "new", "gcc", WIDE + new_record, body)
+    _, kinds = _compare(old, new)
+    report = (new.parent / "report.json").read_text()
+    assert "value_abi_trait_changed" not in kinds
+    assert ("not decided on this target" in report) == declined

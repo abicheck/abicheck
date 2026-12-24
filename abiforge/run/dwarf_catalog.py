@@ -477,10 +477,20 @@ def summarize(results: Sequence[CellResult]) -> dict[str, Any]:
     }
 
 
+_LINUX = {
+    **{
+        arch: "linux-gnu"
+        for arch in "aarch64 riscv64 powerpc64le powerpc64 s390x sparc64".split()
+    },
+    "arm": "linux-gnueabihf",
+    "mips64el": "linux-gnuabi64",
+}
+
+
 def cross_toolchains() -> list[Toolchain]:
     """Installed GCC cross compilers: DWARF is judged without running code."""
     found = []
-    for arch in ("aarch64", "arm", "riscv64", "powerpc64le", "s390x", *_MINGW):
+    for arch in (*_LINUX, *_MINGW):
         for cc in _which_prefix(arch):
             text = _run([cc, "-dumpversion"], Path.cwd()).stdout
             version = text.replace("-", ".").split(".")[0]
@@ -496,8 +506,7 @@ def _which_prefix(arch: str) -> list[str]:
         return (
             [next(filter(shutil.which, names))] if any(map(shutil.which, names)) else []
         )
-    system = "linux-gnueabihf" if arch == "arm" else "linux-gnu"
-    return [cc for cc in (f"{arch}-{system}-gcc",) if shutil.which(cc)]
+    return [cc for cc in (f"{arch}-{_LINUX[arch]}-gcc",) if shutil.which(cc)]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
