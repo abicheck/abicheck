@@ -204,3 +204,12 @@ def is_cxx_class_artifact_symbol(symbol: str) -> bool:
     exactly that adding headers never subtracts a break).
     """
     return cxx_class_artifact_kind(symbol) is not None
+
+
+def is_cxx_metadata_export(symbol: str) -> bool:
+    """A vtable, RTTI object, thunk or guard variable, by Itanium special name.
+
+    The debug-backed lane never records these as variables
+    (``extract/dwarf_export_gaps``).
+    """
+    return symbol.startswith(("_ZT", "_ZGV"))

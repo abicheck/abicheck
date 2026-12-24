@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.run.c_hidden_clients import build_family
+from abiforge.run.c_hidden_clients import PARAMETERS, build_family
 from abiforge.run.c_hidden_contracts import _compare, _dump, _rows
 
 pytestmark = [
@@ -28,7 +28,7 @@ pytestmark = [
 ]
 
 
-@pytest.mark.parametrize("family", ["payload", "variadic"])
+@pytest.mark.parametrize("family", sorted(PARAMETERS))
 def test_one_frozen_client_distinguishes_the_four_protocols_and_a_rename(
     tmp_path: Path, family: str
 ) -> None:
@@ -80,3 +80,20 @@ def test_hidden_payload_is_unverified_for_stored_and_live_headers(
         (0, 17, 17),
         (1, 17, 29),
     ]
+
+
+@pytest.mark.skipif(shutil.which("castxml") is None, reason="requires CastXML")
+@pytest.mark.parametrize("family", ["callback", "capacity", "lifecycle"])
+def test_a_typed_prototype_hides_its_promise_from_the_report(
+    tmp_path: Path, family: str
+) -> None:
+    """The client breaks and the report stays clean. Only a void pointer is noted."""
+    root = tmp_path / family
+    builds = build_family(root, family)
+    for name in ("old", "hidden_both"):
+        _dump(root / name, "castxml")
+    report = _compare(root, family, "hidden_both", "castxml", builds)
+    assert (report["verdict"], report["exit_code"]) == ("NO_CHANGE", 0)
+    assert bool(report["scope"]) is (family == "callback")
+    rows = _rows(family, "hidden_both", builds["old"], builds["hidden_both"], report)
+    assert [r["after"] for r in rows] == [29, 29]

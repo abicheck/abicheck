@@ -5,6 +5,14 @@ open AbiLean.HiddenContracts
 def familyName : Family → String
   | .payload => "payload"
   | .variadic => "variadic"
+  | .callback => "callback"
+  | .capacity => "capacity"
+  | .ownership => "ownership"
+  | .nullable => "nullable"
+  | .error => "error"
+  | .sized => "sized"
+  | .alignment => "alignment"
+  | .lifecycle => "lifecycle"
 
 def variantName : Variant → String
   | .control => "control"
@@ -30,7 +38,8 @@ def main (args : List String) : IO Unit := do
     IO.println "family,variant,schedule,assessment"
   else
     IO.println "family,variant,selector,public_changed,client_changed,incompatible"
-  for f in [Family.payload, .variadic] do
+  for f in [Family.payload, .variadic, .callback, .capacity, .ownership,
+      .nullable, .error, .sized, .alignment, .lifecycle] do
     for v in [Variant.control, .hidden, .hidden0, .hiddenBoth, .visible] do
       let label := s!"{familyName f},{variantName v}"
       if bySchedule then
