@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from abicheck.compare import finding_redundancy
 from abicheck.compare.finding_redundancy import split_redundant
 from abicheck.model import AbiSnapshot
 from abicheck.model.change import Change
@@ -85,3 +86,98 @@ def test_an_alias_that_explains_nothing_folds_nothing(
     sides: tuple[dict[str, str], dict[str, str]],
 ) -> None:
     assert _split(f"({OLD})", f"({NEW})", sides) == []
+
+
+def _grown(name: str) -> Change:
+    return Change(ChangeKind.TYPE_SIZE_CHANGED, name, "size", "8", "16")
+
+
+def _field(owner: str, old: str, new: str) -> Change:
+    kind = ChangeKind.TYPE_FIELD_TYPE_CHANGED
+    return Change(kind, f"{owner}::next", "field type", old, new)
+
+
+def _params(old: str | None, new: str | None) -> Change:
+    return Change(ChangeKind.FUNC_PARAMS_CHANGED, "_Z1f", "parameters", old, new)
+
+
+@pytest.mark.parametrize("sides", [None, MOVED])
+@pytest.mark.parametrize(
+    ("owner", "old", "new"),
+    [("Node", "Node *", "struct Node *"), (ROOT, OLD, NEW), (ROOT, ROOT, ROOT)],
+)
+def test_a_record_does_not_explain_its_own_field(
+    owner: str, old: str, new: str, sides: tuple[dict[str, str], ...] | None
+) -> None:
+    field = _field(owner, old, new)
+    snaps = [_snap(str(i), side) for i, side in enumerate(sides or ())]
+    assert split_redundant([field], *snaps) == ([field], [])
+    assert field.caused_by_type is None
+
+
+def test_a_field_respelled_with_another_record_is_folded_into_it() -> None:
+    root, field = _grown(ROOT), _field("Holder", OLD, NEW)
+    snaps = _snap("1", MOVED[0]), _snap("2", MOVED[1])
+    assert split_redundant([root, field], *snaps) == ([root], [field])
+    assert field.caused_by_type == ROOT
+
+
+def test_a_folded_root_explains_nothing_and_later_roots_stay() -> None:
+    """``Holder`` is itself a consequence, so its user names no kept root."""
+    inner, field = _grown("Inner"), _field("Holder", "Inner", "struct Inner")
+    later, user = _grown("Later"), _params("(Holder)", "(struct Holder)")
+    kept, redundant = split_redundant([inner, field, later, user])
+    assert kept == [inner, later, user]
+    assert redundant == [field]
+
+
+def test_a_folded_template_root_explains_no_respelling() -> None:
+    inner, field = _grown("Inner"), _field(ROOT, "Inner", "struct Inner")
+    user = _params(f"({OLD})", f"({NEW})")
+    snaps = _snap("1", MOVED[0]), _snap("2", MOVED[1])
+    assert split_redundant([inner, field, user], *snaps) == ([inner, user], [field])
+
+
+@pytest.mark.parametrize("with_snapshots", [False, True])
+@pytest.mark.parametrize(
+    ("old", "new"), [(f"({OLD})", None), (None, f"({NEW})"), (f"({OLD})", f"({NEW})")]
+)
+def test_a_respelling_needs_both_values_and_both_snapshots(
+    old: str | None, new: str | None, with_snapshots: bool
+) -> None:
+    root, use = _grown(ROOT), _params(old, new)
+    snaps = (_snap("1", MOVED[0]), _snap("2", MOVED[1])) if with_snapshots else ()
+    folded = bool(with_snapshots and old and new)
+    expected = ([root], [use]) if folded else ([root, use], [])
+    assert split_redundant([root, use], *snaps) == expected
+
+
+def test_only_the_roots_a_finding_can_name_are_searched(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compiled: list[str] = []
+    real = finding_redundancy._root_pattern
+
+    def counted(name: str) -> object:
+        compiled.append(name)
+        return real(name)
+
+    monkeypatch.setattr(finding_redundancy, "_root_pattern", counted)
+    roots = [_grown(f"T{i}") for i in range(20)]
+    uses = [_params("(T7 *)", "(struct T7 *)") for _ in range(3)]
+    assert split_redundant([*roots, *uses]) == (roots, uses)
+    assert compiled == ["T7"]
+
+
+def test_order_and_kind_do_not_change_what_a_root_explains() -> None:
+    """A removal naming the record is its own finding, and findings may come first."""
+    root, use = _grown("T"), _params("(T)", "(struct T)")
+    removed = Change(ChangeKind.FUNC_REMOVED, "_Z1g1T", "removed", "g(T)", None)
+    throws = Change(ChangeKind.FUNC_NOEXCEPT_REMOVED, "_Z1h1T", "noexcept", "h(T)")
+    changes = [removed, throws, use, root]
+    assert split_redundant(changes) == ([root, removed, throws], [use])
+
+
+def test_one_snapshot_proves_no_respelling() -> None:
+    changes = [_grown(ROOT), _params(f"({OLD})", f"({NEW})")]
+    assert split_redundant(changes, _snap("1", MOVED[0])) == (changes, [])

@@ -303,6 +303,10 @@ class _RootIndex:
         )
 
 
+#: Stands for the root's name; no spelling can contain it.
+_ROOT_MARK = "\0"
+
+
 def _only_root_differs(c: Change, pattern: re.Pattern[str]) -> bool:
     """Whether the change of the root *pattern* names can account for *c*'s old -> new transition.
 
@@ -315,7 +319,7 @@ def _only_root_differs(c: Change, pattern: re.Pattern[str]) -> bool:
     if not (c.old_value and c.new_value):
         return True
     old, new = (
-        without_elaboration(pattern.sub("\0", text))
+        without_elaboration(pattern.sub(_ROOT_MARK, text))
         for text in (c.old_value, c.new_value)
     )
     return old == new
@@ -371,7 +375,7 @@ def _classify_root_pass(
                 continue
         kept.append(c)
     for name in removed_roots:
-        root_types.pop(name, None)
+        del root_types[name]
 
 
 def _classify_derived_pass(
