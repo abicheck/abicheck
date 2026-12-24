@@ -27,7 +27,7 @@
       "abicheck/extract/builtin_abi.py": "8c97b1c1943157d60802b4cd47328f53cb9145e656dad3e244ecb2506e2159ee",
       "abicheck/extract/cache_dep_manifest.py": "22293d4f231056252fa5792347eed2a5b9d68eb76be576d54bee066e56e6758a",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
-      "abicheck/extract/cache_header_scan.py": "04fc927afed680495c7f8112c230cf4f5d93966dd398a7472533648657eff994",
+      "abicheck/extract/cache_header_scan.py": "2b89c5d48bd51df7be81c32fa46b14f18e1df066d80aa7ffd14b79e4db9d5982",
       "abicheck/extract/cache_input_digest.py": "50b7233431670a80f9c31b887da0f45af30ca89fa25cc50cd786b10cde5d5289",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
       "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
@@ -381,10 +381,10 @@
       "abicheck/workflows/dump/native.py": "e6fe852d7f719e0169fa9d87208ebb8cdd6b7be6725d73ef0089257f59b610a1",
       "abicheck/workflows/dump/pe.py": "b599c6b3e9142fdeedc5c3dabb164ea1bf11715d80d98a2c7f0439aade2c512d"
     },
-    "fingerprint": "c54e243ccc89b82e1f32e35668ca542b5cda3ec3d970eed821853f88d335212a",
+    "fingerprint": "c432a62e6adab47171bdf353167b30b2a359e7555bd90a905d769cee0ca9acb9",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct. Refuse a unit whose entries end early and a reference broken inside its unit. Record C++20 module exports, whole template return types and the layouts of named class-template specializations."
+    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct. Refuse a unit whose entries end early and a reference broken inside its unit. Record C++20 module exports, whole template return types and the layouts of named class-template specializations. Header cache keys skip a selected temporary snapshot directory inside an include root."
   },
   "resolver": {
     "files": {
@@ -393,7 +393,7 @@
       "abicheck/buildsource/providers.py": "3600c12dcfa6320f22624685931fd3b21cc9e3c41fd37fb7cfc78b7cee5216ff",
       "abicheck/buildsource/source_extractors/resolver.py": "ca778b1305f4ecf6d591c166853a33a7c66d442bffd701b091f8f52378f66730",
       "abicheck/bundle_resolution_reachability.py": "7d60ccf82fe98a12c7c81ac02d2c920492c8c20c52f0b13398195c4590615c08",
-      "abicheck/compare/export_owner_resolution.py": "1b368e248202646b220385119d2702e00674eb338768bc0c60af5ff90b62816d",
+      "abicheck/compare/export_owner_resolution.py": "24bd917230a6884653e8f14f089686d95cc2cbe828f6ec145939466745412a53",
       "abicheck/debug_resolver.py": "7e0fe9e806f93d904f72041b9bed8f5b5d6a842ee3a7e51bab10c2e19e89e35e",
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
       "abicheck/model/type_spelling_resolve.py": "88cdf4eb73070a87e1b806ac1629e58375caca113e9ef7e07331d6ac0e018974",
@@ -406,10 +406,10 @@
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
       "abicheck/workflows/elf_dependency_resolver.py": "14830b4261bc76726bc74df071198ff3bb6a95f0a8479ac1f7535d6601171ee7"
     },
-    "fingerprint": "b677c562af6cb06068d9fe53ebc20697ba977b20dceced1ae0c0fcb01f19cebe",
+    "fingerprint": "dffc51f87af8f36ff7e3466bf7f0e3be85995174f2d132a06abe15a723dfb819",
     "generation": 10,
     "pending_release": true,
-    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots."
+    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots. Constructor export matching compares variadic parameters."
   },
   "source": {
     "files": {

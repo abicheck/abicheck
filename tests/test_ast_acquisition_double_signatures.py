@@ -114,7 +114,10 @@ def _installed_doubles() -> list[tuple[Path, str, ast.FunctionDef, bool]]:
         if path == Path(__file__).resolve():
             continue
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            source = path.read_text(encoding="utf-8")
+            if "setattr" not in source or not any(n in source for n in _GUARDED):
+                continue
+            tree = ast.parse(source)
         except (OSError, SyntaxError):  # pragma: no cover - unreadable file
             continue
         defs = _functions_by_name(tree)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Old machine clients for two selector-indexed C protocols on SysV AMD64."""
+"""Old machine clients for selector-indexed C protocols on SysV AMD64."""
 
 from __future__ import annotations
 
@@ -43,7 +43,144 @@ int main(int argc, char **argv) {
     return observe((unsigned)(argc - 1));
 }
 """
-_CLIENTS = {"payload": _PAYLOAD_CLIENT, "variadic": _VARIADIC_CLIENT}
+# The remaining clients keep one documented promise each and answer 17 only while
+# the library keeps its half. No client relies on undefined behavior: a rebuilt
+# library that breaks the promise still writes, frees or reads inside objects
+# the client owns.
+_CALLBACK_CLIENT = """\
+#include "api.h"
+static int once(void *context, int value) { return *(int *)context += value; }
+int main(int argc, char **argv) {
+    int total = 0;
+    entry((unsigned)(argc - 1), once, &total);
+    return total == 17 ? 17 : 29;
+}
+"""
+_CAPACITY_CLIENT = """\
+#include "api.h"
+int main(int argc, char **argv) {
+    char storage[16] = {0};
+    entry((unsigned)(argc - 1), storage, 8);
+    return storage[7] == 1 && storage[8] == 0 ? 17 : 29;
+}
+"""
+# The executable's free interposes the library's, so a release is observed
+# without reading freed memory.
+_OWNERSHIP_CLIENT = """\
+#include "api.h"
+static int item = 17, released;
+void free(void *p) { if (p == &item) released = 1; }
+int main(int argc, char **argv) {
+    int value = entry((unsigned)(argc - 1), &item);
+    return value == 17 && !released ? 17 : 29;
+}
+"""
+_NULLABLE_CLIENT = """\
+#include "api.h"
+int main(int argc, char **argv) {
+    return entry((unsigned)(argc - 1), 0) == 17 ? 17 : 29;
+}
+"""
+_ERROR_CLIENT = """\
+#include "api.h"
+int main(int argc, char **argv) {
+    return entry((unsigned)(argc - 1), -1) < 0 ? 17 : 29;
+}
+"""
+_SIZED_CLIENT = """\
+#include "api.h"
+int main(int argc, char **argv) {
+    const unsigned request[2] = {sizeof request, 17};
+    return entry((unsigned)(argc - 1), request);
+}
+"""
+_ALIGNMENT_CLIENT = """\
+#include "api.h"
+int main(int argc, char **argv) {
+    _Alignas(16) const int items[2] = {0, 17};
+    return entry((unsigned)(argc - 1), items + 1);
+}
+"""
+# Operations: 1 opens, 2 closes, 0 uses. Selector 1 uses a reopened session.
+_LIFECYCLE_CLIENT = """\
+#include "api.h"
+int main(int argc, char **argv) {
+    entry(1, 0);
+    if (argc > 1) { entry(2, 0); entry(1, 0); }
+    return entry(0, 17);
+}
+"""
+_CLIENTS = {
+    "payload": _PAYLOAD_CLIENT,
+    "variadic": _VARIADIC_CLIENT,
+    "callback": _CALLBACK_CLIENT,
+    "capacity": _CAPACITY_CLIENT,
+    "ownership": _OWNERSHIP_CLIENT,
+    "nullable": _NULLABLE_CLIENT,
+    "error": _ERROR_CLIENT,
+    "sized": _SIZED_CLIENT,
+    "alignment": _ALIGNMENT_CLIENT,
+    "lifecycle": _LIFECYCLE_CLIENT,
+}
+#: The rest of each fixed prototype after ``unsigned key``.
+PARAMETERS = {
+    "payload": "const void *payload",
+    "variadic": "...",
+    "callback": "int (*notify)(void *context, int value), void *context",
+    "capacity": "char *buffer, unsigned capacity",
+    "ownership": "int *item",
+    "nullable": "const int *optional",
+    "error": "int value",
+    "sized": "const unsigned *request",
+    "alignment": "const int *items",
+    "lifecycle": "int value",
+}
+# ``{alternate}`` is the selected protocol change, ``{q}`` the control's
+# qualifier. Each body states the promise that its alternate breaks.
+_BODIES = {
+    # The callback runs exactly once.
+    "callback": """
+    {q}int result = notify(context, 17);
+    if ({alternate}) result = notify(context, 17);
+""",
+    # At most ``capacity`` bytes are written, with no terminator beyond them.
+    "capacity": """
+    {q}int result = 17;
+    memset(buffer, 1, capacity + (({alternate}) ? 1u : 0u));
+""",
+    # The argument is borrowed, never released. Every variant imports free, so
+    # the import table does not give the change away.
+    "ownership": """
+    void *volatile scratch = 0;
+    free(scratch);
+    {q}int result = *item;
+    if ({alternate}) free(item);
+""",
+    # A null argument selects the default.
+    "nullable": """
+    {q}int result = optional ? *optional : (({alternate}) ? -1 : 17);
+""",
+    # A failure is a negative number.
+    "error": """
+    {q}int result = value < 0 ? (({alternate}) ? 5 : -5) : value;
+""",
+    # A caller built for the first, 8-byte request is still served.
+    "sized": """
+    {q}int result = request[0] < (({alternate}) ? 12u : 8u) ? 29 : (int)request[1];
+""",
+    # Natural alignment of the element is enough.
+    "alignment": """
+    {q}int result = (({alternate}) && ((uintptr_t)items & 15)) ? 29 : *items;
+""",
+    # A closed session can be opened again.
+    "lifecycle": """
+    static unsigned opened;
+    const unsigned operation = key;
+    if (operation == 1) opened++;
+    key = opened - 1;
+    {q}int result = operation == 0 && ({alternate}) ? 29 : value;
+""",
+}
 _SELECTOR = {
     "old": "0",
     "control": "0",
@@ -61,7 +198,6 @@ def _provider(family: str, variant: str) -> Source:
     # protocol choices. Every other edit keeps the baseline qualifier.
     qualifier = "volatile " if variant == "control" else ""
     if family == "payload":
-        tail = "const void *payload"
         implementation = f"""
     _Static_assert(sizeof(unsigned) == 4, "requires 32-bit unsigned");
     const unsigned char *bytes = payload;
@@ -70,7 +206,6 @@ def _provider(family: str, variant: str) -> Source:
     {qualifier}int result = (int)word;
 """
     elif family == "variadic":
-        tail = "..."
         implementation = f"""
     va_list args;
     va_start(args, key);
@@ -78,11 +213,12 @@ def _provider(family: str, variant: str) -> Source:
     va_end(args);
 """
     else:
-        raise ValueError(f"unknown family: {family}")
-    prototype = f"int {symbol}(unsigned key, {tail})"
+        implementation = _BODIES[family].format(alternate=selected, q=qualifier)
+    prototype = f"int {symbol}(unsigned key, {PARAMETERS[family]})"
     return Source(
         prototype + ";\n",
         '#include "api.h"\n#include <string.h>\n#include <stdarg.h>\n'
+        "#include <stdint.h>\n#include <stdlib.h>\n"
         f"{prototype} {{{implementation}    return result;\n}}\n",
     )
 

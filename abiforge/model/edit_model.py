@@ -556,18 +556,21 @@ EDIT_MODEL: dict[str, tuple[EditClass, ...]] = {
 }
 
 
+# Read once per point of the space, so looked up rather than searched.
+_CLASS_NAMES = {con: tuple(c.name for c in split) for con, split in EDIT_MODEL.items()}
+_CLASS_LANGS = {
+    (con, c.name): c.langs for con, split in EDIT_MODEL.items() for c in split
+}
+
+
 def edit_langs(construct: str, name: str) -> frozenset[str] | None:
     """The languages edit class *name* of *construct* is limited to, or None."""
-    for c in EDIT_MODEL.get(construct, ()):
-        if c.name == name:
-            return c.langs
-    return None
+    return _CLASS_LANGS.get((construct, name))
 
 
 def model_classes(construct: str) -> tuple[str, ...]:
     """The edit classes the model splits *construct* into (``any`` if unsplit)."""
-    split = EDIT_MODEL.get(construct)
-    return tuple(c.name for c in split) if split else (ANY_EDIT,)
+    return _CLASS_NAMES.get(construct) or (ANY_EDIT,)
 
 
 def all_model_classes() -> tuple[EditClass, ...]:

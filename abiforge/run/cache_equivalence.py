@@ -7,11 +7,10 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from abiforge.checkers import abicheck_cli
+from abiforge.checkers import abicheck_cli, warm_cli
 
 
 def _extract(folder: Path, cache: Path, output: Path, reference: bool = False) -> dict:
@@ -21,9 +20,7 @@ def _extract(folder: Path, cache: Path, output: Path, reference: bool = False) -
         env["ABICHECK_REFERENCE_MODE"] = "1"
     subprocess.run(
         [
-            sys.executable,
-            "-m",
-            "abicheck",
+            *warm_cli.command(),
             "dump",
             str(folder / "libsample.so"),
             "-H",

@@ -240,8 +240,8 @@ def test_char_signedness_flip_matches_an_independent_table(
 
 
 def test_a_ctor_variant_folded_into_its_described_family_gets_no_record() -> None:
-    """DWARF names only C2, the export table has C1 and C2: one constructor,
-    one record. ``compare`` reads C1's presence from the export table."""
+    """DWARF names only C2, the export table has C1 and C2, and C1 gets no record:
+    the comparison pairs it from the table (``compare/structor_variants``)."""
     c2 = Function(name="S::S", mangled="_ZN1SC2Ev", return_type="void")
     funcs, _ = undescribed_export_records([c2], [], ["_ZN1SC1Ev", "_ZN1SC2Ev"], [])
     assert funcs == []

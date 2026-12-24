@@ -289,7 +289,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
 | `union_field_removed` | BREAKING | 1 | 0 | 0 |
 | `used_reserved_field` | COMPATIBLE | 1 | 0 | 0 |
-| `value_abi_trait_changed` | BREAKING | 1 | 0 | 7 |
+| `value_abi_trait_changed` | BREAKING | 1 | 0 | 8 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
 | `var_type_changed` | BREAKING | 1 | 0 | 7 |
 | `virtual_base_offset_changed` | BREAKING | 0 | 0 | 0 |

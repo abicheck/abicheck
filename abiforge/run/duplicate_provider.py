@@ -6,9 +6,10 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
+
+from abiforge.checkers import warm_cli
 
 from .onedal_export_surface import symbol_names
 
@@ -41,9 +42,7 @@ def run(owner, sibling, owner_client, sibling_client, symbol, out):
             report = root / "report.json"
             compared = subprocess.run(
                 [
-                    sys.executable,
-                    "-m",
-                    "abicheck",
+                    *warm_cli.command(),
                     "compare",
                     old,
                     image,

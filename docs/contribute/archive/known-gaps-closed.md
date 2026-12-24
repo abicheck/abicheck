@@ -71,6 +71,10 @@ with castxml without exceptions. See
 `tests/test_family_f8_catalog_backend_parity.py` and
 `tests/test_castxml_specialization_completion.py`.
 
+### The DWARF lane records fewer C++ exports than the symbols-only lane, so ctor/dtor variants and RTTI/vtable objects read as added or removed (closed 2026-12-23)
+
+**Status (2026-12-23): CLOSED.** A debug-backed binary-only dump still names a constructor once and records no class metadata. The comparison now asks the other side's export table (`compare/structor_variants.py`). A `C1` whose `C2` is described there, or a `_ZTI`/`_ZTS`/`_ZTV` object that table lists, is the same export on both sides, so neither `func_added` nor a `BREAKING` `func_removed_elf_only`/`var_removed_elf_only` follows. An export the table lacks is still reported. No extractor change was needed, so stored baselines benefit too. Regression tests: `tests/test_cxx_artifact_export_pairing.py`.
+
 ### C signature edits on Linux x86-64 with preserved calls (closed 2026-12-23)
 
 [ADR-094 D8](../adr/094-one-change-assessment-across-axes.md) now applies the

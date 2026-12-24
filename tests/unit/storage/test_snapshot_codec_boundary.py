@@ -83,7 +83,10 @@ _ALLOWLIST_CEILING = len(_ALLOWED_DIRECT_IMPORTS)
 
 def _slice_imports(path: Path) -> list[str]:
     """Return the slice names *path* imports, by any import form."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    source = path.read_text(encoding="utf-8")
+    if not any(name in source for name in _SLICE_NAMES):
+        return []
+    tree = ast.parse(source)
     found: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module:

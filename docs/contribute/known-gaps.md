@@ -400,8 +400,7 @@ An unsupported target or incomplete device replay reports unavailable source evi
 
 #### Some by-value register moves are not judged
 
-**Status (2026-12-24): OPEN.** `compare/value_passing.py` models seven targets for scalars and short vectors. A vector wider than 16 bytes, MIPS n64, SPARC V9, PowerPC ELFv1, half precision outside x86-64 and AArch64, and unnamed structure members are left undecided.  
-`false-clean` — There, a by-value aggregate that moves to another register file at the same size reads as a compatible member addition. [Full write-up](known-gaps/some-by-value-register-moves-are-not-judged.md)
+**Status (2026-12-24): NARROWED, and no longer silent.** `compare/value_passing.py` models ten targets for scalars and short vectors. A vector wider than 16 bytes, half precision outside x86-64 and AArch64, unnamed structure members and a few unions GCC and Clang pass differently are left undecided. A record that changed there is listed as a declined comparison. [Full write-up](known-gaps/some-by-value-register-moves-are-not-judged.md)
 <!-- no-canary: needs a target or a CPU feature set outside the modeled conventions -->
 
 #### A PDB found in a debug directory reaches no dump path

@@ -325,7 +325,16 @@ _ONE_PLACE = (
         for version in ("", "-dwarf2", "-dwarf4")
     ),
     ("pe", "Windows passes a small aggregate in a general register"),
-    ("gcc13-s390x", "s390x passes a union as an integer"),
+    *(
+        (target, f"{name} passes a union in general registers")
+        for target, name in (
+            ("gcc13-s390x", "s390x"),
+            ("gcc13-riscv64", "RISC-V"),
+            ("gcc12-mips64el", "MIPS n64"),
+            ("gcc13-sparc64", "GCC for SPARC V9"),
+            ("gcc13-powerpc64", "GCC for PowerPC ELFv1"),
+        )
+    ),
 )
 
 

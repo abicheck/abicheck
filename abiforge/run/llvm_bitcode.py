@@ -4,10 +4,10 @@
 import argparse
 import json
 import shutil
-import sys
 from pathlib import Path
 from typing import Any
 
+from abiforge.checkers import warm_cli
 from abiforge.checkers.tools import run_tool
 
 _OLD = """
@@ -204,7 +204,7 @@ def _replay_pair(
 ) -> dict[str, Any]:
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    checker = [sys.executable, "-m", "abicheck"]
+    checker = warm_cli.command()
     modules = []
     snapshots = []
     for side, source in sources.items():

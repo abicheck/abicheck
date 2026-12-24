@@ -115,6 +115,15 @@ Purpose and claims: `README.md`.
   `tests/fixtures/dwarf_recorded`, judged without a compiler; a changed construct
   makes them stale: `python -m abiforge.run.dwarf_recorded tests/fixtures/dwarf_recorded`.
 
+## Checking reports against measurements
+
+`run/claim_campaign.py`, `run/phase_campaign.py` and `run/bounded_domains.py`
+hold abicheck's findings to binutils and compiler measurements. Read
+`formal/CLAIM_VERIFICATION.md` before changing them or adding a claim rule.
+A rule lives in `model/claim_rules.py` with a compiled pair in
+`model/claim_fixtures.py`. Observers (`run/claim_observers.py`,
+`run/claim_dwarf.py`) measure without abicheck code.
+
 ## Adding to the space
 
 Read `docs/contribute/testing.md` "Generated ABI edit corpus coverage" first.

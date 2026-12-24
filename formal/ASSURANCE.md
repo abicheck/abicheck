@@ -5,6 +5,8 @@ This extends the [offset pilot](OFFSET_PILOT.md). The useful separation from
 is between the producer, its explicit premises and a smaller checker. We use
 the existing Lean exports and native fixtures. No Rattle runtime is needed.
 
+For other finding kinds see [claim verification](CLAIM_VERIFICATION.md).
+
 ## Public field starts
 
 From an editable installation on x86-64 Linux with GCC, CastXML and DWARF,

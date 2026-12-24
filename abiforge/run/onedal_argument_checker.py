@@ -6,12 +6,13 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
+
+from abiforge.checkers import warm_cli
 
 
 def compare_arguments(prefix, out, client_source, symbols):
     env = {**os.environ, "ABICHECK_AST_FRONTEND": "clang"}
-    cli = [sys.executable, "-m", "abicheck"]
+    cli = warm_cli.command()
     snapshots = {}
     for variant in ("old", "control", "mutant"):
         directory = out / variant

@@ -26,3 +26,6 @@
 - **Corrupt DWARF** no longer reads as missing types: a compilation unit whose
   entries end early, or a reference that names nothing in its own unit, fails the
   dump.
+- **By-value aggregates** that move to other registers at an unchanged size are
+  reported on MIPS n64, SPARC V9 and PowerPC ELFv1 too. Where no rule decides the
+  move, the report lists the record as a declined comparison.
