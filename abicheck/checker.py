@@ -451,14 +451,14 @@ def _diff_advanced_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     Kept in checker.py (not diff_platform) so that tests can monkeypatch
     ``checker_mod.diff_advanced_dwarf`` and have the patch take effect.
     """
-    from .dwarf_advanced import AdvancedDwarfMetadata
+    from .compare.record_packing import proven_packing_rows
 
-    o: AdvancedDwarfMetadata = _debug_layout_view(old).advanced
-    n: AdvancedDwarfMetadata = _debug_layout_view(new).advanced
-
-    return advanced_dwarf_changes(
-        [*diff_advanced_dwarf(o, n), *toolchain_flag_changes(o, n)]
-    )
+    o, n = _debug_layout_view(old), _debug_layout_view(new)
+    rows = diff_advanced_dwarf(o.advanced, n.advanced)
+    if old.platform != "pe":  # CodeView states packing outright
+        rows = proven_packing_rows(rows, o.records, n.records)
+    rows.extend(toolchain_flag_changes(o.advanced, n.advanced))
+    return advanced_dwarf_changes(rows)
 
 
 def _apply_soname_policy(

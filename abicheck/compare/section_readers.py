@@ -49,7 +49,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "access_levels": frozenset(
         ["binary", "declarations", "layout", "provenance", "semantic_ir", "types"]
     ),
-    "advanced_dwarf": frozenset(["debug"]),
+    "advanced_dwarf": frozenset(["binary", "debug"]),
     "anon_fields": frozenset(["binary", "provenance", "types"]),
     "atomic_qualifier": frozenset(["binary", "declarations", "provenance", "types"]),
     "bit_int_width": frozenset(["binary", "declarations", "provenance", "types"]),

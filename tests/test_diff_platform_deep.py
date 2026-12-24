@@ -27,6 +27,8 @@ try:
 except ImportError:
     HAS_MACHO = False
 
+from tests._packing_layouts import natural_layout
+
 
 def _snap(
     version="1.0",
@@ -1076,25 +1078,19 @@ class TestToolchainFlagDrift:
 class TestStructPackingChanged:
     """Packing attribute change detected via DWARF."""
 
-    def test_packing_added(self):
-        """Struct became packed — both sides must have the struct in all_struct_names."""
-        old_adv = AdvancedDwarfMetadata(
-            has_dwarf=True, packed_structs=set(), all_struct_names={"Config"}
+    @pytest.mark.parametrize("added", [True, False])
+    def test_packing_added_or_removed(self, added):
+        """Both sides must have the struct in all_struct_names."""
+        natural, packed = (
+            _snap(
+                dwarf=layout,
+                dwarf_advanced=AdvancedDwarfMetadata(
+                    has_dwarf=True, packed_structs=names, all_struct_names={"Config"}
+                ),
+            )
+            for layout, names in ((natural_layout("Config"), set()), (None, {"Config"}))
         )
-        new_adv = AdvancedDwarfMetadata(
-            has_dwarf=True, packed_structs={"Config"}, all_struct_names={"Config"}
-        )
-        r = compare(_snap(dwarf_advanced=old_adv), _snap(dwarf_advanced=new_adv))
-        assert ChangeKind.STRUCT_PACKING_CHANGED in _kinds(r)
-
-    def test_packing_removed(self):
-        old_adv = AdvancedDwarfMetadata(
-            has_dwarf=True, packed_structs={"Config"}, all_struct_names={"Config"}
-        )
-        new_adv = AdvancedDwarfMetadata(
-            has_dwarf=True, packed_structs=set(), all_struct_names={"Config"}
-        )
-        r = compare(_snap(dwarf_advanced=old_adv), _snap(dwarf_advanced=new_adv))
+        r = compare(natural, packed) if added else compare(packed, natural)
         assert ChangeKind.STRUCT_PACKING_CHANGED in _kinds(r)
 
 

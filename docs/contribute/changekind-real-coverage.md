@@ -89,7 +89,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
 | `func_likely_renamed` | BREAKING | 0 | 0 | 1 |
 | `func_removed` | BREAKING | 15 | 1 | 34 |
-| `func_removed_elf_only` | BREAKING | 5 | 0 | 13 |
+| `func_removed_elf_only` | BREAKING | 5 | 0 | 14 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 6 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 3 |
@@ -220,7 +220,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_added_elf_only` | COMPATIBLE | 0 | 0 | 1 |
 | `var_export_added` | COMPATIBLE | 0 | 0 | 1 |
 | `var_removed` | BREAKING | 1 | 0 | 2 |
-| `var_removed_elf_only` | BREAKING | 0 | 0 | 2 |
+| `var_removed_elf_only` | BREAKING | 0 | 0 | 3 |
 | `var_value_changed` | COMPATIBLE | 0 | 0 | 2 |
 | `var_visibility_changed` | BREAKING | 0 | 0 | 1 |
 | `version_script_missing` | COMPATIBLE | 0 | 0 | 1 |

@@ -239,12 +239,9 @@ def test_char_signedness_flip_matches_an_independent_table(
     assert all("signed-char" not in str(r) for r in _diff_toolchain_flags(o, n))
 
 
-@pytest.mark.known_gap_canary
 def test_a_ctor_variant_folded_into_its_described_family_gets_no_record() -> None:
-    """Canary for known-gaps "The DWARF lane records fewer C++ exports than the
-    symbols-only lane", shape (1): DWARF names only C2, the
-    export table has C1 and C2, and C1 gets no record. When this fails the gap
-    moved: archive the entry."""
+    """DWARF names only C2, the export table has C1 and C2, and C1 gets no record:
+    the comparison pairs it from the table (``compare/structor_variants``)."""
     c2 = Function(name="S::S", mangled="_ZN1SC2Ev", return_type="void")
     funcs, _ = undescribed_export_records([c2], [], ["_ZN1SC1Ev", "_ZN1SC2Ev"], [])
     assert funcs == []
@@ -542,23 +539,20 @@ def test_a_debug_build_and_its_stripped_copy_report_no_signature_change(
 
 @pytest.mark.integration
 @_ELF_HOST
-@pytest.mark.known_gap_canary
-def test_a_stripped_copy_compared_with_its_debug_build_reads_metadata_removed(
+def test_a_stripped_copy_compared_with_its_debug_build_removes_nothing(
     tmp_path: Path,
 ) -> None:
-    """Canary for known-gaps "The DWARF lane records fewer exports than the
-    symbols-only lane": the stripped side records the D1 variant and the
-    _ZTI/_ZTS/_ZTV objects, the debug side does not, so stripped -> debug reads
-    them removed (BREAKING). When this fails the gap moved: archive the entry."""
+    """The stripped side records the D1 variant and the _ZTI/_ZTS/_ZTV objects and
+    the debug side does not. Both files export them, so no removal is reported.
+    Formerly the canary of a known gap that read them BREAKING."""
     dbg, stripped = _debug_and_stripped(tmp_path, "g++")
     result = _compare(stripped, dbg)
-    removed = {
+    assert not [
         c.symbol
         for c in result.changes
         if c.kind in (ChangeKind.FUNC_REMOVED_ELF_ONLY, ChangeKind.VAR_REMOVED_ELF_ONLY)
-    }
-    assert removed == {"_ZN1SD1Ev", "_ZTI1S", "_ZTS1S", "_ZTV1S"}
-    assert result.verdict == Verdict.BREAKING
+    ]
+    assert result.verdict != Verdict.BREAKING
 
 
 @pytest.mark.integration
