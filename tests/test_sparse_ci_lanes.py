@@ -139,3 +139,21 @@ def test_tla_jobs_run_when_what_they_check_changes() -> None:
     assert modules and all(map(covered, modules))
     assert covered("abicheck.policy.finding_disposition.pipeline")
     assert not covered("abiforge.operators.elf")
+
+
+def test_the_canary_runs_what_the_integration_step_leaves_out(monkeypatch) -> None:
+    """The canary has no standalone-module step, so nothing may be left to one."""
+    import _yaml_fast
+    import verify_module_lane
+
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.delenv("ABICHECK_INTEGRATION_ALONE", raising=False)
+    assert verify_module_lane.standalone_module_ignores()
+    monkeypatch.setenv("ABICHECK_INTEGRATION_ALONE", "1")
+    assert verify_module_lane.standalone_module_ignores() == ()
+    jobs = _yaml_fast.safe_load(
+        (REPO_ROOT / ".github/workflows/toolchain-canary.yml").read_text("utf-8")
+    )["jobs"]
+    steps = [step for job in jobs.values() for step in job.get("steps", ())]
+    alone = [s for s in steps if "--only integration " in str(s.get("run", ""))]
+    assert alone and all(s["env"]["ABICHECK_INTEGRATION_ALONE"] == "1" for s in alone)

@@ -26,7 +26,7 @@ Pull requests run `integration` and `slow` tests with
 `ABICHECK_TEST_MATRIX=sparse` (`tests/pytest_sparse_matrix.py`): of each
 parametrized test, a covering subset in which every value of every
 `parametrize` axis appears at least once. The weekly run, a dispatch and the
-`ci:full` label run every cell. Unset, the variable means `full`, so a local
+`ci:full` label run every cell; the label takes effect at the next push. Unset, the variable means `full`, so a local
 run is complete.
 
 To get the most from it, give each independent axis its own `parametrize`
@@ -37,7 +37,7 @@ left out. Change the rule for one test with `@pytest.mark.sparse_matrix(...)`:
   interact with the result.
 - `sample=5, offset=2`: run one fifth of the cases. Use it for a sweep over
   the example catalog, with an offset that no sibling sweep uses, so that
-  together they still visit every case.
+  together they still visit every case. Add `axes=` to also cover those axes.
 - `full_only=True`: weekly only. For a test that certifies a reduced set by
   replaying the whole space.
 
