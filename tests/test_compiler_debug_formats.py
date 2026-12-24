@@ -118,9 +118,10 @@ def test_debug_format_schedules_match_complete_reference(tmp_path: Path):
         "exit": 1,
         "changes": [],
     }
+    # The layout did change: line tables are no evidence that it did not.
     assert cli["ctf_with_line_only_dwarf"] == {
-        "verdict": "NO_CHANGE",
-        "exit": 0,
+        "verdict": "UNCONFIRMED",
+        "exit": 1,
         "changes": [],
     }
     for control, kind in (
