@@ -965,11 +965,9 @@ def test_normalize_header_ast_template_record_decomposes_arguments() -> None:
 def test_normalize_header_ast_uninstantiated_pattern_is_not_a_template_instantiation() -> (
     None
 ):
-    """clang's ``parse_types()`` never surfaces a concrete specialization,
-    only the bare, unparameterized pattern -- ``Fact.present(())`` here is
-    the CORRECT, confirmed answer for it (it genuinely is not an
-    instantiation), not a gap (see this module's own docstring, "Scope of
-    the sixth slice")."""
+    """clang records the bare, unparameterized pattern next to its concrete
+    specializations. The pattern is not an instantiation, so it has no
+    template arguments."""
     scope: tuple = ()
     rt = _record("Box", None, scope, "Box")
     ir = normalize_header_ast(
