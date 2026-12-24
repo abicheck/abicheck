@@ -100,6 +100,10 @@ full graphs, and classifies each removed/added declaration/type node
 (`source_decl`/`record_type`/`enum_type`/`typedef` — the same kind set
 `DECL_NODE_KINDS` already uses) into:
 
+- **same-evidence match** (2026-12 amendment, tried first) — two nodes whose
+  `unresolved://` ids record the same facts once each header path is read
+  relative to its side's source root. The pair is the same declaration in two
+  checkouts and is reported as `declaration_identity_unchanged`.
 - **canonical-id match** — the two nodes' D1 identities share the same
   `primary_id` (a real USR/mangled match).
 - **alias match** — the two nodes' D1 alias sets intersect, and the
@@ -122,7 +126,11 @@ full graphs, and classifies each removed/added declaration/type node
   unchanged.
 
 A matched pair is classified into one of four outcomes by comparing the two
-identities' qualified name and declaring-file prefix:
+identities' qualified name and declaring file. A node known only by its symbol
+is compared by the name that symbol declares, because its parameter types are not
+part of the name. Files are compared relative to each side's source root
+(`graph_source_roots.source_roots`, 2026-12 amendment); when the files the two
+graphs share establish no root, by project layout spelling as before. The outcomes are:
 `declaration_renamed` (qualified name changed, file did not),
 `declaration_moved` (file changed, qualified name did not),
 `declaration_identity_reconciled` (both changed, or the match came from

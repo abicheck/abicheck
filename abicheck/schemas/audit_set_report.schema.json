@@ -87,6 +87,35 @@
         }
       }
     },
+    "setFinding": {
+      "type": "object",
+      "description": "A finding about several members of the set. It has the fields of audit_report.schema.json's `finding`, and names the libraries instead of one member.",
+      "required": [
+        "libraries",
+        "kind",
+        "verdict",
+        "category"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "libraries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The members involved, by member key. Empty when no library of the set exports a promised symbol."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    },
     "taggedFinding": {
       "type": "object",
       "description": "One member's finding row (audit_report.schema.json's `finding`), tagged with the member it came from.",
@@ -129,7 +158,7 @@
     "audit_set_report_schema_version": {
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$",
-      "description": "This envelope's own MAJOR.MINOR version, currently \"1.0\". Each member report carries its own audit_report_schema_version."
+      "description": "This envelope's own MAJOR.MINOR version, currently \"1.1\". Each member report carries its own audit_report_schema_version."
     },
     "audit_set": {
       "const": true
@@ -176,6 +205,13 @@
         "$ref": "#/$defs/taggedFinding"
       }
     },
+    "set_findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/setFinding"
+      },
+      "description": "What the audited members show together: a symbol that several of them define, or an instantiation-manifest promise the release does not keep. Always present since 1.1. `findings` does not repeat these rows. `--suppress` rules do not apply to them; a policy file's overrides do."
+    },
     "suppressed_findings": {
       "type": "array",
       "items": {
@@ -209,7 +245,7 @@
     },
     "exit_axes": {
       "type": "object",
-      "description": "Each axis's contribution; `exit_code` is their max. audit_gate/contract_coverage/analysis_assurance/evidence_contract are the max over every audited member's own axis; operational_error is 4 when a member's audit failed (the same contribution a directory/package compare folds for a failed member); incomplete_scope/no_comparison_completed are ADR-065 D6/D7 over the set's record -- so zero audited members exits 1.",
+      "description": "Each axis's contribution; `exit_code` is their max. audit_gate/contract_coverage/analysis_assurance/evidence_contract are the max over every audited member's own axis, and audit_gate also covers `set_findings`; operational_error is 4 when a member's audit failed (the same contribution a directory/package compare folds for a failed member); incomplete_scope/no_comparison_completed are ADR-065 D6/D7 over the set's record -- so zero audited members exits 1.",
       "required": [
         "audit_gate",
         "contract_coverage",

@@ -61,7 +61,7 @@ The same holds one level up, for a class-template specialization the new
 header stops instantiating (:meth:`TemplateInstanceAbsence.specialization_vanished`).
 When the old record is proven an instantiation of a pattern, the new header
 graph still declares that pattern, and the new snapshot has no record of that
-specialization, then:
+specialization or only an unmeasured one (:func:`uninstantiated`), then:
 
 * the specialization itself is not ``type_removed`` -- the type is still
   nameable and its definition still comes from the same declaration;
@@ -122,7 +122,14 @@ if TYPE_CHECKING:
     from ..model import AbiSnapshot
     from ..model.export_entity_name import EntityName
 
-__all__ = ["TemplateInstanceAbsence", "member_owner"]
+__all__ = [
+    "TemplateInstanceAbsence",
+    "became_opaque",
+    "measured_types",
+    "member_owner",
+    "uninstantiated",
+    "unmeasured_pair_changes",
+]
 
 
 def _primary_stem_of(parsed: EntityName | None) -> str | None:
@@ -286,6 +293,59 @@ def _template_of(spelling: str) -> str | None:
     return spelling[:cut]
 
 
+def uninstantiated(snapshot: AbiSnapshot, record: RecordType) -> bool:
+    """Whether *record* is a specialization *snapshot*'s headers only name.
+
+    castxml leaves ``Box<B>`` incomplete when the headers only name it
+    (``Box<B> *p``) and the extractor could not complete it, for example
+    because ``B`` is only declared. A forward-declared struct looks the same.
+    The template's own definition tells the two apart: when it is there, the
+    type is not opaque and its layout is only unmeasured.
+    """
+    if not record.is_opaque:
+        return False
+    template = _template_of(_specialization_spelling(record))
+    return template is not None and bool(
+        (snapshot.class_template_defined or {}).get(template)
+    )
+
+
+def unmeasured_pair_changes(
+    old: AbiSnapshot, new: AbiSnapshot, old_rec: RecordType, new_rec: RecordType
+) -> list[Change] | None:
+    """The structural findings for a matched pair with an :func:`uninstantiated`
+    side, or ``None`` when both sides were measured (or are plainly opaque).
+
+    Nothing structural can be compared, and ``diff_layout`` says so. One change
+    is still certain: the new headers declare the template and no longer define
+    it, so consumers that instantiated the type cannot any more.
+    """
+    if uninstantiated(new, new_rec):
+        return []
+    if not uninstantiated(old, old_rec):
+        return None
+    template = _template_of(_specialization_spelling(new_rec))
+    if not new_rec.is_opaque or template not in (new.class_template_min_args or {}):
+        return []
+    return [became_opaque(new_rec.name, old_rec, new_rec)]
+
+
+def became_opaque(name: str, old_rec: RecordType, new_rec: RecordType) -> Change:
+    return make_change(
+        ChangeKind.TYPE_BECAME_OPAQUE,
+        symbol=name,
+        name=name,
+        old_value="complete",
+        new_value="opaque",
+        entity_id=old_rec.entity_id or new_rec.entity_id,
+    )
+
+
+def measured_types(snapshot: AbiSnapshot) -> list[RecordType]:
+    """The records whose members *snapshot* lists: all but the uninstantiated."""
+    return [t for t in snapshot.declarations.types if not uninstantiated(snapshot, t)]
+
+
 #: Sentinel: the old side recorded no header declarations.
 _NO_OLD_DECLS: dict[str, frozenset[str]] = {}
 
@@ -382,12 +442,14 @@ class TemplateInstanceAbsence:
         header graph still declares -- the primary class template (a
         ``type://<template>`` node) or the same partial specialization (its
         ``template_decl://<template>#<signature>`` node) -- which the new
-        snapshot does not enumerate."""
+        snapshot does not enumerate, or enumerates as :func:`uninstantiated`."""
         if self._vanished is None:
             vanished: set[str] = set()
             if self._old is not None:
                 still_enumerated = {
-                    _specialization_spelling(t) for t in self._new.declarations.types
+                    _specialization_spelling(t)
+                    for t in self._new.declarations.types
+                    if not uninstantiated(self._new, t)
                 }
                 origins = _graph_origins(self._old)
                 for record in self._old.declarations.types:
@@ -407,8 +469,8 @@ class TemplateInstanceAbsence:
         return self._vanished
 
     def specialization_vanished(self, record: RecordType) -> bool:
-        """Whether *record*, an old type the new side does not match, is a
-        specialization the new header merely stopped instantiating, and so not
+        """Whether *record*, an old type the new side does not match or only
+        names (:func:`uninstantiated`), is a specialization the new header merely stopped instantiating, and so not
         a removed type."""
         return _specialization_spelling(record) in self._vanished_specializations()
 

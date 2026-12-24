@@ -721,6 +721,8 @@ def restrict_bundle_facts(
 def scope_manifest_to_members(
     manifest: InstantiationManifest | None,
     record: ScopeAcquisitionRecord | None,
+    *,
+    keep: frozenset[str] | None = None,
 ) -> tuple[InstantiationManifest | None, str | None]:
     """*manifest* restricted to the promises the retained bundle members
     can answer, plus a note naming what was withheld (``None`` when nothing
@@ -738,10 +740,14 @@ def scope_manifest_to_members(
     keeps the manifest untouched. The withheld entries are named in the
     returned note for ``BundleDiffResult.analysis_errors``; the excluded
     members themselves are already on the completeness axis.
+
+    *keep* names the retained members when they are not a comparison's (a
+    ``--no-baseline`` audit retains the members it audited).
     """
     if manifest is None or record is None:
         return manifest, None
-    keep = bundle_analysis_members(record)
+    if keep is None:
+        keep = bundle_analysis_members(record)
     excluded = [m for m in record.members if m.member not in keep]
     if not excluded:
         return manifest, None

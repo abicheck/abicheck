@@ -177,17 +177,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "template_param_type_changed",
         _B,
         observable_at=(_OBS_DH,),
-        impact="A template's own parameter's inner type argument changed "
-        "(e.g. a member of the type used to instantiate the "
-        "template). The detector compares only the parsed argument "
-        "text under a matching outer template name, not whether the "
-        "two instantiations actually differ in layout or interface "
-        "— two same-outer-name specializations that differ only in "
-        "a non-type argument (e.g. Tag<1> vs Tag<2>, both empty) "
-        "can share the same layout. Where the instantiation's "
-        "actual representation does differ, a caller/consumer using "
-        "the old instantiation's ABI is no longer compatible with "
-        "the new one.",
+        impact="A type argument inside a template parameter changed, for example `std::vector<int>` became `std::vector<long>`. The two instantiations usually differ in layout or interface, so an already-built caller passes data the library reads differently. Only the type names were compared, not the two layouts.",
         description_template="Template parameter inner type changed: {name} param {detail} ({old} → {new})",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -197,16 +187,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "template_return_type_changed",
         _B,
         observable_at=(_OBS_DH,),
-        impact="A template's own return type's inner type argument "
-        "changed. The detector compares only the parsed argument "
-        "text under a matching outer template name, not whether the "
-        "two instantiations actually differ in layout or return "
-        "convention — two same-outer-name specializations that "
-        "differ only in a non-type argument (e.g. Tag<1> vs Tag<2>, "
-        "both empty) can share the same layout. Where the "
-        "instantiation's actual representation does differ, a "
-        "caller compiled against the old return type reads the "
-        "result incorrectly.",
+        impact="A type argument inside the returned template type changed, for example `std::vector<int>` became `std::vector<long>`. The two instantiations usually differ in layout or interface, so an already-built caller misreads the result. Only the type names were compared, not the two layouts.",
         description_template="Template return type inner argument changed: {name} ({old} → {new})",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -299,14 +280,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "type_deprecated_added",
         _C,
-        impact="Type gained [[deprecated]]; consumers get a compiler "
-        "warning when naming it. This detector matches types by "
-        "identity and only checks the deprecated flag — it doesn't "
-        "verify the matched pair's layout or ABI are also "
-        "unchanged, so a companion finding for either is possible. "
-        "A consumer building with warnings as errors "
-        "(e.g. -Werror=deprecated-declarations) has this turn a "
-        "previously clean build into a failing one.",
+        impact="Code that names the type now gets a deprecation warning. Built consumers are unaffected. A consumer that builds with warnings as errors (-Werror=deprecated-declarations) stops compiling.",
         description_template="Type marked deprecated: {name} ({detail})",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -327,7 +301,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "type_field_added",
         _B,
-        impact="New field shifts subsequent fields; old code reads wrong offsets for all fields after insertion point.",
+        impact="The new field changes the type's layout. Fields placed after it move, and the type may grow, so already-built consumers read, write or allocate it with the old layout.",
         description_template="Field added: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -338,7 +312,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "type_field_added_compatible",
         _C,
         is_addition=True,
-        impact="Field appended without changing existing offsets; old code works but won't initialize the new field.",
+        impact="The field was added without moving existing ones. Already-built consumers keep working, but they do not know the field and leave it uninitialized.",
         description_template="Field added: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -378,23 +352,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "type_kind_changed",
         _B,
-        impact="An aggregate's declared kind changed (e.g. struct/class ↔ "
-        "union); this detector fires whenever a union is involved on "
-        "either side, without checking whether the transition "
-        "actually moved any member's effective location. Ordinarily "
-        "a struct/class↔union change with two or more members "
-        "genuinely reinterprets overlapping vs. non-overlapping "
-        "member storage — code compiled against the old kind "
-        "reads/writes members at the wrong effective location. But "
-        "member *count* alone doesn't settle it: a single-member "
-        "aggregate is the simplest layout-neutral case (that one "
-        "member sits at offset 0 either way), and a multi-member "
-        "one can be layout-neutral too when every member is empty "
-        "and `[[no_unique_address]]` (C++20) — such members can all "
-        "occupy offset 0 with the same aggregate size in either "
-        "representation. The risk is specifically whether any "
-        "member's own effective offset/size actually differs "
-        "between the two layouts, not member count by itself.",
+        impact="The type changed between a struct or class and a union. Struct members follow each other while union members overlap, so built consumers normally read and write members at the wrong place. The layout stays the same only when every member keeps offset 0 and the size is unchanged, as with a single member.",
         description_template="Aggregate kind changed: {name} ({old} → {new})",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -404,19 +362,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "type_lost_abstract",
         _C,
-        impact="A class/struct is no longer abstract. This detector "
-        "(`_append_type_abstract_changes()`) only compares the "
-        "`is_abstract` boolean, not why it flipped — the type "
-        "becomes newly instantiable either way, which is purely "
-        "additive for previously-valid source (never able to "
-        "instantiate it directly). But a class can also lose "
-        "abstract status because its last pure virtual was removed "
-        "rather than given an implementation, not just the benign "
-        "'every pure virtual now has an implementation' case — that "
-        "removal is its own break (a companion function-removal "
-        "finding is possible on the same method) with real "
-        "consequences for callers and overriders, not covered by "
-        "this kind's own newly-instantiable read.",
+        impact="The class can now be instantiated directly, which existing code never did, so nothing breaks by itself. If it stopped being abstract because a pure virtual function was removed, that removal is reported as its own finding.",
         description_template="Class lost abstract status: {name}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -541,7 +487,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "union_field_added",
         _C,
         is_addition=True,
-        impact="Union size may grow; old code allocating with old sizeof gets truncated data.",
+        impact="The union gained an alternative. Existing alternatives keep their place at offset 0, so old code still reads and writes them correctly. If the new one makes the union larger or more strictly aligned, that is reported as its own finding.",
         description_template="Union field added: {name}::{detail}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -572,13 +518,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "unnamed_type_in_public_abi",
         _R,
         observable_at=(_OBS_B_ELF,),
-        impact="An exported symbol embeds an unnamed type in its mangled name — a "
-        "lambda closure (`Ul…E_`) or an unnamed struct/enum (`Ut…_`). The "
-        "Itanium mangling of unnamed types is per-translation-unit and "
-        "compiler-ordering dependent (recompiling, or merely reordering "
-        "unrelated declarations, can renumber `{lambda#1}` → `{lambda#2}`), "
-        "so exporting one is an ABI time bomb: a rebuilt consumer can fail to "
-        "resolve the symbol. RISK / hygiene — reported when newly introduced.",
+        impact="An exported symbol embeds an unnamed type in its mangled name — a lambda closure (`Ul…E_`) or an unnamed struct/enum (`Ut…_`). The Itanium mangling of unnamed types is per-translation-unit and compiler-ordering dependent (recompiling, or merely reordering unrelated declarations, can renumber `{lambda#1}` → `{lambda#2}`), so exporting one is an ABI time bomb: a rebuilt consumer can fail to resolve the symbol.",
         description_template="Unnamed type leaks into the public ABI: {name} ({detail}) — its mangled name is compiler-ordering-fragile",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -608,19 +548,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "used_reserved_field",
         _C,
         observable_at=(_OBS_DH,),
-        impact="A previously-reserved/padding field was put into real use; "
-        "since the space was already part of the struct's layout, "
-        "the struct's overall size is usually unaffected. This "
-        "detector only checks the rename's type/offset, not "
-        "whether existing callers actually zero-initialize that "
-        "space, so the risk runs both directions: a consumer "
-        "reading a struct the new library populated may see "
-        "meaningful, non-zero data where it expected unused "
-        "padding, and — the direction this detector cannot rule "
-        "out — an old caller that constructs the struct without "
-        "explicitly initializing the (formerly reserved) field and "
-        "passes it to the new library can hand the new callee "
-        "indeterminate bytes that it now interprets as real data.",
+        impact="A reserved field now carries data. The layout is normally unchanged, but an old caller that never initialized the field can pass indeterminate bytes that the new library interprets, and an old reader can see non-zero data where it expected padding.",
         description_template="Reserved field put into use: {name}::{old} → {new}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -630,15 +558,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "var_value_changed",
         _C,
         observable_at=(_OBS_B_ELF, _OBS_DH_PEMACHO),
-        impact="A global variable's initial/static value changed; this "
-        "detector only compares the value itself, not the "
-        "variable's type or size, so this fires purely on the "
-        "observed value difference. If a companion finding also "
-        "reports the type or size changed, treat that as the more "
-        "significant signal — otherwise this is a behavior change, "
-        "not an ABI break, and old binaries that inlined the old "
-        "value via constant propagation keep using it until "
-        "recompiled.",
+        impact="The variable has a new initial value. This changes behaviour, not the ABI. Consumers that had the old value compiled in keep using it until they are recompiled.",
         description_template="Global data initializer changed: {name} ({old} → {new})",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
@@ -695,14 +615,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "vtable_slot_count_changed",
         _B,
-        impact="A polymorphic class's emitted vtable group changed size. The `_ZTV` object "
-        "spans the primary table plus any vcall/vbase offsets and secondary tables, "
-        "so the cause is either virtual functions net added/removed or a change in "
-        "the inheritance shape — the symbol size alone cannot say which. Either way "
-        "existing binaries dispatch through fixed vtable offsets, so they may call "
-        "the wrong slot or run off the end of the table. Recovered from the ELF "
-        "symbol size without DWARF — the binary-only analogue of FUNC_VIRTUAL_ADDED "
-        "/ TYPE_VTABLE_CHANGED; identifying which slot moved needs DWARF or headers.",
+        impact="The class's emitted vtable changed size: virtual functions were added or removed, or its inheritance changed. Already-built consumers call virtual functions by fixed position, so they may call the wrong function or read past the end of the table. The size alone does not show which entry moved.",
         description_template="Vtable for '{name}' changed size: {old} → {new} bytes ({detail}). Virtual functions were net added or removed, or the inheritance shape changed — the symbol size cannot distinguish them; existing binaries dispatch through fixed vtable offsets and may call the wrong slot. Detected from the ELF symbol size without debug info.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
@@ -764,15 +677,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "template_param_default_changed",
         _A,
-        impact="A template's default template argument changed in the header "
-        "(`template <class T, class U = T>` becoming `U = int`) -- a class, "
-        "function, alias or variable template -- and no exported instantiation "
-        "carries it. Nothing in the binary changed, so this is not a BREAKING "
-        "ABI event; a consumer's own `Box<char>` names a different type or "
-        "value and fails to compile or silently changes meaning. Reported only "
-        "when both sides recorded the defaults: both header backends read them "
-        "from the clang AST (castxml through its clang join); a castxml run "
-        "without clang names the gap instead.",
+        impact="A default template argument changed in the header, for example `template <class T, class U = T>` became `U = int`. No exported symbol depends on it, so built consumers are unaffected. In recompiled source a name such as `Box<char>` now means a different type, which fails to compile or silently changes meaning.",
         description_template="Template '{name}' default template argument changed ({detail}). No exported instantiation carries it; consumer source that names the template with the default may now refer to a different type or value.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,

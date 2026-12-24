@@ -1332,7 +1332,10 @@ there is no equivalent "should this be automatic" question for them.
    check (`_check_identity_collision`) turn each recorded collision into an
    ordinary finding, following the same skip-cleanly/coverage-honesty
    contract as `odr_type_variant`. USR-based identity replacing the fallback
-   chain outright remains open.
+   chain outright remains open. (2026-12 amendment: only the clang plugin stamps
+   a USR. For a function with internal linkage the clang AST extractor records
+   its file and body instead, and two such functions with different files *and*
+   bodies are a proven collision; the entry then carries `file_a`/`file_b`.)
 
    Landing P1 items 2/3/5 surfaced three identity-mismatch bugs between the
    AST-replay layers and `SourceEntity.identity()` (each would have silently

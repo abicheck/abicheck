@@ -138,9 +138,9 @@ def render_review_digest(digest: ReviewDigest) -> str:
         shown = digest.review_groups[:8]
         for number, group in enumerate(shown, 1):
             lines += [
-                f"{number}. **{md_text(compact(group['display_name']))}** — {compact(group['transition'], 240)}",
-                f"   {compact(group['consequence'], 240)}",
-                f"   Action: {compact(group['action'], 200)}",
+                f"{number}. **{md_text(compact(group['display_name']))}** — {compact(group.get('observed') or group['transition'], 240)}",
+                f"   {compact(group['consequence'], 400)}",
+                f"   Action: {compact(group['action'], 300)}",
                 f"   Findings: {compact(', '.join(group['member_kinds']), 240)}",
             ]
             if affects := digest.review_group_use_cases.get(str(group.get("group_id"))):
@@ -352,9 +352,9 @@ def render_terminal_digest(digest: ReviewDigest) -> str:
             if len(name) > 160:
                 name = name[:159] + "…"
             lines += [
-                f"{index}. {name}: {compact(group['transition'], 240)}",
-                f"   Consequence: {compact(group['consequence'], 240)}",
-                f"   Action: {compact(group['action'], 200)}",
+                f"{index}. {name}: {compact(group.get('observed') or group['transition'], 240)}",
+                f"   Consequence: {compact(group['consequence'], 400)}",
+                f"   Action: {compact(group['action'], 300)}",
                 f"   Findings: {compact(', '.join(group['member_kinds']), 240)}",
             ]
         if len(digest.review_groups) > 8:

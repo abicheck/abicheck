@@ -49,6 +49,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .compare.template_instance_absence import uninstantiated
 from .compare.type_map_pair import Side, TypeMapPair
 from .compare.vtable_evidence import castxml_operator_polymorphic_types
 from .detector_registry import registry
@@ -443,6 +444,21 @@ def _layout_evidence_asymmetric(
     return descriptor_in_play and old_has != new_has
 
 
+def _layout_unverifiable(name: str, old_rec: RecordType, new_rec: RecordType) -> Change:
+    return make_change(
+        ChangeKind.LAYOUT_UNVERIFIABLE,
+        symbol=name,
+        name=name,
+        # Precise type identity (not the bare ``symbol`` two distinct
+        # same-named records in different namespaces would share) -- lets
+        # AnnotateLayoutUnverifiableCoveredByVtableChanged (post_processing)
+        # correlate against the *exact* RecordType this finding is about,
+        # rather than a same-named-but-different one.
+        qualified_name=new_rec.qualified_name or new_rec.name,
+        entity_id=old_rec.entity_id or new_rec.entity_id,
+    )
+
+
 def _check_layout_unverifiable(
     name: str,
     old_rec: RecordType,
@@ -460,22 +476,7 @@ def _check_layout_unverifiable(
     if _layout_evidence_asymmetric(
         old_rec, new_rec, vtable_facts_reliable=vtable_facts_reliable
     ):
-        return [
-            make_change(
-                ChangeKind.LAYOUT_UNVERIFIABLE,
-                symbol=name,
-                name=name,
-                # Precise type identity (not the bare ``symbol`` two distinct
-                # same-named records in different namespaces would share) --
-                # lets diff_types.py's TYPE_VTABLE_CHANGED-covers-this-gap
-                # cross-reference check
-                # (post_processing.AnnotateLayoutUnverifiableCoveredByVtableChanged)
-                # correlate against the *exact* RecordType this finding is
-                # about, rather than a same-named-but-different one.
-                qualified_name=new_rec.qualified_name or new_rec.name,
-                entity_id=old_rec.entity_id or new_rec.entity_id,
-            )
-        ]
+        return [_layout_unverifiable(name, old_rec, new_rec)]
     return []
 
 
@@ -512,6 +513,11 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         old_rec = pairs.counterpart(Side.NEW, new_rec)
         if old_rec is None:
             continue  # added type — handled by the structural type diff
+        if (uninstantiated(old, old_rec) and not new_rec.is_opaque) or (
+            uninstantiated(new, new_rec) and not old_rec.is_opaque
+        ):
+            changes.append(_layout_unverifiable(new_rec.name, old_rec, new_rec))
+            continue
         # Opaque/forward-declared types carry no real layout; skip them so the
         # incomplete-type detectors own that signal.
         if old_rec.is_opaque or new_rec.is_opaque:

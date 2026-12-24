@@ -147,14 +147,7 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "cpu_dispatch_isa_dropped",
         _R,
-        impact="An entire CPU ISA tier (e.g. avx512) of dispatched specializations "
-        "was removed. The runtime dispatcher continues to work for callers "
-        "that did not pin a specific ISA, but consumers that linked directly "
-        "against a now-removed ISA-specific symbol get unresolved symbols. "
-        "Reported as one grouped finding listing the affected algorithm "
-        "stems. This risk grade covers export-only members; when any removed "
-        "member was declared in a public header the finding carries an "
-        "effective BREAKING verdict, since a direct caller no longer loads.",
+        impact="All specializations for one CPU instruction set (for example avx512) were removed. The library still runs on such CPUs with a slower variant. A consumer that calls one of the removed specializations directly fails to load.",
         description_template="CPU dispatch ISA '{name}' tier removed: {detail}. Runtime dispatcher continues to work; consumers that pinned directly to '{name}' symbols get unresolved references at load time.",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -165,7 +158,7 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
         "func_virtual_became_pure",
         _B,
         observable_at=(_OBS_H_PURE,),
-        impact="Concrete virtual became pure; old binaries calling it get unresolved dispatch.",
+        impact="The class no longer provides an implementation. Code that creates the class directly, or derives from it without overriding the function, stops compiling. An already-built derived class that relied on the inherited implementation reaches the pure-virtual handler and terminates.",
         description_template="Function became pure virtual: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -200,11 +193,7 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "layout_unverifiable",
         _R,
-        impact="A public type's layout could not be verified at the available evidence "
-        "tier — its size/offsets are not present (e.g. a symbols-only or partial "
-        "dump with no debug info), so a real layout change cannot be ruled out. "
-        "Informational and non-escalating; rebuild with debug info (or supply "
-        "headers) to confirm.",
+        impact="The size and offsets of a public type were not available on one side, for example because it has no debug information. A real layout change may have gone unnoticed.",
         description_template="'{name}' layout could not be verified: one side carries a layout descriptor but the other has no layout evidence (no size/offsets). A real layout change cannot be ruled out — rebuild with debug info (or supply headers) to confirm. Informational and non-escalating.",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
@@ -262,16 +251,7 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
         "overload_added",
         _R,
         observable_at=(_OBS_B,),
-        impact="A new overload was added under a public name that previously had "
-        "exactly one declaration. Old binaries are unaffected (binary "
-        "compatible), but the change is not source-compatible: taking the "
-        "function's address (`&Foo::bar`) becomes ambiguous and fails to "
-        "compile, and existing call sites that relied on an implicit "
-        "conversion may now resolve to the new overload, silently changing "
-        "which function runs. KDE's C++ binary-compatibility policy lists "
-        "adding an overload to a non-overloaded function as a change to "
-        "avoid. Verdict is policy-adjustable — raise to API_BREAK under a "
-        "strict source-compatibility profile.",
+        impact="A new overload was added under a public name that previously had exactly one declaration. Old binaries are unaffected (binary compatible), but the change is not source-compatible: taking the function's address (`&Foo::bar`) becomes ambiguous and fails to compile, and existing call sites that relied on an implicit conversion may now resolve to the new overload, silently changing which function runs. KDE's C++ binary-compatibility policy lists adding an overload to a non-overloaded function as a change to avoid.",
         description_template="Overload added to previously non-overloaded function: {name} — `&{name}` becomes ambiguous and overload resolution may change",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,

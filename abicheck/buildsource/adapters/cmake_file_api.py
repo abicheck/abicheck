@@ -26,7 +26,9 @@ The reply directory is produced when a *query* file exists before configure
 only into the out-of-tree build dir it configures itself
 (:func:`write_file_api_query`); for any other tree it reads a reply an IDE or
 an earlier run left there, and ``collect`` returns empty evidence with a
-diagnostic when there is none.
+diagnostic when there is none. Paths are reported as CMake wrote them (relative
+to ``source_root``, or to ``build_root`` for outputs); ``build_tree_facts`` joins
+them with the compile database of the same directory.
 
 ``collect`` leaves ``compile_units`` empty by default because a compile DB,
 when the generator writes one, holds the exact commands. The Visual Studio and
@@ -245,9 +247,18 @@ class CMakeFileApiAdapter:
         obj = self._load_object(ref)
         if obj is None:
             return
+        roots = _dict(obj.get("paths"))
+        ev.source_root = self.redaction.path(str(roots.get("source", "")))
+        ev.build_root = self.redaction.path(str(roots.get("build", "")))
+        generated: set[str] = set()
         seen: set[str] = set()
         for detail in self._target_details(obj):
             target = self._target_from_detail(detail)
+            generated.update(
+                self.redaction.path(str(src.get("path", "")))
+                for src in _dicts(detail.get("sources"))
+                if src.get("isGenerated") and not _is_rule_stamp(src)
+            )
             # A multi-config generator lists each target once per configuration.
             if target.id in seen:
                 continue
@@ -256,6 +267,7 @@ class CMakeFileApiAdapter:
             link = self._link_unit(detail, target)
             if link is not None:
                 ev.link_units.append(link)
+        ev.generated_files = sorted(generated - {""})
 
     def _link_unit(self, detail: dict[str, Any], target: Target) -> LinkUnit | None:
         """The target's link step as far as the codemodel states it.
@@ -329,7 +341,7 @@ class CMakeFileApiAdapter:
         sources: list[str] = []
         for src in detail.get("sources", []):
             path = self.redaction.path(str(src.get("path", "")))
-            if not path:
+            if not path or _is_rule_stamp(src):
                 continue
             fs_index = src.get("fileSetIndex")
             if isinstance(fs_index, int) and 0 <= fs_index < len(file_sets):
@@ -343,6 +355,11 @@ class CMakeFileApiAdapter:
             else:
                 sources.append(path)
         return public, private, sources
+
+
+def _is_rule_stamp(src: dict[str, Any]) -> bool:
+    """CMake lists a custom command as a generated ``<output>.rule`` source."""
+    return bool(src.get("isGenerated")) and str(src.get("path", "")).endswith(".rule")
 
 
 def _primary_output(detail: dict[str, Any], target: Target) -> str:

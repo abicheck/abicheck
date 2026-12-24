@@ -512,7 +512,7 @@ def _emit_function(
             mangled_name=mangled,
             signature_hash=_hash("sig", sig),
             value=_default_arg_repr(node),
-            names=ctx.entity_names(name, mangled, node),
+            names=ctx.entity_names(name, mangled, node, file),
             relations=relations,
             ownership=_entity_ownership(visibility, origin),
             source_location=loc,
@@ -536,7 +536,7 @@ def _emit_function(
                 qualified_name=name,
                 mangled_name=mangled,
                 signature_hash=_hash("sig", sig),
-                names=ctx.entity_names(name, mangled, node),
+                names=ctx.entity_names(name, mangled, node, file),
                 relations=relations | inline_asm_relation(body, file),
                 ownership=_entity_ownership(visibility, origin),
                 # Normalize parameters together with the body (ADR-030 #6).

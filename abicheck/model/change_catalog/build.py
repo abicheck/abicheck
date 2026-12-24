@@ -122,14 +122,15 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "bundle_duplicate_provider",
         _R,
-        impact="The same default-visibility symbol name is exported by 2+ "
-        "libraries in one --artifact-set audit. Which library a "
-        "consumer resolves against depends on load order / symbol "
-        "interposition, not a declared contract -- an ODR-style "
-        "ownership ambiguity within one release.",
+        impact="Several libraries of the release each define the same strong, "
+        "default-version symbol. A process that loads more than one of them "
+        "uses the definition of whichever loads first, for every caller. If the "
+        "definitions differ, the others call the wrong code or share the wrong "
+        "data.",
         entity=_ENT.BUILD,
         contract_subject=_CS.DEPENDENCY_EDGE,
         operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_SCOPE,),
     ),
     _E(
         "bundle_intra_dep_removed",
@@ -248,15 +249,11 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "bundle_manifest_entry_unsatisfied",
         _R,
-        impact="Audit-mode (scan --artifact-set --manifest, no old side): an "
-        "opt-in ownership manifest entry is unsatisfied by this "
-        "declared set -- either no exported symbol matches it at "
-        "all, or it matches but is provided by a library other than "
-        "the one the manifest names as the expected provider. RISK, "
-        "not BREAKING -- there is no diff to confirm a regression.",
+        impact="The instantiation manifest promises a symbol that no library of the release exports, or that a different library than the named one exports. The previous release did not keep the promise either, or there is none to compare with, so nothing was removed. Consumers relying on the manifest may not find the symbol where they expect.",
         entity=_ENT.BUILD,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_SCOPE,),
     ),
     _E(
         "bundle_manifest_instantiation_added",
@@ -273,9 +270,9 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
         "bundle_manifest_instantiation_removed",
         _B,
         impact="A symbol listed in the supplied --instantiation-manifest as a "
-        "public ABI promise is not exported by any library in the new "
-        "bundle. Consumers of the previously-promised template "
-        "instantiation will fail to link or load.",
+        "public ABI promise was exported by the old release and is not in the "
+        "new one, or is no longer in the library the manifest names. Consumers "
+        "of the promised symbol will fail to link or load.",
         entity=_ENT.BUILD,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.REMOVED,
@@ -297,13 +294,7 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "bundle_unresolved_intra_dependency",
         _R,
-        impact="Audit-mode (scan --artifact-set, no old side): a library in this "
-        "artifact set imports a symbol that no library in the set exports, "
-        "and the import is not covered by the declared or built-in "
-        "system-provider allow-list. Unlike bundle_intra_dep_removed this "
-        "is not diff-confirmed (there is no old side to compare against), "
-        "so it is reported as a risk rather than a confirmed break — the "
-        "symbol may be satisfied by a dependency outside the declared set.",
+        impact="A library in this set imports a symbol that no other library in the set, and no known system library, provides. Unless a dependency outside the set supplies it, the library fails to load.",
         entity=_ENT.BUILD,
         contract_subject=_CS.DEPENDENCY_EDGE,
         operation=_OP.MODIFIED,
@@ -408,11 +399,7 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "link_export_policy_changed",
         _R,
-        impact="The export policy changed — version script, export map, or .def "
-        "file. The set of exported symbols may have shifted. When this "
-        "actually removes or alters exports, the artifact diff (L0) emits "
-        "the corresponding BREAKING findings separately; this kind explains "
-        "and localizes them and does not escalate on its own.",
+        impact="The version script, export map or .def file changed, so the set of exported symbols may have changed. Each export that was actually removed or altered is reported as its own finding.",
         entity=_ENT.BUILD,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.MODIFIED,
@@ -420,15 +407,7 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "macos_deployment_target_raised",
         _R,
-        impact="The binary's own Mach-O minimum-OS load command "
-        "(LC_VERSION_MIN_MACOSX/LC_BUILD_VERSION) exceeds the macOS "
-        "deployment target promised by the wheel's platform tag (e.g. "
-        "macosx_10_9_x86_64) or an explicit .abicheck.yml deployment: declaration — "
-        "the macOS counterpart of G10's manylinux glibc-floor check. "
-        "Existing installs on the tag's promised deployment target can "
-        "refuse to load the binary (dyld enforces the minimum-OS load "
-        "command at load time), or exhibit undefined behavior calling "
-        "into SDK symbols introduced after the promised floor.",
+        impact="The binary requires a newer macOS than its wheel tag or deployment settings promise. On an older system that the tag still allows, the loader refuses the binary or it calls functions that do not exist there.",
         description_template="macOS deployment target exceeded: binary requires {new}, declared target promises at most {old} (required by: {name})",
         entity=_ENT.BUILD,
         contract_subject=_CS.BUILD_FACT,
@@ -581,15 +560,7 @@ BUILD_ENTRIES: list[ChangeKindMeta] = [
     _E(
         "wheel_closure_dependency_violation",
         _B,
-        impact="A DT_NEEDED entry matches the auditwheel/delocate vendored "
-        "content-hash naming convention (the same pattern G9's vendored-"
-        "library pairing recognizes) — a strong signal the binary is meant "
-        "to load a bundled dependency — but the binary carries no "
-        "$ORIGIN-relative RPATH/RUNPATH entry at all, so the dynamic "
-        "loader has no mechanism to ever find it. The vendored library is "
-        "not actually part of the wheel's resolvable dependency closure "
-        "regardless of whether the file itself was physically included; "
-        "the binary fails to load with an unresolved-dependency error.",
+        impact="The binary needs a library that was meant to be bundled in the wheel, but it has no $ORIGIN-relative search path. The loader cannot find the bundled copy, so the import fails.",
         description_template="Vendored dependency unresolvable (no $ORIGIN-relative RPATH/RUNPATH): {new} (binary: {name})",
         entity=_ENT.BUILD,
         contract_subject=_CS.DEPENDENCY_EDGE,

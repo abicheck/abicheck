@@ -30,6 +30,7 @@ import pytest
 from hypothesis import given, settings, strategies as st
 
 from abicheck.buildsource import graph_reconcile as gr
+from abicheck.buildsource.graph_source_roots import SourceRoot, _edge_files
 from abicheck.buildsource.source_graph import GraphEdge, GraphNode, SourceGraphSummary
 
 _KINDS = ["source_decl", "record_type", "enum_type", "typedef", "header", "macro"]
@@ -93,8 +94,8 @@ def test_restricted_indices_equal_whole_graph_entries(
     assert gr._all_structural_contexts(graph, wanted) == {
         k: v for k, v in full_ctx.items() if k in wanted
     }
-    full_files = gr._declaring_files(graph)
-    assert gr._declaring_files(graph, wanted) == {
+    full_files = _edge_files(graph, None, SourceRoot())
+    assert _edge_files(graph, wanted, SourceRoot()) == {
         k: v for k, v in full_files.items() if k in wanted
     }
 

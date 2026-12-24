@@ -132,7 +132,8 @@ Per finding, the fields that carry the reasoning:
 | `contract_relevance`, `contract_reason_code`, `contract_assurance` | contract-relevance decision (under `--contract`) |
 | `compatibility_decision` | `null` means policy did not score it — not a sixth verdict |
 | `gate_contribution` | what it contributed to the gate |
-| `recommended_action`, `reviewer_action` | suggested next step |
+| `recommended_action`, `reviewer_action` | the consumer's next step; `source_change_required` means a rebuild is not enough |
+| `impact`, `remediation` | what it means for consumers; how the maintainer can avoid or repair it |
 
 The exhaustive change-kind catalogue is
 [the change kinds reference](https://abicheck.github.io/abicheck/reference/change-kinds/).

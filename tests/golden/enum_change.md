@@ -98,9 +98,9 @@
 
 ### 1. `Color::GREEN`
 
-- **Observed:** modified
-- **Implication:** Enum member value changed: Color::GREEN
-- **Action:** Review the detailed finding and its evidence.
+- **Observed:** Enum member value changed: Color::GREEN
+- **Implication:** Old binaries use stale numeric values; logic comparisons and switch statements silently break. (Evidence note: this run's available evidence does not fully confirm this specific finding -- treat the consequence above as plausible, not confirmed.)
+- **Action:** Give released enumerators fixed values and append new ones at the end; restore the old numbering. Consumers must rebuild against the new version.
 - **Gate contribution:** 1 finding(s)
 - **Members:** `ce32f08fb82f7c7f`
 - **Exact symbols:** `Color::GREEN`

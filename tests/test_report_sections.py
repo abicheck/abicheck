@@ -193,6 +193,6 @@ def test_html_stamped_finding_without_optional_fields_shows_relevance_only() -> 
         old_version="1.0",
         new_version="2.0",
     )
-    start = html.index("📜 Contract — ") + len("📜 Contract — ")
+    start = html.index("&#128220; Contract — ") + len("&#128220; Contract — ")
     badge = html[start : html.index("</div>", start)]
     assert badge == "relevance: NOT_APPLICABLE"

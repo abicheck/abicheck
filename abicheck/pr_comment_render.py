@@ -188,6 +188,8 @@ def _flat_row(f: Finding) -> str:
         cell += f"<br>linker: `{escape_cell(f.mangled)}`"
     if f.impact:
         cell += f"<br>**Impact:** {escape_cell(f.impact)}"
+    if f.remediation:
+        cell += f"<br>**Fix:** {escape_cell(f.remediation)}"
     return f"| `{escape_cell(f.kind)}` | `{escape_cell(f.symbol)}`{_component_tag(f)} | {cell} |"
 
 

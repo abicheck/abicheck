@@ -341,6 +341,36 @@ class TestHtmlMetadata:
 
 
 class TestHtmlEnrichments:
+    def test_no_row_holds_a_character_that_widens_the_whole_page(self):
+        """One character above U+FFFF makes Python store its string at four
+        bytes per character, and the page keeps several copies of its rows."""
+        from abicheck.report.render_html import ChangeRow, render_changes_table
+
+        full = ChangeRow(
+            kind="func_removed",
+            category="c",
+            impact="impact",
+            severity="s",
+            symbol="foo",
+            description="d",
+            old_value="o",
+            new_value="n",
+            source_location="a.h:1",
+            affected_symbols=("bar",),
+            caused_count=2,
+            contract_relevance="r",
+            contract_reason_code="rc",
+            contract_assurance="a",
+            compatibility_decision="cd",
+            contract_evidence_refs=("e",),
+            correlated_change_kind="k",
+            affected_use_cases=("u",),
+            remediation="remedy",
+        )
+        out = render_changes_table((full,))
+        assert out.count("<div") == 8  # every optional line was rendered
+        assert max(map(ord, out)) <= 0xFFFF
+
     def test_impact_in_html(self):
         from abicheck.report.html_compute import generate_html_report
 
@@ -348,7 +378,7 @@ class TestHtmlEnrichments:
         r = _result(changes=[c])
         html = generate_html_report(r)
         # Impact text is shown with lightbulb
-        assert "💡" in html
+        assert "&#128161;" in html  # 💡
 
     def test_affected_symbols_in_html(self):
         from abicheck.report.html_compute import generate_html_report
@@ -361,7 +391,7 @@ class TestHtmlEnrichments:
         )
         r = _result(changes=[c])
         html = generate_html_report(r)
-        assert "📎" in html
+        assert "&#128206;" in html  # 📎
         assert "api_call" in html
 
     def test_source_location_in_html(self):
@@ -372,7 +402,7 @@ class TestHtmlEnrichments:
         )
         r = _result(changes=[c])
         html = generate_html_report(r)
-        assert "📍" in html
+        assert "&#128205;" in html  # 📍
         assert "foo.h:42" in html
 
 

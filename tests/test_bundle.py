@@ -2056,7 +2056,7 @@ class TestManifest:
         wrong = [
             f
             for f in result.bundle_findings
-            if f.kind == ChangeKind.BUNDLE_MANIFEST_INSTANTIATION_REMOVED
+            if f.kind == ChangeKind.BUNDLE_MANIFEST_ENTRY_UNSATISFIED
         ]
         assert len(wrong) == 1
         assert "libother.so" in (wrong[0].new_value or "")
@@ -2244,7 +2244,7 @@ class TestManifestPatternMatching:
             for f in result.bundle_findings
         )
 
-    def test_pattern_with_no_match_emits_removed(self) -> None:
+    def test_pattern_with_no_match_emits_unsatisfied(self) -> None:
         new = _snapshot({"libcore.so": _meta(soname="libcore.so.1")})
         manifest = InstantiationManifest(
             entries=(ManifestEntry(pattern="onedal_train_*", optional_provider=True),)
@@ -2253,7 +2253,7 @@ class TestManifestPatternMatching:
         removed = [
             f
             for f in result.bundle_findings
-            if f.kind == ChangeKind.BUNDLE_MANIFEST_INSTANTIATION_REMOVED
+            if f.kind == ChangeKind.BUNDLE_MANIFEST_ENTRY_UNSATISFIED
         ]
         assert len(removed) == 1
         assert removed[0].symbol == "onedal_train_*"
@@ -2293,7 +2293,7 @@ class TestManifestPatternMatching:
         removed = [
             f
             for f in result.bundle_findings
-            if f.kind == ChangeKind.BUNDLE_MANIFEST_INSTANTIATION_REMOVED
+            if f.kind == ChangeKind.BUNDLE_MANIFEST_ENTRY_UNSATISFIED
         ]
         # First entry must NOT fire (float,dense is present);
         # second entry MUST fire (int,dense is not).
@@ -2337,7 +2337,7 @@ class TestManifestPatternMatching:
         removed = [
             f
             for f in result.bundle_findings
-            if f.kind == ChangeKind.BUNDLE_MANIFEST_INSTANTIATION_REMOVED
+            if f.kind == ChangeKind.BUNDLE_MANIFEST_ENTRY_UNSATISFIED
         ]
         # Exactly two findings, one for each missing instantiation.
         assert len(removed) == 2

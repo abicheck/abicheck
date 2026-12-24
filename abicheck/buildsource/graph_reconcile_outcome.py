@@ -32,8 +32,8 @@ from collections import Counter
 from dataclasses import dataclass
 
 from abicheck.model.entity_identity import CanonicalIdentity
-from abicheck.model.graph_facts import GraphNode
 
+from ..model.declared_name import declared_name
 from ..model.graph_identity import (
     closure_location_free_identity,
     closure_marker_locations,
@@ -97,16 +97,6 @@ _COORDINATE_ONLY_KINDS: frozenset[str] = frozenset(
 )
 
 
-def own_file(node: GraphNode) -> str:
-    """A node's own recorded declaring path as a comparison key -- the
-    fallback when no ``SOURCE_DECLARES`` edge names one. Its identity drops
-    an unanchored absolute path, but two such paths in one run must still
-    compare different: "unknown" is not "same file"."""
-    return project_layout_spelling(
-        str(node.attrs.get("def_file") or node.attrs.get("file") or "")
-    )
-
-
 def _pair_files(
     old_identity: CanonicalIdentity,
     new_identity: CanonicalIdentity,
@@ -116,9 +106,9 @@ def _pair_files(
 ) -> tuple[str, str]:
     """Each side's declaring file for the move comparison.
 
-    When both sides declare the entity in a common file
-    (*declaring_file_shared*, the shared file passed as both declaring
-    files), that shared evidence says it did not move, and it overrides each
+    *declaring_file_shared* makes the two passed files decide on their own:
+    each is spelled from a known source root, or both sides declare the entity
+    in a common file, passed as both declaring files. That shared evidence says it did not move, and it overrides each
     identity's own ``def_file`` prefix -- otherwise old ``def_file=a.h`` vs
     new ``def_file=b.h``, both declared in ``{a.h, b.h}``, read as a move.
     """
@@ -238,9 +228,16 @@ def classify(
         new_declaring_file,
         declaring_file_shared,
     )
-    old_key = closure_location_free_identity(old_qn)
-    new_key = closure_location_free_identity(new_qn)
-    renamed = bool(old_qn) and bool(new_qn) and old_key != new_key
+    # A node labelled with a mangled symbol is compared by the name that symbol
+    # declares: `_ZL1hi` -> `_ZL1hl` is `h` with another parameter type, not a
+    # rename. A symbol that cannot be decoded establishes nothing.
+    old_name, new_name = declared_name(old_qn), declared_name(new_qn)
+    renamed = (
+        bool(old_name)
+        and bool(new_name)
+        and closure_location_free_identity(old_name or "")
+        != closure_location_free_identity(new_name or "")
+    )
     # The marker fallback closes the hole dropping the declaring-file gate
     # would otherwise open (Codex review, PR #1228, fresh evidence beyond
     # the same-basename ambiguity): closure_location_free_identity drops

@@ -175,12 +175,13 @@ def render_no_baseline_sarif(doc: NoBaselineDocument) -> dict[str, Any]:
     ``exitCodeDescription`` are derived from ``DiffResult.verdict``, which
     on a self-compare reads ``NO_CHANGE`` -- a compatibility claim ADR-068
     D2 forbids this run from making). The *per-finding* metadata is reused
-    rather than reinvented, though: ``_rule_for``/``_severity`` are
-    imported from that same module, so a rule id, help URI and level mean
+    rather than reinvented, though: ``rule_for``/``_severity``'s
+    owners are the ones that document uses, so a rule id, help URI and level mean
     exactly what they mean in a two-sided SARIF document and a code-scanning
     consumer needs no special case.
     """
-    from ..sarif import _rule_for, _tool_version
+    from ..sarif import _tool_version
+    from .sarif_properties import rule_for
 
     rules: dict[str, dict[str, Any]] = {}
     results: list[dict[str, Any]] = []
@@ -192,7 +193,7 @@ def render_no_baseline_sarif(doc: NoBaselineDocument) -> dict[str, Any]:
     for finding, suppressed, provenance in [(f, False, None) for f in doc.findings] + [
         (entry, True, suppression_provenance_of(entry)) for entry in doc.suppressed
     ]:
-        rule = _rule_for(finding.change.kind)
+        rule = rule_for(finding.change.kind)
         rules.setdefault(rule["id"], rule)
         results.append(
             _sarif_result(

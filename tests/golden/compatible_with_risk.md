@@ -101,18 +101,18 @@
 
 ### 1. `GLIBC_2.34`
 
-- **Observed:** added
-- **Implication:** New symbol version requirement: GLIBC_2.34 (from libc.so.6)
-- **Action:** Review the detailed finding and its evidence.
+- **Observed:** New symbol version requirement: GLIBC_2.34 (from libc.so.6)
+- **Implication:** Requires a newer symbol version than old system provides; may fail to load on older systems.
+- **Action:** Make sure every supported target ships the new dependency, or drop it. Consumers should check their target systems.
 - **Gate contribution:** 0 finding(s)
 - **Members:** `35180fb322cb60f6`
 - **Exact symbols:** `GLIBC_2.34`
 
 ### 2. `libc.so.6:GLIBC`
 
-- **Observed:** modified
-- **Implication:** Runtime floor raised for libc.so.6: GLIBC_2.5 → GLIBC_2.34 (required by: (no import evidence captured))
-- **Action:** Review the detailed finding and its evidence.
+- **Observed:** Runtime floor raised for libc.so.6: GLIBC_2.5 → GLIBC_2.34 (required by: (no import evidence captured))
+- **Implication:** The maximum symbol version this binary requires from a provider library rose (e.g. GLIBC_2.28 → GLIBC_2.34). The binary is interface-identical for existing consumers but no longer loads on runtimes older than the new floor — a deployment-envelope change, typically caused by rebuilding/relinking on a newer distro or sysroot rather than by a source change. Check the listed symbols: a floor pulled up only by symbols like __libc_start_main is a pure relink artifact; a new API symbol means the code now genuinely depends on the newer runtime.
+- **Action:** Build against the oldest runtime or OS you support, or announce the raised minimum. Consumers should check their target systems.
 - **Gate contribution:** 0 finding(s)
 - **Members:** `a564f2a932181d50`
 - **Exact symbols:** `libc.so.6:GLIBC`

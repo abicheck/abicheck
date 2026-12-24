@@ -273,12 +273,12 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     (
         "BUNDLE_DUPLICATE_PROVIDER",
         "bundle_duplicate_provider",
-        "PR H (CLI cleanup phase two, ADR-056): the same default-visibility -- symbol name is exported by 2+ libraries in one --artifact-set audit. -- Which library a consumer resolves against then depends on load order -- / symbol interposition, not a declared contract. RISK -- an audit has -- no old side to say whether this is new or long-standing. Linker- -- synthesized per-object boilerplate (_edata/_end/...) is excluded. See -- abicheck/bundle_detectors.py:_detect_duplicate_providers.",
+        "Two or more libraries of one release define the same strong, default -- symbol, so load order picks one. A comparison reports an ambiguity the -- release adds; `compare --no-baseline DIR` reports every one. RISK. See -- abicheck/bundle_detectors.py:_detect_duplicate_providers.",
     ),
     (
         "BUNDLE_MANIFEST_ENTRY_UNSATISFIED",
         "bundle_manifest_entry_unsatisfied",
-        "PR H (CLI cleanup phase two, ADR-056): the audit-mode (no old side) -- sibling of BUNDLE_MANIFEST_INSTANTIATION_REMOVED -- an opt-in -- scan --artifact-set --manifest ownership promise (missing entirely, or -- matched but provided by a library other than the one the manifest -- names) is unsatisfied by this one declared set. RISK, not BREAKING: -- there is no diff to confirm a regression, only that the promise does -- not hold right now. See abicheck/bundle_detectors.py:_detect_manifest_ownership.",
+        "An --instantiation-manifest promise the release does not keep, where -- nothing was removed: the old release did not keep it either, or there is -- no old release. RISK, unlike BUNDLE_MANIFEST_INSTANTIATION_REMOVED, -- which is a promise the old release kept.",
     ),
     (
         "CTOR_EXPLICIT_ADDED",

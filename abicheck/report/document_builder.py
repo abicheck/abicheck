@@ -218,10 +218,16 @@ def build_report_document(
     )
     accepted = accepted_break_ids(result)
     review_groups = build_review_groups(
-        displayed_findings, severity_config=severity_config, accepted=accepted
+        displayed_findings,
+        severity_config=severity_config,
+        accepted=accepted,
+        evidence_tiers=result.evidence_tiers,
     )
     all_review_groups = build_review_groups(
-        all_findings, severity_config=severity_config, accepted=accepted
+        all_findings,
+        severity_config=severity_config,
+        accepted=accepted,
+        evidence_tiers=result.evidence_tiers,
     )
     d["review_groups"] = [group.to_dict() for group in review_groups]
     audit_value = d["disposition_audit"]

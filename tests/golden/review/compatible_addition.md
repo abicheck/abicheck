@@ -9,9 +9,9 @@
 
 **Review:** 0 gating finding(s) in 0 gating group(s); 1 retained group(s) total
 
-1. **helper** — added
-   New public function: helper
-   Action: Review the detailed finding and its evidence.
+1. **helper** — New public function: helper
+   New function available; existing binaries are unaffected.
+   Action: Confirm that the new API is intentional and documented; once released it has to be kept.
    Findings: func_added
 
 | Category | Count |

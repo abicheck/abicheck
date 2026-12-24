@@ -103,7 +103,7 @@ KIND_NAMES_3: tuple[tuple[str, str, str | None], ...] = (
     (
         "IDENTITY_COLLISION_DETECTED",
         "identity_collision_detected",
-        "two distinct declarations (proven by differing clang USR) share one SourceEntity.identity() key → RISK",
+        "two distinct declarations (proven by USR, or by file and body for internal linkage) share one SourceEntity.identity() key → RISK",
     ),
     (
         "COMPILE_CONTEXT_CONFLICT",

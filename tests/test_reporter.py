@@ -352,8 +352,8 @@ class TestEvidenceStatusInJson:
         d = json.loads(to_json(r))
         by_symbol = {c["symbol"]: c["recommended_action"] for c in d["changes"]}
         assert by_symbol == {
-            "s1": "recompile_and_relink_required",
-            "s2": "recompile_required",
+            "s1": "source_change_required",
+            "s2": "source_change_required",
             "s3": "verify_deployment_compatibility",
             "s4": "review_recommended",
             "s5": "no_action_required",

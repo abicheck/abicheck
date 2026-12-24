@@ -24,7 +24,9 @@ def _restore(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
 @pytest.mark.parametrize("phase", ["stats", "some.module.x_f__mutmut_1", "fail", ""])
 def test_only_the_stats_phase_is_withheld_from_children(_restore, phase: str) -> None:  # type: ignore[no-untyped-def]
     monkeypatch = _restore
-    trampoline._mutant_under_test = None
+    # What a process started with this phase holds: mutmut reads the variable
+    # once, when the trampoline is imported.
+    trampoline._mutant_under_test = phase
     if phase:
         monkeypatch.setenv("MUTANT_UNDER_TEST", phase)
     else:

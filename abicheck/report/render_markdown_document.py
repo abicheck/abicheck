@@ -385,15 +385,12 @@ def _review_namespace_root(display_name: str) -> str:
 
 def _review_group_families(
     groups: list[Mapping[str, Any]],
-) -> list[tuple[tuple[str, str], dict[str, Any]]]:
-    """Collapse groups that share a namespace root and an observed transition.
+) -> list[tuple[tuple[str, str, str, str], dict[str, Any]]]:
+    """Collapse groups that share a namespace root, transition and advice.
 
-    Consequence and action are not part of the key: for ordinary findings the
-    consequence is that finding's own description, which names the symbol, so
-    keying on it would leave every symbol in its own family again. They are
-    shown only when every member of the family agrees; otherwise the family
-    says so and points at the JSON. Each family keeps counts and a few example
-    names; nothing is dropped, only folded."""
+    The consequence and action depend on the kind and its grade, not on the
+    symbol, so a family always has one of each to state. Each family keeps
+    counts and a few example names; nothing is dropped, only folded."""
     from ..demangle import demangle_batch
 
     # One c++filt call for every mangled name, so _review_namespace_root's
@@ -405,15 +402,15 @@ def _review_group_families(
             if name.startswith("_Z")
         ]
     )
-    families: dict[tuple[str, str], dict[str, Any]] = {}
+    families: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     for group in groups:
         name = str(group.get("display_name", "?"))
         key = (
             _review_namespace_root(name),
             str(group.get("transition", "unknown transition")),
+            str(group.get("consequence", "see member findings")),
+            str(group.get("action", "review member findings")),
         )
-        consequence = str(group.get("consequence", "see member findings"))
-        action = str(group.get("action", "review member findings"))
         family = families.setdefault(
             key,
             {
@@ -421,15 +418,7 @@ def _review_group_families(
                 "gating": 0,
                 "members": 0,
                 "examples": [],
-                "consequence": consequence,
-                "action": action,
-                "uniform": True,
             },
-        )
-        family["uniform"] = (
-            family["uniform"]
-            and consequence == family["consequence"]
-            and action == family["action"]
         )
         family["groups"] += 1
         family["gating"] += gating_totals((group,))[0]
@@ -464,7 +453,7 @@ def _render_review_groups_from_mapping(value: Any) -> list[str]:
         "in the JSON `review_groups`."
     )
     lines = ["", "## Related review groups", "", summary, ""]
-    for index, ((root, transition), family) in enumerate(
+    for index, ((root, transition, consequence, action), family) in enumerate(
         families[:_REVIEW_FAMILY_LIMIT], 1
     ):
         if family["groups"] == 1:
@@ -476,9 +465,9 @@ def _render_review_groups_from_mapping(value: Any) -> list[str]:
                     f"### {index}. {md_text(clip_name(group.get('display_name', '?')), code=True)}"
                 ),
                 "",
-                clip(f"- **Observed:** {transition}"),
-                clip(f"- **Implication:** {family['consequence']}"),
-                clip(f"- **Action:** {family['action']}"),
+                clip(f"- **Observed:** {group.get('observed') or transition}"),
+                clip(f"- **Implication:** {consequence}"),
+                clip(f"- **Action:** {action}"),
                 f"- **Gate contribution:** {family['gating']} finding(s)",
                 clip(f"- **Members:** {_capped_list(group.get('member_finding_ids'))}"),
                 clip(
@@ -488,10 +477,6 @@ def _render_review_groups_from_mapping(value: Any) -> list[str]:
             ]
             continue
         examples = example_names(family["examples"], total=family["groups"])
-        if family["uniform"]:
-            consequence, action = family["consequence"], family["action"]
-        else:
-            consequence = action = "varies by member; see the JSON `review_groups`"
         lines += [
             clip(
                 f"### {index}. {md_text(clip_name(root), code=True)} "

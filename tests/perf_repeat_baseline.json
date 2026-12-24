@@ -97,6 +97,7 @@
     "abicheck/compare/surface_reconcile.py(_alias_resolver.<locals>._resolve)": 424,
     "abicheck/compare/surface_reconcile.py(_drop_elf_memos)": 14,
     "abicheck/compare/surface_reconcile.py(cached_reconciliation)": 384,
+    "abicheck/compare/template_instance_absence.py(uninstantiated)": 102,
     "abicheck/compare/template_param_defaults.py(_pattern_records)": 4,
     "abicheck/compare/template_surface.py(_cached)": 152,
     "abicheck/compare/template_surface.py(_needs_demangle)": 5044,
@@ -138,7 +139,7 @@
     "abicheck/diff_filtering.py(_type_used_by_value)": 166,
     "abicheck/diff_helpers.py(_malformed_unit_typed_transition)": 159,
     "abicheck/diff_helpers.py(_normalize_type_spelling)": 318,
-    "abicheck/diff_helpers.py(build_type_map)": 94,
+    "abicheck/diff_helpers.py(build_type_map)": 80,
     "abicheck/diff_helpers.py(typedef_diff_maps)": 28,
     "abicheck/diff_helpers.py(typedef_side_trusts_qualified)": 84,
     "abicheck/diff_integer_model.py(_int_width_bucket)": 1649,
@@ -334,5 +335,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 233369
+  "total": 233457
 }

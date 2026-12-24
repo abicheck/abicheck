@@ -252,8 +252,8 @@ def test_review_digest_groups_carry_the_use_cases(tmp_path: Path) -> None:
         ],
     )
     text = out.read_text(encoding="utf-8")
-    group_a = text.split("**a** — removed", 1)[1].split("\n\n", 1)[0]
-    group_b = text.split("**b** — removed", 1)[1].split("\n\n", 1)[0]
+    group_a = text.split("**a** — ", 1)[1].split("\n\n", 1)[0]
+    group_b = text.split("**b** — ", 1)[1].split("\n\n", 1)[0]
     assert "Affects use cases: serve, train" in group_a, res.output + text
     assert "Affects use cases" not in group_b
 

@@ -99,6 +99,9 @@ def parse_dynsym_entries(
             continue
 
         sym_type = _TYPE_MAP.get(type_str, SymbolType.OTHER)
+        if sym.entry.st_shndx == "SHN_COMMON" and sym_type is SymbolType.OBJECT:
+            # gold marks an unallocated common symbol by its section alone.
+            sym_type = SymbolType.COMMON
         if not name:
             # A defined, global, visible entry with no name is a corrupt
             # .dynsym entry (its st_name points outside .dynstr), not an export.

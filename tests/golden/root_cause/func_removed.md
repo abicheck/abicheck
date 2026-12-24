@@ -65,7 +65,7 @@
 ### `_Z6helperi` (1 finding)
 
 - **func_removed**: Public function removed: helper (`helper`)
-  > Old binaries call a symbol that no longer exists; dynamic linker will refuse to load or crash at call site. (Evidence note: this run's available evidence does not fully confirm this specific finding -- treat the consequence above as plausible, not confirmed.)
+  > Already-built consumers that use this function fail to load, or crash at the first call when binding is lazy, because the symbol is gone. Rebuilding does not help while the source still calls it. (Evidence note: this run's available evidence does not fully confirm this specific finding -- treat the consequence above as plausible, not confirmed.)
 
 ---
 ## Legend

@@ -59,6 +59,7 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_l2_pointer_layout.py",
+                "tests/test_unmeasured_template_and_anonymous_members.py",
                 "tests/test_l2_pointer_layout_integration.py",
                 "tests/test_layout_build_config_unverified.py",
                 # A layout that fits packed and natural alike decides neither.
@@ -137,6 +138,7 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_family_f3_identity.py",
+                "tests/test_graph_source_roots.py",
                 # Root type identity: generated spellings, one edit or two.
                 "tests/test_root_type_matching.py",
                 "tests/test_graph_reconcile_specializations.py",

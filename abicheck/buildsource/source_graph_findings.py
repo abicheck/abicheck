@@ -57,6 +57,7 @@ from ..model.source_graph_coverage import (
 from ..model.source_graph_query import format_dependency_path, kind_map, label_map
 from . import dependency_renames
 from .dependency_paths import _dependency_path, _dependency_reachability
+from .graph_public_headers import compiled_public_headers, generated_public_headers
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -112,23 +113,6 @@ def _public_types(graph: SourceGraphSummary) -> set[str]:
         ):
             out.add(e.dst)
     return out
-
-
-def _generated_in_public_closure(graph: SourceGraphSummary) -> set[str]:
-    """``generated_file`` ids that are exposed as a target's public header.
-
-    A generated file in the public declaration closure is one a target lists as
-    a public header (``TARGET_HAS_PUBLIC_HEADER`` → ``generated_file``) — e.g. a
-    generated ``config.h``. That is the common, well-defined signal; richer
-    "generated file declares a public entity" detection awaits the include-graph
-    phase, which gives generated files and headers a shared identity.
-    """
-    kinds = kind_map(graph)
-    return {
-        e.dst
-        for e in graph.edges
-        if e.kind == "TARGET_HAS_PUBLIC_HEADER" and kinds.get(e.dst) == "generated_file"
-    }
 
 
 def _public_entry_call_reachability(
@@ -695,20 +679,6 @@ def _common_dependency_edge_kinds(
     return frozenset(common)
 
 
-def _public_headers_in_include_graph(graph: SourceGraphSummary) -> set[str]:
-    """Public-header node ids that actually appear in the compiled include graph.
-
-    A public header (``TARGET_HAS_PUBLIC_HEADER`` target) that is also the target
-    of a ``COMPILE_UNIT_INCLUDES_FILE`` edge — i.e. the build genuinely compiled
-    a TU that included it. Returns ``set()`` when no include edges were collected.
-    """
-    included = {e.dst for e in graph.edges if e.kind == "COMPILE_UNIT_INCLUDES_FILE"}
-    if not included:
-        return set()
-    public = {e.dst for e in graph.edges if e.kind == "TARGET_HAS_PUBLIC_HEADER"}
-    return public & included
-
-
 def _option_symbol_edges(graph: SourceGraphSummary) -> set[tuple[str, str]]:
     """``(build_option, binary_symbol)`` pairs from ``BUILD_OPTION_AFFECTS_SYMBOL``."""
     return {
@@ -947,10 +917,7 @@ def _public_reachability_findings(
 
 
 def _generated_public_closure_findings(
-    old: SourceGraphSummary,
-    new: SourceGraphSummary,
-    new_labels: dict[str, str],
-    boundary: str,
+    old: SourceGraphSummary, new: SourceGraphSummary, boundary: str
 ) -> list[Change]:
     """Generated files that newly entered the public declaration closure."""
     from ..model.change import Change
@@ -959,11 +926,9 @@ def _generated_public_closure_findings(
     findings: list[Change] = []
     if not source_graph_covers(old, "TARGET_HAS_PUBLIC_HEADER"):
         return findings  # OLD's closure absence unproven (gap A5)
-    newly_generated = _generated_in_public_closure(new) - _generated_in_public_closure(
-        old
-    )
-    for gen in sorted(newly_generated):
-        label = new_labels.get(gen, gen)
+    if not any(node.kind == "target" for node in old.nodes):
+        return findings  # A graph stored with no targets never looked for any.
+    for label in sorted(generated_public_headers(new) - generated_public_headers(old)):
         findings.append(
             # ADR-052 D2 follow-up: not cached -- see
             # _mapping_drift_findings's comment above.
@@ -1064,7 +1029,7 @@ def _include_graph_fully_covered(graph: SourceGraphSummary) -> bool:
     Deliberately checks only the build-integrated ``"include_graph"`` name
     directly — never :func:`_include_graph_covered`/:func:`_pass_ran`'s
     header-only-graph alias — and additionally requires at least one
-    ``TARGET_HAS_PUBLIC_HEADER`` edge. :func:`_public_headers_in_include_graph`
+    ``TARGET_HAS_PUBLIC_HEADER`` edge. :func:`compiled_public_headers`
     needs exactly that edge kind to recognize a header as "public"; a
     header-only graph (``header_graph.py``) has no build-integrated "target"
     concept at all and never emits it (it marks visibility via a node
@@ -1086,11 +1051,7 @@ def _include_graph_fully_covered(graph: SourceGraphSummary) -> bool:
 
 
 def _include_graph_drift_findings(
-    old: SourceGraphSummary,
-    new: SourceGraphSummary,
-    old_labels: dict[str, str],
-    new_labels: dict[str, str],
-    boundary: str,
+    old: SourceGraphSummary, new: SourceGraphSummary, boundary: str
 ) -> list[Change]:
     """Public headers entering/leaving the compiled include graph.
 
@@ -1127,10 +1088,7 @@ def _include_graph_drift_findings(
 
     findings: list[Change] = []
     # Needs COMPILE_UNIT_INCLUDES_FILE edges from a depfile/-M include extractor.
-    old_inc, new_inc = (
-        _public_headers_in_include_graph(old),
-        _public_headers_in_include_graph(new),
-    )
+    old_inc, new_inc = compiled_public_headers(old), compiled_public_headers(new)
     old_scope = _pass_scope(old, "include_graph")
     new_scope = _pass_scope(new, "include_graph")
     same_narrowed_scope = (
@@ -1143,9 +1101,8 @@ def _include_graph_drift_findings(
     new_covered = _include_graph_fully_covered(new) or same_narrowed_scope
     entered = sorted(new_inc - old_inc) if old_covered else []
     left = sorted(old_inc - new_inc) if new_covered else []
-    for hdr in entered + left:
-        is_entered = hdr in new_inc
-        label = (new_labels if is_entered else old_labels).get(hdr, hdr)
+    for label in entered + left:
+        is_entered = label in new_inc
         findings.append(
             # ADR-052 D2 follow-up: not cached -- see
             # _mapping_drift_findings's comment above.
@@ -1444,6 +1401,8 @@ def _target_dependency_findings(
     findings: list[Change] = []
     if not source_graph_covers(old, "TARGET_DEPENDS_ON"):
         return findings  # OLD's edge absence unproven (gap A5)
+    if not any(node.kind == "target" for node in old.nodes):
+        return findings  # A graph stored with no targets never looked for any.
     added_target_deps = _target_dependency_edges(new) - _target_dependency_edges(old)
     for target, dep in sorted(added_target_deps):
         tlabel = new_labels.get(target, target)
@@ -1641,11 +1600,9 @@ def diff_source_graph_findings(
     findings += _public_reachability_findings(
         old, new, old_labels, new_labels, boundary
     )
-    findings += _generated_public_closure_findings(old, new, new_labels, boundary)
+    findings += _generated_public_closure_findings(old, new, boundary)
     findings += _call_reachability_findings(old, new, new_labels, boundary)
-    findings += _include_graph_drift_findings(
-        old, new, old_labels, new_labels, boundary
-    )
+    findings += _include_graph_drift_findings(old, new, boundary)
     findings += _build_option_reach_findings(old, new, new_labels, boundary)
     from .graph_reconcile import reconcile_graph_diff
 

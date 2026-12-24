@@ -38,23 +38,19 @@ from collections.abc import Iterable, Sequence
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from ..model.link_facts import claimed_inputs, link_key, normalize_source_path
+from ..model.link_facts import link_key, normalize_source_path
 from .adapters.adapter_shared import derive_build_options
 from .build_evidence import (
     OTHER_TARGETS_SCOPE,
     BuildEvidence,
-    CompileUnit,
-    LinkUnit,
     TargetKind,
     TargetScope,
 )
+from .target_members import Members, split_units
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
-
-#: A dependency of these kinds ships as its own file, so what it was compiled
-#: with is not part of the dependent library.
-_SEPARATE_KINDS = frozenset({TargetKind.SHARED_LIBRARY, TargetKind.EXECUTABLE})
+    from .source_abi import SourceAbiTu
 
 #: What the collectors prefix a note about the user's own input with.
 _ADVISORY_PREFIXES = ("build_dirs:", "build.targets:", "build.configure_args")
@@ -96,7 +92,7 @@ def scope_to_targets(ev: BuildEvidence, requested: Sequence[str]) -> None:
     missing = sorted(set(requested) - set(resolved))
     if missing:
         ev.diagnostics.append(f"build.targets: no target matches {missing}")
-    members = _Members(ev, roots)
+    members = Members(ev, roots)
     before = len(ev.compile_units)
     ev.compile_units = [u for u in ev.compile_units if members.owns(u) is not False]
     ev.link_units = [u for u in ev.link_units if members.owns_link(u)]
@@ -138,9 +134,7 @@ def attribute_library(ev: BuildEvidence, names: Iterable[str]) -> bool:
     roots = _library_roots(ev, [n for n in names if n])
     if not roots:
         return False
-    members = _Members(ev, roots)
-    foreign = [u for u in ev.compile_units if members.owns(u) is False]
-    own = [u for u in ev.compile_units if members.owns(u) is not False]
+    own, foreign = split_units(ev, roots)
     if not own:
         return False
     ev.library_targets = sorted(roots)
@@ -160,47 +154,17 @@ def attribute_library(ev: BuildEvidence, names: Iterable[str]) -> bool:
     return True
 
 
-class _Members:
-    """Membership of compile and link units in a set of root targets."""
+def library_target(build: BuildEvidence, tus: Iterable[SourceAbiTu]) -> str:
+    """The one target the compared library is, among those its sources name.
 
-    def __init__(self, ev: BuildEvidence, roots: set[str]) -> None:
-        self.targets = _static_closure(ev, roots)
-        self._links = {link_key(u): u for u in ev.link_units}
-        self._claims = claimed_inputs(ev.link_units)
-        self._roots = {r for r in roots if r in self._links}
-
-    def owns(self, unit: CompileUnit) -> bool | None:
-        """True/False when the build says so, ``None`` when it does not."""
-        if unit.target_id:
-            return unit.target_id in self.targets
-        users: set[str] = set()
-        for path in (unit.output, unit.source):
-            if path:
-                users |= self._claims.get(normalize_source_path(path), set())
-        return bool(users & self._roots) if users else None
-
-    def owns_link(self, unit: LinkUnit) -> bool:
-        if unit.target_id:
-            return unit.target_id in self.targets
-        return link_key(unit) in self._roots or bool(
-            self._claims.get(normalize_source_path(unit.output), set()) & self._roots
-        )
-
-
-def _static_closure(ev: BuildEvidence, roots: set[str]) -> set[str]:
-    """*roots* and every target whose objects end up inside them."""
-    by_id = {t.id: t for t in ev.targets}
-    closure = set(roots)
-    stack = list(roots)
-    while stack:
-        target = by_id.get(stack.pop())
-        for dep_id in target.dependencies if target is not None else []:
-            dep = by_id.get(dep_id)
-            if dep_id in closure or (dep is not None and dep.kind in _SEPARATE_KINDS):
-                continue
-            closure.add(dep_id)
-            stack.append(dep_id)
-    return closure
+    ``""`` when several could be: attributing exports to the wrong target
+    would be worse than attributing them to none.
+    """
+    present = {tu.target_id for tu in tus if tu.target_id}
+    if len(present) > 1:
+        shared = {t.id for t in build.targets if t.kind is TargetKind.SHARED_LIBRARY}
+        present &= shared
+    return next(iter(present)) if len(present) == 1 else ""
 
 
 def _basename(path: str) -> str:

@@ -309,8 +309,8 @@ class TestCompareStoredBundleFactsPair:
         """When no explicit --manifest is given and only the NEW document
         captured one, it must still be consulted -- compare_bundle_from_
         facts()'s own precedence (explicit, else OLD's manifest) silently
-        drops a NEW-only manifest, which would hide a real missing-symbol
-        regression (Codex review, PR #1060)."""
+        drops a NEW-only manifest, which would hide a promise the release
+        does not keep (Codex review, PR #1060)."""
         from abicheck.bundle_manifest import InstantiationManifest, ManifestEntry
         from abicheck.serialization import save_bundle_facts
 
@@ -341,7 +341,7 @@ class TestCompareStoredBundleFactsPair:
         result = compare_stored_bundle_facts_pair(old_path, new_path)
 
         assert any(
-            f.kind.name == "BUNDLE_MANIFEST_INSTANTIATION_REMOVED"
+            f.kind.name == "BUNDLE_MANIFEST_ENTRY_UNSATISFIED"
             for f in result.bundle_findings
         )
 

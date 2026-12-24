@@ -331,7 +331,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "soname_missing",
         _C,
-        impact="Library has no SONAME; package managers and ldconfig cannot track versions.",
+        impact="A library without a SONAME makes consumers record its file name instead, so package managers and ldconfig cannot tell compatible from incompatible versions.",
         description_template="Old library has no SONAME (bad practice — packaging/ldconfig will fail); new library correctly defines SONAME {new}",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -351,15 +351,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "static_tls_introduced",
         _R,
-        impact="The library set DF_STATIC_TLS: it now uses the static "
-        "(initial-exec / local-exec) TLS model. Such a library can no "
-        "longer be reliably dlopen()ed — the dynamic loader may fail with "
-        "'cannot allocate memory in static TLS block' when the process's "
-        "static TLS surplus is exhausted. Link-time consumers are "
-        "unaffected, so this defaults to RISK; gate it to break via the "
-        "plugin/security policy if the library is meant to be dlopen-loadable. "
-        "The flag-level TLS_MODEL_CHANGED (L3) explains which build flag "
-        "caused it; this kind proves the artifact effect.",
+        impact="The library now uses the static thread-local storage model. Loading it with dlopen can fail with 'cannot allocate memory in static TLS block' once the space the process reserved is used up. Consumers that link to it directly are not affected.",
         description_template="Static-TLS model introduced (DF_STATIC_TLS set): the library may no longer be reliably dlopen()ed",
         entity=_ENT.BINARY,
         contract_subject=_CS.BINARY_WIDE,
@@ -395,15 +387,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "struct_return_convention_changed",
         _B,
-        impact="The aggregate (struct/class/union) return convention changed for a "
-        "public function — e.g. a small struct that was returned in registers "
-        "is now returned via a hidden caller-provided pointer (sret), or vice "
-        "versa (-freg-struct-return ↔ -fpcc-struct-return, or a "
-        "triviality/size change that crosses the register-return threshold). "
-        "Callers and callee disagree on where the result lives, so the return "
-        "value is read from the wrong location — silent corruption or a crash. "
-        "Proven from DWARF/ABI facts, so BREAKING; the flag-only signal stays "
-        "as the generic abi_relevant_build_flag_changed (RISK).",
+        impact="The way this function returns its struct changed between registers and a hidden pointer to memory supplied by the caller. An already-built caller looks for the result in the wrong place and reads garbage or crashes.",
         policy_overrides={"plugin_abi": _C},
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -504,11 +488,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "symbol_binding_became_unique",
         _R,
-        impact="An exported symbol's binding became STB_GNU_UNIQUE. GNU-unique "
-        "symbols are enforced as process-wide unique by the dynamic loader, "
-        "and a library that defines one becomes non-unloadable — dlclose() "
-        "is inhibited for it. Changes loader semantics for consumers that "
-        "rely on unloading. RISK.",
+        impact="An exported symbol's binding became STB_GNU_UNIQUE. GNU-unique symbols are enforced as process-wide unique by the dynamic loader, and a library that defines one becomes non-unloadable — dlclose() is inhibited for it. Changes loader semantics for consumers that rely on unloading.",
         description_template="Symbol binding became GNU_UNIQUE: {name} — inhibits dlclose() on this library",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
@@ -518,7 +498,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "symbol_binding_changed",
         _C,
-        impact="GLOBAL→WEAK binding lets interposers override unexpectedly; old code may get wrong implementation.",
+        impact="The export changed from global to weak. The dynamic loader treats both alike by default, so built consumers still resolve it. When objects are linked together, a strong definition of the same name now replaces this one silently instead of causing a duplicate-symbol error.",
         description_template="Symbol binding changed: {name} ({old} → {new})",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
@@ -528,11 +508,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "symbol_binding_lost_unique",
         _R,
-        impact="An exported symbol's binding was STB_GNU_UNIQUE and is no longer. "
-        "The process-wide ODR-uniqueness guarantee that consumers may have "
-        "relied on (a single shared instance of an inline/template static "
-        "across all DSOs) is gone; duplicate per-DSO instances may reappear. "
-        "RISK.",
+        impact="An exported symbol's binding was STB_GNU_UNIQUE and is no longer. The process-wide ODR-uniqueness guarantee that consumers may have relied on (a single shared instance of an inline/template static across all DSOs) is gone; duplicate per-DSO instances may reappear.",
         description_template="Symbol binding lost GNU_UNIQUE: {name} — process-wide uniqueness guarantee removed",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
@@ -591,7 +567,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "symbol_type_changed",
         _B,
-        impact="Symbol type changed (e.g. FUNC→OBJECT); callers using wrong calling convention.",
+        impact="The exported symbol now names a different kind of object (for example data instead of code). A consumer that calls or reads it the old way crashes or reads unrelated bytes.",
         description_template="Symbol type changed: {name} ({old} → {new})",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
@@ -772,7 +748,7 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "toolchain_flag_drift",
         _C,
-        impact="Compiler flags differ between versions; may cause subtle ABI mismatches.",
+        impact="Flags that can affect the ABI (packing, enumeration size, default char sign and similar) differ between the two builds. Any concrete effect on layout or symbols is reported as its own finding.",
         entity=_ENT.BINARY,
         contract_subject=_CS.BUILD_FACT,
         operation=_OP.MODIFIED,

@@ -80,7 +80,7 @@
     },
     {
       "path": "abicheck/buildsource/cross_source_checks.py",
-      "baseline_lines": 1683,
+      "baseline_lines": 1680,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -102,7 +102,7 @@
     },
     {
       "path": "abicheck/buildsource/graph_reconcile.py",
-      "baseline_lines": 908,
+      "baseline_lines": 893,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -190,7 +190,7 @@
     },
     {
       "path": "abicheck/buildsource/source_graph_findings.py",
-      "baseline_lines": 1665,
+      "baseline_lines": 1622,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -201,7 +201,7 @@
     },
     {
       "path": "abicheck/buildsource/source_link.py",
-      "baseline_lines": 1662,
+      "baseline_lines": 1622,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -487,7 +487,7 @@
     },
     {
       "path": "abicheck/diff_symbols.py",
-      "baseline_lines": 1253,
+      "baseline_lines": 1252,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -509,7 +509,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1207,
+      "baseline_lines": 1203,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -696,7 +696,7 @@
     },
     {
       "path": "abicheck/pr_comment.py",
-      "baseline_lines": 1434,
+      "baseline_lines": 1433,
       "target": "report",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -707,7 +707,7 @@
     },
     {
       "path": "abicheck/sarif.py",
-      "baseline_lines": 1199,
+      "baseline_lines": 1169,
       "target": "report",
       "rule": "no_growth",
       "disposition": "migrate",

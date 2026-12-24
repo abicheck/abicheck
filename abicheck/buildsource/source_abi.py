@@ -34,6 +34,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..model.graph_identity import closure_location_free_identity
 from .model import LayerConfidence
 
 #: Source-ABI schema version, independent of the pack/build/snapshot versions
@@ -280,7 +281,12 @@ class SourceEntity:
         )
 
     def changed_typedef_targets(self, other: SourceEntity) -> tuple[str, str] | None:
-        """Report distinct typedef targets, preferring two resolved identities."""
+        """Report distinct typedef targets, preferring two resolved identities.
+
+        Clang spells an unnamed target with its file, line and column, so
+        ``typedef struct {...} *P`` moved down a line has another hash and
+        value; where it is declared is not what it names.
+        """
         left = self.relations.get(RECORD_ALIAS_TARGET)
         right = other.relations.get(RECORD_ALIAS_TARGET)
         old_target, new_target = (
@@ -289,6 +295,13 @@ class SourceEntity:
         if old_target == new_target:
             return None
         old_value, new_value = self.value or old_target, other.value or new_target
+        if (
+            not (left and right)
+            and old_value != new_value
+            and closure_location_free_identity(old_value)
+            == closure_location_free_identity(new_value)
+        ):
+            return None
         return (
             (old_value, new_value)
             if old_value != new_value
@@ -624,13 +637,12 @@ class SourceAbiSurface:
     #: clang carries no USR at all, so every entity's identity would gain or
     #: lose a USR suffix the moment collection switches producers, turning
     #: unrelated collection changes into spurious add+remove pairs across
-    #: the whole surface). Populated only when the linked producer stamped
-    #: a ``names["usr"]`` on **both** colliding entities and the two USRs
-    #: disagree -- a `usr` is clang's own globally stable, scope-aware
-    #: identity, so two different USRs sharing one ``identity()`` can only
-    #: mean two different declarations collided; never fires from a mere
-    #: "one side has no USR", which proves nothing either way. Each entry:
-    #: ``{"identity": ..., "qualified_name": ..., "usr_a": ..., "usr_b": ...}``.
+    #: the whole surface). Recorded only
+    #: when both entities carry evidence that proves them distinct
+    #: (:mod:`.declaration_collisions`): two clang USRs, or two
+    #: internal-linkage functions with different files and bodies. Evidence
+    #: on one side alone proves nothing. Each entry has ``identity`` and
+    #: ``qualified_name``, and ``usr_a``/``usr_b`` or ``file_a``/``file_b``.
     identity_collisions: list[dict[str, Any]] = field(default_factory=list)
     unmatched: dict[str, list[str]] = field(
         default_factory=lambda: {"symbols_without_decl": [], "decls_without_symbol": []}

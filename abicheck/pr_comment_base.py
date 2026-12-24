@@ -42,6 +42,7 @@ from .report.pr_comment_model import (
     CommentModel as CommentModel,
     Finding as Finding,
     escape_cell as escape_cell,
+    explanation_fields as explanation_fields,
 )
 
 # Kind value strings that constitute new public-API surface (the severity
