@@ -12,7 +12,7 @@
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "4cef17c9d4ed06c753e792e3b9d448b2412dd76d505bf3607902f0f5ee869fc8",
       "abicheck/dwarf_utils.py": "7d94088db18ebd8e734e6259c5fa784709fd19417ad02c3e243c8b41a18212eb",
-      "abicheck/elf_metadata.py": "058a027af8ce76efe9eed6c1a1d05c5cb2c683a8e45ebf0b9f3bfea68809e706",
+      "abicheck/elf_metadata.py": "ad6061295e64ba424840d1877c0dcc710bf5908fcb784c603a8c8a32d088a9b6",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
       "abicheck/extract/ar_archive.py": "b62c98844bf0191648d83ac8dd6790b738a072150543016d24485d21072848b3",
       "abicheck/extract/ar_archive_format.py": "38a51cae7762eb269af3788d5dca9cfe50de38d9b315f34fa31427f791cb7e62",
@@ -362,10 +362,10 @@
       "abicheck/workflows/dump/native.py": "26ac51754e67bfeeda1a4f67125695d9f4b991115274374f7bf2bb223e7c5ce7",
       "abicheck/workflows/dump/pe.py": "b5950147810e19eca68675ba6c11e85dd536888ec3db80b178f93cfe5d3d49aa"
     },
-    "fingerprint": "ce1eaf860c81fe7e3c8a6f992cf15ba957e6af0bf0699c8367e8d0b2fe8f54b8",
+    "fingerprint": "c605f30192b47e6f3c40954dc7df8ca2e57531fc3a519000a4e3c3bf7e2765c9",
     "generation": 150,
     "pending_release": true,
-    "reason": "A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. The build tree a query configured supplies targets and link steps."
+    "reason": "A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. The build tree a query configured supplies targets and link steps. An ELF section too large to read is a recorded read failure instead of a traceback; no snapshot was written before."
   },
   "resolver": {
     "files": {
