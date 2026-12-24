@@ -335,6 +335,24 @@ def test_elf_fast() -> None:  # test-quality: ok enforce() asserts
     _against_gap(_bytes_property(ELF, FAST), None)
 
 
+@pytest.mark.parametrize("size", [2**62, 2**64 - 1])
+def test_a_section_larger_than_memory_is_a_recorded_failure(size: int) -> None:
+    """Any one section claims *size* bytes: the read raises no memory error."""
+    from elftools.elf.elffile import ELFFile
+
+    seed = _so_seed(debug=False)
+    header = ELFFile(io.BytesIO(seed)).header
+    outcomes = []
+    for index in range(1, header["e_shnum"]):
+        # sh_size of a 64-bit section header is 32 bytes in.
+        at = header["e_shoff"] + index * header["e_shentsize"] + 32
+        corrupt = seed[:at] + size.to_bytes(8, "little") + seed[at + 8 :]
+        meta, sink = _parse_recorded(parse_elf_metadata, corrupt, "corrupt.so")
+        assert sink or meta.symbols, f"section {index}: silent empty read"
+        outcomes.append(bool(sink))
+    assert any(outcomes), "no section's size was read"
+
+
 @pytest.mark.slow
 def test_elf_slow() -> None:  # test-quality: ok enforce() asserts
     _against_gap(_bytes_property(ELF, SLOW), None)

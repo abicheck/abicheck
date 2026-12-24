@@ -171,9 +171,12 @@ def _deps_report(loadability: str = "warn", abi_risk: str = "warn") -> dict:
     }
 
 
-def _deps_outputs(tmp_path, mode: str, *, exit_code: int, stderr: str, report) -> dict:
+def _deps_outputs(
+    tmp_path, mode: str, *, exit_code: int, stderr: str, report, extra_env=None
+) -> dict:
     bindir = _stub_abicheck(tmp_path, exit_code=exit_code, report=report, stderr=stderr)
     env = {"INPUT_MODE": mode, "INPUT_NEW_LIBRARY": _lib(tmp_path, "app")}
+    env.update(extra_env or {})
     if mode == "deps-compare":
         for side in ("old", "new"):
             (tmp_path / f"{side}_root").mkdir()
@@ -230,3 +233,39 @@ def test_deps_sidecar_survives_a_caller_non_json_export(tmp_path, mode):
     assert out["verdict"] == ("WARN" if mode == "deps-compare" else "FAIL"), out[
         "_stdout"
     ][-1500:]
+
+
+@pytest.mark.parametrize("loadability", ["pass", "warn", "fail"])
+@pytest.mark.parametrize("abi_risk", ["pass", "warn", "fail"])
+@pytest.mark.parametrize("fail_on_breaking", ["true", "false"])
+def test_deps_compare_gate_separates_a_break_from_a_load_failure(
+    tmp_path, loadability, abi_risk, fail_on_breaking
+):
+    """``fail-on-breaking`` governs ABI findings; a stack that cannot load
+    always fails. The whole input domain, against the documented rule."""
+    worst = max((loadability, abi_risk), key=["pass", "warn", "fail"].index)
+    out = _deps_outputs(
+        tmp_path,
+        "deps-compare",
+        exit_code={"pass": 0, "warn": 1, "fail": 4}[worst],
+        stderr="",
+        report=_deps_report(loadability, abi_risk),
+        extra_env={"INPUT_FAIL_ON_BREAKING": fail_on_breaking},
+    )
+    must_fail = loadability == "fail" or (
+        fail_on_breaking == "true" and worst != "pass"
+    )
+    assert (out["_exit"] != 0) is must_fail, out["_stdout"][-1500:]
+
+
+def test_deps_compare_failure_without_a_report_still_fails(tmp_path):
+    """An unexplained FAIL may be a load failure, so it is not waived."""
+    out = _deps_outputs(
+        tmp_path,
+        "deps-compare",
+        exit_code=4,
+        stderr="",
+        report=None,
+        extra_env={"INPUT_FAIL_ON_BREAKING": "false"},
+    )
+    assert out["_exit"] != 0

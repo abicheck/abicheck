@@ -32,10 +32,12 @@ from __future__ import annotations
 import logging
 import os
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..elf_metadata import ElfMetadata, parse_elf_metadata
+from ..errors import SnapshotError, UnusableInputError
 from ..extract.export_table_read import read_exports_or_fail
 
 log = logging.getLogger(__name__)
@@ -164,6 +166,17 @@ def resolve_dependencies(
     ld_dirs = [d for d in ld_library_path.split(":") if d]
     prefix = str(sysroot) if sysroot else ""
 
+    for d in extra_dirs if prefix else ():
+        looked_in = _under_prefix(prefix, d)
+        if Path(d).exists() and not Path(looked_in).exists():
+            log.warning(
+                "search path %s exists on the host but not under the root %s "
+                "(looked in %s); it adds nothing there",
+                d,
+                prefix,
+                looked_in,
+            )
+
     seed = _seed_root(binary, graph, prefix)
     if seed is None:
         return graph
@@ -263,7 +276,12 @@ def _register_resolved_dso(
     lib_token: str,
 ) -> None:
     """Parse a newly resolved DSO, add it to the graph, and enqueue its children."""
-    meta = read_exports_or_fail(resolved_path, parse_elf_metadata)
+    try:
+        meta = read_exports_or_fail(resolved_path, parse_elf_metadata)
+    except UnusableInputError as exc:
+        # The user named the root, not this file: the walk failed, its input
+        # was usable.
+        raise SnapshotError(str(exc)) from exc
     node = ResolvedDSO(
         path=resolved_path,
         soname=meta.soname or soname,
@@ -360,6 +378,28 @@ def _seed_root(
 # ---------------------------------------------------------------------------
 
 
+def _under_prefix(prefix: str, directory: str) -> str:
+    """Where the walk looks for *directory*: inside the sysroot, when one is set."""
+    return os.path.join(prefix, directory.lstrip("/")) if prefix else directory
+
+
+def missing_search_paths(
+    search_paths: Iterable[Path], sysroots: Iterable[Path | None]
+) -> list[Path]:
+    """The *search_paths* that name nothing, in any of *sysroots* or on the host.
+
+    The walk looks inside the sysroot, so a directory that exists only there
+    is a valid value. One that exists only on the host is accepted too (it may
+    be meant for a side analysed without a root); the walk warns about it.
+    """
+    prefixes = {str(root) if root else "" for root in sysroots} | {""}
+    return [
+        path
+        for path in search_paths
+        if not any(Path(_under_prefix(p, str(path))).exists() for p in prefixes)
+    ]
+
+
 def _build_search_order(
     requester_node: ResolvedDSO | None,
     requester_dir: Path,
@@ -424,8 +464,7 @@ def _build_search_order(
 
     # Extra user-specified search paths.
     for d in extra_dirs:
-        full = os.path.join(prefix, d.lstrip("/")) if prefix else d
-        search.append((full, "search_path"))
+        search.append((_under_prefix(prefix, d), "search_path"))
 
     return search
 

@@ -441,7 +441,7 @@ def _run_adapters(
 
     if compile_db is not None:
         try:
-            ev = CompileDbAdapter(compile_db, build_system=build_system).collect()
+            ev = CompileDbAdapter(compile_db).collect()
             merged.merge(ev)
             extractors.append(
                 ExtractorRecord(

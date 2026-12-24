@@ -100,7 +100,7 @@ def embed_build_source(
     with no stream had to set just to stay silent).
     """
     from .build_config import discover_build_config, load_build_config
-    from .inline import collect_inline_pack, is_pack_dir
+    from .inline import _BUILD_QUERY_DIAG_NAMES, collect_inline_pack, is_pack_dir
     from .source_replay import collection_for_ci_mode
 
     scope, layers = collection_for_ci_mode(collect_mode)
@@ -231,11 +231,11 @@ def embed_build_source(
         _query_notes = [
             e.detail
             for e in (inline_pack.manifest.extractors if inline_pack else ())
-            if e.name in ("build_query", "build_query_auto")
+            if e.name in _BUILD_QUERY_DIAG_NAMES
         ]
         if not _has_l3 and bi_pack is None and on_warning is not None:
             for note in dict.fromkeys(_query_notes):
-                on_warning(f"warning: no build evidence: {note}")
+                on_warning(f"warning: no build evidence collected: {note}")
         if (
             not _has_l3
             and bi_pack is None

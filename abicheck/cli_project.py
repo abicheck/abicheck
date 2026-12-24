@@ -70,6 +70,7 @@ from .buildsource.validation_input import (
 )
 from .cli import main
 from .cli_options import export_options, policy_option, verbose_option
+from .errors import UnusableInputError
 from .frontends.cli.options.export import ExportSet
 from .frontends.cli.options.label import history_label_option
 from .frontends.cli.project_capture_baselines import (
@@ -86,7 +87,12 @@ from .workflows.extraction import (
     check_profile_toolchain_constraints,
     load_bindings_file,
 )
-from .workflows.history import HistoryError, run_history_request
+from .workflows.gate import resolve_compare_not_comparable_exit_decision
+from .workflows.history import (
+    HistoryError,
+    HistoryNotComparableError,
+    run_history_request,
+)
 
 
 @main.group("project")
@@ -715,6 +721,9 @@ def project_history_cmd(
       0   History generated (lifecycle events and coverage are reported
           facts, not a pass/fail gate — this command never
           decides acceptance, only observes).
+      16  Two adjacent snapshots are not comparable: they were extracted
+          under different macros, compilers or header sets, as `compare`
+          reports the same pair. No history is written; re-dump them alike.
       64  Usage error (fewer than one snapshot, a snapshot fails to load, or
           --label was given a different number of times than SNAPSHOTS).
     """
@@ -732,8 +741,11 @@ def project_history_cmd(
         )
     except HistoryError as exc:
         raise click.UsageError(str(exc)) from exc
-    except (OSError, ValueError) as exc:
+    except (UnusableInputError, OSError, ValueError) as exc:
         raise click.UsageError(f"cannot load snapshot: {exc}") from exc
+    except HistoryNotComparableError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(resolve_compare_not_comparable_exit_decision().code)
 
     def _render_history(fmt: str) -> str:
         if fmt == "json":

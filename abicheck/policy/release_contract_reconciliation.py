@@ -96,7 +96,8 @@ class SideReconciliation:
     #: Obligations no member provides, with coverage proven complete.
     missing: tuple[PublicObligation, ...] = ()
     #: Obligations no member provides while coverage is **incomplete** --
-    #: recorded, never concluded.
+    #: a member was unread, or a member that exports the symbol in the other
+    #: release was not supplied here. Recorded, never concluded.
     unresolved: tuple[PublicObligation, ...] = ()
     #: Distinct exported symbols across every observed member.
     exports_total: int = 0
@@ -104,6 +105,18 @@ class SideReconciliation:
     exports_declared_in_headers: int = 0
     coverage_complete: bool = True
     coverage_reason: str | None = None
+    #: Whether every member this side *was* given was read. False leaves no
+    #: obligation answerable; ``coverage_complete`` can also be False for the
+    #: ``unresolved`` obligations alone.
+    members_read: bool = True
+
+    def evaluates(self, symbol: str) -> bool:
+        """Whether this side can say if the bundle exports *symbol*."""
+        return (
+            self.surface_resolvable
+            and self.members_read
+            and all(o.symbol != symbol for o in self.unresolved)
+        )
 
     @property
     def satisfied_total(self) -> int:
@@ -190,6 +203,7 @@ def reconcile_side(
             # export obligation checked" on a run that checked none.
             coverage_complete=False,
             coverage_reason=surface.unresolved_reason or index.incompleteness_reason(),
+            members_read=index.complete,
         )
     # ADR-075 D7: attribution reads the release's `provided_by` relation
     # (export -> providing member, over this same index), the one provider
@@ -205,6 +219,12 @@ def reconcile_side(
         else:
             absent.append(obligation)
     declared = surface.declared_symbols
+    withheld: dict[str, tuple[str, ...]] = {}
+    if complete:
+        for obligation in absent:
+            holders = index.possible_providers(obligation.symbol)
+            if holders:
+                withheld[obligation.symbol] = holders
     return SideReconciliation(
         side=surface.side,
         acquisition_key=surface.acquisition_key,
@@ -213,13 +233,26 @@ def reconcile_side(
         satisfied=satisfied,
         # The whole coverage rule, in one place: with an unread member the
         # absent set is *recorded* (`unresolved`) and never *concluded*
-        # (`missing`), so no finding below can rest on unread evidence.
-        missing=tuple(absent) if complete else (),
-        unresolved=() if complete else tuple(absent),
+        # (`missing`), so no finding below can rest on unread evidence. A
+        # member not supplied withholds only the symbols it is known to
+        # export; every other obligation is still concluded.
+        missing=tuple(o for o in absent if complete and o.symbol not in withheld),
+        unresolved=tuple(o for o in absent if not complete or o.symbol in withheld),
         exports_total=len(index.symbols),
         exports_declared_in_headers=len(index.symbols & declared),
-        coverage_complete=complete,
-        coverage_reason=index.incompleteness_reason(),
+        coverage_complete=complete and not withheld,
+        coverage_reason=index.incompleteness_reason() or _withheld_reason(withheld),
+        members_read=complete,
+    )
+
+
+def _withheld_reason(withheld: Mapping[str, tuple[str, ...]]) -> str | None:
+    if not withheld:
+        return None
+    names = sorted({name for holders in withheld.values() for name in holders})
+    return (
+        f"{len(names)} member(s) of the other release not supplied here and not "
+        f"proven removed ({', '.join(names)})"
     )
 
 
@@ -271,8 +304,9 @@ def reconcile_release(
     one obligation symbol as its identity: flagged on both sides ->
     ``PERSISTENT``; only NEW -> ``INTRODUCED``; only OLD -> ``RESOLVED``;
     flagged on a side whose sibling could not be evaluated ->
-    ``NOT_EVALUATED``. A side is *evaluable* when its surface resolved and
-    its export coverage is complete -- incomplete coverage is exactly the
+    ``NOT_EVALUATED``. A side is *evaluable* for a symbol
+    (:meth:`SideReconciliation.evaluates`) when its surface resolved and its
+    export coverage answers that symbol -- incomplete coverage is exactly the
     "could not confirm or deny" case, so an obligation absent under it never
     reads as introduced.
     """
@@ -283,15 +317,9 @@ def reconcile_release(
         else None
     )
 
-    new_evaluable = new_side.surface_resolvable and new_side.coverage_complete
-    old_evaluable = bool(
-        old_side is not None
-        and old_side.surface_resolvable
-        and old_side.coverage_complete
-    )
-    new_absent = {o.symbol: o for o in (new_side.missing or new_side.unresolved)}
+    new_absent = {o.symbol: o for o in (*new_side.missing, *new_side.unresolved)}
     old_absent = (
-        {o.symbol: o for o in (old_side.missing or old_side.unresolved)}
+        {o.symbol: o for o in (*old_side.missing, *old_side.unresolved)}
         if old_side is not None
         else {}
     )
@@ -300,6 +328,8 @@ def reconcile_release(
     for symbol in sorted(set(new_absent) | set(old_absent)):
         new_hit = symbol in new_absent
         old_hit = symbol in old_absent
+        new_evaluable = new_side.evaluates(symbol)
+        old_evaluable = old_side is not None and old_side.evaluates(symbol)
         if old_side is None:
             # No baseline exists (``--no-baseline``-shaped release): the
             # observation about the candidate is real, the history is not.

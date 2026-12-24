@@ -159,7 +159,7 @@ def parse_elf_metadata(so_path: Path) -> ElfMetadata:
             for reason in failures:
                 note_export_read_failure(reason)
             return meta
-    except (ELFError, OSError, ValueError) as exc:
+    except (ELFError, OSError, ValueError, MemoryError, OverflowError) as exc:
         log.warning("parse_elf_metadata: failed to open/parse %s: %s", so_path, exc)
         note_export_read_failure(f"ELF parse failed: {exc}")
         return ElfMetadata()

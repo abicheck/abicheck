@@ -189,7 +189,7 @@ class TestCompareOldBundleFactsEarlyRejections:
             "markdown=-",
         )
 
-        assert code == 1, out
+        assert code == 64, out
         assert "--demangle" not in out
 
     def test_explicit_explain_patterns_is_rejected(self, tmp_path: Path) -> None:
@@ -240,7 +240,7 @@ class TestCompareOldBundleFactsEarlyRejections:
             "markdown=-",
         )
 
-        assert code == 1, out
+        assert code == 64, out
         assert "--view patterns" not in out
 
     def test_report_mode_is_rejected(self, tmp_path: Path) -> None:

@@ -59,13 +59,30 @@ LEGEND = (
     "The last column gives the same option on the other surfaces, read from "
     "`architecture/option-vocabulary.yaml`. `--set PATH=VALUE` is the escape "
     "hatch for a `.abicheck.yml` key, not the primary spelling; a core option "
-    "has no `--set` form. A `RETIRED` input is a fail-closed tombstone: it "
+    "has no `--set` form, and a key shown without one is read from the file "
+    "only. A `RETIRED` input is a fail-closed tombstone: it "
     "fails the run and names its replacement, or the reason it has none."
 )
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> dict[str, Any]:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def settable_paths() -> dict[str, tuple[str, ...]]:
+    """Config key -> the commands whose ``--set`` applies it, from the CLI itself.
+
+    ``--set`` refuses a valid key its command does not apply, so the registry
+    alone cannot say whether the spelling works.
+    """
+    from abicheck.frontends.cli.options.config_set import COMPARE_APPLIED_PATHS
+    from abicheck.workflows.dump.project_config import DUMP_APPLIED_PATHS
+
+    applied = {"compare": COMPARE_APPLIED_PATHS, "dump": DUMP_APPLIED_PATHS}
+    return {
+        key: tuple(command for command, keys in applied.items() if key in keys)
+        for key in sorted(COMPARE_APPLIED_PATHS | DUMP_APPLIED_PATHS)
+    }
 
 
 def _public(member: str) -> bool:
@@ -91,7 +108,13 @@ def _surface_of(member: str) -> str:
 class CrossRefs:
     """Cross-surface cells for every registry member, computed once."""
 
-    def __init__(self, registry: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        registry: dict[str, Any],
+        settable: dict[str, tuple[str, ...]] | None = None,
+    ) -> None:
+        #: ``None`` leaves every config key settable (a registry on its own).
+        self._settable = settable
         self._concept: dict[str, dict[str, Any]] = {}
         self._surface: dict[str, str] = {}
         for concept in registry.get("concepts", []):
@@ -105,7 +128,7 @@ class CrossRefs:
 
     @classmethod
     def load(cls, path: Path = REGISTRY_PATH) -> CrossRefs:
-        return cls(load_registry(path))
+        return cls(load_registry(path), settable_paths())
 
     def replacement(self, member: str) -> dict[str, Any] | None:
         """The ``replacements:`` entry of a retired or deprecated input, if any."""
@@ -132,6 +155,8 @@ class CrossRefs:
             if items:
                 parts.append(f"{label}: {', '.join(items)}")
         config = [] if no_config else concept.get("config", [])
+        if self._settable is not None:
+            config = [key for key in config if key in self._settable]
         # --set refuses every core key: a core concept keeps its one flag.
         if config and concept.get("tier") != "core":
             # An Action row names the Action's own input (`set:`), never the CLI
@@ -140,7 +165,7 @@ class CrossRefs:
                 spelled = ", ".join(f"`{key}=VALUE`" for key in config)
                 parts.append(f"set: {spelled}")
             else:
-                spelled = ", ".join(f"`--set {key}=VALUE`" for key in config)
+                spelled = ", ".join(self._set_form(key) for key in config)
                 parts.append(f"{SET_LABEL}: {spelled}")
         return "; ".join(parts) or EMPTY
 
@@ -153,6 +178,12 @@ class CrossRefs:
         return f"**{status}**, use {self._spell(target)}"
 
     # --- display helpers -------------------------------------------------
+
+    def _set_form(self, key: str) -> str:
+        """``--set KEY=VALUE``, naming the command when ``compare`` refuses it."""
+        commands = (self._settable or {}).get(key, ("compare",))
+        prefix = "" if "compare" in commands else f"{commands[0]} "
+        return f"`{prefix}--set {key}=VALUE`"
 
     def _items(self, surface: str, members: list[str]) -> list[str]:
         members = [m for m in members if _public(m)]

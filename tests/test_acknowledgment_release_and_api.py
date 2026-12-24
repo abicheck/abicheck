@@ -135,3 +135,61 @@ def test_typed_api_rejects_an_unknown_action(tmp_path) -> None:
     text = str(info.value)
     assert "acknowledgment_unacknowledged_additions" in text
     assert "acknowledgments file not found" in text
+
+
+# --- `breaks: accept` across a release's members -------------------------------
+
+
+@pytest.mark.parametrize("severity", [(), ("--severity-preset", "default")])
+@pytest.mark.parametrize("breaks", ["accept", "gate"])
+@pytest.mark.parametrize("accepted", [(), ("a",), ("b",), ("a", "b")])
+def test_release_exit_leaves_out_only_the_accepted_breaks(
+    tmp_path, monkeypatch, accepted, breaks, severity
+) -> None:
+    """Two members each remove one function; the release exits 4 until both
+    removals are accepted."""
+    monkeypatch.chdir(tmp_path)
+    for side, extra in (("old", True), ("new", False)):
+        (tmp_path / side).mkdir()
+        for lib in ("a", "b"):
+            names = ["keep", f"gone_{lib}"] if extra else ["keep"]
+            save_snapshot(
+                AbiSnapshot(
+                    library=f"lib{lib}.so.1",
+                    version="1.0" if extra else "2.0",
+                    functions=[
+                        Function(name=n, mangled=n, return_type="void") for n in names
+                    ],
+                ),
+                tmp_path / side / f"lib{lib}.so.1.json",
+            )
+    (tmp_path / "acks.yml").write_text(
+        "version: 1\nacknowledgments:\n"
+        + "".join(
+            f"  - symbol: gone_{lib}\n    change_kind: func_removed\n    reason: x\n"
+            for lib in accepted
+        )
+        + ("" if accepted else "  []\n")
+    )
+    (tmp_path / "cfg.yml").write_text(
+        f"acknowledgments:\n  file: acks.yml\n  breaks: {breaks}\n"
+    )
+    res = CliRunner().invoke(
+        main,
+        ["compare", "old", "new", "--config", "cfg.yml", *severity]
+        + ["-o", "json=out.json"],
+    )
+    waived = set(accepted) if breaks == "accept" else set()
+    expected = {f"gone_{lib}": 0 if lib in waived else 4 for lib in ("a", "b")}
+    data = json.loads((tmp_path / "out.json").read_text())
+    # Stated only by a member whose verdict no longer names its contribution.
+    stated = [
+        lib["compatibility_exit_contribution"]
+        for lib in data["libraries"]
+        if "compatibility_exit_contribution" in lib
+    ]
+    assert stated == [0] * len(waived)
+    assert res.exit_code == max(expected.values()), res.output
+    assert data["exit"]["code"] == res.exit_code
+    assert data["run_outcome"]["gate"] == ("abi_breaking" if res.exit_code else "none")
+    assert data["verdict"] == "BREAKING"

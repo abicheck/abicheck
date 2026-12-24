@@ -31,6 +31,7 @@ from .compare.platform_export_delta import (
     declared_export_names as _declared_export_names,
 )
 from .compare.type_layout_diff import diff_enum_layouts, diff_struct_layouts
+from .compare.undeclared_debug_types import diff_undeclared_debug_types
 from .detector_registry import registry
 from .diff_helpers import make_change
 from .diff_platform_elf_dynamic import (
@@ -1413,8 +1414,8 @@ def _diff_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
       running (no baseline to compare against), also ``not_evaluated``
 
     Important: we diff only ABI-reachable types/enums discovered from the
-    header model (castxml layer). This avoids flagging private implementation
-    types present in DWARF but not in the public API surface.
+    header model (castxml layer). A type no header declares is compared by
+    ``compare.undeclared_debug_types``, which marks the finding undeclared.
     """
     import logging as _logging
 
@@ -1439,9 +1440,9 @@ def _diff_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ]
 
     # Only the debug types that *are* header-declared ones are diffed, as the
-    # Phase 2 debug-type join decides (compare/debug_type_scope.py); a kind
-    # neither side's headers declare at all is diffed wholesale (DWARF-only).
-    struct_scope, enum_scope = debug_layout_scope(old, new)
+    # Phase 2 debug-type join decides (compare/debug_type_scope.py). Without
+    # headers a kind is diffed wholesale (DWARF-only).
+    struct_scope, enum_scope = debug_layout_scope(old, new, undeclared_recorded=True)
     o_structs = _in_scope(o.structs, struct_scope)
     n_structs = _in_scope(n.structs, struct_scope)
     o_enums = _in_scope(o.enums, enum_scope)
@@ -1460,26 +1461,16 @@ def _diff_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # surface), but anonymous/lambda and compiler-internal types are still
     # dropped — those are never stable ABI even for the runtime itself.
     excl = stdlib_namespaces_excluded(old, new)
-    o_structs = {
-        k: v
-        for k, v in o_structs.items()
-        if not is_non_abi_surface_type(k, exclude_stdlib_namespaces=excl)
-    }
-    n_structs = {
-        k: v
-        for k, v in n_structs.items()
-        if not is_non_abi_surface_type(k, exclude_stdlib_namespaces=excl)
-    }
-    o_enums = {
-        k: v
-        for k, v in o_enums.items()
-        if not is_non_abi_surface_type(k, exclude_stdlib_namespaces=excl)
-    }
-    n_enums = {
-        k: v
-        for k, v in n_enums.items()
-        if not is_non_abi_surface_type(k, exclude_stdlib_namespaces=excl)
-    }
+
+    def _abi_types(types: dict[str, _T]) -> dict[str, _T]:
+        return {
+            k: v
+            for k, v in types.items()
+            if not is_non_abi_surface_type(k, exclude_stdlib_namespaces=excl)
+        }
+
+    o_structs, n_structs = _abi_types(o_structs), _abi_types(n_structs)
+    o_enums, n_enums = _abi_types(o_enums), _abi_types(n_enums)
 
     filtered_old = DwarfMetadata(
         structs=o_structs, enums=o_enums, has_dwarf=o.has_dwarf
@@ -1491,6 +1482,9 @@ def _diff_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
     changes.extend(diff_struct_layouts(filtered_old, filtered_new))
     changes.extend(diff_enum_layouts(filtered_old, filtered_new))
+    # What the header scope leaves out is recorded too, marked undeclared, so
+    # the selected contract decides about it.
+    changes.extend(diff_undeclared_debug_types(old, new, (struct_scope, enum_scope)))
     return changes
 
 

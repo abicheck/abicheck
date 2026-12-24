@@ -61,7 +61,7 @@ symbol nothing in the new release exports any more.
 
 ```text
 | **Verdict** | ❌ `BREAKING` |
-| **Bundle** | ❌ `BREAKING` (2 cross-library findings) |
+| **Bundle** | ❌ `BREAKING` (1 cross-library finding) |
 ```
 
 ```text
@@ -87,11 +87,11 @@ because `libcore.so`'s own `func_removed` finding already crosses that
 threshold on its own — the bundle finding is additional evidence of impact,
 not what raises the verdict here.
 
-You'll also see a second bundle finding, `bundle_intra_dep_signature_unverified`,
-for `core_add` — because this walkthrough passes no headers, abicheck can't
-confirm `core_add`'s signature is unchanged on both sides (only that the
-symbol name and mangling survived), so it reports that gap explicitly
-instead of assuming compatibility.
+`core_add`, the other symbol `libalgo.so` imports, raises nothing: the libraries
+are built with `-g`, so abicheck reads its signature on both sides from debug
+info. Without `-g` and without headers it could only confirm that the name
+survived, and would report `bundle_intra_dep_signature_unverified` instead of
+assuming compatibility.
 
 See [Multi-binary and bundle comparison](../../../docs/use/multi-binary.md)
 for the full model (how libraries are discovered and matched, what the

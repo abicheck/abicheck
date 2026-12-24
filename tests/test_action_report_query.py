@@ -115,6 +115,7 @@ QUERIES = (
     "run_outcome",
     "annotations",
     "operational_verdict",
+    "stack_loadability",
 )
 
 

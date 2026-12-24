@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..policy.classification import policy_kind_sets
-from ..policy.gate_contribution import gate_contribution_for_change
+from ..policy.gate_contribution import finding_gate_contribution
 from ..policy.reclassify import effective_verdict_for_change
 from ..policy.reclassify_outcome import binding_reclassify_explanation
 from ..report_model import VERDICT_TO_SEVERITY_LABEL
@@ -65,13 +65,8 @@ def export_binding_report_fields(
     return {
         "export_binding_policy": audit,
         "severity": VERDICT_TO_SEVERITY_LABEL.get(verdict, "unknown"),
-        "gate_contribution": gate_contribution_for_change(
-            change,
-            severity_config,
-            policy=result.policy,
-            kind_sets=kind_sets,
-            policy_file=result.policy_file,
-            today=today,
+        "gate_contribution": finding_gate_contribution(
+            change, result, severity_config, kind_sets=kind_sets, today=today
         ),
     }
 

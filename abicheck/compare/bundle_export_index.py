@@ -134,6 +134,15 @@ class BundleExportIndex:
     #: each ``provided_by`` edge keys onto *its own* member's Phase 2
     #: ``binary_symbol://<platform>/<spelling>`` node id.
     member_platforms: Mapping[str, str] = field(default_factory=dict)
+    #: ``{member: its exports in the other release}`` for a member this side
+    #: was not given and does not prove gone. What it exports *here* is
+    #: unknown, so a symbol only it could provide is not a missing export.
+    not_supplied: Mapping[str, frozenset[str]] = field(default_factory=dict)
+
+    def possible_providers(self, symbol: str) -> tuple[str, ...]:
+        """The members not supplied on this side that export *symbol* in the
+        other release."""
+        return tuple(m for m, names in self.not_supplied.items() if symbol in names)
 
     def providers(self, symbol: str) -> tuple[str, ...]:
         """Which members export *symbol* (empty when none does)."""
@@ -194,6 +203,7 @@ def build_bundle_export_index(
     members: Mapping[str, object],
     *,
     failed_members: Mapping[str, str] | None = None,
+    not_supplied: Mapping[str, object] | None = None,
 ) -> BundleExportIndex:
     """Index *members*' exports for one release side.
 
@@ -201,6 +211,8 @@ def build_bundle_export_index(
     export evidence; *failed_members* names the members expected on this
     side that never produced any (their reason is kept verbatim so the
     report can explain the coverage gap rather than merely flag it).
+    *not_supplied* maps a member this side was not given to the other
+    release's evidence for it.
     """
     providers: dict[str, list[str]] = {}
     without: list[str] = []
@@ -225,6 +237,10 @@ def build_bundle_export_index(
         members_without_exports=tuple(without),
         failed_members=dict(sorted((failed_members or {}).items())),
         member_platforms=member_platforms,
+        not_supplied={
+            name: member_export_names(member) or frozenset()
+            for name, member in sorted((not_supplied or {}).items())
+        },
         platform=(
             next(iter(platforms))
             if len(platforms) == 1

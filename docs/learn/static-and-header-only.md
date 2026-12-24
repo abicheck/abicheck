@@ -77,7 +77,7 @@ same sources (a purpose-built `.so` consumers never ship, existing purely
 to give the archive's own API a real binary to attach evidence to) and run
 the standard binary+headers comparison against *that binary*, the same way
 you would for a genuine dynamic library. Compare that built `.so` directly
-— never the static archive itself, and never two no-binary source-only
+— not the static archive itself, which `compare` checks by link name only, and never two no-binary source-only
 snapshots against each other (see the header-only section below for why
 that path isn't fully supported).
 

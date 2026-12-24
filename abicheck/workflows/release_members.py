@@ -368,7 +368,7 @@ def suppress_lockstep_soname_findings(
         return 0
     from ..model.change_catalog.kinds import ChangeKind
     from .disposition import supersede_as_suppressed
-    from .member_compare import member_exit_decision
+    from .member_compare import member_exit_decision, stamp_compatibility_contribution
 
     suppressed = 0
     for entry in library_results:
@@ -397,9 +397,11 @@ def suppress_lockstep_soname_findings(
             ),
         )
         # The hidden findings no longer count toward this member's gate.
-        entry["_compatibility_contribution"] = member_exit_decision(
-            result, severity_config, require_complete_analysis
-        ).compatibility_contribution
+        stamp_compatibility_contribution(
+            entry,
+            result,
+            member_exit_decision(result, severity_config, require_complete_analysis),
+        )
         reporter.reproject(entry, result, scope_changed=False)
         reporter.persist(entry, result)
     return suppressed

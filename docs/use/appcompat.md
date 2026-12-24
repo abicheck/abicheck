@@ -178,7 +178,7 @@ nothing about it.
 | `0` | `COMPATIBLE` / `NO_CHANGE` | Full library is compatible with what its old callers may rely on |
 | `2` | `API_BREAK` | Source-level break in the library |
 | `4` | `BREAKING` | Binary ABI break in the library |
-| `64` | usage error | Bad arguments/invocation |
+| `64` | usage error | Bad arguments/invocation, or a `--used-by` file that is not a readable program |
 
 ### `--severity-*` flags apply the same way, scoped or not
 

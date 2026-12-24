@@ -162,6 +162,8 @@ GUARD_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_exit_precedence_matrix.py",
             # H2 cell: a refused pair exits 16 on the scalar and release routes.
             "tests/test_family_f2_route_parity.py",
+            # The same refusal inside a `project history` chain.
+            "tests/test_cli_project_history_refusals.py",
         ),
         public_surfaces=("cli",),
         axes={

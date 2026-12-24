@@ -168,8 +168,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # Probe rejection parses the harness error prefix and compiler location.
     # 53: the contract rule's two tests for entity_name_components' own
     # "{ctor}"/"{op:...}" placeholder components.
-    # 59: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
-    "own_format": 59,
+    # 57: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
+    "own_format": 57,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

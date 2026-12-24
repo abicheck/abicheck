@@ -201,6 +201,6 @@ def test_cli_rejects_a_consumer_with_an_unreadable_import_table(tmp_path):
     good = run("app")
     assert good.exit_code == 4, good.output
     bad = run("app_bad")
-    assert bad.exit_code == 1, bad.output
+    assert bad.exit_code == 64, bad.output
     assert "--used-by consumer:" in bad.output
     assert "ELF import table unreadable" in bad.output

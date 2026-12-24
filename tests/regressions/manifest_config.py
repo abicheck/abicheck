@@ -91,19 +91,35 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             "`config_overrides` spelling refuses each unusable value with the "
             "CLI's own error and message, before either side is read, and an "
             "accepted value yields the same rendered result fields as the CLI "
-            "run."
+            "run. A list file a key names has one parser too, and it accepts "
+            "the form the documentation shows: a comment after a value is not "
+            "part of the value. A path is checked where the run reads it, so "
+            "a directory inside a root is not required on the host."
         ),
         fixed_by=(1890,),
         seed_tests=(
+            "tests/test_symbols_list_file.py",
+            "tests/test_deps_search_path_root.py",
             "tests/test_typed_required_symbols_route_parity.py",
+            # `release.libraries`: applied with a stored OLD side, and named as
+            # not applied (never silently ignored) with two live ones.
+            "tests/test_release_libraries_live_warning.py",
             # H2 cell: axis `required_symbols_file` (CLI vs typed API, whole
             # report; the release route refuses the key).
             "tests/test_family_f2_route_parity.py",
             "tests/test_compare_settings_cli_translation.py",
+            # The one-build audit: `scope.*` ownership keys applied by `dump`
+            # and two-sided `compare`, dropped by `compare --no-baseline`.
+            "tests/test_no_baseline_ownership.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={
-            "key": ("consumers.required_symbols",),
+            "key": (
+                "consumers.required_symbols",
+                "scope.dependencies",
+                "scope.private_headers",
+                "scope.public_header_dirs",
+            ),
             "refusal": (
                 "missing-file",
                 "directory",
@@ -118,6 +134,7 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
                 "nothing-missing",
                 "empty-file",
             ),
+            "comment": ("none", "whole-line", "indented", "trailing", "inside-name"),
             "policy": ("default", "strict_abi-stated", "sdk_vendor-stated"),
         },
     ),
@@ -367,6 +384,12 @@ CONFIG_BUG_CLASSES: tuple[BugClass, ...] = (
             # key). Oracle: the policy as documented, over every
             # declarable policy x missing member through a real compare.
             "tests/test_bundle_scope_policy.py",
+            # `build.system` reached an adapter parameter nothing read.
+            # Oracle: the program the query runs.
+            "tests/test_build_system_choice.py",
+            # `sources.exclude`/`sources.public_headers` had no reader at all.
+            # Oracle: hand-written pattern coverage and the fixture's sources.
+            "tests/test_source_selection.py",
         ),
         known_gaps=(
             KnownGap(

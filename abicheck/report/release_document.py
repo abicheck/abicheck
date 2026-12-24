@@ -267,16 +267,14 @@ def release_disposition_audit_block(
     nothing), the release-global probe-matrix comparison's audit, and the
     cross-library bundle findings -- without the last, a release whose only
     change is a bundle finding reported ``detected_total: 0``, breaking D3's
-    conservation rule. ``BundleDiffResult`` has no change buckets, so a real
-    minimal ``DiffResult`` is built from ``bundle_findings.to_change()``
-    under the bundle's own policy.
+    conservation rule.
     """
-    from ..checker_types import DiffResult as _DiffResult
     from .disposition_audit import (
         DispositionAudit,
         compute_disposition_audit,
         fold_disposition_audits,
     )
+    from .release_global_results import bundle_as_diff_result
 
     audits: list[DispositionAudit] = []
     for lib in library_results:
@@ -286,16 +284,11 @@ def release_disposition_audit_block(
     if matrix_result is not None:
         audits.append(compute_disposition_audit(matrix_result, severity_config))
     if bundle_result is not None and bundle_result.bundle_findings:
-        bundle_as_diff_result = _DiffResult(
-            old_version="",
-            new_version="",
-            library="<bundle>",
-            changes=[f.to_change() for f in bundle_result.bundle_findings],
-            verdict=bundle_result.bundle_verdict,
-            policy=bundle_result.policy,
-            policy_file=bundle_result.policy_file,
+        audits.append(
+            compute_disposition_audit(
+                bundle_as_diff_result(bundle_result), severity_config
+            )
         )
-        audits.append(compute_disposition_audit(bundle_as_diff_result, severity_config))
     return fold_disposition_audits(audits).to_dict()
 
 

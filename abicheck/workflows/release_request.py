@@ -157,6 +157,10 @@ class ReleaseCompareRequest:
     on_incomplete_scope: str = "warn"
     fail_on_removed_library: bool = False
     deployment_clients: tuple[Path, ...] = ()
+    #: The libraries ``release.libraries`` gives their own headers or profiles.
+    #: This comparison parses every member with the run's one header set, so it
+    #: warns that they were not applied (known-gaps.md).
+    config_libraries: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -402,6 +406,14 @@ def resolve_release_compare_plan(
             shutil.rmtree(path, ignore_errors=True)
         raise
 
+    if request.config_libraries:
+        warning_msgs.append(
+            "Warning: release.libraries is not applied when both operands are "
+            f"live ({', '.join(sorted(request.config_libraries))}): each library "
+            "is compared with this run's own -H/-I and compile settings. To use "
+            "its headers and profiles, store OLD with `abicheck dump OLD "
+            "--bundle-facts-out FILE` and compare FILE against NEW."
+        )
     return ReleaseComparePlan(
         request=request,
         scope=scope_plan,

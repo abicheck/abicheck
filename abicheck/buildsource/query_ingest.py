@@ -49,7 +49,7 @@ def _ingest_configured_tree(
     db = build_dir / "compile_commands.json"
     ev = BuildEvidence()
     if db.is_file():
-        ev = CompileDbAdapter(db, build_system=system).collect()
+        ev = CompileDbAdapter(db).collect()
         enrich_from_build_tree(build_dir, ev, extractors, allow_tools=True)
     elif has_compile_facts(build_dir, ninja=False):
         # A preset can select a generator that writes no compile DB.

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from ..policy.exit_decision import legacy_compatibility_contribution
 from ..policy.outcome import (
     OperationalStatus,
     RunOutcome,
@@ -43,6 +44,8 @@ from ..policy.partial_export_read import export_read_scope_completeness
 from ..policy.unconfirmed_compatibility import is_unconfirmed
 
 if TYPE_CHECKING:
+    from datetime import date
+
     from ..checker_types import DiffResult
     from ..policy.severity import GateDecision
 
@@ -52,6 +55,8 @@ __all__ = ["run_outcome_dict_for_diff_result"]
 def run_outcome_dict_for_diff_result(
     result: DiffResult,
     gate: GateDecision | None,
+    *,
+    today: date | None = None,
 ) -> dict[str, Any]:
     """The ``run_outcome`` block (ADR-063 Phase 7 / D6) for *result*.
 
@@ -70,15 +75,23 @@ def run_outcome_dict_for_diff_result(
     a second policy evaluation during rendering that could silently drift
     from the ``severity`` block's own gate as either evolves).
 
+    Without a severity gate the legacy scheme's own contribution is read from
+    :func:`~abicheck.policy.exit_decision.legacy_compatibility_contribution`,
+    the function the process exit uses, so a break the run accepted
+    (``acknowledgments.breaks: accept``) reads ``none`` here exactly when it
+    left the exit at ``0``.
+
     An ordinary ``compare``/``--report-mode`` render never carries an
     operational failure of its own (that axis is populated only by the
     synthetic report builders and the not-comparable/scan writers) and has
     no ``aggregate`` target-lifecycle concept, so ``operational``/
     ``lifecycle`` stay at their fixed defaults here.
     """
-    from ..policy.severity import legacy_exit_code
-
-    exit_code = gate.exit_code if gate is not None else legacy_exit_code(result.verdict)
+    exit_code = (
+        gate.exit_code
+        if gate is not None
+        else legacy_compatibility_contribution(result, today=today)
+    )
     assurance = getattr(result, "analysis_assurance", None)
     outcome = RunOutcome(
         compatibility=result.verdict,

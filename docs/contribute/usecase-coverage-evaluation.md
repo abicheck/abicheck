@@ -88,7 +88,7 @@ A real invocation is a point in this space:
 | Header-only / inline-only | `planned` | castxml can't emit concept bodies / ctor mangled names (G4; cases 78/105/106/111 dormant) |
 | Kernel / eBPF (BTF/CTF) | `complete` | **G6 closed**: BTF + CTF struct-change run through `compare`; committed `case121` BTF blobs + bare-blob CLI ingestion + `gcc -gbtf` integration fixture |
 | SYCL / accelerator (PI/UR) | `complete` | **G6 closed**: PI *and* UR adapter entrypoint-drop driven through `compare` + reports |
-| Static libraries (`.a`/`.lib`) | `partial` | **G8 partial (ADR-086)**: `compare --no-baseline LIB.a -H include/` audits an archive's symbol index; two-sided archive compare and every other command still reject archives with guidance — see [g8](plans/g8-static-libraries.md) |
+| Static libraries (`.a`/`.lib`) | `partial` | **G8 partial (ADR-086)**: `compare --no-baseline LIB.a -H include/` audits an archive's symbol index; `compare OLD.a NEW.a` compares link names of two regular ELF or COFF archives; `dump` still rejects archives with guidance — see [g8](plans/g8-static-libraries.md) |
 | FFI consumers (Rust/Go/Python) | `by_design_excluded` | C ABI covered; other languages a stated non-goal |
 
 ---
