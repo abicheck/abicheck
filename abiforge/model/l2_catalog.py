@@ -46,6 +46,13 @@ SURFACE = {
 # A target is a setup and subject, never the first observed finding for a kind.
 # Registry obligations additionally require the operator itself to demand the kind.
 REGISTRY = {
+    "PUBLIC_MACRO_ADDED": Target("c_constants", "macro_added_beside", "CN_MIN_ITEMS"),
+    "PUBLIC_MACRO_EXPANSION_CHANGED": Target(
+        "c_constants", "function_macro_factor_changed", "CN_SCALE"
+    ),
+    "PUBLIC_MACRO_VERSION_CHANGED": Target(
+        "c_constants", "macro_release_bumped", "CN_VERSION_MINOR"
+    ),
     "USING_DECLARATION_REMOVED": Target(
         "cxx_names", "using_declaration_dropped", "NmUd::g"
     ),
@@ -493,7 +500,6 @@ def assess(
 # snapshot producers cannot currently expose the requested distinction.
 GAPS = frozenset(
     {
-        "INLINE_BODY_CHANGED",
         "TEMPLATE_BODY_CHANGED",
         "VARIABLE_TEMPLATE_PATTERN_CHANGED",
     }
