@@ -3873,7 +3873,13 @@ def main(argv: list[str] | None = None) -> int:
     if jobs > 1 and len(selected) > 1 and _workers_can_import_this_module():
         from concurrent.futures import ProcessPoolExecutor
 
-        with ProcessPoolExecutor(max_workers=min(jobs, len(selected))) as pool:
+        import shared_ast
+
+        with ProcessPoolExecutor(
+            max_workers=min(jobs, len(selected)),
+            initializer=shared_ast.install,
+            initargs=(False,),
+        ) as pool:
             for errors, warnings, infos in pool.map(_run_one_check, selected):
                 findings.errors.extend(errors)
                 findings.warnings.extend(warnings)
