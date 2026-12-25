@@ -72,6 +72,7 @@ class ChangeKind(StrEnum):
     UNION_FIELD_ADDED = 'union_field_added'
     UNION_FIELD_REMOVED = 'union_field_removed'
     UNION_FIELD_TYPE_CHANGED = 'union_field_type_changed'
+    UNION_FIRST_MEMBER_CHANGED = 'union_first_member_changed'
     TYPEDEF_BASE_CHANGED = 'typedef_base_changed'
     FIELD_BITFIELD_CHANGED = 'field_bitfield_changed'
     SONAME_CHANGED = 'soname_changed'

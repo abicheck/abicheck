@@ -7,6 +7,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Variable
 from ..model.entities import EmbeddedAggregate, RecordType
+from .unions import first_alternative_finding, renamed_alternatives
 
 
 def variable_aggregate_changes(
@@ -51,6 +52,17 @@ def embedded_aggregate_changes(
         old, new = old_shapes[field], new_shapes[field]
         if old.kind == new.kind:
             changes.extend(_compare_members(name, field, old, new, before, after))
+        if old.kind == new.kind == "union":
+            changes.extend(
+                first_alternative_finding(
+                    name,
+                    f"{name}::{field}",
+                    old.members,
+                    new.members,
+                    before,
+                    after,
+                )
+            )
         if old.kind != new.kind or _reordered(old, new):
             changes.append(
                 make_change(
@@ -111,6 +123,19 @@ def anonymous_membership_changes(
     for member, path in old.items():
         leaves_by_path.setdefault(path, []).append(member)
     changes = []
+    for key in sorted(old_groups.keys() & new_groups.keys()):
+        left, right = old_groups[key], new_groups[key]
+        if left.kind == right.kind == "union":
+            changes.extend(
+                first_alternative_finding(
+                    name,
+                    f"the unnamed union in {name}",
+                    left.members,
+                    right.members,
+                    before,
+                    after,
+                )
+            )
     for prior, members in sorted(leaves_by_path.items()):
         current = sorted({new[member] for member in members})
         if current == [prior]:
@@ -181,6 +206,23 @@ def _compare_members(
         )
 
     changes: list[Change] = []
+    renames = (
+        renamed_alternatives(old.members, new.members) if old.kind == "union" else {}
+    )
+    for member, renamed in renames.items():
+        prior.pop(member)
+        current.pop(renamed)
+        changes.append(
+            make_change(
+                ChangeKind.FIELD_RENAMED,
+                symbol=name,
+                name=name,
+                old=f"{field}.{member}",
+                new=f"{field}.{renamed}",
+                qualified_name=after.qualified_name or before.qualified_name,
+                entity_id=before.entity_id or after.entity_id,
+            )
+        )
     for member, earlier in prior.items():
         later = current.get(member)
         if later is None:

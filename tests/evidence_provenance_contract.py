@@ -545,6 +545,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "union_field_added",
         "union_field_removed",
         "union_field_type_changed",
+        "union_first_member_changed",
         "unnamed_type_in_public_abi",
         "unspecified_return_now_named",
         "unversioned_exported_symbol",

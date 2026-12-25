@@ -66,15 +66,18 @@ def _is_reserved_field_name(name: str) -> bool:
 
 #: Registered name heuristic (design-hardening Phase 5): a placeholder field
 #: name only *lowers* -- a reserved->real rename becomes the compatible
-#: ``used_reserved_field`` instead of a removal plus an addition, and
-#: ``_diff_reserved_fields`` requires the field's offset and size unchanged.
+#: ``used_reserved_field`` instead of a removal plus an addition, and only when
+#: the new member lies inside the reserved bytes (``compare.member_moves``,
+#: ``_diff_reserved_fields``).
 RESERVED_FIELD = register_name_heuristic(
     "reserved_field",
     owner=__name__,
     effect=NameHeuristicEffect.LOWER_CONFIDENCE,
     lowers_from=(
+        "FIELD_BITFIELD_CHANGED",
         "FIELD_RENAMED",
         "STRUCT_FIELD_REMOVED",
+        "TYPE_FIELD_OFFSET_CHANGED",
         "TYPE_FIELD_REMOVED",
         "TYPE_FIELD_TYPE_CHANGED",
     ),

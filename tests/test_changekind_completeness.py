@@ -303,6 +303,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.UNION_FIELD_ADDED,
     ChangeKind.UNION_FIELD_REMOVED,
     ChangeKind.UNION_FIELD_TYPE_CHANGED,
+    ChangeKind.UNION_FIRST_MEMBER_CHANGED,  # test_union_alternatives.py
     ChangeKind.USED_RESERVED_FIELD,
     ChangeKind.VAR_ACCESS_CHANGED,
     ChangeKind.VAR_ACCESS_WIDENED,

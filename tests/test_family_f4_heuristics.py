@@ -171,7 +171,7 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 53: the contract rule's two tests for entity_name_components' own
     # "{ctor}"/"{op:...}" placeholder components.
     # 57: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
-    "own_format": 57,
+    "own_format": 56,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

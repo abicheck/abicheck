@@ -443,7 +443,7 @@
     },
     {
       "path": "abicheck/diff_filtering.py",
-      "baseline_lines": 966,
+      "baseline_lines": 950,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -509,7 +509,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1088,
+      "baseline_lines": 1051,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

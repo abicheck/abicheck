@@ -222,6 +222,9 @@ REGISTRY = {
     ),
     "TYPE_LOST_ABSTRACT": Target("cxx_more", "type_lost_abstract", "Shape"),
     "UNION_FIELD_ADDED": Target("c_elf", "union_member_added", "num"),
+    "UNION_FIRST_MEMBER_CHANGED": Target(
+        "c_ctypes", "union_alternatives_swapped", "ct_word"
+    ),
     "UNRESOLVED_EXPORT_RATIO_INCREASED": Target(
         "cxx_tmpl", "undeclared_template_instantiation_added", "<surface>"
     ),

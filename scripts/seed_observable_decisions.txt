@@ -154,6 +154,7 @@ virtual_method_added             DH
 vptr_introduced                  DH
 # -- types: declaration-only facts (H) -------------------------------------
 aggregate_designator_order_changed H
+union_first_member_changed       DH
 class_template_friend_removed H
 base_class_access_narrowed       DH
 default_template_arg_changed      H
