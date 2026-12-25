@@ -633,9 +633,15 @@ extraction profile, compared on both sides.
 
 #### An attribute on a typedef hides what the typedef names (2026-12-25)
 
-**Status (2026-12-25): OPEN, narrowed.** Every producer now records the type each declaration slot names (`abicheck.resolved_slot_types`), so a respelling through a plain alias is no change. A typedef that carries an attribute other than an inert one (`aligned`, `address_space`, `may_alias`) records no type, because the header frontends do not state the attribute itself. A respelling through such a typedef therefore stays `func_params_changed`, and an attribute added to an alias that both sides spell the same way gives no finding. CastXML also omits `address_space` from a directly spelled pointee (GCC ignores it for C on x86-64). Clang writes the alignment of a typedef into DWARF only from version 5, so in its DWARF 4 output a slot that names a typedef stays judged by its spelling. Owner: `extract/headers/`, `extract/dwarf_slot_types.py`.
-`false-positive` on a respelling with the same attribute, `false-negative` on an attribute added to an unchanged alias.
-<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_an_attribute_added_to_an_alias_reads_as_no_change -->
+**Status (2026-12-25): OPEN, narrowed.** Every producer now records the type each declaration slot names (`abicheck.resolved_slot_types`), so a respelling through a plain alias is no change. An alias with one `aligned(N)` also records its alignment (slot `alignment`), so gaining, losing or changing it is `type_alignment_changed` in every lane. What stays unrecorded is `address_space`, `may_alias`, a bare `aligned`, and for CastXML an alignment written as an expression (`aligned(1 << 6)`), because only the attribute's text is read there. A typedef with any attribute that is not inert records no type, so a respelling through it stays `func_params_changed`, and one of the unrecorded attributes added to an alias that both sides spell the same way gives no finding. CastXML also omits `address_space` from a directly spelled pointee (GCC ignores it for C on x86-64). Clang writes the alignment of a typedef into DWARF only from version 5, so in its DWARF 4 output a slot that names a typedef stays judged by its spelling. Owner: `extract/headers/`, `extract/dwarf_slot_types.py`.
+`false-positive` on a respelling with the same attribute, `false-negative` on an unrecorded attribute added to an unchanged alias.
+<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_a_bare_aligned_added_to_an_alias_reads_as_no_change -->
+
+#### A C record placed in reserved bytes is unproven without headers (2026-12-25)
+
+**Status (2026-12-25): OPEN.** `int reserved[4]` that becomes a named field of the same bytes is `used_reserved_field` when the new field needs no construction and travels in the same registers. For a nested record that takes a record known to be C or trivially copyable. A header parse states the language; a debug-only snapshot does not carry it, so `struct pair p` in the reserved bytes of a C library stays `type_field_removed`. The scalar, pointer and array forms are proven in every lane. Owner: `compare/reserved_space.py`; closing it needs the unit language from DWARF on the snapshot.
+`false-positive` — a compatible use of reserved bytes reads `BREAKING` from debug information alone.
+<!-- canary: tests/test_common_data_edit_clients.py::test_a_record_in_reserved_bytes_is_a_break_without_headers -->
 
 #### CastXML does not say which inline namespace a type is in (2026-12-25)
 

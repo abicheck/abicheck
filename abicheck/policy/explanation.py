@@ -104,6 +104,20 @@ _RULE_CONSEQUENCE: Mapping[str, str] = MappingProxyType(
             "layout. New consumers can now embed the type or read its fields, so "
             "every later change of its size or fields is a break."
         ),
+        "retype.qualifier-behind-pointer": (
+            "Built consumers keep working, because the pointer and every call are "
+            "the same. Source that stores a differently qualified pointer or "
+            "registers a callback of the old type may no longer compile."
+        ),
+        "retype.void-pointer": (
+            "Built consumers keep working, because every object pointer is passed "
+            "the same way. Source may need a cast, and a stored pointer to the "
+            "function has another type."
+        ),
+        "retype.array-bound": (
+            "Built consumers keep working, because the exported array is the same "
+            "object. Source can take its size only while the bound is declared."
+        ),
         "var_removed.export_kept": (
             "The declaration is gone from the public headers, but the library "
             "still exports an object of the same kind and size. Built consumers "

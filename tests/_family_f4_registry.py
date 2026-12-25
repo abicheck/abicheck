@@ -185,6 +185,13 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.template_signature::accepts_every_call::affix.endswith:'='": "own_format",
     "abicheck.compare.template_signature::accepts_every_call::affix.removesuffix:'='": "own_format",
     # The declarator marks, tags and array bounds of a member's written type.
+    "abicheck.compare.alias_alignment::<module>::re:'\\\\b(?:struct|class|union|enum|const|volatile)\\\\b\\\\s*'": "spelling",
+    "abicheck.compare.alias_alignment::_type_alignment::affix.startswith:'<'": "spelling",
+    "abicheck.compare.alias_alignment::alias_alignment_changes::affix.startswith:prefix": "spelling",
+    "abicheck.compare.same_representation_retype::<module>::re:'[A-Za-z_][\\\\w:]*|&&|\\\\.\\\\.\\\\.|\\\\d+|\\\\S'": "spelling",
+    "abicheck.compare.same_representation_retype::<module>::re:'^([^\\\\[\\\\]()]*?)\\\\s*\\\\[\\\\s*(\\\\d*)\\\\s*\\\\]((?:\\\\s*\\\\[\\\\s*\\\\d+\\\\s*\\\\])*)$'": "spelling",
+    "abicheck.compare.same_representation_retype::_own_qualifiers::affix.endswith:'::'": "spelling",
+    "abicheck.compare.same_representation_retype::grade_same_representation_retypes::affix.startswith:('_Z', '?')": "spelling",
     "abicheck.compare.reserved_space::<module>::re:'(?:\\\\s*\\\\[\\\\s*[1-9]\\\\d*\\\\s*\\\\])+$'": "spelling",
     "abicheck.compare.reserved_space::<module>::re:'\\\\(\\\\s*\\\\*[^()]*\\\\)'": "spelling",
     "abicheck.compare.reserved_space::<module>::re:'\\\\b(?:const|volatile)\\\\b'": "spelling",

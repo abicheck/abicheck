@@ -15,6 +15,7 @@ from typing import Any
 
 from ..model import Function, Param, RecordType, Variable
 from ..model.resolved_type import (
+    ALIGNMENT_SLOT,
     FIELD_SLOT,
     RETURN_SLOT,
     TYPEDEF_SLOT,
@@ -74,6 +75,8 @@ class SlotTypes:
         self._memo: dict[int, RType | None] = {}
         self._slots: dict[tuple[int, str], str] = {}
         self._typedefs: dict[str, str | None] = {}
+        #: Alias -> the bytes its attribute aligns to, 0 when units disagree.
+        self._alignments: dict[str, int] = {}
         #: Offset of an unnamed record -> its members, spelled with marks.
         self._shapes: dict[int, str] = {}
         #: A record named without the template arguments it has.
@@ -92,6 +95,9 @@ class SlotTypes:
     def typedef(self, qualified: str, die: Any, cu: Any) -> None:
         special = any(name in die.attributes for name in _SPECIAL)
         text = None if special else self._slot_text(die, cu)
+        aligned = _number(die, "DW_AT_alignment")
+        if aligned and self._alignments.setdefault(qualified, aligned) != aligned:
+            self._alignments[qualified] = 0
         if self._typedefs.setdefault(qualified, text) != text:
             self._typedefs[qualified] = None
 
@@ -278,6 +284,9 @@ class SlotTypes:
             known = None if text is None else self._named(text, names)
             if known is None or table.setdefault(key, known) != known:
                 dropped.add(key)
+        for alias, aligned in self._alignments.items():
+            if aligned and alias in self._typedefs and self._typedefs[alias] is None:
+                table[slot_key(ALIGNMENT_SLOT, alias)] = str(aligned * 8)
         return {key: text for key, text in table.items() if key not in dropped}
 
 

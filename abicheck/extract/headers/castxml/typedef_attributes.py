@@ -5,8 +5,8 @@
 pointer to ``Rec`` cannot replace, yet CastXML writes the same ``Typedef``
 node as for a plain alias. The preprocessed text of the same run (macros
 already expanded) shows the attribute, so its presence is recorded on the
-document. The value is not parsed: an attributed alias is only known to be
-more than another name.
+document. Only an alignment written as a number is parsed: any other attributed
+alias is only known to be more than another name.
 """
 
 from __future__ import annotations
@@ -18,12 +18,20 @@ from xml.etree.ElementTree import Element, SubElement
 
 from ....model.cc_attributes import CC_ATTRIBUTE_BASES
 
-__all__ = ["attach_marks", "read_marks", "typedef_attributes"]
+__all__ = ["attach_marks", "read_marks", "stated_alignment", "typedef_attributes"]
 
 TYPEDEF_ATTRIBUTES = "AbicheckTypedefAttributes"
 _LOOK = 60
 _ATTRIBUTE = re.compile(r"__attribute__|__attribute\b|__declspec|\[\[")
+#: ``aligned(64)``, ``__aligned__(0x40)`` or ``align(16)`` as the whole argument.
+_ALIGNED = re.compile(
+    r"\b(?:__aligned__|aligned|align)\s*\(\s*(0[xX][0-9a-fA-F]+|[1-9]\d*)[uUlL]*\s*\)"
+)
+_ALIGNED_WORDS = frozenset({"aligned", "align"})
+_ALIGNED_MARK = "aligned:"
 _NAME = re.compile(r"[A-Za-z_]\w*")
+#: What follows a name that a typedef uses and does not declare: ``struct T T``.
+_USED = re.compile(r"\s*(?!__attribute|__declspec)[A-Za-z_*&<:{]")
 #: Words of an attribute that changes neither layout, access nor passing.
 _INERT = frozenset(
     "__attribute__ __attribute __declspec deprecated unavailable unused "
@@ -44,8 +52,21 @@ def _statement(lines: Mapping[int, str], line: int, name: str) -> str | None:
     found = list(re.finditer(rf"\b{re.escape(name)}\b", here))
     if not found:
         return None
-    # ``typedef struct T T;`` names the alias last.
-    at = found[-1].start()
+    # One line can hold more than the typedef: ``typedef R t; int f(t *);``.
+    for match in found:
+        if _USED.match(here, match.end()) is None:
+            statement = _statement_at(before, here, match.start())
+            if statement is not None:
+                break
+    else:
+        return None
+    return (
+        statement + "\n" + "\n".join(code(line + i) for i in range(1, 13))
+    ).partition(";")[0]
+
+
+def _statement_at(before: str, here: str, at: int) -> str | None:
+    """The typedef statement from its keyword to the end of the line."""
     left, depth, start = before + "\n" + here[:at], 0, 0
     for i in range(len(left) - 1, -1, -1):
         ch = left[i]
@@ -65,8 +86,7 @@ def _statement(lines: Mapping[int, str], line: int, name: str) -> str | None:
         return None  # the statement started above the window
     if not head[: keywords[-1]].rstrip().endswith((")", "]")):
         head = head[keywords[-1] :]  # what precedes is another declaration
-    tail = here[at:] + "\n" + "\n".join(code(line + i) for i in range(1, 13))
-    return head + tail.partition(";")[0]
+    return head + here[at:]
 
 
 def _without_bodies(text: str) -> str:
@@ -80,10 +100,12 @@ def _without_bodies(text: str) -> str:
 
 
 def _mark(statement: str) -> str | None:
-    """``"convention"``, ``"other"`` or ``None`` for an inert statement."""
+    """``"convention"``, ``"aligned:N"`` for a sole attribute that aligns to *N*
+    bytes, ``"other"`` or ``None`` for an inert statement."""
     if _ATTRIBUTE.search(statement) is None:
         return None
     marks = set()
+    alignments: list[int] = []
     for match in _ATTRIBUTE.finditer(statement):
         depth, end = 0, match.end()
         for end in range(match.start(), len(statement)):
@@ -96,9 +118,24 @@ def _mark(statement: str) -> str | None:
         text = re.sub(r'"[^"]*"', "", statement[match.start() : end])
         words = {w.strip("_") or w for w in _NAME.findall(text)}
         words -= {w.strip("_") for w in _INERT}
+        sizes = [int(value, 0) for value in _ALIGNED.findall(text + ")")]
+        plain = len(re.findall(r"\b(?:_*aligned_*|align)\b", text)) == len(sizes)
+        words -= {w for w in words if re.fullmatch(r"[xX]?[0-9a-fA-F]*[uUlL]*", w)}
+        if sizes and plain and words <= _ALIGNED_WORDS:
+            alignments += sizes
+            continue
         if words:
             marks.add("convention" if words <= CC_ATTRIBUTE_BASES else "other")
+    if alignments:
+        return "other" if marks else f"{_ALIGNED_MARK}{max(alignments)}"
     return "other" if "other" in marks else next(iter(marks), None)
+
+
+def stated_alignment(mark: str | None) -> int | None:
+    """The bytes an alias's mark says its attribute aligns to."""
+    if mark is None or not mark.startswith(_ALIGNED_MARK):
+        return None
+    return int(mark.removeprefix(_ALIGNED_MARK))
 
 
 def read_marks(

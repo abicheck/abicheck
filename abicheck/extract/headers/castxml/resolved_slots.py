@@ -8,7 +8,7 @@ elaborated nodes to the declared type and never compares names. The text is
 CastXML drops an attribute written on a typedef. The preprocess pass records
 which typedef statements spell one (:mod:`.typedef_attributes`); a walk through
 such a typedef gives no answer, and neither does a walk through any typedef
-when that record is absent.
+when that record is absent. An alignment written as a number is listed on its own.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from ....model.resolved_type import (
+    ALIGNMENT_SLOT,
     FIELD_SLOT,
     RETURN_SLOT,
     TYPEDEF_SLOT,
@@ -40,6 +41,7 @@ from .calling_convention import native_calling_convention
 from .context import FUNCTION_TAGS, CastxmlParserContext
 from .location import decl_is_system_dependency, is_builtin_element, qualified_name
 from .type_resolution import _array_bound, record_spelling
+from .typedef_attributes import stated_alignment
 from .unnamed_records import record_field_elements
 
 __all__ = ["resolved_slot_types"]
@@ -214,15 +216,15 @@ def _fields(ctx: CastxmlParserContext, record: Any, depth: int = 0) -> Iterator[
                 yield from _fields(ctx, member, depth + 1)
 
 
+def _foreign(ctx: CastxmlParserContext, el: Any) -> bool:
+    return is_builtin_element(ctx, el) or decl_is_system_dependency(ctx, el)
+
+
 def _slots(ctx: CastxmlParserContext, resolver: _Resolver) -> Iterator[tuple[str, str]]:
     """``(slot key, type id)`` of every declaration the library owns."""
-
-    def foreign(el: Any) -> bool:
-        return is_builtin_element(ctx, el) or decl_is_system_dependency(ctx, el)
-
     for el in ctx.function_els:
         symbol = el.get("mangled") or el.get("name")
-        if el.tag not in FUNCTION_TAGS or not symbol or foreign(el):
+        if el.tag not in FUNCTION_TAGS or not symbol or _foreign(ctx, el):
             continue
         if el.get("returns"):
             yield slot_key(RETURN_SLOT, symbol), el.get("returns", "")
@@ -230,12 +232,12 @@ def _slots(ctx: CastxmlParserContext, resolver: _Resolver) -> Iterator[tuple[str
             yield slot_key(parameter_slot(i), symbol), arg.get("type", "")
     for el in ctx.variable_els:
         symbol = el.get("mangled") or el.get("name")
-        if symbol and not foreign(el):
+        if symbol and not _foreign(ctx, el):
             yield slot_key(VARIABLE_SLOT, symbol), el.get("type", "")
     for el in ctx.record_els:
         named = resolver.linkage_names.get(el.get("id", ""))
         name = el.get("name") or (named.get("name") if named is not None else "")
-        if not name or foreign(el):
+        if not name or _foreign(ctx, el):
             continue
         owner = record_spelling(ctx, el, name)
         for field in _fields(ctx, el):
@@ -246,7 +248,7 @@ def _slots(ctx: CastxmlParserContext, resolver: _Resolver) -> Iterator[tuple[str
     for el in ctx.typedef_els:
         if resolver.attributed is None or el.get("id") in resolver.attributed:
             continue
-        if el.get("name") and not foreign(el):
+        if el.get("name") and not _foreign(ctx, el):
             yield slot_key(TYPEDEF_SLOT, qualified_name(ctx, el)), el.get("type", "")
 
 
@@ -255,6 +257,13 @@ def resolved_slot_types(ctx: CastxmlParserContext) -> dict[str, str]:
     resolver = _Resolver(ctx)
     table: dict[str, str] = {}
     conflicts: set[str] = set()
+    for el in ctx.typedef_els:
+        aligned = stated_alignment((resolver.attributed or {}).get(el.get("id", "")))
+        if not aligned or not el.get("name") or _foreign(ctx, el):
+            continue
+        key, bits = slot_key(ALIGNMENT_SLOT, qualified_name(ctx, el)), str(aligned * 8)
+        if table.setdefault(key, bits) != bits:
+            conflicts.add(key)
     for key, type_id in _slots(ctx, resolver):
         try:
             rtype = resolver.type_of(type_id)

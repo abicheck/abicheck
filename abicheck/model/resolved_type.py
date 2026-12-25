@@ -22,6 +22,7 @@ from typing import Any
 from .int_spelling import canonical_int_spelling
 
 __all__ = [
+    "ALIGNMENT_SLOT",
     "FIELD_SLOT",
     "RETURN_SLOT",
     "TYPEDEF_SLOT",
@@ -50,6 +51,9 @@ RETURN_SLOT = "return"
 VARIABLE_SLOT = "variable"
 FIELD_SLOT = "field"
 TYPEDEF_SLOT = "typedef"
+#: The alignment in bits an attribute gives an alias. Such an alias has no
+#: ``TYPEDEF_SLOT`` entry: it is more than another name for its target.
+ALIGNMENT_SLOT = "alignment"
 
 _CV = ("const", "volatile")
 _WORDS = frozenset(
