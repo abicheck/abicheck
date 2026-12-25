@@ -317,7 +317,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: output gauge=4 -> gauge=447758784; run uses [gcc13-c++17-O0+pic]: output gauge=4 -> gauge=-2061933840",
+  "signals": "run uses [gcc13-c++17-O0]: output gauge=4 -> gauge=-14356464; run uses [gcc13-c++17-O0+pic]: output gauge=4 -> gauge=1934113216",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -331,7 +331,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: output gauge=4 -> gauge=-1076698024; run uses [clang18-c++17-O0+nopic]: output gauge=4 -> gauge=-381333752",
+  "signals": "run uses [clang18-c++17-O0]: output gauge=4 -> gauge=-1302945976; run uses [clang18-c++17-O0+nopic]: output gauge=4 -> gauge=1621522104",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1129,7 +1129,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: output store=8 -> store=-1144471168; run uses [gcc13-c++17-O0+pic]: output store=8 -> store=1639041728",
+  "signals": "run uses [gcc13-c++17-O0]: output store=8 -> store=50154560; run uses [gcc13-c++17-O0+pic]: output store=8 -> store=-649340048",
   "std": "c++17",
   "verdict": "BREAKING"
  },

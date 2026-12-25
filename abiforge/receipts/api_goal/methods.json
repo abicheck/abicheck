@@ -177,7 +177,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [gcc13-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=-1953607607,3,3,4,5,6; run classes [gcc13-c++17-O0+pic]: output calc=2,3,3,4,5,6 -> calc=-487082439,3,3,4,5,6",
+  "signals": "run classes [gcc13-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=723492409,3,3,4,5,6; run classes [gcc13-c++17-O0+pic]: output calc=2,3,3,4,5,6 -> calc=-722005703,3,3,4,5,6",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -191,7 +191,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [clang18-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=925370177,3,3,4,5,6; run classes [clang18-c++17-O0+nopic]: output calc=2,3,3,4,5,6 -> calc=1151116577,3,3,4,5,6",
+  "signals": "run classes [clang18-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=-882659871,3,3,4,5,6; run classes [clang18-c++17-O0+nopic]: output calc=2,3,3,4,5,6 -> calc=-929855663,3,3,4,5,6",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -457,7 +457,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: output static=10 -> static=-316652089; source uses [gcc13-c++17-O0]: error: cannot call member function \u2018int MeStatic::get(int)\u2019 without object; run uses [gcc13-c++17-O0+pic]: output static=10 -> static=1837123015; source uses [gcc13-c++17-O0+pic]: error: cannot call membe",
+  "signals": "run uses [gcc13-c++17-O0]: output static=10 -> static=-1474279993; source uses [gcc13-c++17-O0]: error: cannot call member function \u2018int MeStatic::get(int)\u2019 without object; run uses [gcc13-c++17-O0+pic]: output static=10 -> static=2021672391; source uses [gcc13-c++17-O0+pic]: error: cannot call memb",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -471,7 +471,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: output static=10 -> static=1958757831; source uses [clang18-c++17-O0]: error: call to non-static member function without an object argument; run uses [clang18-c++17-O0+nopic]: output static=10 -> static=551568839; source uses [clang18-c++17-O0+nopic]: error: call to non-",
+  "signals": "run uses [clang18-c++17-O0]: output static=10 -> static=-501201465; source uses [clang18-c++17-O0]: error: call to non-static member function without an object argument; run uses [clang18-c++17-O0+nopic]: output static=10 -> static=-962574905; source uses [clang18-c++17-O0+nopic]: error: call to non",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1059,7 +1059,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=1744132212; run uses [clang18-c++17-O0+nopic]: output get=4 -> get=-1942552892",
+  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=-641000828; run uses [clang18-c++17-O0+nopic]: output get=4 -> get=1676522932",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1073,7 +1073,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: output get=4 -> get=-323809252; run uses [gcc13-c++17-O0+pic]: output get=4 -> get=1494298652",
+  "signals": "run uses [gcc13-c++17-O0]: output get=4 -> get=-1664733156; run uses [gcc13-c++17-O0+pic]: output get=4 -> get=-1588719588",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1087,7 +1087,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=-248705004; run uses [clang18-c++17-O0+nopic]: output get=4 -> get=-926605292",
+  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=-706473964; run uses [clang18-c++17-O0+nopic]: output get=4 -> get=2136358932",
   "std": "c++17",
   "verdict": "BREAKING"
  },

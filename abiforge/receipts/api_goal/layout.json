@@ -401,7 +401,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output clear=4 -> clear=-1178508512; source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018char*\u2019 to \u2018int\u2019 [-fpermissive]; run uses [gcc13-c++17-O0+pic]: output clear=4 -> clear=-1871550160; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018char*\u2019 t",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018char*\u2019 to \u2018int\u2019 [-fpermissive]; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018char*\u2019 to \u2018int\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -415,7 +415,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output clear=4 -> clear=-927887024; source uses [clang18-c++17-O0]: error: no matching function for call to 'ly_clear'; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11; source uses [clang18-c++17-O0+nopic]: error: no matching function for call to 'ly_clear'",
+  "signals": "run uses [clang18-c++17-O0]: output clear=4 -> clear=-866706076; source uses [clang18-c++17-O0]: error: no matching function for call to 'ly_clear'; run uses [clang18-c++17-O0+nopic]: output clear=4 -> clear=-527770776; source uses [clang18-c++17-O0+nopic]: error: no matching function for call to 'l",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -485,7 +485,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output table=4 -> table=32546; source uses [gcc13-c++17-O0]: error: cannot convert \u2018const int* const*\u2019 to \u2018const int*\u2019 in initialization; run uses [gcc13-c++17-O0+pic]: output table=4 -> table=32645; source uses [gcc13-c++17-O0+pic]: error: cannot convert \u2018const int* const",
+  "signals": "run uses [gcc13-c++17-O0]: output table=4 -> table=32561; source uses [gcc13-c++17-O0]: error: cannot convert \u2018const int* const*\u2019 to \u2018const int*\u2019 in initialization; run uses [gcc13-c++17-O0+pic]: output table=4 -> table=32538; source uses [gcc13-c++17-O0+pic]: error: cannot convert \u2018const int* const",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -499,7 +499,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output table=4 -> table=32647; source uses [clang18-c++17-O0]: error: cannot initialize a variable of type 'const int *' with an rvalue of type 'const int *const *'; run uses [clang18-c++17-O0+nopic]: output table=4 -> table=32739; source uses [clang18-c++17-O0+nopic]: e",
+  "signals": "run uses [clang18-c++17-O0]: output table=4 -> table=32523; source uses [clang18-c++17-O0]: error: cannot initialize a variable of type 'const int *' with an rvalue of type 'const int *const *'; run uses [clang18-c++17-O0+nopic]: output table=4 -> table=32652; source uses [clang18-c++17-O0+nopic]: e",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -709,7 +709,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output job=10 -> job=-1905756400; run uses [gcc13-c++17-O0+pic]: output job=10 -> job=-1734685168",
+  "signals": "run uses [gcc13-c++17-O0]: output job=10 -> job=-379434240; run uses [gcc13-c++17-O0+pic]: output job=10 -> job=482077344",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -723,7 +723,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output job=10 -> job=26491720; run uses [clang18-c++17-O0+nopic]: output job=10 -> job=4219672",
+  "signals": "run uses [clang18-c++17-O0]: output job=10 -> job=448625480; run uses [clang18-c++17-O0+nopic]: output job=10 -> job=4219672",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1321,7 +1321,7 @@
   "detail": "",
   "digest": "2e09deff074d462c",
   "edit": "dispatched_fixed_enum_narrowed",
-  "kinds": "ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_FIELD_TYPE_CHANGED TYPE_SIZE_CHANGED",
+  "kinds": "ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
@@ -1573,7 +1573,7 @@
   "detail": "",
   "digest": "1fcf9833ddba88f4",
   "edit": "dispatched_plain_enum_outgrew_int",
-  "kinds": "ENUM_MEMBER_ADDED ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_FIELD_TYPE_CHANGED TYPE_SIZE_CHANGED",
+  "kinds": "ENUM_MEMBER_ADDED ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
@@ -1601,7 +1601,7 @@
   "detail": "",
   "digest": "332ae460ab2c37f8",
   "edit": "dispatched_plain_enum_packed",
-  "kinds": "ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_FIELD_TYPE_CHANGED TYPE_SIZE_CHANGED",
+  "kinds": "ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
@@ -1881,7 +1881,7 @@
   "detail": "",
   "digest": "51dd26610562c73d",
   "edit": "dispatched_scoped_enum_narrowed",
-  "kinds": "ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_FIELD_TYPE_CHANGED TYPE_SIZE_CHANGED",
+  "kinds": "ENUM_UNDERLYING_SIZE_CHANGED SONAME_BUMP_RECOMMENDED TYPE_ALIGNMENT_CHANGED TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
@@ -2081,7 +2081,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_elf",
-  "signals": "run symbols [gcc13-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=199387777; put=113 dupc=q vlog=97 vlog2=105 -> put=-57 dupc=\\xc7 vlog=97 vlog2=105; run symbols [gcc13-c17-O0+pic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=1764762049; put=113 dupc=q vlo",
+  "signals": "run symbols [gcc13-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=1081004161; put=113 dupc=q vlog=97 vlog2=105 -> put=4 dupc=\u0004 vlog=97 vlog2=105; run symbols [gcc13-c17-O0+pic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=-653749567; put=113 dupc=q vlog=97",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2095,7 +2095,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_elf",
-  "signals": "run symbols [clang18-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=219391489; run symbols [clang18-c17-O0+nopic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=-1418802047",
+  "signals": "run symbols [clang18-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=1932354049; run symbols [clang18-c17-O0+nopic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=-929670271",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2193,7 +2193,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [gcc13-c17-O0]: output add=5 -> add=2794333; source call [gcc13-c17-O0]: error: too few arguments to function \u2018add_ints\u2019; run call [gcc13-c17-O0+pic]: output add=5 -> add=-2048413379; source call [gcc13-c17-O0+pic]: error: too few arguments to function \u2018add_ints\u2019",
+  "signals": "run call [gcc13-c17-O0]: output add=5 -> add=-92262931; source call [gcc13-c17-O0]: error: too few arguments to function \u2018add_ints\u2019; run call [gcc13-c17-O0+pic]: output add=5 -> add=-244412275; source call [gcc13-c17-O0+pic]: error: too few arguments to function \u2018add_ints\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2207,7 +2207,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [clang18-c17-O0]: output add=5 -> add=786066637; source call [clang18-c17-O0]: error: too few arguments to function call, expected 3, have 2; run call [clang18-c17-O0+nopic]: output add=5 -> add=1200442525; source call [clang18-c17-O0+nopic]: error: too few arguments to function call, expec",
+  "signals": "run call [clang18-c17-O0]: output add=5 -> add=-2004774515; source call [clang18-c17-O0]: error: too few arguments to function call, expected 3, have 2; run call [clang18-c17-O0+nopic]: output add=5 -> add=61309373; source call [clang18-c17-O0+nopic]: error: too few arguments to function call, expec",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2823,7 +2823,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=325781; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=327501",
+  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=327181; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=327421",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2837,7 +2837,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output virtual_base=12 -> virtual_base=325914; run uses [gcc13-c++17-O0+pic]: output virtual_base=12 -> virtual_base=325884",
+  "signals": "run uses [gcc13-c++17-O0]: output virtual_base=12 -> virtual_base=325374; run uses [gcc13-c++17-O0+pic]: output virtual_base=12 -> virtual_base=326994",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2921,7 +2921,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output padded=32 -> padded=-1280755614; run uses [gcc13-c++17-O0+pic]: output padded=32 -> padded=781335554",
+  "signals": "run uses [gcc13-c++17-O0]: output padded=32 -> padded=-673772190; run uses [gcc13-c++17-O0+pic]: output padded=32 -> padded=-401102334",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2935,7 +2935,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output padded=32 -> padded=-1580522874; run uses [clang18-c++17-O0+nopic]: output padded=32 -> padded=-1614077306",
+  "signals": "run uses [clang18-c++17-O0]: output padded=32 -> padded=-724884858; run uses [clang18-c++17-O0+nopic]: output padded=32 -> padded=1313546886",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2963,7 +2963,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=325241; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=325991; layout sizeof(LyBase): 4 -> 8",
+  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=326871; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=325441; layout sizeof(LyBase): 4 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2991,7 +2991,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=326862; source uses [clang18-c++17-O0]: error: no member named 'kind' in 'LyDerived'; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=326222; source uses [clang18-c++17-O0+nopic]: error: no member named 'kind' in 'LyDerived'",
+  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=327652; source uses [clang18-c++17-O0]: error: no member named 'kind' in 'LyDerived'; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=325852; source uses [clang18-c++17-O0+nopic]: error: no member named 'kind' in 'LyDerived'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3089,7 +3089,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output plain=44 -> plain=1769277632; run uses [gcc13-c++17-O0+pic]: output plain=44 -> plain=1233418984; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
+  "signals": "run uses [gcc13-c++17-O0]: output plain=44 -> plain=-1597445952; run uses [gcc13-c++17-O0+pic]: output plain=44 -> plain=1257962216; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3103,7 +3103,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output plain=44 -> plain=172707791; run uses [clang18-c++17-O0+nopic]: output plain=44 -> plain=356036559; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
+  "signals": "run uses [clang18-c++17-O0]: output plain=44 -> plain=140976079; run uses [clang18-c++17-O0+nopic]: output plain=44 -> plain=-18759729; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3831,7 +3831,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output choice=7 -> choice=-590893920; run uses [clang18-c++17-O0+nopic]: output choice=7 -> choice=1890036896",
+  "signals": "run uses [clang18-c++17-O0]: output choice=7 -> choice=1667738784; run uses [clang18-c++17-O0+nopic]: output choice=7 -> choice=914861216",
   "std": "c++17",
   "verdict": "BREAKING"
  },
