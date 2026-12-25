@@ -126,7 +126,7 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "constant_changed",
         _A,
-        impact="The value of a public constant changed. Consumers usually have the old value compiled in and keep using it until they are recompiled, so they can disagree with the library. A consumer that reads the constant through an exported symbol sees the new value at load time.",
+        impact="The value of a public constant changed. Consumers usually have the old value compiled in and keep using it until they are recompiled, so they can disagree with the library. A consumer that reads the constant through an exported symbol sees the new value at load time. A constexpr variable that is only const now keeps its value, and a constant expression that reads it no longer compiles.",
         description_template="Header constant value changed: {name} ({old} → {new})",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,

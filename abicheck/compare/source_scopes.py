@@ -15,12 +15,14 @@ from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.identity import InlineNamespace, Record
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import decode_strings, family_rows
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
 from .scope_lookup import ScopeLookup, scope_lookup
 from .type_map_pair import type_map_key
+from .version_namespaces import VersionedNames
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -105,36 +107,57 @@ def _global_name(side: ScopeLookup, symbol: str) -> set[str]:
     return {symbol} if declared else set()
 
 
-def _inline_namespaces(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
+def _inline_namespaces(
+    old: ScopeLookup, new: ScopeLookup, snapshots: tuple[AbiSnapshot, AbiSnapshot]
+) -> Iterator[Change]:
     """A namespace that stopped being inline while it keeps its members."""
     after = family_rows(new.table, keys.INLINE_NAMESPACE)
-    for namespace in sorted(family_rows(old.table, keys.INLINE_NAMESPACE)):
-        if namespace in after:
-            continue
+    dropped = family_rows(old.table, keys.INLINE_NAMESPACE).keys() - after.keys()
+    versions = VersionedNames(old, new, snapshots) if dropped else None
+    for namespace in sorted(dropped):
         outer = old.transparent(namespace.rpartition("::")[0])
-        kept = new.transparent(namespace)
-        lost = sorted(
-            leaf
-            for leaf in new.members(kept)
-            if (written := f"{outer}::{leaf}" if outer else leaf)
-            and old.declares(written)
-            and not new.reached(written)
-        )
-        if not lost:
+        names = [
+            written
+            for leaf in sorted(new.members(new.transparent(namespace)))
+            if old.declares(written := f"{outer}::{leaf}" if outer else leaf)
+        ]
+        lost = [name for name in names if not new.reached(name)]
+        other = [name for name in names if versions and versions.differs(name)]
+        moved = [
+            name
+            for name in names
+            if name not in other and versions and versions.has_other_layout(name)
+        ]
+        told = [
+            text + _listing(which)
+            for text, which in (
+                ("its names can no longer be spelled without it: ", lost),
+                ("these names find a definition with another contract: ", other),
+                ("these names find a type with another layout: ", moved),
+            )
+            if which
+        ]
+        if not told:
             continue
-        listed = _listing([f"{outer}::{leaf}" if outer else leaf for leaf in lost])
-        yield make_change(
+        change = make_change(
             ChangeKind.USING_DECLARATION_REMOVED,
             symbol=namespace,
             name=namespace,
             description=(
-                f"Namespace {namespace} is no longer inline, so its names can no "
-                f"longer be spelled without it: {listed}"
+                f"Namespace {namespace} is no longer inline, so " + "; ".join(told)
             ),
             old_value=f"inline namespace {namespace}",
             new_value=f"namespace {namespace}",
             **public_reachability(True),
         )
+        if not lost and not other:
+            change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
+            change.modulation_rule = "inline_namespace.other_layout"
+            change.modulation_reason = (
+                "every use of the names still compiles and the old version stays; "
+                "only an object shared by code built before and after is misread"
+            )
+        yield change
 
 
 def _replaced_versions(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
@@ -237,7 +260,7 @@ def diff_source_scopes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return [
         *_type_access(before, after),
         *sorted(_c_linkage_names(before, after), key=lambda change: change.symbol),
-        *_inline_namespaces(before, after),
+        *_inline_namespaces(before, after, (old, new)),
         *_replaced_versions(before, after),
         *moved,
     ]

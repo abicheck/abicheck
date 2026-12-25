@@ -1299,7 +1299,7 @@ A public C++20 concept became more constrained; consumer templates or calls that
 
 ### constant_changed
 
-The value of a public constant changed. Consumers usually have the old value compiled in and keep using it until they are recompiled, so they can disagree with the library. A consumer that reads the constant through an exported symbol sees the new value at load time.
+The value of a public constant changed. Consumers usually have the old value compiled in and keep using it until they are recompiled, so they can disagree with the library. A consumer that reads the constant through an exported symbol sees the new value at load time. A constexpr variable that is only const now keeps its value, and a constant expression that reads it no longer compiles.
 
 - **Maintainer:** Do not change released constants that consumers build in; add a new constant, or expose the value through a function.
 - **Consumer:** Consumers must recompile to pick up the change.

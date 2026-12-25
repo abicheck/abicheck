@@ -30,6 +30,7 @@ from ..model.qualified_name_split import skip_template_arguments
 from ..model.resolved_type import (
     FIELD_SLOT,
     RETURN_SLOT,
+    TYPEDEF_SLOT,
     VARIABLE_SLOT,
     parameter_slot,
     slot_key,
@@ -90,7 +91,10 @@ def identity_change(
         *map(canonicalize_type_name, new_path)
     ]:
         return None
-    if leaf not in old_type or leaf not in new_type:
+    if any(
+        re.search(rf"\b{re.escape(leaf)}(?!\w)", t) is None
+        for t in (old_type, new_type)
+    ):
         return None  # spelled through an alias, which keeps its own meaning
     return old_type.replace(leaf, before, 1), new_type.replace(leaf, after, 1)
 
@@ -129,6 +133,7 @@ def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_variable_changes(old, new, slots),
         *_field_changes(old, new, slots),
         *_unnamed_target_changes(old, new, slots),
+        *_alias_changes(old, new, slots),
         *alias_alignment_changes(old, new),
     ]
 
@@ -173,6 +178,34 @@ def _unnamed_target_changes(
             )
 
 
+def _alias_changes(
+    old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
+) -> Iterator[Change]:
+    """An alias whose one written target now names another type, such as
+    ``typedef S *SP;`` once an inline namespace offers another ``S``. A slot
+    that is written through the alias is not reported beside it."""
+    if not old.from_headers or not new.from_headers:
+        return
+    for key in sorted(slots.old.keys() & slots.new.keys()):
+        if (name := typedef_of_slot(key)) is None or not slots.retargeted(key):
+            continue
+        before, after = (
+            side.declarations.typedefs_qualified.get(name) for side in (old, new)
+        )
+        if before is None or after is None:
+            continue
+        if any(spells_unnamed_record(side[key]) for side in (slots.old, slots.new)):
+            continue
+        if pair := slots.resolved_change((TYPEDEF_SLOT, name), before, after):
+            yield make_change(
+                ChangeKind.TYPEDEF_BASE_CHANGED,
+                symbol=name,
+                name=name,
+                old=pair[0],
+                new=pair[1],
+            )
+
+
 def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
     """The enums the signature comparison resolves: those headers declare."""
     if not snap.from_headers:
@@ -189,6 +222,8 @@ def _function_changes(
     for symbol, before, after in iter_matched_function_pairs(
         *reconciled_function_surfaces(old, new)
     ):
+        if slots.pairs_two_versions(symbol):
+            continue
         entity_id = before.entity_id or after.entity_id
         returned = identity_change(
             before.return_type,
