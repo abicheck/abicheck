@@ -29,6 +29,7 @@ from .parameter_replacement import (
     declaring_header,
     reaches_only_old_types,
 )
+from .special_member_owner import owner_names
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function
@@ -67,8 +68,9 @@ def _sole_constructors(side: AbiSnapshot) -> dict[str, Function]:
     """``{class: its constructor}`` where the class declares exactly one,
     copy and move constructors aside."""
     found: dict[str, Function | None] = {}
+    named = owner_names(side)
     for function in side.declarations.functions:
-        owner = constructed_class(function)
+        owner = named(constructed_class(function))
         if (
             owner is None
             or function.is_compiler_generated is True

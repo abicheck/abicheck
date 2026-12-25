@@ -338,6 +338,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "surface_graph": _TEMPLATE_GRAPH,
+            "cxx_source_names": _LOOKUP,
             "class_template_defined": _TEMPLATE_DEFINED,
         },
     ),

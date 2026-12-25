@@ -1,0 +1,273 @@
+{
+ "special_member/assignment_added": {
+  "digest": "bd848e4387c54454",
+  "instances": 6,
+  "measured": [
+   "special_member/assignment_added,-,assignment_user_provided,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "special_member/assignment_removed": {
+  "digest": "3fed294e5f7d1bd3",
+  "instances": 6,
+  "measured": [
+   "special_member/assignment_removed,-,assignment_deleted,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "special_member/conversion_explicit_added": {
+  "digest": "37097d840a10c6bc",
+  "instances": 6,
+  "measured": [
+   "special_member/conversion_explicit_added,-,conversion_operator_made_explicit,-,namespace,-,c++14"
+  ],
+  "open": {}
+ },
+ "special_member/conversion_removed": {
+  "digest": "7246a9240a932cec",
+  "instances": 6,
+  "measured": [
+   "special_member/conversion_removed,-,conversion_operator_dropped,-,namespace,-,c++23",
+   "special_member/conversion_removed,-,conversion_operator_dropped,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "special_member/conversion_retyped": {
+  "digest": "31b6479761ee93c0",
+  "instances": 6,
+  "measured": [
+   "special_member/conversion_retyped,-,conversion_operator_retyped,-,global,-,c++11"
+  ],
+  "open": {}
+ },
+ "special_member/copy_deleted": {
+  "digest": "3a6f947224b09b2c",
+  "instances": 6,
+  "measured": [
+   "special_member/copy_deleted,-,copy_ctor_deleted,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "special_member/copy_made_nontrivial": {
+  "digest": "8d0d88a194478679",
+  "instances": 6,
+  "measured": [
+   "special_member/copy_made_nontrivial,-,copy_ctor_made_user_provided,-,namespace,-,c++14"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_access_narrowed": {
+  "digest": "c162e3ccbd8f962d",
+  "instances": 6,
+  "measured": [
+   "special_member/ctor_access_narrowed,-,ctor_made_private,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_became_inline": {
+  "digest": "f2a1fd840532d90a",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_became_inline,ushort,-,callback_parameter,class_template,direct,c++23",
+   "special_member/ctor_became_inline,long,-,template_argument,inline_namespace,macro,c++11",
+   "special_member/ctor_became_inline,wchar,-,pointee,inline_namespace,direct,c++17",
+   "special_member/ctor_became_inline,char8,-,referent,class,typedef,c++20",
+   "special_member/ctor_became_inline,char32,-,plain,global,macro,c++14",
+   "special_member/ctor_became_inline,float,-,pointee,namespace,direct,c++23",
+   "special_member/ctor_became_inline,int128,-,plain,class_template,macro,c++11",
+   "special_member/ctor_became_inline,handle,-,referent,class,elaborated,c++23"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_became_out_of_line": {
+  "digest": "f2e7ed09c0a74fc8",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_became_out_of_line,-,ctor_moved_out_of_line,-,inline_namespace,-,c++17",
+   "special_member/ctor_became_out_of_line,int,-,plain,global,typedef,c++26",
+   "special_member/ctor_became_out_of_line,bool,-,template_argument,namespace,macro,c++26",
+   "special_member/ctor_became_out_of_line,char8,-,referent,class,typedef,c++20",
+   "special_member/ctor_became_out_of_line,big,-,callback_parameter,class_template,elaborated,c++20",
+   "special_member/ctor_became_out_of_line,instance,-,referent,inline_namespace,using,c++17"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_first_added": {
+  "digest": "ae59e78e32a1c1d2",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_first_added,-,ctor_first_declared,-,inline_namespace,-,c++26",
+   "special_member/ctor_first_added,short,-,template_argument,class,macro,c++20",
+   "special_member/ctor_first_added,char16,-,callback_parameter,class_template,using,c++11",
+   "special_member/ctor_first_added,ptr,-,plain,global,using,c++11",
+   "special_member/ctor_first_added,array,-,pointee,namespace,direct,c++17"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_overload_added": {
+  "digest": "a352d6441f7a833f",
+  "instances": 282,
+  "measured": [
+   "special_member/ctor_overload_added,-,ctor_overload_added_beside,-,namespace,-,c++14",
+   "special_member/ctor_overload_added,-,ctor_overload_added_beside,-,inline_namespace,-,c++26",
+   "special_member/ctor_overload_added,ushort,-,template_argument,global,typedef,c++11",
+   "special_member/ctor_overload_added,ushort,-,plain,class_template,macro,c++20",
+   "special_member/ctor_overload_added,bool,-,callback_parameter,namespace,using,c++17",
+   "special_member/ctor_overload_added,char32,-,plain,inline_namespace,macro,c++17",
+   "special_member/ctor_overload_added,double,-,plain,class_template,macro,c++17",
+   "special_member/ctor_overload_added,double,-,pointee,namespace,typedef,c++14",
+   "special_member/ctor_overload_added,int128,-,pointee,inline_namespace,direct,c++11",
+   "special_member/ctor_overload_added,int128,-,referent,class,typedef,c++14",
+   "special_member/ctor_overload_added,uint128,-,template_argument,class,using,c++11",
+   "special_member/ctor_overload_added,uint128,-,referent,inline_namespace,using,c++26",
+   "special_member/ctor_overload_added,enum_fixed,-,plain,global,elaborated,c++17",
+   "special_member/ctor_overload_added,ptr,-,plain,namespace,typedef,c++23",
+   "special_member/ctor_overload_added,handle,-,plain,inline_namespace,direct,c++14",
+   "special_member/ctor_overload_added,ref_const,-,plain,global,direct,c++20",
+   "special_member/ctor_overload_added,memobj,-,pointee,namespace,direct,c++11",
+   "special_member/ctor_overload_added,memfn,-,plain,class_template,direct,c++20",
+   "special_member/ctor_overload_added,point,-,plain,class_template,using,c++23",
+   "special_member/ctor_overload_added,point,-,referent,global,elaborated,c++26",
+   "special_member/ctor_overload_added,big,-,plain,global,using,c++23",
+   "special_member/ctor_overload_added,nontrivial,-,referent,global,direct,c++14",
+   "special_member/ctor_overload_added,nontrivial,-,pointee,class,elaborated,c++26",
+   "special_member/ctor_overload_added,enum,-,pointee,global,direct,c++17",
+   "special_member/ctor_overload_added,enum,-,referent,inline_namespace,typedef,c++11"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_param_added": {
+  "digest": "65872a6105a85318",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_param_added,-,ctor_param_required,-,inline_namespace,-,c++17",
+   "special_member/ctor_param_added,-,ctor_param_required,-,namespace,-,c++23",
+   "special_member/ctor_param_added,schar,-,plain,global,direct,c++17",
+   "special_member/ctor_param_added,ulong,-,referent,class,direct,c++14",
+   "special_member/ctor_param_added,wchar,-,pointee,inline_namespace,direct,c++17",
+   "special_member/ctor_param_added,ldouble,-,template_argument,class,using,c++17",
+   "special_member/ctor_param_added,int128,-,plain,class_template,macro,c++11",
+   "special_member/ctor_param_added,ptr_const,-,template_argument,namespace,macro,c++14",
+   "special_member/ctor_param_added,ref,-,callback_parameter,class_template,typedef,c++26",
+   "special_member/ctor_param_added,instance,-,referent,inline_namespace,using,c++17"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_param_added_defaulted": {
+  "digest": "15a6ea2d7c35180f",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_param_added_defaulted,-,ctor_param_defaulted,-,inline_namespace,-,c++26",
+   "special_member/ctor_param_added_defaulted,uchar,-,referent,inline_namespace,using,c++14",
+   "special_member/ctor_param_added_defaulted,ulong,-,referent,class,direct,c++14",
+   "special_member/ctor_param_added_defaulted,bool,-,template_argument,namespace,macro,c++26",
+   "special_member/ctor_param_added_defaulted,enum_fixed,-,template_argument,class,elaborated,c++26",
+   "special_member/ctor_param_added_defaulted,ptr_const,-,template_argument,namespace,macro,c++14",
+   "special_member/ctor_param_added_defaulted,small,-,referent,inline_namespace,elaborated,c++11"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_param_retyped": {
+  "digest": "4efba8d3d934200a",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_param_retyped,schar,short,plain,global,direct,c++17",
+   "special_member/ctor_param_retyped,ushort,uint,callback_parameter,class_template,direct,c++23",
+   "special_member/ctor_param_retyped,long,int128,template_argument,inline_namespace,macro,c++11",
+   "special_member/ctor_param_retyped,ptr,ptr_long,plain,global,using,c++11",
+   "special_member/ctor_param_retyped,ptr_const,ptr_const_long,template_argument,namespace,macro,c++14",
+   "special_member/ctor_param_retyped,ptr_void,ptr,pointee,inline_namespace,direct,c++20",
+   "special_member/ctor_param_retyped,rref,rref_long,callback_parameter,namespace,direct,c++11",
+   "special_member/ctor_param_retyped,memobj,memobj_long,pointee,class,typedef,c++20",
+   "special_member/ctor_param_retyped,array,array_long,plain,namespace,direct,c++17"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_removed": {
+  "digest": "2fb19193ffc66620",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_removed,ushort,-,callback_parameter,class_template,direct,c++23",
+   "special_member/ctor_removed,long,-,template_argument,inline_namespace,macro,c++11",
+   "special_member/ctor_removed,ptr_const,-,template_argument,namespace,macro,c++14",
+   "special_member/ctor_removed,rref,-,callback_parameter,namespace,direct,c++11",
+   "special_member/ctor_removed,big,-,callback_parameter,class_template,elaborated,c++20",
+   "special_member/ctor_removed,union,-,plain,global,elaborated,c++23"
+  ],
+  "open": {}
+ },
+ "special_member/ctor_text_only": {
+  "digest": "5720ea2777faf4e3",
+  "instances": 49,
+  "measured": [
+   "special_member/ctor_text_only,-,ctor_param_respelled,-,inline_namespace,-,c++26",
+   "special_member/ctor_text_only,ushort,-,callback_parameter,class_template,direct,c++23",
+   "special_member/ctor_text_only,ptr_const,-,template_argument,namespace,macro,c++14",
+   "special_member/ctor_text_only,ref_const,-,plain,global,using,c++17",
+   "special_member/ctor_text_only,instance,-,referent,inline_namespace,using,c++17"
+  ],
+  "open": {}
+ },
+ "special_member/dtor_added": {
+  "digest": "517a14f7dc0914da",
+  "instances": 6,
+  "measured": [
+   "special_member/dtor_added,-,dtor_added_by_value,-,global,-,c++11"
+  ],
+  "open": {}
+ },
+ "special_member/dtor_removed": {
+  "digest": "4586d5f78c441311",
+  "instances": 6,
+  "measured": [
+   "special_member/dtor_removed,-,dtor_dropped,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "special_member/explicit_added": {
+  "digest": "4bdfdae7604de1d9",
+  "instances": 49,
+  "measured": [
+   "special_member/explicit_added,short,-,template_argument,class,macro,c++20",
+   "special_member/explicit_added,char16,-,callback_parameter,class_template,using,c++11",
+   "special_member/explicit_added,ptr,-,plain,global,using,c++11",
+   "special_member/explicit_added,array,-,pointee,namespace,direct,c++17"
+  ],
+  "open": {}
+ },
+ "special_member/explicit_removed": {
+  "digest": "22885fe8a3a6b9d7",
+  "instances": 49,
+  "measured": [
+   "special_member/explicit_removed,ushort,-,callback_parameter,class_template,direct,c++23",
+   "special_member/explicit_removed,char32,-,plain,global,macro,c++14",
+   "special_member/explicit_removed,ptr_const,-,template_argument,namespace,macro,c++14",
+   "special_member/explicit_removed,small,-,referent,inline_namespace,elaborated,c++11"
+  ],
+  "open": {}
+ },
+ "special_member/initializer_list_ctor_added": {
+  "digest": "2e2850cffc513a44",
+  "instances": 6,
+  "measured": [
+   "special_member/initializer_list_ctor_added,-,ctor_initializer_list_added,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "special_member/move_added": {
+  "digest": "476f09f0a65b5632",
+  "instances": 6,
+  "measured": [
+   "special_member/move_added,-,move_ctor_added,-,namespace,-,c++14"
+  ],
+  "open": {}
+ },
+ "special_member/move_removed": {
+  "digest": "c4d2bbff85757e5d",
+  "instances": 6,
+  "measured": [
+   "special_member/move_removed,-,move_ctor_dropped,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ }
+}

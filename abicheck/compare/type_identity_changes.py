@@ -76,7 +76,7 @@ def identity_change(
         return None
     if leaf not in old_type or leaf not in new_type:
         return None  # spelled through an alias, which keeps its own meaning
-    if renamed is not None and renamed.alike(before, after):
+    if renamed is not None and renamed.one_type(before, after):
         return None
     named = re.compile(rf"(?:\w+::)*{re.escape(leaf)}(?!\w)")
     return (

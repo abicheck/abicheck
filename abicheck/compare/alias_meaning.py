@@ -175,7 +175,7 @@ class AliasMeanings:
         else:
             if one is None or other is None or not self._one_producer:
                 return None
-            if self.renamed.alike(one, other):
+            if self.renamed.one_type(one, other):
                 return None
             types = one, other
         if not names or self._reported(names) or self._plain_char(old, new):

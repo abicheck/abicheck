@@ -123,3 +123,4 @@ import AbiLean.ClangCalls
 import AbiLean.SyclHostSlots
 import AbiLean.SyclLaunch
 import AbiLean.ScalarSlot
+import AbiLean.ApiVariants.Rows

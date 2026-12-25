@@ -425,11 +425,11 @@ class AntiPattern:
 #: one), plus ``std::max_align_t`` (``::max_align_t`` from ``<stddef.h>``: a
 #: struct on glibc, ``long double`` on libc++, laid out by the platform C ABI
 #: either way): passing them by value crosses no C++ library type, so clang's
-#: as-written ``std::size_t`` must read like castxml's ``unsigned long``.
+#: as-written ``std::size_t`` must read like castxml's ``unsigned long``, also
+#: as an argument of the library's own template (``Slot<std::nullptr_t>``).
 _STD_SCALAR_ALIAS_RE = re.compile(
-    r"^(?:const\s+|volatile\s+)*(?:::)?std::(?:size_t|ptrdiff_t|nullptr_t|max_align_t|streamsize|streamoff"
-    r"|byte|u?int(?:_least|_fast)?(?:8|16|32|64)_t|u?intmax_t|u?intptr_t)"
-    r"(?:\s+const|\s+volatile)*$"
+    r"(?<![\w:])(?:::)?std::(?:size_t|ptrdiff_t|nullptr_t|max_align_t|streamsize|streamoff"
+    r"|byte|u?int(?:_least|_fast)?(?:8|16|32|64)_t|u?intmax_t|u?intptr_t)(?![\w:])"
 )
 
 
@@ -440,7 +440,7 @@ def _is_std_by_value(type_str: str, pointer_depth: int, kind: ParamKind) -> bool
     the boundary); it is passing/returning the container itself that is fragile.
     A ``std::`` alias of a fundamental type is not a library type at all.
     """
-    if "std::" not in type_str or _STD_SCALAR_ALIAS_RE.match(type_str.strip()):
+    if "std::" not in _STD_SCALAR_ALIAS_RE.sub("", type_str):
         return False
     if pointer_depth >= 1 or _is_pointer(type_str) or "&" in type_str:
         return False

@@ -104,6 +104,8 @@ def identities(member: Member) -> tuple[str, ...] | None:
 
 def _type_names(spelling: str) -> list[str]:
     """The names *spelling* uses that the language does not define."""
+    # ``decltype(nullptr)`` is the one spelling of a type without a name.
+    spelling = spelling.replace("decltype(nullptr)", "")
     return [n for n in _NAME.findall(spelling) if n not in _NO_TYPE]
 
 

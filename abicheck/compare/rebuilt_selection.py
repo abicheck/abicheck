@@ -22,6 +22,7 @@ from ..model.change_catalog.registry import Verdict
 from .constructor_replacement import constructed_class, copies_or_moves
 from .overload_ambiguity import callable_key, is_scalar_type, resolved_spelling
 from .scope_names import finding
+from .special_member_owner import owner_names
 from .template_instance_absence import member_owner
 from .template_parameters import narrows
 
@@ -205,8 +206,9 @@ def _constructors(
     """Per class, each constructor with the element of the list it takes. Of the
     instances of a template, only the *specialized* ones have their own."""
     out: dict[str, list[tuple[Function, str | None]]] = {}
+    named = owner_names(side)
     for function in side.declarations.functions:
-        owner = constructed_class(function)
+        owner = named(constructed_class(function))
         if specialized and _leaf(callable_key(function)) == keys.CONSTRUCTOR:
             instance = member_owner(function.mangled)
             owner = instance if instance in specialized else owner

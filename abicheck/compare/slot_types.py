@@ -26,7 +26,7 @@ from ..model.call_interface import SYSV_AMD64
 from ..model.declarations import Function, Param
 from ..model.entities import RecordType, TypeField
 from ..model.fact import Fact
-from ..model.identity import Namespace, Record
+from ..model.identity import scope_names
 from ..model.snapshot import AbiSnapshot
 from .call_axis_shadow import abi_of
 from .cxx_type_identity import (
@@ -137,11 +137,7 @@ def _pattern_scope(fn: Function) -> Scope:
     entity = fn.entity_id
     if entity is None:
         return C_LINKAGE
-    parts = [
-        part.name.partition("<")[0]
-        for part in entity.scope
-        if isinstance(part, (Namespace, Record)) and part.name
-    ]
+    parts = [name.partition("<")[0] for name in scope_names(entity.scope)]
     return Scope("::".join(parts), in_template=True)
 
 

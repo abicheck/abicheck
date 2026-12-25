@@ -189,6 +189,9 @@ def _read_component(rest: str, i: int, comps: list[str]) -> tuple[int, bool] | N
     """
     n = len(rest)
     c = rest[i]
+    # ``L`` marks a name with internal linkage: ``_ZN2nsL1fEv`` is ``ns::f``.
+    if c == "L" and i + 1 < n and "0" <= rest[i + 1] <= "9":
+        i, c = i + 1, rest[i + 1]
     if "0" <= c <= "9":
         end = _read_source_name(rest, i, comps)
         return None if end is None else (end, False)

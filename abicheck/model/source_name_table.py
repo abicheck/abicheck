@@ -97,6 +97,8 @@ TEMPLATE_VARIABLE = "template-variable "
 #: ``<class>`` -> JSON ``{operation: "declared" | "implicit" | "unknown"}`` of
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
+#: The same of a class template, as an instance with scalar arguments has them.
+TEMPLATE_SPECIAL_MEMBERS = "template-special-members "
 #: ``<private member class>`` -> the same as :data:`SPECIAL_MEMBERS`, where a member
 #: a caller may use, or a friend, gives it an object of the class.
 HANDED_OUT_MEMBERS = "handed-out-members "

@@ -188,6 +188,7 @@ def same_variable(
 #: The rows that say how a class can be used, keyed by its qualified name.
 _CLASS_ROWS = (
     keys.SPECIAL_MEMBERS,
+    keys.TEMPLATE_SPECIAL_MEMBERS,
     keys.NONPUBLIC_BASES,
     keys.FRIEND_CLASS,
     keys.USING,

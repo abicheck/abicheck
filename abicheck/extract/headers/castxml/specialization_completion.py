@@ -49,6 +49,12 @@ _DRIVER_LINE = re.compile(
 )
 
 
+#: What clang prints for an entity without a name: ``(lambda at f.h:3:5)``,
+#: ``(anonymous namespace)``, ``(unnamed struct at ...)``. Any other parenthesis
+#: belongs to a template argument, as in ``Slot<int (*)(int)>``.
+_UNSPELLABLE = re.compile(r"\((?:lambda|anonymous|unnamed)\b|`")
+
+
 def _local_file_ids(root: Element, headers: Iterable[Path]) -> frozenset[str]:
     directories = tuple(
         {
@@ -71,14 +77,17 @@ def _spelling(el: Element, by_id: dict[str, Element]) -> str | None:
     while node is not None:
         name = node.get("name", "")
         if node.tag == "Namespace" and name == "::":
-            return "::" + "::".join(reversed(parts))
+            # clang prints ``decltype(nullptr)`` by a name that only <cstddef>
+            # declares.
+            return "::" + "::".join(reversed(parts)).replace(
+                "std::nullptr_t", "decltype(nullptr)"
+            )
         # A closure, an unnamed scope or a function-local class has no spelling
         # another declaration can use.
         if (
             node.tag not in _RECORD_TAGS | {"Namespace"}
             or not name
-            or "(" in name
-            or "`" in name
+            or _UNSPELLABLE.search(name)
             or node.get("access") in {"private", "protected"}
         ):
             return None

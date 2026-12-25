@@ -36,6 +36,7 @@ from .compare.flexible_array import (
 )
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
+from .compare.measured_patterns import pattern_needed
 from .compare.member_moves import (
     NO_MOVES,
     MemberMoves,
@@ -154,13 +155,15 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     directly_referenced = _directly_referenced(old, new)
     od, nd = old.declarations, new.declarations
     moved = reexported_names(new)
-    compare_patterns = comparable_template_patterns(old, new)
+    compared = pattern_needed(
+        od.types, nd.types, comparable_template_patterns(old, new)
+    )
     old_map, new_map = (
         _build_type_map(
             (
                 t
                 for t in types
-                if (compare_patterns or not t.is_template_pattern)
+                if compared(t)
                 and _is_abi_surface_type(
                     t, exclude_stdlib=excl, directly_referenced=directly_referenced
                 )

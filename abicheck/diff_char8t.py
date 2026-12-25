@@ -16,15 +16,18 @@
 
 C++20 introduced ``char8_t`` as a distinct type (not an alias for ``char`` or
 ``unsigned char``). Because it participates in overload resolution and name
-mangling (Itanium mangling code ``Du``), changing a public parameter, return,
-or field type between a char-family spelling and ``char8_t`` changes the mangled
-symbol: an old binary fails to resolve it.
+mangling (Itanium mangling code ``Du``), changing a public parameter between a
+char-family spelling and ``char8_t`` changes the mangled symbol: an old binary
+fails to resolve it. A result or a data member is in no symbol, and ``char8_t``
+is laid out as ``unsigned char`` ([basic.fundamental]/9), so there the change
+reaches sources only (:func:`_grade`).
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from typing import Any
 
 from .compare.c_value_slots import has_nested_c_value_type
 from .compare.call_axis_shadow import abi_of
@@ -39,12 +42,13 @@ from .compare.typedef_spelling_keys import (
 )
 from .detector_registry import registry
 from .diff_helpers import build_type_map, lookup_matched_type, make_change
-from .diff_type_spellings import iter_type_slot_changes
+from .diff_type_spellings import TypeSlotChange, iter_type_slot_changes
 from .model import AbiSnapshot, Fact, FactStatus, Function
 from .model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirection
 from .model.call_interface import SYSV_AMD64
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.change_catalog.registry import Verdict
 from .model.surface_facts import is_binary_exported, is_header_declared
 from .surface_graph import build_surface_graph
 
@@ -55,6 +59,28 @@ _PLAIN_CHAR = frozenset({"char"})
 
 def _has_char8t(type_str: str) -> bool:
     return bool(_CHAR8T_RE.search(type_str))
+
+
+def _grade(slot: TypeSlotChange) -> dict[str, Any]:
+    """What the change does where no symbol holds the type.
+
+    ``char8_t *`` and ``unsigned char *`` do not convert, so a source that
+    keeps the pointer, the reference or the template instance is rejected. The
+    character itself converts: an overload or a deduced type may still change.
+    A changed sign (``char`` on x86) is the layout detectors' finding."""
+    if slot.slot.startswith("parameter"):
+        return {}
+    compound = any(c in slot.old_type + slot.new_type for c in "*&[<(")
+    return {
+        "effective_verdict": (
+            Verdict.API_BREAK if compound else Verdict.COMPATIBLE_WITH_RISK
+        ),
+        "modulation_rule": "char8t_migration.not_in_the_symbol",
+        "modulation_reason": (
+            f"The {slot.slot} is part of no symbol, and char8_t has the "
+            "representation of unsigned char."
+        ),
+    }
 
 
 @registry.detector("char8t_migration")
@@ -77,6 +103,7 @@ def _diff_char8t(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 detail=direction,
                 old=ch.old_type,
                 new=ch.new_type,
+                **_grade(ch),
             )
         )
     return changes
