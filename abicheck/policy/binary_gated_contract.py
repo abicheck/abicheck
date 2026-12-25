@@ -149,7 +149,6 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.FUNC_BECAME_CONSTEVAL: "header source-name table (compare/function_evaluation)",
     ChangeKind.CONSTEXPR_VALUE_CHANGED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.PUBLIC_MACRO_REMOVED: "public header macro scan or L4 source replay",
-    ChangeKind.PUBLIC_CONSTANT_FORM_CHANGED: "public header macro, enum and constant inventories (compare/constant_forms)",
     ChangeKind.PUBLIC_MACRO_VALUE_CHANGED: "public header macro scan or L4 source replay",
     ChangeKind.PUBLIC_TYPEDEF_REMOVED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.PUBLIC_TYPEDEF_TARGET_CHANGED: "L4 source replay (buildsource/source_diff)",

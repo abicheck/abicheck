@@ -76,6 +76,11 @@ _LOOKUP = (
     "clears them it also erases the signatures they enrich (elf_only_mode), "
     "so nothing is compared against the emptied tables"
 )
+_OFFERED = (
+    "only proves that a missing special member is still offered implicitly; "
+    "the binary projection clears it together with the header declarations "
+    "whose disappearance it explains"
+)
 _CONSTANTS = (
     "only says whether an unexported object is a constant each client defines, "
     "to join its two linkages; the binary projection clears it together with "
@@ -130,11 +135,16 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         },
     ),
     "integer_model": _NONE,
-    "elf_layout": _NONE,
+    "elf_layout": DetectorInputs(
+        tolerates={
+            "declarations.types": "only lowers the grade of a virtual table growth of a class that is final; without the records the growth keeps its break"
+        }
+    ),
     "elf_vtt_entries": _NONE,
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
@@ -165,6 +175,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_defaults": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -172,6 +183,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_renames": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -179,6 +191,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "pointer_levels": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
@@ -187,6 +200,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "access_levels": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
@@ -196,12 +210,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "symbol_renames": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
         },
     ),
     "param_restrict": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -209,6 +225,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_pointee_qualifier": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -216,6 +233,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_return_pointee_qualifier": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -223,12 +241,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_deprecated": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
     ),
     "func_override_specifier": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -247,6 +267,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_final_specifier": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -259,6 +280,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_va_list": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -300,6 +322,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "template_inner_types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
+        tolerates={"cxx_source_names": _OFFERED},
     ),
     "visibility_leak": _NONE,
     "elf": DetectorInputs(
@@ -459,12 +482,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "overload_additions": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "declarations.types": _LOOKUP,
         },
     ),
     "enums": DetectorInputs(
         requires=frozenset(["declarations.enums"]),
         tolerates={
+            "public_macro_constants": "only pairs the constant of an unnamed enum with the macro that replaced it; that pairing needs header evidence on both sides, which the binary projection clears together with it",
             "build_source": "optional graph evidence for public inline enum arguments",
             "canonical_ir": _CANONICAL,
             "declarations.typedefs": _LOOKUP,
@@ -474,6 +499,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "method_qualifiers": DetectorInputs(
         requires=frozenset(["declarations.types"]),
+        tolerates={"cxx_source_names": _OFFERED},
     ),
     "unions": DetectorInputs(
         requires=frozenset(["declarations.types"]),
@@ -506,6 +532,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "overload_ambiguity": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.types": _LOOKUP,
@@ -535,11 +562,13 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "value_passing": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "declarations.types": _LOOKUP,
         },
     ),
     "type_identities": DetectorInputs(
         tolerates={
+            "cxx_source_names": _OFFERED,
             "declarations.constants": _CONSTANTS,
             "declarations.types": _LOOKUP,
             "declarations.enums": _LOOKUP,

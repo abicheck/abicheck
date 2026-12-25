@@ -9,7 +9,7 @@ December 2026. "Before" is `main` at `9e13632417`.
 
 | Item | Before | Now |
 |---|---:|---:|
-| Finding kinds in total | 479 | 487 |
+| Finding kinds in total | 479 | 493 |
 | Kinds with an independent rule | 1 | 54 |
 | Hidden contract observations | 20 | 100 |
 | Bounded records | 0 | 168 |

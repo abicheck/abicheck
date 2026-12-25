@@ -320,6 +320,12 @@ module_export_removed            H
 namespace_alias_changed          H
 base_member_hidden               H
 deleted_overload_added           H
+type_access_changed              H  # compare/source_scopes.py: access rows of the header source-name table
+type_access_widened              H  # compare/source_scopes.py: access rows of the header source-name table
+func_became_consteval            H  # compare/function_evaluation.py: evaluation rows of the header source-name table
+aggregate_initialization_lost    H  # compare/aggregate_loss.py: constructors a header class declares
+template_param_list_changed      H  # compare/template_heads.py: template heads in the header
+public_constant_form_changed     H  # compare/constant_forms.py: header macros, enumerators and constants
 tls_constant_initialization_lost BH:TLS
 array_cookie_changed BH:COOKIE
 enum_underlying_signedness_changed DH  # extract/dwarf_enum_type.py: DW_AT_type of the enumeration names the type

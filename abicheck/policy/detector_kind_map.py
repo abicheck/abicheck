@@ -17,7 +17,7 @@ from types import MappingProxyType
 DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
         "abi_surface": frozenset({"abi_surface_explosion"}),
-        "abi_tag": frozenset({"abi_tag_changed"}),
+        "abi_tag": frozenset({"abi_tag_changed", "func_return_changed"}),
         "access_levels": frozenset(
             {
                 "field_access_changed",
@@ -599,6 +599,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "func_params_changed",
                 "func_return_changed",
                 "type_field_type_changed",
+                "typedef_base_changed",
                 "union_field_type_changed",
                 "var_type_changed",
             }
@@ -609,10 +610,19 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "type_visibility": frozenset({"type_visibility_changed"}),
         "typedefs": frozenset(
             {
+                "field_bitfield_changed",
+                "field_renamed",
+                "type_field_added",
+                "type_field_removed",
+                "type_field_type_changed",
                 "typedef_added",
                 "typedef_base_changed",
                 "typedef_removed",
                 "typedef_version_sentinel",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
+                "used_reserved_field",
             }
         ),
         "types": frozenset(
@@ -660,7 +670,17 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "unions": frozenset(
-            {"union_field_added", "union_field_removed", "union_field_type_changed"}
+            {
+                "field_bitfield_changed",
+                "field_renamed",
+                "type_field_added",
+                "type_field_removed",
+                "type_field_type_changed",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
+                "used_reserved_field",
+            }
         ),
         "unnamed_types": frozenset({"unnamed_type_in_public_abi"}),
         "value_passing": frozenset({"value_abi_trait_changed"}),
