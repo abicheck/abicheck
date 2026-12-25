@@ -393,7 +393,7 @@
     "fingerprint": "ebcf7a4f187773419581b0da6727a8b45c769987ae72c5e57a553f8640b2d98e",
     "generation": 150,
     "pending_release": true,
-    "reason": "A header graph tells its dump to stop waiting before it waits for another graph. The facts read are the same."
+    "reason": "Release the projection lock before acquiring an AST; the facts read are unchanged."
   },
   "resolver": {
     "files": {
