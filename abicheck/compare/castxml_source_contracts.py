@@ -136,8 +136,7 @@ def _only_loosened(prior: str, current: str) -> bool:
     if current in ("implicit", "explicit(false)"):
         return True
     return written_bound_implies(
-        current.removeprefix("explicit(").removesuffix(")"),
-        prior.removeprefix("explicit(").removesuffix(")"),
+        keys.explicit_condition(current), keys.explicit_condition(prior)
     )
 
 
@@ -161,7 +160,7 @@ def _explicit_change(name: str, prior: str, current: str) -> Change:
 def _bare_name(declaration: str) -> str:
     """The constructor's own name, or ``operator`` for a conversion."""
     head = declaration.partition("(")[0]
-    if head.startswith("operator ") or "::operator " in head:
+    if "::operator " in f"::{head}":
         return "operator"
     return head.partition("<")[0].rsplit("::", 1)[-1]
 
