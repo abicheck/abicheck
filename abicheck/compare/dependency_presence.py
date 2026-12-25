@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The abicheck Authors
+
+"""Which one-sided types and aliases belong to a dependency, not the library.
+
+A header snapshot keeps a system header's record, enum or typedef only while the
+library's own declarations use it, so its maps are a usage inventory for
+those names. When the last use goes, ``<stdint.h>`` still declares
+``uint16_t`` and ``<vector>`` still declares ``std::vector``: the name was
+not removed, and it was never this library's to remove. The slot that
+stopped using it carries its own finding (a parameter, field, base or return
+type change), so presence of such a name is not compared in either direction.
+A definition both sides hold is still compared: a changed target or layout
+reaches the library's slots.
+
+Ownership comes from the recorded header origin. A name whose origin is
+unknown (a debug-info snapshot, a header found only under a ``-I`` root, an older
+baseline) keeps its presence finding, except that a record of the standard
+library's own namespaces says who owns it by name.
+"""
+
+from __future__ import annotations
+
+from functools import cached_property
+from typing import TYPE_CHECKING
+
+from ..model.stdlib_surface import stdlib_namespaces_excluded
+from ..model.vocabulary import ScopeOrigin
+from ..name_classification import STDLIB_TYPE_NAMESPACE_PREFIXES
+
+if TYPE_CHECKING:
+    from ..model import AbiSnapshot
+    from ..model.entities import EnumType, RecordType
+
+__all__ = ["DependencyPresence"]
+
+
+class DependencyPresence:
+    """Whether a name only one side holds is a dependency's."""
+
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
+        # A library compared for its own ``std::`` surface owns those names.
+        self._exclude_stdlib = stdlib_namespaces_excluded(old, new)
+        self._origins = [s.typedef_origins or {} for s in (old, new)]
+
+    def owns(self, declaration: RecordType | EnumType) -> bool:
+        """Whether *declaration* comes from a system header."""
+        if declaration.origin is ScopeOrigin.SYSTEM_HEADER:
+            return True
+        identity = declaration.qualified_name or declaration.name
+        return self._exclude_stdlib and identity.startswith(
+            STDLIB_TYPE_NAMESPACE_PREFIXES
+        )
+
+    def owns_alias(self, alias: str) -> bool:
+        """Whether typedef *alias* is a dependency's, by origin or namespace."""
+        return alias in self.typedef_aliases or (
+            self._exclude_stdlib and alias.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
+        )
+
+    @cached_property
+    def typedef_aliases(self) -> frozenset[str]:
+        """Aliases every recorded declaration of which is in a system header.
+
+        ``typedef_origins`` already merges a key's headers: an alias the
+        library declares as well is public there, and one unattributed
+        declaration leaves the key out.
+        """
+        system = ScopeOrigin.SYSTEM_HEADER
+        return frozenset(
+            alias
+            for alias in self._origins[0].keys() | self._origins[1].keys()
+            if all(origins.get(alias, system) is system for origins in self._origins)
+        )

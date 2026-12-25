@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .compare.callable_alias_targets import equivalent_callable_aliases
+from .compare.dependency_presence import DependencyPresence
 from .idioms import (
     AntiPattern,
     Idiom,
@@ -427,8 +428,12 @@ def _emit_lost_invariants(
 
     # --- Handle token type changed ----------------------------------------
     equivalent_aliases: set[str] | None = None
+    dependency = DependencyPresence(old, new)
     for alias, tags in old_idioms.items():
         if not any(t.idiom == Idiom.HANDLE for t in tags):
+            continue
+        # A dependency's alias is no token this library hands out.
+        if dependency.owns_alias(alias):
             continue
         if (
             alias not in old.declarations.typedefs

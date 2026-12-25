@@ -112,7 +112,10 @@ from .export_obligation_linkage import (
     owner_in_internal_namespace,
 )
 from .export_obligation_ownership import obligation_standing
-from .exported_not_public_finding import exported_not_public_finding
+from .exported_not_public_finding import (
+    coalesced_export_names,
+    exported_not_public_finding,
+)
 from .template_linkage import names_a_template_specialization
 
 #: Cross-check fact-schema version. Independent of every other buildsource
@@ -336,14 +339,10 @@ def _check_exported_not_public(  # noqa: ARG001 -- runner-table signature (snaps
 
     ctx = accounting_context(snapshot, frozenset(exported), admitted_template_map(snapshot))  # fmt: skip
 
-    # Account for *every* export with a precise reason so the report can state
-    # "100 % accounted": documented API and compiler artifacts are legitimate;
-    # each undocumented reason yields a finding whose message names the reason
-    # (an external-dependency leak reads very differently from an internal-
-    # namespace escape). ``account`` sums to len(exported). `account_export` is
-    # shared with the `*_elf_only` existence wording: the two never disagree.
+    # Shared with the `*_elf_only` wording. ``account`` sums to len(exported).
     account: Counter[str] = Counter()
     findings: list[Change] = []
+    coalesced = coalesced_export_names(snapshot)
     for sym in sorted(exported):
         decision = account_export(sym, ctx)
         account[decision.category] += 1
@@ -356,6 +355,7 @@ def _check_exported_not_public(  # noqa: ARG001 -- runner-table signature (snaps
                 decision.origin_lib,
                 decision.decl,
                 decision.hint,
+                coalesced=sym in coalesced,
             )
         )
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from .compare.base_class_diff import diff_bases as _diff_bases
+from .compare.dependency_presence import DependencyPresence
 from .compare.embedded_aggregates import embedded_aggregate_changes
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
 from .compare.enum_additions import added_enum_changes
@@ -156,6 +157,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # No phantom TYPE_REMOVED: RD2-5 (stripped new side), and a specialization the new header only stopped instantiating (compare/template_instance_absence).
     unconfirmed = removal_unconfirmed(new, removals_are_unconfirmed(old, new))
     absence = TemplateInstanceAbsence(new, old)
+    dependency = DependencyPresence(old, new)
     old_funcs = old.function_map
     new_funcs = new.function_map
     # Keep private bases resolvable when _transitive_bases walks the hierarchy for
@@ -176,10 +178,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     matched_new_ids: set[int] = set()
     for t_old in old_map.values():
         t_new = _lookup_matched_type(old_map, new_map, t_old)
-        # Emitted Change objects (symbol=/description=) and fact-provenance
-        # lookups use the bare declaration name, not the qualified matching
-        # key (diff_helpers.type_map_key) that lookup_matched_type/build_type_map
-        # use internally. Keeping emitted symbols bare preserves the identity
+        # Emitted Change objects and fact-provenance lookups use the bare name,
+        # not the qualified matching key (diff_helpers.type_map_key). Keeping emitted symbols bare preserves the identity
         # every other consumer already keys on: dumper_hybrid's per-fact
         # provenance dict (type_fact_key/field_fact_key, Codex review PR #608)
         # and finding_dedup._dedup_cross_kind's DWARF<->AST redundancy
@@ -188,7 +188,11 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         # than requiring ``symbol`` itself to be qualified.
         name = t_old.name
         if t_new is None:
-            if unconfirmed(t_old) or absence.specialization_vanished(t_old):
+            if (
+                dependency.owns(t_old)
+                or unconfirmed(t_old)
+                or absence.specialization_vanished(t_old)
+            ):
                 continue
             changes.append(
                 make_change(
@@ -212,14 +216,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 new_funcs,
                 old_types,
                 new_types,
-                # Per-type key: supports a hybrid snapshot (G28 Phase 3), where
-                # is_abstract's producer is recorded per declaration, not
-                # uniformly across the whole snapshot. both_known_backed_fact
-                # (not the narrower both_castxml_backed_fact): G31 Phase C's
-                # backend audit wired real is_abstract extraction into the
-                # direct-clang backend too (dumper_clang._clang_record_is_
-                # abstract, from clang's own definitionData.isAbstract), so
-                # this is now a cross-producer, directly-comparable bool.
+                # Per-type key: a hybrid snapshot records is_abstract's producer
+                # per declaration. Both header backends extract it.
                 castxml_backed=both_known_backed_fact(
                     old, new, type_fact_key(name, "is_abstract")
                 )
@@ -231,7 +229,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     phantom_added = removals_are_unconfirmed(old, new, additions=True)
     for t_new in () if phantom_added else new_map.values():
-        if id(t_new) not in matched_new_ids:
+        if id(t_new) not in matched_new_ids and not dependency.owns(t_new):
             changes.append(
                 make_change(
                     ChangeKind.TYPE_ADDED,
@@ -855,6 +853,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         for enums in comparable_enum_declarations(old, new)
     )
     suppress_removed = removals_are_unconfirmed(old, new)
+    dependency = DependencyPresence(old, new)
     argument_paths = None
 
     underlying_size_changes = enum_underlying_size_detector(old, new)
@@ -863,7 +862,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         name = e_old.name
         e_new = _lookup_matched_type(old_map, new_map, e_old)
         if e_new is None:
-            if not suppress_removed:
+            if not (suppress_removed or dependency.owns(e_old)):
                 changes.append(
                     make_change(
                         ChangeKind.TYPE_REMOVED,
@@ -924,7 +923,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     if removals_are_unconfirmed(old, new, additions=True):
         return changes
-    return changes + added_enum_changes(old_map, new_map)
+    return changes + added_enum_changes(old_map, new_map, dependency)
 
 
 def _append_enum_scoped_changes(
@@ -1080,6 +1079,7 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         exclude_stdlib_namespaces=_exclude_stdlib_namespaces(old, new),
         suppress_removed=removals_are_unconfirmed(old, new),
         suppress_added=removals_are_unconfirmed(old, new, additions=True),
+        dependency_aliases=DependencyPresence(old, new).typedef_aliases,
         is_non_abi_surface_type=_is_non_abi_surface_type,
         lambda_call_kinds=(
             observed_lambda_call_kinds(old),

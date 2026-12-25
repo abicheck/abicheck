@@ -75,6 +75,7 @@ from .out_of_line_inline import declared_inline_out_of_line
 from .pack_index_parameters import pack_index_parameter_type, pack_index_return_type
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
+from .transfer_constructors import transfer_constructor_key
 from .type_resolution import (
     adjusted_parameter_type_id,
     is_global_scope,
@@ -527,6 +528,11 @@ def parse_function_element(
     decl_key = function_decl_key(
         _decl_scope(ctx, el), name, len(params), el.get("const") == "1"
     )
+    transfer_key = (
+        transfer_constructor_key(qualified_scope, [p.type for p in params])
+        if el.tag == "Constructor" and all(p.default is not None for p in params[1:])
+        else ""
+    )
     is_const = el.get("const") == "1"
     is_volatile = el.get("volatile") == "1"
     file_name = (source_loc or "").rsplit(":", 1)[0]
@@ -540,6 +546,7 @@ def parse_function_element(
                 (
                     raw_mangled,
                     spelling,
+                    transfer_key,
                     special_member_key(el.tag, qualified_scope, params),
                     decl_key,
                 ),

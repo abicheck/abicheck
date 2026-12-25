@@ -39,7 +39,8 @@ constructor, catalog case30), and that finding is kept.
 One such disappearance changes no client: a user-declared destructor or copy
 operation suppresses the implicit *move* operations, and a move expression
 then selects the copy operation ([class.copy.ctor]/8). While the class still
-has a usable public copy counterpart, the lost move is not a removal. The same
+has a usable public copy counterpart, the lost move is not a removal, and a
+move that comes back is no added overload. The same
 holds for an implicit member a declared public one replaces under another key:
 ``S()`` by ``S(int = 0)``, or ``~S`` by a destructor the header backend mangles.
 """
@@ -47,11 +48,12 @@ holds for an implicit member a declared public one replaces under another key:
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, TypeVar
 
 from ..demangle import demangle
 from ..diff_cxx_rules import owner_class_of
+from ..model.identity import InlineNamespace
 from ..model.surface_facts import is_binary_exported
 from ..model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
 from ..model.vocabulary import AccessLevel
@@ -148,7 +150,7 @@ def _special_operation(key: str, f: Function) -> tuple[str, str, str] | None:
     return owner, "assign" if leaf == "operator=" else "ctor", form
 
 
-def _offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
+def offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
     """The special operation *f* provides, as ``(owner, member, form)``.
 
     A default constructor may have parameters with default arguments, and a
@@ -169,25 +171,73 @@ def _offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
     return None
 
 
+def _source_scopes(snapshot: AbiSnapshot) -> dict[str, str]:
+    """Record qualified name -> the name without its inline namespaces.
+
+    Source names ``a::v1::S`` as ``a::S`` when ``v1`` is inline, and the record's
+    entity scope leaves such a segment out. A name two records would share is
+    left as it is written.
+    """
+    found: dict[str, list[str]] = {}
+    for record in snapshot.declarations.types:
+        entity = record.entity_id
+        qualified = record.qualified_name
+        if entity is None or qualified is None:
+            continue
+        scope = [
+            str(getattr(s, "name", ""))
+            for s in entity.scope
+            if not isinstance(s, InlineNamespace)
+        ]
+        found.setdefault("::".join((*scope, record.name)), []).append(qualified)
+    return {owners[0]: source for source, owners in found.items() if len(owners) == 1}
+
+
+def is_same_implicit_transfer(key: str, old: Function, new: Function) -> bool:
+    """Whether *key* is one unexported implicit copy or move on both sides.
+
+    Its parameter is the class itself by rule, so another spelling of it is
+    another spelling of the class (it entered an inline namespace). What
+    happened to the class is reported on the class and on the exports that use
+    it.
+    """
+    return (
+        is_unexported_implicit_member(old)
+        and is_unexported_implicit_member(new)
+        and (operation := _special_operation(key, new)) is not None
+        and operation == _special_operation(key, old)
+    )
+
+
 def drop_replaced_implicit_members(
-    old_map: dict[str, _F], new_map: dict[str, _F]
+    old_map: dict[str, _F],
+    new_map: dict[str, _F],
+    source_scopes: tuple[Mapping[str, str], Mapping[str, str]] = ({}, {}),
 ) -> dict[str, _F]:
     """*old_map* without the implicit members the new class still answers for:
-    with the same operation under another key, or a move with its copy."""
+    with the same operation under another key, or a move with its copy.
+
+    The rule reads the same in the other direction: an implicit member only
+    the new side has adds no operation when the old class answered for it. An
+    implicit move that comes back is one, since the copy served every move
+    expression before. *source_scopes* (:func:`_source_scopes` of each side)
+    gives a class that entered or left an inline namespace one owner.
+    """
+    old_scopes, new_scopes = source_scopes
     gone = {
-        key: operation
+        key: (old_scopes.get(operation[0], operation[0]), *operation[1:])
         for key in old_map.keys() - new_map.keys()
         if is_unexported_implicit_member(old_map[key])
-        and (operation := _offered_operation(key, old_map[key])) is not None
+        and (operation := offered_operation(key, old_map[key])) is not None
     }
     if not gone:
         return old_map
     offered = {
-        operation
+        (new_scopes.get(operation[0], operation[0]), *operation[1:])
         for key, f in new_map.items()
         if not f.is_deleted
         and f.access is AccessLevel.PUBLIC
-        and (operation := _offered_operation(key, f)) is not None
+        and (operation := offered_operation(key, f)) is not None
     }
     served = {
         key
@@ -226,4 +276,8 @@ def drop_orphan_implicit_members(
             for k, f in new_map.items()
             if not _is_orphan_implicit_member(k, f, new_records, present)
         }
-    return drop_replaced_implicit_members(old_map, new_map), new_map
+    scopes = _source_scopes(old), _source_scopes(new)
+    return (
+        drop_replaced_implicit_members(old_map, new_map, scopes),
+        drop_replaced_implicit_members(new_map, old_map, scopes[::-1]),
+    )

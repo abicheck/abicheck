@@ -858,6 +858,7 @@ _F23 = ("ci.action_install_outside_worker_environment",)
 _F21 = (
     "extraction.header_only_name_unobserved",
     "compare.implicit_member_semantics",
+    "scoping.dependency_usage_read_as_declaration",
     "extraction.unnamed_record_layout_dropped",
     "scoping.visible_template_treated_as_opaque",
     "classification.removed_virtual_slot_read_as_plain_removal",

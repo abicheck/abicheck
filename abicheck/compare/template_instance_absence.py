@@ -113,6 +113,7 @@ from ..model.surface_facts import (
     surface_fact_summary,
     visibility_label,
 )
+from ..model.vocabulary import ScopeOrigin
 from .edge_query import ObservedExportTable
 from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
@@ -307,7 +308,11 @@ def uninstantiated(snapshot: AbiSnapshot, record: RecordType) -> bool:
     if not record.is_opaque:
         return False
     template = _template_of(_specialization_spelling(record))
-    return template is not None and bool(
+    if template is None:
+        return False
+    # Only the library's own templates are listed below. A system header's
+    # ``std::optional<int>`` is incomplete until some declaration instantiates it.
+    return record.origin is ScopeOrigin.SYSTEM_HEADER or bool(
         (snapshot.class_template_defined or {}).get(template)
     )
 

@@ -76,6 +76,7 @@ from .callback_noexcept import has_callback_parameters, resolve_callback_noexcep
 from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
+from .transfer_constructors import clang_transfer_key
 from .variable_alignment import natural_alignment_candidates
 from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
 
@@ -91,7 +92,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v113"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -273,6 +274,8 @@ def clang_noexcept_map(
             special = _clang_special_key(node, scope)
             if special:
                 record(special, value)
+                if transfer := clang_transfer_key(node, scope):
+                    record(transfer, value)
             elif kind in ("FunctionDecl", "CXXMethodDecl"):
                 arity = sum(
                     1

@@ -26,6 +26,7 @@ from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
 from ..name_classification import canonicalize_type_name
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
+from .implicit_member_surface import is_same_implicit_transfer
 from .parameter_spellings import enum_parameter_spellings
 from .public_surface import (
     reconciled_function_surfaces,
@@ -111,7 +112,9 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
                 new=returned[1],
                 entity_id=entity_id,
             )
-        if len(before.params) != len(after.params):
+        if len(before.params) != len(after.params) or is_same_implicit_transfer(
+            symbol, before, after
+        ):
             continue
         # The signature comparison spells an enum in full and reports it itself.
         if any(
