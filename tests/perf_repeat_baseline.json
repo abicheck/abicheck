@@ -104,6 +104,7 @@
     "abicheck/compare/result_const.py(_object_type)": 204,
     "abicheck/compare/slot_types.py(Written.entity)": 242,
     "abicheck/compare/slot_types.py(Written.slot)": 12,
+    "abicheck/compare/source_replay_twins.py(_is_replay)": 60,
     "abicheck/compare/stripped_sides.py(_read_from_exports_alone)": 56,
     "abicheck/compare/stripped_sides.py(removals_are_unconfirmed)": 56,
     "abicheck/compare/surface_graph.py(ReferencedIdentifiers.node_id)": 88,
@@ -332,6 +333,7 @@
     "abicheck/model/sysv_aggregate.py(_is_object_pointer)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.lookup)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.resolve)": 1,
+    "abicheck/model/type_contract_spelling.py(_points_to_function)": 385,
     "abicheck/model/type_contract_spelling.py(calls_alike)": 385,
     "abicheck/model/type_identifiers.py(type_identifiers)": 4959,
     "abicheck/model/type_indirection.py(unresolved_pair_verdict)": 1595,
@@ -379,5 +381,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 249027
+  "total": 249472
 }

@@ -111,7 +111,42 @@ def _patterns_around(change: Change) -> Iterator[str]:
             yield "::".join((*path[:index], own))
 
 
-def _without_restated_patterns(changes: list[Change]) -> list[Change]:
+def _written_otherwise(snap: AbiSnapshot, name: str) -> dict[str, str]:
+    """Pattern records of the template *name* -> their row, where the record
+    keeps an alias the row resolved: ``enable_if_t<...>`` is ``enable_if<...>::type``.
+
+    Such a pair is told by elimination: the only row no record spells whose
+    members include every field of the record.
+    """
+    rows = keys.decode_member_names(
+        (snap.cxx_source_names or {}).get(keys.TEMPLATE_MEMBERS + name)
+    )
+    patterns = {
+        f"{name}<{arguments}>": set(members)
+        for arguments, members in rows.items()
+        if keys.is_partial(arguments)
+    }
+    records: dict[str, set[str]] = {}
+    for record in snap.declarations.types:
+        full = record.qualified_name or record.name
+        if full.partition("<")[0] == name and "type-parameter-" in full:
+            spelled = full.replace("type-parameter-0-", "type-param-")
+            records[spelled] = {member.name for member in record.fields}
+    out = {}
+    for spelled in records.keys() - patterns.keys():
+        found = [
+            pattern
+            for pattern in patterns.keys() - records.keys()
+            if records[spelled] <= patterns[pattern]
+        ]
+        if len(found) == 1:
+            out[spelled] = found[0]
+    return out
+
+
+def _without_restated_patterns(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
     """*changes* without record findings of a reported partial specialization."""
     reported = {
         change.symbol
@@ -121,6 +156,11 @@ def _without_restated_patterns(changes: list[Change]) -> list[Change]:
     }
     if not reported:
         return changes
+    for name in {symbol.partition("<")[0] for symbol in reported}:
+        for side in (old, new):
+            for spelled, pattern in _written_otherwise(side, name).items():
+                if pattern in reported:
+                    reported.add(spelled)
     return [c for c in changes if not reported.intersection(_patterns_around(c))]
 
 
@@ -128,7 +168,7 @@ def defer_to_pattern_rows(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without the record findings the pattern rows answer."""
-    changes = _without_restated_patterns(changes)
+    changes = _without_restated_patterns(changes, old, new)
     if not any(change.kind in _KINDS for change in changes):
         return changes
     before, after = old.cxx_source_names, new.cxx_source_names

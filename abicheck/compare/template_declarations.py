@@ -18,6 +18,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.export_entity_name import entity_name_components
 from ..model.identity import Namespace, Record
+from ..model.type_contract_spelling import without_qualifiers
 from ..model.type_identifiers import type_identifiers
 from .scope_names import finding
 from .template_parameters import parameter_list_change
@@ -168,6 +169,31 @@ def _lost_names(old: list[frozenset[str]], new: list[frozenset[str]]) -> frozens
     return frozenset.intersection(*old) - frozenset().union(*new)
 
 
+_FIELDS = frozenset({"field", keys.HIDDEN_MEMBER + "field"})
+_BASES = frozenset({"base", keys.HIDDEN_MEMBER + "base"})
+
+
+def _stored(body: str) -> list[tuple[str, str]]:
+    """``(name, type)`` of what an object of a definition holds, in order."""
+    out = []
+    for kind, name, spelling in json.loads(body):
+        if kind in _FIELDS:
+            out.append((name, without_qualifiers(spelling)))
+        elif kind in _BASES:
+            out.append(("", name))
+    return out
+
+
+def _moves_storage(old: str, new: str) -> bool:
+    """Whether an object of the definition *new* holds other members than one
+    of *old*, or holds them in another place. A renamed member moves nothing."""
+    was, now = _stored(old), _stored(new)
+    if [spelling for _, spelling in was] != [spelling for _, spelling in now]:
+        return True
+    places = {name: at for at, (name, _) in enumerate(now) if name}
+    return any(places.get(name, at) != at for at, (name, _) in enumerate(was))
+
+
 def _leaves(side: TemplateSide) -> frozenset[str]:
     return frozenset(n.rpartition("::")[2] for n in (*side.types, *side.enums))
 
@@ -234,7 +260,16 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
                 _members(old_body),
                 _members(new_body),
             )
-            if lost:
+            if old_body is not None and new_body and _moves_storage(old_body, new_body):
+                change.effective_verdict = Verdict.BREAKING
+                change.modulation_rule = (
+                    "class_template_specialization_changed.layout_changed"
+                )
+                change.modulation_reason = (
+                    "The same specialization lays its objects out differently, so "
+                    "code compiled against either header disagrees about them."
+                )
+            elif lost:
                 change.effective_verdict = Verdict.API_BREAK
                 change.modulation_rule = (
                     "class_template_specialization_changed.member_lost"

@@ -133,7 +133,7 @@ theorem same_results_accept (o n : δ) (us : List I.Use)
   have := valid q hq
   cases h : I.run o q <;> simp_all
 
-/-- One use the new header does not admit rejects the client source. -/
+/-- One use the new header does not accept rejects the client source. -/
 theorem ill_formed_use_rejects (o n : δ) (us : List I.Use) (u : I.Use)
     (used : u ∈ us) (bad : I.run n u = none) : I.new o n us = .rejects :=
   ill_formed_rejects _ _ (List.mem_map.mpr ⟨u, used, bad⟩)

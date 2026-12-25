@@ -6661,3 +6661,14 @@ Closed by `compare/value_passing.py`. A by-value parameter or result whose recor
 Original entry (2026-10-25):
 
 **Status: OPEN.** Only SysV AMD64 was modeled (`dwarf_advanced._SYSV_AMD64_RETURN_ARCHES`). A struct whose one `float` member became an `int` left the SIMD registers on AArch64 without any `ChangeKind` reporting it.
+
+### A type respelled through a typedef gated as a type change (closed 2026-12-25)
+
+`namespace m { typedef void *handle; void *open(int); }` respelled to
+`handle open(int)`, and `int use(struct rec *)` respelled to `int use(rec_t *)`
+under `typedef struct rec rec_t;`, read as a changed return or parameter type
+(exit 4). `compare/cxx_type_identity.py` resolves scoped C++ names, and
+`compare/typedef_type_identity.py` looks through an alias of an object type when
+the public headers name no attribute that could make it differ. An alias that
+carries `aligned` still gates.
+`tests/test_typedef_respelling_integration.py` holds both.

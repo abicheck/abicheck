@@ -426,7 +426,12 @@ def replay(
             raise ValueError(f"{backend} {old} -> {new}: {imports}, {reimported=}")
         typed = source_clients[before, new, True]
         direct = source_clients[before, new, False]
-        frozen = observe_client(paths[old], paths[new]) if same else ()
+        # ``noexcept`` alone moves no register: a built client keeps working.
+        only_promise = (
+            variation in CALLBACK_VARIATIONS and not same and old.second == new.second
+        )
+        calls_as_before = same or only_promise
+        frozen = observe_client(paths[old], paths[new]) if calls_as_before else ()
         expected_direct = same
         if same:
             verdict, expected_findings = "NO_CHANGE", []
@@ -444,7 +449,8 @@ def replay(
                     else ("API_BREAK", "PARAM_POINTEE_QUALIFIER_CHANGED")
                 )
             else:
-                verdict, kind = "BREAKING", "FUNC_PARAMS_CHANGED"
+                verdict = "API_BREAK" if only_promise else "BREAKING"
+                kind = "FUNC_PARAMS_CHANGED"
             expected_findings = [(kind, EXPORT, before, after)]
         observed = result.verdict
         if reimported and verdict != "BREAKING":
@@ -454,7 +460,7 @@ def replay(
             expected_findings,
             same,
             expected_direct,
-            (23,) if same else (),
+            (23,) if calls_as_before else (),
         ):
             raise ValueError(
                 f"{backend} {old} -> {new}: {result.verdict}, {findings}, {typed=}, {direct=}, {frozen=}"

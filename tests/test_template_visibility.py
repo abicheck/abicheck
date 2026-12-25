@@ -104,6 +104,12 @@ def test_the_command_line_reports_what_a_consumer_can_see(tmp_path, shape, edit)
     )  # fmt: skip
     data = json.loads(report.read_text())
     moved = before != after
+    if shape == "incomplete_specialization":
+        # What moved is the template a consumer sees, not the hidden Box<int>.
+        assert {c["symbol"] for c in data["changes"]} == (
+            set() if edit == "none" else {"Box"}
+        )
+        return
     assert done.returncode == (4 if moved else 0), done.stderr
     assert (data["verdict"] == "BREAKING") is moved
     assert (

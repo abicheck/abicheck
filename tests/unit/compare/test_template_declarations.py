@@ -204,6 +204,54 @@ def test_a_written_specialization(old: Any, new: Any, expected: list[str]) -> No
     assert changes == [(kind, "n::X<int>") for kind in expected]
 
 
+_POINTERS = "type-param-0 *"
+
+
+def _body(*members: tuple[str, str, str]) -> str:
+    return json.dumps(members)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "grade"),
+    [
+        # Another order, type, count or base moves what an object holds.
+        ("a int,b int", "b int,a int", Verdict.BREAKING),
+        ("a int,b int", "a int", Verdict.BREAKING),
+        ("a int", "a int,b int", Verdict.BREAKING),
+        ("a int", "a long", Verdict.BREAKING),
+        ("*A,a int", "*B,a int", Verdict.BREAKING),
+        # Another name moves nothing, yet a use of the old one is rejected.
+        ("a int,b int", "c int,b int", Verdict.API_BREAK),
+        ("a int", "a const int", None),
+    ],
+)
+@pytest.mark.parametrize("hidden", ["", keys.HIDDEN_MEMBER])
+def test_a_specialization_that_moves_its_members(
+    old: str, new: str, grade: Verdict | None, hidden: str
+) -> None:
+    def side(text: str) -> dict[str, Any]:
+        members = [m.split(" ", 1) for m in text.split(",")]
+        body = _body(
+            *(
+                ("base", m[0][1:], "public")
+                if m[0].startswith("*")
+                else (f"{hidden}field", m[0], m[1])
+                for m in members
+            )
+        )
+        names = {
+            "": ["z"],
+            _POINTERS: [m[0] for m in members if not m[0].startswith("*")],
+        }
+        return _class("X", True, {_POINTERS: body}) | {
+            f"{keys.TEMPLATE_MEMBERS}X": names
+        }
+
+    (change,) = diff_source_names(snap(side(old)), snap(side(new)))
+    assert change.kind.value == _CHANGED
+    assert change.effective_verdict is grade
+
+
 def _members(primary: str, **written: str) -> dict[str, Any]:
     """One class template: the member names of each definition, ``*`` standing
     for a base and ``P`` for the arguments of a partial specialization."""

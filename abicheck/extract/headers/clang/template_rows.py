@@ -61,6 +61,10 @@ def _type_text(node: dict[str, Any]) -> str:
     return str((node.get("type") or {}).get("qualType") or "")
 
 
+#: A width that is a name, but not a parameter's position or a constant.
+_BORROWED_WIDTH = re.compile(r"\b_BitInt\((?!type-param-)[A-Za-z_]\w*\)")
+
+
 def parameter_kinds(children: list[Any], levels: Levels) -> list[str]:
     """One item per template parameter: ``type``, ``template`` or the type of a
     constant, then ``...`` for a pack and ``=`` for a default."""
@@ -189,10 +193,28 @@ def _argument(node: dict[str, Any], levels: Levels) -> str:
     return positional_spelling(str(named), levels) if named else "?"
 
 
+def _borrowed_width(arguments: str, node: dict[str, Any], levels: Levels) -> str:
+    """*arguments* without a name an alias template gave the width it passes on.
+
+    Clang prints ``Signed<Count>`` as ``_BitInt(Size)`` when the alias calls its
+    parameter ``Size``, and says no more about the operand. It is the one
+    constant *node* deduces, or an unknown one of several.
+    """
+    constants = [
+        str(child.get("name"))
+        for child in ast_inner(node)
+        if isinstance(child, dict) and child.get("kind") == "NonTypeTemplateParmDecl"
+    ]
+    width = constants[0] if len(constants) == 1 else "type-param-?"
+    return _BORROWED_WIDTH.sub(
+        lambda match: f"_BitInt({positional_spelling(width, levels)})", arguments
+    )
+
+
 def specialization_arguments(node: dict[str, Any], levels: Levels) -> list[str]:
     """The template arguments *node* specializes its template for."""
     return [
-        _argument(child, levels)
+        _borrowed_width(_argument(child, levels), node, levels)
         for child in ast_inner(node)
         if isinstance(child, dict) and child.get("kind") == "TemplateArgument"
     ]

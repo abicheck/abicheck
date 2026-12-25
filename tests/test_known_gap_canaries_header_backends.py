@@ -262,43 +262,14 @@ def test_case98_standard_floor_reads_partial_no_change_at_debug_headers(
     )
 
 
-# -- "A C++ result or member respelled through a scoped typedef still gates
-#    as a type change"
+# -- "An attribute added to a typedef that both sides spell the same way gives
+#    no finding"
 
 
-def test_scoped_typedef_result_respelling_reads_as_a_return_change(
-    tmp_path: Path,
-) -> None:
-    """The same type under a namespace-scope alias is a breaking return change."""
-    _require("clang", "g++")
-    header = "namespace m {{ typedef void *handle; {result} open(int k); }}\n"
-    report = _compare_libraries(
-        tmp_path,
-        frontend="clang",
-        lang="c++",
-        sides=_write_pair(
-            tmp_path,
-            "c++",
-            (header.format(result="void *"), header.format(result="handle")),
-            '#include "api.h"\nvoid *m::open(int) { return 0; }\n',
-        ),
-        debug=False,
-    )
-    assert report["verdict"] == "BREAKING"
-    assert "func_return_changed" in _kinds(report)
-
-
-# -- "A complete type behind a pointer respelled through a typedef gates as a
-#    type change"
-
-
-def test_respelling_a_complete_pointee_reads_as_a_parameter_change(
-    tmp_path: Path,
-) -> None:
-    """``rec_t *`` is ``struct rec *`` here, but an aligned alias looks alike."""
+def test_an_attribute_added_to_a_typedef_is_not_seen(tmp_path: Path) -> None:
     _require("clang", "gcc")
     header = (
-        "struct rec {{ int a; }}; typedef struct rec rec_t; int use({parameter} p);\n"
+        "struct rec {{ int a; }}; typedef struct rec rec_t{0}; int use(rec_t *p);\n"
     )
     report = _compare_libraries(
         tmp_path,
@@ -307,13 +278,9 @@ def test_respelling_a_complete_pointee_reads_as_a_parameter_change(
         sides=_write_pair(
             tmp_path,
             "c",
-            (
-                header.format(parameter="struct rec *"),
-                header.format(parameter="rec_t *"),
-            ),
+            (header.format(""), header.format(" __attribute__((aligned(16)))")),
             '#include "api.h"\nint use(struct rec *p) { return p->a; }\n',
         ),
         debug=False,
     )
-    assert report["verdict"] == "BREAKING"
-    assert "func_params_changed" in _kinds(report)
+    assert report["verdict"] == "NO_CHANGE"

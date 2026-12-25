@@ -356,6 +356,17 @@ def _check_proof(
     return ""
 
 
+#: Kinds with a BREAKING default whose witness breaks no compiled client.
+_MILDER: dict[str, set[str]] = {
+    # A version definition with no user.
+    "SYMBOL_VERSION_DEFINED_REMOVED": {"COMPATIBLE_WITH_RISK", "COMPATIBLE"},
+    # The handle stays one pointer; only a rebuild sees the other type.
+    "HANDLE_TYPE_CHANGED": {"API_BREAK"},
+    # The definition is shown for the first time, so no client laid it out.
+    "OPAQUE_INVARIANT_BROKEN": {"COMPATIBLE_WITH_RISK"},
+}
+
+
 def assess(
     kind: str, backend: str, positive: Observation, control: Observation
 ) -> tuple[str, str]:
@@ -371,13 +382,7 @@ def assess(
         for k, _ in control.identities
     ):
         return "failed", "compatible control raised a blocking or targeted finding"
-    # Removing a version definition with no user is deliberately a risk-only
-    # control for a kind with a BREAKING default.
-    verdicts = (
-        {"COMPATIBLE_WITH_RISK", "COMPATIBLE"}
-        if kind == "SYMBOL_VERSION_DEFINED_REMOVED"
-        else {"BREAKING"}
-    )
+    verdicts = _MILDER.get(kind, {"BREAKING"})
     if positive.verdict not in verdicts:
         return "failed", f"unexpected verdict {positive.verdict}"
     expected = _proofs(backend).get(kind)

@@ -123,8 +123,6 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
     required = {
         ("var_type_changed", "payload"),
         ("var_alignment_changed", "aligned"),
-        ("abi_equivalent_type_changed", "equivalent_value"),
-        ("abi_equivalent_type_changed", "equivalent_argument"),
     }
     for label, paths in (
         *snapshots.items(),
@@ -149,7 +147,18 @@ def replay(out: Path, compiler: str) -> dict[str, object]:
         )
         report = json.loads(path.read_text())
         findings = {(row["kind"], row["symbol"]) for row in report["changes"]}
-        unexpected = {
+        # ``equivalent_t`` is another name of ``unsigned int``, not a type. A
+        # snapshot of headers read at binary depth has no typedefs, and says
+        # that the spelling changed (docs/contribute/known-gaps.md).
+        respelled = {
+            ("abi_equivalent_type_changed", "equivalent_value"),
+            ("abi_equivalent_type_changed", "equivalent_argument"),
+        }
+        if label in ("headers", "mixed"):
+            if not respelled <= findings:
+                raise ValueError((label, "the recorded gap is closed", findings))
+            findings -= respelled
+        unexpected = respelled | {
             ("func_return_changed", "equivalent_value"),
             ("func_params_changed", "equivalent_argument"),
         }

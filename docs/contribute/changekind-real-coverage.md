@@ -274,9 +274,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 1 |
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
-| `func_params_changed` | BREAKING | 5 | 1 | 30 |
+| `func_params_changed` | BREAKING | 5 | 1 | 31 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
-| `func_return_changed` | BREAKING | 5 | 0 | 15 |
+| `func_return_changed` | BREAKING | 5 | 0 | 16 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
@@ -409,7 +409,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `hidden_friend_removed` | API_BREAK | 1 | 1 | 1 |
 | `initializer_list_constructor_added` | RISK | 0 | 0 | 1 |
-| `inline_body_changed` | RISK | 0 | 0 | 5 |
+| `inline_body_changed` | RISK | 0 | 0 | 6 |
 | `inline_body_references_renamed_member` | BREAKING | 1 | 0 | 1 |
 | `instantiation_missing_from_binary` | BREAKING | 1 | 0 | 1 |
 | `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 2 |
@@ -437,7 +437,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
 | `public_macro_added` | COMPATIBLE | 0 | 0 | 1 |
 | `public_macro_expansion_changed` | RISK | 0 | 0 | 1 |
-| `public_macro_value_changed` | API_BREAK | 1 | 0 | 3 |
+| `public_macro_value_changed` | API_BREAK | 1 | 0 | 4 |
 | `public_macro_version_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
 | `public_surface_grew` | COMPATIBLE | 0 | 0 | 1 |

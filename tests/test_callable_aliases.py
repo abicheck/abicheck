@@ -1008,7 +1008,8 @@ def test_deep_callable_reports_compile_with_multiple_prototype_operands(
         dict.fromkeys(expected, True) | {"Stable": False},
     )
     assert findings & checked == expected
-    assert_callable_alias_reports(tmp_path, backend, expected, checked)
+    # The innermost type gains ``noexcept``, which only a rebuild notices.
+    assert_callable_alias_reports(tmp_path, backend, expected, checked, exit_code=2)
 
 
 @pytest.mark.integration
