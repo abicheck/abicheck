@@ -71,7 +71,7 @@ body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f5f5f
 .nav a.added    { background: #c8e6c9; border-color: #81c784; color: #1b5e20; }
 
 /* ---- summary table ---- */
-.summary-section { margin: 20px 32px 0; background: #fff; border-radius: 6px;
+.summary-section { margin: 20px 32px 0; background: #fff; color: #212121; border-radius: 6px;
                    box-shadow: 0 1px 3px rgba(0,0,0,.1); overflow: hidden; }
 .summary-section h3 { margin: 0; padding: 10px 16px; background: #eceff1;
                       font-size: .95em; border-bottom: 1px solid #cfd8dc; }
@@ -86,7 +86,7 @@ body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f5f5f
 .num-blue  { color: #1565c0; }
 
 /* ---- change sections ---- */
-.section { margin: 16px 32px 0; background: #fff; border-radius: 6px;
+.section { margin: 16px 32px 0; background: #fff; color: #212121; border-radius: 6px;
            box-shadow: 0 1px 3px rgba(0,0,0,.1); overflow: hidden; }
 .section h3 { margin: 0; padding: 10px 16px; font-size: .95em;
               border-bottom: 1px solid #cfd8dc; }

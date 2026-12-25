@@ -35,6 +35,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from typing import TYPE_CHECKING, Any
 
+from ..model.evidence_boundary import file_location
 from .cross_source_evolution import change_cross_source_evolution_field
 from .no_baseline_document import (
     NO_BASELINE_EXIT_AXIS_LABELS,
@@ -100,8 +101,8 @@ def _sarif_result(
         # The shared statement every renderer makes (rule, reason, source,
         # expiry), plus the structured record as `properties`.
         entry["suppressions"] = [sarif_suppression(change, provenance)]
-    if change.source_location:
-        uri, line, column = _parse_source_location(change.source_location)
+    if location := file_location(change.source_location):
+        uri, line, column = _parse_source_location(location)
         region: dict[str, Any] = {}
         if line is not None:
             region["startLine"] = line

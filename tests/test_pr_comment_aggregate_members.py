@@ -533,7 +533,7 @@ class TestAggregatePreservesMemberReviewGroups:
         assert "Review groups:" in body
         assert "Widget::resize" in body
         for target in targets:
-            assert f"{target}: **Widget::resize**" in body
+            assert f"{target}: **`Widget::resize`**" in body
 
     def test_a_member_without_groups_contributes_none(self, tmp_path: Path) -> None:
         """Negative control: the section must not appear from nowhere."""
