@@ -12,13 +12,15 @@ import os
 import shutil
 import subprocess
 import threading
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from abicheck.deadline import DeadlineExceeded, deadline_scope
-from abicheck.storage.ast_handoff import DEFERRED, AstHandoff
+from abicheck.buildsource.header_graph_ast_projection import HeaderGraphBisectionMemo
+from abicheck.deadline import DeadlineExceeded, check, deadline_scope
+from abicheck.storage.ast_handoff import DEFERRED, AstHandoff, ast_handoff_scope
 from abicheck.storage.derived_ast import DerivedAstArtifact
 from tests._abicheck_subprocess import abicheck_command
 
@@ -82,6 +84,54 @@ def test_only_the_first_existing_document_is_deferred(tmp_path: Path) -> None:
     document.write_text("{}")
     assert handoff.first_offer(document) == (DEFERRED,)
     assert handoff.first_offer(document) is None
+
+
+@pytest.mark.parametrize("dumps", [2, 3, 5])
+def test_dumps_of_one_header_set_never_wait_in_a_circle(dumps: int) -> None:
+    """Libraries of a release share a castxml run and a header-graph slot.
+
+    The dump that runs castxml waits for its own graph. That graph waits for the
+    slot, and the slot's holder waits for its dump, which waits for castxml.
+    Every choice of who gets castxml and who gets the slot must finish.
+    """
+    for castxml_owner in range(dumps):
+        memo, slot_taken = HeaderGraphBisectionMemo(), threading.Event()
+        castxml, errors = threading.Event(), []
+
+        def graph(number: int, handoff: AstHandoff) -> None:
+            if number:
+                slot_taken.wait()
+            with ast_handoff_scope(handoff), ExitStack() as held:
+                memo.enter(held, "headers")
+                slot_taken.set()
+                handoff.hand_over(DerivedAstArtifact(), lambda _path, _tree: None)
+
+        def dump(number: int, handoff: AstHandoff) -> None:
+            if number == castxml_owner:
+                handoff.wait_stored()
+                castxml.set()
+            while not castxml.wait(0.01):
+                check()
+            handoff.finish()
+
+        def run(work: Any, number: int, handoff: AstHandoff) -> None:
+            try:
+                with deadline_scope(5):
+                    work(number, handoff)
+            except DeadlineExceeded as exc:
+                errors.append((castxml_owner, work.__name__, number, exc))
+
+        threads = [
+            threading.Thread(target=run, args=(work, number, handoff), daemon=True)
+            for number, handoff in enumerate(AstHandoff() for _ in range(dumps))
+            for work in (graph, dump)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(20)
+        assert not errors
+        assert not any(thread.is_alive() for thread in threads)
 
 
 def _dump(
