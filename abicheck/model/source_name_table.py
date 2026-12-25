@@ -55,6 +55,23 @@ SPECIAL_MEMBERS = "special-members "
 MODULE_EXPORT = "module-export "
 #: Present when the template families above were collected.
 TEMPLATES_MODELLED = "templates-modelled"
+#: ``<namespace>::<name>`` a namespace-scope using-declaration or an alias of a
+#: plain class or enumeration introduces -> JSON list of what it names.
+SCOPE_NAME = "scope-name "
+#: ``<namespace>`` whose names its enclosing namespace also offers.
+INLINE_NAMESPACE = "inline-namespace "
+#: ``<qualified name>`` of a C-linkage function or variable declared in a
+#: namespace -> its symbol. The global name has a row only beside another one.
+C_LINKAGE_NAME = "c-linkage-name "
+#: ``<class>::<type>`` -> ``protected`` or ``private``, the narrowest access on
+#: the way to it.
+NONPUBLIC_TYPE = "nonpublic-type "
+#: ``type <qualified name>`` or ``symbol <mangled name>`` of a private member
+#: that no public declaration, inline body or by-value storage refers to;
+#: ``values <qualified name>`` of an enumeration that only such storage names.
+UNUSED_PRIVATE = "unused-private "
+#: Present when the scope families above were collected.
+SCOPES_MODELLED = "scopes-modelled"
 
 #: The leaf a constructor is recorded under.
 CONSTRUCTOR = "{ctor}"

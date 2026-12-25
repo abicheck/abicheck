@@ -27,9 +27,7 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     4: GenerationSpellingChange(
         "9245b872f (#1649): malformed DW_OP member locations read as unknown offsets instead of values; the castxml/clang edits are module moves -- offsets changed, no stored type spelling changed"
     ),
-    5: GenerationSpellingChange(
-        "362976812 (#1684): new castxml specialization_declared_fact on records -- a new fact, no stored type spelling changed"
-    ),
+    5: GenerationSpellingChange("#1684: castxml specialization_declared_fact."),
     6: GenerationSpellingChange(
         "49529426d (#1698): castxml's undeduced AutoType placeholder is "
         "spelled 'auto' (extract/headers/castxml/type_resolution.py); the "
@@ -797,4 +795,5 @@ SPELLING_MIGRATIONS: Mapping[int, GenerationSpellingChange] = {
     148: GenerationSpellingChange("Empty CastXML template tables."),
     149: GenerationSpellingChange("Native CastXML template and header facts."),
     150: GenerationSpellingChange("C ABI, CodeView, CastXML layout, SPIR-V imports."),
+    151: GenerationSpellingChange("Re-dump for name scopes and literal operators."),
 }

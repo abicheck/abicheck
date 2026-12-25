@@ -91,7 +91,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v113"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -400,6 +400,10 @@ _CPP_JOIN_TEXT = re.compile(
     rb"\b(?:template|auto|delete|using|thread_local)\b"
     rb"|(?i:nodiscard|noreturn|warn_unused)|\bnamespace\s+\w+\s*=|~\s*\w+\s*\("
     rb"|[(,]\s*_*(?:pure|const)_*\s*(?:,|\)\s*\))"
+    # Scope facts (nested access, inline namespaces, C linkage in a namespace)
+    # and the literal operators CastXML drops.
+    rb"|\b(?:private|protected|class)\b|\binline\s+namespace\b"
+    rb"|\bextern\s*\"C|\boperator\s*\"\""
 )
 _NUMERIC_LITERAL_INIT = re.compile(
     r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"

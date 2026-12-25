@@ -324,6 +324,12 @@
       "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
       "snapshot": "gen15/corpus.json.gz"
     },
+    "150": {
+      "castxml": "castxml version 0.8.0",
+      "commit": "f8ddd251224d",
+      "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "snapshot": "gen150/corpus.json.gz"
+    },
     "17": {
       "castxml": "castxml version 0.7.0",
       "commit": "44937cb3f22c",

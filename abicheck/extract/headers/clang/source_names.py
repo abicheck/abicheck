@@ -28,6 +28,7 @@ from .context import (
 from .expr import _initializer_value
 from .module_exports import module_export_rows
 from .return_type import return_type
+from .source_scopes import scope_entries
 from .special_members import special_members
 from .template_default_entries import positional_spelling
 
@@ -42,7 +43,10 @@ __all__ = [
 SourceNameEntry = tuple[str, str, str]
 
 #: The rows of headers that spell none of these constructs.
-NO_SOURCE_NAMES: list[SourceNameEntry] = [(keys.TEMPLATES_MODELLED, "", "")]
+NO_SOURCE_NAMES: list[SourceNameEntry] = [
+    (keys.SCOPES_MODELLED, "", ""),
+    (keys.TEMPLATES_MODELLED, "", ""),
+]
 
 _METHODS = {"CXXMethodDecl", "CXXConversionDecl"}
 _FUNCTIONS = {"FunctionDecl", "CXXConstructorDecl", *_METHODS}
@@ -649,6 +653,7 @@ def source_name_entries(root: dict[str, Any]) -> list[SourceNameEntry]:
     """Every row of *root*, before any public-header filtering."""
     return [
         *_Collector(root).entries,
+        *scope_entries(root),
         *(
             (keys.MODULE_EXPORT + name, keys.module_export_value(*state), "")
             for name, state in module_export_rows(root).items()
