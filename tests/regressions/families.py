@@ -128,6 +128,8 @@ FAMILIES: dict[str, Family] = {
                 # Live files and stored snapshots of deleted files agree on a
                 # C++ artifact export only one side describes.
                 "tests/test_cxx_artifact_export_pairing.py",
+                # Dump route x section x stored age for a Mach-O export's kind.
+                "tests/test_macho_data_exports_are_variables.py",
             ),
         ),
         Family(
@@ -618,6 +620,8 @@ _F1 = (
 _F2 = (
     # `bundle_provider_changed` paired the kinds a headerless diff emits only.
     "evidence.derived_finding_keyed_on_one_tiers_kinds",
+    # The header-free Mach-O route held vtables and typeinfo as functions.
+    "extract.export_kind_depends_on_dump_route",
     "compare.export_listed_on_both_sides_read_as_changed",
     "classification.recovered_fact_overrides_decided_one",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
