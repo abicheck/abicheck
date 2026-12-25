@@ -312,6 +312,11 @@ def test_partial_table_never_substitutes_for_native_inventory() -> None:
 
 _CTOR = "template<class T> struct Box {{ {} Box(T, std::size_t = 0) {{}} }};"
 _MEMBER = "struct Box {{ template<class T> {} Box(T, std::size_t = 0) {{}} }};"
+_NESTED = "struct Out {{ template<class T> struct Box {{ {} Box(T) {{}} }}; }};"
+_PARTIAL = (
+    "template<class T> struct Box; "
+    "template<class T> struct Box<T *> {{ {} Box(T *) {{}} }};"
+)
 _CONVERSION = (
     "struct Box {{ template<class T> {} operator T() const {{ return T(); }} }};"
 )
@@ -339,6 +344,9 @@ _NO_TRAIT = "explicit(std::is_integral<T>::value)"
         (_CTOR, "Box<int> b = 1;", "", "explicit"),
         (_MEMBER, "Box b = 1;", _WIDE, _TIGHT),
         (_MEMBER, "Box b = 1;", "", "explicit"),
+        (_NESTED, "Out::Box<int> b = 1;", _WIDE, _TIGHT),
+        (_NESTED, "Out::Box<int> b = 1;", "", "explicit"),
+        (_PARTIAL, "int i = 1; Box<int *> b = &i;", _WIDE, _TIGHT),
         (_CONVERSION, "int i = Box{};", _WIDE, _TIGHT),
         (_CONVERSION, "int i = Box{};", "", "explicit"),
     ],

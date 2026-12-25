@@ -199,7 +199,7 @@
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
       "abicheck/extract/headers/clang/concept_constraints.py": "568461da691454fd94641132081d54f6166977fcd5e81de796ca352f43fa9f49",
       "abicheck/extract/headers/clang/concrete_template_arguments.py": "89f5624083cf1335d5cf684837524c8186a1bf94d2f9a5bcbe9399354a32d6e5",
-      "abicheck/extract/headers/clang/conditional_explicit.py": "cb89ca7f3ee2f2c7f7aeac1ae5eefa254d305140552be666dfc974d03961c4d7",
+      "abicheck/extract/headers/clang/conditional_explicit.py": "f5aa3a4192779283da001bdb389dccc6b61ec06a7c1511051b1155d44ddaf8d9",
       "abicheck/extract/headers/clang/constraint_capture.py": "ec1a486faf54be24a7f8b5b4eb1f01347651dc4d17576ccb9701b3cf85a8db48",
       "abicheck/extract/headers/clang/constraints.py": "e6fb1811d5bede33bebf20db3fcbbada1c06afa8d1d9323c8979b7a499a167b6",
       "abicheck/extract/headers/clang/context.py": "dff57beb554952568c12053a620cb344b7f23ed327664646e213cff5e2afbf76",
@@ -391,10 +391,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "319ee8250ec635f47d3830b7f6f862b99d3d24119108d8e1b5f083c2d0e5fc10",
+    "fingerprint": "8d44dc93d93be420a00e7e44f9adbc318d69b906b79688c57bfad50e0437653d",
     "generation": 150,
     "pending_release": true,
-    "reason": "Clang explicit conditions of member templates, conversions and unconditional templates."
+    "reason": "Clang explicit conditions of member templates, conversions, nested records and unconditional templates."
   },
   "resolver": {
     "files": {

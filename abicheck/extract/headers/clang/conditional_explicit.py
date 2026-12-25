@@ -107,8 +107,18 @@ def _template_parameters(template: dict[str, Any]) -> tuple[str, ...]:
     )
 
 
+def _written_arguments(node: dict[str, Any]) -> str | None:
+    """``<T *>`` of a partial specialization over types; None for any other."""
+    arguments = [
+        str((a.get("type") or {}).get("qualType") or "")
+        for a in ast_inner(node)
+        if a.get("kind") == "TemplateArgument"
+    ]
+    return f"<{', '.join(arguments)}>" if arguments and all(arguments) else None
+
+
 def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, str]]:
-    """Read named namespace-scope records, including primary class templates.
+    """Read named records, class templates and partial specializations included.
 
     Never mix a pattern with its implicit specializations, or pair constrained
     overloads sharing a parameter list by declaration order.
@@ -121,6 +131,7 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
         scope: tuple[str, ...],
         class_params: tuple[str, ...],
         file: str,
+        arguments: str = "",
     ) -> None:
         name = node.get("name")
         if (
@@ -130,11 +141,14 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
             or node.get("isInvalid")
         ):
             return
+        inside = (*scope, name + arguments)
         public = node.get("tagUsed") in ("struct", "union")
         for child in ast_inner(node):
             file = _loc_file(child, file)
             if child.get("kind") == "AccessSpecDecl":
                 public = child.get("access") == "public"
+            if public and not child.get("isImplicit"):
+                enter(child, inside, class_params, file)
             params = class_params
             if child.get("kind") == "FunctionTemplateDecl":
                 params = (*params, *_template_parameters(child))
@@ -148,7 +162,7 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
             if declared is None:
                 continue
             subject = "::".join(
-                (*scope, name, canonicalize_type_param_references(declared, params))
+                (*inside, canonicalize_type_param_references(declared, params))
             )
             if (
                 subject in seen
@@ -168,6 +182,26 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
                 else None
             )
 
+    def enter(
+        node: dict[str, Any],
+        scope: tuple[str, ...],
+        params: tuple[str, ...],
+        file: str,
+    ) -> None:
+        kind = node.get("kind")
+        if kind == "CXXRecordDecl":
+            record(node, scope, params, file)
+        elif kind == "ClassTemplateDecl":
+            params = (*params, *_template_parameters(node))
+            for field in ast_inner(node):
+                if field.get("kind") == "CXXRecordDecl":
+                    record(field, scope, params, _loc_file(field, file))
+        elif kind == "ClassTemplatePartialSpecializationDecl":
+            written = _written_arguments(node)
+            if written:
+                own = (*params, *_template_parameters(node))
+                record(node, scope, own, file, written)
+
     def walk(node: dict[str, Any], scope: tuple[str, ...], file: str) -> None:
         for child in ast_inner(node):
             file = _loc_file(child, file)
@@ -180,13 +214,8 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
                 walk(child, (*scope, child["name"]), file)
             elif kind == "LinkageSpecDecl":
                 walk(child, scope, file)
-            elif kind == "CXXRecordDecl":
-                record(child, scope, (), file)
-            elif kind == "ClassTemplateDecl":
-                params = _template_parameters(child)
-                for field in ast_inner(child):
-                    if field.get("kind") == "CXXRecordDecl":
-                        record(field, scope, params, _loc_file(field, file))
+            else:
+                enter(child, scope, (), file)
 
     walk(root, (), "")
     return [(key, *value) for key, value in seen.items() if value is not None]

@@ -375,8 +375,8 @@ A C++20 constructor or conversion function can also change which implicit conver
 For example, changing `explicit(sizeof(T) > 4)` to `explicit(sizeof(T) > 2)`
 rejects copy initialization when `sizeof(T) == 4`. Clang and the optional
 Clang pass for CastXML can read the written condition on a public constructor
-or conversion function of a namespace-scope record or primary class template,
-constructor and conversion templates included. They need both
+or conversion function of a named record, class template or partial
+specialization over types, constructor and conversion templates included. They need both
 versions of the public header and an unambiguous matching signature.
 `CTOR_EXPLICIT_CONDITION_CHANGED` reports a source break.
 It does not evaluate the condition for every possible instantiation, so only
