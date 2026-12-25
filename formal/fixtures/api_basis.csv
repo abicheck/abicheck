@@ -69,7 +69,7 @@ variable/visibility_change,object_hidden,breaks,rejects
 variable/tls_change,object_became_tls,breaks,accepts
 variable/binding_change,object_became_weak,keeps,accepts
 variable/alignment_change,object_alignment_reduced,keeps,accepts
-variable/alignment_change,var_alignment_raised,keeps,accepts
+variable/alignment_change,var_alignment_raised,breaks,accepts
 variable/version_change,object_moved_version_node,breaks,accepts
 variable/became_inline,object_became_inline_variable,keeps,accepts
 variable/export_declaration_mismatch,source_only_var_export_added,keeps,accepts

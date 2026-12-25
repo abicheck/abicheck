@@ -138,8 +138,8 @@ def variableEdits : List TextEdit := [
   one "visibility_change" "object_hidden" g [{ g with exported := false }],
   one "tls_change" "object_became_tls" g [{ g with threadLocal := true }],
   one "binding_change" "object_became_weak" g [{ g with weak := true }],
-  one "alignment_change" "object_alignment_reduced" { g with align := 64 } [g],
-  one "alignment_change" "var_alignment_raised" g [{ g with align := 64 }],
+  one "alignment_change" "object_alignment_reduced" { g with align := 16 } [{ g with align := 2 }],
+  one "alignment_change" "var_alignment_raised" { g with align := 16 } [{ g with align := 64 }],
   one "version_change" "object_moved_version_node" g [{ g with version := "V2" }],
   one "became_inline" "object_became_inline_variable" g [{ g with weak := true }],
   one "export_declaration_mismatch" "source_only_var_export_added"
@@ -322,11 +322,60 @@ theorem local_name_is_free (r : Release) (k : Bool) (n : Nat) (x y : String) (e 
 
 /-! ## Objects, for every declaration -/
 
-/-- The initial value, the alignment and the binding are in no contract: what
-the library exports for the object stays the same. -/
-theorem runtime_facts_not_in_contract (r : Release) (o : Object) (v : Int) (a : Nat)
-    (w : Bool) :
-    r.objectExports { o with initial := v, align := a, weak := w } = r.objectExports o := rfl
+/-- The initial value and the binding are in no contract: what the library
+exports for the object stays the same. -/
+theorem runtime_facts_not_in_contract (r : Release) (o : Object) (v : Int) (w : Bool) :
+    r.objectExports { o with initial := v, weak := w } = r.objectExports o := rfl
+
+/-- A library offers a copy exactly to storage aligned as its definition is. -/
+theorem copy_offered_iff (r : Release) (o : Object) (a : Nat) (c : Contract)
+    (seen : o.exported = true) :
+    (⟨o.name, o.version, .copy a⟩, c) ∈ r.objectExports o ↔
+      a ∈ alignments ∧ o.align ≤ a ∧ c = r.contract o := by
+  unfold Release.objectExports
+  have rearrange : (∃ b, b ∈ alignments ∧ o.align ≤ b ∧ a = b ∧ c = r.contract o) ↔
+      a ∈ alignments ∧ o.align ≤ a ∧ c = r.contract o :=
+    ⟨fun ⟨_, m, le, eq, k⟩ => eq ▸ ⟨m, le, k⟩, fun ⟨m, le, k⟩ => ⟨a, m, le, rfl, k⟩⟩
+  cases h : o.isConst <;> simpa [seen, and_assoc, eq_comm] using rearrange
+
+private theorem copy_comes_from (r : Release) (q : Object) (e : Import × Contract)
+    (n v : String) (a : Nat) (he : e ∈ r.objectExports q) (same : e.1 = ⟨n, v, .copy a⟩) :
+    q.name = n ∧ q.align ≤ a := by
+  have fits : ∀ b c, b ∈ alignments.filter (q.align ≤ ·) →
+      ((⟨q.name, q.version, .copy b⟩, c) : Import × Contract) = e →
+      q.name = n ∧ q.align ≤ a := by
+    rintro b c hb rfl
+    simp only [Import.mk.injEq, Action.copy.injEq] at same
+    obtain ⟨name, _, rfl⟩ := same
+    exact ⟨name, by simpa using (List.mem_filter.mp hb).2⟩
+  unfold Release.objectExports at he
+  split at he
+  · simp only [List.cons_append, List.mem_cons, List.mem_append, List.mem_map] at he
+    rcases he with rfl | ⟨b, hb, eq⟩ | he
+    · simp at same
+    · exact fits b _ hb eq
+    · split at he
+      · cases he
+      · simp only [List.mem_singleton] at he
+        subst he; simp at same
+  · cases he
+
+/-- So an object that needs more than the storage an old client reserved for its
+copy breaks that client, whatever else the release exports. -/
+theorem raised_alignment_breaks (old new : Release) (o p : Object) (a : Action)
+    (only : ∀ q ∈ new.objects, q.name = o.name → q = p) (more : o.align < p.align) :
+    oldClient (old.access o a) new.exports = .breaks := by
+  refine missing_symbol_breaks _ _ (old.need o (.copy o.align)) (by simp [Release.access]) ?_
+  unfold bind
+  rw [Option.map_eq_none', List.find?_eq_none]
+  intro e he same
+  have same : e.1 = ⟨o.name, o.version, .copy o.align⟩ := by simpa [Release.need] using same
+  simp only [Release.exports, List.mem_append, List.mem_map, List.mem_flatMap] at he
+  rcases he with ⟨f, _, rfl⟩ | ⟨q, hq, he⟩
+  · simp at same
+  · obtain ⟨name, le⟩ := copy_comes_from new q e _ _ _ he same
+    rw [only q hq name] at le
+    exact absurd le (Nat.not_le.mpr more)
 
 /-- The type, the size, thread-local storage and the names that share the
 storage are. An old client that binds to other ones breaks. -/
@@ -348,7 +397,14 @@ theorem tls_in_contract (r s : Release) (o p : Object) (ne : p.threadLocal ≠ o
 theorem const_offers_no_store (r : Release) (o : Object) (h : o.isConst = true) :
     ∀ e ∈ r.objectExports o, e.1.action ≠ .store := by
   unfold Release.objectExports
-  split <;> simp [h]
+  split
+  · simp only [h, if_true, List.append_nil]
+    intro e he
+    rcases List.mem_cons.mp he with rfl | he
+    · simp
+    · obtain ⟨_, _, rfl⟩ := List.mem_map.mp he
+      simp
+  · simp
 
 theorem hidden_offers_nothing (r : Release) (o : Object) (h : o.exported = false) :
     r.objectExports o = [] := by simp [Release.objectExports, h]

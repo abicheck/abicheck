@@ -137,8 +137,8 @@ structure Object where
   storage : String := name
   isPublic : Bool := true
   exported : Bool := true
-  /-- Facts no compiled access records. -/
   align : Nat := 4
+  /-- Facts no compiled access records. -/
   weak : Bool := false
   initial : Int := 0
 
@@ -151,6 +151,9 @@ structure Release where
 
 inductive Action where
   | call | read | store
+  /-- A copy relocation: the client holds the object itself, in storage it
+  reserved at this alignment, and the library uses it there. -/
+  | copy (align : Nat)
   deriving DecidableEq, Repr
 
 /-- What the dynamic linker looks up, and what the client does with it. -/
@@ -172,10 +175,15 @@ def Release.sharing (r : Release) (o : Object) : List String :=
 def Release.contract (r : Release) (o : Object) : Contract :=
   .object o.ty o.bytes o.threadLocal (r.sharing o)
 
-/-- A constant object is in read-only storage: it offers no store. -/
+def alignments : List Nat := (List.range 13).map (2 ^ ·)
+
+/-- A constant object is in read-only storage: it offers no store. The library
+can use a copy whose storage is aligned at least as its own definition. -/
 def Release.objectExports (r : Release) (o : Object) : Library Import Contract :=
   if o.exported then
     (⟨o.name, o.version, .read⟩, r.contract o) ::
+      ((alignments.filter (o.align ≤ ·)).map fun a =>
+        (⟨o.name, o.version, .copy a⟩, r.contract o)) ++
       if o.isConst then [] else [(⟨o.name, o.version, .store⟩, r.contract o)]
   else []
 
@@ -273,6 +281,10 @@ def Release.object (r : Release) (x : String) : Option Object :=
 def Release.need (r : Release) (o : Object) (a : Action) : Import × Contract :=
   (⟨o.name, o.version, a⟩, r.contract o)
 
+/-- An access of an object. The client may be linked with a copy of it. -/
+def Release.access (r : Release) (o : Object) (a : Action) : List (Import × Contract) :=
+  [r.need o a, r.need o (.copy o.align)]
+
 def build (r : Release) : Use → Option (Result × List (Import × Contract))
   | .value e => do
     let (v, needs) ← compile r false depth (← expand r.macros depth [] e)
@@ -280,15 +292,15 @@ def build (r : Release) : Use → Option (Result × List (Import × Contract))
   | .bound e => do
     let (v, needs) ← compile r true depth (← expand r.macros depth [] e)
     some (.value v, needs)
-  | .read x => (r.object x).map fun o => (.stored, [r.need o .read])
+  | .read x => (r.object x).map fun o => (.stored, r.access o .read)
   | .store x => do
     let o ← r.object x
-    if o.isConst then none else some (.stored, [r.need o .store])
+    if o.isConst then none else some (.stored, r.access o .store)
   | .storeThenRead x y v => match r.object x, r.object y with
     | some o, some p =>
       if o.isConst then none
       else some (if o.storage = p.storage then .value (.int v) else .stored,
-        [r.need o .store])
+        r.access o .store)
     | _, _ => none
 
 /-- One edit: both releases and the client's uses. -/
