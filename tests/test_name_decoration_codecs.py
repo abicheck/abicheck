@@ -419,3 +419,24 @@ def test_pe_stored_decoded_name_is_authoritative() -> None:
     )
     snap = AbiSnapshot(library="l.dll", version="1", pe=pe)
     assert pe_decoration_aliases(snap, ["_f@8"]) == {"recorded": frozenset({"_f@8"})}
+
+
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        *((f"_ZN1c1DD{i}Ev", True) for i in (0, 1, 2, 4)),
+        ("__ZN1c1DD1Ev", True),
+        ("_ZN1c3BoxIiED1Ev", True),
+        ("~D", True),
+        ("_ZN1c1DC1Ev", False),
+        ("_ZN1c1D1fEv", False),
+        # Names that only end like a destructor.
+        ("_ZN1c3fD1Ev", False),
+        ("_ZN1c4baD1Ev", False),
+        ("operator~", False),
+        ("D1Ev", False),
+        ("", False),
+    ],
+)
+def test_a_destructor_is_read_off_the_name_grammar(entry: str, expected: bool) -> None:
+    assert itanium_structors.names_destructor(entry) is expected

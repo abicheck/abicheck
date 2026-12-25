@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -50,6 +51,7 @@ from .target_members import Members, split_units
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
+    from .pack import BuildSourcePack
     from .source_abi import SourceAbiTu
 
 #: What the collectors prefix a note about the user's own input with.
@@ -122,6 +124,32 @@ def library_file_names(snap: AbiSnapshot) -> list[str]:
     if snap.macho is not None:
         names.append(snap.macho.install_name)
     return [n for n in names if n]
+
+
+def attribute_pack(
+    pack: BuildSourcePack | None, snap: AbiSnapshot | None
+) -> BuildSourcePack | None:
+    """*pack*, marked with the target of its build evidence that *snap* is.
+
+    A dump does it for the evidence it embeds; evidence given to ``compare``
+    beside the snapshot was collected without a binary and needs it as well.
+    Evidence already marked is left alone. The pack may share its evidence
+    with a snapshot (``compare`` backfills a layer from the embedded pack), so
+    a copy is marked.
+    """
+    if pack is None or snap is None or pack.build_evidence is None:
+        return pack
+    if pack.build_evidence.library_targets:
+        return pack
+    marked = replace(
+        pack.build_evidence,
+        build_options=[replace(o) for o in pack.build_evidence.build_options],
+        diagnostics=list(pack.build_evidence.diagnostics),
+    )
+    if attribute_library(marked, library_file_names(snap)):
+        pack.build_evidence = marked
+        pack.manifest.artifacts = []  # digests of the evidence before marking
+    return pack
 
 
 def attribute_library(ev: BuildEvidence, names: Iterable[str]) -> bool:

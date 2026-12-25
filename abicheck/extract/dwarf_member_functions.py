@@ -169,22 +169,44 @@ def is_unemitted_structor(
     )
 
 
-def parameters_and_variadic(die: Any, CU: Any) -> tuple[list[Any], bool]:
-    """``parameter_dies`` and whether *die* takes ``...``, in one pass over its
-    children (a ``DW_TAG_unspecified_parameters`` child; every producer emits it
-    for a prototyped variadic function, on the definition DIE too, so its
-    absence is a real "fixed arity").
+#: A DIE's own parameters and whether it takes ``...``, by DIE offset.
+ParameterMemo = dict[int, tuple[list[Any], bool]]
+
+
+def parameters_and_variadic(
+    die: Any, CU: Any, memo: ParameterMemo | None = None
+) -> tuple[list[Any], bool]:
+    """*die*'s declared parameters, and whether it takes ``...``
+    (a ``DW_TAG_unspecified_parameters`` child).
+
+    GCC's link-time optimizer writes instances with no children beside the one
+    that has the code, and an optimized instance may leave out a parameter it
+    dropped. The function still takes it: the DIE an instance links to says so.
+    An instance's list is therefore read together with its chain's, and the
+    longest one is the declaration's. *memo* keeps what a DIE lists, so an
+    origin several instances share has its children walked once.
     """
+    params: list[Any] = []
     variadic = False
-
-    def note(child: Any) -> bool:
-        nonlocal variadic
-        if child.tag == "DW_TAG_unspecified_parameters":
-            variadic = True
-        return True
-
-    params = list(parameter_dies(die, CU, observe=note))
+    linked = "DW_AT_abstract_origin" in die.attributes
+    for source in link_chain(die, CU) if linked else (die,):
+        if memo is None:
+            listed, takes_more = _listed_parameters(source, CU)
+        else:
+            if source.offset not in memo:
+                memo[source.offset] = _listed_parameters(source, CU)
+            listed, takes_more = memo[source.offset]
+        variadic = variadic or takes_more
+        if len(listed) > len(params):
+            params = listed
     return params, variadic
+
+
+def _listed_parameters(die: Any, CU: Any) -> tuple[list[Any], bool]:
+    """What *die* itself lists, in one pass over its children."""
+    tags: set[Any] = set()
+    listed = list(parameter_dies(die, CU, observe=lambda c: tags.add(c.tag)))
+    return listed, "DW_TAG_unspecified_parameters" in tags
 
 
 def parameter_dies(
@@ -498,6 +520,7 @@ class MemberScopes:
     def __init__(self) -> None:
         self._by_offset: dict[int, _Scope] = {}
         self._pending: list[tuple[Any, ...]] = []
+        self.parameter_memo: ParameterMemo = {}
 
     def remember(
         self, decl: Any, scope: str, scope_path: tuple[Any, ...], default_access: Any

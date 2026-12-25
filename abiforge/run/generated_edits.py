@@ -475,7 +475,10 @@ def reduce_case(
         candidate = restrict(case, axes)
         if not candidate["edits"] or not candidate["library"]["decls"]:
             return None
-        return judge_case(candidate, work / "case", toolchain).failure
+        try:
+            return judge_case(candidate, work / "case", toolchain).failure
+        except Exception:  # noqa: BLE001 - a crash is another failure
+            return None
 
     result = reduce(_axes(case), replay, out, trials)
     return restrict(case, result.axes), result

@@ -829,6 +829,9 @@ _F7 = (
     # validate_examples.py scored a catalog cell on its verdict alone, so a
     # lane missing every calibration kind still read PASS.
     "tests.verdict_only_gate_hides_missing_calibration_kind",
+    "tests.gate_rescores_a_finding_from_its_kind",
+    "abiforge.coverage_floor_left_to_the_draw",
+    "abiforge.verdict_vocabulary_lags_the_product",
     "tests.fixture_fabricates_a_state_the_types_forbid",
     "tests.locale_dependent_repo_text_read",
     "tests.host_dependent_expectation",
@@ -877,12 +880,14 @@ _F12 = (
 _F13 = (
     "extraction.compile_entry_collapsed_to_first_source",
     "evidence.build_fact_attributed_to_the_wrong_target",
+    "policy.build_option_scored_over_the_result_it_controls",
 )
 _F14 = (
     "extraction.vector_type_collapsed_to_plain_array",
     "extraction.dwarf_array_bound_erased",
     "extraction.dwarf_out_of_line_definition_dropped",
     "extraction.dwarf_lane_drops_a_recorded_fact",
+    "compare.declaration_order_read_as_vtable_order",
     "extraction.variable_alignment_misread_as_declared",
 )
 _F15 = (
@@ -989,6 +994,7 @@ for _key, _ids in (
             # A declared observability (a carrier, an unlicensed ceiling) must
             # cover the configuration the edit is observed in.
             "abiforge.expectation.observed_only_where_recorded",
+            "abiforge.expectation.secondary_effect_of_an_edit",
         ),
     ),
     ("OTHER", tuple(OTHER_REASONS)),

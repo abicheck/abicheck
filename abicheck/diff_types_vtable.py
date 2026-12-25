@@ -242,6 +242,7 @@ from collections import Counter
 from collections.abc import Mapping
 
 from .compare.vtable_evidence import vtable_transition_is_evidenced
+from .compare.vtable_order import only_declaration_order_differs
 from .diff_cxx_rules import (
     _owner_descends_from,
     owner_class_of,
@@ -638,6 +639,10 @@ def _diff_type_vtable(
     if _without_inherited_overrides(
         name, old_vtable, old_funcs, old_types
     ) == _without_inherited_overrides(name, new_vtable, new_funcs, new_types):
+        return []
+    if only_declaration_order_differs(
+        name, old_vtable, new_vtable, old_funcs, new_funcs, old_types, new_types
+    ):
         return []
     description = (
         f"vtable reordered: {name}"

@@ -156,3 +156,49 @@ def test_a_by_value_record_parameter_carries_the_record_call_trait(
         assert fact is None
     record = next(t for t in fields.types if t.name == "n::B")
     assert record.trivial_for_calls is trivial
+
+
+@pytest.mark.parametrize(
+    ("returned", "by_value"),
+    [
+        # Itanium 3.1.3: a record or union returned by value has a return
+        # convention of its own; nothing else does.
+        ({"return_identity": "n::B"}, True),
+        ({"return_identity": "n::B", "return_pointer_depth": 1}, False),
+        (
+            {
+                "return_identity": None,
+                "return_abi": {
+                    "encoding": "signed",
+                    "size": 4,
+                    "alignment": 4,
+                    "lanes": 0,
+                },
+            },
+            False,
+        ),
+        # A record the parse has no row for is unknown, not "a scalar".
+        ({"return_identity": "other::Missing"}, None),
+        ({"return_identity": None}, None),
+    ],
+)
+def test_a_return_says_whether_it_is_a_record_by_value(
+    tmp_path: Path, returned: dict[str, Any], by_value: bool | None
+) -> None:
+    header = fixture_header(tmp_path, "cpp")
+    rows = fixture_rows("cpp", header)
+    for r in rows:
+        if r["kind"] == "function_decl" and r["name"] == "free_fn":
+            r["return_abi"] = None
+            r["return_pointer_depth"] = 0
+            r.update(returned)
+    fn = next(
+        f
+        for f in project(rows, header, language="c++").functions
+        if f.name.endswith("free_fn")
+    )
+    fact = fn.return_by_value_fact
+    if by_value is None:
+        assert fact is None or not fact.is_present
+    else:
+        assert fact is not None and fact.is_present and fact.value is by_value

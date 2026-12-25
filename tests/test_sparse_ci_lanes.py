@@ -168,21 +168,32 @@ def test_tla_jobs_run_when_what_they_check_changes() -> None:
 
 
 def test_the_canary_runs_what_the_integration_step_leaves_out(monkeypatch) -> None:
-    """The canary has no standalone-module step, so nothing may be left to one."""
+    """Both halves of the lane run there, the second with Clang 19: its tests
+    read template arguments that Clang 18 does not print in full."""
     import _yaml_fast
     import verify_module_lane
 
     monkeypatch.setattr("sys.platform", "linux")
-    monkeypatch.delenv("ABICHECK_INTEGRATION_ALONE", raising=False)
     assert verify_module_lane.standalone_module_ignores()
-    monkeypatch.setenv("ABICHECK_INTEGRATION_ALONE", "1")
-    assert verify_module_lane.standalone_module_ignores() == ()
     jobs = _yaml_fast.safe_load(
         read_repo_text(REPO_ROOT / ".github/workflows/toolchain-canary.yml")
     )["jobs"]
     steps = [step for job in jobs.values() for step in job.get("steps", ())]
-    alone = [s for s in steps if "--only integration " in str(s.get("run", ""))]
-    assert alone and all(s["env"]["ABICHECK_INTEGRATION_ALONE"] == "1" for s in alone)
+
+    def running(step: str) -> list[dict]:
+        return [s for s in steps if f"--only {step} " in str(s.get("run", ""))]
+
+    [whole], [modules] = running("integration"), running("standalone-module-coverage")
+    assert modules["env"]["PYTEST_ADDOPTS"] == whole["env"]["PYTEST_ADDOPTS"]
+    assert "llvm-19/bin" in modules["run"] and "llvm-19" not in whole["run"]
+    # The canary has no SPIR-V tools; without the switch the step never starts.
+    monkeypatch.delenv("ABICHECK_MODULE_TOOLS_OPTIONAL", raising=False)
+    assert "spirv-as" in verify_module_lane.standalone_module_tools()
+    monkeypatch.setenv(
+        "ABICHECK_MODULE_TOOLS_OPTIONAL",
+        modules["env"]["ABICHECK_MODULE_TOOLS_OPTIONAL"],
+    )
+    assert verify_module_lane.standalone_module_tools() == ("clang++", "g++")
 
 
 def test_every_pull_request_lane_of_thinned_tests_is_sparse() -> None:

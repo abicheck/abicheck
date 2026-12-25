@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -169,3 +170,48 @@ def test_rebuild_optimized_expects_risk_only_with_the_confirmed_fact() -> None:
     confirmed = op.expect(stripped, {"stack_chk_fail_dropped": True})
     assert confirmed.verdict_max == "COMPATIBLE_WITH_RISK"
     assert confirmed.observable is True
+
+
+_ALIGN_LICENCE = BinaryLicence(
+    "exported_object_less_aligned", "COMPATIBLE", side_effect=True
+)
+
+
+def test_only_a_side_effect_licence_covers_an_unobservable_edit() -> None:
+    hidden = Expectation(verdict_max="NO_CHANGE", observable=False)
+    own = BinaryLicence("exported_object_less_aligned", "COMPATIBLE")
+    fact = {"exported_object_less_aligned": True}
+    assert own.apply(hidden, fact) is hidden
+    assert _ALIGN_LICENCE.apply(hidden, fact).verdict_max == "COMPATIBLE"
+    assert _ALIGN_LICENCE.apply(hidden, {}) is hidden
+
+
+@requires_compiler
+@pytest.mark.skipif(sys.platform != "linux", reason="reads an ELF symbol table")
+@pytest.mark.parametrize(
+    ("before", "after"), [(64, 4), (32, 8), (16, 16), (8, 32), (4, 4)]
+)
+def test_the_alignment_fact_is_the_one_the_source_asks_for(
+    tmp_path: Path, before: int, after: int
+) -> None:
+    """An exported object's address is a multiple of what the source requires, and
+    the padding object before it makes it no multiple of twice that."""
+    libs = []
+    for name, align in (("old", before), ("new", after)):
+        src = tmp_path / f"{name}.s"
+        src.write_text(
+            ".data\n.balign 4096\n"
+            f".skip {align}\n"
+            ".globl obj\n.type obj, @object\n.size obj, 4\nobj: .long 1\n"
+            '.section .note.GNU-stack,"",@progbits\n',
+            encoding="utf-8",
+        )
+        lib = tmp_path / f"lib{name}.so"
+        subprocess.run(
+            ["gcc", "-shared", "-nostdlib", str(src), "-o", str(lib)],
+            check=True,
+            capture_output=True,
+        )
+        libs.append(lib)
+    fact = binary_facts(*libs).get("exported_object_less_aligned", False)
+    assert fact is (after < before)

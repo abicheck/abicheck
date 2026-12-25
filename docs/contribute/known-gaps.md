@@ -75,6 +75,12 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 ## Open and partially open gaps
 
 
+#### A virtual function's moved slot is not reported when headers are given
+
+**Status (2026-12-25): OPEN.** CastXML and Clang state no vtable slot, and the slot DWARF states is not copied to a header snapshot's functions.
+`false-clean` — the class's size and vtable findings still make the verdict `BREAKING`, but no finding names the moved method. [Full write-up](known-gaps/a-virtual-s-moved-slot-is-not-reported-when-headers-are-given.md)
+<!-- canary: tests/test_vtable_inherited_destructor_slot.py::test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers -->
+
 ### Parser inputs: corrupt input reads as empty or escapes as an untyped exception
 
 Found by the parser fuzz oracle in `tests/test_parser_fuzz_oracle.py`
