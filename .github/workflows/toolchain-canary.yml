@@ -58,36 +58,61 @@ permissions:
 
 jobs:
   canary:
-    name: canary (${{ matrix.toolchain }}${{ matrix.shard && format(', shard {0}/2', matrix.shard) || '' }})
+    name: canary (${{ matrix.toolchain }}${{ matrix.shard && format(', shard {0}/4', matrix.shard) || '' }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # integration.yml's own budget for one shard of this suite. At 40 minutes
+    # every Linux leg was cancelled mid-suite, and a cancelled run reports
+    # neither its failures nor (through `notify`) itself. Four shards keep a
+    # leg well inside it; `-v` leaves the failing test's name in the log even
+    # when a leg is cut short.
+    timeout-minutes: 140
     strategy:
       fail-fast: false
       matrix:
         # Per-leg settings live here so the test step has no expression logic.
-        # The Linux floor and shard split are integration.yml's; the macOS
-        # floor is that step's default.
+        # The Linux floor is integration.yml's; the macOS floor is that
+        # step's default.
         include:
           - toolchain: castxml
             os: ubuntu-24.04
             shard: 1
             min_executed: '20'
-            addopts: '-n auto --dist worksteal --shard=1/2 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=1/4 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: castxml
             os: ubuntu-24.04
             shard: 2
             min_executed: '20'
-            addopts: '-n auto --dist worksteal --shard=2/2 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=2/4 --shard-weights=tests/shard_weights_integration.json'
+          - toolchain: castxml
+            os: ubuntu-24.04
+            shard: 3
+            min_executed: '20'
+            addopts: '-n auto --dist worksteal -v --shard=3/4 --shard-weights=tests/shard_weights_integration.json'
+          - toolchain: castxml
+            os: ubuntu-24.04
+            shard: 4
+            min_executed: '20'
+            addopts: '-n auto --dist worksteal -v --shard=4/4 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: gcc
             os: ubuntu-24.04
             shard: 1
             min_executed: '20'
-            addopts: '-n auto --dist worksteal --shard=1/2 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=1/4 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: gcc
             os: ubuntu-24.04
             shard: 2
             min_executed: '20'
-            addopts: '-n auto --dist worksteal --shard=2/2 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=2/4 --shard-weights=tests/shard_weights_integration.json'
+          - toolchain: gcc
+            os: ubuntu-24.04
+            shard: 3
+            min_executed: '20'
+            addopts: '-n auto --dist worksteal -v --shard=3/4 --shard-weights=tests/shard_weights_integration.json'
+          - toolchain: gcc
+            os: ubuntu-24.04
+            shard: 4
+            min_executed: '20'
+            addopts: '-n auto --dist worksteal -v --shard=4/4 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: xcode
             # Explicit newest GA label, not macos-latest (which trails it).
             os: macos-26
@@ -412,8 +437,8 @@ jobs:
 
       - name: Integration tests (toolchain canary)
         # The same verify.py step integration.yml runs, so the canary exercises
-        # exactly the integration marker suite. The Linux legs run as two
-        # shards with the same weights file, so the two together are the whole
+        # exactly the integration marker suite. The Linux legs run as four
+        # shards with the same weights file, so the four together are the whole
         # suite once. The log is kept for the failure artifact below. Runs
         # even when the policy step above failed: they are separate answers.
         if: success() || failure()
@@ -421,13 +446,26 @@ jobs:
         env:
           ABICHECK_MIN_EXECUTED: ${{ matrix.min_executed }}
           PYTEST_ADDOPTS: ${{ matrix.addopts }}
-          # No standalone-module-coverage step here, so this one runs its files.
-          ABICHECK_INTEGRATION_ALONE: '1'
           # castxml leg only: let a release past MAX_CASTXML run, so the leg
           # reports output-format drift instead of stopping at the version
           # gate (whose answer the step above asserts separately).
           ABICHECK_ALLOW_UNSUPPORTED_CASTXML: ${{ matrix.toolchain == 'castxml' && '1' || '' }}
         run: python scripts/verify.py --profile full --only integration --require-complete 2>&1 | tee "$CANARY_LOG"
+
+      - name: Standalone modules (toolchain canary)
+        # What the step above leaves out on Linux, with Clang 19 for this step
+        # only, as in integration.yml.
+        if: (success() || failure()) && runner.os == 'Linux'
+        shell: bash
+        env:
+          ABICHECK_MIN_EXECUTED: '5'
+          ABICHECK_MODULE_TOOLS_OPTIONAL: '1'
+          PYTEST_ADDOPTS: ${{ matrix.addopts }}
+          ABICHECK_ALLOW_UNSUPPORTED_CASTXML: ${{ matrix.toolchain == 'castxml' && '1' || '' }}
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          clang++ --version
+          python scripts/verify.py --profile full --only standalone-module-coverage --require-complete 2>&1 | tee -a "$CANARY_LOG"
 
       - name: Upload canary log on failure
         if: failure()
@@ -445,7 +483,8 @@ jobs:
     # with a write permission, and only issues: write.
     name: notify (scheduled failure)
     needs: canary
-    if: always() && github.event_name == 'schedule' && needs.canary.result == 'failure'
+    # A leg stopped by its timeout makes the result `cancelled`, not `failure`.
+    if: always() && github.event_name == 'schedule' && contains(fromJSON('["failure", "cancelled"]'), needs.canary.result)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

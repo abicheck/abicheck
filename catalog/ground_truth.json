@@ -334,16 +334,6 @@
    }
   },
   "case107_task_scheduler_init_removed": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "inline_function_removed"
-     ],
-     "only_in": "castxml",
-     "reason": "TRACED backend limit: castxml emits every implicitly-declared special member (artificial=\"1\": implicit dtor, copy/move ctor and operator=), so a user-declared destructor or vptr reads as the implicit inline member lost/out-of-lined and the implicit move members removed; clang's JSON AST emits only the special members Sema declared (definitionData marks the rest needs_implicit), so it sees the user-declared member as func_added. definitionData cannot replace castxml's view: it does not say which implicit members are deleted (case30's const member keeps defaultCtor.exists)",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,
@@ -368,7 +358,15 @@
       "public_surface_shrank"
      ],
      "only_in": "clang",
-     "reason": "UNEXPLAINED: only clang reports it; root cause not yet traced",
+     "reason": "TRACED: castxml also counts the implicit members of the replacement class, so its number of public declarations stays level; clang counts the written ones, 7 -> 4",
+     "known_gap": "castxml and clang report different change-kind sets for the same case"
+    },
+    {
+     "kinds": [
+      "unresolved_export_ratio_increased"
+     ],
+     "only_in": "castxml",
+     "reason": "TRACED: castxml gives a constructor or destructor no mangled name, so its exported C1/D1 symbols stay unplaced in the export census, while clang names the symbol; the new class exports little else, so castxml's unplaced share rises 36.4% -> 50.0%",
      "known_gap": "castxml and clang report different change-kind sets for the same case"
     }
    ],
@@ -3407,6 +3405,14 @@
    "frontend_kind_differences": [
     {
      "kinds": [
+      "func_params_changed"
+     ],
+     "only_in": "castxml",
+     "reason": "TRACED backend limit: castxml emits the implicitly-declared copy/move members of the class as inline members and the clang backend does not, so only castxml sees them take crypto::v2::Context instead of crypto::v1::Context",
+     "known_gap": "castxml and clang report different change-kind sets for the same case"
+    },
+    {
+     "kinds": [
       "inline_function_removed"
      ],
      "only_in": "castxml",
@@ -3448,6 +3454,17 @@
       "build-source"
      ],
      "reason": "UNEXPLAINED: only castxml reports it; root cause not yet traced",
+     "known_gap": "castxml and clang report different change-kind sets for the same case"
+    },
+    {
+     "kinds": [
+      "unresolved_export_ratio_increased"
+     ],
+     "only_in": "castxml",
+     "modes": [
+      "build-source"
+     ],
+     "reason": "TRACED: castxml gives a constructor or destructor no mangled name, so its exported C1/D1 symbols stay unplaced in the export census, while clang names the symbol; the Release build emits fewer inline exports, so the inserted class's constructor raises castxml's share 27.8% -> 29.2%",
      "known_gap": "castxml and clang report different change-kind sets for the same case"
     }
    ],
@@ -3646,10 +3663,11 @@
     },
     {
      "kinds": [
+      "type_added",
       "type_removed"
      ],
      "only_in": "clang",
-     "reason": "UNEXPLAINED: only clang reports it; root cause not yet traced",
+     "reason": "TRACED: clang records the uninstantiated std::shared_ptr / std::unique_ptr template next to the instantiation the class uses, castxml only the instantiation, so the template itself reads as a type removed and one added",
      "known_gap": "castxml and clang report different change-kind sets for the same case"
     }
    ],
@@ -3671,6 +3689,14 @@
    "platforms": [
     "linux",
     "macos"
+   ],
+   "lane_kind_exceptions": [
+    {
+     "kinds": [
+      "func_added_elf_only"
+     ],
+     "reason": "not an evidence loss: the build-source lane compiles the library as Release while debug-headers compiles Debug, so the two lanes compare different binaries; the added exports are std::make_unique and the std::unique_ptr destructor, which the optimized build inlines"
+    }
    ]
   },
   "case81_serialization_tag_reassigned": {
@@ -3797,6 +3823,16 @@
    ]
   },
   "case86_tag_struct_renamed": {
+   "frontend_kind_differences": [
+    {
+     "kinds": [
+      "inline_function_removed"
+     ],
+     "only_in": "castxml",
+     "reason": "TRACED backend limit: castxml emits the implicitly-declared copy/move members of the class as inline members and the clang backend does not, so only castxml sees them leave with the instantiation descriptor<brute_force, classification>",
+     "known_gap": "castxml and clang report different change-kind sets for the same case"
+    }
+   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,
@@ -4602,7 +4638,7 @@
   },
   "case214_calling_convention_macro_redefined_after_use": {
    "abi_break": false,
-   "api_break": false,
+   "api_break": true,
    "architectures": [
     "x86_64"
    ],
@@ -4610,15 +4646,39 @@
     "linux"
    ],
    "bad_practice": false,
-   "category": "no_change",
-   "description": "Negative control for case212_calling_convention_macro_undefined_after_use (2026-10-11 re-audit). vector_dot is declared through MATHLIB_CALL = __attribute__((ms_abi)) in both versions; after the declaration the header #undefs and redefines MATHLIB_CALL for later use, and only that later definition differs (sysv_abi in v1, ms_abi in v2). Both libraries are ms_abi, so an unchanged old consumer works against either. A later redefinition cannot reach an earlier declaration: calling_convention_changed must stay absent under every header backend.",
-   "expected": "NO_CHANGE",
-   "expected_kinds": [],
+   "category": "api_break",
+   "description": "Negative control for case212_calling_convention_macro_undefined_after_use (2026-10-11 re-audit), and a macro-value change of its own. vector_dot is declared through MATHLIB_CALL = __attribute__((ms_abi)) in both versions; after the declaration the header #undefs and redefines MATHLIB_CALL, and only that later definition differs (sysv_abi in v1, ms_abi in v2). Both libraries are ms_abi, so an unchanged old consumer works against either, and calling_convention_changed must stay absent under every header backend: a later redefinition cannot reach an earlier declaration. The later definition is still the value every includer gets, so a client that declares its own functions with MATHLIB_CALL gets another convention when it is recompiled: public_macro_value_changed, an API break only L4 source replay records.",
+   "expected": "API_BREAK",
+   "expected_kinds": [
+    "public_macro_value_changed"
+   ],
    "expected_absent_kinds": [
     "calling_convention_changed",
     "func_return_changed"
    ],
-   "min_evidence": "L2"
+   "min_evidence": "L4",
+   "known_gap": "L0-L2 scans record no value for a macro that expands to an attribute, so they cannot observe the change. Their NO_CHANGE verdict is a missed API_BREAK finding caused by insufficient evidence, not a lane-specific expectation.",
+   "known_gap_observed": [
+    "NO_CHANGE"
+   ],
+   "known_gap_variants": [
+    "debug-headers",
+    "release-headers",
+    "stripped-headers"
+   ],
+   "source_smoke": {
+    "mode": "syntax",
+    "proof": "consumer macro smoke: a function declared with MATHLIB_CALL and defined sysv_abi compiles against v1; with v2 the macro is ms_abi and the types conflict",
+    "standard": "c11",
+    "v1": {
+     "code": "#include \"v1.h\"\n/* A client callback typed through the header macro, defined for a System V caller. */\nMATHLIB_CALL double client_sum(double a, double b);\n__attribute__((sysv_abi)) double client_sum(double a, double b) { return a + b; }\n",
+     "expect": "success"
+    },
+    "v2": {
+     "code": "#include \"v2.h\"\n/* A client callback typed through the header macro, defined for a System V caller. */\nMATHLIB_CALL double client_sum(double a, double b);\n__attribute__((sysv_abi)) double client_sum(double a, double b) { return a + b; }\n",
+     "expect": "failure"
+    }
+   }
   },
   "case215_return_double_pointer_lost_const": {
    "abi_break": false,

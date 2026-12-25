@@ -547,6 +547,8 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # macro/inline/typedef leaves no artifact footprint, and a constexpr function
     # body change alters only compile-time evaluation — all L4-only.
     "public_macro_removed": "L4",
+    # An integer value is read from the headers; see CASE_TIER_FLOOR for others.
+    "public_macro_value_changed": "L2",
     "inline_function_removed": "L4",
     "public_typedef_removed": "L4",
     "concept_tightened": "L4",
@@ -679,12 +681,18 @@ KINDLESS_CASE_TIER: dict[str, str] = {
     # A calling convention respelled through a macro: the declaration text
     # differs only in the public header AST, the binaries are identical.
     "case210_calling_convention_respelled_via_macro": "L2",
-    "case214_calling_convention_macro_redefined_after_use": "L2",
     # Behavior-only breaks (declared interface identical at every depth): the
     # tier is where the identical declaration is established, the header AST.
     "case230_error_reporting_return_code_to_exception": "L2",
     "case231_return_value_units_changed": "L2",
     "case232_factory_ownership_convention_changed": "L2",
+}
+
+
+# Cases whose instance of a kind needs more evidence than the kind's minimum.
+CASE_TIER_FLOOR: dict[str, str] = {
+    # The macro expands to an attribute, which only source replay records.
+    "case214_calling_convention_macro_redefined_after_use": "L4",
 }
 
 
@@ -714,7 +722,7 @@ def compute_min_evidence(case_name: str, info: dict[str, Any]) -> str:
         if case_name not in KINDLESS_CASE_TIER:
             raise KeyError(f"no evidence tier mapped for kind-less case {case_name!r}")
         return KINDLESS_CASE_TIER[case_name]
-    tiers = []
+    tiers = [CASE_TIER_FLOOR[case_name]] if case_name in CASE_TIER_FLOOR else []
     for kind in kinds:
         if kind not in EVIDENCE_TIER_BY_KIND:
             raise KeyError(f"no evidence tier mapped for ChangeKind {kind!r}")

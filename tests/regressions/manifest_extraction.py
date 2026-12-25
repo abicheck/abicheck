@@ -859,9 +859,11 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "of a compiled program, and for every library-owned record of every "
             "catalog case the backends agree except for tracked naming limits."
         ),
-        fixed_by=(1918,),
+        fixed_by=(1918, 2424),
         seed_tests=(
             "tests/test_clang_record_layout_dump.py",
+            "tests/test_gcc_projection_spelled_facts.py",
+            "tests/test_dumper_layout_backfill.py",
             "tests/test_family_f8_target_parity.py",
             "tests/test_family_f8_catalog_backend_parity.py",
             "tests/test_clang_variable_access_parity.py",
@@ -1000,8 +1002,12 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "record paired with a described declaration compares no signature."
         ),
         # Found by the generated edit corpus (#1958) while expanding its operators.
-        fixed_by=(1958, 1980),
-        seed_tests=("tests/test_dwarf_lane_extractor_parity.py",),
+        # 2424: an -flto instance keeps its parameters on the DIE it points to.
+        fixed_by=(1958, 1980, 2424),
+        seed_tests=(
+            "tests/test_dwarf_lane_extractor_parity.py",
+            "tests/test_dwarf_member_functions_unit.py",
+        ),
         axes={
             "producer": ("gcc", "clang"),
             "fact": (

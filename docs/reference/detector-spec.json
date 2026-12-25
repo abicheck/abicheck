@@ -2475,7 +2475,7 @@
       "severity": "warning",
       "min_evidence": "L2",
       "doc_slug": "public_macro_value_changed",
-      "examples": ""
+      "examples": "case214_calling_convention_macro_redefined_after_use"
     },
     {
       "kind": "public_not_exported",

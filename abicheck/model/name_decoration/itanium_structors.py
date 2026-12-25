@@ -50,6 +50,7 @@ __all__ = [
     "decode",
     "encode",
     "locate",
+    "names_destructor",
     "plain_complete_destructor",
     "sibling_spellings",
 ]
@@ -125,6 +126,12 @@ def locate(symbol: str) -> tuple[int, int] | None:
         else:
             return None
     return None
+
+
+def names_destructor(entry: str) -> bool:
+    """Whether *entry* is a destructor, as a mangled name or as ``~Name``."""
+    span = locate(entry)
+    return entry[span[0]] == "D" if span is not None else entry.startswith("~")
 
 
 def decode(symbol: str) -> Structor | None:

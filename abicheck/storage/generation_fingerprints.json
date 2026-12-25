@@ -8,7 +8,7 @@
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
       "abicheck/dwarf_metadata.py": "138cafcfffac2fa6f3fc4b36dfda795f9cbc281b6475c82a898e270cac19ee2b",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "757f33f1696f87df1659da7969b53a3763712f38f0811232091c3cde39a7cced",
+      "abicheck/dwarf_snapshot.py": "602c445b8a5da7cd6621f6dd19c7d315a7e63d218b3a31e54a2f9cba137f1dc0",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
       "abicheck/dwarf_utils.py": "873597615939fee4551004ea6f40e7fa59d9a1ab0d3995547fbe1489faca779a",
@@ -31,7 +31,7 @@
       "abicheck/extract/cache_input_digest.py": "b1c2e44668c8efffafb6a53d81bcd0827500d07640e2e700052ee30c3f5bc733",
       "abicheck/extract/cache_tree_bounds.py": "ddcab1b232888997e20ad4c32e545e2e7469b22461c6b466a3c3b32d61ebde55",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
-      "abicheck/extract/castxml_header_compat.py": "8d754cf6c1f15ad1b219c2bdccfa32171d34c364728c5c1a9b34d7ab79d48cf6",
+      "abicheck/extract/castxml_header_compat.py": "c34c37127e33284c63df282697cf4056ac3812be049da30b3ae8f642c023e382",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
       "abicheck/extract/compiler_driver.py": "1349b8f212c8cc5c6a8b6a577ab5f8f72446fca63a774a33c4399f59d20b27e6",
       "abicheck/extract/consumer_imports.py": "d39028d59a0b985e61e53ae4b152422285cff0778da5fb39adeb9361478c1781",
@@ -61,11 +61,11 @@
       "abicheck/extract/dwarf_definition_view.py": "90fcdf95d43783a64d41b69d5324ba99209ec9e68e146ebfffb4d43867dc4113",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
       "abicheck/extract/dwarf_from_sections.py": "100658af17c4ac86a56eef1b55f57950f389571dab7070557486caa630390f8d",
-      "abicheck/extract/dwarf_layout_backfill.py": "04e51e77d004ca9a383d207764ebeb5c71805d5c997574b8c93a6bd3b72a3dd5",
+      "abicheck/extract/dwarf_layout_backfill.py": "97d3854d4fa6e455a053c55699fd59fe452b74c909a1718afc2b4255583f1efb",
       "abicheck/extract/dwarf_linked.py": "9b172dae1ed6bab704d0ec44739659fc0d2003f02cc71afbba47787af7b0a85d",
       "abicheck/extract/dwarf_linked_forms.py": "a7027bc1e75655e6747df2f46531d024b6d9e35835467488584cdfb48d8e19ed",
       "abicheck/extract/dwarf_location.py": "c914fce3d7e0a121b5ea610179f5541afeaa6cb8f9ff813c09c4d01e018559f4",
-      "abicheck/extract/dwarf_member_functions.py": "b15b01eeb37cb8a69ca7048d0b42b4cdb4353e7230a030877ff77361ad24bb1f",
+      "abicheck/extract/dwarf_member_functions.py": "484e79f9d42f4b3557aef3e9af95c5d3696548c6f0ec81f2ea46a1ea12097067",
       "abicheck/extract/dwarf_member_pointer.py": "afcd9d0fde5db2abae8f241b9e6ec65ef71072705d0411ffebdd1d364272283e",
       "abicheck/extract/dwarf_producer.py": "414e1f6809c9996ca161a36b342c77f297ee4fda80e9e292a9dbf454139274d0",
       "abicheck/extract/dwarf_records.py": "47d49f29eaf01c4caeaf8189e2d0493557387b8f1361f59f7aaa9f19635f997c",
@@ -291,7 +291,7 @@
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
       "abicheck/extract/headers/gcc/gcc_facts.cc": "727cc445bf54e3e2a7cd18b954c0f51a6f2a275041320b85baae146dadbcc839",
       "abicheck/extract/headers/gcc/named_specializations.py": "dfb2101b6ab1ce984255fd1bd75117b7c757e33511738fb378d0a8a2af9676b1",
-      "abicheck/extract/headers/gcc/projection.py": "0a8463b47d2ba499f8d7f70dfb2afdaae04781ba7ff7305bdf30bca03b8008c9",
+      "abicheck/extract/headers/gcc/projection.py": "c34020757983e6545040f0a2a6b0406da3d9433c094a2842ad68f86bf24e7a14",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "f4b054a7a28ef0a897d7f62f9c2cd190f1e0470ab16acbf604bd386e58f0b28a",
       "abicheck/extract/headers/manifest.py": "c9c39dca21e05d551496e13cae4796ef0fdc0b6ebab7f730d517d5ffb0ea704b",
@@ -390,10 +390,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "d750b8208aa4de0b2faf4a5fe9f4fc86d346be299a46b5c99bb345f20cae39c7",
+    "fingerprint": "e9e7d63ab8dbacf17ca1605b6cde9992e1b74edc5c1ae7592807e15ae0047b0c",
     "generation": 150,
     "pending_release": true,
-    "reason": "Complete named specializations regardless of Clang AST read order, preserve ordinary qualified aliases, and resolve proven unary transforms"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Preserve ordinary qualified aliases and resolve proven unary transforms."
   },
   "resolver": {
     "files": {

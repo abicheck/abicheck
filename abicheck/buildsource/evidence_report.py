@@ -61,6 +61,7 @@ from .flag_drift_relevance import demote_unexposed_enum_size_flag
 from .merge_support import _combine_packs
 from .model import CoverageStatus, DataLayer, LayerConfidence, LayerCoverage
 from .pack import BuildSourcePack
+from .target_scope import attribute_pack
 
 if TYPE_CHECKING:
     from ..checker_types import DiffResult
@@ -168,13 +169,12 @@ def resolve_side_pack(
     # hold build + source + graph together). --build-info wins for
     # L3, --sources wins for L4/L5, the embedded payload backfills, and the
     # coverage manifest is rebuilt per-layer from the supplying pack.
-    # `prefer_nonempty=False`: an explicit `--build-info`/`--sources` pack
-    # overrides the snapshot's embedded payload even when its layer is
-    # intentionally empty (a failed/absent replay) -- the documented "explicit
-    # flags override embedded" contract, which the dump-path non-empty
-    # preference would otherwise break by falling through to stale embedded
-    # facts (Codex review).
-    return _combine_packs(bi_pack, src_pack, embedded, prefer_nonempty=False)
+    # `prefer_nonempty=False`: an explicit pack overrides the embedded payload
+    # even when its layer is empty (a failed/absent replay); stale embedded
+    # facts must not stand in for it.
+    return attribute_pack(
+        _combine_packs(bi_pack, src_pack, embedded, prefer_nonempty=False), snap
+    )
 
 
 def _side_source_graph(

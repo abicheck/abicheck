@@ -3,17 +3,17 @@
 
 | Field | Value |
 |-------|-------|
-| **Verdict** | ✅ **NO_CHANGE** |
-| **Category** | No Change |
+| **Verdict** | 🟠 **API_BREAK** |
+| **Category** | API Break |
 | **Classification** | Rule |
 | **Platforms** | Linux |
-| **Flags** | — |
-| **Detected `ChangeKind`s** | — |
+| **Flags** | API break |
+| **Detected `ChangeKind`s** | `public_macro_value_changed` |
 | **Source files** | `catalog/cases/case214_calling_convention_macro_redefined_after_use/` |
 | **Rule family** | [`calling-convention-macro-redefined-after-use`](by-rule/calling-convention-macro-redefined-after-use.md) |
 | **Subject** | [Safe changes correctly not flagged](by-subject/safe-changes-correctly-not-flagged.md) |
 
-**Category:** Calling Convention | **Verdict:** ✅ NO_CHANGE
+**Category:** Calling Convention | **Verdict:** 🟠 API_BREAK
 
 ## Verdict and consumer impact
 
@@ -23,7 +23,13 @@ Negative control for
 both versions. After the declaration the header `#undef`s and redefines
 `MATHLIB_CALL` for later use, and only that later definition differs
 (`sysv_abi` in v1, `ms_abi` in v2). Both libraries are `ms_abi`, so an old
-consumer works against either.
+consumer works against either: there is no binary break.
+
+The later definition is what every file that includes the header sees. A client
+that writes `MATHLIB_CALL` on its own functions (a callback, say) gets the
+System V convention from v1 and the Microsoft one from v2 when it is recompiled.
+That is a source-level break, `public_macro_value_changed`, about the macro and
+not about `vector_dot`.
 
 A reader that uses the final macro table expands the *later* definition into
 the earlier declaration and reports a false `calling_convention_changed`;
@@ -42,13 +48,21 @@ the 2026-10-11 re-audit saw exactly that on the CastXML lane.
 ```bash
 gcc -shared -fPIC -g v1.c -o libv1.so
 gcc -shared -fPIC -g v2.c -o libv2.so
-abicheck compare libv1.so libv2.so --header old=v1.h --header new=v2.h
+for v in v1 v2; do
+  mkdir -p $v && cp $v.c $v.h $v/
+  echo "[{\"directory\": \"$PWD/$v\", \"command\": \"gcc -fPIC -c $v.c\", \"file\": \"$v.c\"}]" \
+    > $v/compile_commands.json
+done
+abicheck compare libv1.so libv2.so -H old=v1/v1.h -H new=v2/v2.h \
+  --sources old=v1 --sources new=v2 \
+  --build-info old=v1/compile_commands.json --build-info new=v2/compile_commands.json
 ```
 
 ## Expected abicheck finding
 
 ```text
-Verdict: NO_CHANGE (exit 0)
+Verdict: API_BREAK (exit 2)
+  public_macro_value_changed: MATHLIB_CALL
   (no calling_convention_changed, no func_return_changed)
 ```
 
@@ -57,7 +71,10 @@ Same result with the CastXML and the Clang header backend
 
 ## Minimum evidence
 
-`L2` (headers): the case is only meaningful where conventions are read from headers; without them there is nothing to misread.
+`L4` (source replay) for the macro. From binaries and headers alone (`L0`-`L2`)
+abicheck reports NO_CHANGE: those scans record no value for a macro that expands
+to an attribute. The `calling_convention_changed` control needs `L2`, where
+conventions are read from headers.
 
 ## Why abicheck catches it
 
@@ -73,7 +90,9 @@ cp libv2.so libv1.so && ./app                                 # 32.0, exit 0
 
 ## Safe redesign
 
-Nothing to fix: this is a compatible change.
+Leave the published value of a convention macro alone, or `#undef` it before the
+header ends so that clients never see the later definition. Give a new convention
+a new macro name.
 
 ---
 
@@ -86,4 +105,4 @@ Nothing to fix: this is a compatible change.
 - `v2.c`
 - `v2.h`
 
-_See also: [Compatibility Catalog](index.md) · [All NO_CHANGE cases](by-verdict/no-change.md) · [Category: No Change](by-category/no_change.md) · [Rule: Calling convention macro redefined after use](by-rule/calling-convention-macro-redefined-after-use.md) · [Subject: Safe changes correctly not flagged](by-subject/safe-changes-correctly-not-flagged.md)._
+_See also: [Compatibility Catalog](index.md) · [All API_BREAK cases](by-verdict/api-break.md) · [Category: API Break](by-category/api_break.md) · [Rule: Calling convention macro redefined after use](by-rule/calling-convention-macro-redefined-after-use.md) · [Subject: Safe changes correctly not flagged](by-subject/safe-changes-correctly-not-flagged.md)._

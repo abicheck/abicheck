@@ -83,9 +83,14 @@ def verify(record: dict[str, Any]) -> None:
     if fragment == "E13":
         kind, slot, symbol = DEPTH, "parameter_index", "f" + number
         expected = _depths(row)
+        # A signature edit that keeps the SysV call is a source break
+        # (ADR-094 D8). Lean's call bit decides it, not the report.
+        breaking = not row[4]
     else:
+        breaking = True
         kind, slot, symbol = OFFSET, "field_name", "s" + number
         expected = _offsets(fragment, row, evidence["probe"])
+    severity = "breaking" if breaking else "api_break"
     for finding in evidence["report"]:
         if finding["kind"] != kind:
             continue
@@ -93,8 +98,8 @@ def verify(record: dict[str, Any]) -> None:
         if (
             type(key) is not (int if kind == DEPTH else str)
             or finding.get("symbol") != symbol
-            or finding.get("severity") != "breaking"
-            or finding.get("compatibility_decision") != "BREAKING"
+            or finding.get("severity") != severity
+            or finding.get("compatibility_decision") != severity.upper()
             or expected.pop(key, None)
             != (finding.get("old_value"), finding.get("new_value"))
         ):
