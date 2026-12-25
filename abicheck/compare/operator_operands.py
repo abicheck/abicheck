@@ -24,8 +24,10 @@ from typing import TYPE_CHECKING
 from ..model.execution_cache import memoized_property
 from ..model.fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
 from ..model.mangled_name import itanium_scope_components
+from ..model.name_decoration import itanium_structors
 from ..model.template_default_table import split_template_default_key
 from .constructor_replacement import constructed_class
+from .export_names import default_export_names
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function
@@ -158,12 +160,21 @@ class _Side:
 
     @memoized_property
     def _constructors(self) -> dict[str, list[_Slot]]:
-        """``{class: the first parameter of each converting constructor}``"""
+        """``{class: the first parameter of each converting constructor}``
+
+        ``A(...)`` takes anything. CastXML writes it as ``A()``, so the export
+        table is asked for it."""
         found: dict[str, list[_Slot]] = {}
+        for symbol in default_export_names(self.snapshot) or ():
+            structor = itanium_structors.decode(symbol)
+            if structor and structor.kind == "C" and structor.suffix == "Ez":
+                scope = itanium_scope_components(symbol) or ["", ""]
+                found[scope[-2]] = [_Slot(None)]
         for function in self.snapshot.declarations.functions:
             owner = constructed_class(function)
-            if owner and function.params and function.is_explicit is not True:
-                slot = self.slot(function.params[0])
+            takes = function.params or function.is_variadic is True
+            if owner and takes and function.is_explicit is not True:
+                slot = self.slot(function.params[0]) if function.params else _Slot(None)
                 if slot.names != frozenset((owner,)):
                     found.setdefault(_template_of(owner), []).append(slot)
         return found

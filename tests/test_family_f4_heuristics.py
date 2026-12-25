@@ -131,7 +131,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # member classes by, and the names in a member's type (compare/member_types).
     # 124: plus the words of a scalar parameter and the conversion-function
     # templates of a class (compare/operator_operands).
-    "spelling": 124,
+    # 127: plus the parameter types a braced list may reach
+    # (compare/aggregate_initialization).
+    "spelling": 127,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

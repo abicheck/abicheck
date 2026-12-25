@@ -255,6 +255,11 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.operator_operands::_mangled_as::affix.startswith:f'{leaf}I'": "grammar",
     # CastXML writes a destructor's key as `~ns::T`.
     "abicheck.compare.trivial_copy_use::_destroyed_class::affix.startswith:'~'": "own_format",
+    # C++ type spellings: a list constructor's element type, a value-initialized
+    # default argument and an unsigned integer.
+    "abicheck.compare.aggregate_initialization::<module>::re:'\\\\binitializer_list<(?P<type>.*)>'": "spelling",
+    "abicheck.compare.aggregate_initialization::_defaults_like::affix.endswith:('{}', '()')": "spelling",
+    "abicheck.compare.aggregate_initialization::_takes::affix.startswith:'u'": "spelling",
     # The names in a member's type, and the scopes a bare one may be in.
     "abicheck.compare.member_types::<module>::re:'[A-Za-z_]\\\\w*(?:::[A-Za-z_]\\\\w*)*'": "spelling",
     "abicheck.compare.member_types::_Side.meanings::affix.endswith:f'::{name}'": "spelling",

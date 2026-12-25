@@ -131,6 +131,12 @@ _CASES = {
         "A",
         "B",
     ),
+    "variadic_constructor": (
+        "struct A { int v; __attribute__((used)) A(...) : v(0) {} }; struct B { int v; };",
+        "y",
+        "A",
+        "B",
+    ),
     "conversion": (
         "struct A { int v; }; struct B { int v; operator A() const; };",
         "y",

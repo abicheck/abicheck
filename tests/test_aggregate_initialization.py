@@ -17,7 +17,11 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.checker_types import Verdict
+from abicheck.compare.aggregate_initialization import lost_aggregate_initialization
+from abicheck.model import AbiSnapshot, Function, RecordType, TypeField
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.fact import Fact
+from abicheck.model.vocabulary import ScopeOrigin
 
 #: case -> members added to ``struct S { int a; int b; }``
 _ADDED = {
@@ -137,3 +141,199 @@ def test_an_inline_default_constructor_is_not_reported(
         )
     )
     assert result.verdict in {Verdict.NO_CHANGE, Verdict.COMPATIBLE}
+
+
+#: case -> (other declarations, the class without its constructor, the added
+#: constructors, their definitions, the values a client gives, the result read
+#: back). ``{0}`` is where the constructors go.
+_VALUES = {
+    "in_order": (
+        "struct S {{ {0} int a; int b; }};",
+        "S(int a = 0, int b = 0);",
+        "S::S(int a, int b) : a(a), b(b) {}",
+        "2, 7",
+        "s.a * 10 + s.b",
+    ),
+    "swapped_names": (
+        "struct S {{ {0} int a; int b; }};",
+        "S(int b = 0, int a = 0);",
+        "S::S(int b, int a) : a(a), b(b) {}",
+        "2, 7",
+        "s.a * 10 + s.b",
+    ),
+    "swapped_types": (
+        "struct S {{ {0} const char *a; int b; }};",
+        "S(int b = 0, const char *a = 0);",
+        "S::S(int b, const char *a) : a(a), b(b) {}",
+        '"q", 7',
+        "s.a[0] + s.b",
+    ),
+    "wider": (
+        "struct S {{ {0} int a; char b; }};",
+        "S(long long a = 0, int b = 0);",
+        "S::S(long long a, int b) : a((int)a), b((char)b) {}",
+        "n, c",
+        "s.a * 10 + s.b",
+    ),
+    "narrower": (
+        "struct S {{ {0} long long a; int b; }};",
+        "S(int a = 0, int b = 0);",
+        "S::S(int a, int b) : a(a), b(b) {}",
+        "w, 7",
+        "s.a * 10 + s.b",
+    ),
+    "other_default": (
+        "struct S {{ {0} int a; int b; }};",
+        "S(int a = 0, int b = 9);",
+        "S::S(int a, int b) : a(a), b(b) {}",
+        "2",
+        "s.a * 10 + s.b",
+    ),
+    "list_of_another_type": (
+        "struct S {{ {0} const char *a; const char *b; }};",
+        "S(); S(std::initializer_list<int>);",
+        "S::S() : a(0), b(0) {} S::S(std::initializer_list<int>) : a(0), b(0) {}",
+        '"q", "r"',
+        "s.a[0]",
+    ),
+    "union": (
+        "union S {{ {0} int a; float b; }};",
+        "S();",
+        "S::S() : a(0) {}",
+        "2",
+        "s.a",
+    ),
+    "union_value": (
+        "union S {{ {0} int a; float b; }};",
+        "S(int a = 0);",
+        "S::S(int a) : a(a) {}",
+        "2",
+        "s.a",
+    ),
+    "union_other_member": (
+        "union S {{ {0} int a; float b; }};",
+        "S(float b = 0);",
+        "S::S(float b) : b(b) {}",
+        "2",
+        "s.a",
+    ),
+    "base": (
+        "struct B {{ int x; }}; struct S : B {{ {0} int b; }};",
+        "S();",
+        "S::S() : B{0}, b(0) {}",
+        "{2}, 7",
+        "s.x * 10 + s.b",
+    ),
+    "base_value": (
+        "struct B {{ int x; }}; struct S : B {{ {0} int b; }};",
+        "S(const B &base = B(), int b = 0);",
+        "S::S(const B &base, int b) : B(base), b(b) {}",
+        "B{2}, 7",
+        "s.x * 10 + s.b",
+    ),
+}
+_SAFE = {"in_order", "wider", "union_value", "base_value"}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("case", sorted(_VALUES))
+def test_the_values_keep_their_places(tmp_path: Path, case: str, backend: str) -> None:
+    from abicheck.dumper import dump
+
+    if not shutil.which(backend):
+        pytest.skip(f"{backend} not found")
+    record, added, defined, values, read = _VALUES[case]
+    client = (
+        '#include "api.h"\nint main() { int n = 2; char c = 7; long long w = 2;'
+        f" (void)n; (void)c; (void)w; S s = {{{values}}}; return ({read}) & 127; }}\n"
+    )
+    sides, results = [], []
+    for side, members, body in (("old", "", ""), ("new", added, defined)):
+        root = tmp_path / side
+        root.mkdir()
+        (root / "api.h").write_text(
+            f"#pragma once\n#include <initializer_list>\n{record.format(members)}\n"
+            "int use(const S &s);\n"
+        )
+        (root / "api.cpp").write_text(
+            f'#include "api.h"\n{body}\nint use(const S &) {{ return 0; }}\n'
+        )
+        (root / "app.cpp").write_text(client)
+        flags = ["g++", "-std=c++17", "-Werror=narrowing"]
+        library = [*flags, "-shared", "-fPIC", "-o", "liba.so", "api.cpp"]
+        subprocess.run(library, cwd=root, check=True)
+        program = [*flags, "-o", "app", "app.cpp", "./liba.so"]
+        built = subprocess.run(program, cwd=root, capture_output=True)
+        results.append(
+            None
+            if built.returncode
+            else subprocess.run([str(root / "app")], cwd=root).returncode
+        )
+        header = root / "api.h"
+        sides.append(
+            dump(
+                root / "liba.so",
+                headers=[header],
+                public_headers=[header],
+                version=side,
+                header_backend=backend,
+            )
+        )
+    assert results[0] is not None
+    same = results[0] == results[1]
+    assert same is (case in _SAFE)
+    reported = {
+        change.symbol
+        for change in compare(*sides).changes
+        if change.kind is ChangeKind.INLINE_FUNCTION_REMOVED
+        and change.symbol.startswith("S::{")
+    }
+    assert bool(reported) is not same
+
+
+@pytest.mark.parametrize(
+    ("bases", "access", "standard", "reported"),
+    [
+        (["B"], "public", None, True),
+        (["B"], "public", "c++17", True),
+        (["B"], "public", "gnu++14", False),
+        (["B"], "protected", None, False),
+        (["Unseen"], "public", None, False),
+        (["Dynamic"], "public", None, False),
+        (["OnDynamic"], "public", None, False),
+    ],
+)
+def test_only_a_class_that_was_an_aggregate_lost_it(
+    bases: list[str], access: str, standard: str | None, reported: bool
+) -> None:
+    def record(name: str, bases: list[str], vtable: list[str]) -> RecordType:
+        return RecordType(
+            name=name,
+            kind="struct",
+            bases=bases,
+            virtual_bases=[],
+            vtable=vtable,
+            base_access_fact=Fact.present({base: access for base in bases}),
+            fields=[TypeField("n", "int")],
+            origin=ScopeOrigin.PUBLIC_HEADER,
+        )
+
+    def side(*functions: Function) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="l",
+            version="1",
+            from_headers=True,
+            functions=list(functions),
+            types=[
+                record("B", [], []),
+                record("Dynamic", [], ["f"]),
+                record("OnDynamic", ["Dynamic"], []),
+                record("S", bases, []),
+            ],
+            ast_toolchain={"language_standard": standard} if standard else {},
+        )
+
+    added = Function(name="S", mangled="_ZN1SC1Ev", return_type="void")
+    found = [c.symbol for c in lost_aggregate_initialization(side(), side(added))]
+    assert bool(found) is reported
