@@ -8,11 +8,14 @@ from abicheck.compare.debug_declarations import diff_debug_declarations
 from abicheck.extract.toolchain_headers import is_toolchain_header
 from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.model.change_catalog.registry import Verdict
+from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.resolved_type import (
     INLINE_NAMESPACE_SLOT,
     MEMBER_CONSTANT_SLOT,
     MEMBER_RESULT_SLOT,
     MEMBER_VALUE_SLOT,
+    MEMBER_VIRTUAL_SLOT,
+    NAMESPACE_LINK_SLOT,
     USING_SLOT,
     slot_key,
 )
@@ -110,6 +113,61 @@ def test_c_function_is_found_by_the_name_callers_write(before, after, rows, move
     old = _side(marker, _function(before, "f"))
     new = _side(marker | rows, _function(after, "f"))
     assert _kinds(old, new) == (["declaration_renamed"] if moved else [])
+
+
+def _link(scope: str, namespace: str) -> str:
+    return slot_key(NAMESPACE_LINK_SLOT, scope, namespace)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "links", "moved"),
+    [
+        ("f", "n::f", [("", "n")], False),
+        ("f", "n::f", [("", "m")], True),
+        ("f", "n::f", [("k", "n")], True),
+        ("k::f", "n::f", [("k", "n")], False),
+        ("k::f", "n::f", [("", "n")], True),
+        ("k::f", "a::b::f", [("k", "a::b")], False),
+        # A directive in a namespace that another directive reaches.
+        ("f", "a::b::f", [("", "a"), ("a", "a::b")], False),
+        ("f", "b::f", [("", "a"), ("a", "b"), ("b", "a")], False),
+        # Namespaces that use each other end the search.
+        ("f", "c::f", [("", "a"), ("a", "b"), ("b", "a"), ("", "")], True),
+        # The name of a namespace is no prefix of a longer one.
+        ("kk::f", "nk::f", [("k", "n")], True),
+    ],
+)
+def test_namespace_links_keep_a_name(before, after, links, moved):
+    old = _side({"unrelated": ""}, _function(before, "f"))
+    new = _side({_link(*link): "" for link in links}, _function(after, "f"))
+    assert _kinds(old, new) == (["declaration_renamed"] if moved else [])
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "verdict"),
+    [
+        ("void", "int", None),
+        ("int", "void", None),
+        ("int", "long", None),
+        ("long", "double", None),
+        ("a*", "b*", None),
+        ("long", "void*", Verdict.API_BREAK),
+        ("void*", "long", Verdict.API_BREAK),
+        ("char const*", "char*", Verdict.API_BREAK),
+        ("unsigned long", "unsigned long long", Verdict.API_BREAK),
+    ],
+)
+def test_a_virtual_result_is_judged_by_the_override(before, after, verdict):
+    row = slot_key(MEMBER_VIRTUAL_SLOT, "S", "_ZN1S1gEv")
+    sides = [_side({RESULT: text, row: ""}) for text in (before, after)]
+    for side in sides:
+        side.elf = ElfMetadata(elf_class=64)
+    (change,) = diff_debug_declarations(*sides)
+    assert change.effective_verdict is verdict
+    # A function that is virtual on one side only is judged by its vtable.
+    plain = _side({RESULT: after})
+    (change,) = diff_debug_declarations(sides[0], plain)
+    assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
 
 
 @pytest.mark.parametrize(

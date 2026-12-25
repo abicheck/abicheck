@@ -7,6 +7,9 @@ holds a copy of such code, so a change behind a private pointer or in a private
 nested type stays in the library. Debug info does not record friends or member
 templates, which could hold one; the finding is therefore reported as a risk and
 never dropped. With headers ``policy/unused_private_members`` decides instead.
+
+A nested type that a source file defines is known by name only to the clients of
+the header that has its class. They hold pointers to it, whatever its access.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from ..model.resolved_type import (
     LIBRARY_BODIES_SLOT,
     PRIVATE_TYPE_SLOT,
     RETURN_SLOT,
+    SOURCE_TYPE_SLOT,
     VARIABLE_SLOT,
     parameter_slot,
     slot_key,
@@ -44,6 +48,11 @@ INLINE_USE_REASON = (
     "no declaration of the library names the type, and it is private or of "
     "unknown access; its class may have an inline function or a friend that "
     "uses it, which debug info does not say"
+)
+SOURCE_TYPE_RULE = "nested-type-defined-in-source-file"
+SOURCE_TYPE_REASON = (
+    "a header declares the class and a source file defines the nested type, so "
+    "a client sees no definition of it unless that file is distributed"
 )
 PRIVATE_CONSTRUCTOR_RULE = "private-constructor-explicit"
 PRIVATE_CONSTRUCTOR_REASON = (
@@ -65,11 +74,21 @@ class _Side:
         self.snap = snap
         self.slots: Mapping[str, str] = snap.resolved_slot_types or {}
         self.records = {t.qualified_name or t.name: t for t in snap.declarations.types}
-
-        self._enums = {e.qualified_name or e.name for e in snap.declarations.enums}
+        self._others = {
+            *(e.qualified_name or e.name for e in snap.declarations.enums),
+            *snap.declarations.typedefs,
+        }
 
     def declares(self, name: str) -> bool:
-        return name in self.records or name in self._enums
+        return name in self.records or name in self._others
+
+    def defined_in_source(self, name: str) -> bool:
+        """Whether *name* is, or is nested in, a type of a source file."""
+        while name:
+            if slot_key(SOURCE_TYPE_SLOT, name) in self.slots:
+                return True
+            name = name.rpartition("::")[0]
+        return False
 
     def library_bodies(self, owner: str) -> bool:
         return slot_key(LIBRARY_BODIES_SLOT, owner) in self.slots
@@ -109,7 +128,9 @@ class _Side:
             text = self.slots.get(slot_key(VARIABLE_SLOT, variable.mangled))
             yield "", False, variable.type, text
         for alias, target in found.typedefs.items():
-            yield "", False, target, None
+            # A slot written with a private alias shows the type it names.
+            if self.access_of(alias) != "private":
+                yield "", False, target, None
 
     def uses_of(self, name: str) -> Iterator[tuple[str, bool, str]]:
         """``(owner, private, text)`` of the slots that name the type *name*."""
@@ -152,6 +173,12 @@ def _private_subject(
                 return name, name.rpartition("::")[0]
         name = name.rpartition("::")[0]
     return None
+
+
+def _declares_subject(side: _Side, change: Change) -> bool:
+    """Whether *side* has the type *change* is about, or its member."""
+    name = change.symbol or ""
+    return side.declares(name) or side.declares(name.rpartition("::")[0])
 
 
 def _private_pointer(change: Change, old: _Side, new: _Side) -> bool:
@@ -198,6 +225,10 @@ def _qualify_one(change: Change, old: _Side, new: _Side) -> None:
     if _private_pointer(change, old, new):
         _qualify(change, risk, LIBRARY_ONLY_RULE, LIBRARY_ONLY_REASON)
         return
+    stating = [side for side in (old, new) if _declares_subject(side, change)]
+    if stating and all(s.defined_in_source(change.symbol) for s in stating):
+        _qualify(change, risk, SOURCE_TYPE_RULE, SOURCE_TYPE_REASON)
+        return
     subject = _private_subject(change, (old, new))
     if subject is None:
         return
@@ -235,11 +266,10 @@ def nested_type_names(
     without those already *seen*.
 
     Without headers a nested type counts by its class: a client that includes
-    the class sees the type. A private one of a class whose functions are all
-    in the library is left out, unless a slot names it.
+    the class sees the type. Who can use a private one is the business of
+    :func:`qualify_private_members`.
     """
-    slots = snap.resolved_slot_types
-    if snap.from_headers or not slots:
+    if snap.from_headers or not snap.resolved_slot_types:
         return []
     found = snap.declarations
     records = {r.qualified_name or r.name for r in found.types}
@@ -250,8 +280,4 @@ def nested_type_names(
         if (outer := name.rpartition("::")[0]) in records
         and outer in reached
         and name not in seen
-        and (
-            slots.get(slot_key(PRIVATE_TYPE_SLOT, name)) != "private"
-            or slot_key(LIBRARY_BODIES_SLOT, outer) not in slots
-        )
     ]

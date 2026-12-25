@@ -24,11 +24,16 @@ from .int_spelling import canonical_int_spelling
 
 __all__ = [
     "ALIGNMENT_SLOT",
+    "C_DEFINITION_SLOT",
     "LIBRARY_BODIES_SLOT",
     "MEMBER_CONSTANT_SLOT",
     "MEMBER_RESULT_SLOT",
     "MEMBER_VALUE_SLOT",
+    "MEMBER_VIRTUAL_SLOT",
+    "NAMESPACE_LINK_SLOT",
+    "OTHER_DEFINITION_SLOT",
     "PRIVATE_TYPE_SLOT",
+    "SOURCE_TYPE_SLOT",
     "TOOLCHAIN_ALIAS_SLOT",
     "USING_SLOT",
     "INLINE_NAMESPACE_SLOT",
@@ -72,13 +77,25 @@ ALIGNMENT_SLOT = "alignment"
 MEMBER_RESULT_SLOT = "member-result"
 MEMBER_CONSTANT_SLOT = "member-constant"
 MEMBER_VALUE_SLOT = "member-value"
+#: A virtual one of the functions above, of a class that a header declares.
+MEMBER_VIRTUAL_SLOT = "member-virtual"
+#: A type a source file defines, nested in a class that a header declares.
+SOURCE_TYPE_SLOT = "source-type"
+#: An export -> the name debug info gives the function whose code it has. The
+#: recorded signature is that function's; the export's own type is not stated.
+OTHER_DEFINITION_SLOT = "other-definition"
+#: Such an export when that function is C, where every record is trivial.
+C_DEFINITION_SLOT = "c-definition"
 #: A nested type only members and friends of its class can name -> ``private``,
 #: or ``unknown`` when the compiler does not write the access of such a type.
 PRIVATE_TYPE_SLOT = "private-type"
 #: A class each of whose member functions the library defines and exports.
 LIBRARY_BODIES_SLOT = "library-bodies"
-#: A name a using-declaration gives a C function -> the name of the function.
+#: A name a header's using-declaration gives a C function -> its own name.
 USING_SLOT = "using"
+#: ``scope, namespace``: names looked up in *scope* are found in *namespace*
+#: too, by a header's namespace alias or using-directive.
+NAMESPACE_LINK_SLOT = "namespace-link"
 #: A namespace that is inline, so that its members are found without its name.
 INLINE_NAMESPACE_SLOT = "inline-namespace"
 #: An alias that only headers of the compiler or the C library declare.

@@ -4,7 +4,9 @@
 GCC writes every declared member of a class, used or not: an inline function's
 result, a constant's type and value, a nested type's access. Clang writes the
 members its unit uses, so a missing row proves nothing. Friends and member
-templates are never written. ``using ::f`` is, as an imported declaration.
+templates are never written. ``using ::f``, ``using namespace n`` and
+``namespace a = n`` are, with the file that says them; only a header's reaches
+clients.
 
 The rows join ``AbiSnapshot.resolved_slot_types`` under the slots that
 ``model/resolved_type`` names. Members are read for the classes that an exported
@@ -22,18 +24,23 @@ from ..dwarf_utils import attr_bool, attr_int, attr_str
 from ..model.elf_facts import ElfMetadata, SymbolBinding
 from ..model.name_decoration.itanium_structors import locate, sibling_spellings
 from ..model.resolved_type import (
+    C_DEFINITION_SLOT,
     INLINE_NAMESPACE_SLOT,
     LIBRARY_BODIES_SLOT,
     MEMBER_CONSTANT_SLOT,
     MEMBER_RESULT_SLOT,
     MEMBER_VALUE_SLOT,
+    MEMBER_VIRTUAL_SLOT,
+    NAMESPACE_LINK_SLOT,
+    OTHER_DEFINITION_SLOT,
     PRIVATE_TYPE_SLOT,
+    SOURCE_TYPE_SLOT,
     TOOLCHAIN_ALIAS_SLOT,
     USING_SLOT,
     slot_key,
 )
 from .declaration_provenance import header_from_location
-from .dwarf_decl_file import decl_file_path
+from .dwarf_decl_file import decl_file_path, declared_in_source
 from .dwarf_member_functions import linkage_name
 from .dwarf_refs import resolve_die_ref
 from .toolchain_headers import is_toolchain_header
@@ -47,6 +54,7 @@ _NESTED = frozenset(
         "DW_TAG_class_type",
         "DW_TAG_union_type",
         "DW_TAG_enumeration_type",
+        "DW_TAG_typedef",
     }
 )
 _NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
@@ -104,6 +112,11 @@ class MemberSlots:
     _library_bodies: dict[str, bool] = field(default_factory=dict)
     _toolchain_aliases: dict[str, bool] = field(default_factory=dict)
     _gnu: dict[int, int] = field(default_factory=dict)
+    #: Class or nested type -> whether a source file defines it.
+    _in_source: dict[str, bool | None] = field(default_factory=dict)
+    #: DIE offset -> the namespace, or the alias of one, that it declares.
+    _namespaces: dict[int, str] = field(default_factory=dict)
+    _links: list[tuple[str, int]] = field(default_factory=list)
 
     def record(self, name: str, die: Any, children: Any, cu: Any, spell: Spell) -> None:
         """Note the members of the class *name* that *die* defines."""
@@ -111,6 +124,7 @@ class MemberSlots:
             return
         release = self._gnu_release(cu)
         bodies = release > 0
+        self._defined(name, die, cu)
         for child in children:
             if child.tag == "DW_TAG_subprogram":
                 bodies = self._function(name, die, child, cu, spell) and bodies
@@ -118,12 +132,31 @@ class MemberSlots:
                 self._constant(name, die, child, cu, spell)
             elif child.tag in _NESTED:
                 leaf = attr_str(child, "DW_AT_name")
+                if leaf and child.tag != "DW_TAG_typedef":
+                    self._defined(f"{name}::{leaf}", child, cu)
                 if leaf and _is_private(die, child):
                     stated = "DW_AT_accessibility" in child.attributes
                     known = stated or release >= _STATES_NESTED_ACCESS
                     key = slot_key(PRIVATE_TYPE_SLOT, f"{name}::{leaf}")
                     self._rows.append((key, "private" if known else "unknown"))
         self._library_bodies[name] = self._library_bodies.get(name, True) and bodies
+
+    def _defined(self, name: str, die: Any, cu: Any) -> None:
+        """Note the kind of file that defines the type *name*."""
+        if "DW_AT_declaration" in die.attributes:
+            return
+        source = declared_in_source(die, cu)
+        if self._in_source.setdefault(name, source) != source:
+            self._in_source[name] = False
+
+    def _source_only(self, name: str) -> bool:
+        """Whether a source file defines *name* and a header a class around it."""
+        if not self._in_source[name]:
+            return False
+        while name := name.rpartition("::")[0]:
+            if self._in_source.get(name) is False:
+                return True
+        return False
 
     def _nested(self, name: str) -> bool:
         return name.rpartition("::")[0] in self._library_bodies
@@ -149,9 +182,13 @@ class MemberSlots:
         variants = _structor_exports(symbol)
         if symbol in self.strong or any(v in self.strong for v in variants):
             return True
-        if not variants and not _is_private(die, child):
+        # A client may override a private virtual function.
+        virtual = attr_int(child, "DW_AT_virtuality") > 0
+        if not variants and (virtual or not _is_private(die, child)):
             key = slot_key(MEMBER_RESULT_SLOT, name, symbol)
             self._rows.append((key, spell(child, cu)))
+            if virtual and self._in_source.get(name) is False:
+                self._rows.append((slot_key(MEMBER_VIRTUAL_SLOT, name, symbol), ""))
         return False
 
     def _constant(self, name: str, die: Any, child: Any, cu: Any, spell: Spell) -> None:
@@ -178,23 +215,41 @@ class MemberSlots:
             self._toolchain_aliases[name] = owned
 
     def namespace(self, die: Any, name: str) -> None:
-        """Note the namespace *name* when it is inline (DWARF 5 states it)."""
+        """Note the namespace *name*, and that it is inline (DWARF 5 says so)."""
+        self._namespaces[die.offset] = name
         if attr_bool(die, "DW_AT_export_symbols"):
             self._rows.append((slot_key(INLINE_NAMESPACE_SLOT, name), ""))
 
-    def using(self, die: Any, cu: Any, scope: str) -> None:
-        """Note a using-declaration of a C function in the namespace *scope*."""
-        if "DW_AT_name" in die.attributes:
+    def imported(self, die: Any, cu: Any, scope: str) -> None:
+        """Note what a header's declaration *die* makes visible in *scope*: a
+        using-declaration of a C function, a using-directive or an alias of a
+        namespace."""
+        if declared_in_source(die, cu) is not False:
             return
         try:
             target = resolve_die_ref(die, "DW_AT_import", cu)
         except Exception:  # noqa: BLE001 - an unreadable link names nothing
+            return
+        alias = attr_str(die, "DW_AT_name")
+        if alias or die.tag == "DW_TAG_imported_module":
+            inside = "::".join(part for part in (scope, alias) if part)
+            if alias:
+                self._namespaces[die.offset] = inside
+            self._links.append((inside, target.offset))
             return
         name = attr_str(target, "DW_AT_name")
         if target.tag != "DW_TAG_subprogram" or not name or linkage_name(target):
             return
         spelled = f"{scope}::{name}" if scope else name
         self._rows.append((slot_key(USING_SLOT, spelled), name))
+
+    def defined_as(self, definitions: Iterable[tuple[str, str, bool]]) -> None:
+        """Note each ``(export, name of the function that has its code, whether
+        that function is C)``."""
+        for export, own, is_c in definitions:
+            self._rows.append((slot_key(OTHER_DEFINITION_SLOT, export), own))
+            if is_c:
+                self._rows.append((slot_key(C_DEFINITION_SLOT, export), ""))
 
     def rows(self) -> list[tuple[str, str | None]]:
         """The rows of ``AbiSnapshot.resolved_slot_types`` this walk found."""
@@ -207,6 +262,16 @@ class MemberSlots:
             (slot_key(LIBRARY_BODIES_SLOT, name), "")
             for name in self._library_bodies
             if name not in open_classes
+        ]
+        rows += [
+            (slot_key(SOURCE_TYPE_SLOT, name), "")
+            for name in self._in_source
+            if self._source_only(name)
+        ]
+        rows += [
+            (slot_key(NAMESPACE_LINK_SLOT, scope, self._namespaces[target]), "")
+            for scope, target in self._links
+            if target in self._namespaces
         ]
         rows += [
             (slot_key(TOOLCHAIN_ALIAS_SLOT, alias), "")

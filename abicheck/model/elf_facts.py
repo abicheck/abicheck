@@ -283,6 +283,11 @@ class ElfMetadata:
     rtti_access: dict[str, dict[str, bool]] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    # Byte offsets of the same bases. A virtual base has no entry, because its
+    # descriptor names a vtable slot. None is unknown, never offset 0.
+    rtti_base_offsets: dict[str, dict[str, int]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
 
     # ── Itanium VTT entry targets ────────────────────────────────────────
     # ``{exported _ZTT symbol: one target per pointer-sized entry}``, read

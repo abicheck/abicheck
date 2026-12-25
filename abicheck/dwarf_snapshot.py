@@ -341,11 +341,10 @@ class _DwarfSnapshotBuilder:
         # CU that never defines it itself). Populated unconditionally at the
         # point such a DIE is encountered, regardless of whether the real
         # definition has been walked yet -- DWARF's per-CU emission order
-        # does not guarantee the real definition comes first (see
-        # extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring for the general version of
-        # this ordering problem), so resolving through
-        # ``_record_by_qualified_name`` is deferred to extract.dwarf_vptr_resolution.finalize_vptr_offsets
-        # time, once every CU is known, rather than attempted eagerly here.
+        # does not guarantee the real definition comes first, so resolving
+        # through ``_record_by_qualified_name`` is deferred to
+        # extract.dwarf_vptr_resolution.finalize_vptr_offsets, once every CU is
+        # known (its docstring has the general version of the problem).
         self._die_key_to_qualified_name: dict[tuple[int, int], str] = {}
         # ADR-063 T9, see _dvc: qualified name -> disagreeing field subset.
         self._vtable_evidence_conflicts: dict[str, set[str]] = {}
@@ -423,7 +422,8 @@ class _DwarfSnapshotBuilder:
         # entirely inherited — needs every record type in self.types, not
         # just this CU's (see extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring).
         self._alignments.finish()
-        self.functions += self._bindings.unnamed(self._seen_func_mangles)
+        members = self._identities.members
+        self.functions += self._bindings.unnamed(self._seen_func_mangles, members)
         finalize_vptr_offsets(
             self.types,
             record_die_index=self._record_die_index,
@@ -510,8 +510,8 @@ class _DwarfSnapshotBuilder:
                 self._process_enum(die, CU, scope, scope_path, children)
             elif tag == "DW_TAG_typedef":
                 self._process_typedef(die, CU, scope, scope_path)
-            elif tag == "DW_TAG_imported_declaration":
-                self._identities.members.using(die, CU, scope)
+            elif tag in ("DW_TAG_imported_declaration", "DW_TAG_imported_module"):
+                self._identities.members.imported(die, CU, scope)
 
             # Only descend into containers that can hold ABI-relevant nested decls
             # (see _DESCEND_TAGS) — pushing leaf DIEs' (usually empty) child lists

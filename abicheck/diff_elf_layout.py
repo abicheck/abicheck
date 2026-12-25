@@ -449,12 +449,13 @@ def _span_uncorroborated(old: AbiSnapshot, new: AbiSnapshot, sym: str) -> bool:
 
 def _base_access_only_widened(old: AbiSnapshot, new: AbiSnapshot, key: str) -> bool:
     """Whether the type descriptors of *key* differ in one respect: a base that
-    was not public is public now.
+    was not public is public now, at the offset it had.
 
     One public base takes the short descriptor and one private base the long
     one, so the size changes with the access. Old casts to a public base still
-    match, and a cast that found nothing before may find the base. A virtual
-    base has a VTT, and a base that moved changes the vtable.
+    match, and a cast that found nothing before may find the base. The offset
+    has to be known: a base without virtual functions that gains one moves to
+    offset 0 and may leave the vtable's size as it was.
     """
     if old.elf is None or new.elf is None:
         return False
@@ -464,6 +465,13 @@ def _base_access_only_widened(old: AbiSnapshot, new: AbiSnapshot, key: str) -> b
         if side.elf
     )
     if not before or not after or before.keys() != after.keys() or before == after:
+        return False
+    placed = [
+        (side.elf.rtti_base_offsets or {}).get("_ZTI" + key, {})
+        for side in (old, new)
+        if side.elf
+    ]
+    if placed[0] != placed[1] or placed[0].keys() != before.keys():
         return False
     sizes = [
         {s.name: s.size for s in side.elf.symbols if s.name[4:] == key}
@@ -571,8 +579,8 @@ def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 effective_verdict=Verdict.COMPATIBLE if widened else None,
                 modulation_rule="rtti-base-access-widened" if widened else None,
                 modulation_reason=(
-                    "the descriptor names the same bases, and each public one is "
-                    "still public"
+                    "the descriptor names the same bases at the same offsets, "
+                    "and each public one is still public"
                 )
                 if widened
                 else None,

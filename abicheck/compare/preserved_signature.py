@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Attach ADR-094 D8 evidence to precisely the E13/E14 signature edits.
 
-Without headers, debug info proves one of them: a ``void`` result that became a
-scalar in ``rax`` or ``xmm0``. The old caller reads no result and loses both
-registers in any call. Debug info omits a calling convention, so an edit
-that depends on the argument registers stays unproven there.
+Without headers, debug info proves the edits of a result alone: ``void`` that
+became a scalar in ``rax`` or ``xmm0``, and a word that became ``void *`` or the
+reverse. For the first, the old caller reads no result and loses both
+registers in any call of the default convention. Clang states another
+convention (``preserve_most`` keeps ``rax``), which ends the proof. GCC omits
+one that passes arguments elsewhere, so an edit that depends on the argument
+registers stays unproven there.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ def _linux_lp64(snapshot: AbiSnapshot) -> bool:
     )
 
 
-def _word_swap(left: str, right: str) -> bool:
+def swaps_word_and_pointer(left: str, right: str) -> bool:
     # A pointer to a different data type can change the pointee contract.
     # Equal register widths alone do not justify that edit.
     forms = {" ".join(text.replace("*", " *").split()) for text in (left, right)}
@@ -46,12 +49,11 @@ def _word_swap(left: str, right: str) -> bool:
 def _single_edit(before: Function, after: Function, kind: ChangeKind) -> bool:
     """Whether *before* became *after* by one of the proven edits and no other.
 
-    A virtual function is left out: the library may call an override compiled
-    against the old declaration, which leaves the new result unset and reads an
-    argument that is no longer passed.
+    The library may call an override of a virtual function compiled against the
+    old declaration. It leaves a new result unset and reads an argument that is
+    no longer passed; a word that changes its type is in the same register.
     """
-    if before.is_virtual or after.is_virtual:
-        return False
+    virtual = before.is_virtual or after.is_virtual
     old = [(p.name, p.type) for p in before.params]
     new = [(p.name, p.type) for p in after.params]
     left, right = before.return_type, after.return_type
@@ -61,10 +63,12 @@ def _single_edit(before: Function, after: Function, kind: ChangeKind) -> bool:
             and (before_name == after_name or not before_name or not after_name)
             for (before_name, before_type), (after_name, after_type) in zip(old, new)
         )
-        return same_slots and (left == "void" or _word_swap(left, right))
+        return same_slots and (
+            (left == "void" and not virtual) or swaps_word_and_pointer(left, right)
+        )
     if left != right:
         return False
-    if len(old) == len(new) + 1:
+    if len(old) == len(new) + 1 and not virtual:
         remaining = {name for name, _ in new}
         return [p for p in old if p[0] in remaining] == new
     if len(old) != len(new):
@@ -73,7 +77,7 @@ def _single_edit(before: Function, after: Function, kind: ChangeKind) -> bool:
     if len(edits) != 1:
         return False
     (old_name, old_type), (new_name, new_type) = edits[0]
-    return old_name == new_name and _word_swap(old_type, new_type)
+    return old_name == new_name and swaps_word_and_pointer(old_type, new_type)
 
 
 def _observed(snapshot: AbiSnapshot, symbol: str) -> bool:
@@ -110,19 +114,26 @@ def _same_slot(change: Change, before: Function, after: Function) -> bool:
     )
 
 
-def _gained_result(before: Function, after: Function) -> bool:
-    """Whether only a ``void`` result became one the old caller may ignore."""
-    return (
-        before.return_type == "void"
-        and before.return_pointer_depth == 0
-        and _single_edit(before, after, ChangeKind.FUNC_RETURN_CHANGED)
-        and (before.is_variadic, before.is_static)
-        == (after.is_variadic, after.is_static)
-        and (
-            after.return_pointer_depth > 0
-            or returns_scalar_register(after.return_type_abi_fact, after.return_type)
-        )
+def _harmless_result(before: Function, after: Function) -> bool:
+    """Whether only the result changed, to one the old caller may ignore or
+    reads from the same register."""
+    if not _single_edit(before, after, ChangeKind.FUNC_RETURN_CHANGED) or (
+        before.is_variadic,
+        before.is_static,
+    ) != (after.is_variadic, after.is_static):
+        return False
+    if before.return_type != "void" or before.return_pointer_depth:
+        return True  # the word swap
+    return after.return_pointer_depth > 0 or returns_scalar_register(
+        after.return_type_abi_fact, after.return_type
     )
+
+
+def _default_convention(snapshot: AbiSnapshot, symbol: str) -> bool:
+    """Whether debug info states no calling convention but the platform's."""
+    debug = snapshot.declarations.debug_advanced
+    stated = {} if debug is None else debug.calling_conventions
+    return stated.get(symbol, "normal") == "normal"
 
 
 def _proven_by_debug_info(
@@ -141,8 +152,12 @@ def _proven_by_debug_info(
         for symbol, found in kinds.items()
         if found == {ChangeKind.FUNC_RETURN_CHANGED}
         and all(count[symbol] == 1 for count in counts)
-        and all(is_binary_exported(s.function_map[symbol]) for s in (old, new))
-        and _gained_result(old.function_map[symbol], new.function_map[symbol])
+        and all(
+            is_binary_exported(s.function_map[symbol])
+            and _default_convention(s, symbol)
+            for s in (old, new)
+        )
+        and _harmless_result(old.function_map[symbol], new.function_map[symbol])
     }
 
 

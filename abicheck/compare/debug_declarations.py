@@ -5,9 +5,12 @@
   result and the type of each; ``int g()`` and ``long g()`` have one symbol. A
   client compiles its own copy of an inline member, so an old program is safe
   and a source may not compile. Debug info does not say whether the member is
-  inline or only declared, hence a risk.
+  inline or only declared, hence a risk. A virtual one that a header's class
+  declares is different: the library calls a client's override of it, compiled
+  with the old result, through the vtable. That is judged as with headers.
 * A C function that left the scope callers name it by. ``extern "C"`` keeps the
-  symbol; ``n::f`` finds nothing. A using-declaration keeps the name.
+  symbol; ``n::f`` finds nothing. A header's using-declaration, using-directive
+  or namespace alias keeps the name.
 
 Only a row both sides hold is compared. Clang writes the members its unit uses,
 so a member absent from one side was not necessarily removed.
@@ -15,7 +18,8 @@ so a member absent from one side was not necessarily removed.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+import re
+from collections.abc import Collection, Iterator, Mapping
 
 from ..detector_registry import registry
 from ..diff_helpers import make_change
@@ -23,14 +27,19 @@ from ..model import AbiSnapshot
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.elf_facts import ElfMetadata
 from ..model.resolved_type import (
     INLINE_NAMESPACE_SLOT,
     MEMBER_CONSTANT_SLOT,
     MEMBER_RESULT_SLOT,
     MEMBER_VALUE_SLOT,
+    MEMBER_VIRTUAL_SLOT,
+    NAMESPACE_LINK_SLOT,
     USING_SLOT,
     slot_key,
 )
+from .preserved_signature import swaps_word_and_pointer
+from .same_representation_retype import qualifiers_differ_behind_pointer
 
 __all__ = ["DEBUG_DECLARATION_RULE", "diff_debug_declarations"]
 
@@ -40,6 +49,25 @@ UNEXPORTED_MEMBER_REASON = (
     "the library does not export the member; debug info does not say whether "
     "the header defines it for clients, nor the access of a constexpr constant"
 )
+VIRTUAL_RESULT_REASON = (
+    "an override compiled against the old header returns the same register, and "
+    "its source no longer overrides the function"
+)
+_LONG_LONG = re.compile(r"\blong long\b")
+
+
+def _virtual_result(was: str, now: str, elf: ElfMetadata | None) -> Verdict | None:
+    """What a new result means to an override a client compiled, or ``None``
+    where the kind's own verdict stands."""
+    if qualifiers_differ_behind_pointer(was, now):
+        return Verdict.API_BREAK
+    if elf is None or elf.elf_class != 64:
+        return None
+    if swaps_word_and_pointer(was, now):
+        return Verdict.API_BREAK
+    if _LONG_LONG.sub("long", was) == _LONG_LONG.sub("long", now):
+        return Verdict.API_BREAK  # both are 64 bits wide
+    return None
 
 
 def _exported(side: AbiSnapshot) -> set[str]:
@@ -66,16 +94,22 @@ def _members(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             if symbol in compared or symbol in retyped:
                 continue  # by its own declaration, or already by its type
             retyped.add(symbol)
+            verdict: Verdict | None = Verdict.COMPATIBLE_WITH_RISK
+            reason, note = UNEXPORTED_MEMBER_REASON, "an unexported member"
+            virtual = slot_key(MEMBER_VIRTUAL_SLOT, owner, symbol)
+            if slot == MEMBER_RESULT_SLOT and virtual in before and virtual in after:
+                verdict = _virtual_result(was, now, old.elf)
+                reason, note = VIRTUAL_RESULT_REASON, "a virtual member"
             yield make_change(
                 kind,
                 symbol=symbol,
                 name=symbol,
-                description=f"{what} of an unexported member of {owner}: {was} -> {now}",
+                description=f"{what} of {note} of {owner}: {was} -> {now}",
                 old_value=was,
                 new_value=now,
-                effective_verdict=Verdict.COMPATIBLE_WITH_RISK,
-                modulation_rule=DEBUG_DECLARATION_RULE,
-                modulation_reason=UNEXPORTED_MEMBER_REASON,
+                effective_verdict=verdict,
+                modulation_rule=None if verdict is None else DEBUG_DECLARATION_RULE,
+                modulation_reason=None if verdict is None else reason,
             )
 
 
@@ -90,10 +124,43 @@ def _spelled(name: str, slots: Mapping[str, str]) -> str:
     return "::".join([*kept, leaf])
 
 
+def _namespace_links(slots: Mapping[str, str]) -> list[tuple[str, str]]:
+    """``(scope, namespace)``, each as the prefix of a name in it."""
+    prefix = slot_key(NAMESPACE_LINK_SLOT, "")
+    found = []
+    for key in slots:
+        if key.startswith(prefix):
+            scope, _, inside = key[len(prefix) :].partition("\t")
+            outer = _spelled(f"{scope}::", slots) if scope else ""
+            found.append((outer, _spelled(f"{inside}::", slots)))
+    return found
+
+
+def _finds(name: str, goals: Collection[str], links: list[tuple[str, str]]) -> bool:
+    """Whether a lookup of *name* reaches one of *goals* through *links*, the
+    namespace aliases and using-directives of the headers."""
+    scopes = {text for link in links for text in link}
+    scopes |= {goal[: goal.rfind("::") + 2] for goal in goals if "::" in goal}
+    seen, pending = {name}, [name]
+    while pending:
+        text = pending.pop()
+        if text in goals:
+            return True
+        for scope, inside in links:
+            reached = inside + text.removeprefix(scope)
+            if text.startswith(scope) and reached not in seen:
+                seen.add(reached)
+                # Only a name in a namespace known here leads anywhere.
+                if reached[: reached.rfind("::") + 2] in scopes:
+                    pending.append(reached)
+    return False
+
+
 def _left_scopes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
     then: Mapping[str, str] = old.resolved_slot_types or {}
     kept: Mapping[str, str] = new.resolved_slot_types or {}
     prefix = slot_key(USING_SLOT, "")
+    links = _namespace_links(kept)
     reexported = {
         (_spelled(key[len(prefix) :], kept), target)
         for key, target in kept.items()
@@ -111,7 +178,8 @@ def _left_scopes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
         ):
             continue
         before, after = _spelled(function.name, then), _spelled(now.name, kept)
-        if before == after or (before, symbol) in reexported:
+        goals = {after, *(name for name, of in reexported if of == symbol)}
+        if _finds(before, goals, links):
             continue
         yield make_change(
             ChangeKind.DECLARATION_RENAMED,
@@ -119,7 +187,7 @@ def _left_scopes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             name=before,
             description=(
                 f"C function {before} is now declared as {after}: the symbol is the "
-                f"same, and debug info shows no declaration that keeps {before}"
+                f"same, and debug info shows no header declaration that keeps {before}"
             ),
             old_value=before,
             new_value=after,

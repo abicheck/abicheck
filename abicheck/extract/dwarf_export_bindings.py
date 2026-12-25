@@ -12,18 +12,23 @@ function's entry lists a ``this`` that a C declaration would not have.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from elftools.elf.elffile import ELFFile
 
+from ..dwarf_utils import attr_int
 from ..model import Function
+from .dwarf_member_slots import MemberSlots
 from .elf_bulk_entries import symbols_of
 from .elf_symbol_versions import decode_versym
 
 __all__ = ["ExportBindings"]
+
+#: ``DW_LANG_C89``, ``C``, ``C99``, ``C11``, ``C17`` and ``C23``.
+_C_LANGUAGES = frozenset({0x01, 0x02, 0x0C, 0x1D, 0x2C, 0x3E})
 
 
 def _default_names(library: Path) -> dict[int, tuple[str, ...]]:
@@ -60,7 +65,8 @@ class ExportBindings:
     """The other exported names of the functions one debug-info walk meets."""
 
     names: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
-    _built: dict[str, Function] = field(default_factory=dict)
+    _built: dict[str, tuple[Function, str]] = field(default_factory=dict)
+    _c_definitions: set[str] = field(default_factory=set)
 
     @classmethod
     def of(cls, library: Path) -> ExportBindings:
@@ -79,9 +85,21 @@ class ExportBindings:
             return
         for name in self.names.get(low.value, ()):
             if name != own and name in exports and name not in self._built:
-                self._built[name] = build(name)
+                function = build(name)
+                function.is_static = False  # the definition's linkage, not its own
+                self._built[name] = function, own
+                if attr_int(die.cu.get_top_DIE(), "DW_AT_language") in _C_LANGUAGES:
+                    self._c_definitions.add(own)
 
-    def unnamed(self, described: Iterable[str]) -> list[Function]:
-        """The functions noted for exports that no entry names itself."""
-        known = frozenset(described)
-        return [f for name, f in sorted(self._built.items()) if name not in known]
+    def unnamed(self, described: Collection[str], slots: MemberSlots) -> list[Function]:
+        """The functions noted for exports that no entry names itself. *slots*
+        keeps the name of the definition: its signature is what they carry."""
+        found = [
+            (name, *built)
+            for name, built in sorted(self._built.items())
+            if name not in described
+        ]
+        slots.defined_as(
+            (name, own, own in self._c_definitions) for name, _, own in found
+        )
+        return [function for _, function, _ in found]

@@ -60,7 +60,11 @@ from .debug_extension_values import (
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
 )
-from .elf_access_facts import ELF_RDI_LOAD32_OFFSETS, ELF_RTTI_ACCESS
+from .elf_access_facts import (
+    ELF_RDI_LOAD32_OFFSETS,
+    ELF_RTTI_ACCESS,
+    ELF_RTTI_BASE_OFFSETS,
+)
 from .elf_object_alias_fact import (
     ELF_OBJECT_ALIAS_GROUPS,
     ELF_TLS_ALIAS_GROUPS,
@@ -703,9 +707,8 @@ def _std_reexport_map(value: Any) -> dict[str, str]:
 #: library name and the ``std::`` entity it names. Written on the
 #: ``declarations`` section whenever a header backend modelled them -- an
 #: empty map included, which says "none declared", unlike an absent fact.
-#: Absent (DWARF, no public-header set, an older snapshot) the re-exports are
-#: not modelled, so no re-export can be reported removed; an older reader
-#: that ignores it gives that same answer, so it is optional.
+#: Absent (DWARF, no public-header set, an older snapshot): not modelled, so none
+#: can be reported removed. An older reader answers the same, so it is optional.
 STD_REEXPORTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.std_reexports",
     section="declarations",
@@ -766,6 +769,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CLASS_TEMPLATE_DEFINED,
         ELF_RDI_LOAD32_OFFSETS,
         ELF_RTTI_ACCESS,
+        ELF_RTTI_BASE_OFFSETS,
         ELF_OBJECT_ALIAS_GROUPS,
         ELF_WEAK_OBJECT_ALIAS_GROUPS,
         ELF_VERSIONED_OBJECT_ALIAS_GROUPS,
