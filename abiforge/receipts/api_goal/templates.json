@@ -317,7 +317,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: output gauge=4 -> gauge=1740798208",
+  "signals": "run uses [gcc13-c++17-O0]: output gauge=4 -> gauge=-2145593632",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -331,7 +331,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: output gauge=4 -> gauge=-306333224",
+  "signals": "run uses [clang18-c++17-O0]: output gauge=4 -> gauge=378860728",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1111,7 +1111,7 @@
   "detail": "",
   "digest": "b27e532b23f1a455",
   "edit": "tmpl_partial_specialization_added",
-  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW TYPE_ADDED",
+  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW",
   "old_client": "keeps",
   "rebuilt": "differs",
   "seed": "cxx_templates",
@@ -1129,7 +1129,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: output store=8 -> store=1675605456",
+  "signals": "run uses [gcc13-c++17-O0]: output store=8 -> store=362345024",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1139,7 +1139,7 @@
   "detail": "",
   "digest": "15591be8283e67dc",
   "edit": "tmpl_partial_specialization_relayouts",
-  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW SONAME_BUMP_RECOMMENDED TYPE_ADDED TYPE_FIELD_ADDED_COMPATIBLE TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
+  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW SONAME_BUMP_RECOMMENDED TYPE_FIELD_ADDED_COMPATIBLE TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
@@ -1167,13 +1167,13 @@
   "detail": "",
   "digest": "620375749abea1b8",
   "edit": "tmpl_partial_specialization_removed",
-  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_SHRANK TYPE_REMOVED",
+  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_SHRANK",
   "old_client": "keeps",
   "rebuilt": "differs",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "API_BREAK"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "castxml",
