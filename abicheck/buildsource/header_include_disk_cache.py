@@ -246,7 +246,9 @@ def store_cached_includes(
         "dirs": [[d, _dir_mtime(d)] for d in include_witness_dirs(includes, roots)],
     }
     try:
-        _entry_path(key).write_text(json.dumps(doc, separators=(",", ":")))
+        _entry_path(key).write_text(
+            json.dumps(doc, separators=(",", ":")), encoding="utf-8"
+        )
     except OSError as exc:
         log.debug("header include cache write skipped for %s: %s", key, exc)
 

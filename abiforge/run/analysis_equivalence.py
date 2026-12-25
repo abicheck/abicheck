@@ -188,7 +188,10 @@ class Workspace:
 
 def project(answer: Answer, *roots: Path, without: tuple[str, ...] = ()) -> Any:
     """*answer* with the volatile keys out and each root spelled alike."""
-    spelled = sorted((str(r) for r in roots), key=len, reverse=True)
+    # A report spells a path as the host does, or with forward slashes.
+    spelled = sorted(
+        {s for r in roots for s in (str(r), r.as_posix())}, key=len, reverse=True
+    )
 
     def walk(value: Any, path: str) -> Any:
         if isinstance(value, dict):

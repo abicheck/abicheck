@@ -101,7 +101,9 @@ def _interpreter(python: Path, expected: tuple[int, int], log: Path) -> str:
     )
     if step.exit != 0:
         raise RuntimeError(f"Cannot run {python}: {step.stderr_tail}")
-    implementation, version, suffix, free_threaded = json.loads(log.read_text())
+    implementation, version, suffix, free_threaded = json.loads(
+        log.read_text(encoding="utf-8")
+    )
     if implementation != "cpython" or tuple(version) != expected or free_threaded:
         major, minor = expected
         raise ValueError(f"{python}: expected regular CPython {major}.{minor}")

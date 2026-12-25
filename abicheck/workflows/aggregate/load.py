@@ -302,7 +302,7 @@ def _scan_abort_exit_axis(data: Mapping[str, Any], key: str) -> tuple[int, bool]
 
 def _load_report_file(path: Path, *, prefix: str) -> _LoadedReport:
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         return _LoadedReport(
             target_id_from_path(path, prefix=prefix),

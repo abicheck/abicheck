@@ -23,15 +23,19 @@ case. The oracle is the walk's own answer for the same directory given as
 from __future__ import annotations
 
 import json
+import ntpath
+import posixpath
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner, Result
 
 from abicheck.cli import main
 from abicheck.serialization import load_snapshot
+from abicheck.workflows import elf_dependency_resolver as resolver
 
 #: A path no host is expected to have.
 INSIDE = "/opt/abicheck-only-in-root/lib"
@@ -47,6 +51,11 @@ def _image(root: Path, *, with_dir: bool = True) -> Path:
     if with_dir:
         (root / INSIDE.lstrip("/")).mkdir(parents=True)
     return root
+
+
+def _named(result: Result) -> str:
+    """The output with a Windows host's separators, escaped or not, as ``/``."""
+    return result.output.replace("\\\\", "/").replace("\\", "/")
 
 
 def _args(command: str, tmp_path: Path, *, in_old: bool, in_new: bool) -> list[str]:
@@ -73,7 +82,7 @@ def test_a_directory_inside_a_root_is_accepted(
     args = _args(command, tmp_path, in_old=in_old, in_new=in_new)
     result = _run(*args, "--search-path", INSIDE, "--dry-run")
     assert result.exit_code == 0, result.output
-    assert INSIDE in result.output
+    assert INSIDE in _named(result)
 
 
 @pytest.mark.parametrize("command", ["tree", "compare"])
@@ -84,7 +93,22 @@ def test_a_directory_that_exists_nowhere_is_still_refused(
     args = _args(command, tmp_path, in_old=False, in_new=False)
     result = _run(*args, "--search-path", INSIDE, "--dry-run")
     assert result.exit_code == 64, result.output
-    assert INSIDE in result.output
+    assert INSIDE in _named(result)
+
+
+@pytest.mark.parametrize("sep", ["/", "\\"])
+@pytest.mark.parametrize("directory", ["/opt/lib", "/lib", "/a b/c/d"])
+def test_a_target_directory_stays_inside_the_root_on_every_host(
+    monkeypatch: pytest.MonkeyPatch, sep: str, directory: str
+) -> None:
+    """A Windows ``Path`` turns ``/opt/lib`` into ``\\opt\\lib``, which a plain
+    join puts at the drive's root, outside the sysroot."""
+    paths = ntpath if sep == "\\" else posixpath
+    monkeypatch.setattr(resolver, "os", SimpleNamespace(path=paths, sep=sep))
+    root = "D:\\image" if sep == "\\" else "/image"
+    joined = resolver._under_prefix(root, directory.replace("/", sep))
+    assert joined.replace("\\", "/") == root.replace("\\", "/") + directory
+    assert resolver._under_prefix("", directory) == directory
 
 
 def test_without_a_root_the_host_is_what_is_checked(tmp_path: Path) -> None:

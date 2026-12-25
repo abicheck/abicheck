@@ -249,7 +249,9 @@ def run_layout_tool(
         )
 
     agg_ext = ".hpp" if force_cpp else ".h"
-    with tempfile.NamedTemporaryFile(suffix=agg_ext, mode="w", delete=False) as agg:
+    with tempfile.NamedTemporaryFile(
+        encoding="utf-8", suffix=agg_ext, mode="w", delete=False
+    ) as agg:
         agg_path = Path(agg.name)
     active_headers = list(resolved_headers)
 

@@ -162,7 +162,7 @@ def probe_enum_types(
     aggregate = clang_aggregate_text(request.headers)
     first_probe_line = aggregate.count("\n") + 1
     with tempfile.NamedTemporaryFile(
-        suffix=".cpp" if force_cpp else ".c", mode="w", delete=False
+        encoding="utf-8", suffix=".cpp" if force_cpp else ".c", mode="w", delete=False
     ) as source:
         source.write(aggregate + "".join(probes))
         path = Path(source.name)

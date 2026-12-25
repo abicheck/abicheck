@@ -993,7 +993,7 @@
     },
     {
       "path": "tests/test_call_graph.py",
-      "baseline_lines": 1903,
+      "baseline_lines": 1901,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -1279,7 +1279,7 @@
     },
     {
       "path": "tests/test_dumper_clang.py",
-      "baseline_lines": 5547,
+      "baseline_lines": 5546,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -1697,7 +1697,7 @@
     },
     {
       "path": "tests/test_source_extractors_clang.py",
-      "baseline_lines": 3479,
+      "baseline_lines": 3478,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

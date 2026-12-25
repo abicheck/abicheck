@@ -674,14 +674,12 @@ def test_castxml_rechecks_deadline_before_parsing_xml(tmp_path: Path) -> None:
 
 
 def test_validate_castxml_output_rechecks_deadline_after_parse(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock
 ) -> None:
     """Codex review (PR #591, round 3): DefusedET.parse() on a large fresh
     castxml XML output can itself consume the rest of the budget -- the
     existing pre-parse deadline.check() doesn't catch that; must re-check
     again after the parse before handing the root off to the caller."""
-    import time
-
     from abicheck import deadline, dumper
     from abicheck.extract.headers.castxml import probe as dumper_castxml_probe
 
@@ -697,7 +695,7 @@ def test_validate_castxml_output_rechecks_deadline_after_parse(
     real_parse = dumper_castxml_probe.parse_castxml_xml
 
     def _slow_parse(path):
-        time.sleep(0.05)
+        clock.advance(0.05)
         return real_parse(path)
 
     monkeypatch.setattr(dumper_castxml_probe, "parse_castxml_xml", _slow_parse)

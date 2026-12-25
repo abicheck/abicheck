@@ -94,10 +94,15 @@ def test_public_macro_client(
         assert not compare(snapshots["old"], snapshots[side]).changes
 
 
+def _marker(header: Path) -> str:
+    """*header* as a preprocessor spells it in a line marker."""
+    return str(header).replace("\\", "\\\\")
+
+
 def test_only_active_owned_constants(tmp_path: Path) -> None:
     header = tmp_path / "api.h"
     header.write_text("#if !defined(GUARD)\n#define GUARD 1\nint api(void);\n#endif\n")
-    begin = f'# 1 "agg.c"\n#define BUILD 8\n# 1 "{header}" 1\n'
+    begin = f'# 1 "agg.c"\n#define BUILD 8\n# 1 "{_marker(header)}" 1\n'
     end = '# 2 "agg.c" 2\n'
     body = """#define GUARD 1
 #define API 4
@@ -209,6 +214,6 @@ def test_only_a_conditional_around_the_header_is_its_guard(
 ) -> None:
     header = tmp_path / "api.h"
     header.write_text(source)
-    text = f'# 1 "a.c"\n# 1 "{header}" 1\n#define OPT_A 1\n# 2 "a.c" 2\n'
+    text = f'# 1 "a.c"\n# 1 "{_marker(header)}" 1\n#define OPT_A 1\n# 2 "a.c" 2\n'
     table = json.loads(observe(text, header) or "{}")
     assert table["OPT_A"] == value

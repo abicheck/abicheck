@@ -29,6 +29,8 @@ from abicheck.model import (
     Function,
     Visibility,
 )
+from abicheck.model.change_catalog.assembled import REGISTRY
+from abicheck.policy.classification import _policy_override_kinds
 from abicheck.policy_file import PolicyFile
 
 
@@ -37,6 +39,19 @@ class _FakeChange:
     """Minimal stub satisfying the HasKind protocol for compute_verdict."""
 
     kind: ChangeKind
+
+
+@pytest.mark.parametrize("policy", ["sdk_vendor", "plugin_abi", "strict_abi"])
+def test_override_kinds_are_the_catalog_rows_that_name_the_policy(policy):
+    """The sets are built once, at import. Calling the builder here is what
+    lets a wrong one be noticed by a test and not only by the import."""
+    named = {
+        kind
+        for kind in ChangeKind
+        if policy in REGISTRY.get(kind.value).policy_overrides
+    }
+    assert _policy_override_kinds(policy) == named
+    assert bool(named) == (policy != "strict_abi")
 
 
 # ═══════════════════════════════════════════════════════════════════════════

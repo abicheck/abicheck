@@ -195,8 +195,12 @@ def test_sparse_corpus_retains_every_axis_value_and_known_cells() -> None:
     # Dropping a cell must not drop a result only that cell could show.
     assert {_outcome(*cell) for cell in selected} == {_outcome(*cell) for cell in full}
     compilers = {(c[0].name, c[2]) for c in selected}
+    full_compilers = {(c[0].name, c[2]) for c in full}
     for name in ("short_wchar", "cet_disabled", "gnu_unique_disabled"):
-        assert {(name, "gcc"), (name, "clang")} <= compilers
+        both = {(name, "gcc"), (name, "clang")}
+        # An ELF-only edit has no cell on another host.
+        assert both <= full_compilers or sys.platform != "linux"
+        assert both & full_compilers <= compilers
     assert {
         _cell_id(op, seed, compiler, backend)
         for op, seed, compiler, backend in selected
