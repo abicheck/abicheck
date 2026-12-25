@@ -50,6 +50,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .compare.template_instance_absence import uninstantiated
+from .compare.trivial_copy_use import ValueUses, passing_is_unchanged
 from .compare.type_map_pair import Side, TypeMapPair
 from .compare.vtable_evidence import castxml_operator_polymorphic_types
 from .detector_registry import registry
@@ -57,6 +58,7 @@ from .diff_helpers import build_type_map, make_change
 from .model import Fact, FactStatus, fact_confirmed_true, resolved_fact_value
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.change_catalog.registry import Verdict
 from .model.snapshot_reliability import family_reliable
 from .name_classification import STDLIB_TYPE_NAMESPACE_PREFIXES
 
@@ -300,10 +302,29 @@ def _check_vptr_introduced(
 
 
 def _check_trivially_copyable_lost(
-    name: str, old_rec: RecordType, new_rec: RecordType
+    name: str,
+    old_rec: RecordType,
+    new_rec: RecordType,
+    uses: tuple[ValueUses, ValueUses],
 ) -> list[Change]:
-    """Emit TRIVIALLY_COPYABLE_LOST when the trait is removed."""
+    """Emit TRIVIALLY_COPYABLE_LOST when the trait is removed: a source break
+    where no call passes the type differently, else a breaking change."""
     if old_rec.is_trivially_copyable is True and new_rec.is_trivially_copyable is False:
+        unchanged = passing_is_unchanged(old_rec, new_rec, *uses)
+        if unchanged is not None:
+            return [
+                make_change(
+                    ChangeKind.TRIVIALLY_COPYABLE_LOST,
+                    symbol=name,
+                    description=f"'{name}' is no longer trivially copyable. {unchanged}",
+                    old_value="trivially_copyable",
+                    new_value="non_trivially_copyable",
+                    entity_id=old_rec.entity_id or new_rec.entity_id,
+                    effective_verdict=Verdict.API_BREAK,
+                    modulation_reason=unchanged,
+                    modulation_rule="trivial-for-calls",
+                )
+            ]
         return [
             make_change(
                 ChangeKind.TRIVIALLY_COPYABLE_LOST,
@@ -509,6 +530,7 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         else frozenset()
     )
     pairs = TypeMapPair(old=old_idx, new=new_idx)
+    uses = (ValueUses(old), ValueUses(new))
     for _key, new_rec in new_idx.items():
         old_rec = pairs.counterpart(Side.NEW, new_rec)
         if old_rec is None:
@@ -542,7 +564,7 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     name, old_rec, new_rec, vtable_facts_reliable=vtable_facts_reliable
                 )
             )
-        changes.extend(_check_trivially_copyable_lost(name, old_rec, new_rec))
+        changes.extend(_check_trivially_copyable_lost(name, old_rec, new_rec, uses))
         changes.extend(_check_standard_layout_lost(name, old_rec, new_rec))
         changes.extend(
             _check_tail_padding_reuse(name, old_rec, new_rec, old_idx, new_idx)
