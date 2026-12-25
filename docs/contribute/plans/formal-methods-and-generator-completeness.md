@@ -120,6 +120,28 @@ signatures and parameters, enums, ELF symbols and versioning, C++ (bases,
 vptr, templates). Each fragment is one Lean module on a shared core
 (consumer, contract, unknown evidence).
 
+## General edit rules
+
+Status, 2026-12-25. These are rules many findings share, stated for all inputs
+of a model rather than for a finite fragment. Theorem names, tables and the
+list of what is not modelled are in `formal/VERIFICATION_COVERAGE.md`
+(repository root), section "General edit rules".
+
+| Rule | Status |
+|---|---|
+| Equal types after alias resolution are one type, and equal last names are not | Proved in both directions through the C++ symbol. No table: no finite set of spellings stands for the rest |
+| Reserved space put into use | Offsets, size and alignment: exact condition proved. Passing class: a sufficient condition proved, and each premise shown to be needed except fit, which has its own exact theorem. Table checked by layout, execution and abicheck |
+| Unnamed struct around consecutive fields | Exact condition for the fields proved, sufficient condition for the next field. Table checked by layout |
+| Reach by value | Proved exact: some edit of the record shows if and only if the type contains it. One given edit may cancel out for one field, with a proved example. No table |
+| Pointee types and `const` behind a pointer | Layout, C++ symbol and source acceptance proved separately. Acceptance is exact in C++; in C it is proved for a change to `void *`, with a counterexample for the change back. Table checked by two compilers |
+| `T[]` against `T[n]` | Equal object size proved necessary and sufficient for a copied variable. The element address was already proved. `T[0]` against `T[]` as a last field is dropped: both have size zero in the model, so it would restate the definition |
+| Alignment of an alias | Proved exact over all embedding structs. Table checked by two compilers |
+| Retained symbol binding | Exact condition proved for any versioned library, and for the usual edit that adds a default version. Swapped labels show that equal sets of names prove nothing. Table checked by running old programs |
+
+Open: libraries without symbol versions, base classes with reused tail padding,
+unions and bit-fields in reserved space, and passing classes beyond INTEGER and
+SSE. A new rule goes here only if it holds for many findings.
+
 ## Next steps after the experiments
 
 1. ✅ **Generator:** split the layout operators by the proved conditions, and add

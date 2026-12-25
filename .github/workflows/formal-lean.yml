@@ -44,6 +44,7 @@ on:
       - 'tests/pr_job_turns.py'
       - 'tests/test_lean_field_offset_rule.py'
       - 'tests/test_formal_experiments.py'
+      - 'tests/test_formal_edit_rules.py'
       - 'tests/test_formal_layout_fragment.py'
       - 'tests/test_formal_enum_fragment.py'
       - 'tests/test_formal_func_fragment.py'
@@ -339,6 +340,11 @@ jobs:
           diff -u ../fixtures/global_module_fragment.csv "$RUNNER_TEMP/global-module-fragment.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
+          for rule in reserved:reserved_space unnamed:unnamed_records alias:alias_alignment pointers:pointer_conversions binding:symbol_binding; do
+            table="${rule#*:}.csv"
+            lake env lean --run EditRulesExport.lean "${rule%:*}" > "$RUNNER_TEMP/$table"
+            diff -u "../fixtures/$table" "$RUNNER_TEMP/$table"
+          done
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
 
