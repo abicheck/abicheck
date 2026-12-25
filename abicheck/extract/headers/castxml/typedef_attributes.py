@@ -7,6 +7,9 @@ node as for a plain alias. The preprocessed text of the same run (macros
 already expanded) shows the attribute, so its presence is recorded on the
 document. Only an alignment written as a number is parsed: any other attributed
 alias is only known to be more than another name.
+
+The same text shows whether an enum has a tag: CastXML gives ``typedef enum {..}
+T;`` the name ``T``, as it does ``typedef enum T {..} T;``.
 """
 
 from __future__ import annotations
@@ -18,7 +21,14 @@ from xml.etree.ElementTree import Element, SubElement
 
 from ....model.cc_attributes import CC_ATTRIBUTE_BASES
 
-__all__ = ["attach_marks", "read_marks", "stated_alignment", "typedef_attributes"]
+__all__ = [
+    "NO_TAG",
+    "UNREAD",
+    "attach_marks",
+    "read_marks",
+    "stated_alignment",
+    "typedef_attributes",
+]
 
 TYPEDEF_ATTRIBUTES = "AbicheckTypedefAttributes"
 _LOOK = 60
@@ -30,6 +40,14 @@ _ALIGNED = re.compile(
 _ALIGNED_WORDS = frozenset({"aligned", "align"})
 _ALIGNED_MARK = "aligned:"
 _NAME = re.compile(r"[A-Za-z_]\w*")
+#: Marks: an enum its typedef names, and a statement that was not found.
+NO_TAG = "no-tag"
+UNREAD = "unread"
+#: An enum's head, up to its tag or, its body cut, to the first declarator.
+_ENUM_HEAD = re.compile(
+    r"\benum\b(?:\s|__extension__|(?:__attribute__|__declspec)\s*"
+    r"\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*"
+)
 #: What follows a name that a typedef uses and does not declare: ``struct T T``.
 _USED = re.compile(r"\s*(?!__attribute|__declspec)[A-Za-z_*&<:{]")
 #: Words of an attribute that changes neither layout, access nor passing.
@@ -131,6 +149,17 @@ def _mark(statement: str) -> str | None:
     return "other" if "other" in marks else next(iter(marks), None)
 
 
+def _lacks_tag(statement: str, name: str) -> bool:
+    """Whether *statement*, the typedef *name*, defines an enum without a tag."""
+    head = _ENUM_HEAD.search(statement)
+    if head is None:
+        return False  # it names an enum declared elsewhere
+    own = re.match(rf"{re.escape(name)}\b", statement[head.end() :])
+    if own is None:
+        return True  # ``enum *P, T`` and ``enum : int T``
+    return _USED.match(statement, head.end() + own.end()) is None
+
+
 def stated_alignment(mark: str | None) -> int | None:
     """The bytes an alias's mark says its attribute aligns to."""
     if mark is None or not mark.startswith(_ALIGNED_MARK):
@@ -144,6 +173,10 @@ def read_marks(
     file_key: Callable[[str], str],
 ) -> dict[str, str]:
     """The marks of *root*'s typedefs, from the preprocessed *files*."""
+    enums = {el.get("id", ""): el for el in root.iter("Enumeration")}
+    wrapped = {
+        el.get("id", ""): el.get("type", "") for el in root.iter("ElaboratedType")
+    }
     names = {el.get("id", ""): file_key(el.get("name", "")) for el in root.iter("File")}
     marks: dict[str, str] = {}
     spelled: dict[str, bool] = {}
@@ -156,13 +189,23 @@ def read_marks(
             continue  # a compiler builtin, written in no file
         if key not in spelled:
             spelled[key] = any(_ATTRIBUTE.search(text) for text in lines.values())
-        if not spelled[key]:
+        target = el.get("type", "")
+        enum = enums.get(wrapped.get(target, target))
+        own_enum = enum is not None and enum.get("name") == el.get("name")
+        if not spelled[key] and not own_enum:
             continue
         line = el.get("line", "")
         statement = (
             _statement(lines, int(line), el.get("name", "")) if line.isdigit() else None
         )
-        mark = "unread" if statement is None else _mark(statement)
+        if enum is not None and own_enum:
+            if statement is None:
+                marks[enum.get("id", "")] = UNREAD
+            elif _lacks_tag(statement, el.get("name", "")):
+                marks[enum.get("id", "")] = NO_TAG
+        if not spelled[key]:
+            continue
+        mark = UNREAD if statement is None else _mark(statement)
         if mark is not None:
             marks[el.get("id", "")] = mark
     return marks

@@ -28,7 +28,11 @@ from ..model.debug_vocabulary import (
     without_scopes,
 )
 from ..model.identity import EntityId
-from .undefined_records import with_undecided_alignments, without_one_sided_definitions
+from .undefined_records import (
+    with_undecided_alignments,
+    with_undescribed_unions,
+    without_one_sided_definitions,
+)
 
 __all__ = ["in_shared_vocabulary"]
 
@@ -47,8 +51,8 @@ def in_shared_vocabulary(
     declared = _declaration_gaps(old) ^ _declaration_gaps(new)
     before, after = _reworded(old, declared, layout), _reworded(new, declared, layout)
     return without_one_sided_definitions(
-        with_undecided_alignments(after, before),
-        with_undecided_alignments(before, after),
+        with_undescribed_unions(after, with_undecided_alignments(after, before)),
+        with_undescribed_unions(before, with_undecided_alignments(before, after)),
     )
 
 

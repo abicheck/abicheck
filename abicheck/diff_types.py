@@ -39,7 +39,7 @@ from .compare.method_qualifiers import diff_method_qualifiers
 from .compare.named_inline_members import without_named_inline_members
 from .compare.nameless_types import (
     AliasOwnedTags,
-    alias_target_changes,
+    alias_changes,
 )
 from .compare.public_surface import (
     reconciled_function_surfaces,
@@ -1016,16 +1016,4 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             observed_lambda_call_kinds(new),
         ),
     )
-    tags = AliasOwnedTags(old, new)
-    found: list[Change] = []
-    for c in changes:
-        if c.kind is ChangeKind.TYPEDEF_BASE_CHANGED:
-            if tags.same_declaration(c.symbol, c.old_value, c.new_value):
-                continue
-            targets = c.old_value or "", c.new_value or ""
-            held = alias_target_changes(c.symbol, *targets, c.entity_id)
-            if held is not None:
-                found += held
-                continue
-        found.append(c)
-    return found
+    return alias_changes(changes, old, new)

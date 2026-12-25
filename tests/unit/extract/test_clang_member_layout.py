@@ -31,6 +31,8 @@ PACKED = {"kind": "PackedAttr"}
         ((PACKED,), "char", ""),
         ((PACKED,), "unsigned char[4]", ""),
         ((PACKED,), "", "packed"),
+        (({"kind": "VisibilityAttr"},), "int", ""),
+        ((PACKED, {"kind": "DeprecatedAttr"}), "int", "packed"),
         ((_aligned(8),), "int", "aligned(8)"),
         ((_aligned(4),), "int", ""),
         ((_aligned(4),), "short", "aligned(4)"),

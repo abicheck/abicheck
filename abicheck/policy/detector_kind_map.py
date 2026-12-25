@@ -599,12 +599,20 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "type_identities": frozenset(
             {
+                "field_bitfield_changed",
+                "field_renamed",
                 "func_params_changed",
                 "func_return_changed",
                 "type_alignment_changed",
+                "type_field_added",
+                "type_field_removed",
                 "type_field_type_changed",
+                "type_removed",
                 "typedef_base_changed",
+                "union_field_added",
+                "union_field_removed",
                 "union_field_type_changed",
+                "used_reserved_field",
                 "var_type_changed",
             }
         ),
@@ -619,6 +627,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "type_field_added",
                 "type_field_removed",
                 "type_field_type_changed",
+                "type_removed",
                 "typedef_added",
                 "typedef_base_changed",
                 "typedef_removed",

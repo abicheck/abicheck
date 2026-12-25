@@ -52,7 +52,7 @@ from typing import TYPE_CHECKING
 
 from .compare.callable_alias_targets import equivalent_callable_aliases
 from .compare.dependency_presence import DependencyPresence
-from .compare.nameless_types import alias_target_changes
+from .compare.nameless_types import AliasOwnedTags, alias_target_changes
 from .compare.same_type_slots import same_alias_target
 from .idioms import (
     AntiPattern,
@@ -436,6 +436,7 @@ def _emit_lost_invariants(
     # --- Handle token type changed ----------------------------------------
     equivalent_aliases: set[str] | None = None
     dependency = DependencyPresence(old, new)
+    tags_of = AliasOwnedTags(old, new)
     for alias, tags in old_idioms.items():
         if not any(t.idiom == Idiom.HANDLE for t in tags):
             continue
@@ -455,6 +456,8 @@ def _emit_lost_invariants(
             continue
         if alias_target_changes(alias, old_target, new_target) is not None:
             continue  # An unnamed type: its members are compared on their own.
+        if tags_of.same_handle(alias, old_target, new_target):
+            continue  # The tag's own finding says what a client loses.
         if equivalent_aliases is None:
             equivalent_aliases = equivalent_callable_aliases(
                 old.canonical_ir,

@@ -178,6 +178,7 @@ class _Members:
             make_change(
                 kind,
                 symbol=self._name,
+                name=self._name,
                 detail=path,
                 field_name=path,
                 old=old,

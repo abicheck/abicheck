@@ -26,6 +26,8 @@ __all__ = [
     "ALIGNMENT_SLOT",
     "FIELD_SLOT",
     "RETURN_SLOT",
+    "TAG_SLOT",
+    "is_tag_text",
     "TYPEDEF_SLOT",
     "UNNAMED_RECORD",
     "VARIABLE_SLOT",
@@ -57,6 +59,10 @@ TYPEDEF_SLOT = "typedef"
 #: The alignment in bits an attribute gives an alias. Such an alias has no
 #: ``TYPEDEF_SLOT`` entry: it is more than another name for its target.
 ALIGNMENT_SLOT = "alignment"
+#: How source names the record or enum an alias declares, or names by its own
+#: name: ``struct T``, or ``struct`` alone when that type has no tag. In C and C++
+#: alike ``struct T`` is then an error, though every slot reads ``T``.
+TAG_SLOT = "tag"
 
 _CV = ("const", "volatile")
 _WORDS = frozenset(
@@ -68,6 +74,12 @@ _WORDS = frozenset(
 
 class Unresolved(Exception):
     """A part of the type is not known."""
+
+
+def is_tag_text(text: str | None) -> bool:
+    """Whether *text* is a ``TAG_SLOT``'s value for a type that has a tag."""
+    word, _, tag = (text or "").partition(" ")
+    return word in ("struct", "class", "union", "enum") and bool(tag)
 
 
 def slot_key(slot: str, *owner: str) -> str:

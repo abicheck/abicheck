@@ -703,17 +703,36 @@ def _parse_bases(node: dict[str, Any]) -> tuple[list[str], list[str], dict[str, 
     return bases, virtual_bases, access
 
 
+#: The types a declarator builds around the declared one.
+_DECLARATOR_TYPES = frozenset(
+    {
+        "PointerType",
+        "BlockPointerType",
+        "MemberPointerType",
+        "LValueReferenceType",
+        "RValueReferenceType",
+        "ConstantArrayType",
+        "IncompleteArrayType",
+        "VariableArrayType",
+        "DependentSizedArrayType",
+        "FunctionProtoType",
+        "FunctionNoProtoType",
+    }
+)
+
+
 def _owned_tag_id(typedef_node: dict[str, Any]) -> str:
     """The clang id of an anonymous tag a typedef *owns*, or ``""``.
 
     For ``typedef struct {…} Foo;`` the ``TypedefDecl``'s type node links to
     the unnamed ``RecordDecl`` that holds the fields (in either clang shape,
     :func:`owned_tag_decl`). Returns that record's ``id`` so parse_types can emit
-    the otherwise-anonymous record under the typedef name.
+    the otherwise-anonymous record under the typedef name. ``*H`` in ``typedef
+    struct {…} *H;`` is the name of a pointer: the record has none.
     """
 
     def _scan(node: Any) -> str:
-        if not isinstance(node, dict):
+        if not isinstance(node, dict) or node.get("kind") in _DECLARATOR_TYPES:
             return ""
         owned = owned_tag_decl(node)
         if owned is not None and isinstance(owned.get("id"), str):
