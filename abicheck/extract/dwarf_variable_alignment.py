@@ -39,8 +39,9 @@ The default is recorded only where DWARF states it unambiguously:
 A record without ``DW_AT_alignment`` has the alignment of its most aligned
 member (:class:`RecordAlignments`), unless a member's offset or the
 record's size shows it is packed. A packed record whose layout looks natural is
-not told apart: producers write no word for ``packed``, only GCC names the
-``-fpack-struct`` option, which leaves its records undecided. A variable of such a
+not told apart: producers write no word for ``packed``. ``-fpack-struct`` leaves
+every record undecided; GCC names it, and for a Clang build it is known only when
+the dump was given the option too (:func:`build_packing_scoped`). A variable of such a
 record type, and any variable of a DWARF 4 unit, stays ``None`` (unknown).
 
 The default is *declared* (``Fact`` PRESENT) only on a standalone definition,
@@ -58,11 +59,14 @@ the address-placement veto never trusts the value
 
 from __future__ import annotations
 
+import functools
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
+from .._compiler_options import split_gcc_options
 from ..dwarf_utils import attr_int, decode_member_location, resolve_type_die
 from ..model.fact import Fact
 from .dwarf_abi_fact import dwarf_fundamental, dwarf_type_abi_fact
@@ -72,6 +76,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "RecordAlignments",
+    "build_packing_scoped",
     "dwarf_variable_alignment_bits",
     "dwarf_variable_alignment_fact",
     "dwarf_variable_layout_facts",
@@ -163,9 +168,47 @@ def _states_alignments(cu: Any) -> bool:
     return known
 
 
+_F = TypeVar("_F", bound=Callable[..., Any])
+_BUILD_PACKS: ContextVar[bool] = ContextVar("abicheck_build_packs", default=False)
+
+
+def _packs(gcc_options: str | None, tokens: Iterable[str]) -> bool:
+    """Whether a command line packs every record.
+
+    ``-fno-pack-struct`` takes back the bare option only: GCC and Clang keep
+    the limit an earlier ``-fpack-struct=N`` set.
+    """
+    spelled = [
+        option
+        for option in (*split_gcc_options(gcc_options or ""), *tokens)
+        if option.startswith(("-fpack-struct", "-fno-pack-struct"))
+    ]
+    if any(option.startswith("-fpack-struct=") for option in spelled):
+        return True
+    return bool(spelled) and spelled[-1] == "-fpack-struct"
+
+
+def build_packing_scoped(reader: _F) -> _F:
+    """Tell the DWARF readers under *reader* whether its options pack records."""
+
+    @functools.wraps(reader)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        options = kwargs.get("gcc_options"), kwargs.get("gcc_option_tokens") or ()
+        token = _BUILD_PACKS.set(_packs(*options))
+        try:
+            return reader(*args, **kwargs)
+        finally:
+            _BUILD_PACKS.reset(token)
+
+    return cast("_F", wrapper)
+
+
 def _packs_records(cu: Any) -> bool:
-    """Whether GCC says it packed every record of *cu* (``-fpack-struct``): no
-    member then shows the alignment of its record."""
+    """Whether every record of *cu* is packed (``-fpack-struct``), as the dump's
+    own options or GCC's producer say: no member then shows the alignment of its
+    record."""
+    if _BUILD_PACKS.get():
+        return True
     try:
         producer = cu.get_top_DIE().attributes.get("DW_AT_producer")
     except Exception:  # noqa: BLE001 - the walk meets and reports the defect
