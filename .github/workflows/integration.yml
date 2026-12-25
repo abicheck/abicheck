@@ -277,8 +277,9 @@ jobs:
         if: (success() || failure()) && runner.os == 'Linux'
         # A full shard can reach the end of the tests near the step deadline.
         # Leave time for the coverage report, followed by artifact uploads
-        # within the job's separate deadline.
-        timeout-minutes: 120
+        # within the job's separate deadline. A pull request's part takes
+        # about 10 minutes, so there a hung test is stopped far earlier.
+        timeout-minutes: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && 45 || 120 }}
         env:
           # Linux's ELF integration count is known (~900), so it gets a real
           # floor; the step's own default is the host-agnostic '1'. Each shard

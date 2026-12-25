@@ -28,8 +28,9 @@ from __future__ import annotations
 import shutil
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future
+from contextlib import ExitStack, contextmanager
 from contextvars import copy_context
 from pathlib import Path
 from typing import Any
@@ -332,3 +333,46 @@ def test_discard_result_drops_only_the_exact_completed_value(held: str) -> None:
     scope._entries[lookup] = exact
     scope.discard_result("clang", "k", stale)
     assert lookup not in scope._entries
+
+
+@pytest.mark.parametrize("stored", [None, _PROJECTION], ids=["absent", "stored"])
+def test_a_declined_offer_gives_its_lock_back_before_the_ast_is_acquired(
+    entry: Path, stored: str | None
+) -> None:
+    """The loader locks its derived form. Kept through the acquisition of the
+    AST, that lock closes a wait cycle with a process that holds the AST's."""
+    held: list[str] = []
+    held_while_producing: list[list[str]] = []
+
+    @contextmanager
+    def lock() -> Iterator[None]:
+        held.append("projection")
+        try:
+            yield
+        finally:
+            held.remove("projection")
+
+    def produce() -> Acquired:
+        held_while_producing.append(list(held))
+        return dict(_TREE), "ctx", False
+
+    with ast_acquisition_scope():
+        _derived(entry, [])  # the table now holds another consumer's answer
+        with ExitStack() as locks:
+
+            def load(_path: Path, *, tree_in_hand: bool = False) -> str | None:
+                if not tree_in_hand:
+                    art.lock = locks
+                    locks.enter_context(lock())
+                return stored
+
+            with derived_ast_scope(load) as art:
+                got = run_ast_acquisition_offering_entry("clang", "k", entry, produce)
+            if stored is None:
+                assert held_while_producing == [[]]
+                assert (got[0], held, art.lock) == (_TREE, [], None)
+            else:
+                # Taken: nothing is acquired, and the lock stays with its owner.
+                assert held_while_producing == []
+                assert (art.value, held) == (stored, ["projection"])
+        assert held == []

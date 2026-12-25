@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import contextvars
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -68,6 +68,8 @@ class DerivedAstArtifact:
     value: Any = None
     used: bool = False
     cache_path: Path | None = None
+    #: The lock on the derived form that the loader took and still holds.
+    lock: ExitStack | None = None
 
 
 _derived_ast_slot: contextvars.ContextVar[tuple[DerivedAstArtifact, Any] | None] = (
@@ -156,6 +158,25 @@ def offer_derived_ast_source(
     holder.value = value
     holder.used = True
     return _AST_SUPERSEDED
+
+
+def offer_before_acquiring(path: Path) -> Any | None:
+    """:func:`offer_derived_ast_source` for a cache entry whose AST the caller
+    acquires next when the consumer declines.
+
+    The loader may have locked its derived form to look for it. The AST has a
+    lock of its own, and its holder offers the entry too, so it can wait for
+    the derived form. A declined offer therefore gives that lock back here: a
+    caller that kept it would wait for the holder that waits for it. The
+    acquisition offers the entry again, and the loader then locks its form
+    under the AST's lock, the one order every process takes the two in.
+    """
+    marker = offer_derived_ast_source(path, is_cache_entry=True)
+    derived = _derived_ast_slot.get()
+    if marker is None and derived is not None and derived[0].lock is not None:
+        derived[0].lock.close()
+        derived[0].lock = None
+    return marker
 
 
 def carries_superseded_ast(result: Any) -> bool:
