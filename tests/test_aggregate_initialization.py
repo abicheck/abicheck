@@ -262,11 +262,61 @@ _VALUES = {
         "s.x * 10 + s.b",
     ),
     "base_value": (
+        "struct B {{ int x; B(int x = 0) : x(x) {{}} }}; struct S : B {{ {0} int b; }};",
+        "S(const B &base = B(), int b = 0);",
+        "S::S(const B &base, int b) : B(base), b(b) {}",
+        "B(2), 7",
+        "s.x * 10 + s.b",
+    ),
+    # The braces of an inner aggregate may be left out, but not of an argument.
+    "elided_base": (
         "struct B {{ int x; }}; struct S : B {{ {0} int b; }};",
         "S(const B &base = B(), int b = 0);",
         "S::S(const B &base, int b) : B(base), b(b) {}",
-        "B{2}, 7",
+        "2, 7",
         "s.x * 10 + s.b",
+    ),
+    "elided_member": (
+        "struct P {{ int x; int y; }}; struct S {{ {0} P p; int b; }};",
+        "S(P p = P(), int b = 0);",
+        "S::S(P p, int b) : p(p), b(b) {}",
+        "1, 2, 7",
+        "s.p.x * 10 + s.p.y + s.b",
+    ),
+    "class_member": (
+        "struct P {{ int x; P(int x = 0) : x(x) {{}} }}; struct S {{ {0} P p; P q; }};",
+        "S(P p = P(), P q = {});",
+        "S::S(P p, P q) : p(p), q(q) {}",
+        "P(2)",
+        "s.p.x * 10 + s.q.x",
+    ),
+    "default_from_a_call": (
+        "inline int next() {{ return 9; }} struct S {{ {0} int a; int b; }};",
+        "S(int a = 0, int b = next());",
+        "S::S(int a, int b) : a(a), b(b) {}",
+        "2",
+        "s.a * 10 + s.b",
+    ),
+    "swapped_behind_a_prefix": (
+        "struct S {{ {0} int m_a; int m_b; }};",
+        "S(int b = 0, int a = 0);",
+        "S::S(int b, int a) : m_a(a), m_b(b) {}",
+        "2, 7",
+        "s.m_a * 10 + s.m_b",
+    ),
+    "swapped_in_another_case": (
+        "struct S {{ {0} int width; int height; }};",
+        "S(int Height = 0, int Width = 0);",
+        "S::S(int Height, int Width) : width(Width), height(Height) {}",
+        "2, 7",
+        "s.width * 10 + s.height",
+    ),
+    "names_behind_a_prefix": (
+        "struct S {{ {0} int pos_x; int pos_y; }};",
+        "S(int x = 0, int y_ = 0);",
+        "S::S(int x, int y_) : pos_x(x), pos_y(y_) {}",
+        "2, 7",
+        "s.pos_x * 10 + s.pos_y",
     ),
 }
 _SAFE = {
@@ -276,6 +326,8 @@ _SAFE = {
     "wider",
     "union_value",
     "base_value",
+    "class_member",
+    "names_behind_a_prefix",
 }
 
 
@@ -287,6 +339,8 @@ def test_the_values_keep_their_places(tmp_path: Path, case: str, backend: str) -
 
     if not shutil.which(backend):
         pytest.skip(f"{backend} not found")
+    if (case, backend) == ("class_member", "clang"):
+        pytest.skip("Clang records no value for the default argument P()")
     record, added, defined, values, read = _VALUES[case]
     client = (
         '#include "api.h"\nint main() { int n = 2; char c = 7; long long w = 2;'
@@ -336,6 +390,56 @@ def test_the_values_keep_their_places(tmp_path: Path, case: str, backend: str) -
     assert bool(reported) is not same
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("standard", ["c++17", "c++20"])
+@pytest.mark.parametrize(
+    ("constructor", "client"),
+    [
+        ("S(int a = 0, int b = 0);", "S s = {.a = 2, .b = 7};"),
+        ("S() = default;", "S s = {2, 7};"),
+        ("template <class... A> S(A...);", "S s = {.a = 2};"),
+        ("int sum() const;", "S s = {.a = 2, .b = 7};"),
+    ],
+)
+def test_every_declared_constructor_ends_a_cxx20_aggregate(
+    tmp_path: Path, constructor: str, client: str, standard: str, backend: str
+) -> None:
+    """Oracle: g++ in the standard the headers are read as."""
+    from abicheck.dumper import dump
+
+    if not shutil.which(backend):
+        pytest.skip(f"{backend} not found")
+    flag = f"-std={standard}"
+    sides, accepted = [], []
+    for side, members in (("old", ""), ("new", constructor)):
+        root = tmp_path / side
+        root.mkdir()
+        header = root / "api.h"
+        header.write_text(f"struct S {{ {members} int a; int b; }};\nint f(S *s);\n")
+        (root / "api.cpp").write_text('#include "api.h"\nint f(S *) { return 0; }\n')
+        library = ["g++", flag, "-shared", "-fPIC", "-o", "liba.so", "api.cpp"]
+        subprocess.run(library, cwd=root, check=True)
+        (root / "app.cpp").write_text(f'#include "api.h"\nvoid g() {{ {client} }}\n')
+        checked = ["g++", flag, "-pedantic-errors", "-fsyntax-only", "app.cpp"]
+        built = subprocess.run(checked, cwd=root, capture_output=True)
+        accepted.append(built.returncode == 0)
+        sides.append(
+            dump(
+                root / "liba.so",
+                headers=[header],
+                public_headers=[header],
+                version=side,
+                header_backend=backend,
+                gcc_options=flag,
+            )
+        )
+    changes = compare(*sides).changes
+    assert any(c.symbol.startswith("S::{") for c in changes) is (
+        accepted == [True, False]
+    )
+
+
 @pytest.mark.parametrize(
     ("bases", "access", "standard", "reported"),
     [
@@ -375,7 +479,7 @@ def test_only_a_class_that_was_an_aggregate_lost_it(
                 record("OnDynamic", ["Dynamic"], []),
                 record("S", bases, []),
             ],
-            ast_toolchain={"language_standard": standard} if standard else {},
+            ast_resolved_standard=standard,
         )
 
     added = Function(name="S", mangled="_ZN1SC1Ev", return_type="void")

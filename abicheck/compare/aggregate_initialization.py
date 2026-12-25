@@ -9,19 +9,30 @@ member's place. A union takes its first member, and from C++17 on a class takes
 its public base classes before its members. The binary does not change: the old
 client stored the members itself.
 
-Only constructors that must be user-provided count: one with ordinary
+No constructor replaces two other spellings. The braces of a member that is an
+aggregate itself may be left out (``{1, 2, 3}`` for ``{{1, 2}, 3}``), and C++20
+names the members (``{.lo = 2}``). The first is read from the member's class.
+The second is reported where both headers were read as C++20 or later. There
+any constructor the class declares ends the aggregate, ``= default`` or not.
+
+Before C++20 only constructors that must be user-provided count: one with ordinary
 parameters, or one that is not inline. An inline default constructor may be
 ``= default``, which leaves a C++11 to C++17 class an aggregate, and neither
 header backend records which it is; that case is not reported. A class that
 also lost its implicit default constructor is reported by that loss.
 
-Three more cases are not reported. A constructor template may take the values.
+More cases are not reported. A constructor template may take the values.
 A base class the headers do not define may have a virtual function, and then
 the class never was an aggregate. A constructor whose parameters have the types
-of the members but unrelated names is taken to set them in order.
+of the members but no names, or unrelated ones (``h`` for ``height``), is taken
+to set them in order.
+A member that is an instance of a class template (``std::array``) is not read
+for its own braces. A designated initializer in a client newer than the headers
+is not known, nor whether a constructor the old class declared was ``= default``.
 
-The other way, Clang does not evaluate a ``nullptr`` default argument, so a
-constructor with one is reported there though ``= {...}`` still means the same.
+The other way, Clang records the value of a default argument only where it is a
+plain literal. A constructor with ``nullptr`` or ``T()`` as a default is reported
+there though ``= {...}`` still means the same.
 """
 
 from __future__ import annotations
@@ -36,6 +47,7 @@ from ..model import canonicalize_type_name
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.language_standard import language_standard_year
 from ..model.source_contract_evidence import public_reachability
+from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import AccessLevel, ScopeOrigin
 from .constructor_replacement import constructed_class, copies_or_moves
 from .member_types import INTEGER_BITS
@@ -172,13 +184,37 @@ def _takes(spelling: str, given: tuple[str, ...] | None, value: _Element) -> boo
     return bool(narrow) and wide > narrow and signed
 
 
+def _leaf(name: str) -> str:
+    return name.rpartition("::")[2]
+
+
 def _defaults_like(param: Param, member: _Element) -> bool:
     """Whether leaving *member* out still gives it zero, or its initializer."""
     default = (param.default or "").strip()
-    return (
-        default == (member.default or "").strip()
-        or default.endswith(("{}", "()"))
-        or (member.default is None and default.lower() in _ZEROS)
+    if default == (member.default or "").strip():
+        return True
+    if member.default is not None:
+        return False
+    # ``{}`` and ``T()`` make the value a member left out gets; ``next()`` is a call.
+    made = default[:-2] if default.endswith(("{}", "()")) else None
+    return default.lower() in _ZEROS or (
+        made is not None and _leaf(made) in ("", _leaf(_plain(param.type)[0]))
+    )
+
+
+def _words(name: str) -> frozenset[str]:
+    return frozenset(filter(None, name.lower().split("_")))
+
+
+def _names_another(param: Param, value: _Element, names: Iterable[str]) -> bool:
+    """Whether the name of *param* says that it sets another member than
+    *value*: ``x`` names ``x``, ``X_`` and ``m_x``."""
+    given, own = _words(param.name), _words(value.name)
+    others = {words for name in names if (words := _words(name)) and words != own}
+    if not given or given == own:
+        return False
+    return given in others or (
+        not given <= own and any(given <= words for words in others)
     )
 
 
@@ -199,7 +235,7 @@ def _accepts(function: Function, elements: Sequence[_Element], count: int) -> bo
         return all(p.default is not None for p in params[1:]) and all(
             _takes(listed["type"], None, value) for value in values
         )
-    names = {element.name.strip("_") for element in elements if element.name}
+    names = [element.name for element in elements]
     if sum(p.default is None for p in params) > len(values):
         return False
     if len(values) > len(params) and function.is_variadic is not True:
@@ -208,20 +244,40 @@ def _accepts(function: Function, elements: Sequence[_Element], count: int) -> bo
         return False
     return all(
         _takes(param.type, _identities(param), value)
-        and (
-            param.name.strip("_") == value.name.strip("_")
-            or param.name.strip("_") not in names
-        )
+        and not _names_another(param, value, names)
         for param, value in zip(params, values, strict=False)
     )
 
 
-def _has_constructor_template(side: AbiSnapshot, owner: str) -> bool:
-    """A constructor template takes whatever its parameters deduce."""
-    name = f"function {owner}::{owner.rpartition('::')[2]}"
-    return any(
-        key.partition("(")[0] == name for key in side.cxx_template_defaults or ()
-    )
+def _omits_braces(
+    elements: Sequence[_Element],
+    records: Mapping[str, RecordType],
+    declared: Mapping[str, list[Function]],
+) -> bool:
+    """Whether one of *elements* is an aggregate of its own, whose braces a
+    client may leave out."""
+    for element in elements:
+        held = _plain(element.type)[0]
+        record = records.get(_leaf(held))
+        if (
+            record is not None
+            and "<" not in held
+            and (record.qualified_name or record.name) not in declared
+            and _elements(record, records)
+        ):
+            return True
+    return False
+
+
+def _with_constructor_template(side: AbiSnapshot) -> set[str]:
+    """The classes with a constructor template."""
+    found = set()
+    for key in side.cxx_template_defaults or ():
+        family, name = split_template_default_key(key)
+        owner, _, member = name.partition("(")[0].rpartition("::")
+        if family == "function" and owner and _leaf(owner) == member:
+            found.add(owner)
+    return found
 
 
 def lost_aggregate_initialization(
@@ -230,29 +286,39 @@ def lost_aggregate_initialization(
     if not (old.from_headers and new.from_headers):
         return
     added = _declared_constructors(new)
-    if not added:
-        return
     declared = _declared_constructors(old)
     current = _public_records(new.declarations.types)
     leaves = _by_leaf(old.declarations.types)
-    since_cxx17 = _bases_are_elements(old, new)
+    years = _standard_years(old, new)
+    # Only a recorded older standard on both sides says that no client is C++17.
+    since_cxx17 = any(year is None or year >= 2017 for year in years)
+    since_cxx20 = all(year is not None and year >= 2020 for year in years)
+    was_templated = _with_constructor_template(old)
+    is_templated = _with_constructor_template(new)
     for owner, record in sorted(_public_records(old.declarations.types).items()):
         constructors = added.get(owner, [])
-        if not constructors:
+        templated = owner in is_templated
+        if not (constructors or templated):
             continue
         elements = _elements(record, leaves)
         if (
             owner in declared
+            or owner in was_templated
             or owner not in current
+            # It takes whatever its parameters deduce.
+            or (templated and not since_cxx20)
             or not elements
             or not (since_cxx17 or elements[0].name)
-            or not any(_user_provided(f, owner) for f in constructors)
-            or not any(_accepts(f, elements, 0) for f in constructors)
-            or _has_constructor_template(new, owner)
+            or not (since_cxx20 or any(_user_provided(f, owner) for f in constructors))
+            or not (templated or any(_accepts(f, elements, 0) for f in constructors))
         ):
             continue
         sizes = range(1, len(elements) + 1)
-        if all(any(_accepts(f, elements, n) for f in constructors) for n in sizes):
+        if (
+            not since_cxx20
+            and not _omits_braces(elements, leaves, declared)
+            and all(any(_accepts(f, elements, n) for f in constructors) for n in sizes)
+        ):
             continue
         members = ", ".join(f"{e.type} {e.name}".strip() for e in elements)
         yield make_change(
@@ -287,11 +353,6 @@ def _by_leaf(records: Iterable[RecordType]) -> dict[str, RecordType]:
     return {leaf: record for leaf, record in found.items() if record is not None}
 
 
-def _bases_are_elements(*sides: AbiSnapshot) -> bool:
-    """Whether a client may be C++17, where a class with a base class can be an
-    aggregate; only a recorded older standard on both sides says it is not."""
-    years = [
-        language_standard_year((side.ast_toolchain or {}).get("language_standard"))
-        for side in sides
-    ]
-    return any(year is None or year >= 2017 for year in years)
+def _standard_years(*sides: AbiSnapshot) -> list[int | None]:
+    """The language standard each header was read as, where it was chosen."""
+    return [language_standard_year(side.ast_resolved_standard) for side in sides]
