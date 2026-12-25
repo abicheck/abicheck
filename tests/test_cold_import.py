@@ -54,8 +54,9 @@ ROOT = Path(__file__).resolve().parent.parent
 #: Reads ``{"package": ..., "modules": [...], "jobs": n}`` and prints
 #: ``{module: last line of the error}``. Each import runs in a fork of a process
 #: that has loaded what the package needs from outside itself, and nothing of the
-#: package: its order inside the package is that of a fresh interpreter, without
-#: paying for click, pyelftools and the standard library every time.
+#: package but the packages around the module, which Python imports before it in
+#: any case: its order inside the package is that of a fresh interpreter, without
+#: paying for click, pyelftools and ``abicheck/__init__`` every time.
 _COLD_IMPORTS = """
 import importlib, json, os, sys, tempfile, traceback
 
@@ -92,9 +93,8 @@ def read(out):
     return out.read()
 
 pid, out = child(load_all)
-if os.waitpid(pid, 0)[1]:
-    raise SystemExit("cannot list the imports of " + package + ": " + read(out))
-for name in json.loads(read(out)):
+# A module that exits or dies ends the list; without it the check is only slower.
+for name in [] if os.waitpid(pid, 0)[1] else json.loads(read(out)):
     try:
         importlib.import_module(name)
     except Exception:
@@ -103,18 +103,43 @@ loaded = sorted(filter(ours, sys.modules))
 if loaded:
     raise SystemExit("already imported: " + ", ".join(loaded))
 
-failures, running, waiting = {}, {}, list(modules)
-while waiting or running:
-    while waiting and len(running) < job["jobs"]:
-        name = waiting.pop()
-        pid, out = child(lambda _out: importlib.import_module(name))
-        running[pid] = name, out
-    pid, status = os.wait()
-    name, out = running.pop(pid)
-    if status:
-        lines = read(out).strip().splitlines()
-        failures[name] = lines[-1] if lines else "status %d" % status
-    out.close()
+def fork_each(waiting, work):
+    # {key: (failed, output)} of `work`, in a process of its own per key
+    done, running = {}, {}
+    while waiting or running:
+        while waiting and len(running) < job["jobs"]:
+            key = waiting.pop()
+            pid, out = child(lambda out: work(key, out))
+            running[pid] = key, out
+        pid, status = os.wait()
+        key, out = running.pop(pid)
+        done[key] = status, read(out)
+        out.close()
+    return done
+
+siblings = {}
+for name in modules:
+    siblings.setdefault(name.rpartition(".")[0], []).append(name)
+
+def import_siblings(parent, out):
+    try:
+        importlib.import_module(parent)
+    except Exception:
+        # No retry: it could pass on what the failed import left loaded.
+        json.dump(dict.fromkeys(siblings[parent], traceback.format_exc()), out)
+        return
+    done = fork_each(siblings[parent], lambda name, _out: importlib.import_module(name))
+    json.dump({name: text for name, (failed, text) in done.items() if failed}, out)
+
+failures = {}
+for parent in list(siblings):
+    failed, text = fork_each([parent], import_siblings)[parent]
+    if failed:  # the parent exits or dies on import
+        error = text.strip() or "import of " + parent + " ended with status " + str(failed)
+        text = json.dumps(dict.fromkeys(siblings[parent], error))
+    for name, error in json.loads(text).items():
+        lines = error.strip().splitlines()
+        failures[name] = lines[-1] if lines else "no message"
 print(json.dumps(failures))
 """
 
@@ -184,3 +209,42 @@ def test_the_check_detects_the_cycle(tmp_path: Path) -> None:
     )
     assert set(failures) == {"pkg.leaf"}, failures
     assert "circular import" in failures["pkg.leaf"], failures
+
+
+def test_a_package_that_fails_fails_each_of_its_modules(tmp_path: Path) -> None:
+    """A second import of ``pkg.sub`` would pass here, on the ``pkg.other`` that
+    the first one left loaded, and hide what a user sees."""
+    pkg = tmp_path / "pkg"
+    (pkg / "sub").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "other.py").write_text("X = 1\nfrom pkg.sub import Y\n")
+    (pkg / "sub" / "__init__.py").write_text("from pkg.other import X\nY = 1\n")
+    (pkg / "sub" / "part.py").write_text("")
+    modules = ["pkg.other", "pkg.sub", "pkg.sub.part"]
+    expected = {
+        name
+        for name in modules
+        if subprocess.run(
+            [sys.executable, "-c", f"import {name}"],
+            cwd=tmp_path,
+            capture_output=True,
+            check=False,
+        ).returncode
+    }
+    assert {"pkg.sub", "pkg.sub.part"} <= expected
+    failures = _cold_import_failures(modules, cwd=tmp_path, pythonpath=str(tmp_path))
+    assert set(failures) == expected, failures
+
+
+@pytest.mark.parametrize("end", ["raise SystemExit(3)", "import os; os.abort()"])
+def test_a_package_that_exits_is_reported_by_module(tmp_path: Path, end: str) -> None:
+    for name, source in {"bad": end, "good": ""}.items():
+        (tmp_path / "pkg" / name).mkdir(parents=True)
+        (tmp_path / "pkg" / name / "__init__.py").write_text(source)
+        (tmp_path / "pkg" / name / "part.py").write_text("")
+    (tmp_path / "pkg" / "__init__.py").write_text("")
+    failures = _cold_import_failures(
+        ["pkg.bad.part", "pkg.good.part"], cwd=tmp_path, pythonpath=str(tmp_path)
+    )
+    assert set(failures) == {"pkg.bad.part"}
+    assert failures["pkg.bad.part"]

@@ -38,6 +38,8 @@ list moving to a real Python module means it can be unit-tested (see
 ``tests/test_classify_perf_paths.py``) instead of only exercised by whichever
 PR happens to touch a listed path.
 
+The jobs then take turns: see :data:`MEASUREMENTS`.
+
 Deliberately ONE shared pattern list gating every downstream job
 uniformly, not a per-job shard split (despite this file's "choose shards"
 framing in earlier design discussion) -- ``check_header_graph_perf.py``
@@ -307,6 +309,46 @@ PERF_SENSITIVE_PATTERNS: tuple[str, ...] = (
 )
 
 
+#: The PR-vs-base measurements, with the files that are each one's own harness.
+#: A pull request takes one in turn by its number, and those whose harness it
+#: changes. The daily run of the workflow takes all of them over ``main``.
+MEASUREMENTS: dict[str, tuple[str, ...]] = {
+    "regression": ("scripts/benchmark_scaling.py",),
+    "l2-cli": (
+        "scripts/check_l2_cli_perf.py",
+        "scripts/check_l2_scaling_perf.py",
+        "scripts/l2_cli_*.py",
+    ),
+    "header-graph": ("scripts/check_header_graph_perf.py",),
+}
+
+#: A change to one of these can alter every measurement.
+SHARED_HARNESS: tuple[str, ...] = (
+    ".github/workflows/performance.yml",
+    "action/install-castxml.sh",
+    "scripts/baseline_loader.py",
+    "scripts/classify_perf_paths.py",
+    "scripts/perf_*.py",
+)
+
+
+def _matches(files: list[str], patterns: tuple[str, ...]) -> bool:
+    return any(fnmatch.fnmatch(f, pattern) for f in files for pattern in patterns)
+
+
+def measurements(changed_files: Iterable[str], number: int) -> list[str]:
+    """The measurements that perf-sensitive pull request *number* takes."""
+    files = list(changed_files)
+    if _matches(files, SHARED_HARNESS):
+        return list(MEASUREMENTS)
+    turn = list(MEASUREMENTS)[number % len(MEASUREMENTS)]
+    return [
+        name
+        for name, own in MEASUREMENTS.items()
+        if name == turn or _matches(files, own)
+    ]
+
+
 def changed_files_are_perf_sensitive(changed_files: Iterable[str]) -> bool:
     """True if any *changed_files* path matches `PERF_SENSITIVE_PATTERNS`."""
     files = list(changed_files)
@@ -393,6 +435,15 @@ def main(argv: list[str] | None = None) -> int:
             "longer the labeling itself (Codex review)."
         ),
     )
+    parser.add_argument(
+        "--pr-number",
+        type=int,
+        default=None,
+        help=(
+            "Take the PR-vs-base measurements in turn by this number. Without "
+            "it, and with a force label or `ci:full`, every one of them runs."
+        ),
+    )
     args = parser.parse_args(argv)
 
     current_labels = {
@@ -400,7 +451,8 @@ def main(argv: list[str] | None = None) -> int:
         for label in (args.current_labels or "").split(",")
         if label.strip()
     }
-    if args.force_label is not None and args.force_label in current_labels:
+    forced = bool(current_labels & {args.force_label, "ci:full"})
+    if forced:
         run = True
         changed: list[str] = []
     elif args.always:
@@ -411,7 +463,15 @@ def main(argv: list[str] | None = None) -> int:
         changed = [line.strip() for line in text.splitlines() if line.strip()]
         run = changed_files_are_perf_sensitive(changed)
 
+    if not run:
+        measure = []
+    elif args.pr_number is None or forced:
+        measure = list(MEASUREMENTS)
+    else:
+        measure = measurements(changed, args.pr_number)
+
     _write_github_output("run", "true" if run else "false")
+    _write_github_output("measure", " ".join(measure))
 
     print(
         f"perf-sensitive: {run} ({len(changed)} changed file(s) checked)",

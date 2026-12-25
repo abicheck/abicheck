@@ -66,6 +66,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import production_references as pr  # noqa: E402
+import shared_ast  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE_REL = "scripts/usage_ratchet_baseline.json"
@@ -477,4 +478,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    shared_ast.install()
     raise SystemExit(main())
