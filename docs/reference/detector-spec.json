@@ -763,7 +763,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "enum_became_scoped",
       "examples": ""
     },
@@ -799,7 +799,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "enum_lost_scoped",
       "examples": ""
     },
@@ -853,7 +853,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "enum_underlying_signedness_changed",
       "examples": ""
     },

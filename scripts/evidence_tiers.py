@@ -462,7 +462,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "deleted_overload_added": "L2",
     "tls_constant_initialization_lost": "L2",
     "array_cookie_changed": "L2",
-    "enum_underlying_signedness_changed": "L2",
+    "enum_underlying_signedness_changed": "L1",
     "static_assert_changed": "L2",
     # `restrict` is a declaration property recorded by the header-AST backends
     # (Param.is_restrict, compared through its Fact[bool] sibling in
@@ -493,8 +493,8 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "field_default_initializer_changed": "L2",
     "type_became_abstract": "L1",
     "type_lost_abstract": "L2",
-    "enum_became_scoped": "L2",
-    "enum_lost_scoped": "L2",
+    "enum_became_scoped": "L1",
+    "enum_lost_scoped": "L1",
     "func_override_specifier_added": "L2",
     "func_became_final": "L2",
     "func_lost_final": "L2",

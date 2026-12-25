@@ -157,10 +157,10 @@ aggregate_designator_order_changed H
 class_template_friend_removed H
 base_class_access_narrowed       DH
 default_template_arg_changed      H
-enum_became_scoped               H
+enum_became_scoped               DH  # extract/dwarf_enum_type.py: DWARF 4+ states DW_AT_enum_class
 enum_deprecated_added            H
 enum_deprecated_removed          H
-enum_lost_scoped                 H
+enum_lost_scoped                 DH  # extract/dwarf_enum_type.py: DWARF 4+ states DW_AT_enum_class
 enum_member_renamed              H
 experimental_graduated           H
 experimental_removed_without_replacement H
@@ -322,7 +322,7 @@ base_member_hidden               H
 deleted_overload_added           H
 tls_constant_initialization_lost BH:TLS
 array_cookie_changed BH:COOKIE
-enum_underlying_signedness_changed H
+enum_underlying_signedness_changed DH  # extract/dwarf_enum_type.py: DW_AT_type of the enumeration names the type
 constexpr_value_changed          H
 default_argument_changed         H    # plan A2.4
 exported_not_public              BH

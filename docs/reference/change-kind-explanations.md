@@ -1345,7 +1345,7 @@ A plain enum became a scoped `enum class`/`enum struct`. Unqualified enumerator 
 
 - **Maintainer:** Keep the unscoped enum, or provide constants with the old names, until the next major version.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### enum_member_renamed
 
@@ -1362,7 +1362,7 @@ An enumeration's fixed underlying type changed between signed and unsigned at th
 
 - **Maintainer:** Keep the signedness of the underlying type, or add a new enum with the new type.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### evidence_required_missing
 
@@ -2097,7 +2097,7 @@ A scoped `enum class`/`enum struct` became a plain enum. Existing qualified-name
 
 - **Maintainer:** Check that no consumer relied on the scoped enum to reject integer conversions.
 - **Consumer:** Consumers should check how they use it.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### enum_size_flag_changed
 
