@@ -127,7 +127,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # arguments and `::` of a type spelling.
     # 118: a type name with the declarator behind it, in a parameter's spelling
     # (compare/trivial_copy_use).
-    "spelling": 118,
+    # 128: a qualified C++ name found in or replaced within a spelled type
+    # (compare/declaration_equality, short_names, reexported_names): a scope
+    # prefix, a whole-word match or an `operator` name.
+    "spelling": 128,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -157,7 +160,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
     # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
     # a global function or variable from a scoped or template one.
-    "grammar": 77,
+    # 83: plus the `_Z` tests that pick C++ symbols in the same modules and in
+    # type_identity_changes, and scope_names' `_Z N...` owner of an export.
+    "grammar": 83,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -171,7 +176,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 53: the contract rule's two tests for entity_name_components' own
     # "{ctor}"/"{op:...}" placeholder components.
     # 57: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
-    "own_format": 56,
+    # 57: a class's special-member row, dropped by its key prefix.
+    "own_format": 57,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

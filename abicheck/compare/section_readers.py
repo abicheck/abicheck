@@ -152,7 +152,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
         ["binary", "declarations", "layout", "provenance", "types"]
     ),
     "overload_additions": frozenset(
-        ["binary", "declarations", "layout", "provenance", "types"]
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
     "overload_ambiguity": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
@@ -292,7 +292,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "types",
         ]
     ),
-    "undeclared_exports": frozenset(["binary", "declarations", "provenance", "types"]),
+    "undeclared_exports": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "unions": frozenset(["binary", "debug", "declarations", "provenance", "types"]),
     "unnamed_types": frozenset(["binary"]),
     "var_access": frozenset(

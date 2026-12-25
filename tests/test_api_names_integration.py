@@ -58,6 +58,8 @@ ALLOWED = {
 #: These promise the caller's optimizer or its warnings something: a client
 #: other than the case's own can feel them, so they may read as a risk.
 RISKY = {"func_contract_attribute_added", "func_contract_attribute_removed"}
+#: The ones only a warning answers to. Without one no client is worse off.
+WARNS = ("warn_unused_result", "nodiscard", "format", "sentinel")
 
 _V = "int f(const V &v)"
 _BODY = "int f(const V &v) { return v.b * 10 + v.a; }"
@@ -300,6 +302,20 @@ CASES: dict[str, Case] = {
                 "twice(2)",
             ),
             (
+                "pure_macro",
+                "#include <sys/cdefs.h>\n__attribute_pure__ ",
+                "int half(int);",
+                "int half(int v) { return v / 2; }",
+                "half(4)",
+            ),
+            (
+                "unused_result",
+                "__attribute__((warn_unused_result)) ",
+                "int take(int);",
+                "int take(int v) { return v; }",
+                "(take(3), 1)",
+            ),
+            (
                 "sentinel",
                 "__attribute__((sentinel)) ",
                 "int all(const char *f, ...);",
@@ -375,13 +391,12 @@ def _outcome(root: Path, case: Case) -> str:
     return "accepts" if _run(again, root / "new") == before else "differs"
 
 
-@pytest.mark.parametrize("name", CASES)
-def test_the_verdict_matches_the_measured_client(tmp_path: Path, name: str) -> None:
-    case = CASES[name]
+def read(tmp_path: Path, case: Case) -> tuple[str, dict[str, tuple[str, set[str]]]]:
+    """The measured outcome, and what each header backend answers: the verdict
+    and the kinds."""
     _build(tmp_path / "old", case, case.old)
     _build(tmp_path / "new", case, case.new)
-    outcome = _outcome(tmp_path, case)
-
+    answers = {}
     for backend in ("castxml", "clang"):
         done = subprocess.run(
             abicheck_command("compare")
@@ -396,9 +411,25 @@ def test_the_verdict_matches_the_measured_client(tmp_path: Path, name: str) -> N
         assert done.stdout.startswith("{"), done.stderr
         report = json.loads(done.stdout)
         kinds = {change["kind"] for change in report["changes"]}
-        allowed = set(ALLOWED[outcome])
-        if case.kind in RISKY:
-            allowed.add("COMPATIBLE_WITH_RISK")
-        where = f"{backend}: {outcome}, {report['verdict']} {sorted(kinds)}"
-        assert report["verdict"] in allowed, where
+        answers[backend] = report["verdict"], kinds
+    return _outcome(tmp_path, case), answers
+
+
+def judge(tmp_path: Path, case: Case) -> None:
+    """Measures *case* and holds both header backends to the outcome."""
+    outcome, answers = read(tmp_path, case)
+    allowed = set(ALLOWED[outcome])
+    warning = case.kind.endswith("attribute_removed") and any(
+        word in case.old.header for word in WARNS
+    )
+    if case.kind in RISKY and not warning:
+        allowed.add("COMPATIBLE_WITH_RISK")
+    for backend, (verdict, kinds) in answers.items():
+        where = f"{backend}: {outcome}, {verdict} {sorted(kinds)}"
+        assert verdict in allowed, where
         assert not case.kind or case.kind in kinds, where
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_the_verdict_matches_the_measured_client(tmp_path: Path, name: str) -> None:
+    judge(tmp_path, CASES[name])

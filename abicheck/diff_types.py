@@ -52,7 +52,13 @@ from .compare.record_layout import (
     record_layout_changes,
     record_layout_index,
 )
-from .compare.reexported_names import reexported_names
+from .compare.reexported_names import (
+    enumerators_offered,
+    moved_unchanged,
+    reexported_names,
+    type_removed,
+)
+from .compare.short_names import drop_renamed_slots
 from .compare.stripped_sides import removals_are_unconfirmed
 from .compare.template_instance_absence import (
     TemplateInstanceAbsence,
@@ -196,17 +202,12 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         if t_new is None:
             if unconfirmed(t_old) or absence.specialization_vanished(t_old):
                 continue
-            changes.append(
-                make_change(
-                    ChangeKind.TYPE_REMOVED,
-                    symbol=name,
-                    description=f"Type removed: {name}",
-                    entity_id=t_old.entity_id,
-                )
-            )
+            changes.append(type_removed(t_old))
             continue
         if type_map_key(t_old) not in moved:  # a moved type is a new name as well
             matched_new_ids.add(id(t_new))
+        elif not moved_unchanged(old, new, t_old, t_new, moved):
+            changes.append(type_removed(t_old))
         if (unmeasured := unmeasured_pair_changes(old, new, t_old, t_new)) is not None:
             changes.extend(unmeasured)
             continue
@@ -325,7 +326,7 @@ def _diff_overload_additions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
                 entity_id=original.entity_id,
             )
         )
-    return changes
+    return drop_renamed_slots(changes, old, new)
 
 
 def _diff_type_pair(
@@ -859,6 +860,7 @@ def _diff_type_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Ch
 def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
     excl = _exclude_stdlib_namespaces(old, new)
+    moved = reexported_names(new)
     old_map, new_map = (
         _build_type_map(
             [
@@ -868,9 +870,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             ],
             names,
         )
-        for enums, names in zip(
-            comparable_enum_declarations(old, new), (None, reexported_names(new))
-        )
+        for enums, names in zip(comparable_enum_declarations(old, new), (None, moved))
     )
     suppress_removed = removals_are_unconfirmed(old, new)
     argument_paths = None
@@ -882,15 +882,12 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         e_new = _lookup_matched_type(old_map, new_map, e_old)
         if e_new is None:
             if not suppress_removed:
-                changes.append(
-                    make_change(
-                        ChangeKind.TYPE_REMOVED,
-                        symbol=name,
-                        description=f"Enum removed: {name}",
-                        entity_id=e_old.entity_id,
-                    )
-                )
+                changes.append(type_removed(e_old, "Enum"))
             continue
+        if type_map_key(e_old) in moved and not enumerators_offered(
+            new, e_old, e_new, moved
+        ):
+            changes.append(type_removed(e_old, "Enum"))
         # Per-enum gate (hybrid --ast-frontend, G28 P3; is_scoped: G31 P-C).
         if both_facts_present(e_old, e_new, "is_scoped", name):
             _append_enum_scoped_changes(changes, name, e_old, e_new)

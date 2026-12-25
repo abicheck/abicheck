@@ -923,7 +923,7 @@ def _diff_symbol_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """
     old_map, new_map = reconciled_function_surfaces(old, new)
 
-    removed = removed_names(old_map, new_map, new)
+    removed = removed_names(old_map, new_map, old, new)
     added = set(new_map.keys()) - set(old_map.keys())
     if not removed or not added:
         return []

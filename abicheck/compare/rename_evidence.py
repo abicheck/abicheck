@@ -45,6 +45,7 @@ from ..model import Function
 from ..model.change import Change
 from ..model.change_catalog.registry import Verdict
 from ..model.surface_facts import is_binary_exported, is_export_confirmed_absent
+from ..model.synthetic_key import synthetic_ctor_owner
 
 
 def all_constituents_elf_bound(
@@ -103,6 +104,8 @@ def grade_unexported_batch(
     if {key_fn(f) for f in renamed} == wanted and all(
         is_export_confirmed_absent(f)
         or (f.is_compiler_generated is True and not is_binary_exported(f))
+        # A constructor CastXML gives no symbol: its body is in the header.
+        or (f.is_inline and synthetic_ctor_owner(f.mangled) is not None)
         for f in renamed
     ):
         change.effective_verdict = Verdict.API_BREAK

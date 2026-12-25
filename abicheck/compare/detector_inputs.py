@@ -87,6 +87,10 @@ _TEMPLATE_DEFINED = (
     "tells a specialization the headers only name from an opaque one; it is "
     "cleared together with the records it qualifies"
 )
+_TEMPLATE_DEFAULTS = (
+    "names the constructor templates that keep a former aggregate's braces "
+    "compiling; the class it would clear is gone together with the table"
+)
 _SOURCE_NAMES = (
     "the header source-name tables only add proof that a template is still "
     "declared or that an alias is a template; without them each reader keeps "
@@ -136,6 +140,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
+            "cxx_template_defaults": _TEMPLATE_DEFAULTS,
             "cxx_source_names": _NAMES_AND_REEXPORTS,
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
@@ -167,6 +172,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_defaults": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -174,6 +180,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_renames": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -181,6 +188,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "pointer_levels": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
@@ -189,6 +197,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "access_levels": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
@@ -207,6 +216,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_restrict": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -214,6 +224,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_pointee_qualifier": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -221,6 +232,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_return_pointee_qualifier": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -228,6 +240,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_deprecated": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
@@ -262,6 +275,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_va_list": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -287,6 +301,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "layout_descriptor": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "declarations.enums": _LOOKUP,
             "class_template_defined": _TEMPLATE_DEFINED,
         },
     ),
@@ -468,6 +483,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "overload_additions": DetectorInputs(
         tolerates={
+            "cxx_source_names": _SOURCE_NAMES,
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -547,6 +565,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "value_passing": DetectorInputs(
         tolerates={
+            "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
         },
     ),
