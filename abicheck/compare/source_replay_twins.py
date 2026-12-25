@@ -23,7 +23,9 @@ declaration change as a header-tier kind, under a different ``ChangeKind`` and
 different wording, so the exact and identity keys in
 :mod:`abicheck.compare.finding_dedup` never see the pair as equal.
 
-Every replay kind must be accounted for in exactly one of three places:
+Every replay kind is either replay-only or related to header-tier kinds. One
+kind can be a duplicate of one header kind and another facet of a second, but
+each pair of kinds has one relation:
 
 * :data:`REPLAY_TWINS` -- a *duplicate*: the replay copy is dropped when a
   header-tier (or binary-tier) finding names the same entity, one for one.

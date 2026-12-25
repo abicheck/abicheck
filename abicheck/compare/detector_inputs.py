@@ -83,6 +83,11 @@ _TEMPLATE_DEFINED = (
     "tells a specialization the headers only name from an opaque one; it is "
     "cleared together with the records it qualifies"
 )
+_SOURCE_NAMES = (
+    "the header source-name tables only add proof that a template is still "
+    "declared or that an alias is a template; without them each reader keeps "
+    "the answer it gave before the tables existed"
+)
 _BUILD_MODE = (
     "re-derived from the always-present mangled symbols when the recorded "
     "L3 build mode is absent (_effective_build_mode)"
@@ -126,6 +131,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
+            "cxx_source_names": _SOURCE_NAMES,
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
@@ -145,6 +151,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "variables": DetectorInputs(
         tolerates={
+            "cxx_source_names": _SOURCE_NAMES,
             "class_template_defined": _TEMPLATE_DEFINED,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
@@ -427,6 +434,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _SOURCE_NAMES,
             "class_template_defined": _TEMPLATE_DEFINED,
             "class_template_min_args": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
@@ -482,6 +490,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "advanced_dwarf": _NONE,
     "undeclared_exports": DetectorInputs(
         tolerates={
+            "cxx_source_names": _SOURCE_NAMES,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -537,6 +546,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset({"cxx_source_names"}),
         tolerates={
             "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
+            "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
             "std_reexports": "only leaves the names std_reexport_removed reports to it",
@@ -566,6 +576,7 @@ RULE_INPUTS: dict[str, DetectorInputs] = {
     "abicheck.compare.template_instance_absence:TemplateInstanceAbsence": (
         DetectorInputs(
             tolerates={
+                "cxx_source_names": _SOURCE_NAMES,
                 "from_headers": _FROM_HEADERS,
                 "class_template_defined": _TEMPLATE_DEFINED,
                 "surface_graph": _GRAPH,

@@ -120,3 +120,31 @@ def is_fundamental_type_spelling(spelling: str | None) -> bool:
     if len(tokens) == 1 and _SIMD_TYPEDEF_RE.fullmatch(tokens[0]):
         return True
     return all(tok in FUNDAMENTAL_KEYWORDS for tok in tokens)
+
+
+#: ``spelling -> (is signed, value bits)`` in the LP64 data model.
+_INTEGERS: dict[str, tuple[bool, int]] = {
+    "bool": (False, 1),
+    "char": (True, 7),
+    "signed char": (True, 7),
+    "unsigned char": (False, 8),
+    "short": (True, 15),
+    "unsigned short": (False, 16),
+    "int": (True, 31),
+    "unsigned int": (False, 32),
+    "long": (True, 63),
+    "long long": (True, 63),
+    "unsigned long": (False, 64),
+    "unsigned long long": (False, 64),
+}
+
+
+def holds_every_value(target: str, source: str) -> bool | None:
+    """Whether the integer type *target* represents each value of *source*;
+    ``None`` when either is no standard integer type spelled as Clang does."""
+    if target == source:
+        return True
+    if target not in _INTEGERS or source not in _INTEGERS:
+        return None
+    (to_signed, to_bits), (signed, bits) = _INTEGERS[target], _INTEGERS[source]
+    return bits <= to_bits and (to_signed or not signed)

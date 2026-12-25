@@ -95,10 +95,36 @@ def test_a_parameter_list_finding_means_a_use_is_lost(old: tuple[str, ...]) -> N
 
 def test_another_constant_type_is_a_risk_only() -> None:
     row = f"{keys.TEMPLATE_PARAMETERS}X"
-    (change,) = diff_source_names(snap({row: ["int"]}), snap({row: ["long"]}))
-    assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+    for old, new in (("int", "long"), ("int", "Color"), ("size_t", "int")):
+        (change,) = diff_source_names(snap({row: [old]}), snap({row: [new]}))
+        assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
     (other,) = diff_source_names(snap({row: ["int"]}), snap({row: ["type"]}))
     assert other.effective_verdict is None
+
+
+_LIMITS = {
+    "bool": (0, 1),
+    "signed char": (-128, 127),
+    "unsigned char": (0, 255),
+    "short": (-32768, 32767),
+    "unsigned short": (0, 65535),
+    "int": (-(2**31), 2**31 - 1),
+    "unsigned int": (0, 2**32 - 1),
+    "long": (-(2**63), 2**63 - 1),
+    "unsigned long": (0, 2**64 - 1),
+}
+
+
+@pytest.mark.parametrize(
+    ("old", "new"), list(itertools.permutations(sorted(_LIMITS), 2))
+)
+def test_an_integer_parameter_that_excludes_an_old_argument(old: str, new: str) -> None:
+    """[expr.const]: an argument that narrows is ill-formed."""
+    row = f"{keys.TEMPLATE_PARAMETERS}X"
+    (change,) = diff_source_names(snap({row: [old]}), snap({row: [new]}))
+    (low, high), (least, most) = _LIMITS[old], _LIMITS[new]
+    excluded = low < least or high > most
+    assert (change.effective_verdict is None) is excluded
 
 
 def test_an_old_snapshot_without_the_rows_proves_nothing() -> None:
@@ -120,6 +146,11 @@ def test_the_members_of_unrelated_definitions_are_not_compared() -> None:
     ]
     assert found(old, {params: ["int"], layout: [[], [["a", "long"]]]}) == [
         ("type_field_type_changed", "X")
+    ]
+    # X<3> is on both sides of a narrowed constant.
+    assert found(old, {params: ["short"], layout: [[], [["a", "long"]]]}) == [
+        ("template_parameter_list_changed", "X"),
+        ("type_field_type_changed", "X"),
     ]
 
 
@@ -156,6 +187,59 @@ def _class(name: str, defined: bool, specs: dict[str, str]) -> dict[str, Any]:
 def test_a_written_specialization(old: Any, new: Any, expected: list[str]) -> None:
     changes = found(_class("n::X", *old), _class("n::X", *new))
     assert changes == [(kind, "n::X<int>") for kind in expected]
+
+
+def _members(primary: str, **written: str) -> dict[str, Any]:
+    """One class template: the member names of each definition, ``*`` standing
+    for a base and ``P`` for the arguments of a partial specialization."""
+    spelled = {"P": "type-param-0 *"}
+    names = {"": primary} | {spelled.get(k, k): v for k, v in written.items()}
+    rows = {
+        k: sorted(set(v.replace("*", ""))) + [""] * ("*" in v) for k, v in names.items()
+    }
+    row = {f"{keys.TEMPLATE_MEMBERS}X": rows}
+    bodies = {
+        k: json.dumps([["constant", v, "int = 1"]]) for k, v in names.items() if k
+    }
+    return _class("X", True, bodies) | row
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "rejects"),
+    [
+        (_members("ab"), _members("ab", int="a"), {"int": True}),
+        (_members("ab"), _members("ab", P="b"), {"P": True}),
+        (_members("a", int="ab"), _members("a"), {"int": True}),
+        (_members("a", int="ab"), _members("a", int="ac"), {"int": True}),
+        (_members("a"), _members("a", int="ab"), {"int": False}),
+        # A base may bring what the definition itself does not name.
+        (_members("ab"), _members("ab", int="a*"), {"int": False}),
+        (_members("ab*"), _members("ab", int="a"), {"int": True}),
+        # The arguments may have selected, or select, the partial definition.
+        (_members("ab", P="a"), _members("ab", P="a", int="a"), {"int": False}),
+        (_members("a", int="ab"), _members("a", P="b"), {"int": False, "P": True}),
+    ],
+)
+def test_members_the_selected_definition_lacks(
+    old: Any, new: Any, rejects: dict[str, bool]
+) -> None:
+    graded = {
+        "int" if c.symbol == "X<int>" else "P": c.effective_verdict is Verdict.API_BREAK
+        for c in diff_source_names(snap(old), snap(new))
+        if c.kind.value == _CHANGED
+    }
+    assert graded == rejects
+
+
+@pytest.mark.parametrize("nested", ["Tag", "n::Tag *", "Box<Tag>"])
+def test_a_type_only_one_side_has_selects_nothing(nested: str) -> None:
+    plain, written = _class("X", True, {}), _class("X", True, {nested: _VALUE})
+    without, with_type = snap(plain), snap(written, _record("n::Tag"))
+    assert diff_source_names(without, with_type) == []
+    assert diff_source_names(with_type, without) == []
+    # A type both sides declare selected the primary before.
+    changes = diff_source_names(snap(plain, _record("n::Tag")), with_type)
+    assert [c.kind.value for c in changes] == [_CHANGED]
 
 
 def test_a_new_template_brings_its_specializations() -> None:

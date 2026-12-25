@@ -9,7 +9,6 @@ did not model the table (``None``) proves nothing, so nothing is reported.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -45,6 +44,7 @@ class _Side:
     functions: Mapping[str, Function]
     types: Mapping[str, RecordType]
     variables: list[Variable]
+    enums: frozenset[str]
     typedefs: Mapping[str, str]
     callables: Mapping[str, bool]
     exports: frozenset[str]
@@ -333,7 +333,6 @@ def _attributes(old: _Side, new: _Side) -> Iterator[Change]:
 
 
 Signature = tuple[str, tuple[str, ...], str]
-_ANY_PARAMETER = re.compile(r"\btype-param(?:-\d+)+")
 
 
 def _signatures(value: str) -> list[Signature]:
@@ -346,13 +345,12 @@ def _unpacked(old: tuple[str, ...], new: tuple[str, ...]) -> tuple[str, ...] | N
     A pack of ``P(T)...`` deduces each element by itself, so it takes any
     argument a parameter of the same form took. ``None`` when it does not.
     """
-    if not new or not new[-1].endswith("..."):
+    if not new or not (last := keys.decode_parameter(new[-1])).pack:
         return new
     head, pack = new[:-1], new[-1]
     taken = old[len(head) :]
-    element = _ANY_PARAMETER.sub("type-param", pack.removesuffix("..."))
-    forms = {_ANY_PARAMETER.sub("type-param", p.removesuffix("=")) for p in taken}
-    if any(p != pack for p in taken) and forms != {element}:
+    forms = {(p.shape, p.pack) for p in map(keys.decode_parameter, taken)}
+    if any(p != pack for p in taken) and forms != {(last.shape, False)}:
         return None
     return head + taken
 
@@ -645,6 +643,9 @@ def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> _Side:
             t.qualified_name or t.name: t for t in snapshot.declarations.types if t.name
         },
         variables=snapshot.declarations.variables,
+        enums=frozenset(
+            e.qualified_name or e.name for e in snapshot.declarations.enums
+        ),
         typedefs=snapshot.declarations.typedefs_qualified,
         callables=callables,
         exports=frozenset(s.name for s in elf.symbols) if elf else frozenset(),

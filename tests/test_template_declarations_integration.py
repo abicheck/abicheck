@@ -16,7 +16,12 @@ from typing import NamedTuple
 
 import pytest
 
-from tests.test_source_names_integration import build, compare, pytestmark  # noqa: F401
+from tests.test_source_names_integration import (
+    build,
+    compare,
+    pytestmark,  # noqa: F401
+    report,
+)
 
 REJECTS, DIFFERS, SAME = "rejects", "differs", "same"
 
@@ -156,6 +161,30 @@ CASES = {
         "template <class T> struct S;",
         "S<int *>{4}.a", REJECTS, "type_removed",
     ),
+    "partial_without_a_member": Case(
+        _TRAIT, _TRAIT + "template <class T> struct Trait<T, 3> { int other; };",
+        "Trait<int, 3>::k", REJECTS, "class_template_specialization_changed",
+    ),
+    "removed_partial_had_a_type": Case(
+        _TRAIT + "template <int N> struct Trait<int, N> { typedef int type; };",
+        _TRAIT, "sizeof(Trait<int, 5>::type)", REJECTS,
+        "class_template_specialization_changed",
+    ),
+    "partial_lost_a_function": Case(
+        _TRAIT + "template <int N> struct Trait<int, N> { int g() { return N; } };",
+        _TRAIT + "template <int N> struct Trait<int, N> { int h() { return N; } };",
+        "Trait<int, 5>().g()", REJECTS, "class_template_specialization_changed",
+    ),
+    "removed_partial_values_only": Case(
+        _TRAIT + "template <int N> struct Trait<int, N> { enum { k = 1 }; };",
+        _TRAIT, "Trait<int, 5>::k", DIFFERS, "class_template_specialization_changed",
+    ),
+    "specialization_of_a_new_type": Case(
+        _TRAIT,
+        "struct Tag {};\n" + _TRAIT
+        + "template <> struct Trait<Tag, 1> { enum { j = 1 }; };",
+        "Trait<int, 5>::k", SAME, None,
+    ),
     "partial_parameters_renamed": Case(
         _TRAIT + "template <class T, int N> struct Trait<T *, N> { enum { k = N }; };",
         _TRAIT + "template <class U, int M> struct Trait<U *, M> { enum { k = M }; };",
@@ -237,12 +266,17 @@ def test_a_template_edit_is_what_its_client_sees(
     for side in ("old", "new"):
         build(tmp_path / side, "int anchor() { return 1; }", f"-std={case.std}")
 
-    found = compare(tmp_path, frontend=frontend, std=case.std)
+    result = report(tmp_path, frontend=frontend, std=case.std)
 
+    found = {change["kind"] for change in result["changes"]}
     if case.kind is None:
-        assert not KINDS & found.keys(), found
+        assert not KINDS & found, found
     else:
         assert case.kind in found
+    if case.outcome == REJECTS:
+        assert result["verdict"] in {"API_BREAK", "BREAKING"}
+    if case.outcome == SAME:
+        assert result["verdict"] in {"NO_CHANGE", "COMPATIBLE"}
 
 
 @pytest.mark.parametrize("frontend", ["castxml", "clang"])

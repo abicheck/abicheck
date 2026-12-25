@@ -15,10 +15,16 @@ comparison made about the same pattern is therefore
 * dropped when ``compare/source_names`` reports the pattern as gone: one
   change, one finding, graded by a declaration no binary exports.
 
+A clang header record of a partial specialization is a pattern too: when
+``compare/source_names`` reports the specialization, it graded the members the
+selected definition lost, and the record's own findings restate that.
+
 A finding about anything without a row keeps what its detector said.
 """
 
 from __future__ import annotations
+
+from collections.abc import Iterator
 
 from ..model import source_name_table as keys
 from ..model.change import Change
@@ -87,10 +93,40 @@ def _symbol(row: str) -> str:
     return name
 
 
+def _patterns_around(change: Change) -> Iterator[str]:
+    """The partial specializations *change*'s entity is or sits in, spelled as
+    the rows spell them."""
+    if (entity := change.entity_id) is None:
+        return
+    path = [
+        part.name
+        for part in entity.scope
+        if isinstance(part, (Namespace, Record)) and part.name
+    ] + [entity.leaf_name or ""]
+    for index, name in enumerate(path):
+        if "type-parameter-" in name:
+            own = name.replace("type-parameter-0-", "type-param-")
+            yield "::".join((*path[:index], own))
+
+
+def _without_restated_patterns(changes: list[Change]) -> list[Change]:
+    """*changes* without record findings of a reported partial specialization."""
+    reported = {
+        change.symbol
+        for change in changes
+        if change.kind is ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED
+        and "type-param-" in change.symbol
+    }
+    if not reported:
+        return changes
+    return [c for c in changes if not reported.intersection(_patterns_around(c))]
+
+
 def defer_to_pattern_rows(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without the record findings the pattern rows answer."""
+    changes = _without_restated_patterns(changes)
     if not any(change.kind in _KINDS for change in changes):
         return changes
     before, after = old.cxx_source_names, new.cxx_source_names
