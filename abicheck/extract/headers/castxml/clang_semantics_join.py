@@ -91,7 +91,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v115"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -403,7 +403,7 @@ _CPP_JOIN_TEXT = re.compile(
 #: A contract attribute, or a macro named after one.
 _CONTRACT_ATTRIBUTE_TEXT = re.compile(
     rb"(?i:nodiscard|noreturn|warn_unused|returns_twice|assume_aligned|alloc_(?:size|align))"
-    rb"|(?i:_(?:printf|scanf|format|malloc|pure|const|sentinel)\b)|\b__wur\b"
+    rb"|(?i:_(?:printf|scanf|format|malloc|pure|const|sentinel)_*\b)|\b__wur\b"
     rb"|[(,]\s*_*(?:pure|const|format|format_arg|malloc|sentinel)_*\s*(?:\(|,|\)\s*\))"
 )
 _NUMERIC_LITERAL_INIT = re.compile(

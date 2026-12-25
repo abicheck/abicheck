@@ -8,6 +8,7 @@ the AST its clang join parsed.
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -49,6 +50,7 @@ __all__ = [
 #: ``(row key, value, declaring header)``.
 SourceNameEntry = tuple[str, str, str]
 
+_CLASS_NAME = re.compile(r"\w+(?:::\w+)*")
 _METHODS = {"CXXMethodDecl", "CXXConversionDecl"}
 _FUNCTIONS = {"FunctionDecl", "CXXConstructorDecl", *_METHODS}
 _RECORDS = {"CXXRecordDecl"}
@@ -242,8 +244,10 @@ class _Collector:
         if kind == "FriendDecl":
             befriended = node.get("type") or {}
             spelled = befriended.get("desugaredQualType") or befriended.get("qualType")
-            if spelled and mode == "record" and not levels:
+            parameter = any(spelled in names for names in levels)
+            if spelled and mode == "record" and not parameter:
                 self._friends.append((owner, str(spelled), file))
+            self._friend_templates(children, scope, file, levels)
             return off
         if kind in _TYPES:
             self._remember(node, "type", owner, name, "", access)
@@ -697,6 +701,27 @@ class _Collector:
                         keys.HIDDEN + key, keys.encode_members(hidden), record.file
                     )
 
+    def _friend_templates(
+        self,
+        children: list[Any],
+        scope: tuple[str, ...],
+        file: str,
+        levels: tuple[tuple[str, ...], ...],
+    ) -> None:
+        """A befriended function template, and a function a class template
+        befriends: members of the enclosing namespace no record carries."""
+        while scope and "::".join(scope) in self._classes:
+            scope = scope[:-1]
+        for child in children:
+            kind = child.get("kind") if isinstance(child, dict) else None
+            if kind == "FunctionTemplateDecl":
+                parts, name = ast_inner(child), str(child.get("name") or "")
+                self._template(
+                    child, kind, name, parts, scope, file, "public", "record", levels
+                )
+            elif kind == "FunctionDecl" and levels:
+                self._function(child, scope, file, "public", "record", levels, child)
+
     def _friend_rows(self) -> None:
         declared = {
             f"{owner}::{name}" if owner else name
@@ -705,6 +730,8 @@ class _Collector:
         }
         for owner, spelled, file in self._friends:
             name = spelled.split(" ", 1)[-1].lstrip(":")
+            if not _CLASS_NAME.fullmatch(name):
+                continue  # a specialization, or a parameter of the template
             # A member class has its owner's access already.
             if not name.startswith(f"{owner}::"):
                 state = (
