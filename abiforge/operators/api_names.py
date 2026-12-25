@@ -298,7 +298,7 @@ _CONSTANTS = (
         "the size stays one byte and the mangled name is unchanged, but the "
         "library widens a negative argument as a positive one",
         edit_classes=("enum_class/underlying_type_change",),
-        verdict_min="API_BREAK",
+        **_BREAKING,
     ),
     _op(
         "static_assert_tightened",

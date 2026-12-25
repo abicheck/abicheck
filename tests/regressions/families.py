@@ -544,6 +544,15 @@ FAMILIES: dict[str, Family] = {
             harness_tests=("tests/test_compare_clients.py",),
         ),
         Family(
+            key="F24",
+            title="One client failure has one verdict",
+            invariant=(
+                "Edits that make an already-built client fail the same way get "
+                "the same verdict, whichever declaration carries the changed type."
+            ),
+            harness_tests=("tests/unit/compare/test_enum_underlying_size.py",),
+        ),
+        Family(
             key="OTHER",
             title="CI, tooling, storage and trust-boundary surfaces",
             invariant=(
@@ -855,6 +864,7 @@ _F11 = (
     "measurement.process_wide_peak_read_as_one_write",
 )
 _F22 = ("abiforge.expectation.source_break_disclosed_at_binary_depth",)
+_F24 = ("policy.same_client_failure_scored_by_the_carrier",)
 _F23 = ("ci.action_install_outside_worker_environment",)
 _F21 = (
     "extraction.header_only_name_unobserved",
@@ -963,6 +973,7 @@ for _key, _ids in (
     ("F21", _F21),
     ("F22", _F22),
     ("F23", _F23),
+    ("F24", _F24),
     ("F12", _F12),
     ("F13", _F13),
     ("F14", _F14),

@@ -232,6 +232,14 @@ Old binaries use stale numeric values; logic comparisons and switch statements s
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case08](examples/case08_enum_value_change.md) ([safe redesign](examples/case08_enum_value_change.md#safe-redesign)), [case20](examples/case20_enum_member_value_changed.md) ([safe redesign](examples/case20_enum_member_value_changed.md#safe-redesign))
 
+### enum_underlying_signedness_changed
+
+An enumeration's fixed underlying type changed between signed and unsigned at the same size. The object layout and the mangled names are unchanged, so an existing binary still loads, but the two sides read a value outside the common range differently: a consumer that passes -1 as `signed char` gets 255 from a library built with `unsigned char`. In source, an opaque redeclaration (`enum class E : signed char;`) no longer compiles.
+
+- **Maintainer:** Keep the signedness of the underlying type, or add a new enum with the new type.
+- **Consumer:** Consumers must rebuild against the new version.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### enum_underlying_size_changed
 
 Enum underlying type changed (e.g. int→long); affects ABI of functions passing enums by value.
@@ -1355,14 +1363,6 @@ Enumerator name changed but value is the same; source code using old name won't 
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case31](examples/case31_enum_rename.md) ([safe redesign](examples/case31_enum_rename.md#safe-redesign))
-
-### enum_underlying_signedness_changed
-
-An enumeration's fixed underlying type changed between signed and unsigned at the same size. The object layout and the mangled names are unchanged, but a consumer's opaque redeclaration (`enum class E : signed char;`) no longer compiles, `std::underlying_type` differs, and a value outside the common range that an existing binary passes by value is widened with the old sign and read with the new one.
-
-- **Maintainer:** Keep the signedness of the underlying type, or add a new enum with the new type.
-- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### evidence_required_missing
 

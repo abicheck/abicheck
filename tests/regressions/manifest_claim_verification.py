@@ -70,4 +70,21 @@ CLAIM_VERIFICATION_BUG_CLASSES = (
             "producer": ("gcc", "clang"),
         },
     ),
+    BugClass(
+        id="policy.same_client_failure_scored_by_the_carrier",
+        invariant=(
+            "Two edits that make an existing client read the same value "
+            "wrongly get the same verdict, whichever declaration carries the "
+            "type. A sign change was BREAKING on a parameter and on a field, "
+            "and only a source break on a scoped enum's underlying type."
+        ),
+        fixed_by=(2432,),
+        seed_tests=("tests/unit/compare/test_enum_underlying_size.py",),
+        public_surfaces=("python-api",),
+        axes={
+            "carrier": ("enum", "parameter", "field"),
+            "width": ("1 byte", "2 bytes", "4 bytes"),
+            "direction": ("signed to unsigned", "unsigned to signed"),
+        },
+    ),
 )
