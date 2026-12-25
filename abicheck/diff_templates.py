@@ -56,6 +56,7 @@ from .compare.naming_conventions import (
     INTERNAL_TEMPLATE_LEAK,
 )
 from .compare.overload_set_key import function_overload_set_key
+from .compare.slot_types import SlotTypes
 from .compare.template_pattern_arity import (
     collect_arity_observations,
     comparable_min_arities,
@@ -834,12 +835,10 @@ def detect_overload_set_rerouted(
 ) -> list[Change]:
     """Report overload sets whose membership shifted (additions *and* removals).
 
-    Conservative: only fires when, at the same qualified name,
-    at least one overload was removed AND at least one overload was
-    added. A pure removal is already caught by ``func_removed``; a pure
-    addition by ``func_added``. Simultaneous removal+addition is the
-    signal that existing call sites may now resolve to a different
-    overload (silent re-routing).
+    Conservative: only fires when, at the same qualified name, at least one
+    overload was removed AND at least one was added. A pure removal is
+    ``func_removed``; a pure addition ``func_added``. Both together mean that
+    existing call sites may now resolve to a different overload.
     """
 
     def _by_stem(snap: AbiSnapshot, funcs: list[Function]) -> dict[str, list[Function]]:
@@ -857,9 +856,9 @@ def detect_overload_set_rerouted(
     )
 
     changes: list[Change] = []
-    for stem in sorted(set(old_by_stem) & set(new_by_stem)):
-        # Export-table stubs carry no params: key them on their mangling.
-        old_sigs, new_sigs = overload_keys(old_by_stem[stem], new_by_stem[stem])
+    types = SlotTypes(old, new)
+    for stem in sorted(old_by_stem.keys() & new_by_stem.keys()):
+        old_sigs, new_sigs = overload_keys(old_by_stem[stem], new_by_stem[stem], types)
         removed = old_sigs - new_sigs
         added = new_sigs - old_sigs
         if not (removed and added):

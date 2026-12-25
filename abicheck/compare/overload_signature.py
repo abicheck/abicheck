@@ -32,11 +32,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from abicheck.compare.respelled_constructors import respelled_constructors
 from abicheck.demangle import demangle
 from abicheck.model.special_member_identity import split_top_level
 from abicheck.model.surface_facts import is_export_table_only_record
 
 if TYPE_CHECKING:
+    from abicheck.compare.slot_types import SlotTypes
     from abicheck.model.declarations import Function
 
 OverloadKey = tuple[tuple[str, ...], bool, bool, str]
@@ -99,8 +101,28 @@ def _qualified_params(text: str) -> tuple[str, ...] | None:
     return None
 
 
+def _declared_keys(
+    old_group: list[Function], new_group: list[Function], types: SlotTypes | None
+) -> tuple[set[OverloadKey], set[OverloadKey]]:
+    """Header spellings, with a new declaration that only respells an old one
+    keyed as the old one is."""
+    before = {_declared_key(f) for f in old_group}
+    named = {f.mangled: f for f in old_group if f.mangled.startswith("_Z")}
+    new_keys: set[OverloadKey] = set()
+    for f in new_group:
+        # The linker name encodes the parameter types.
+        new_keys.add(_declared_key(named.get(f.mangled, f)))
+    if types is not None and before != new_keys:
+        for one, other in respelled_constructors(old_group, new_group, types):
+            new_keys.discard(_declared_key(other))
+            new_keys.add(_declared_key(one))
+    return before, new_keys
+
+
 def overload_keys(
-    old_group: Iterable[Function], new_group: Iterable[Function]
+    old_group: Iterable[Function],
+    new_group: Iterable[Function],
+    types: SlotTypes | None = None,
 ) -> tuple[set[OverloadKey], set[OverloadKey]]:
     """Both sides' overload keys for one stem (see the module docstring)."""
     old_list, new_list = list(old_group), list(new_group)
@@ -108,8 +130,7 @@ def overload_keys(
     # key each object once for this call.
     members = list({id(f): f for f in (*old_list, *new_list)}.values())
     if not any(is_export_table_only_record(f) for f in members):
-        declared = {id(f): _declared_key(f) for f in members}
-        return {declared[id(f)] for f in old_list}, {declared[id(f)] for f in new_list}
+        return _declared_keys(old_list, new_list, types)
 
     def key(f: Function) -> OverloadKey:
         mangled = _mangled_key(f)

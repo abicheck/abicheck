@@ -21,6 +21,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
+from .pattern_aliases import PatternAliases
 from .special_members import lost_special_members
 
 if TYPE_CHECKING:
@@ -42,6 +43,8 @@ class _Side:
     callables: Mapping[str, bool]
     exports: frozenset[str]
     contracts: Mapping[str, str]
+    #: What an alias in a template pattern's signature names.
+    aliases: PatternAliases
     #: Whether the backend recorded implicit members as functions.
     implicit_members: bool
     #: Names ``using std::X;`` declares; ``None`` when the side did not model them.
@@ -364,9 +367,31 @@ def _signature_text(name: str, signature: Signature) -> str:
     return " ".join(filter(None, (result, text, qualifiers)))
 
 
-def _template_function(name: str, before: str, after: str | None) -> Change | None:
+def _read(signatures: list[Signature], name: str, side: _Side) -> list[Signature]:
+    """*signatures* with the aliases that *side* declares read through."""
+    owner = name.rpartition("::")[0]
+    return [
+        (
+            side.aliases.read(result, owner),
+            tuple(side.aliases.read(p, owner) for p in params),
+            qualifiers,
+        )
+        for result, params, qualifiers in signatures
+    ]
+
+
+def _template_function(
+    name: str, before: str, after: str | None, old: _Side, new: _Side
+) -> Change | None:
     old_set, new_set = _signatures(before), _signatures(after or "[]")
     lost = [s for s in old_set if not any(_accepts(s, n) for n in new_set)]
+    if lost and new_set:
+        read = _read(new_set, name, new)
+        lost = [
+            s
+            for s, r in zip(lost, _read(lost, name, old), strict=True)
+            if not any(_accepts(r, n) for n in read)
+        ]
     if not lost:
         return None
     gained = [n for n in new_set if n not in old_set]
@@ -547,7 +572,7 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
             )
         ):
             continue
-        change = _template_function(name, value, functions.get(name))
+        change = _template_function(name, value, functions.get(name), old, new)
         if change is not None:
             yield change
     aliases = new.rows(keys.TEMPLATE_ALIAS)
@@ -599,6 +624,7 @@ def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> _Side:
         typedefs=snapshot.declarations.typedefs_qualified,
         callables=callables,
         exports=frozenset(s.name for s in elf.symbols) if elf else frozenset(),
+        aliases=PatternAliases(snapshot.declarations.typedefs_qualified, table),
         contracts=snapshot.castxml_source_contracts or {},
         implicit_members=any(
             f.is_compiler_generated is True for f in snapshot.declarations.functions

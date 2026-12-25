@@ -115,6 +115,7 @@ from ..model.availability import FactStatus
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.edge_coverage import EdgeAnswer
 from ..model.graph_join import EDGE_KIND_EXPORTS
+from ..model.header_identifier_evidence import present_header_identifiers
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.record_reexport_targets import reexported_records
 from ..model.surface_facts import in_public_surface
@@ -123,7 +124,6 @@ from ..model.vocabulary import ScopeOrigin
 from .captured_type_identities import captured_identity_seeds, field_identities
 from .class_metadata_identity import declared_class_owner_scopes
 from .export_surface_changes import index_method_removals
-from .header_identifier_evidence import present_header_identifiers
 from .header_origin_evidence import collect_header_origin_unknown_types
 from .public_surface_index import (
     _DEMOTE_ORIGINS,
