@@ -152,7 +152,7 @@ def _respelled_paths(
     old_fields = {f.name: f for f in before.fields}
     for field in after.fields:
         peer = old_fields.get(field.name)
-        if peer is not None:
+        if peer is not None and (is_nameless(peer.type) or is_nameless(field.type)):
             compare(
                 field.name,
                 _held(before, peer, slots[0]),

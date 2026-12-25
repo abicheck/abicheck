@@ -37,7 +37,7 @@ from ..model.mangled_name import itanium_scope_components_with_template_position
 from ..model.qualified_name_split import split_top_level_scopes
 from ..model.special_member_identity import split_demangled_signature
 from ..model.surface_facts import present_identities
-from ..model.synthetic_key import SYNTHETIC_CTOR_KEY_PREFIX
+from ..model.synthetic_key import is_synthetic_ctor_key
 from ..model.type_identifiers import IDENT_RE, TYPE_NOISE
 from .finding_redundancy import root_type_name
 from .public_surface import exported_surface
@@ -46,6 +46,7 @@ from .type_symbol_disambiguation import function_scope, record_scope
 __all__ = ["TypeImpact", "add_indirect_users", "changed_type_namer"]
 
 
+@memoized(maxsize=65536)
 def _compact(text: str) -> str:
     return "".join(text.split())
 
@@ -434,5 +435,5 @@ def add_indirect_users(
         # A placeholder key is not a linker name; the exports behind it were
         # read from the export table.
         linker_names[label].difference_update(
-            {k for k in linker_names[label] if k.startswith(SYNTHETIC_CTOR_KEY_PREFIX)}
+            {k for k in linker_names[label] if is_synthetic_ctor_key(k)}
         )

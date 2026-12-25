@@ -1202,6 +1202,7 @@ def cv_qualifiers_only_differ(old_type: str, new_type: str) -> bool:
     return _strip_cv_qualifiers(co) == _strip_cv_qualifiers(cn)
 
 
+@memoized(maxsize=65536)
 def func_signature_cv_only_differ(old_type: str, new_type: str) -> bool:
     """Return True when two *function-parameter or return-type* spellings
         differ only by ``const``/``volatile`` tokens, including a top-level

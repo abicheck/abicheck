@@ -529,7 +529,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.nameless_spelling::_other_words::re:'\\\\w+'": "spelling",
     "abicheck.compare.nameless_spelling::declarator_of::re:'\\\\((?:unnamed|anonymous)[^()]*\\\\)'": "spelling",
     "abicheck.compare.nameless_spelling::is_nameless::re:'\\\\w'": "spelling",
-    "abicheck.compare.nameless_types::_extent::re:'\\\\[(\\\\d+)\\\\]'": "spelling",
+    "abicheck.compare.named_inline_members::_extent::re:'\\\\[(\\\\d+)\\\\]'": "spelling",
     "abicheck.compare.nameless_types::_same_record::re:f'\\\\b{re.escape(old_tag)}\\\\b'": "spelling",
     "abicheck.compare.packed_absorption::<module>::re:'^(.*?)((?:\\\\[\\\\d+\\\\])+)$'": "spelling",
     "abicheck.compare.packed_absorption::_array_bits::re:'\\\\d+'": "spelling",

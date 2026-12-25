@@ -13,7 +13,6 @@ answer, so that a change of content is always told by one of them.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
 from functools import partial
 
@@ -23,18 +22,19 @@ from ..model.change_catalog.assembled import REGISTRY
 from ..model.change_catalog.registry import Verdict
 from ..model.entities import EmbeddedAggregate, RecordType, TypeField
 from ..model.resolved_type import UNNAMED_RECORD
+from ..model.type_identifiers import IDENT_RE
 from .nameless_spelling import declarator_of, is_nameless
 
 __all__ = [
     "canonical_record_text",
+    "has_natural_layout",
+    "is_record",
     "keeps_member_layout",
     "member_content",
+    "member_texts",
     "tells_a_break",
 ]
 
-_ENUM = re.compile(r"\benum\b|<enum>")
-#: What stands before the members: ``[size/align]``, ``[size]``, ``[packed]``.
-_LAYOUT = re.compile(r"\[([^/\]]*)(?:/([^\]]*))?\]")
 #: A text cut at the records it writes out: literal parts and :class:`_Record`.
 _Parts = tuple["str | _Record", ...]
 
@@ -47,7 +47,7 @@ class _Record:
 
     def text(self) -> str:
         members = [f"{name}:{_text(held)};" for name, held in self.members]
-        if self.head.startswith("union"):
+        if self.head.partition("[")[0] == "union":
             members.sort()  # every member of a union starts at its beginning
         return f"{self.head}{{{''.join(members)}}}"
 
@@ -127,6 +127,12 @@ def _kept_record(old: _Record, new: _Record) -> bool:
     return True
 
 
+def is_record(text: str) -> bool:
+    """Whether *text* writes out one record and nothing around it."""
+    parts = [part for part in _parse(text) if part]
+    return len(parts) == 1 and isinstance(parts[0], _Record)
+
+
 def member_texts(text: str | None) -> dict[str, str]:
     """What *text* says of each member of the record it writes out."""
     record = _first_record(text)
@@ -139,11 +145,12 @@ def has_natural_layout(text: str | None, record: RecordType) -> bool:
     unnamed = _first_record(text)
     if unnamed is None:
         return False  # its producer could not say
-    stated = _LAYOUT.search(unnamed.head)
-    if stated is None:
+    # ``struct[size/align]``, ``struct[size]`` or ``struct[packed]``.
+    stated = unnamed.head.partition("[")[2].partition("]")[0]
+    if not stated:
         return True  # an attribute would have been named
-    size, align = stated.groups()
-    if align is None:  # DWARF counts bytes, and names an alignment as such
+    size, _, align = stated.partition("/")
+    if not align:  # DWARF counts bytes, and names an alignment as such
         return size.isdigit() and int(size) * 8 == record.size_bits
     return (size, align) == (str(record.size_bits), str(record.alignment_bits))
 
@@ -179,4 +186,4 @@ def _shape_content(shape: EmbeddedAggregate, spelling: str) -> str | None:
 
 def _unread(spelling: str) -> bool:
     # The enumerators of an unnamed enum are compared on their own.
-    return _ENUM.search(spelling) is None and is_nameless(spelling)
+    return "enum" not in IDENT_RE.findall(spelling) and is_nameless(spelling)

@@ -53,7 +53,7 @@ from .public_surface import (
 )
 from .same_type_slots import ResolvedSlots, written_alias
 from .template_surface import strip_template_args
-from .unnamed_layout import canonical_record_text
+from .unnamed_layout import canonical_record_text, is_record
 
 __all__ = ["identity_change"]
 
@@ -148,7 +148,7 @@ def _unnamed_target_changes(
             and spells_unnamed_record(before)
             and spells_unnamed_record(after)
         ):
-            if before.endswith("}") and all(
+            if is_record(before) and all(
                 (record := side.type_by_name(name)) is not None and record.fields
                 for side in (old, new)
             ):
