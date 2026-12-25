@@ -45,6 +45,9 @@ _KINDS = frozenset(
         ChangeKind.VAR_ADDED,
         ChangeKind.CONSTANT_REMOVED,
         ChangeKind.CONSTANT_ADDED,
+        # A form's own detector may already have read the new value.
+        ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+        ChangeKind.CONSTANT_CHANGED,
     }
 )
 _TRIGGERS = frozenset(
@@ -53,9 +56,6 @@ _TRIGGERS = frozenset(
         ChangeKind.TYPE_REMOVED,
         ChangeKind.CONSTANT_REMOVED,
     }
-)
-_VALUE_CHANGED = frozenset(
-    {ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, ChangeKind.CONSTANT_CHANGED}
 )
 
 
@@ -136,7 +136,6 @@ def join_constant_forms(
     removed = {
         before.name_of(change) for change in changes if change.kind in _TRIGGERS
     } & moved
-    reported = {change.symbol for change in changes if change.kind in _VALUE_CHANGED}
 
     def joined(change: Change) -> bool:
         return change.kind in _KINDS and any(
@@ -147,7 +146,7 @@ def join_constant_forms(
         *(change for change in changes if not joined(change)),
         *(
             _finding(name, before.values[name], after.values[name])
-            for name in sorted(removed - reported)
+            for name in sorted(removed)
         ),
     ]
 
@@ -162,11 +161,7 @@ def _finding(name: str, old: tuple[str, int], new: tuple[str, int]) -> Change:
         )
         values = (old_form, new_form)
     else:
-        kind = (
-            ChangeKind.PUBLIC_MACRO_VALUE_CHANGED
-            if _MACRO in (old_form, new_form)
-            else ChangeKind.CONSTANT_CHANGED
-        )
+        kind = _OTHER_VALUE[old_form]
         what = (
             f"Public constant {name!r} changed value from {old_value} "
             f"({old_form}) to {new_value} ({new_form})."
@@ -183,6 +178,13 @@ def _finding(name: str, old: tuple[str, int], new: tuple[str, int]) -> Change:
     )
 
 
+#: Existing callers hold the value the old form gave them, so another value is
+#: judged as it is for that form.
+_OTHER_VALUE = {
+    _MACRO: ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+    _ENUMERATOR: ChangeKind.ENUM_MEMBER_VALUE_CHANGED,
+    _CONSTANT: ChangeKind.CONSTANT_CHANGED,
+}
 _ARTICLE = {
     _MACRO: "a macro",
     _ENUMERATOR: "an enumerator",

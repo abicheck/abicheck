@@ -343,7 +343,9 @@ def test_a_constant_that_changes_form_is_one_finding(tmp_path, backend):
             name = f"{before.upper()}_TO_{after.upper()}_{value}_END"
             old += _FORMS[before].format(name=name, value=5)
             new += _FORMS[after].format(name=name, value=value)
-            expected[name] = verdict
+            # A renumbered enumerator is a break, whatever declares it now.
+            renumbered = before == "enumerator" and value != 5
+            expected[name] = Verdict.BREAKING if renumbered else verdict
     old += "#define GONE_END 5\n"
     findings = _findings(_compare(tmp_path, backend, old, new))
     expected["GONE_END"] = Verdict.API_BREAK

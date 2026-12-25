@@ -178,7 +178,7 @@ def test_a_macro_and_an_enumerator_of_one_name_are_one_constant():
         ("public_constant_form_changed", "LIM")
     ]
     assert _forms([removed], old, _constants(macros={"LIM": "6"})) == [
-        ("public_macro_value_changed", "LIM")
+        ("enum_member_value_changed", "LIM")  # what an old caller holds
     ]
     kept = [("type_removed", "[enumerator LIM]")]
     # Gone, unevaluated, or read by a pass that cannot be compared.

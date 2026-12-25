@@ -38,6 +38,7 @@ from ..model.resolved_type import (
     slot_key,
     typedef_of_slot,
 )
+from ..model.source_name_table import INLINE_NAMESPACE, family_rows
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import shape_changes
 from .unnamed_layout import (
@@ -129,6 +130,30 @@ class ResolvedSlots:
             and (alias := typedef_of_slot(key)) is not None
         )
 
+    @memoized_property
+    def _inline_namespaces(self) -> tuple[list[str], list[str]]:
+        """Each side's inline namespaces, a nested one before its own scope."""
+        old, new = (
+            sorted(
+                family_rows(side.cxx_source_names or {}, INLINE_NAMESPACE),
+                key=len,
+                reverse=True,
+            )
+            for side in self._sides
+        )
+        return old, new
+
+    def _comparable(self, text: str, other: int) -> str:
+        """*text* without the namespaces that are inline on side *other*.
+
+        CastXML leaves out a namespace that is inline, so one type is ``a::S``
+        while ``a::v1`` is inline and ``a::v1::S`` once it is not."""
+        for name in self._inline_namespaces[other]:
+            if name in text:
+                scope, found, _ = name.rpartition("::")
+                text = re.sub(rf"(?<![\w:]){re.escape(name)}::", scope + found, text)
+        return text
+
     def same(self, key: str, written_old: str, written_new: str) -> bool:
         """Whether the slot provably has one type on both sides."""
         before = self.old.get(key)
@@ -219,6 +244,7 @@ class ResolvedSlots:
             before is None
             or after is None
             or canonical_record_text(before) == canonical_record_text(after)
+            or self._comparable(before, 1) == self._comparable(after, 0)
             or _written(written_old) != _written(written_new)
             or not self.changed_aliases.isdisjoint(_IDENTIFIER.findall(written_old))
         ):

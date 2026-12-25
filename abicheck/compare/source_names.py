@@ -459,12 +459,14 @@ def _variable_templates(old: _Side, new: _Side) -> Iterator[Change]:
 
 
 def _still_named(name: str, new: _Side) -> bool:
-    """Whether a class template's name has another declaration."""
+    """Whether a class template's name has another declaration.
+
+    A using-declaration is none: ``compare/retained_names`` decides whether the
+    template it reaches is the same one, and grades the removal by that."""
     return (
         name in new.typedefs
         or name in new.callables
         or keys.TEMPLATE_ALIAS + name in new.table
-        or keys.USING + name in new.table
         or _inherited(name, keys.TEMPLATE_CLASS, new)
         or _inherited(name, keys.TEMPLATE_ALIAS, new)
     )

@@ -262,7 +262,11 @@ class _Equivalence:
             return before == after
         if old_name is None or new_name is None:
             return False
-        if new_name not in self.new.reached(old_name):
+        if new_name not in self.new.reached(old_name) and (
+            # ``a::S`` of an inline ``a::v1`` is ``a::v1::S`` once another
+            # version is the inline one: its own name, not what the old finds.
+            self.old.transparent(new_name) != old_name
+        ):
             return False
         if old_name == new_name:
             return True
@@ -603,8 +607,12 @@ class _Retained:
                 or len(before.params) != len(after.params)
             ):
                 return False
-            if before.is_compiler_generated and after.is_compiler_generated:
-                return self._other_version(before, change)
+            if (
+                before.is_compiler_generated
+                and after.is_compiler_generated
+                and self._other_version(before, change)
+            ):
+                return True
             scope = sides.old.transparent(function_name(before)).rpartition("::")[0]
             pairs = [
                 (before.return_type, after.return_type),
