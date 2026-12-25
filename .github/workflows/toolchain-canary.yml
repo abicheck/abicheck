@@ -28,8 +28,8 @@ name: Toolchain canaries
 #                   gcc/g++/cc/c++ on PATH all point at it. castxml stays the
 #                   pinned one from setup-castxml.
 #   xcode-newest    the newest released (non-beta, non-RC) Xcode installed on
-#                   the newest GA macOS runner label, macos-26 (bump the label
-#                   when a newer one goes GA). castxml stays the pinned
+#                   the newest GA macOS runner label, macos-26, 4 shards (bump the
+#                   label when a newer one goes GA). castxml stays the pinned
 #                   conda-forge build that integration.yml uses on macOS.
 #
 # Non-blocking by construction: this workflow runs on a weekly schedule and
@@ -114,10 +114,27 @@ jobs:
             min_executed: '20'
             addopts: '-n auto --dist worksteal -v --shard=4/4 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: xcode
-            # Explicit newest GA label, not macos-latest (which trails it).
+            # Explicit newest GA label, not macos-latest (which trails it). One leg
+            # had run 82% of the suite when its 140 minutes ended.
             os: macos-26
+            shard: 1
             min_executed: '20'
-            addopts: '-n auto --dist worksteal -v'
+            addopts: '-n auto --dist worksteal -v --shard=1/4 --shard-weights=tests/shard_weights_integration.json'
+          - toolchain: xcode
+            os: macos-26
+            shard: 2
+            min_executed: '20'
+            addopts: '-n auto --dist worksteal -v --shard=2/4 --shard-weights=tests/shard_weights_integration.json'
+          - toolchain: xcode
+            os: macos-26
+            shard: 3
+            min_executed: '20'
+            addopts: '-n auto --dist worksteal -v --shard=3/4 --shard-weights=tests/shard_weights_integration.json'
+          - toolchain: xcode
+            os: macos-26
+            shard: 4
+            min_executed: '20'
+            addopts: '-n auto --dist worksteal -v --shard=4/4 --shard-weights=tests/shard_weights_integration.json'
     env:
       TOOLCHAIN: ${{ matrix.toolchain }}
       CANARY_LOG: canary-${{ matrix.toolchain }}${{ matrix.shard && format('-shard{0}', matrix.shard) || '' }}.log

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -117,14 +118,14 @@ def test_a_dump_keeps_every_standard_record_a_public_slot_names(
         "void take(const std::vector<char>& p);\n"
         "std::vector<short> give();\n"
         "extern std::vector<double> table;\n"
-        "extern std::map<int, int> index;\n"
+        "extern std::map<int, int> lookup;\n"
         "struct Derived : std::vector<long> {};\n"
     )
     source = tmp_path / "api.cpp"
     source.write_text(
         '#include "api.hpp"\nvoid take(const std::vector<char>&) {}\n'
         "std::vector<short> give() { return {}; }\nstd::vector<double> table;\n"
-        "std::map<int, int> index;\nvoid use(Holder, Derived) {}\n"
+        "std::map<int, int> lookup;\nvoid use(Holder, Derived) {}\n"
     )
     lib = tmp_path / "libapi.so"
     subprocess.run(["g++", "-shared", "-fPIC", "-o", str(lib), str(source)], check=True)
@@ -139,8 +140,13 @@ def test_a_dump_keeps_every_standard_record_a_public_slot_names(
     assert proc.returncode == 0, proc.stderr
     types = json.loads(out.read_text())["sections"]["types"]["payload"]["types"]
     elements = {
-        t["qualified_name"].partition("<")[2].partition(",")[0].rstrip(">")
+        found[1]
         for t in types
-        if (t.get("qualified_name") or "").startswith("std::vector<")
+        # libc++'s own ``vector`` is in the inline namespace ``std::__1``.
+        if (
+            found := re.match(
+                r"std::(?:__1::)?vector<(\w+)", t.get("qualified_name") or ""
+            )
+        )
     }
     assert elements == {"int", "char", "short", "double", "long"}

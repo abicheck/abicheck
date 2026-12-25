@@ -49,6 +49,10 @@ from click.testing import CliRunner
 
 import abicheck.extract.headers.clang.abi_target as abi_target
 from abicheck.extract.headers import sysinc
+from abicheck.model import AbiSnapshot, Fact, Function
+from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
+from abicheck.model.macho_facts import MachoExport, MachoMetadata
+from abicheck.model.pe_facts import PeExport, PeMetadata
 
 _DEFAULTS = {
     "x86_64-pc-windows-msvc": ("x86_64", "msvc"),
@@ -90,6 +94,31 @@ def _oracle(
     if probe is not None and probe.startswith(f"{arch}-") and "mingw" in probe:
         return f"--target={probe}"
     return f"--target={arch}-w64-windows-gnu"
+
+
+@pytest.mark.parametrize("declared", [False, True])
+@pytest.mark.parametrize("platform", ["pe", "elf", "macho"])
+def test_the_binarys_abi_is_read_from_exports_no_header_declares(
+    platform: str, declared: bool
+) -> None:
+    """The graph parse used only the declared exports. With none of them in the
+    header it took clang's own default ABI, unlike the primary pass."""
+    metadata = {
+        "pe": lambda: PeMetadata(exports=[PeExport(name="_Z1fv", ordinal=1)]),
+        "elf": lambda: ElfMetadata(symbols=[ElfSymbol(name="_Z1fv")]),
+        "macho": lambda: MachoMetadata(exports=[MachoExport(name="_Z1fv")]),
+    }[platform]()
+    own = Function(name="g", mangled="?g@@YAXXZ", return_type="void")
+    own.binary_exported_fact = Fact.present(False)
+    functions = [own]
+    if declared:
+        functions.append(Function(name="f", mangled="_Z1fv", return_type="void"))
+    snap = AbiSnapshot(
+        library="l", version="1", functions=functions, **{platform: metadata}
+    )
+    names = abi_target.binary_exported_names(snap)
+    assert names == {"_Z1fv"}
+    assert abi_target.exported_cxx_abi(names) == "itanium"
 
 
 @pytest.mark.parametrize(

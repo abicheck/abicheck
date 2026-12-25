@@ -172,7 +172,7 @@
       "abicheck/extract/headers/castxml/source_contracts.py": "fe83ac36d73d1005712352bdab74c5f392bf66b679ca2940dba9649526042c8d",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
       "abicheck/extract/headers/castxml/specialization_completion.py": "2180f7dc9af0c26e93ecf40d2857e205e0ee561462741648d79349f89a84b9ec",
-      "abicheck/extract/headers/castxml/specialization_names.py": "f3a28c2730e83162806ca0bcb22ae0b31317686ff24c46725e59e967d699e3c3",
+      "abicheck/extract/headers/castxml/specialization_names.py": "89d213a03522b732dff4f2a405c3ba1170478b78327f1d3a4353e79062bdee1d",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
       "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
@@ -186,7 +186,7 @@
       "abicheck/extract/headers/castxml/vector_spellings.py": "afd555d8abb9f8bf82dfa056a26b456618ea156be3b262e8773982a80695c615",
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
-      "abicheck/extract/headers/clang/abi_target.py": "2332941ddd9977c3f887b9ae3316bee3555e32ecd85a955ed45d5e7ab11adb16",
+      "abicheck/extract/headers/clang/abi_target.py": "8ef0582d25568446ca355199324fd1a3ac96f4bae3832cd989e7c55df98567e5",
       "abicheck/extract/headers/clang/address_probe.py": "7e8becc8b98ff9156315be00a4a41f888216166bb442642859aa8ed7994fe67f",
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
@@ -391,10 +391,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "d52653452bde68b25a467d9daf77c3e96d2f08b095b68bf9718fdb765cbdae94",
+    "fingerprint": "7d4784c3494ccb8c72bc7c16a5471e7818521aac6792313aadf19e9f75ad18af",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states and read decltype expressions in standard names and collapse standard instances over lambdas  Dependency scoping also keeps the record a slot's recorded identity names, and a build-packing decorator parameter was renamed (no fact changes there).  Probe files are written and read as UTF-8 on every host."
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states and read decltype expressions in standard names and collapse standard instances over lambdas  Dependency scoping also keeps the record a slot's recorded identity names, and a build-packing decorator parameter was renamed (no fact changes there).  Probe files are written and read as UTF-8 on every host. a record keeps its own scope when a member's mangling is read too deep; the header graph takes the binary's ABI from the export table"
   },
   "resolver": {
     "files": {

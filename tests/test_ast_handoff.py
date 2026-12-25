@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 from contextlib import ExitStack
 from pathlib import Path
@@ -38,6 +39,10 @@ _HEADERS = {
 #: The third names a specialization no declaration completes: clang's document is
 #: read, found incomplete, and written again with the specialization completed.
 _CLANG_RUNS = {"templates": 1, "inline": 1, "constexpr": 3}
+if sys.platform == "win32":
+    # The graph is parsed after the dump there, whose exports give the target, so
+    # it reads the completed document.
+    _CLANG_RUNS["constexpr"] = 2
 
 
 _Seen = list[tuple[Path, Any]]

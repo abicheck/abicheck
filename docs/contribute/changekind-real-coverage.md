@@ -147,7 +147,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `rpath_type_changed` | RISK | 0 | 0 | 1 |
 | `rtti_inheritance_changed` | BREAKING | 0 | 0 | 2 |
 | `runpath_changed` | COMPATIBLE | 2 | 0 | 0 |
-| `runtime_floor_raised` | RISK | 1 | 0 | 3 |
+| `runtime_floor_raised` | RISK | 1 | 0 | 4 |
 | `runtime_needed_unresolved` | RISK | 0 | 0 | 1 |
 | `runtime_symbol_provider_changed` | RISK | 0 | 0 | 1 |
 | `runtime_weak_resolution_changed` | RISK | 0 | 0 | 1 |

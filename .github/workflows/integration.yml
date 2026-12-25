@@ -391,7 +391,8 @@ jobs:
     # macOS has its own workflow, macos.yml.
     name: integration (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 55
+    # Every cell of the suite had run 97% when its 55 minutes ended.
+    timeout-minutes: 90
     env:
       # Pull requests: only what depends on the platform (see the header).
       LANE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'integration' || 'integration-platform' }}

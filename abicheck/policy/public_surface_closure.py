@@ -132,6 +132,7 @@ from .public_surface_index import (
     _is_real_type,
     _record_origin,
     _symbol_keys,
+    exports_function,
     observed_complete_destructor,
 )
 from .public_template_instantiations import (
@@ -297,13 +298,12 @@ def _seed_public_roots(
     has_public = False
     declarations = snap.declarations
     index_method_removals(snap, surface, declarations.functions)
-    elf = snap.elf
+    exported = exports_function(snap)
     for fn in declarations.functions:
         keys = _symbol_keys(fn.name, fn.mangled)
         public = in_public_surface(fn)
-        if public and elf is not None and fn.mangled[:1] == "~":
-            if (dtor := observed_complete_destructor(fn, elf)) is not None:
-                keys.add(dtor)
+        if public and fn.mangled[:1] == "~":
+            keys.update(filter(None, [observed_complete_destructor(fn, exported)]))
         surface.all_symbols |= keys
         _record_origin(surface, keys, getattr(fn, "origin", ScopeOrigin.UNKNOWN))
         if public:
