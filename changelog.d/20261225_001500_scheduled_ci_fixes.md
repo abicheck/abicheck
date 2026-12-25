@@ -23,3 +23,6 @@
   `type_vtable_changed` when they are only declared in another order, for
   example when an inherited virtual destructor becomes an explicit one. Bases
   in other namespaces are now followed by identity.
+- CastXML reads headers that include `<functional>`, or `<ranges>` in C++20,
+  from GCC 16's standard library below C++23. They failed with "explicit object
+  parameters are incompatible with C++ standards before C++2b".

@@ -20,9 +20,11 @@ import os
 import re
 import subprocess
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from ....storage.cache_integrity import evict_with_derived
 from ....storage.derived_ast import carries_superseded_ast
 from ..ast_config import clang_aggregate_text
 from .ast_inner import ast_inner
@@ -30,7 +32,12 @@ from .context import node_file
 from .explicit_specialization_records import SpecializationContext
 from .template_param_indexes import build_template_param_indexes
 
-__all__ = ["complete_named_specializations", "named_specializations"]
+__all__ = [
+    "complete_named_specializations",
+    "entry_needs_completion",
+    "named_specializations",
+    "parse_completed",
+]
 
 log = logging.getLogger(__name__)
 
@@ -149,6 +156,51 @@ def named_specializations(root: _Node, headers: Iterable[Path]) -> tuple[str, ..
         if spelling and not _UNSPELLABLE.search(spelling):
             names.add("::" + "::".join((*scope, spelling)))
     return tuple(sorted(names))
+
+
+def _uncompleted_mark(entry: Path) -> Path:
+    return entry.with_name(entry.name + ".uncompleted")
+
+
+def parse_completed(
+    result: subprocess.CompletedProcess[str],
+    entry: Path | None,
+    headers: list[Path],
+    aggregate: Path,
+    run: Callable[[], subprocess.CompletedProcess[str]],
+    parse: Callable[[subprocess.CompletedProcess[str]], _Node],
+) -> _Node:
+    """The tree of *result* with its named specializations complete.
+
+    *entry* is the cache entry *parse* writes, if any. It is marked as
+    uncompleted before it exists and until a tree was completed: a consumer
+    that takes a derived form of the document has no tree, so nothing
+    completes the entry it leaves behind.
+    """
+    mark = None if entry is None else _uncompleted_mark(entry)
+    if mark is not None:
+        with suppress(OSError):
+            mark.touch()
+    root = complete_named_specializations(parse(result), headers, aggregate, run, parse)
+    if mark is not None and not carries_superseded_ast(root):
+        mark.unlink(missing_ok=True)
+    return root
+
+
+def entry_needs_completion(root: _Node, headers: Iterable[Path], entry: Path) -> bool:
+    """Whether *root*, read from *entry*, still names incomplete specializations.
+
+    Such an entry is dropped with everything derived from it, for the caller
+    to parse again. One with nothing to complete loses its mark.
+    """
+    mark = _uncompleted_mark(entry)
+    if carries_superseded_ast(root) or not mark.exists():
+        return False
+    if named_specializations(root, headers):
+        evict_with_derived(entry)
+        return True
+    mark.unlink(missing_ok=True)
+    return False
 
 
 def complete_named_specializations(

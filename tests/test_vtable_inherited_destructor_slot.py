@@ -222,3 +222,43 @@ def test_a_moved_destructor_of_its_own_is_reported(tmp_path: Path, cxx: str) -> 
     CliRunner().invoke(main, ["compare", *libs, "-o", f"json={out}"])
     changes = json.loads(out.read_text(encoding="utf-8"))["changes"]
     assert "D" in {c["symbol"] for c in changes if c["kind"] == "type_vtable_changed"}
+
+
+@pytest.mark.known_gap_canary
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
+def test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers(
+    tmp_path: Path,
+) -> None:
+    """Without its field the virtual base is nearly empty and becomes primary,
+    which moves the derived class's own virtual from slot 0 to 1."""
+    if shutil.which("g++") is None or shutil.which("castxml") is None:
+        pytest.skip("requires g++ and castxml")
+    sides = {}
+    for name, member in (("old", " bool m;"), ("new", "")):
+        header = tmp_path / f"{name}.hpp"
+        header.write_text(
+            f"struct B {{ virtual int f(long long);{member} }};\n"
+            "struct D : virtual B { virtual int g(long); };\n"
+        )
+        src = tmp_path / f"{name}.cpp"
+        src.write_text(
+            f'#include "{name}.hpp"\n'
+            "int B::f(long long) { return 0; }\nint D::g(long) { return 0; }\n"
+        )
+        lib = tmp_path / f"lib{name}.so"
+        cmd = ["g++", "-g", "-shared", "-fPIC", str(src), "-o", str(lib)]
+        subprocess.run(cmd, check=True)
+        sides[name] = (str(lib), f"{name}={header}")
+    libs = [lib for lib, _ in sides.values()]
+    headers = [arg for _, spec in sides.values() for arg in ("--header", spec)]
+    named = {}
+    for lane, extra in (("debug", []), ("headers", headers)):
+        out = tmp_path / f"{lane}.json"
+        CliRunner().invoke(main, ["compare", *libs, *extra, "-o", f"json={out}"])
+        report = json.loads(out.read_text(encoding="utf-8"))
+        assert report["verdict"] == "BREAKING"
+        named[lane] = "_ZN1D1gEl" in {
+            c["symbol"] for c in report["changes"] if c["kind"] == "type_vtable_changed"
+        }
+    assert named == {"debug": True, "headers": False}
