@@ -177,27 +177,33 @@ def test_main_is_compared_with_its_previous_day() -> None:
 
 
 TITLE = "Performance, daily comparison"
-COMPARISONS = {
-    "Measure base branch": "success",
-    "Measure head and compare to base": "failure",
-    "Measure base and gate head against it": "success",
-    "Header-graph: Measure base branch": "success",
-    "Header-graph: Measure head and compare to base": "success",
-}
-#: What the steps of a failed run came to, by run.
-FAILED_RUNS = {
-    9: COMPARISONS,
-    7: {},
-    # The step that compares ran, on a base that was never measured.
-    5: {**COMPARISONS, "Header-graph: Measure base branch": "failure"},
+MADE = "Daily run: every comparison was made"
+#: How that step of the two jobs ended in a failed run, by run.
+FAILED_RUNS = {9: ["success", "success"], 7: [], 5: ["success", "failure"]}
+REPORTS = {
+    "regression": ["head.json", "head-memory.json"],
+    "l2-cli-perf": [
+        "reports/perf/l2_cli_gated.json",
+        "base_header_graph.json",
+        "reports/perf/header_graph.json",
+    ],
 }
 
 
-def test_the_daily_base_asks_for_steps_that_exist() -> None:
-    steps = {s.get("name") for job in JOBS.values() for s in job["steps"]}
-    assert set(COMPARISONS) <= steps
-    script = JOBS["classify"]["steps"][-1]["run"]
-    assert all(f'ended("{name}";' in script for name in COMPARISONS)
+@pytest.mark.skipif(not have_bash(), reason="needs bash")
+@pytest.mark.parametrize("job", REPORTS)
+def test_a_missing_report_fails_the_daily_run(tmp_path: Path, job: str) -> None:
+    step = find_run_step("performance.yml", job, MADE)
+    assert JOBS[job]["steps"][-1]["name"] == MADE
+    assert f'"{MADE}"' in JOBS["classify"]["steps"][-1]["run"]
+    body = "".join(str(s.get("run", "")) for s in JOBS[job]["steps"][:-1])
+    for missing in [None, *REPORTS[job]]:
+        name = str(missing).replace("/", "_")
+        files = {path: "{}" for path in REPORTS[job] if path != missing}
+        workspace = make_workspace(tmp_path / name, files=files)
+        result = run_step(step, workspace=workspace, env={})
+        assert (result.returncode == 0) == (missing is None), result.stdout
+        assert missing is None or f"--json-out {missing}" in body
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -268,10 +274,10 @@ esac
 """,
         encoding="utf-8",
     )
-    for number, steps in FAILED_RUNS.items():
-        listed = [{"name": n, "conclusion": c} for n, c in steps.items()]
+    for number, ends in FAILED_RUNS.items():
+        jobs = [{"steps": [{"name": MADE, "conclusion": end}]} for end in ends]
         (stubs / f"{number}.json").write_text(
-            json.dumps({"jobs": [{"steps": listed}, {"steps": []}]}), encoding="utf-8"
+            json.dumps({"jobs": [{"steps": []}, *jobs]}), encoding="utf-8"
         )
     stub.chmod(0o755)
     result = run_step(

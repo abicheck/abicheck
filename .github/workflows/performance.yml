@@ -157,7 +157,7 @@ jobs:
             # From the commit that the previous daily run compared, however
             # late either run started: scheduled runs here start up to 20
             # hours late, so a window of time would leave commits out. A run
-            # that failed counts only if it got as far as every comparison.
+            # that failed counts only if its last steps found every comparison.
             base=
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/performance.yml/runs?event=schedule&branch=main&status=completed&per_page=50" \
               | jq -r --argjson own "$GITHUB_RUN_ID" '.workflow_runs | sort_by(-.id)[]
@@ -166,13 +166,8 @@ jobs:
                   | "\(.id) \(.conclusion) \(.head_sha)"')
             while read -r id conclusion sha; do
               if [ "$conclusion" = "failure" ] && ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
-                | jq -e '[.jobs[].steps[]] as $steps
-                    | def ended($name; $as): any($steps[]; .name == $name and (.conclusion | IN($as[])));
-                    ended("Measure base branch"; ["success"])
-                    and ended("Header-graph: Measure base branch"; ["success"])
-                    and ended("Measure head and compare to base"; ["success", "failure"])
-                    and ended("Measure base and gate head against it"; ["success", "failure"])
-                    and ended("Header-graph: Measure head and compare to base"; ["success", "failure"])' > /dev/null
+                | jq -e '[.jobs[].steps[] | select(.name == "Daily run: every comparison was made"
+                          and .conclusion == "success")] | length == 2' > /dev/null
               then
                 continue
               fi
@@ -443,7 +438,7 @@ jobs:
             --meta git_sha=${{ github.event.pull_request.head.sha || github.sha }} \
             --meta side=head \
             --meta os_image=${ImageOS:-unknown} \
-            --baseline base.json \
+            --baseline base.json --json-out head.json \
             --regress-tolerance 0.15 --regress-min-delta-seconds 0.1 \
             | tee regression.txt
 
@@ -503,7 +498,7 @@ jobs:
             --meta git_sha=${{ github.event.pull_request.head.sha || github.sha }} \
             --meta side=head \
             --meta os_image=${ImageOS:-unknown} \
-            --baseline base-memory.json \
+            --baseline base-memory.json --json-out head-memory.json \
             --regress-tolerance 100 \
             --regress-memory-tolerance 0.20 --regress-min-delta-mb 4 \
             | tee memory-regression.txt
@@ -534,6 +529,16 @@ jobs:
             base-memory.json
             memory-regression.txt
           if-no-files-found: warn
+
+      # The next daily run starts from this commit only if this step passes. Each
+      # harness writes its report after it has read the base, so a set-up that
+      # broke, or a base that could not be measured, leaves none.
+      - name: "Daily run: every comparison was made"
+        if: always() && github.event_name == 'schedule' && needs.classify.outputs.base != ''
+        run: |
+          for report in head.json head-memory.json; do
+            [ -s "$report" ] || { echo "::error::$report was not written"; exit 1; }
+          done
 
   # G31 Phase D: the header-only (L2) semantic graph's always-on attach cost
   # (service._attach_header_graph, unconditional since G31 Phase A). Report-only
@@ -998,6 +1003,16 @@ jobs:
             reports/perf/header_graph.json
             header_graph_regression.txt
           if-no-files-found: warn
+
+      # The next daily run starts from this commit only if this step passes. Each
+      # harness writes its report after it has read the base, so a set-up that
+      # broke, or a base that could not be measured, leaves none.
+      - name: "Daily run: every comparison was made"
+        if: always() && github.event_name == 'schedule' && needs.classify.outputs.base != ''
+        run: |
+          for report in reports/perf/l2_cli_gated.json base_header_graph.json reports/perf/header_graph.json; do
+            [ -s "$report" ] || { echo "::error::$report was not written"; exit 1; }
+          done
 
   # The extended axis sweep: shape, header count (1/8/32 over a shared
   # dependency closure), library count (1/2/5, shared and distinct header
