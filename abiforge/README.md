@@ -2733,7 +2733,7 @@ from the main L2 denominator because they deliberately vary the inputs.
 | --- | --- | --- |
 | Pointer to a record with packing 1, 2 or 4 | Measure layout and read byte 4 from an old client | Packing 1 and 2 give a risk without flags and a field-offset break with flags. Packing 4 stays clean. |
 | Unnamed argument changes from double to int | A frozen SysV caller puts 17 in XMM0 and 29 in RSI. The callee returns 29. A body-only edit still returns 17. | L2 and L2 plus DWARF see the same prototype and explain the unverified variadic protocol. Count the missed client break separately. |
-| A public macro needs another argument | The old executable returns 17 but its source stops compiling. A private macro edit keeps both clients working. | L2 sees no change. L4 replay identifies the public edit and leaves the control clean. |
+| A public macro needs another argument | The old executable returns 17 but its source stops compiling. A private macro edit keeps both clients working. | L2 and L4 replay both identify the public edit and leave the control clean. |
 
 ### Hidden C contracts with a frozen caller
 
