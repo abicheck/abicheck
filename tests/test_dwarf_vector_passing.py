@@ -19,7 +19,7 @@ import pytest
 
 from abicheck.dwarf_unified import parse_dwarf
 from abicheck.extract.dwarf_reduced_units import omits_declarations
-from abicheck.extract.dwarf_value_abi_trait import comparable_traits
+from abicheck.extract.dwarf_value_abi_trait import comparable_traits, stated_traits
 from abicheck.extract.dwarf_vector_passing import _ARCH_BYTES, register_bytes
 from tests._abicheck_subprocess import abicheck_command
 
@@ -180,7 +180,7 @@ def test_a_stated_place_is_where_a_caller_puts_the_vector(
         check=True,
         capture_output=True,
     )
-    traits = parse_dwarf(library)[1].value_abi_traits
+    traits = stated_traits(parse_dwarf(library)[1])
     places = _passed(cc, flags, tmp_path)
     for name in NAMES:
         parts = traits[f"use_{name}"].split("|")
@@ -229,7 +229,7 @@ def test_a_vector_after_others_is_where_the_function_reads_it(
         text=True,
         check=True,
     ).stdout
-    traits = parse_dwarf(library)[1].value_abi_traits
+    traits = stated_traits(parse_dwarf(library)[1])
     decided = 0
     for number, types in enumerate(FULL.values()):
         body = re.search(rf"^f{number}:(.*?)\n\tret", text, re.M | re.S)
@@ -270,7 +270,7 @@ def test_a_callers_switches_do_not_move_a_function(cc: str, tmp_path: Path) -> N
         subprocess.run(
             [cxx, "-shared", *order, "-o", library], cwd=tmp_path, check=True
         )
-        traits = parse_dwarf(library)[1].value_abi_traits
+        traits = stated_traits(parse_dwarf(library)[1])
         for name in ("fun", "_ZN1K2goEDv8_f", "_ZN1K2stEDv8_f"):
             stated = {
                 p.split(":")[1] for p in traits[name].split("|") if "@vector" in p

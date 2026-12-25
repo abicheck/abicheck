@@ -63,7 +63,7 @@ def with_typedefs_expanded(spelling: str, targets: Mapping[str, str]) -> str:
         return spelling
     names = "|".join(map(re.escape, targets))
     text = re.sub(
-        rf"(?<![\w:])((?:const |volatile )*)({names})(?![\w:])",
+        rf"(?<![\w:])(?<!\bconst )(?<!\bvolatile )((?:const |volatile )*)({names})(?![\w:])",
         lambda m: qualified(m[1], targets[m[2]]),
         spelling,
     )

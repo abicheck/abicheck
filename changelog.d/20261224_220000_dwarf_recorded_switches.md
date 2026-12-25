@@ -26,9 +26,12 @@
   typedefs GCC leaves out are not reported as removed.
 - A changed typedef of an atomic type is reported when both libraries have the
   typedef and only one build can write `_Atomic`. It was dropped from both.
-- Text inside a compiler argument, as in `-D NOTE=hi\ -mavx`, is no longer read
+- Text inside an argument Clang records, as in `-D NOTE=hi\ -mavx`, is no longer read
   as a switch, and `-mavx256-split-unaligned-load` no longer counts as AVX.
 - A unit whose functions take only `void *` is no longer taken for one built
   with `-g1` when GCC does not record its switches.
 - Malformed qualifier chains no longer hang the scan, and an address index past
   the end of its table is no longer read from the next one.
+- Where a function takes a wide vector is stored apart from the value-passing
+  traits, so an earlier release that reads a snapshot written by this one
+  reports no change of its own.

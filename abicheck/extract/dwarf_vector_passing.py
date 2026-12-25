@@ -24,10 +24,11 @@ from itertools import islice
 from typing import Any
 
 from ..dwarf_utils import attr_int, resolve_type_die, unit_producer, vector_byte_size
+from ..model.dwarf_facts import AdvancedDwarfMetadata
 from ..model.execution_cache import memoized
 from ..model.producer_switches import producer_words
 from .dwarf_optimizer_units import is_optimizer_producer
-from .dwarf_value_abi_trait import VALUE_ABI_TRAIT_UNKNOWN
+from .dwarf_value_abi_trait import VALUE_ABI_TRAIT_UNKNOWN, slot_order
 
 __all__ = [
     "VECTOR_SLOT",
@@ -37,7 +38,7 @@ __all__ = [
     "wide_vector",
 ]
 
-#: What marks a slot's vector place in a value-ABI trait fingerprint.
+#: What marks a slot's vector place among the value-ABI traits.
 VECTOR_SLOT = "@vector"
 _WIDE = (32, 64)
 _MAX_DEPTH = 16
@@ -288,15 +289,17 @@ class DefinedPlaces:
         self._completed: set[int] = set()
 
     def record(
-        self, traits: dict[str, str], key: str, parts: list[str], die: Any
+        self, meta: AdvancedDwarfMetadata, key: str, parts: list[str], die: Any
     ) -> None:
-        """Add *key*'s *parts*, read from *die*, to *traits*."""
+        """Add *key*'s *parts*, read from *die*, to *meta*."""
         placed = [part for part in parts if VECTOR_SLOT in part]
         if "DW_AT_declaration" in die.attributes:
             if placed:
                 self._declared[die.offset] = key, placed
                 placed = []
-        _merge(traits, key, [p for p in parts if VECTOR_SLOT not in p], placed)
+        if plain := [part for part in parts if VECTOR_SLOT not in part]:
+            meta.value_abi_traits[key] = "|".join(plain)
+        _place(meta.vector_places, key, placed)
 
     def completes(self, die: Any, cu: Any) -> None:
         """Note the declaration in this unit that *die* is the definition of."""
@@ -305,28 +308,20 @@ class DefinedPlaces:
             base = 0 if named.form == "DW_FORM_ref_addr" else cu.cu_offset
             self._completed.add(named.value + base)
 
-    def settle(self, traits: dict[str, str]) -> None:
+    def settle(self, meta: AdvancedDwarfMetadata) -> None:
         """State the places of the members this unit defines."""
         for offset in self._completed & self._declared.keys():
             key, placed = self._declared[offset]
-            _merge(traits, key, [], placed)
+            _place(meta.vector_places, key, placed)
 
 
-def _merge(
-    traits: dict[str, str], key: str, plain: list[str], placed: list[str]
-) -> None:
+def _place(places: dict[str, str], key: str, placed: list[str]) -> None:
     """Two definitions that disagree, as inline ones can, leave a place unknown."""
-    known = [part for part in traits.get(key, "").split("|") if part]
-    slots = dict(p.split(":", 1) for p in known if VECTOR_SLOT in p)
+    if not placed:
+        return
+    known = places.get(key)
+    slots = dict(part.split(":", 1) for part in known.split("|")) if known else {}
     for slot, place in (part.split(":", 1) for part in placed):
         same = slots.get(slot, place) == place
         slots[slot] = place if same else VALUE_ABI_TRAIT_UNKNOWN
-    plain = plain or [part for part in known if VECTOR_SLOT not in part]
-    parts = [*plain, *(f"{slot}:{place}" for slot, place in slots.items())]
-    if parts:
-        traits[key] = "|".join(sorted(parts, key=_slot_order))
-
-
-def _slot_order(part: str) -> tuple[int, bool]:
-    slot = part.partition(":")[0].partition("@")[0]
-    return (-1 if slot == "ret" else int(slot[1:])), VECTOR_SLOT in part
+    places[key] = "|".join(f"{s}:{slots[s]}" for s in sorted(slots, key=slot_order))

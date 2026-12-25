@@ -109,12 +109,13 @@ def test_a_package_without_units_is_never_judged(
     llvm-dwp is asked next."""
     asked = []
 
-    def dwp(command: list[str], work: Path) -> None:
+    def dwp(command: list[str], work: Path) -> SimpleNamespace:
         asked.append(command[0])
         content = b"\x7fELF .debug_info.dwo" if packed else b"\x7fELF .debug_cu_index"
         (work / command[command.index("-o") + 1]).write_bytes(content)
+        return SimpleNamespace(returncode=0, stderr="", stdout="")
 
-    monkeypatch.setattr(dwarf_catalog, "_checked", dwp)
+    monkeypatch.setattr(dwarf_catalog, "_run", dwp)
     monkeypatch.setattr(dwarf_catalog, "_tool", lambda *names: names[0])
     tool = SimpleNamespace(
         id="gcc", cc="mips64el-linux-gnuabi64-gcc-12", arch="mips64el"
@@ -131,6 +132,73 @@ def test_a_package_without_units_is_never_judged(
     assert asked == ["mips64el-linux-gnuabi64-dwp", "llvm-dwp"]
 
 
+def _raises(exc: Exception):
+    def run(*_: object) -> None:
+        raise exc
+
+    return run
+
+
+_LATE = dwarf_catalog.Unavailable("dwp did not finish")
+_ABSENT = dwarf_catalog.Unavailable("dwp is not installed")
+
+
+@pytest.mark.parametrize(
+    ("status", "tool", "impossible"),
+    [
+        (-11, None, True),  # the crash itself
+        ("dwp: internal error in make_object, at dwp.cc:1064", None, True),
+        ("compile unit exceeds .debug_info section range: 9 >= 6", None, True),
+        ("No space left on device", None, False),
+        (0, None, True),  # it says success and packs nothing
+        (_LATE, None, False),
+        (0, _ABSENT, False),
+    ],
+)
+@pytest.mark.parametrize("cell", sorted(dwarf_catalog._NEVER_PACKED))
+def test_only_what_was_seen_of_a_packager_is_its_limit(
+    cell: tuple[str, str],
+    status: object,
+    tool: Exception | None,
+    impossible: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / f"{dwarf_catalog.LIBRARY}.dwp").write_bytes(b"\x7fELF")
+    said = status if isinstance(status, str) else ""
+    done = SimpleNamespace(returncode=1 if said else status, stderr=said, stdout="")
+    late = isinstance(status, Exception)
+    monkeypatch.setattr(
+        dwarf_catalog, "_run", _raises(status) if late else lambda *_: done
+    )
+    monkeypatch.setattr(
+        dwarf_catalog, "_tool", _raises(tool) if tool else lambda *names: names[0]
+    )
+    producer, step = cell
+    if tool and step == "llvm-dwp":
+        pytest.skip("no second packager is asked")
+    made = SimpleNamespace(id=producer, arch="any")
+    with pytest.raises(dwarf_catalog.Unavailable) as caught:
+        dwarf_catalog._pack(made, step, "dwp", tmp_path)
+    assert isinstance(caught.value, dwarf_catalog.Impossible) is impossible
+
+
+@pytest.mark.parametrize("encoding", ENCODINGS, ids=lambda e: e.name)
+def test_a_recorded_cell_is_judged_by_its_producers_rules(
+    encoding: Encoding, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A replay names the encoding only; run and replay must read it alike."""
+    used: list[Encoding] = []
+    monkeypatch.setattr(dwarf_catalog, "snapshot", lambda *_, **__: None)
+    monkeypatch.setattr(dwarf_catalog, "extraction_disclosures", lambda _: ())
+    monkeypatch.setattr(dwarf_catalog, "_judge", lambda *_: ())
+    monkeypatch.setattr(dwarf_catalog, "_score", lambda _, e, *__: used.append(e))
+    for producer in ("gcc13", *encoding.reduced_by):
+        result = dwarf_catalog.CellResult(producer, encoding.name)
+        dwarf_catalog.judge_cell(result, encoding, (), tmp_path)
+        assert used[-1].reduced == (encoding.reduced or producer != "gcc13")
+
+
 @pytest.mark.parametrize(
     ("said", "impossible"),
     [
@@ -140,11 +208,12 @@ def test_a_package_without_units_is_never_judged(
     ],
 )
 def test_only_a_limit_of_the_format_tool_is_impossible(
-    said: str, impossible: bool, tmp_path: Path
+    said: str, impossible: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    script = ["sh", "-c", f"echo '{said}' >&2; exit 1"]
+    failed = SimpleNamespace(returncode=1, stderr=said, stdout="")
+    monkeypatch.setattr(dwarf_catalog, "_run", lambda *_: failed)
     with pytest.raises(dwarf_catalog.Unavailable) as caught:
-        dwarf_catalog._checked(script, tmp_path)
+        dwarf_catalog._checked(["dwz"], tmp_path)
     assert isinstance(caught.value, dwarf_catalog.Impossible) is impossible
 
 
@@ -182,6 +251,8 @@ def test_a_cell_that_compiles_nothing_is_never_a_pass(
 ) -> None:
     monkeypatch.setattr(dwarf_catalog, "supported", lambda *_: False)
     monkeypatch.setattr(toolchains, "rejects_flags", lambda *_: False)
+    quiet = SimpleNamespace(returncode=0, stderr="", stdout="")
+    monkeypatch.setattr(dwarf_catalog, "_run", lambda *_: quiet)
     plain = ENCODING_BY_NAME["dwarf5"]
     result = dwarf_catalog.run_cell(_FAKE, plain, CONSTRUCTS[:3], tmp_path)
     assert result.status == "unavailable"
@@ -261,23 +332,18 @@ def test_the_intel_compiler_is_a_producer_of_its_own(
     assert all(t.gnu_like for t in found)
 
 
-@pytest.mark.parametrize(
-    ("producer", "status"), [("gcc13-m68k", "not-applicable"), ("gcc13", "unavailable")]
-)
-def test_only_units_no_tool_packs_have_no_package(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, producer: str, status: str
+@pytest.mark.parametrize("status", [-11, 1, 0])
+def test_a_producer_whose_units_are_packed_has_no_such_limit(
+    status: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(*_: object) -> None:
-        raise dwarf_catalog.Unavailable("the tool failed")
-
-    monkeypatch.setattr(dwarf_catalog, "_pack", refuse)
+    (tmp_path / f"{dwarf_catalog.LIBRARY}.dwp").write_bytes(b"\x7fELF")
+    done = SimpleNamespace(returncode=status, stderr="", stdout="")
+    monkeypatch.setattr(dwarf_catalog, "_run", lambda *_: done)
     monkeypatch.setattr(dwarf_catalog, "_tool", lambda *names: names[0])
-    tc = SimpleNamespace(id=producer, cc="gcc", arch="")
-    encoding = SimpleNamespace(post="dwp")
+    made = SimpleNamespace(id="gcc13", arch="any")
     with pytest.raises(dwarf_catalog.Unavailable) as caught:
-        dwarf_catalog._post(tc, encoding, tmp_path)
-    impossible = isinstance(caught.value, dwarf_catalog.Impossible)
-    assert impossible is (status == "not-applicable")
+        dwarf_catalog._pack(made, "dwp", "dwp", tmp_path)
+    assert not isinstance(caught.value, dwarf_catalog.Impossible)
 
 
 @pytest.mark.parametrize(

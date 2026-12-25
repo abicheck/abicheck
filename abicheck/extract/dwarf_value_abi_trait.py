@@ -18,9 +18,9 @@ how two value-ABI trait fingerprints are compared.
 
 Moved out of ``dwarf_advanced.py`` (at its no-growth ratchet). A trait
 fingerprint is ``"ret:<t>|p0:<t>|..."`` with ``<t>`` one of ``trivial``,
-``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`. A slot holding a wide vector
-also has a ``<slot>@vector`` part, ``register`` or ``memory``
-(``dwarf_vector_passing``).
+``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`. ``stated_traits``
+adds a ``<slot>@vector`` part, ``register`` or ``memory``, for a slot holding a
+wide vector (``dwarf_vector_passing``).
 
 Unknown is the answer for an aggregate whose definition the unit does not
 carry: clang's type homing writes ``std::string`` as a declaration-only DIE
@@ -36,6 +36,7 @@ import re
 from typing import Any
 
 from ..dwarf_utils import attr_str, resolve_type_die
+from ..model.dwarf_facts import AdvancedDwarfMetadata
 
 __all__ = [
     "SYSV_MAX_REGISTER_RETURN_BYTES",
@@ -45,6 +46,8 @@ __all__ = [
     "is_copy_or_move_ctor",
     "ret_component",
     "returns_in_registers",
+    "slot_order",
+    "stated_traits",
 ]
 
 #: The trait of a by-value aggregate whose definition this unit does not carry.
@@ -81,6 +84,21 @@ def declared_triviality(type_die: Any) -> str | None:
         if "DW_AT_byte_size" not in attrs:
             return VALUE_ABI_TRAIT_UNKNOWN
     return None
+
+
+def slot_order(part: str) -> tuple[int, bool]:
+    """The result first, then each parameter with its own ``@`` part behind it."""
+    slot, extra, _ = part.partition(":")[0].partition("@")
+    return (int(slot[1:]) if slot[1:].isdecimal() else -1), bool(extra)
+
+
+def stated_traits(meta: AdvancedDwarfMetadata) -> dict[str, str]:
+    """Each function's traits with the places of its wide vectors among them."""
+    traits = dict(meta.value_abi_traits)
+    for key, places in meta.vector_places.items():
+        parts = [*filter(None, traits.get(key, "").split("|")), *places.split("|")]
+        traits[key] = "|".join(sorted(parts, key=slot_order))
+    return traits
 
 
 def comparable_traits(old_trait: str, new_trait: str) -> tuple[str, str]:

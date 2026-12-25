@@ -136,6 +136,10 @@ _NEVER_PACKED = {
     ("gcc13-m68k", "dwp"): "no dwp reads m68k objects",
     ("gcc13-mips", "dwp"): "no dwp reads big-endian MIPS objects",
 }
+#: What dwp and llvm-dwp say of an object whose architecture they do not read.
+_CANNOT_PACK = re.compile(
+    r"internal error in make_object|compile unit exceeds \.debug_info section range"
+)
 
 
 @dataclass
@@ -349,12 +353,7 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
     elif tool:
         tool = _tool(tool)
     if step in ("dwp", "llvm-dwp"):
-        try:
-            _pack(tc, step, tool, work)
-        except Unavailable as exc:
-            if why := _NEVER_PACKED.get((tc.id, step)):
-                raise Impossible(why) from exc
-            raise
+        _pack(tc, step, tool, work)
         _drop_dwo(work)
     elif step == "drop-dwo":
         _drop_dwo(work)
@@ -380,13 +379,29 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
 def _pack(tc: Toolchain, step: str, tool: str, work: Path) -> None:
     # Named inputs: GNU dwp -e crashes on some skeletons.
     units = sorted(p.name for p in work.glob("*.dwo"))
-    _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
+    never = _NEVER_PACKED.get((tc.id, step))
+    command = [tool, *units, "-o", f"{LIBRARY}.dwp"]
+    proc = _run(command, work)
+    _raise_unpacked(command, proc, never)
     if not _packed(work) and step == "dwp":
         # GNU dwp skips the sections of a MIPS object and still succeeds.
-        tool = _tool("llvm-dwp")
-        _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
+        tool = command[0] = _tool("llvm-dwp")
+        _raise_unpacked(command, _run(command, work), never)
     if not _packed(work):
+        if never:
+            raise Impossible(never)
         raise Unavailable(f"{tool} packs no unit of {tc.arch}")
+
+
+def _raise_unpacked(
+    command: list[str], proc: subprocess.CompletedProcess[str], never: str | None
+) -> None:
+    """Only a failure seen before is the limit *never* names: not a tool that is
+    missing or did not finish, nor a full disk."""
+    seen = toolchains.compiler_crashed(proc) or _CANNOT_PACK.search(proc.stderr)
+    if never and proc.returncode and seen:
+        raise Impossible(never)
+    _raise_failure(command, proc)
 
 
 def _packed(work: Path) -> bool:
@@ -451,6 +466,13 @@ def on_target(tc: Toolchain, encoding: Encoding) -> Encoding | None:
     )
 
 
+def _as_written_by(producer: str, encoding: Encoding) -> Encoding:
+    """*encoding* with what is known of *producer*, built now or recorded."""
+    if producer in encoding.reduced_by:
+        return replace(encoding, reduced=True, writes_unused=True)
+    return encoding
+
+
 def run_cell(
     tc: Toolchain, encoding: Encoding, constructs: Sequence[Construct], work: Path
 ) -> CellResult:
@@ -468,8 +490,7 @@ def run_cell(
         result.status = "not-applicable"
         result.reason = f"{tc.arch} has no data model like {encoding.target}"
         return result
-    if tc.id in encoding.reduced_by:
-        spelled = replace(spelled, reduced=True, writes_unused=True)
+    spelled = _as_written_by(tc.id, spelled)
     encoding, flags = spelled, spelled.flags
     # Like the cells, the probe links no libc: a cross compiler has none for a
     # second data model.
@@ -507,6 +528,7 @@ def judge_cell(
     result: CellResult, encoding: Encoding, usable: Sequence[Construct], work: Path
 ) -> CellResult:
     """Judge the libraries built in *work*'s ``old``, ``new`` and ``ref``."""
+    encoding = _as_written_by(result.producer, encoding)
     try:
         old, new, ref = (
             snapshot(

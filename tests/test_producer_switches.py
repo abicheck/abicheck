@@ -37,6 +37,18 @@ def test_each_argument_stays_whole(arguments: list[str]) -> None:
 
 
 @pytest.mark.parametrize(
+    "front_end", ["GNU C17 13.3.0", "GNU GIMPLE 7.5.0", "GNU C++14"]
+)
+@pytest.mark.parametrize("end", ["\\", "\\\\"])
+def test_gcc_escapes_nothing(front_end: str, end: str) -> None:
+    said = f"{front_end} -fprofile-dir=C:{end} -fstack-protector-all -mavx -g"
+    plain = said.replace(end, "")
+    assert producer_words(said) == said.split()
+    assert level_from_producer(said) == level_from_producer(plain)
+    assert register_bytes(said) == register_bytes(plain)
+
+
+@pytest.mark.parametrize(
     ("switch", "read"),
     [
         ("-mavx", register_bytes),

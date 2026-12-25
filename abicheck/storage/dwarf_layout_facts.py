@@ -28,13 +28,14 @@ to ``None`` (unset), which never proves two slots equal.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from ..errors import SnapshotError
 from ..model.abi_fundamental import AbiFundamental
-from .debug_extension_values import DWARF_QUALIFIED_MEMBER_TYPES
+from .debug_extension_values import DWARF_QUALIFIED_MEMBER_TYPES, DWARF_VECTOR_PLACES
 from .extension_fact_catalog import LEGACY_BITFIELD_UNITS
+from .extension_fact_types import ExtensionFact
 from .fact_decode import abi_fundamental_from_json
 
 __all__ = [
@@ -138,7 +139,22 @@ def restore_qualified_member_types(snap: Any, rows: list[list[Any]]) -> None:
         record.fields[index].qualified_type_name = type_name
 
 
-MEMBER_FACTS = (
+def collect_vector_places(snap: Any) -> dict[str, str]:
+    advanced = snap.declarations.debug_advanced
+    return advanced.vector_places if advanced is not None else {}
+
+
+def restore_vector_places(snap: Any, places: dict[str, str]) -> None:
+    advanced = snap.declarations.debug_advanced
+    if advanced is None:
+        raise SnapshotError("vector places require advanced DWARF metadata")
+    advanced.vector_places = places
+
+
+MEMBER_FACTS: tuple[
+    tuple[ExtensionFact[Any], Callable[[Any], Any], Callable[[Any, Any], None]], ...
+] = (
+    (DWARF_VECTOR_PLACES, collect_vector_places, restore_vector_places),
     (LEGACY_BITFIELD_UNITS, collect_bitfield_units, restore_bitfield_units),
     (
         DWARF_QUALIFIED_MEMBER_TYPES,

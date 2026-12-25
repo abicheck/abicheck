@@ -13,6 +13,7 @@ from abicheck.checker import compare
 from abicheck.compare.atomic_typedefs import AtomicTypedefs
 from abicheck.dumper import dump
 from abicheck.model import AbiSnapshot
+from abicheck.model.atomic_spelling import with_typedefs_expanded
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.debug_vocabulary import ATOMIC, vocabulary_gaps
 
@@ -69,6 +70,13 @@ def _dump(home: Path, compiler: str, version: int, spelled: str) -> AbiSnapshot:
     command = [compiler, f"-gdwarf-{version}", "-shared", "-fPIC", source]
     subprocess.run([*command, "-o", library], check=True)
     return dump(library, [], [], "1", "c")
+
+
+@pytest.mark.parametrize("words", [("const ",), ("const ", "volatile ")])
+def test_a_long_run_of_qualifiers_is_read_once(words: tuple[str, ...]) -> None:
+    """Quadratic work would take minutes here."""
+    text = "".join(words) * 50_000 + "int"
+    assert with_typedefs_expanded(text, {"A": "int"}).endswith("int")
 
 
 @pytest.mark.parametrize(

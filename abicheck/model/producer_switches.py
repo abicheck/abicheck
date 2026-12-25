@@ -14,6 +14,9 @@ def producer_words(producer: str) -> list[str]:
     """*producer* split into words, each argument whole.
 
     Clang writes a space or a backslash inside an argument behind a backslash:
-    ``-D NOTE=hi\\ -mavx`` defines one macro and enables nothing.
+    ``-D NOTE=hi\\ -mavx`` defines one macro and enables nothing. GCC copies its
+    arguments as they are, so a backslash there is only a character.
     """
-    return _WORD.findall(producer) if "\\" in producer else producer.split()
+    if "\\" not in producer or producer.lstrip().startswith("GNU "):
+        return producer.split()
+    return _WORD.findall(producer)

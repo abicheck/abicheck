@@ -553,7 +553,7 @@
     },
     {
       "path": "abicheck/dwarf_advanced.py",
-      "baseline_lines": 902,
+      "baseline_lines": 900,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

@@ -15,6 +15,7 @@ from abicheck.compare.declined_comparisons import declined_scope
 from abicheck.compare.value_passing import diff_value_passing
 from abicheck.dwarf_advanced import AdvancedDwarfMetadata
 from abicheck.dwarf_utils import unit_producer
+from abicheck.extract.dwarf_value_abi_trait import stated_traits
 from abicheck.extract.dwarf_vector_passing import (
     DefinedPlaces,
     passing_parts,
@@ -186,7 +187,7 @@ def test_the_registers_left_decide_the_place(arch, before, place) -> None:
 @pytest.mark.parametrize("last_unit", ["definition", "declaration"])
 def test_only_the_unit_with_the_code_places_a_vector(last_unit) -> None:
     """In either order, and for a member declared inside its class."""
-    traits: dict[str, str] = {}
+    meta = AdvancedDwarfMetadata()
     declared = _function(declaration=1)
     declared.offset = 40
     member = _function(specification=30)
@@ -195,28 +196,31 @@ def test_only_the_unit_with_the_code_places_a_vector(last_unit) -> None:
     def caller() -> None:
         unit = DefinedPlaces()
         for name in ("f", "m"):
-            unit.record(traits, name, ["p0:trivial", "p0@vector:memory"], declared)
-        unit.settle(traits)
+            unit.record(meta, name, ["p0:trivial", "p0@vector:memory"], declared)
+        unit.settle(meta)
 
     def definition() -> None:
         unit = DefinedPlaces()
         placed = ["p0:trivial", "p0@vector:register"]
-        unit.record(traits, "f", placed, _function())
+        unit.record(meta, "f", placed, _function())
         unit.completes(member, SimpleNamespace(cu_offset=10))
-        unit.record(traits, "m", placed, declared)
-        unit.settle(traits)
+        unit.record(meta, "m", placed, declared)
+        unit.settle(meta)
 
     steps = [caller, definition]
     for step in steps if last_unit == "definition" else reversed(steps):
         step()
-    assert traits == dict.fromkeys("fm", "p0:trivial|p0@vector:register")
+    assert meta.value_abi_traits == dict.fromkeys("fm", "p0:trivial")
+    assert meta.vector_places == dict.fromkeys("fm", "p0@vector:register")
+    assert stated_traits(meta)["f"] == "p0:trivial|p0@vector:register"
 
 
 def test_definitions_that_disagree_leave_the_place_unknown() -> None:
-    traits: dict[str, str] = {}
+    meta = AdvancedDwarfMetadata()
     for place in ("register", "memory", "register"):
-        DefinedPlaces().record(traits, "f", [f"p10@vector:{place}"], _function())
-    assert traits == {"f": "p10@vector:unknown"}
+        DefinedPlaces().record(meta, "f", [f"p10@vector:{place}"], _function())
+    assert meta.vector_places == {"f": "p10@vector:unknown"}
+    assert meta.value_abi_traits == {}
 
 
 @pytest.mark.parametrize(
@@ -225,7 +229,7 @@ def test_definitions_that_disagree_leave_the_place_unknown() -> None:
         ("p0@vector:memory", "p0@vector:unknown", ["f"]),
         ("p0@vector:unknown", "p0@vector:unknown", ["f"]),
         ("p0@vector:memory", "p0@vector:register", []),
-        ("p0:trivial", None, []),
+        ("p0@vector:unknown", None, []),
     ],
 )
 def test_a_function_with_an_open_place_is_declined(old, new, declined) -> None:
@@ -233,7 +237,7 @@ def test_a_function_with_an_open_place_is_declined(old, new, declined) -> None:
         snap = AbiSnapshot(library="l", version="1")
         if trait is not None:
             snap.declarations.debug_advanced = AdvancedDwarfMetadata(
-                value_abi_traits={"f": trait, f"only_{name}": "p0@vector:unknown"}
+                vector_places={"f": trait, f"only_{name}": "p0@vector:unknown"}
             )
         return snap
 

@@ -186,7 +186,7 @@ def _decline_wide_vectors(old: AbiSnapshot, new: AbiSnapshot) -> None:
     sides = old.declarations.debug_advanced, new.declarations.debug_advanced
     if sides[0] is None or sides[1] is None:
         return
-    before, after = (side.value_abi_traits for side in sides if side is not None)
+    before, after = (side.vector_places for side in sides if side is not None)
     for symbol in sorted(before.keys() & after.keys()):
         if "@vector:unknown" in before[symbol] + after[symbol]:
             record_declined(

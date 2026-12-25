@@ -70,6 +70,7 @@ from .extract.dwarf_value_abi_trait import (
     is_copy_or_move_ctor,
     ret_component as _ret_component,
     returns_in_registers as _returns_in_registers,
+    stated_traits,
 )
 from .model.dwarf_calling_conventions import (
     CC_NAMES as _CC_NAMES,
@@ -249,7 +250,7 @@ def _walk_cu(root: Any, meta: AdvancedDwarfMetadata, CU: Any) -> None:
 
         # Push children in reverse order (DFS left-to-right)
         stack.extend(reversed(list(die.iter_children())))
-    cache.places.settle(meta.value_abi_traits)
+    cache.places.settle(meta)
 
 
 # ---------------------------------------------------------------------------
@@ -583,7 +584,7 @@ def _extract_calling_convention(
         pidx += 1
     if parts:
         places = (cache or _DwarfTypeCache()).places
-        places.record(meta.value_abi_traits, key, parts, die)
+        places.record(meta, key, parts, die)
 
 
 # ---------------------------------------------------------------------------
@@ -778,14 +779,11 @@ def _diff_value_abi_traits(
 ) -> list[tuple[str, str, str, str | None, str | None]]:
     """Diff DWARF value-ABI trait fingerprints. Returns results list."""
     results: list[tuple[str, str, str, str | None, str | None]] = []
-    old_trait_keys = set(old_meta.value_abi_traits)
-    new_trait_keys = set(new_meta.value_abi_traits)
+    old_traits, new_traits = stated_traits(old_meta), stated_traits(new_meta)
     # The sret-flip classification is only sound for the SysV AMD64 return model.
     sysv_return = _sysv_amd64_return_model(old_meta.target_arch, new_meta.target_arch)
-    for fname in sorted((old_trait_keys & new_trait_keys) - already_reported_cc):
-        old_trait, new_trait = comparable_traits(
-            old_meta.value_abi_traits[fname], new_meta.value_abi_traits[fname]
-        )
+    for fname in sorted((old_traits.keys() & new_traits.keys()) - already_reported_cc):
+        old_trait, new_trait = comparable_traits(old_traits[fname], new_traits[fname])
         old_rc = _ret_component(old_trait)
         new_rc = _ret_component(new_trait)
         old_reg = _returns_in_registers(

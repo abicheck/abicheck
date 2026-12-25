@@ -224,6 +224,9 @@ def _scoped_dwarf_advanced(
         value_abi_traits={
             k: v for k, v in adv.value_abi_traits.items() if k not in excluded_symbols
         },
+        vector_places={
+            k: v for k, v in adv.vector_places.items() if k not in excluded_symbols
+        },
         return_value_sizes={
             k: v for k, v in adv.return_value_sizes.items() if k not in excluded_symbols
         },
