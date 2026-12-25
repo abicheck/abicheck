@@ -199,7 +199,7 @@ def _extends_alignment(cu: Any) -> bool | None:
     gnu = _GNU.match(name)
     if gnu is not None:
         return (
-            int(gnu[1]) >= 8 and " -g" in name and "-gstrict-dwarf" not in name.split()
+            int(gnu[1]) >= 7 and " -g" in name and "-gstrict-dwarf" not in name.split()
         )
     if "clang" in name and " -grecord-" in name:
         return "-gstrict-dwarf" not in name.split()

@@ -30,6 +30,7 @@ from collections.abc import Iterable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field, replace
 from functools import cache
+from itertools import count
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -103,6 +104,14 @@ class Impossible(Unavailable):
     """No release of the tools writes such a file, so no library has it."""
 
 
+class Crashed(Unavailable):
+    """The compiler itself failed on one construct under these switches."""
+
+    def __init__(self, construct: Construct) -> None:
+        super().__init__(f"the compiler crashes on {construct.name}")
+        self.construct = construct
+
+
 #: What a driver says of a switch it does not have, as against one it has but
 #: cannot carry out here (a missing library or assembler).
 _NO_SWITCH = re.compile(
@@ -155,7 +164,12 @@ def _run(cmd: Sequence[object], cwd: Path) -> subprocess.CompletedProcess[str]:
 
 
 def _checked(cmd: Sequence[object], cwd: Path) -> None:
-    proc = _run(cmd, cwd)
+    _raise_failure(cmd, _run(cmd, cwd))
+
+
+def _raise_failure(
+    cmd: Sequence[object], proc: subprocess.CompletedProcess[str]
+) -> None:
     if proc.returncode:
         why = f"{Path(str(cmd[0])).name}: {proc.stderr.strip()[-600:]}"
         raise (Impossible if _NO_DWZ in proc.stderr else Unavailable)(why)
@@ -166,11 +180,14 @@ def _suffix(construct: Construct) -> str:
 
 
 def _compile(tc: Toolchain, construct: Construct, flags: Iterable[str]) -> list[str]:
+    flags = tuple(flags)
+    # Code for Windows has no -fPIC, and Clang before 14 refuses it there.
+    windows = tc.arch in _MINGW or any("mingw" in flag for flag in flags)
     return [
         tc.driver(construct.lang),
         f"-std={construct.standard()}",
         "-O0",
-        "-fPIC",
+        *(() if windows else ("-fPIC",)),
         # Its 32-bit helper lives in a libc archive a -nostdlib link leaves out.
         "-fno-stack-protector",
         *flags,
@@ -219,7 +236,11 @@ def build(
             construct.source(side), encoding="utf-8"
         )
         flags = ("-w", *encoding.flags, *construct.flags(side))
-        _checked(_compile(tc, construct, flags), work)
+        command = _compile(tc, construct, flags)
+        proc = _run(command, work)
+        if toolchains.compiler_crashed(proc):
+            raise Crashed(construct)
+        _raise_failure(command, proc)
     if encoding.image != "elf":
         _link_image(tc, encoding, [f"{c.name}.o" for c in constructs], work)
         return work / LIBRARY
@@ -406,6 +427,8 @@ def run_cell(
         result.status = "not-applicable"
         result.reason = f"{tc.arch} has no data model like {encoding.target}"
         return result
+    if tc.id in encoding.reduced_by:
+        spelled = replace(spelled, reduced=True, writes_unused=True)
     encoding, flags = spelled, spelled.flags
     # Like the cells, the probe links no libc: a cross compiler has none for a
     # second data model.
@@ -416,17 +439,26 @@ def run_cell(
         result.reason = f"{tc.id} rejects {flags}"
         return result
     usable = [c for c in constructs if supported(tc, c, encoding.target)]
-    result.unsupported = [c.name for c in constructs if c not in usable]
-    try:
-        build(tc, encoding, "old", usable, work / "old")
-        build(tc, encoding, "new", usable, work / "new")
-        build(tc, reference, "old", usable, work / "ref")
-    except Unavailable as exc:
-        impossible = isinstance(exc, Impossible)
-        result.status = "not-applicable" if impossible else "unavailable"
-        result.reason = str(exc)
-        return result
-    return judge_cell(result, encoding, usable, work)
+    for attempt in count():
+        result.unsupported = [c.name for c in constructs if c not in usable]
+        if not usable:
+            result.status = "unavailable"
+            result.reason = f"{tc.id} compiles no construct for {encoding.name}"
+            return result
+        built = work / str(attempt)
+        try:
+            build(tc, encoding, "old", usable, built / "old")
+            build(tc, encoding, "new", usable, built / "new")
+            build(tc, reference, "old", usable, built / "ref")
+            break
+        except Crashed as exc:
+            usable.remove(exc.construct)
+        except Unavailable as exc:
+            impossible = isinstance(exc, Impossible)
+            result.status = "not-applicable" if impossible else "unavailable"
+            result.reason = str(exc)
+            return result
+    return judge_cell(result, encoding, usable, built)
 
 
 def judge_cell(

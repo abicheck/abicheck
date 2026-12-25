@@ -28,7 +28,7 @@ from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from elftools.construct.lib.container import Container
 from elftools.dwarf.compileunit import CompileUnit
@@ -37,6 +37,7 @@ from elftools.dwarf.structs import DWARFStructs
 from elftools.elf.elffile import ELFFile
 
 from ..model.debug_vocabulary import DEFINITIONS
+from .dwarf_address_base import AddressIndex, install_address_bases, tops_bases
 from .dwarf_companion_files import (
     build_id,
     in_roots,
@@ -92,6 +93,26 @@ LOST_SUPPLEMENTARY = (
     "supplementary DWARF: the dwz file this library's debug info refers to was "
     "not found or does not match its build id, so its debug info is not assessed"
 )
+
+
+_Order = Literal["little", "big"]
+
+
+def _string_table_header(table: bytes, base: int, order: _Order) -> int:
+    """The size of the header of the DWARF 5 string offsets table at *base*.
+
+    ``0`` where there is none: GCC 7 and 8 write the bare table of the DWARF 4
+    extension into a DWARF 5 ``.dwo``. A header is a length that fits the
+    section, the version and two bytes of padding.
+    """
+    wide = table[base : base + 4] == b"\xff" * 4
+    at, width = (base + 4, 8) if wide else (base, 4)
+    length = int.from_bytes(table[at : at + width], order)
+    tag = table[at + width : at + width + 4]
+    fits = 4 <= length <= len(table) - at - width
+    if fits and tag == (5).to_bytes(2, order) + b"\0\0":
+        return at + width + 4 - base
+    return 0
 
 
 @dataclass
@@ -153,7 +174,7 @@ class LinkedDwarf:
         self.main = main
         self.path = path
         self.little = bool(main.config.little_endian)
-        self.order = "little" if self.little else "big"
+        self.order: _Order = "little" if self.little else "big"
         self.lost: list[str] = []
         #: Every other file whose bytes the view depends on.
         self.companions: list[Path] = []
@@ -167,6 +188,7 @@ class LinkedDwarf:
         # Units that name types and strings of a missing file say nothing true.
         self._withheld = False
         self._order: list[int] | None = None
+        self._unnamed: dict[int, int] | None = None
         self._starts: list[int] = []
 
     # --- construction --------------------------------------------------------
@@ -503,21 +525,20 @@ class LinkedDwarf:
                 value = _cstring(_stream_bytes(region.info.debug_line_str_sec), value)
             elif form in ALT_STRING_FORMS:
                 value = self._alt.string(value) if self._alt else None
+            elif form in ADDRESS_INDEX_FORMS:
+                value = AddressIndex(value)
             resolved[name] = value
         return resolved
 
     def _string_resolver(
         self, region: _Region, unit: UnitHeader, stated: int | None
     ) -> Callable[[int], bytes]:
-        if stated is not None:
-            base = int(stated)
-        elif region.split and unit.version >= 5:
-            # The base points past the contribution's own header.
-            base = 16 if unit.offset_size == 8 else 8
-        else:
-            base = 0
-        base += region.contribution(unit).get(SECT_STR_OFFSETS, 0)
         width, table, order = unit.offset_size, region.str_offsets, self.order
+        base = region.contribution(unit).get(SECT_STR_OFFSETS, 0)
+        if stated is not None:
+            base += int(stated)
+        elif region.split and unit.version >= 5:
+            base += _string_table_header(table, base, order)
 
         def resolve(index: int) -> bytes:
             at = base + index * width
@@ -532,14 +553,15 @@ class LinkedDwarf:
         self, offset: int, unit: UnitHeader, top: dict[str, Any]
     ) -> Callable[[int], int]:
         skeleton = self._skeletons.get(offset)
-        base = (
-            skeleton[1]
-            if skeleton is not None
-            else int(next((top[n] for n in _ADDR_BASES if n in top), 0))
-        )
+        stated = next((int(top[n]) for n in _ADDR_BASES if n in top), None)
+        if skeleton is not None:
+            stated = skeleton[1]
+        elif stated is None and unit.version < 5:
+            stated = 0
         width = unit.address_size
 
         def resolve(index: int) -> int:
+            base = self._unnamed_base(offset) if stated is None else stated
             at = base + index * width
             entry = self._addresses[at : at + width]
             if len(entry) != width:
@@ -547,6 +569,19 @@ class LinkedDwarf:
             return int.from_bytes(entry, self.order)  # type: ignore[arg-type]
 
         return resolve
+
+    def _unnamed_base(self, offset: int) -> int:
+        if self._unnamed is None:
+            region = self._regions[0]
+            tops = (
+                (region.base + u.offset, self._top_attributes(region, u))
+                for u in region.units
+                if u.version >= 5
+            )
+            self._unnamed = tops_bases(self._addresses, self.order, tops)
+        if offset not in self._unnamed:
+            raise ValueError(f"unit {offset} does not name its address table")
+        return self._unnamed[offset]
 
     def _parse_unit(self, offset: int) -> Any:
         """The ``CompileUnit`` whose header is at joined *offset*."""
@@ -736,7 +771,7 @@ def link_dwarf(dwarf_info: Any, path: Path | None) -> Any:
     headers that cannot be read leave *dwarf_info* as it is: its own walk then
     meets the same defect and reports it.
     """
-    link = LinkedDwarf(dwarf_info, path)
+    link = LinkedDwarf(install_address_bases(dwarf_info), path)
     try:
         if link.build():
             log.debug("DWARF units of %s joined from %s", path, link.companions)

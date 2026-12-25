@@ -26,9 +26,11 @@ from ..model import Variable
 from ..model.debug_vocabulary import (
     ATOMIC,
     DEFINITIONS,
+    FRONT_END,
     NAMESPACE,
     RVALUE_REFERENCE,
 )
+from .dwarf_optimizer_units import is_optimizer_producer
 from .dwarf_producer import unit_ranges
 from .elf_bulk_entries import symbols_of
 from .extraction_limitations import record_debug_limitation, record_vocabulary_gap
@@ -63,6 +65,11 @@ UNSCOPED_NAMES = (
     "GCC's strict DWARF 2 records no namespaces: types that differ only in "
     "their namespace are not told apart"
 )
+OPTIMIZER_TYPES = (
+    "reduced debug info: GCC before 8 wrote this library's -flto debug info at "
+    "link time, without base classes, template arguments, _Atomic and variable "
+    "argument lists, so changes in them are not assessed"
+)
 
 _LEVEL = re.compile(r"-g(?:gdb|stabs|dwarf)?(\d?)")
 #: What Clang records for ``-g1`` and its own names of the level.
@@ -70,6 +77,11 @@ _LINES_ONLY = ("-gline-tables-only", "-gmlt", "-gline-directives-only")
 _STRUCT_DEBUG = re.compile(r"-femit-struct-debug-(?!detailed=any\b)\S+")
 _ASSEMBLER = {0x8001, 0x0031}  # DW_LANG_Mips_Assembler, DW_LANG_Assembly
 _RUST = 0x1C  # DW_LANG_Rust
+_VTABLE_SCOPES = (
+    "DW_TAG_namespace",
+    "DW_TAG_structure_type",
+    "DW_TAG_class_type",
+)
 _ELSEWHERE = ("DW_AT_abstract_origin", "DW_AT_specification")
 
 
@@ -102,6 +114,30 @@ def _refers_to_types(top: Any) -> bool:
     )
 
 
+def _marks_vtable(die: Any) -> bool:
+    """Whether *die* only leads a debugger to a virtual table.
+
+    Clang 21 writes the table, and a ``_vtable$`` variable of type ``void *`` in
+    its class and namespaces, at every ``-g`` level.
+    """
+    name = die.attributes.get("DW_AT_linkage_name")
+    if die.tag == "DW_TAG_variable":
+        return name is not None and name.value.startswith(b"_ZTV")
+    if die.tag == "DW_TAG_pointer_type":
+        return "DW_AT_type" not in die.attributes
+    if die.tag not in _VTABLE_SCOPES or "DW_AT_byte_size" in die.attributes:
+        return False
+    inside = list(die.iter_children())
+    return bool(inside) and all(
+        _marks_vtable(child) or _declared(child) == b"_vtable$" for child in inside
+    )
+
+
+def _declared(die: Any) -> bytes | None:
+    name = die.attributes.get("DW_AT_name")
+    return None if name is None else bytes(name.value)
+
+
 def omits_declarations(top: Any) -> bool:
     """Whether the unit under *top* lists code without its types."""
     attributes = top.attributes
@@ -118,6 +154,8 @@ def omits_declarations(top: Any) -> bool:
     declared = False
     for child in top.iter_children():
         own = child.attributes
+        if _marks_vtable(child):
+            continue
         if "DW_AT_type" in own or child.tag.endswith("_type"):
             return False
         if any(name in own for name in _ELSEWHERE) or child.tag in (
@@ -145,6 +183,9 @@ def missing_words(unit: Any) -> dict[str, str]:
     version = unit.header["version"]
     options = _producer(top).split()
     found = {}
+    if is_optimizer_producer(_producer(top)):
+        found = {DEFINITIONS: "", FRONT_END: OPTIMIZER_TYPES}
+        version = min(version, 4)  # no DW_TAG_atomic_type either
     if version < 5:
         found[ATOMIC] = ""
     if version < 4:

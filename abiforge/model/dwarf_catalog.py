@@ -146,6 +146,9 @@ class Encoding:
     writes_unused: bool = False
     #: The producer leaves facts out: findings are not required, disclosure is.
     reduced: bool = False
+    #: Producers whose spelling of the encoding is reduced; an optimizer, which
+    #: also writes types only code uses.
+    reduced_by: tuple[str, ...] = ()
     #: The encoding of the same target whose findings this one must repeat.
     reference: str = "dwarf5"
     #: Flags choosing the target, which decide what compiles at all.
@@ -240,7 +243,15 @@ ENCODINGS: tuple[Encoding, ...] = (
     Encoding("dwz5-multi", ("-gdwarf-5",), post="dwz-multifile"),
     # The standard's own supplementary file: .debug_sup and DW_FORM_*_sup.
     Encoding("dwz5-sup", ("-gdwarf-5",), post="dwz-sup"),
-    Encoding("lto", ("-gdwarf-5", "-flto", "-O2"), ("gcc",), link=("-flto",)),
+    # GCC before 8 writes LTO's DWARF at link time, by the link's own switches,
+    # from types without bases, template arguments, _Atomic and ``...``.
+    Encoding(
+        "lto",
+        ("-gdwarf-5", "-flto", "-O2"),
+        ("gcc",),
+        link=("-gdwarf-5", "-flto"),
+        reduced_by=tuple(f"gcc{n}" for n in range(4, 8)),
+    ),
     # Clang writes LTO's DWARF at link time, in one unit or, thin, in many.
     *(
         Encoding(
@@ -352,7 +363,7 @@ _ALIGNMENT_ABSENT = (
             "no attribute is what -gstrict-dwarf writes too, and nothing in a C "
             "unit tells the two modes apart",
         )
-        for n in range(14, 18)
+        for n in range(8, 18)
     ),
 )
 
@@ -509,7 +520,7 @@ _BASE_TYPES: tuple[Construct, ...] = (
         )
         + tuple(
             (f"clang{n}/pe", "a complex passed by reference gets no parameter entry")
-            for n in (14, 15, 16)
+            for n in range(8, 17)
         ),
     ),
     _swap("dec32", "c", "_Decimal32", "float"),
@@ -631,6 +642,21 @@ _DERIVED_TYPES: tuple[Construct, ...] = (
         "_Atomic(int *)",
         "_Atomic(int) *",
         silent=(("dwarf<5", "DW_TAG_atomic_type is new in DWARF 5"),),
+    ),
+    _swap(
+        "atomic_typedef",
+        "c",
+        "$a",
+        "$b",
+        decl="typedef _Atomic(int) $a; typedef _Atomic(unsigned) $b;",
+    ),
+    _swap(
+        "atomic_typedef_chain",
+        "c",
+        "const $c *",
+        "const $d *",
+        decl="typedef short $s; typedef _Atomic $s $a; typedef $a $c;\n"
+        "typedef _Atomic(long) $d;",
     ),
     _swap(
         "atomic_added",
@@ -930,7 +956,7 @@ _RECORDS: tuple[Construct, ...] = (
         _BITS,
         silent=tuple(
             (who, "a bit-field as wide as its type is written as an ordinary member")
-            for who in ("clang14", "clang15")
+            for who in (f"clang{n}" for n in range(8, 16))
         ),
     ),
     _record(
@@ -1652,6 +1678,7 @@ _DECLARATIONS: tuple[Construct, ...] = (
         "extern const int $v; constexpr int $v = 3;",
         "extern const float $v; constexpr float $v = 3;",
         ("v", VARIABLE),
+        silent=(("clang13", "no entry for a constant folded into its initializer"),),
     ),
     _plain(
         "consteval_fn",

@@ -11,3 +11,16 @@
 - A function returning a structure from an s390x library is no longer reported as returning it in another register. s390x always returns a structure in memory.
 - The place of a wide vector is read only from the unit that defines the function. A caller rebuilt with another `-mavx` setting no longer reports a change in a library function it only declares.
 - A wide vector after other floating or vector parameters is placed by the registers those take, not by its position.
+- Split DWARF 5 files (`.dwo`, `.dwp`) written by GCC 7 and 8 are now read. Their string offsets table has no header, and the dump stopped with "string index N is outside .debug_str_offsets".
+- GCC 7 units in DWARF 4 now state default alignments, so an added or removed `_Alignas` is reported.
+- `-flto` debug info that GCC 7 and older write at link time is now disclosed as reduced. It has no base classes, template arguments, `_Atomic` or variable argument lists. Against a build by a newer compiler, their absence was reported as breaking changes.
+- A pointer to a member function in such a library is now shown as `int (T::*)(int)`, not as an unnamed structure.
+- A typedef of an atomic type, such as `atomic_int`, no longer reads as changed between a build in DWARF 4 or older and one in DWARF 5.
+- With GCC 8 `-flto`, a constructor or destructor without code is no longer reported as an added function (`_ZN1TC4Ev`).
+- Clang 21 units built with `-g1` that hold a virtual table are now disclosed as reduced debug info. They were read as complete, and functions appeared to lose their parameters and return types.
+- A library built by Clang 8 with `-gdwarf-5 -g1` is read. Its units use an
+  address table without naming it, and the scan failed with "needs
+  DW_AT_addr_base".
+- With `-fdebug-types-section`, GCC writes a typedef of an atomic type as a base
+  type of that name. `_Atomic` is no longer added to it a second time, and the
+  typedefs GCC leaves out are not reported as removed.

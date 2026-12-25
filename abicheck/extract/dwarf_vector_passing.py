@@ -25,6 +25,7 @@ from typing import Any
 
 from ..dwarf_utils import attr_int, resolve_type_die, unit_producer, vector_byte_size
 from ..model.execution_cache import memoized
+from .dwarf_optimizer_units import is_optimizer_producer
 from .dwarf_value_abi_trait import VALUE_ABI_TRAIT_UNKNOWN
 
 __all__ = [
@@ -89,6 +90,8 @@ _AVX512_NEEDS = ("fma", "f16c")
 def register_bytes(producer: str | None) -> tuple[int, int] | None:
     """The least and the most the widest vector register *producer*'s switches
     enable can hold, or ``None`` when it records no x86 switches."""
+    if is_optimizer_producer(producer):
+        return None  # of the whole link
     switches = _effective((producer or "").split())
     clang = "clang" in switches
     recorded = any(s.startswith("-grecord-") for s in switches)

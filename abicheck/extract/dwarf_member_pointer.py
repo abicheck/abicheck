@@ -20,6 +20,7 @@ from ..dwarf_utils import (
 )
 from ..model.cc_attributes import function_type_suffix
 from .dwarf_member_functions import member_pointer_qualifiers
+from .dwarf_optimizer_units import is_member_function_pointer, member_function
 from .dwarf_template_names import declared_name
 
 _MEMBER_POINTER = "DW_TAG_ptr_to_member_type"
@@ -46,6 +47,15 @@ _SIGNATURE_INDIRECTIONS = {
 }
 _ARRAY_BOUNDS = re.compile(r"(?:\[\d*\])+$")
 _Size = TypeVar("_Size")
+
+
+def is_member_pointer(die: Any) -> bool:
+    """Whether *die* is a pointer to a member, in either spelling of one."""
+    return die.tag == _MEMBER_POINTER or is_member_function_pointer(die)
+
+
+def is_indirect(die: Any) -> bool:
+    return die.tag in INDIRECT_TYPE_TAGS or is_member_function_pointer(die)
 
 
 def scoped_die_name(die: Any) -> str | None:
@@ -80,11 +90,21 @@ def scoped_template_member_type(member: Any, cu: Any, spelling: str) -> str | No
     return None
 
 
-def _owner_name(die: Any, cu: Any) -> str | None:
+def _member_of(die: Any, cu: Any) -> tuple[Any, str | None]:
+    """The type of the member *die* points to, and its class's name."""
     try:
-        owner = resolve_die_ref(die, "DW_AT_containing_type", cu)
+        if die.tag == _MEMBER_POINTER:
+            inner = resolve_type_die(die, cu)
+            return inner, _record_name(
+                resolve_die_ref(die, "DW_AT_containing_type", cu)
+            )
+        inner, owner = member_function(die, cu)
+        return inner, _record_name(owner)
     except Exception:  # noqa: BLE001 - incomplete owner links are unknown
-        return None
+        return None, None
+
+
+def _record_name(owner: Any) -> str | None:
     return (
         scoped_die_name(owner)
         if owner is not None and owner.tag in _RECORD_TAGS
@@ -117,7 +137,7 @@ class _SignatureTypes:
         if target is None or depth > 8:
             return None
         tag = target.tag
-        if tag == _MEMBER_POINTER:
+        if is_member_pointer(target):
             return self.member_pointer(target, depth, declarator, qualifiers)
         if tag in _RECORD_TAGS or tag == _ENUM:
             name = scoped_die_name(target)
@@ -161,9 +181,8 @@ class _SignatureTypes:
         self, die: Any, depth: int, declarator: str, qualifiers: tuple[str, ...]
     ) -> str | None:
         """Prefix the owner at the member-pointer DIE which supplies it."""
-        inner = resolve_type_die(die, self.cu)
+        inner, owner = _member_of(die, self.cu)
         member = unwrap_cv_typedef(inner, self.cu)
-        owner = _owner_name(die, self.cu)
         if member is None or not owner:
             return None
         nested = bool(declarator)
@@ -241,7 +260,7 @@ class _SignatureTypes:
 def indirect_type_name(
     die: Any, cu: Any, resolve_name: Callable[[Any], str | None]
 ) -> str:
-    if die.tag != _MEMBER_POINTER:
+    if not is_member_pointer(die):
         return pointer_or_subroutine_spelling(die, cu, resolve_name)
     return _SignatureTypes(cu, resolve_name).qualified(die, 0) or _MEMBER_POINTER
 
@@ -252,7 +271,7 @@ def typedef_info(
     """Use the decoded member pointer for signatures while retaining typedef declarations."""
     if name and "::*" in inner[0]:
         target = unwrap_cv_typedef(die, cu)
-        if target is not None and target.tag == _MEMBER_POINTER:
+        if target is not None and is_member_pointer(target):
             return inner
     return (name or inner[0], inner[1])
 
@@ -264,6 +283,6 @@ def qualify_member_pointer(
     if "::*" not in name or die.tag not in _SIGNATURE_QUALIFIERS:
         return None
     target = unwrap_cv_typedef(resolve_type_die(die, cu), cu)
-    if target is None or target.tag != _MEMBER_POINTER:
+    if target is None or not is_member_pointer(target):
         return None
     return _SignatureTypes(cu, resolve_name).qualified(die, 0) or _MEMBER_POINTER

@@ -172,6 +172,60 @@ def _explain(result: dwarf_catalog.CellResult) -> str:
     return "\n".join([f"{result.producer} {result.encoding} {result.reason}", *lines])
 
 
+_FAKE = SimpleNamespace(id="gcc99", family="gcc", arch="x86_64", cc="gcc")
+
+
+def test_a_cell_that_compiles_nothing_is_never_a_pass(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(dwarf_catalog, "supported", lambda *_: False)
+    monkeypatch.setattr(toolchains, "rejects_flags", lambda *_: False)
+    plain = ENCODING_BY_NAME["dwarf5"]
+    result = dwarf_catalog.run_cell(_FAKE, plain, CONSTRUCTS[:3], tmp_path)
+    assert result.status == "unavailable"
+    assert not result.passed
+
+
+def test_a_compiler_crash_costs_one_construct_not_the_cell(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first, crashing, last = CONSTRUCTS[:3]
+    judged: list[str] = []
+
+    def build(
+        tc: object, encoding: Encoding, side: str, usable: list, *_: Path
+    ) -> None:
+        if crashing in usable and side == "new":
+            raise dwarf_catalog.Crashed(crashing)
+
+    def judge(result: object, encoding: Encoding, usable: list, work: Path) -> object:
+        judged.extend(c.name for c in usable)
+        return result
+
+    monkeypatch.setattr(dwarf_catalog, "supported", lambda *_: True)
+    monkeypatch.setattr(toolchains, "rejects_flags", lambda *_: False)
+    monkeypatch.setattr(dwarf_catalog, "build", build)
+    monkeypatch.setattr(dwarf_catalog, "judge_cell", judge)
+    plain = ENCODING_BY_NAME["dwarf5"]
+    result = dwarf_catalog.run_cell(_FAKE, plain, CONSTRUCTS[:3], tmp_path)
+    assert judged == [first.name, last.name]
+    assert result.unsupported == [crashing.name]
+
+
+@pytest.mark.parametrize(
+    ("arch", "encoding", "pic"),
+    [("x86_64", "dwarf5", True), ("x86_64", "mingw-clang5", False)]
+    + [("mingw64", "mingw5", False)],
+)
+def test_code_for_windows_is_built_without_pic(
+    arch: str, encoding: str, pic: bool
+) -> None:
+    tc = SimpleNamespace(arch=arch, driver=lambda lang: "cc")
+    flags = ENCODING_BY_NAME[encoding].flags
+    command = dwarf_catalog._compile(tc, CONSTRUCTS[0], flags)
+    assert ("-fPIC" in command) is pic
+
+
 @pytest.mark.integration
 @_LINUX_X86
 @pytest.mark.parametrize("encoding", _PR_ENCODINGS)
