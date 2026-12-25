@@ -60,7 +60,9 @@ Any other change whose slots an old binary reads alike
 (:mod:`abicheck.compare.slot_reading`: ``long *`` -> ``long long *``) keeps its
 kind and gets ``Change.binary_preserved``: a source break, not an ABI break.
 
-It never raises a verdict. A slot without a fact on either side (a pointer, a
+It never raises a verdict. A C++ retype to or from an enumeration keeps the
+ABI and still breaks clients' source, so that finding stays an API break
+(:mod:`abicheck.compare.enum_conversion`). A slot without a fact on either side (a pointer, a
 struct, a pre-v69 document, a producer that did not record one) keeps its
 break, as before. A replacement whose old and new symbol differ is not
 reclassified here: the old symbol is gone, which is a break whatever the
@@ -93,6 +95,7 @@ from ..model.fact import Fact, replace_with_fact_sync
 from ..model.snapshot import AbiSnapshot
 from .c_fixed_array_spelling import equivalent_c_complex_arrays
 from .call_axis_shadow import abi_of
+from .enum_conversion import enum_conversion_verdict
 from .fact_comparison import FactComparison, compare_facts
 from .parameter_facts import (
     ParameterView,
@@ -749,6 +752,7 @@ def refine_abi_equivalent_retypes(
             result.append(
                 replace_with_fact_sync(
                     change,
+                    effective_verdict=enum_conversion_verdict(change, old, new),
                     symbol=symbol,
                     qualified_name=qualified,
                     field_name=field,

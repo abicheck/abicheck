@@ -57,7 +57,10 @@ The closed formal fragments (E10, E12 to E16) are unchanged and listed in the
 - Four rules have no compiled pair: `struct_field_offset_changed`,
   `struct_field_type_changed`, `struct_size_changed` and
   `symbol_version_defined_removed`. Reports state their `type_*` and node twins.
-- PE, Mach-O, other architectures, SYCL, build data and sources.
+- PE, Mach-O, other architectures, build data and sources.
+- SYCL device code. `AbiLean/SyclHostSlots.lean` covers the host interface and
+  `AbiLean/SyclLaunch.lean` the launch requirements. Kernel argument layouts,
+  images and specialization constants have generated tests and no model.
 - A campaign that passes shows agreement on its cases, never correctness of
   others. Only the statements proved in `lean/` are general, and only about
   their models.

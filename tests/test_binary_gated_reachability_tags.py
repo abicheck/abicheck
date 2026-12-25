@@ -130,7 +130,7 @@ def test_ratchet_scans_the_known_producers() -> None:
         )
     }
     assert {
-        "abicheck/diff_templates.py",
+        "abicheck/compare/template_pattern_arity.py",
         "abicheck/diff_namespaces.py",
         "abicheck/compare/namespace_shape_detectors.py",
     } <= producers

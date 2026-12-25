@@ -93,6 +93,12 @@ severity, or a CLI flag is in the wrong layer.
   differently-spelled qualified names as one declaration. The snapshot-
   normalization half moved to `storage/closure_identity.py` instead.
 
+- `uninstantiated_records.py` — a class-template specialization one side's
+  headers only name: it lists no bases, fields or members, so no detector may
+  read it as an empty class, unless its template is only declared. The
+  template's definition is proven by the public table or by the header graph
+  (`buildsource/template_class_origin.py`).
+
 - `template_instance_absence.py` — `TemplateInstanceAbsence` (the header-depth
   removal decision for a template instance the new header no longer
   enumerates): when the primary template is still declared once in the new
