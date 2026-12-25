@@ -221,6 +221,8 @@ REGISTRY = {
         "cxx_more", "field_added_in_tail_padding", "FC"
     ),
     "TYPE_LOST_ABSTRACT": Target("cxx_more", "type_lost_abstract", "Shape"),
+    "OPAQUE_INVARIANT_BROKEN": Target("cxx_more", "opaque_record_defined", "KOC"),
+    "TYPE_BECAME_OPAQUE": Target("c_elf", "record_became_opaque", "ctx"),
     "UNION_FIELD_ADDED": Target("c_elf", "union_member_added", "num"),
     "UNION_FIRST_MEMBER_CHANGED": Target(
         "c_ctypes", "union_alternatives_swapped", "ct_word"

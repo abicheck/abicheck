@@ -40,12 +40,12 @@ def test_inventory_and_observable_denominator(monkeypatch: pytest.MonkeyPatch) -
     c, cpp = _profile("c"), _profile("c++")
     entries = model.inventory(c, cpp)
     assert Counter(map(default_verdict, entries)) == {
-        "BREAKING": 101,
-        "API_BREAK": 48,
+        "BREAKING": 99,
+        "API_BREAK": 49,
         "COMPATIBLE": 76,
-        "COMPATIBLE_WITH_RISK": 78,
+        "COMPATIBLE_WITH_RISK": 80,
     }
-    assert len(model.REGISTRY) == 173
+    assert len(model.REGISTRY) == 176
     assert len(TRIALS) == 21
     assert len(model.SURFACE) == 3
     assert len(model.LIMITS) == 5
@@ -83,7 +83,7 @@ def test_build_free_plan_validates_all_pairs(
     rows = report["diagnostics"]
     assert report["experiments"] == {}
     assert Counter(r["status"] for r in rows.values()) == {
-        "not-run": 298,
+        "not-run": 299,
         "scope-limit": 5,
     }
     assert not runner.errors(report)

@@ -100,7 +100,6 @@ REGISTRY = {
     "INTERNAL_TYPE_LEAKS_VIA_PUBLIC_API": Target(
         "cxx_alt", "internal_type_grew", "Impl"
     ),
-    "OPAQUE_INVARIANT_BROKEN": Target("cxx_more", "opaque_record_defined", "KOC"),
     "PARAM_POINTER_LEVEL_CHANGED": Target(
         "c_elf", "param_pointer_level_changed", "pread_int"
     ),
@@ -154,7 +153,6 @@ REGISTRY = {
         "c_layout", "union_member_raises_alignment", "Envelope_ualign_add"
     ),
     "TYPE_BASE_CHANGED": Target("cxx_classes", "base_class_add", "Shape"),
-    "TYPE_BECAME_OPAQUE": Target("c_elf", "record_became_opaque", "ctx"),
     "TYPE_FIELD_ADDED": Target("cxx_more", "polymorphic_record_gained_storage", "KSA"),
     "TYPE_FIELD_OFFSET_CHANGED": Target(
         "cxx_linux_map", "pressure_payload_reordered", "Reals"
