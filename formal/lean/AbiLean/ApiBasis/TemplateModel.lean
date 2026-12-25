@@ -1,4 +1,4 @@
-import AbiLean.ApiBasis.Core
+import AbiLean.ApiBasis.Function
 
 /-!
 # Templates: which definition a use selects, and who provides it
@@ -38,9 +38,25 @@ def names : Term → List String
   | .ptr t | .arr t | .const t | .ref t => t.names
   | _ => []
 
-/-- What a call deduces from: `const T &` takes the argument's own type. -/
+/-- What two templates are ordered by ([temp.deduct.partial]/5, /7): neither a
+reference nor the const under it or of the parameter itself counts. -/
 def adjusted : Term → Term
-  | .ref (.const t) | .ref t => t
+  | .ref (.const t) | .ref t | .const t => t
+  | t => t
+
+/-- Some template parameter is in the term. -/
+def dependent : Term → Bool
+  | .var _ => true
+  | .ptr t | .arr t | .const t | .ref t => t.dependent
+  | _ => false
+
+/-- The term over parameters numbered from `by'` on. -/
+def renamed (by' : Nat) : Term → Term
+  | .var i => .var (i + by')
+  | .ptr t => .ptr (t.renamed by')
+  | .arr t => .arr (t.renamed by')
+  | .const t => .const (t.renamed by')
+  | .ref t => .ref (t.renamed by')
   | t => t
 
 end Term
@@ -82,9 +98,12 @@ def fits (pattern arguments : List Term) : Bool :=
 the arguments of `p`, whose parameters stand for unknown types. -/
 def atLeast (p q : List Term) : Bool := fits q p
 
-/-- The candidate no other one is more specialized than. -/
-def mostSpecialized {α : Type} (args : α → List Term) (cs : List α) : Option α :=
-  cs.find? fun c => cs.all fun o => atLeast (args c) (args o)
+def moreSpecialized (p q : List Term) : Bool := atLeast p q && !atLeast q p
+
+/-- The candidate more specialized than every other one, or `none` when two
+fit equally well: the use is ambiguous. -/
+def mostSpecialized {α : Type} [DecidableEq α] (args : α → List Term) (cs : List α) :
+    Option α := unique (fun c d => moreSpecialized (args c) (args d)) cs
 
 /-! ## Parameter lists -/
 
@@ -93,6 +112,7 @@ structure Param where
   constant : Bool := false
   pack : Bool := false
   default : Option Term := none
+  deriving DecidableEq, Repr
 
 /-- One parameter's arguments, as a symbol names them: a pack is bracketed. -/
 inductive Slot where
@@ -128,6 +148,7 @@ operand (a function argument, or a data member the function reads). -/
 inductive Expr where
   | lit (n : Int) | arg (i : Nat) | sizeOf (t : Term) | run (i : Nat) | total
   | add (a b : Expr) | mul (a b : Expr)
+  deriving DecidableEq, Repr
 
 def Expr.eval (s : Subst) (operands : List Int) : Expr → Int
   | .lit n => n
@@ -144,6 +165,7 @@ structure Field where
   name : String
   ty : Term
   count : Expr := .lit 1
+  deriving DecidableEq, Repr
 
 /-- One definition of a class: the primary template's, or the one a partial or
 explicit specialization gives for arguments of the form `form`. -/
@@ -152,6 +174,7 @@ structure Pattern where
   fields : List Field := []
   constants : List (String × Expr) := []
   functions : List (String × Expr) := []
+  deriving DecidableEq, Repr
 
 structure ClassT where
   name : String
@@ -194,6 +217,7 @@ def Layout.size (l : Layout) : Nat :=
 /-- An atomic constraint on one type. -/
 inductive Atom where
   | minSize (n : Nat) | maxSize (n : Nat)
+  deriving DecidableEq, Repr
 
 def Atom.holds (t : Term) : Atom → Bool
   | .minSize n => n ≤ t.size
@@ -213,6 +237,7 @@ structure FnT where
   concepts : List String := []
   body : Expr
   declared : List (List Term × Expr) := []
+  deriving DecidableEq, Repr
 
 /-- An exported function's parameter as the header writes it. -/
 inductive Written where
@@ -331,41 +356,106 @@ def exports (r : Release) : Library Symbol Contract :=
   r.header.functions.flatMap (fun f => f.declared.map fun d => instantiated f.name d.1) ++
   r.instances.flatMap (exportsOfInstance r.header)
 
-/-! ## Calls of function templates -/
+/-! ## Calls of function templates
 
-/-- The patterns `n` arguments are matched against. -/
-def FnT.patterns (f : FnT) (n : Nat) : List Term :=
+Every argument is a prvalue, as the clients pass them. -/
+
+/-- A parameter as `n` arguments see it: its type, and whether it is an
+element of a pack. -/
+abbrev Taken := Term × Bool
+
+/-- The parameters `n` arguments are matched against. Each element of a pack
+deduces by itself, so its template parameters get names of their own. -/
+def FnT.patterns (f : FnT) (n : Nat) : List Taken :=
   if f.pack then
     let fixed := f.takes.dropLast
-    fixed ++ List.replicate (n - fixed.length) (f.takes.getLastD .int)
-  else f.takes.take n
+    fixed.map (·, false) ++ (List.range (n - fixed.length)).map fun k =>
+      ((f.takes.getLastD .int).renamed (k * f.params.length), true)
+  else (f.takes.take n).map (·, false)
 
 def FnT.arity (f : FnT) (n : Nat) : Bool :=
   if f.pack then f.takes.length ≤ n + 1
   else n ≤ f.takes.length && f.takes.length ≤ n + f.defaults.length
 
-/-- Deduce the template arguments; a pack deduces each element by itself. -/
-def FnT.deduce (f : FnT) (args : List Term) : Option Subst :=
-  let ps := (f.patterns args.length).map Term.adjusted
-  if f.pack then
-    if (ps.zip args).all fun (p, a) => (unify p a []).isSome then some [] else none
-  else unifyAll ps args []
+/-- [temp.deduct.call]: match one parameter with an argument, and tell whether
+the argument's pointee gains a const on the way. A non-const reference does
+not bind a prvalue. -/
+def deduceOne (p a : Term) (s : Subst) : Option (Subst × Bool) :=
+  match p with
+  | .ref (.const t) => value t a s
+  | .ref _ => none
+  | .const t | t => value t a s
+where
+  value (t a : Term) (s : Subst) : Option (Subst × Bool) :=
+    match unify t a s with
+    | some r => some (r, false)
+    | none => match t, a with
+      | .ptr (.const t), .ptr a => (unify t a s).map (·, true)
+      | _, _ => none
+
+def deduceAll : List Term → List Term → Subst → Option (Subst × List Bool)
+  | [], [], s => some (s, [])
+  | p :: ps, a :: as, s => do
+    let (s, q) ← deduceOne p a s
+    let (s, qs) ← deduceAll ps as s
+    pure (s, q :: qs)
+  | _, _, _ => none
+
+def FnT.deduce (f : FnT) (args : List Term) : Option (Subst × List Bool) :=
+  deduceAll ((f.patterns args.length).map (·.1)) args []
 
 def FnT.constraints (h : Header) (f : FnT) : List Atom :=
   f.atoms ++ f.concepts.flatMap fun c =>
     ((h.concepts.find? fun e => e.1 = c).map (·.2)).getD [.maxSize 0]
 
+/-- The types the constraints are on: the first parameter's, or every element
+of a pack. -/
+def FnT.constrained (f : FnT) (s : Subst) : List Term :=
+  if f.pack then s.map (·.2) else [(s.get 0).getD .int]
+
 def viable (args : List Term) (f : FnT) : Bool :=
   f.arity args.length &&
   match f.deduce args with
   | none => false
-  | some s => satisfied (f.constraints h) ((s.get 0).getD .int)
+  | some (s, _) => (f.constrained s).all (satisfied (f.constraints h))
 
 def candidates (name : String) (args : List Term) : List FnT :=
   (h.functions.filter fun f => f.name = name).filter (viable h args)
 
+/-- [over.ics.rank]: no argument gains a const in `f` that it does not in `g`. -/
+def FnT.converts (f g : FnT) (args : List Term) : Bool :=
+  match f.deduce args, g.deduce args with
+  | some (_, a), some (_, b) => (a.zip b).all fun (x, y) => !x || y
+  | _, _ => false
+
+/-- [temp.func.order]: `g` accepts the parameters of `f`. A parameter that is
+no pack takes no element of one ([temp.deduct.type]/10). -/
+def FnT.atLeast (f g : FnT) (n : Nat) : Bool :=
+  let (a, p) := (f.patterns n, g.patterns n)
+  fits (p.map (·.1.adjusted)) (a.map (·.1.adjusted)) &&
+    (a.zip p).all fun (x, y) => !x.2 || y.2
+
+/-- [temp.func.order]/6: of two templates that take the same parameters, one
+requires every concept the other does, and more. A constraint written out
+subsumes and is subsumed by none ([temp.constr.atomic]/2). -/
+def FnT.moreConstrained (f g : FnT) : Bool :=
+  f.takes = g.takes && g.atoms.isEmpty && g.concepts.all f.concepts.contains &&
+    !(f.atoms.isEmpty && f.concepts.all g.concepts.contains)
+
+/-- [over.match.best]/2, for two templates. -/
+def FnT.beats (args : List Term) (f g : FnT) : Bool :=
+  let (fg, gf) := (f.converts g args, g.converts f args)
+  let (x, y) := (f.atLeast g args.length, g.atLeast f args.length)
+  fg && (!gf || (x && !y) || (x == y && f.moreConstrained g))
+
 def pick (name : String) (args : List Term) : Option FnT :=
-  mostSpecialized (·.patterns args.length) (candidates h name args)
+  unique (FnT.beats args) (candidates h name args)
+
+/-- The explicit specialization the header declares for what was deduced. One
+of a variadic template is not modelled. -/
+def FnT.specialization (f : FnT) (types : List Term) : Option (List Term × Expr) := do
+  let (s, _) ← f.deduce types
+  if f.pack then none else f.declared.find? fun d => d.1 = s.reverse.map (·.2)
 
 def FnT.operands (f : FnT) (given : List Int) : List Int :=
   given ++ (f.defaults.drop (f.defaults.length + given.length - f.takes.length)).map
@@ -393,10 +483,8 @@ def import? : Use → Option (Symbol × Contract)
     pure need
   | .call f args => do
     let types := args.map (·.1)
-    let best ← pick h f types
-    let chosen := (← best.deduce types).reverse.map (·.2)
-    guard (best.declared.any (·.1 == chosen))
-    pure (instantiated f chosen)
+    let special ← (← pick h f types).specialization types
+    pure (instantiated f special.1)
   | .member cls args fn _ => do
     let s ← specialize h cls args
     guard (h.externs.any fun e =>
@@ -413,8 +501,8 @@ def compute : Use → Option Int
   | .call f args => do
     let types := args.map (·.1)
     let best ← pick h f types
-    let s ← best.deduce types
-    let body := (best.declared.find? fun d => d.1 = s.reverse.map (·.2)).map (·.2)
+    let (s, _) ← best.deduce types
+    let body := (best.specialization types).map (·.2)
     pure ((body.getD best.body).eval s (best.operands (args.map (·.2))))
   | .member cls args fn operands => do
     let s ← specialize h cls args
@@ -465,10 +553,19 @@ def TmplEdit.row (e : TmplEdit) : Row where
   old := oldClient (imports e.old.header e.uses) (exports e.new)
   rebuilt := rebuilt (e.uses.map (outcome e.old)) (e.uses.map (outcome e.new))
 
-/-- The old source compiles, links and runs against the old release, and the
-new header's own declarations are valid. -/
+/-- Every call passes the exact type where a parameter names no template
+parameter: a conversion there is not modelled. -/
+def Header.exact (h : Header) : Use → Bool
+  | .call name args => (h.functions.filter fun f => f.name = name).all fun f =>
+    ((f.patterns args.length).zip args).all fun (p, a) =>
+      p.1.dependent || p.1.adjusted = a.1
+  | _ => true
+
+/-- The old source uses the old release, compiles, links and runs against it,
+and the new header's own declarations are valid. -/
 def TmplEdit.wellFormed (e : TmplEdit) : Bool :=
-  e.uses.all (fun u => (outcome e.old u).isSome) &&
+  !e.uses.isEmpty && e.uses.all (fun u => (outcome e.old u).isSome) &&
+  e.uses.all (fun u => e.old.header.exact u && e.new.header.exact u) &&
   oldClient (imports e.old.header e.uses) (exports e.old) = .keeps &&
   [e.old, e.new].all fun r =>
     r.header.protos.all (fun p => (protoSymbol r.header p.name p.takes).isSome) &&
@@ -514,11 +611,19 @@ theorem fits_itself_var (i : Nat) (t : Term) : fits [.var i] [t] = true := by
 /-- The only fitting specialization replaces the primary template. -/
 theorem only_specialization_is_chosen (c : ClassT) (s : Pattern) (args : List Term)
     (b : Subst) (first : c.specs.filter (fun s => fits s.form args) = [])
-    (yes : unifyAll s.form args [] = some b) (self : atLeast s.form s.form = true) :
+    (yes : unifyAll s.form args [] = some b) :
     select { c with specs := c.specs ++ [s] } args = some (s, b) := by
   have f : fits s.form args = true := by simp [fits, yes]
   unfold select
-  simp [List.filter_append, first, f, mostSpecialized, self, yes]
+  simp [List.filter_append, first, f, mostSpecialized, unique, yes]
+
+/-- **Two specializations of the same form are ambiguous**, and so is every
+pair that fits with neither more specialized: the use is ill-formed. -/
+theorem equally_specialized_is_ambiguous {α : Type} [DecidableEq α] (form : α → List Term)
+    (a b : α) (ne : a ≠ b) (ab : moreSpecialized (form a) (form b) = false)
+    (ba : moreSpecialized (form b) (form a) = false) :
+    mostSpecialized form [a, b] = none := by
+  simp [mostSpecialized, unique, ne, ne.symm, ab, ba]
 
 /-- Without a fitting specialization the primary template is used. -/
 theorem primary_is_the_fallback (c : ClassT) (args : List Term)

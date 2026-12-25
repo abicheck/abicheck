@@ -135,10 +135,12 @@ def placeFrom (ms : Bool) (gp sse : Nat) : List Kind → List Place
     else if k.isSse then ⟨ms, true, sse, k⟩ :: placeFrom ms gp (sse + 1) ks
     else ⟨ms, false, gp, k⟩ :: placeFrom ms (gp + 1) sse ks
 
-/-- The default argument promotions (6.5.2.2p6), for a float and small ints. -/
+/-- The default argument promotions (6.5.2.2p6): a float, and an integer type
+narrower than `int`, unsigned ones included (6.3.1.1p2). -/
 def CTy.promoted : CTy → CTy
   | float => double
-  | char | short => int
+  | char | short | ushort => int
+  | const t => t.promoted
   | t => t
 
 /-- What an argument is passed as: its parameter's type, or promoted when it
@@ -255,6 +257,8 @@ structure Exchange where
   args : List (String × CTy) := []
 
 structure Release where
+  /-- The client is C++: `void *` converts to no other pointer. -/
+  cxx : Bool := false
   aliases : Aliases := []
   records : List Rec := []
   fns : List Fn := []
@@ -365,18 +369,28 @@ def CTy.arithmetic : CTy → Bool
   | char | short | ushort | int | uint | long | float | double => true
   | _ => false
 
-/-- Implicit conversion, for the types clients pass. A pointer converts to a
-more qualified one and to and from `void *`; a function pointer only drops
-`noexcept` ([conv.fctptr]; C has none to drop). -/
-def converts : DTy → DTy → Bool
+def CTy.isConst : CTy → Bool
+  | const _ => true
+  | _ => false
+
+/-- Implicit conversion, for the types clients pass. A pointer converts to one
+to the same type or to `void *`, in C also from `void *`, and never drops the
+const of what it points to (6.3.2.3p2, 6.5.16.1p1, [conv.ptr]); a function
+pointer only drops `noexcept` ([conv.fctptr]; C has none to drop). C++ alone
+adds const below the first pointer; no client here does. -/
+def converts (cxx : Bool) : DTy → DTy → Bool
   | .data a, .data b =>
     a.value = b.value || (a.value.arithmetic && b.value.arithmetic) ||
       match a.value, b.value with
-      | .array a _, .ptr b => a.value = b.value
-      | .ptr a, .ptr b => b = .const a || b.value = .void || a.value = .void
+      | .array a _, .ptr b => pointee a b
+      | .ptr a, .ptr b => pointee a b
       | _, _ => false
   | .code f, .code g => f = g || f = { g with noexcept := true }
   | _, _ => false
+where
+  pointee (a b : CTy) : Bool :=
+    (b.isConst || !a.isConst) &&
+      (a.value = b.value || b.value = .void || (a.value = .void && !cxx))
 
 /-- What the compiled use does: a member it sets says which kind it wrote. -/
 inductive Effect where
@@ -397,32 +411,32 @@ def Release.evaluate (r : Release) : Use → Option Effect
     let (ps, t) ← r.fnType f
     let given ← args.mapM (·.resolve r.aliases)
     let to ← to.resolve r.aliases
-    when (given.length = ps.length && (given.zip ps).all (fun (a, p) => converts a p)
-      && converts t to)
+    when (given.length = ps.length && (given.zip ps).all (fun (a, p) => converts r.cxx a p)
+      && converts r.cxx t to)
   | .init to src => do
     let to ← to.resolve r.aliases
     let src ← src.resolve r.aliases
-    when (converts src to)
+    when (converts r.cxx src to)
   | .object tag => when (findRec r.records tag).isSome
   | .names tag => when (r.records.any fun d => d.tag = tag)
   | .store tag path src => do
     let to ← r.slot tag path
     let src ← src.resolve r.aliases
-    when (converts src to)
+    when (converts r.cxx src to)
   | .load tag path to => do
     let src ← r.slot tag path
     let to ← to.resolve r.aliases
-    when (converts src to)
+    when (converts r.cxx src to)
   | .through tag path args => do
     match ← r.slot tag path with
     | .code g => when (args.length = g.params.length &&
-        (args.zip g.params).all fun (a, p) => converts (.data a) (.data p))
+        (args.zip g.params).all fun (a, p) => converts r.cxx (.data a) (.data p))
     | _ => none
   | .brace tag src => do
     let d ← findRec r.records tag
     let s ← d.slots.head?
     match ← s.type.resolve r.aliases with
-    | .data t => when (converts (.data src) (.data t)) (.wrote t.kind)
+    | .data t => when (converts r.cxx (.data src) (.data t)) (.wrote t.kind)
     | _ => none
 
 /-- What the client's binary holds of the release it was built against: the
@@ -449,9 +463,9 @@ def Edit.row (e : Edit) : Row :=
     old := oldClient (e.old.baked e.uses) e.new.library
     rebuilt := rebuilt (e.uses.map e.old.evaluate) (e.uses.map e.new.evaluate) }
 
-/-- The client compiles against the old release and runs with it. -/
+/-- The client compiles against the old release, runs with it and uses it. -/
 def Edit.wellFormed (e : Edit) : Bool :=
-  e.uses.all (fun u => (e.old.evaluate u).isSome) &&
+  !e.uses.isEmpty && e.uses.all (fun u => (e.old.evaluate u).isSome) &&
     decide (oldClient (e.old.baked e.uses) e.old.library = .keeps)
 
 end AbiLean.ApiBasis.CTypes

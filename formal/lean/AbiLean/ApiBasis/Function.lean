@@ -88,6 +88,21 @@ structure Fn where
   value : Int := 0
   deriving DecidableEq, Repr
 
+/-- Typedefs and alias-declarations, their targets free of either. -/
+abbrev Typedefs := List (String × Ty)
+
+/-- A typedef-name is another spelling of its target ([dcl.typedef]/2). -/
+def Ty.expand (as : Typedefs) : Ty → Ty
+  | .named n => ((as.find? fun a => a.1 = n).map (·.2)).getD (.named n)
+  | .ptr t => .ptr (t.expand as)
+  | .ref t => .ref (t.expand as)
+  | .rref t => .rref (t.expand as)
+  | .const t => .const (t.expand as)
+  | t => t
+
+def Fn.expand (as : Typedefs) (f : Fn) : Fn :=
+  { f with params := f.params.map (Ty.expand as), ret := f.ret.expand as }
+
 /-- The parts of a declaration the Itanium name encodes. -/
 structure Sym where
   scope : List String
@@ -120,17 +135,80 @@ structure Arg where
   lvalue : Bool := false
   deriving DecidableEq, Repr
 
-/-- Rank of the implicit conversion: 3 exact, 2 qualification or reference to
-const, 1 arithmetic conversion, 0 none. -/
-def rank (a : Arg) : Ty → Nat
-  | .ref (.const t) => if a.ty.param = t then 2 else if a.ty.arithmetic && t.arithmetic then 1 else 0
-  | .ref t => if a.lvalue && a.ty = t then 3 else 0
-  | .rref t => if !a.lvalue && a.ty = t then 3 else 0
-  | .ptr (.const t) =>
-    if a.ty = .ptr (.const t) then 3 else if a.ty = .ptr t then 2 else 0
-  | t =>
-    if a.ty.param = t.param then 3
-    else if a.ty.arithmetic && t.param.arithmetic then 1 else 0
+/-- For a pointer type: whether each pointee is const, outermost first, and the
+type behind the last one. -/
+def Ty.levels : Ty → List Bool × Ty
+  | .ptr (.const t) => (true :: t.levels.1, t.levels.2)
+  | .ptr t => (false :: t.levels.1, t.levels.2)
+  | t => ([], t)
+
+/-- [conv.qual]/3: const may be added behind a pointer, at a deeper level only
+when every level before it is const in the target; it is never dropped. -/
+def qualifies : (const : Bool) → List Bool → List Bool → Bool
+  | _, [], [] => true
+  | c, a :: as, b :: bs => (a == b || (b && c)) && qualifies (c && b) as bs
+  | _, _, _ => false
+
+/-- How a parameter takes its argument. -/
+inductive Binding where
+  | value | lvalueRef (const : Bool) | rvalueRef
+  deriving DecidableEq, Repr
+
+/-- An implicit conversion sequence, as far as [over.ics.rank] compares them. -/
+structure Ics where
+  /-- [over.ics.scs]: 3 exact match, 2 promotion, 1 conversion. A reference to
+  the argument's own type and an added const are exact matches. -/
+  tier : Nat
+  binding : Binding := .value
+  /-- The const levels of the pointer it ends in. -/
+  quals : List Bool := []
+  pointerToBool : Bool := false
+  /-- The object of a static member: worse than nothing, better than nothing. -/
+  neutral : Bool := false
+  deriving DecidableEq, Repr
+
+/-- [conv.prom]: the types narrower than `int` promote to `int` alone. -/
+def Ty.promotesTo (a t : Ty) : Bool := (a = .bool || a = .char) && t = .int
+
+/-- The standard conversion of a value; neither type has a const of its own. -/
+def standard (a t : Ty) : Option Ics :=
+  let (l, b) := a.levels
+  let (m, c) := t.levels
+  if b = c && qualifies true l m then some { tier := 3, quals := m }
+  else if a.arithmetic && t.arithmetic then
+    some { tier := if a.promotesTo t then 2 else 1 }
+  else match l, m with
+    | _ :: _, [] => if t = .bool then some { tier := 1, pointerToBool := true } else none
+    -- To `void *`, which may not drop the const of what is pointed to.
+    | x :: _, [y] => if c = .void && (y || !x) then some { tier := 1, quals := m } else none
+    | _, _ => none
+
+/-- [over.best.ics]: a parameter initialized with the argument. -/
+def conversion (a : Arg) : Ty → Option Ics
+  | .ref (.const t) =>
+    (standard a.ty.param t).map fun s => { s with binding := .lvalueRef true }
+  | .ref t =>
+    if a.lvalue && a.ty = t then
+      some { tier := 3, binding := .lvalueRef false, quals := t.levels.1 }
+    else none
+  | .rref t =>
+    -- An lvalue binds only through a temporary of another type.
+    if a.lvalue && a.ty.param = t.param then none
+    else (standard a.ty.param t.param).map fun s => { s with binding := .rvalueRef }
+  | t => standard a.ty.param t.param
+
+/-- [over.ics.rank]: `x` is the better sequence. An identity and a reference
+binding of the same type are alike, so `f(T)` ties with `f(const T &)`. -/
+def Ics.beats (x y : Ics) : Bool :=
+  if x.neutral || y.neutral then false
+  else if x.tier ≠ y.tier then y.tier < x.tier
+  else if x.pointerToBool ≠ y.pointerToBool then y.pointerToBool
+  else if x.quals ≠ y.quals then
+    x.quals.length = y.quals.length && (x.quals.zip y.quals).all fun (a, b) => !a || b
+  else match x.binding, y.binding with
+    | .rvalueRef, .lvalueRef _ => true
+    | .lvalueRef false, .lvalueRef true => true
+    | _, _ => false
 
 /-- The object a member call is made on. -/
 structure Object where
@@ -148,48 +226,60 @@ inductive Use where
       (object : Option Object := none)
   deriving DecidableEq, Repr
 
-def objectRank (o : Option Object) (f : Fn) : Nat :=
+/-- The implicit object parameter: `X &`, `const X &` or, for `&&`, `X &&`. -/
+def objectConversion (o : Option Object) (f : Fn) : Option Ics :=
   match o with
-  | none => if f.member then 0 else 3
+  | none => if f.member then none else some { tier := 3, neutral := true }
   | some o =>
-    if !f.member then 3
-    else if o.isConst && !f.constQual then 0
+    if !f.member then some { tier := 3, neutral := true }
+    else if o.isConst && !f.constQual then none
     else match f.refQual, o.lvalue with
-      | .rvalue, true => 0
-      | .lvalue, false => if f.constQual then 2 else 0
-      | _, _ => if f.constQual && !o.isConst then 2 else 3
+      | .rvalue, true => none
+      | .rvalue, false => some { tier := 3, binding := .rvalueRef }
+      | .lvalue, false =>
+        if f.constQual then some { tier := 3, binding := .lvalueRef true } else none
+      | _, _ => some { tier := 3, binding := .lvalueRef f.constQual }
 
-/-- The conversion ranks of a viable candidate. -/
-def viable (o : Option Object) (args : List Arg) (f : Fn) : Option (List Nat) :=
+/-- The conversion sequences of a viable candidate, the object's first. -/
+def viable (o : Option Object) (args : List Arg) (f : Fn) : Option (List Ics) :=
   if args.length ≤ f.params.length ∧ f.params.length ≤ args.length + f.defaults.length then
-    let ranks := objectRank o f :: (args.zip f.params).map fun (a, p) => rank a p
-    if ranks.all (0 < ·) then some ranks else none
+    match objectConversion o f, (args.zip f.params).mapM fun (a, p) => conversion a p with
+    | some x, some xs => some (x :: xs)
+    | _, _ => none
   else none
 
-def noWorse (a b : List Nat) : Bool := (a.zip b).all fun (x, y) => y ≤ x
+def noWorse (a b : List Ics) : Bool := (a.zip b).all fun (x, y) => !y.beats x
 
-def better (a b : List Nat × Fn) : Bool :=
-  noWorse a.1 b.1 && (a.1 ≠ b.1 || (!a.2.isTemplate && b.2.isTemplate))
+/-- [over.match.best]/2: no argument converts worse, and one converts better. -/
+def wins (a b : List Ics) : Bool :=
+  noWorse a b && (a.zip b).any fun (x, y) => x.beats y
+
+def better (a b : List Ics × Fn) : Bool :=
+  wins a.1 b.1 ||
+    (noWorse a.1 b.1 && noWorse b.1 a.1 && !a.2.isTemplate && b.2.isTemplate)
+
+/-- The one candidate `beats` says is better than every other. -/
+def unique {α : Type} [DecidableEq α] (beats : α → α → Bool) (cs : List α) : Option α :=
+  match cs.filter fun c => cs.all fun d => c = d || beats c d with
+  | [c] => some c
+  | _ => none
 
 /-- The one best viable function, or `none` when none or several are best. -/
 def choose (fs : List Fn) (scope : List String) (name : String) (args : List Arg)
     (o : Option Object) : Option Fn :=
-  let candidates := fs.filterMap fun f =>
-    if f.scope = scope && f.name = name then (viable o args f).map fun r => (r, f) else none
-  match candidates.filter fun c => candidates.all fun d => c = d || better c d with
-  | [c] => some c.2
-  | _ => none
+  (unique better (fs.filterMap fun f =>
+    if f.scope = scope && f.name = name then (viable o args f).map fun r => (r, f)
+    else none)).map (·.2)
 
 def usable (f : Fn) : Bool := f.placement ≠ .deleted && f.access = .pub
 
+/-- Whether a result of type `r` initializes a `to`: the conversion of an
+argument, with a reference result for an lvalue. -/
 def convertible (r to : Ty) : Bool :=
-  match to with
-  | .void => true
-  | _ =>
-    let value : Ty := match r with
-      | .ref t | .rref t => t.param
-      | t => t.param
-    value = to || (value.arithmetic && to.arithmetic)
+  match to, r with
+  | .void, _ => true
+  | _, .ref t => (conversion { ty := t, lvalue := true } to).isSome
+  | _, .rref t | _, t => (conversion { ty := t } to).isSome
 
 def chosen (fs : List Fn) : Use → Option Fn
   | .call s n a o _ _ => choose fs s n a o
@@ -225,15 +315,21 @@ structure FnEdit where
   old : List Fn
   new : List Fn
   uses : List Use
+  /-- The typedefs the new header spells its types with. -/
+  typedefs : Typedefs := []
+
+/-- The new declarations as every compiler reads them. -/
+def FnEdit.after (e : FnEdit) : List Fn := e.new.map (·.expand e.typedefs)
 
 def FnEdit.row (e : FnEdit) : Row :=
   { cls := e.cls, edit := e.edit
-    old := oldClient (imports e.old e.uses) (exports e.new)
-    rebuilt := rebuilt (e.uses.map (evaluate e.old)) (e.uses.map (evaluate e.new)) }
+    old := oldClient (imports e.old e.uses) (exports e.after)
+    rebuilt := rebuilt (e.uses.map (evaluate e.old)) (e.uses.map (evaluate e.after)) }
 
-/-- The old source is a valid client of the old release. -/
+/-- The old source is a valid client of the old release, and uses it: a client
+without uses keeps and is accepted whatever the edit. -/
 def FnEdit.wellFormed (e : FnEdit) : Bool :=
-  e.uses.all (fun u => (evaluate e.old u).isSome) &&
+  !e.uses.isEmpty && e.uses.all (fun u => (evaluate e.old u).isSome) &&
     decide (oldClient (imports e.old e.uses) (exports e.old) = .keeps)
 
 /-! ## Edits the name does not record, for every declaration -/

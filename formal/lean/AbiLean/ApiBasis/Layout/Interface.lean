@@ -195,9 +195,10 @@ def row (e : Edit I) : Row :=
   { cls := e.cls, edit := e.edit
     old := I.old e.old e.new e.uses, rebuilt := I.new e.old e.new e.uses }
 
-/-- The client compiles against the old header and runs on the old library. -/
+/-- The client compiles against the old header, runs on the old library, and
+uses it: one without uses keeps and is accepted whatever the edit. -/
 def wellFormed (e : Edit I) : Bool :=
-  (e.uses.all fun u => (I.run e.old u).isSome) &&
+  !e.uses.isEmpty && (e.uses.all fun u => (I.run e.old u).isSome) &&
     e.uses.all fun u => (I.holds e.old u).all fun k => I.provides e.old k.1 = some k.2
 
 theorem old_side_runs (e : Edit I) (h : e.wellFormed = true) :
@@ -208,5 +209,53 @@ theorem old_side_runs (e : Edit I) (h : e.wellFormed = true) :
   simpa using h.2 u hu k hk
 
 end Edit
+
+/-! ## A release of several declarations
+
+An edit that adds a declaration has no old client of it. Its client uses a
+neighbour, and the row says that the neighbour is served and compiled as it
+was. -/
+
+/-- The declarations of a release by name; a use names the one it is of. -/
+def Interface.named {δ : Type} (I : Interface δ) : Interface (List (String × δ)) where
+  Use := String × I.Use
+  Key := String × I.Key
+  Answer := I.Answer
+  Result := I.Result
+  holds := fun r u => ((r.lookup u.1).map fun d =>
+    (I.holds d u.2).map fun k => ((u.1, k.1), k.2)).getD []
+  provides := fun r k => (r.lookup k.1).bind fun d => I.provides d k.2
+  run := fun r u => (r.lookup u.1).bind fun d => I.run d u.2
+
+theorem lookup_append {δ : Type} (r more : List (String × δ)) (n : String) (d : δ)
+    (h : r.lookup n = some d) : (r ++ more).lookup n = some d := by
+  induction r with
+  | nil => cases h
+  | cons x r ih =>
+    simp only [List.cons_append, List.lookup] at h ⊢
+    split at h
+    · exact h
+    · exact ih h
+
+/-- **For every kind of declaration: one added beside the old ones keeps every
+client and leaves its source as it was.** -/
+theorem added_declarations {δ : Type} (I : Interface δ) (r more : List (String × δ))
+    (us : List I.named.Use) (sound : I.named.Sound r us)
+    (valid : ∀ u ∈ us, (I.named.run r u).isSome) :
+    I.named.old r (r ++ more) us = .keeps ∧ I.named.new r (r ++ more) us = .accepts := by
+  constructor
+  · rw [Interface.old_keeps_iff]
+    intro u hu k hk
+    have h := sound u hu k hk
+    simp only [Interface.named] at h ⊢
+    cases f : r.lookup k.1.1 with
+    | none => simp [f] at h
+    | some d => rw [f] at h; rw [lookup_append r more _ d f]; exact h
+  · refine I.named.same_results_accept _ _ _ (fun u hu => ?_) valid
+    have h := valid u hu
+    simp only [Interface.named] at h ⊢
+    cases f : r.lookup u.1 with
+    | none => simp [f] at h
+    | some d => rw [lookup_append r more _ d f]
 
 end AbiLean.ApiBasis

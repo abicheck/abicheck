@@ -136,9 +136,9 @@ theorem explicit_not_mangled (h : Header) (e : Entry) (f : Fn) (b : Bool) :
 theorem conversion_target_mangled (h : Header) (f g : Fn) (t u : Ty) (ne : t ≠ u) :
     (fnImport h (.cv t) f).1 ≠ (fnImport h (.cv u) g).1 := by simp [fnImport, ne]
 
-theorem best_mem {α : Type} [DecidableEq α] (cs : List (List Nat × α)) (a : α)
+theorem best_mem {α : Type} [DecidableEq α] (cs : List (List Ics × α)) (a : α)
     (h : best cs = some a) : ∃ r, (r, a) ∈ cs := by
-  unfold best at h
+  unfold best unique at h
   split at h
   · rename_i c eq
     have : c ∈ cs := (List.mem_filter.mp (eq ▸ List.mem_singleton.mpr rfl)).1
@@ -166,11 +166,9 @@ theorem implicit_conversion_skips_explicit (c : Class) (to : Ty) (m : Member)
     (h : chooseConversion c to false = some m) : m.fn.isExplicit = false := by
   obtain ⟨r, mem⟩ := best_mem _ _ h
   obtain ⟨m', hm, eq⟩ := List.mem_filterMap.mp mem
-  dsimp only at eq
-  split at eq
-  · have := (List.mem_filter.mp hm).2
-    cases eq; simpa using this
-  · cases eq
+  obtain ⟨_, _, e⟩ := Option.map_eq_some'.mp eq
+  have := (List.mem_filter.mp hm).2
+  cases e; simpa using this
 
 /-- Withdrawing the last way to call a member rejects every use of it. -/
 theorem unusable_rejects (h : Header) (e : Entry) (n : Nat) (f : Fn)

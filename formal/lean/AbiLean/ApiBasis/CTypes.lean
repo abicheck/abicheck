@@ -69,11 +69,30 @@ theorem other_class_moves_nothing (gp sse : Nat) (k : Kind) (ks : List Kind)
   simp only [placeFrom, hk, Bool.false_eq_true, if_false, if_true, List.tail_cons]
   exact shift ks ints _ _ _
 
-/-- An argument that falls into the ellipsis arrives as itself unless it is a
-float or narrower than an int. -/
-theorem ellipsis_keeps_or_promotes (t : CTy) :
-    t.promoted = t ∨ t = .float ∨ t = .char ∨ t = .short := by
-  cases t <;> simp [CTy.promoted]
+/-- The values of an integer type: bits, signed (`char` as x86-64 has it). -/
+def CTy.values : CTy → Option (Nat × Bool)
+  | .char => some (8, true)
+  | .short => some (16, true)
+  | .ushort => some (16, false)
+  | .int => some (32, true)
+  | .uint => some (32, false)
+  | .long => some (64, true)
+  | _ => none
+
+/-- Every value of the type is one of `int`: all bits but a sign fit in 31. -/
+def fitsInt (v : Nat × Bool) : Bool := (if v.2 then v.1 - 1 else v.1) ≤ 31
+
+/-- **6.3.1.1p2: an argument in the ellipsis arrives as `int` when `int` holds
+all values of its integer type, as `double` when it is a float, and as itself
+otherwise**, for every type without a qualifier. -/
+theorem ellipsis_promotion (t : CTy) (plain : t.isConst = false) :
+    t.promoted = if t.values.any fitsInt then .int
+      else if t = .float then .double else t := by
+  cases t <;> simp_all [CTy.promoted, CTy.values, fitsInt, CTy.isConst]
+
+/-- And a promoted type is not promoted again. -/
+theorem promotion_is_final (t : CTy) : t.promoted.promoted = t.promoted := by
+  induction t <;> simp_all [CTy.promoted]
 
 theorem promoted_float_changes_kind : CTy.float.promoted.kind ≠ CTy.float.kind := by
   decide
@@ -474,12 +493,13 @@ private def countUses : List Use :=
 
 /-- `typedef from name; ret fn(name);`, called with a value of the typedef. -/
 private def retyped (cls edit name fn : String) (old new : CTy) (clinkage := false) : Edit :=
-  let side (t : CTy) := typed [(name, .data t)] fn (a name) (clinkage := clinkage)
+  let side (t : CTy) :=
+    { typed [(name, .data t)] fn (a name) (clinkage := clinkage) with cxx := !clinkage }
   typedefEdit cls edit (side old) (side new)
     [.init (a name) (.data .int), .call fn [a name]]
 
 private def handle (target : CTy) : Release :=
-  { aliases := [("khandle", .data (.ptr target))], records := [declared "KHC"]
+  { cxx := true, aliases := [("khandle", .data (.ptr target))], records := [declared "KHC"]
     fns := [{ name := "_Z6kh_newv", params := [], ret := a "khandle" }] }
 
 private def fetch (target : CTy) : Release :=
@@ -501,7 +521,7 @@ private def typedefEdits : List Edit := [
   retyped "retarget_same_size" "typedef_unary_transform_retargeted" "TdUnary" "td_unary"
     .short .ushort,
   typedefEdit "retarget_pointee" "handle_typedef_retargeted" (handle (.record "KHC"))
-    (handle .void) [.call "_Z6kh_newv" [] (a "khandle")],
+    (handle .void) [.call "_Z6kh_newv" [] (a "khandle"), .call "_Z6kh_newv" [] (to "KHC")],
   retyped "respelled" "typedef_respelled_as_alias" "TdR" "tdr_use" .int .int,
   typedefEdit "typedef_added" "typedef_added" (count "ct_count")
     { count "ct_count" with aliases := (count "ct_count").aliases ++ [("TdNew", .data .int)] }

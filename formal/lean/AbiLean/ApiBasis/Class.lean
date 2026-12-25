@@ -59,6 +59,19 @@ structure Header where
   arrays : List String := []
   /-- The client compiles as C++20: aggregates and `<=>` differ. -/
   cxx20 : Bool := false
+  /-- The typedefs its declarations are spelled with. -/
+  typedefs : Typedefs := []
+
+def Member.expand (as : Typedefs) (m : Member) : Member :=
+  { m with fn := m.fn.expand as, list := m.list.map (Ty.expand as) }
+
+/-- The header as a compiler reads it: every typedef replaced by its target. -/
+def Header.expanded (h : Header) : Header :=
+  { h with
+    free := h.free.map (·.expand h.typedefs)
+    classes := h.classes.map fun c =>
+      { c with members := c.members.map (·.expand h.typedefs)
+               fields := c.fields.map fun f => { f with ty := f.ty.expand h.typedefs } } }
 
 /-! ## Special members -/
 
@@ -213,10 +226,8 @@ def callFn (h : Header) (e : Entry) (given : Nat) (f : Fn) : Option Step :=
   else none
 
 /-- The one candidate whose conversions beat every other's, if there is one. -/
-def best {α : Type} [DecidableEq α] (cs : List (List Nat × α)) : Option α :=
-  match cs.filter fun c => cs.all fun d => c = d || (noWorse c.1 d.1 && c.1 ≠ d.1) with
-  | [c] => some c.2
-  | _ => none
+def best {α : Type} [DecidableEq α] (cs : List (List Ics × α)) : Option α :=
+  (unique (fun c d => wins c.1 d.1) cs).map (·.2)
 
 def bestMember (o : Option Object) (args : List Arg) (ms : List Member) : Option Member :=
   best (ms.filterMap fun m => (viable o args m.fn).map (·, m))
@@ -228,7 +239,7 @@ inductive Init where
 
 def takesList (args : List Arg) (m : Member) : Bool :=
   match m.list with
-  | some t => args.all fun a => 0 < rank a t
+  | some t => args.all fun a => (conversion a t).isSome
   | none => false
 
 /-- [over.match.ctor], [over.match.list]: copy-initialization considers no
@@ -259,7 +270,7 @@ def init (h : Header) (e : Entry) : Nat → Class → Init → List Arg → Opti
   | n + 1, c, form, args =>
     if (form = .list || form = .copyList) && c.aggregate h.cxx20 then
       if args.length ≤ c.fields.length &&
-          ((args.zip c.fields).all fun (a, f) => 0 < rank a f.ty) then some {} else none
+          ((args.zip c.fields).all fun (a, f) => (conversion a f.ty).isSome) then some {} else none
     else (chooseCtor c form args).bind fun m =>
       steps (callFn h e args.length m.fn ::
         if m.fn.placement = .library then [] else
@@ -287,7 +298,7 @@ def callWith (h : Header) (args : List Arg) (f : Fn) : Option Step :=
 /-- The operator functions of an expression: members of the first operand's
 class and free functions, ranked operand by operand ([over.match.oper]). -/
 def operators (h : Header) (name : String) (first : Class) (o : Object) (rest : List Arg) :
-    List (List Nat × Fn) :=
+    List (List Ics × Fn) :=
   (first.of .method).filterMap (fun m =>
     if m.fn.name = name then (viable (some o) rest m.fn).map (·, m.fn) else none) ++
   h.free.filterMap fun f =>
@@ -314,6 +325,8 @@ inductive Expr where
   | operate (name cls : String) (rest : List Arg := []) (object : Object := {})
   /-- `noexcept(T(args))`: the construction and the temporary's destruction. -/
   | noexceptOf (cls : String) (args : List Arg)
+  /-- `noexcept(t.~T())`. -/
+  | noexceptEnd (cls : String)
   /-- `delete new T(args)`. -/
   | heap (cls : String) (args : List Arg)
   /-- `delete[] f(args)`. -/
@@ -333,8 +346,7 @@ def freeNamed (h : Header) (name : String) (args : List Arg) : Option Fn :=
 ([over.match.conv]). -/
 def chooseConversion (c : Class) (to : Ty) (cast : Bool) : Option Member :=
   best (((c.of .convert).filter fun m => cast || !m.fn.isExplicit).filterMap fun m =>
-    let r := rank { ty := m.fn.ret } to
-    if 0 < r then some ([r], m) else none)
+    (conversion { ty := m.fn.ret } to).map fun r => ([r], m))
 
 def eval (h : Header) : Expr → Option Step
   | .var n form args => (h.find n).bind fun c =>
@@ -362,6 +374,8 @@ def eval (h : Header) : Expr → Option Step
       if usable ctor.fn && usable dtor.fn then
         some { value := if ctor.fn.isNoexcept && dtor.fn.isNoexcept then 1 else 0 }
       else none
+  | .noexceptEnd n => (h.find n).bind fun c => (c.of .dtor).head?.bind fun dtor =>
+    if usable dtor.fn then some { value := if dtor.fn.isNoexcept then 1 else 0 } else none
   | .heap n args => (h.find n).bind fun c =>
     steps [allocator h c "operator new", init h .complete depth c .direct args,
       destroy h .complete depth c, allocator h c "operator delete"]
@@ -385,12 +399,12 @@ def results (h : Header) (uses : List Expr) : List (Option Int) :=
 
 def ClassEdit.row (e : ClassEdit) : Row :=
   { cls := e.cls, edit := e.edit
-    old := oldClient (needs e.old e.uses) e.new.exports
-    rebuilt := rebuilt (results e.old e.uses) (results e.new e.uses) }
+    old := oldClient (needs e.old.expanded e.uses) e.new.expanded.exports
+    rebuilt := rebuilt (results e.old.expanded e.uses) (results e.new.expanded e.uses) }
 
-/-- The old source is a valid client of the old release. -/
+/-- The old source is a valid client of the old release, and uses it. -/
 def ClassEdit.wellFormed (e : ClassEdit) : Bool :=
-  (results e.old e.uses).all (·.isSome) &&
-    decide (oldClient (needs e.old e.uses) e.old.exports = .keeps)
+  !e.uses.isEmpty && (results e.old.expanded e.uses).all (·.isSome) &&
+    decide (oldClient (needs e.old.expanded e.uses) e.old.expanded.exports = .keeps)
 
 end AbiLean.ApiBasis
