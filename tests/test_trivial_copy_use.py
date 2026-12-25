@@ -3,8 +3,10 @@
 Oracle: a client built against the old header and library runs with the new
 library. abicheck's grade of ``trivially_copyable_lost`` is never consulted
 for what should break; the process exit and its output are. Three edits of a
-class (an assignment operator, a copy constructor, a destructor) meet six ways
-a library uses the class, each on a class of its own.
+class (an assignment operator, a copy constructor, a destructor) meet the ways
+a library uses the class, each on a class of its own. A plain pointer is the
+one use whose harm the headers cannot decide: it may lead to an array, whose
+element count comes with the destructor.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from abicheck.model import (
     Param,
     RecordType,
     TypeField,
+    Variable,
 )
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fact import Fact
@@ -32,8 +35,15 @@ from abicheck.model.fact import Fact
 # -- the rule on stated facts
 
 
-def _record(trivial: bool | None, *, name: str = "T") -> RecordType:
-    return RecordType(name=name, kind="struct", trivial_for_calls=trivial)
+def _record(trivial: bool | None, *, name: str = "T", **facts: object) -> RecordType:
+    return RecordType(
+        name=name,
+        kind="struct",
+        trivial_for_calls=trivial,
+        bases=[],
+        virtual_bases=[],
+        **facts,  # type: ignore[arg-type]
+    )
 
 
 def _side(*functions: Function, **declarations: object) -> AbiSnapshot:
@@ -42,9 +52,14 @@ def _side(*functions: Function, **declarations: object) -> AbiSnapshot:
         version="1",
         platform="elf",
         from_headers=True,
+        ast_producer="clang",
         functions=list(functions),
         **declarations,  # type: ignore[arg-type]
     )
+
+
+#: ``T`` declares a destructor; without it, the implicit one is trivial.
+_DESTRUCTOR = Function(name="~T", mangled="_ZN1TD1Ev", return_type="void")
 
 
 def _taking(spelling: str, depth: int = 0, identities: tuple[str, ...] = ("T",)):
@@ -89,9 +104,7 @@ def _graded(side: AbiSnapshot, was: bool | None, now: bool | None) -> Verdict | 
         _taking("std::optional<T>"),
         _taking("const std::vector<T> &"),
         _taking("void (*)(T)", 1),
-        _taking("T **", 2),
         _returning("T"),
-        _returning("T *", 1),
     ],
     ids=lambda f: f.return_type + "/" + "".join(p.type for p in f.params),
 )
@@ -107,17 +120,80 @@ def test_a_crossing_value_stays_a_break(function: Function) -> None:
     [
         _taking("const T &"),
         _taking("T &&"),
-        _taking("T *", 1),
-        _taking("const T *", 1),
-        _taking("std::vector<T *> &"),
         _taking("Other", 0, ("ns::Other",)),
         _taking("TT", 0, ("TT",)),
         _returning("const T &"),
     ],
     ids=lambda f: f.return_type + "/" + "".join(p.type for p in f.params),
 )
-def test_an_address_does_not_cross(function: Function) -> None:
-    assert _graded(_side(function), True, False) is Verdict.COMPATIBLE_WITH_RISK
+def test_a_reference_does_not_cross(function: Function) -> None:
+    for side in (_side(function), _side(function, _DESTRUCTOR)):
+        assert _graded(side, True, False) is Verdict.COMPATIBLE_WITH_RISK
+
+
+@pytest.mark.parametrize(
+    "side",
+    [
+        ([_taking("T *", 1)], {}),
+        ([_taking("const T *", 1)], {}),
+        ([_taking("T **", 2)], {}),
+        ([_taking("T *&")], {}),
+        ([_taking("std::vector<T *> &")], {}),
+        ([_returning("T *", 1)], {}),
+        # A typedef: the text never shows the pointer, its target does.
+        ([_taking("Ptr &")], {"typedefs_qualified": {"ns::Ptr": "T *"}}),
+        (
+            [_taking("Again &", 0, ())],
+            {"typedefs_qualified": {"Again": "Ptr", "Ptr": "T *"}},
+        ),
+        # Only the resolved identity names the class.
+        ([_taking("Unresolved &")], {}),
+        ([], {"types": [RecordType("H", "struct", fields=[TypeField("p", "T *")])]}),
+        ([], {"variables": [Variable(name="v", mangled="v", type="const T *")]}),
+        ([], {"typedefs_qualified": {"Free": "void (*)(T *)"}}),
+    ],
+    ids=str,
+)
+def test_a_pointer_crosses_once_arrays_are_counted(
+    side: tuple[list[Function], dict[str, object]],
+) -> None:
+    functions, declared = side
+    assert _graded(_side(*functions, _DESTRUCTOR, **declared), True, False) is None
+    # Passed as before, yet destroyed otherwise: Clang's trivial_abi.
+    assert _graded(_side(*functions, _DESTRUCTOR, **declared), True, True) is None
+    untouched = _graded(_side(*functions, **declared), True, True)
+    assert untouched is Verdict.COMPATIBLE_WITH_RISK
+
+
+def test_a_destructor_is_proved_trivial_through_every_part() -> None:
+    """``T`` declares none itself; what it contains decides."""
+
+    def graded(record: RecordType, *types: RecordType, **side: object):
+        change = make_change(ChangeKind.TRIVIALLY_COPYABLE_LOST, symbol="T", name="T")
+        new = _side(_taking("T *", 1), types=[record, *types])
+        for name, value in side.items():
+            setattr(new, name, value)
+        grade_trivially_copyable_lost(change, (_record(True), record), (new, new))
+        return change.effective_verdict is not None
+
+    def holding(spelling: str) -> RecordType:
+        return _record(True, fields=[TypeField("m", spelling)])
+
+    plain = _record(True, name="Part", is_trivially_copyable=False)
+    counted = _record(None, name="Part", fields=[TypeField("x", "Lost")])
+    assert graded(_record(True))
+    assert not graded(_record(True), ast_producer="castxml")
+    for spelling in ("int", "Part *", "int[4]", "const Part *const[2]"):
+        assert graded(holding(spelling)), spelling
+    for spelling in ("Part", "const Part", "Part[2]"):
+        assert graded(holding(spelling), plain), spelling
+        assert not graded(holding(spelling), counted), spelling
+        assert not graded(holding(spelling)), spelling
+    derived = _record(True)
+    derived.bases_fact = Fact.present(["ns::Part"])
+    assert graded(derived, plain)
+    assert not graded(derived, counted)
+    assert not graded(derived)
 
 
 def test_a_callback_field_or_typedef_crosses() -> None:
@@ -164,6 +240,21 @@ _USES = {
         "int each(int (*f)(callback));",
         "int each(int (*f)(callback)) { callback c = {4}; return f(c); }",
         "each([](callback c) { return c.n; })",
+    ),
+    "freed": (
+        "int drop(freed *v);",
+        "int drop(freed *v) { int n = v[1].n; delete[] v; return n; }",
+        "drop(new freed[2]{{4}, {4}})",
+    ),
+    "held": (
+        "struct held_list { held *items; }; held_list hold();",
+        "held_list hold() { return {new held[2]{{4}, {4}}}; }",
+        "([] { held *p = hold().items; int n = p[1].n; delete[] p; return n; }())",
+    ),
+    "filled": (
+        "typedef filled *filled_ptr; void fill(filled_ptr &out);",
+        "void fill(filled_ptr &out) { out = new filled[2]{{4}, {4}}; }",
+        "([] { filled_ptr p; fill(p); int n = p[1].n; delete[] p; return n; }())",
     ),
     "unused": ("", "", "v.n"),
 }
@@ -253,4 +344,8 @@ def test_the_grade_agrees_with_a_running_old_client(
     }
     assert set(lost) == set(_USES)
     breaks = {name: not _survives(old[0].parent, new[0].parent, name) for name in _USES}
+    assert lost.pop("pointer") is (edit == "destructor")
+    assert not breaks.pop("pointer")
     assert lost == breaks
+    assert breaks["freed"] is breaks["held"] is breaks["filled"] is lost["freed"]
+    assert breaks["freed"] is (edit == "destructor")

@@ -127,7 +127,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # arguments and `::` of a type spelling.
     # 118: a type name with the declarator behind it, in a parameter's spelling
     # (compare/trivial_copy_use).
-    "spelling": 118,
+    # 122: plus the words and array bounds that rule resolves typedefs and
+    # member classes by, and the names in a member's type (compare/member_types).
+    "spelling": 122,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -171,7 +173,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 53: the contract rule's two tests for entity_name_components' own
     # "{ctor}"/"{op:...}" placeholder components.
     # 57: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
-    "own_format": 56,
+    # 57: plus CastXML's `~ns::T` destructor key (compare/trivial_copy_use).
+    "own_format": 57,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.
