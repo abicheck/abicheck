@@ -16,6 +16,28 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### An inline default constructor that ends aggregate initialization (closed 2026-12-25)
+
+`struct S { int a; int b; };` that gains `S() {}` no longer takes `S s = {1, 2};`,
+and `S() = default;` keeps it an aggregate. The Clang AST tells them apart, and
+CastXML has that AST through its join, so `model/source_name_table.py` records it
+(`OWN_CONSTRUCTORS`). Inherited and explicit constructors, a defaulted constructor
+that got a body, and class templates (`compare/aggregate_templates.py`) are judged
+the same way. See `tests/test_aggregate_initialization.py`.
+
+### No macro was compared beside a new system header or in a directory of headers (closed 2026-12-25)
+
+One digest covered every macro defined outside the header, so `#include <stdint.h>`
+in one release switched the whole comparison off, and two or more `-H` headers had
+no inventory at all. The inventory now covers every public header
+(`extract/headers/macro_constants.py`) and records the macros of system headers
+beside the library's own, so a macro is compared through them. One that differs
+only because the system headers of the two sides do is named in a note. The same
+change compares a constructor or destructor of a private class template that a
+public body runs, and reads `FOO_VERSION_MAJOR` with `_MINOR` as the release of
+`libfoo`. See `tests/test_public_macro_clients.py`,
+`tests/test_public_macro_definitions.py` and `tests/test_header_body_change.py`.
+
 ### DWARF encodings and debug levels that lost evidence without saying so (closed 2026-12-24)
 
 Seven gaps shared one cause: the DWARF readers saw only the plain `-g`,

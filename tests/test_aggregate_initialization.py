@@ -115,33 +115,198 @@ def test_the_finding_follows_the_compiler(tmp_path: Path, backend: str) -> None:
     assert reported == rejected
 
 
+#: case -> (class before, class after). ``{0}`` is the class's name.
+_INLINE = {
+    "Body": ("struct {0} {{ int a; int b; }};", "{0}() {{}}"),
+    "BodyValues": ("struct {0} {{ int a; int b; }};", "{0}() : a(1), b(2) {{}}"),
+    "Constexpr": (
+        "struct {0} {{ int a; int b; }};",
+        "constexpr {0}() : a(0), b(0) {{}}",
+    ),
+    "Defaulted": ("struct {0} {{ int a; int b; }};", "{0}() = default;"),
+    "ConstexprDefaulted": (
+        "struct {0} {{ int a = 0; int b = 0; }};",
+        "constexpr {0}() noexcept = default;",
+    ),
+    "ExplicitDefaulted": (
+        "struct {0} {{ int a; int b; }};",
+        "explicit {0}() = default;",
+    ),
+    "DefaultedToBody": (
+        "struct {0} {{ {0}() = default; int a; int b; }};",
+        "{0}() {{}}",
+    ),
+    "BodyToDefaulted": (
+        "struct {0} {{ {0}() {{}} int a; int b; }};",
+        "{0}() = default;",
+    ),
+    "CopyDefaulted": (
+        "struct {0} {{ int a; int b; }};",
+        "{0}() = default; {0}(const {0} &) = default;",
+    ),
+    "CopyBody": (
+        "struct {0} {{ int a; int b; }};",
+        "{0}() = default; {0}(const {0} &o) : a(o.a), b(o.b) {{}}",
+    ),
+    "Inherited": ("struct {0} : Base {{ int a; int b; }};", "using Base::Base;"),
+    "Union": ("union {0} {{ int a; int b; }};", "{0}() {{}}"),
+    "Class": ("class {0} {{ public: int a; int b; }};", "{0}() {{}}"),
+}
+
+
+def _inline_header(side: int) -> str:
+    out = ["#pragma once", "namespace n {", "struct Base { int x; };"]
+    for name, (before, added) in _INLINE.items():
+        text = before.format(name)
+        if side:
+            text = text.replace(f"{name}() = default;", "").replace(
+                f"{name}() {{}}", ""
+            )
+            brace = (
+                text.index("public:") + 7 if "public:" in text else text.index("{") + 1
+            )
+            text = f"{text[:brace]} {added.format(name)}{text[brace:]}"
+        out += [text, f"int use_{name}(const {name} &s);"]
+    return "\n".join([*out, "}", ""])
+
+
 @pytest.mark.integration
-@pytest.mark.known_gap_canary
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
-def test_an_inline_default_constructor_is_not_reported(
-    tmp_path: Path, backend: str
+@pytest.mark.parametrize("standard", ["c++14", "c++17", "c++20"])
+def test_an_inline_constructor_is_judged_by_who_writes_it(
+    tmp_path: Path, backend: str, standard: str
 ) -> None:
-    """The gap: ``S() {}`` and ``S() = default`` look the same in a snapshot."""
+    """``S() {}`` ends the aggregate and ``S() = default`` does not.
+
+    Oracle: g++ in the standard the headers are read as."""
     from abicheck.dumper import dump
 
     if not shutil.which(backend):
         pytest.skip(f"{backend} not found")
-    old = _write(tmp_path / "old", [_OLD.format(name) for name in _ADDED])
-    new = _write(
-        tmp_path / "new",
-        [f"struct {name} {{ {name}() {{}} int a; int b; }};" for name in _ADDED],
-    )
-    assert _compiles(tmp_path / "old", "Default", " = {1, 2}")
-    assert not _compiles(tmp_path / "new", "Default", " = {1, 2}")
-    result = compare(
-        *(
+    flags = ["g++", f"-std={standard}", "-w"]
+    sides, accepted = [], []
+    for side in (0, 1):
+        root = tmp_path / str(side)
+        root.mkdir()
+        header = root / "api.h"
+        header.write_text(_inline_header(side))
+        bodies = [f"int n::use_{c}(const {c} &s) {{ return s.a; }}" for c in _INLINE]
+        (root / "api.cpp").write_text('#include "api.h"\n' + "\n".join(bodies))
+        library = [*flags, "-shared", "-fPIC", "-o", "liba.so", "api.cpp"]
+        subprocess.run(library, cwd=root, check=True)
+        ok = set()
+        for name in _INLINE:
+            values = {"Inherited": "{1}, 2, 3", "Union": "1"}.get(name, "1, 2")
+            code = f'#include "api.h"\nn::{name} s = {{{values}}};\n'
+            command = [*flags, "-fsyntax-only", "-I", str(root), "-xc++", "-"]
+            done = subprocess.run(command, input=code.encode(), capture_output=True)
+            if done.returncode == 0:
+                ok.add(name)
+        accepted.append(ok)
+        sides.append(
             dump(
-                so, headers=[h], public_headers=[h], version="1", header_backend=backend
+                root / "liba.so",
+                headers=[header],
+                public_headers=[header],
+                version=str(side),
+                header_backend=backend,
+                gcc_options=f"-std={standard}",
             )
-            for so, h in (old, new)
         )
-    )
-    assert result.verdict in {Verdict.NO_CHANGE, Verdict.COMPATIBLE}
+    lost = accepted[0] - accepted[1]
+    assert {"Body", "Constexpr", "Union", "Class"} <= lost
+    assert ("Inherited" in lost) is (standard != "c++14")
+    assert ("Defaulted" in lost) is (standard == "c++20")
+    reported = {
+        name
+        for name in _INLINE
+        for change in compare(*sides).changes
+        if change.kind is ChangeKind.INLINE_FUNCTION_REMOVED
+        and change.symbol.startswith(f"n::{name}::{{")
+    }
+    assert reported == lost
+
+
+#: case -> (class template before, after). ``{0}`` is its name.
+_TEMPLATES = {
+    "Body": ("T a; T b;", "{0}() {{}} T a; T b;"),
+    "Full": ("T a; T b;", "{0}(T a = T(), T b = T()) : a(a), b(b) {{}} T a; T b;"),
+    "Overloads": (
+        "T a; int b;",
+        "{0}() {{}} {0}(const T &a) : a(a) {{}}"
+        " {0}(const T &a, int b) : a(a), b(b) {{}} T a; int b;",
+    ),
+    "ValuesOnly": ("T a; T b;", "{0}(T a, T b) : a(a), b(b) {{}} T a; T b;"),
+    "Defaulted": ("T a; T b;", "{0}() = default; T a; T b;"),
+    "Method": ("T a; T b;", "T sum() const {{ return a + b; }} T a; T b;"),
+    "Unrelated": ("private: T a; T b;", "{0}(int) {{}} private: T a; T b;"),
+    "Virtual": (
+        "virtual ~{0}() {{}} T a; T b;",
+        "{0}(T) {{}} virtual ~{0}() {{}} T a; T b;",
+    ),
+}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("standard", ["c++17", "c++20"])
+@pytest.mark.parametrize("instance", ["", "extern template struct {0}<int>;"])
+def test_a_class_template_stops_being_an_aggregate(
+    tmp_path: Path, backend: str, standard: str, instance: str
+) -> None:
+    """Oracle: g++ on each way a client initializes an instance."""
+    from abicheck.dumper import dump
+
+    if not shutil.which(backend):
+        pytest.skip(f"{backend} not found")
+    flags = ["g++", f"-std={standard}", "-w"]
+    sides, accepted = [], []
+    for side in (0, 1):
+        root = tmp_path / str(side)
+        root.mkdir()
+        header = root / "api.h"
+        text = [
+            f"template <class T> struct {c} {{ {states[side].format(c)} }};"
+            f" {instance.format(c)}"
+            for c, states in _TEMPLATES.items()
+        ]
+        header.write_text("\n".join(["#pragma once", *text, "int f();"]))
+        bodies = [i.format(c)[7:] for c in _TEMPLATES if (i := instance)]
+        source = '#include "api.h"\nint f() { return 0; }\n' + "\n".join(bodies)
+        (root / "api.cpp").write_text(source)
+        library = [*flags, "-shared", "-fPIC", "-o", "liba.so", "api.cpp"]
+        subprocess.run(library, cwd=root, check=True)
+        ok = set()
+        for name in _TEMPLATES:
+            for values in ("", "1", "1, 2"):
+                code = f'#include "api.h"\n{name}<int> s = {{{values}}};\n'
+                command = [*flags, "-fsyntax-only", "-I", str(root), "-xc++", "-"]
+                done = subprocess.run(command, input=code.encode(), capture_output=True)
+                if done.returncode == 0:
+                    ok.add((name, values))
+        accepted.append(ok)
+        sides.append(
+            dump(
+                root / "liba.so",
+                headers=[header],
+                public_headers=[header],
+                version=str(side),
+                header_backend=backend,
+                gcc_options=f"-std={standard}",
+            )
+        )
+    lost = {name for name, values in accepted[0] - accepted[1]}
+    assert {"Body", "ValuesOnly", "Unrelated", "Virtual"} <= lost
+    assert not {"Full", "Overloads", "Method"} & lost
+    changes = compare(*sides).changes
+    reported = {
+        name
+        for name in _TEMPLATES
+        for change in changes
+        if change.kind is ChangeKind.INLINE_FUNCTION_REMOVED
+        and change.symbol.split("::")[0].partition("<")[0] == name
+    }
+    assert reported == lost
 
 
 #: case -> (other declarations, the class without its constructor, the added

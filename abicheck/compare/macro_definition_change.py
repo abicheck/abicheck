@@ -80,13 +80,20 @@ class MacroComparison:
         cxx: bool,
         old_calls: Signatures | None = None,
         new_calls: Signatures | None = None,
+        library: str = "",
     ) -> None:
         self.before = before
         self.after = after
         self.cxx = cxx
         self.old_calls = old_calls or {}
         self.new_calls = new_calls or {}
-        self.releases = release_number_macros(before, after)
+        self.releases = release_number_macros(before, after, library)
+        #: The macros two versions of one system header define differently.
+        self.system = frozenset(
+            name
+            for name in before.system_names() & after.system_names()
+            if before.context(name) != after.context(name)
+        )
 
     def names(self) -> list[str]:
         """The macros a client gets on both sides, from the public header of one
@@ -113,6 +120,15 @@ class MacroComparison:
         return bool(self.releases) and self.before.meaning(
             name, self.releases
         ) == self.after.meaning(name, self.releases)
+
+    def only_the_system(self, name: str) -> bool:
+        """Whether *name* differs only through a macro of a system header."""
+        return (
+            bool(self.system)
+            and self.before.meaning(name) != self.after.meaning(name)
+            and self.before.meaning(name, self.system)
+            == self.after.meaning(name, self.system)
+        )
 
     def same_calls(self, a: Definition, b: Definition) -> bool:
         """Whether every use *a* allows is written the same way for *b*."""
@@ -155,6 +171,8 @@ def macro_change(macros: MacroComparison, name: str) -> Change | None:
         return value_changed(name, a.spelling(), b.spelling(), what)
     old, new = macros.before.meaning(name), macros.after.meaning(name)
     if old == new and (a.params is None) == (b.params is None):
+        return None
+    if macros.only_the_system(name):
         return None
     shown = a.spelling(), b.spelling()
     if shown[0] == shown[1]:

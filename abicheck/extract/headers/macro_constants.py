@@ -24,12 +24,16 @@ from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
     GUARD_VALUE,
     HEADER_KEY,
+    HEADER_SET,
     INCLUDED_MACRO_PREFIX,
     NAMES_KEY,
+    NON_INTEGER_VALUES,
     PRODUCER_KEY,
     RESERVED_MACRO_PREFIX,
     SELF_VALUE,
+    SYSTEM_MACRO_PREFIX,
     UNMODELLED_VALUE,
+    UNRECORDED_KEY,
 )
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin, is_system_header
@@ -48,6 +52,16 @@ _OPENING = re.compile(
 )
 #: Macros of included headers past this many are digested, not recorded.
 _MAX_INCLUDED = 4096
+_WORD = re.compile(r"[A-Za-z_]\w*")
+#: The preprocessed text does not show this pragma: what it restores is unknown.
+_PUSHED = re.compile(r'\bpush_macro\s*\(\s*\\?"(\w+)')
+#: A directive that gives lines another number or file.
+_RENUMBERS = re.compile(r"(?m)^[ \t]*#\s*(?:line\b|[0-9])")
+_STRING = re.compile(
+    r"""(?P<raw>(?<!\w)(?:u8|[uUL])?R"(?P<mark>[^ ()\\\s]{0,16})\(.*?\)(?P=mark)")"""
+    r"""|"(?:\\.|[^"\\\n])*"|(?<!\w)'(?:\\.|[^'\\\n])*\'""",
+    re.DOTALL,
+)
 _INTEGER = re.compile(r"0[xX][a-fA-F0-9]+|0[0-7]*|[1-9][0-9]*")
 
 
@@ -115,70 +129,153 @@ def _entry(name: str, tail: str, guards: set[str], include_guard: str | None) ->
     return _value(tail)
 
 
-def observe(text: str, header: Path) -> str | None:
-    """Keep a scoped observation, including an affirmative empty inventory."""
-    try:
-        header = header.resolve()
-        source = header.read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
-        return None
-    if (
-        any(t in source for t in ("push_macro", "pop_macro", "#line", 'R"'))
-        or re.search(r"(?m)^[ \t]*#\s*(?:line\b|[0-9])", source)
-        or "\ufffd" in text
-    ):
-        return None
-    guards = set(_GUARD.findall(source))
-    include_guard = _include_guard(source)
-    path = os.path.normpath(header)
-    current = ""
-    parent = ""
-    returned = False
-    table: dict[str, str] = {}
-    included: dict[str, tuple[str, str]] = {}
-    external = hashlib.sha256()
-    inside = system = False
-    for line in text.splitlines():
+def _without_raw_strings(text: str) -> str:
+    """*text* without the raw strings, one of which can hold a directive line."""
+    if 'R"' not in text:
+        return text
+    return _STRING.sub(lambda m: '""' if m["raw"] is not None else m[0], text)
+
+
+def _reached(
+    roots: dict[str, tuple[str, str]], system: dict[str, str]
+) -> dict[str, tuple[str, str]]:
+    """The *system* macros a client may name, and those that a recorded one is
+    written with, as far as a definition says."""
+    kept: dict[str, tuple[str, str]] = {}
+    public = [name for name in system if _NAME.fullmatch(name)]
+    todo = [name for _, value in roots.values() for name in _WORD.findall(value)]
+    todo += public
+    while todo:
+        name = todo.pop()
+        if name not in system or name in kept:
+            continue
+        value = _context_value(system[name])
+        kept[name] = SYSTEM_MACRO_PREFIX, value
+        todo += _WORD.findall(value)
+    return kept
+
+
+class _Header:
+    """What the text of one header says about its guards."""
+
+    def __init__(self, path: str) -> None:
+        try:
+            source = Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            source = ""
+        self.renumbers = _RENUMBERS.search(source) is not None
+        self.pushed = frozenset(_PUSHED.findall(source))
+        self._guards = set(_GUARD.findall(source))
+        self._include_guard = _include_guard(source)
+
+    def entry(self, name: str, tail: str) -> str:
+        return _entry(name, tail, self._guards, self._include_guard)
+
+
+#: name -> (what follows it in ``#define``, the file, whether that is a system
+#: header).
+_Live = dict[str, tuple[str, str, bool]]
+
+
+def _live_macros(text: str, own: set[str]) -> tuple[_Live, str] | None:
+    """The macros active behind the last header of *own*, and the directives
+    before the first one. ``None`` when the text does not show every header from
+    its start to its end."""
+    live: _Live = {}
+    before: list[str] = []
+    files: list[str] = []
+    seen: set[str] = set()
+    system = False
+    for line in _without_raw_strings(text).splitlines():
         if not line.startswith("#"):
             continue
         if marker := _MARKER.match(line):
-            previous = current
             current = os.path.normpath(re.sub(r"\\(.)", r"\1", marker[1]))
             flags = line[marker.end() :].split()
             system = "3" in flags or current.startswith("<")
-            if current == path and "1" in flags:
-                parent = previous
-                returned, inside = False, True
-            elif current == parent and previous == path and "2" in flags:
-                returned, inside = True, False
+            if "2" in flags:
+                if len(files) < 2 or files[-2] != current:
+                    return None
+                files.pop()
+            elif "1" in flags or not files:
+                files.append(current)
+            else:
+                files[-1] = current
+            if current in own:
+                seen.add(current)
             continue
         match = _DIRECTIVE.fullmatch(line)
         if not match:
             continue
         op, name, tail = match.groups()
-        own = current == path
-        table.pop(name, None)
-        included.pop(name, None)
-        if not own and (not inside or system or is_system_header(current)):
-            # Different predefines, command-line options or system headers can
-            # explain an apparent disappearance.
-            external.update((line + "\n").encode())
-        elif op == "define":
-            if own and _NAME.fullmatch(name):
-                table[name] = _entry(name, tail, guards, include_guard)
-            else:
-                public = _NAME.fullmatch(name)
-                prefix = INCLUDED_MACRO_PREFIX if public else RESERVED_MACRO_PREFIX
-                included[name] = prefix, _context_value(tail)
-    if not parent or not returned:
+        if not seen:
+            # Different predefines or command-line options can explain an
+            # apparent disappearance.
+            before.append(line + "\n")
+            continue
+        live.pop(name, None)
+        if op == "define" and files:
+            path = files[-1]
+            live[name] = tail, path, system or is_system_header(path)
+    if seen != own or (files and files[-1] in own) or len(files) != 1:
         return None
+    return live, "".join(before)
+
+
+def observe(text: str, *headers: Path) -> str | None:
+    """Keep a scoped observation, including an affirmative empty inventory."""
+    try:
+        own = {os.path.normpath(header.resolve(strict=True)) for header in headers}
+    except OSError:
+        return None
+    texts = {path: _Header(path) for path in own}
+    if not own or "\ufffd" in text or any(h.renumbers for h in texts.values()):
+        return None
+    found = _live_macros(text, own)
+    if found is None:
+        return None
+    live, before = found
+    table: dict[str, str] = {}
+    included: dict[str, tuple[str, str]] = {}
+    system: dict[str, str] = {}
+    origins: dict[str, str] = {}
+    entries: dict[str, str] = {}
+    for name, (tail, path, is_system) in live.items():
+        public = _NAME.fullmatch(name)
+        if is_system and path not in own:
+            system[name] = tail
+            continue
+        if public:
+            if path not in texts:
+                texts[path] = _Header(path)
+            origins[name] = path
+            entries[name] = texts[path].entry(name, tail)
+        if public and path in own:
+            table[name] = entries.pop(name)
+        else:
+            prefix = INCLUDED_MACRO_PREFIX if public else RESERVED_MACRO_PREFIX
+            included[name] = prefix, _context_value(tail)
+    for name in {name for header in texts.values() for name in header.pushed}:
+        if name in table:
+            table[name] = UNMODELLED_VALUE
+        elif name in entries:
+            entries[name] = UNMODELLED_VALUE
+    dropped: list[str] = []
     if len(included) > _MAX_INCLUDED:
-        external.update(json.dumps(included, sort_keys=True).encode())
-        included = {}
-    table.update((prefix + n, v) for n, (prefix, v) in included.items())
-    table[ENVIRONMENT_KEY] = external.hexdigest()
+        dropped.append(json.dumps(included, sort_keys=True))
+        included, entries = {}, {}
+    context = _reached(included | {n: ("", v) for n, v in table.items()}, system)
+    if len(context) > _MAX_INCLUDED:
+        dropped.append(json.dumps(context, sort_keys=True))
+        context = {}
+    table.update((prefix + n, v) for n, (prefix, v) in (context | included).items())
+    table[ENVIRONMENT_KEY] = hashlib.sha256(before.encode()).hexdigest()
+    if dropped:
+        table[UNRECORDED_KEY] = hashlib.sha256("".join(dropped).encode()).hexdigest()
     table[NAMES_KEY] = ALL_NAMES
-    table["@path"] = path
+    table["@paths"] = json.dumps(sorted(own))
+    table["@origins"] = json.dumps(origins, sort_keys=True)
+    table["@entries"] = json.dumps(entries, sort_keys=True)
     return json.dumps(table, sort_keys=True)
 
 
@@ -201,18 +298,33 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
         isinstance(v, str) for v in table.values()
     ):
         return None
-    path = table.pop("@path", None)
-    if (
-        not path
-        or classify_origin(
-            path,
-            getattr(parser, "_pub_header_segs", []),
-            getattr(parser, "_pub_dir_segs", []),
-            have_public_set=True,
+    segments = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
+
+    def is_public(path: str) -> bool:
+        origin = classify_origin(path, segments, directories, have_public_set=True)
+        return origin == ScopeOrigin.PUBLIC_HEADER
+
+    try:
+        paths, origins, entries = (
+            json.loads(table.pop(key, "{}"))
+            for key in ("@paths", "@origins", "@entries")
         )
-        != ScopeOrigin.PUBLIC_HEADER
-    ):
+    except ValueError:
         return None
-    table[HEADER_KEY] = Path(path).name
+    public = {path for path in {*paths, *origins.values()} if is_public(path)}
+    if public.isdisjoint(paths):
+        return None
+    # A parsed header the caller does not call public is only included by one, and
+    # an included header that the caller calls public has a contract of its own.
+    for name, path in origins.items():
+        if path in public and name in entries:
+            del table[INCLUDED_MACRO_PREFIX + name]
+            table[name] = entries[name]
+        elif path not in public and name in table:
+            value = table.pop(name)
+            if value not in NON_INTEGER_VALUES:
+                table[INCLUDED_MACRO_PREFIX + name] = value
+    table[HEADER_KEY] = Path(paths[0]).name if len(paths) == 1 else HEADER_SET
     table[PRODUCER_KEY] = producer
     return table

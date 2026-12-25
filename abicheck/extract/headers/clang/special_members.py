@@ -97,6 +97,32 @@ def _implicit_default(
     return status
 
 
+def own_constructors(record: Mapping[str, Any]) -> str:
+    """What the constructors of *record* say about its being an aggregate
+    ([dcl.init.aggr]/1), as an ``OWN_CONSTRUCTORS`` row states it."""
+    inherited = False
+    for member in ast_inner(record):
+        if not isinstance(member, dict):
+            continue
+        kind = member.get("kind")
+        if kind == "FunctionTemplateDecl":
+            inner = (c for c in ast_inner(member) if isinstance(c, dict))
+            if any(c.get("kind") == "CXXConstructorDecl" for c in inner):
+                return "provided"
+        elif kind == "UsingDecl":
+            # Clang writes ``using B::B;`` in class S as ``B::S``.
+            leaf = str(member.get("name") or "").rpartition("::")[2]
+            inherited |= leaf == record.get("name")
+        elif kind == "CXXConstructorDecl" and not member.get("isImplicit"):
+            # ``S::S() = default;`` outside the class is a definition the library
+            # provides, and the declaration in the class does not carry the mark.
+            if not (
+                member.get("explicitlyDefaulted") or member.get("explicitlyDeleted")
+            ):
+                return "provided"
+    return "inherited" if inherited else ""
+
+
 _SCALARS = frozenset(
     {
         "bool", "char", "signed char", "unsigned char", "wchar_t", "char8_t",

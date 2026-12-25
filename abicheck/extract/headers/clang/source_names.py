@@ -29,7 +29,7 @@ from .expr import _initializer_value
 from .module_exports import module_export_rows
 from .qualifiers import function_cv_ref_qualifiers
 from .return_type import return_type
-from .special_members import special_members
+from .special_members import own_constructors, special_members
 from .template_default_entries import positional_spelling
 from .template_instances import TemplateInstances
 from .template_layout import TemplateLayouts
@@ -411,6 +411,8 @@ class _Collector:
             self._special[qualified] = offered
             value = json.dumps(offered, sort_keys=True)
             self._add(keys.SPECIAL_MEMBERS + qualified, value, file)
+            constructors = own_constructors(node)
+            self._add(keys.OWN_CONSTRUCTORS + qualified, constructors, file)
         return True
 
     def _namespace(self, reference: dict[str, Any]) -> str:
@@ -464,6 +466,7 @@ class _Collector:
             if isinstance(base, dict)
         ]
         self._add(keys.TEMPLATE_CLASS + qualified, json.dumps([bases, fields]), file)
+        self._add(keys.OWN_CONSTRUCTORS + qualified, own_constructors(pattern), file)
         self._member_names(qualified, "", pattern, file)
 
     def _member_names(

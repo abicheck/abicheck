@@ -285,12 +285,6 @@ current emitter, which is unchanged.
 `false-clean` — a gcc-backend dump reports a gained export or a lost `inline` as a plain addition.
 <!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_keeps_an_unexported_declaration_public -->
 
-#### An inline default constructor that ends aggregate initialization is not reported (2026-12-25)
-
-**Status (2026-12-25): OPEN.** `struct S { int a; int b; };` gains `S() {}`, and `S s = {1, 2};` stops compiling. The comparison reports a compatible change. In C++11 to C++17, `S() = default;` keeps the class an aggregate, and no snapshot field says which of the two an inline constructor is. The Clang AST has it (`explicitlyDefaulted`), CastXML's output does not, so a fix needs an extracted fact with an unknown value for CastXML. Every other first constructor is reported. Owner: `abicheck/compare/aggregate_initialization.py`.
-`false-clean` — a source break of brace initialization reads as compatible.
-<!-- canary: tests/test_aggregate_initialization.py::test_an_inline_default_constructor_is_not_reported -->
-
 #### Two client uses that an operator for another class can break are not reported (2026-12-25)
 
 **Status (2026-12-25): OPEN, narrow.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. CastXML also writes an inline `A(...)` as `A()`, so a class it converts from is not seen when no export names the constructor. That client class may be an instance of a library template (`Any<int>` with `operator A` and `operator B`): Clang lists the template's own members, but CastXML lists no template that the headers never instantiate. The first two are not visible in the library's headers, and reporting every such addition would flag each new class that has an operator. Owner: `abicheck/compare/operator_operands.py`.
@@ -385,12 +379,11 @@ and exception-handler behavior with identical export names.
 
 #### What the comparison of public macros and header bodies does not see (2026-12-25)
 
-**Status (2026-12-25): OPEN.** Macros are compared as the definitions one public header leaves active, by what they expand to. Not reported: a constant of the same value whose spelling a client makes a string or pastes (`16` to `(4 * 4)`), a definition in a branch the parse did not take, a macro of an included header that no public macro names (an informational note lists it), and every macro when the two headers include other system headers, for example after `#include <cstdint>` was added (an informational note says so). A constructor or destructor of a private class template that a public body runs is not compared. A release stated by two numbers only is reported as a value change. [Full write-up](known-gaps/public-macros-and-header-bodies-not-compared.md)
+**Status (2026-12-25): OPEN, narrowed.** Macros are compared as the definitions the public headers leave active, one header or a directory of them, by what they expand to, also when a release adds or drops a system header. Not reported: a constant of the same value whose spelling a client makes a string or pastes (`16` to `(4 * 4)`), a definition in a branch the parse did not take, and a macro that a header saves with `#pragma push_macro` (an informational note says that it was not compared). `API_VERSION_MAJOR` and `_MINOR` alone are reported as a value change unless they carry the name of the library. [Full write-up](known-gaps/public-macros-and-header-bodies-not-compared.md)
 <!-- canary: tests/test_public_macro_clients.py::test_a_macro_edit_that_is_not_reported -->
-<!-- canary: tests/test_public_macro_clients.py::test_a_release_of_two_numbers_is_a_value_change -->
-<!-- canary: tests/test_header_body_change.py::test_the_constructor_of_a_private_template_is_not_compared -->
 
 `false-clean` — Such an edit reads `NO_CHANGE` while a client that depends on it does something else after a rebuild.
+
 
 #### Header-pass body coverage is one blanket unit, not per body (2026-10-11)
 

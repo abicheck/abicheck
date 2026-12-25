@@ -97,6 +97,11 @@ TEMPLATE_VARIABLE = "template-variable "
 #: ``<class>`` -> JSON ``{operation: "declared" | "implicit" | "unknown"}`` of
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
+#: ``<class or class template>`` -> which of its constructors keep it from being an aggregate:
+#: ``provided`` (one the library writes the body of) or ``inherited``
+#: (``using B::B;``, from C++17 on). ``""`` when each is ``= default`` or
+#: deleted on its first declaration, or there is none.
+OWN_CONSTRUCTORS = "own-constructors "
 #: ``<qualified name>`` of a type, alias, variable, template or concept a named
 #: module's primary interface declares -> ``+<module>`` when the interface
 #: exports it, ``-<module>`` when it does not.

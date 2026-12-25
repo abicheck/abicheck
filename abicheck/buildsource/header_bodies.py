@@ -172,7 +172,11 @@ class FunctionBodies:
                 continue
             stack.extend(current.get("inner") or [])
             if current.get("kind") in ("CXXConstructExpr", "CXXTemporaryObjectExpr"):
-                special = self._special.get(_type(current).removeprefix("const "), {})
+                used = _type(current).removeprefix("const ")
+                # An instance is declared in the scope of its template.
+                special = self._special.get(used) or self._special.get(
+                    _template_name(used), {}
+                )
                 called = (current.get("ctorType") or {}).get("qualType")
                 found |= special.get(str(called), {}) | special.get("", {})
         return found
@@ -237,6 +241,11 @@ def _is_scope(node: dict[str, Any]) -> bool:
 def _type(node: dict[str, Any]) -> str:
     type_ = node.get("type") or {}
     return str(type_.get("desugaredQualType") or type_.get("qualType") or "")
+
+
+def _template_name(spelled: str) -> str:
+    """``a::H`` for ``a::H<int>``, and *spelled* when it is no instance."""
+    return spelled.partition("<")[0] if spelled.endswith(">") else spelled
 
 
 def _enumerators(enum: dict[str, Any]) -> dict[str, dict[str, Any]]:
