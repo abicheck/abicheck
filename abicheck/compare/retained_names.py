@@ -750,7 +750,7 @@ def refine_retained_names(
     Mutates the matching changes in place and returns the same list.
     """
     kinds = _RESPELLED
-    if old.from_headers and new.from_headers:
+    if old.cxx_source_names is not None and new.cxx_source_names is not None:
         # Debug information does not show all that a caller could name.
         kinds |= _REMOVALS | {ChangeKind.SYMBOL_RENAMED_BATCH}
     candidates = [
