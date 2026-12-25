@@ -68,6 +68,24 @@ C_FIXTURES: dict[str, Fixture] = {
         "r += cn_open(7);",
         "int cn_open_mode(int id, int mode) { return id * 10 + mode; }",
     ),
+    "release": Fixture(
+        _MACRO,
+        "#define CN_VERSION_MINOR 4\nint cn_minor(void);",
+        "r += cn_minor() >= CN_VERSION_MINOR;",
+        "int cn_minor(void) { return 9; }",
+    ),
+    "ready": Fixture(
+        "variable", "extern int cn_ready;", "r += cn_ready;", "int cn_ready = 4;"
+    ),
+    # Two names of one object, as `environ` and `__environ` are.
+    "level": Fixture(
+        "variable",
+        "extern int cn_level_now;\nextern int cn_level_default;\nint cn_reported(void);",
+        "cn_level_now = 5; r += cn_reported();",
+        "int cn_level_default = 3;\n"
+        'extern int cn_level_now __attribute__((weak, alias("cn_level_default")));\n'
+        "int cn_reported(void) { return cn_level_default; }",
+    ),
     "connect": Fixture(
         _MACRO,
         "int cn_connect(int port);",
@@ -134,6 +152,17 @@ C_EDITS: tuple[ApiEdit, ...] = (
         "#define CN_FLAG_SHIFT 4",
         "#define CN_FLAG_SHIFT 5",
         "PUBLIC_MACRO_VALUE_CHANGED",
+    ),
+    _macro(
+        "macro_release_bumped",
+        "macro_value_changed",
+        "release",
+        "accepts",
+        "The number of the release the client was compiled against. A comparison "
+        "with it is meant to hold for every later release",
+        "#define CN_VERSION_MINOR 4",
+        "#define CN_VERSION_MINOR 5",
+        "PUBLIC_MACRO_VERSION_CHANGED",
     ),
     _macro(
         "macro_string_changed",
@@ -315,6 +344,29 @@ C_EDITS: tuple[ApiEdit, ...] = (
         source="int (cn_connect)(int port) { return port; }\n"
         "int cn_connect_tls(int port, int tls) { return port + 1000 * tls; }",
     ),
+    ApiEdit(
+        "object_renamed_plain",
+        ("variable/variable_renamed",),
+        "ready",
+        "breaks",
+        "rejects",
+        "The old client imports cn_ready, which the library no longer defines",
+        header="extern int cn_is_ready;",
+        source="int cn_is_ready = 4;",
+        kinds=("VAR_REMOVED",),
+    ),
+    ApiEdit(
+        "object_alias_separated",
+        ("variable/shared_storage_change",),
+        "level",
+        "breaks",
+        "differs",
+        "What the client stores under one name the library no longer reads under "
+        "the other",
+        source="int cn_level_default = 3;\nint cn_level_now = 3;\n"
+        "int cn_reported(void) { return cn_level_default; }",
+        kinds=("EXPORTED_OBJECT_ALIAS_CHANGED",),
+    ),
 )
 
 # --- C++: static data members, inline functions --------------------------------
@@ -488,6 +540,27 @@ CXX_EDITS: tuple[ApiEdit, ...] = (
         "class CsTotal { public: static const int total; static int bump(); };",
         "VAR_BECAME_CONST",
         "const int CsTotal::total = 3;\nint CsTotal::bump() { return total + 1; }",
+    ),
+    _cxx(
+        "static_member_made_private",
+        "static_member_access_narrowed",
+        "total",
+        "keeps",
+        "rejects",
+        "Access is checked at compile time and is in no symbol",
+        "class CsTotal { static int total; public: static int bump(); };",
+        "VAR_ACCESS_CHANGED",
+    ),
+    _cxx(
+        "inline_param_added",
+        "inline_signature_changed",
+        "twice",
+        "keeps",
+        "rejects",
+        "The client compiled its own copy; the new declaration needs a second "
+        "argument. In C++ the parameters name the overload: the old one is gone",
+        "inline int cs_twice(int v, int by) { int out = v * by; return out; }",
+        "INLINE_FUNCTION_REMOVED",
     ),
     _cxx(
         "inline_body_rescaled",
