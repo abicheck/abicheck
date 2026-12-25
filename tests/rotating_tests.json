@@ -82,7 +82,6 @@
  "tests/test_header_only_dump.py::TestHeaderOnlyDependencyScoping::test_clang_sticky_file_does_not_misattribute_library_declarations",
  "tests/test_header_surface_equivalence.py::test_catalog_headers_bind_equivalently[case89_inline_accessor_renamed_pimpl_member/v1.h]",
  "tests/test_header_surface_equivalence.py::test_catalog_headers_bind_equivalently[case89_inline_accessor_renamed_pimpl_member/v2.h]",
- "tests/test_known_gap_canaries_header_backends.py::test_clang_alias_template_array_field_retarget_is_not_a_field_type_change",
  "tests/test_l2_cli_perf_gate.py::TestRealL2Execution::test_a_doctored_faster_baseline_makes_the_gate_fail",
  "tests/test_l2_cli_perf_gate.py::TestRealL2Execution::test_the_no_spy_lane_runs_and_claims_no_invocation_coverage",
  "tests/test_l4_clang_projection_golden.py::test_golden_is_the_output_of_its_generator",

@@ -144,38 +144,9 @@ def _kinds(report: dict[str, Any]) -> set[str]:
     return {c["kind"] for c in report["changes"]}
 
 
-# -- "The clang record-layout pass leaves unnameable records and
-#    alias-template arrays to DWARF" (the C-header residual closed with
-#    extractor generation 39; its canary is now a regression test in
-#    tests/test_clang_c_header_layout.py)
-
-_ALIAS = (
-    "#include <memory>\nnamespace m {{\nstruct Impl;\n"
-    "template <class T> using pimpl = std::{ptr}<T>;\n"
-    "struct W {{ pimpl<Impl> m[2]; }};\nint f(W* w);\n}}\n"
-)
-_ALIAS_SRC = '#include "api.h"\nnamespace m { int f(W*) { return 0; } }\n'
-
-
-def test_clang_alias_template_array_field_retarget_is_not_a_field_type_change(
-    tmp_path: Path,
-) -> None:
-    """`pimpl<Impl> m[2]` keeps its written spelling on clang, so retargeting the alias is
-    not `type_field_type_changed` (castxml reports it on the same pair)."""
-    _require("clang", "g++")
-    report = _compare_libraries(
-        tmp_path,
-        frontend="clang",
-        lang="c++",
-        sides=_write_pair(
-            tmp_path,
-            "c++",
-            (_ALIAS.format(ptr="unique_ptr"), _ALIAS.format(ptr="shared_ptr")),
-            _ALIAS_SRC,
-        ),
-        debug=False,
-    )
-    assert "type_field_type_changed" not in _kinds(report)
+# -- "The clang record-layout pass leaves unnameable records to DWARF" (the
+#    C-header residual closed with extractor generation 39; its regression test
+#    is in tests/test_clang_c_header_layout.py)
 
 
 def test_castxml_case85_reports_visibility_change_not_removal(tmp_path: Path) -> None:

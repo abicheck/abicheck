@@ -453,3 +453,22 @@ def test_a_c_tag_and_an_alias_of_its_name_are_two_types(
     assert first["f"] == "X*"
     assert first["g"] != first["f"]
     assert first["h"] == first["k"] == "Y*"
+
+
+@pytest.mark.parametrize("lane", _LANES)
+def test_an_array_of_an_alias_template_follows_its_target(
+    tmp_path: Path, lane: str
+) -> None:
+    """``ptr<L> m[2]`` keeps its spelling when ``ptr`` names another template.
+    GCC writes the alias into DWARF, where the change is told on the alias."""
+    header = (
+        "namespace m {{ struct L; template <class T> struct One {{ T *p; }};\n"
+        "template <class T> struct Two {{ T *p; void *q; }};\n"
+        "template <class T> using ptr = {}<T>;\n"
+        "struct W {{ ptr<L> m[2]; }}; int f(W *w); }}\n"
+    )
+    source = '#include "lib.h"\nnamespace m { int f(W *w) { return w != 0; } }\n'
+    _build(tmp_path, (header.format("One"), header.format("Two")), (source, source))
+    kinds = {str(c["kind"]) for c in _compare(tmp_path, lane)}
+    told = "typedef_base_changed" if lane == "dwarf" else "type_field_type_changed"
+    assert told in kinds

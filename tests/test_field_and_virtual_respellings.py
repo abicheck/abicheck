@@ -96,9 +96,11 @@ def test_an_enum_field_is_its_underlying_type_to_the_abi(
 def test_a_bit_in_an_occupied_byte_does_not_depend_on_packing(
     tmp_path: Path, lane: str, before: str, after: str, depends: bool
 ) -> None:
-    """``sizeof`` of the packed record grows exactly in the ``depends`` rows."""
+    """``sizeof`` of the packed record grows exactly in the ``depends`` rows.
+    DWARF states the compiled layout, so nothing is left to verify there."""
     kinds = _record(tmp_path, lane, before, after)
-    assert ("layout_build_config_unverified" in kinds) is depends
+    unverified = depends and lane != "dwarf"
+    assert ("layout_build_config_unverified" in kinds) is unverified
 
 
 _CLASSES = """
