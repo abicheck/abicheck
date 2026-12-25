@@ -601,6 +601,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {
                 "func_params_changed",
                 "func_return_changed",
+                "type_alignment_changed",
                 "type_field_type_changed",
                 "typedef_base_changed",
                 "union_field_type_changed",

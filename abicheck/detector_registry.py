@@ -59,11 +59,13 @@ from .compare.conflicting_debug_records import (
 )
 from .compare.constant_forms import join_constant_forms
 from .compare.covariant_return import refine_covariant_returns
+from .compare.declaration_removed_export_kept import grade_variable_removed_export_kept
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
 from .compare.retained_names import refine_retained_names
 from .compare.retained_versions import grade_retained_versions
+from .compare.same_representation_retype import grade_same_representation_retypes
 from .compare.same_type_slots import drop_same_type_respellings
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
 from .compare.template_pattern_rows import defer_to_pattern_rows
@@ -400,6 +402,9 @@ class DetectorRegistry:
         # runs here, after the detectors, and never inside one.
         changes = drop_same_type_respellings(changes, old, new)
         changes = refine_abi_equivalent_retypes(changes, old, new)
+        # What is left may still keep every bit of the value and the call.
+        changes = grade_same_representation_retypes(changes, old, new)
+        changes = grade_variable_removed_export_kept(changes, old, new)
         changes = defer_to_pattern_rows(changes, old, new)
         changes = join_constant_forms(changes, old, new)
         # An offset-0 covariant return narrowing keeps the returned address

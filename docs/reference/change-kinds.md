@@ -273,7 +273,7 @@ These breaks are recognised from the declaration *graph* (idioms), not a single 
 
 | Kind | Description |
 |------|-------------|
-| `opaque_invariant_broken` | A type that was opaque (definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. Callers can now `sizeof`/embed it, so its size and fields have joined the ABI and any later change to them is a hard break. The pattern-verdict pass emits this **instead** of silently demoting an opaque-layout change once opaqueness is lost. |
+| `opaque_invariant_broken` | A type that was opaque (definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. Callers can now `sizeof`/embed it, so its size and fields have joined the ABI and any later change to them is a hard break. A definition that only became visible is graded as a risk: no existing consumer can depend on it. The pattern-verdict pass emits this **instead** of silently demoting an opaque-layout change once opaqueness is lost. |
 | `handle_type_changed` | An opaque handle typedef (a `void*` token or a pointer to a forward-declared struct) changed its underlying token type in a way callers can observe. Code that stored or compared the old handle representation now operates on an incompatible token. |
 
 ## Source API Breaks (`API_BREAK`)

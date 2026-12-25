@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The grade of a function removed from the public headers whose export stays.
+"""The grade of a function or variable removed from the public headers whose export stays.
 
 A declaration that leaves the public headers is a contract removal, and it is
-still reported as ``func_removed`` (silencing it would hide a real contract
+still reported as ``func_removed`` or ``var_removed`` (silencing it would hide a real contract
 change). But when the new library provably still exports the same symbol,
 every already-built consumer keeps binding it and runs: only a consumer that
-names the function stops compiling. That is a source break, so the finding is
+names it stops compiling. That is a source break, so the finding is
 graded ``API_BREAK``, not the kind's ``BREAKING`` default.
 
 "Provably" means NEW's export table was read and lists the symbol; an unread
@@ -14,7 +14,11 @@ table proves nothing, so every removal keeps BREAKING.
 
 from __future__ import annotations
 
-from ..elf_symbol_filter import FUNCTION_SYMBOL_TYPES, exported_symbol_names
+from ..elf_symbol_filter import (
+    FUNCTION_SYMBOL_TYPES,
+    VARIABLE_SYMBOL_TYPES,
+    exported_symbol_names,
+)
 from ..model import AbiSnapshot, Function
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -24,7 +28,11 @@ from .header_overloads import lost_header_overloads
 from .instantiation_replacement import pair_instantiation_replacements
 from .parameter_replacement import pair_parameter_replacements
 
-__all__ = ["finish_function_changes", "grade_declaration_removed_export_kept"]
+__all__ = [
+    "finish_function_changes",
+    "grade_declaration_removed_export_kept",
+    "grade_variable_removed_export_kept",
+]
 
 
 def grade_declaration_removed_export_kept(
@@ -44,9 +52,41 @@ def grade_declaration_removed_export_kept(
             and change.effective_verdict is None
             and change.symbol in new_exports
         ):
-            change.effective_verdict = Verdict.API_BREAK
-            change.modulation_reason = "declaration_removed_export_kept"
-            change.modulation_rule = "func_removed.export_kept"
+            _grade(change, "func_removed.export_kept")
+    return changes
+
+
+def _grade(change: Change, rule: str) -> None:
+    change.effective_verdict = Verdict.API_BREAK
+    change.modulation_reason = "declaration_removed_export_kept"
+    change.modulation_rule = rule
+
+
+def grade_variable_removed_export_kept(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """The same for ``var_removed``. A client reads the object itself, so NEW
+    must export one of the same symbol type (data or thread-local) and size: a
+    copy relocation takes the size the client was linked with."""
+    if old.elf is None or new.elf is None or not export_table_covered(new, "elf"):
+        return changes
+    new_exports = exported_symbol_names(new.elf, VARIABLE_SYMBOL_TYPES)
+    for change in changes:
+        if (
+            change.kind is not ChangeKind.VAR_REMOVED
+            or change.effective_verdict is not None
+            or change.symbol not in new_exports
+        ):
+            continue
+        before = old.elf.symbol_map.get(change.symbol)
+        after = new.elf.symbol_map.get(change.symbol)
+        if (
+            before is not None
+            and after is not None
+            and before.sym_type == after.sym_type
+            and before.size == after.size > 0
+        ):
+            _grade(change, "var_removed.export_kept")
     return changes
 
 

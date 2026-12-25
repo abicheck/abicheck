@@ -36,6 +36,7 @@ from ..model.resolved_type import (
 from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
 from ..name_classification import canonicalize_type_name
+from .alias_alignment import alias_alignment_changes
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
 from .implicit_member_surface import is_same_implicit_transfer
 from .parameter_spellings import enum_parameter_spellings
@@ -115,6 +116,7 @@ def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_variable_changes(old, new, slots),
         *_field_changes(old, new, slots),
         *_unnamed_target_changes(old, new, slots),
+        *alias_alignment_changes(old, new),
     ]
 
 

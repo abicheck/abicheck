@@ -236,8 +236,8 @@ def test_case98_standard_floor_reads_partial_no_change_at_debug_headers(
 # -- "An attribute on a typedef hides what the typedef names"
 
 
-def test_an_attribute_added_to_an_alias_reads_as_no_change(tmp_path: Path) -> None:
-    """``rec_t`` promises a 64-byte alignment the old one did not."""
+def test_a_bare_aligned_added_to_an_alias_reads_as_no_change(tmp_path: Path) -> None:
+    """``rec_t`` promises the target's largest alignment; no number says it."""
     _require("clang", "gcc")
     header = "struct rec {{ int a; }}; typedef struct rec rec_t{}; int use(rec_t *p);\n"
     report = _compare_libraries(
@@ -249,7 +249,7 @@ def test_an_attribute_added_to_an_alias_reads_as_no_change(tmp_path: Path) -> No
             "c",
             (
                 header.format(""),
-                header.format(" __attribute__((aligned(64)))"),
+                header.format(" __attribute__((aligned))"),
             ),
             '#include "api.h"\nint use(rec_t *p) { return p->a; }\n',
         ),

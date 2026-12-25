@@ -1479,7 +1479,7 @@ def _diff_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     )
 
     changes = diff_struct_layouts(
-        filtered_old, filtered_new, respelled_members(old, new)
+        filtered_old, filtered_new, respelled_members(old, new), (old, new)
     )
     changes += diff_enum_layouts(filtered_old, filtered_new)
     # What the header scope leaves out is recorded too, marked undeclared, so

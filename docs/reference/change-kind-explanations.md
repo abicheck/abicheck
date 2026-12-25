@@ -587,7 +587,7 @@ The binary's NumPy C-API target crosses the NumPy 1.x/2.x ABI boundary (NumPy 2.
 
 ### opaque_invariant_broken
 
-A type that was opaque (its definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. Callers that relied on never seeing the layout can now `sizeof`/embed it, so the type's size and fields have joined the ABI and any later change to them is a hard break.
+A type that was opaque (its definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. Callers that relied on never seeing the layout can now `sizeof`/embed it, so the type's size and fields have joined the ABI and any later change to them is a hard break. A definition that only became visible is graded as a risk: no existing consumer can depend on it.
 
 - **Maintainer:** Hide the definition again, or commit to this layout as public ABI from now on.
 - **Consumer:** Consumers must rebuild against the new version.

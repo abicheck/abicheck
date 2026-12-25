@@ -77,6 +77,9 @@ REASON_TEXT: Mapping[str, str] = MappingProxyType(
         "consumer-internal-use": (
             "the other library uses the type only inside its own code"
         ),
+        "opaque-definition-published": (
+            "no consumer of the old library could see or depend on the layout"
+        ),
         "no-enum-in-compared-surface": "the compared public headers declare no enum",
         "opaque-by-construction": (
             "consumers only hold a pointer to the type and never see its layout"
@@ -102,6 +105,30 @@ _RULE_CONSEQUENCE: Mapping[str, str] = MappingProxyType(
             "that uses the function meets the new signature when it is compiled "
             "again."
         ),
+        "opaque-definition-published": (
+            "Built consumers and existing source keep working: they never saw the "
+            "layout. New consumers can now embed the type or read its fields, so "
+            "every later change of its size or fields is a break."
+        ),
+        "retype.qualifier-behind-pointer": (
+            "Built consumers keep working, because the pointer and every call are "
+            "the same. Source that stores a differently qualified pointer or "
+            "registers a callback of the old type may no longer compile."
+        ),
+        "retype.void-pointer": (
+            "Built consumers keep working, because every object pointer is passed "
+            "the same way. Direct calls compile; a stored pointer to the function "
+            "has another type."
+        ),
+        "retype.array-bound": (
+            "Built consumers keep working, because the exported array is the same "
+            "object. Source can take its size only while the bound is declared."
+        ),
+        "var_removed.export_kept": (
+            "The declaration is gone from the public headers, but the library "
+            "still exports an object of the same kind and size. Built consumers "
+            "keep working; source that names the variable no longer compiles."
+        ),
     }
 )
 _RULE_REMEDY: Mapping[str, str] = MappingProxyType(
@@ -113,6 +140,10 @@ _RULE_REMEDY: Mapping[str, str] = MappingProxyType(
         "signature.old_version_kept": (
             "Keep the old version defined for as long as built consumers use it, "
             "and mention the new signature in the release notes."
+        ),
+        "var_removed.export_kept": (
+            "Put the declaration back in the public header, marked deprecated, "
+            "until the next major version."
         ),
     }
 )

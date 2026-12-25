@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 from ....model.resolved_type import (
+    ALIGNMENT_SLOT,
     FIELD_SLOT,
     RETURN_SLOT,
     TYPEDEF_SLOT,
@@ -37,6 +38,7 @@ from ..convention_macros import stored_convention_macros
 from .ast_inner import ast_inner
 from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
+from .var_alignment import alias_alignment_bits
 
 __all__ = ["resolved_slot_types"]
 
@@ -753,11 +755,16 @@ def resolved_slot_types(
         key = slot_key(
             TYPEDEF_SLOT, "::".join((*entry.scope, str(entry.node.get("name"))))
         )
-        try:
-            text = render(resolver.alias(entity))
-        except (Unresolved, RecursionError):
+        aligned = alias_alignment_bits(entry.node, _INERT_ATTRIBUTES)
+        if aligned is not None:
             conflicts.add(key)
-            continue
+            key, text = key.replace(TYPEDEF_SLOT, ALIGNMENT_SLOT, 1), str(aligned)
+        else:
+            try:
+                text = render(resolver.alias(entity))
+            except (Unresolved, RecursionError):
+                conflicts.add(key)
+                continue
         if table.setdefault(key, text) != text:
             conflicts.add(key)
     return {key: text for key, text in table.items() if key not in conflicts}

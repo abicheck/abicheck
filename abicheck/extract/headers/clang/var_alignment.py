@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from os.path import realpath
@@ -38,6 +38,7 @@ from .type_alignment import TypeAlignments, attribute_alignments
 
 __all__ = [
     "NaturalAlignment",
+    "alias_alignment_bits",
     "clang_var_alignment_bits",
     "clang_var_type_abi_fact",
     "clang_variable_alignment_map",
@@ -63,6 +64,22 @@ def _has_unresolved_aligned(node: dict[str, Any]) -> bool:
     """A bare ``aligned`` (no argument) means the target's maximum alignment,
     which the JSON AST does not spell: the alignment is unknown."""
     return None in attribute_alignments(node)
+
+
+def alias_alignment_bits(node: dict[str, Any], inert: Collection[str]) -> int | None:
+    """The alignment (bits) an alias's ``aligned`` attribute states. ``None``
+    without one, when its value is not spelled, and beside any other attribute
+    that is not *inert*."""
+    values = [_attr_alignment_bits(attr) for attr in _aligned_attrs(node)]
+    known = [value for value in values if value is not None]
+    kinds = {
+        str(child.get("kind"))
+        for child in ast_inner(node)
+        if isinstance(child, dict) and str(child.get("kind", "")).endswith("Attr")
+    }
+    if not known or len(known) != len(values) or kinds - {"AlignedAttr", *inert}:
+        return None
+    return max(known)
 
 
 def _stated_alignment(

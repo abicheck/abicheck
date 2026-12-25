@@ -89,8 +89,10 @@ enable or disable it):
 And it **raises** new breaks when a guarantee callers relied on is lost:
 
 - `opaque_invariant_broken` — a type that was opaque/PIMPL now exposes its
-  layout (its definition became visible, or it is now passed by value). Emitted
-  **instead** of any silent demotion.
+  layout. It is a break when a public function now passes the type by value, and
+  a risk when only the definition became visible: no existing consumer depends
+  on that layout, but every later change of it is a break. Emitted **instead**
+  of any silent demotion.
 - `handle_type_changed` — an opaque handle typedef's underlying token type
   changed observably.
 

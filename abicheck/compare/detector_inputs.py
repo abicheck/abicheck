@@ -544,6 +544,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
+            "declarations.typedef_entity_ids": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "from_headers": _FROM_HEADERS,
             "resolved_slot_types": _RESOLVED_SLOTS,

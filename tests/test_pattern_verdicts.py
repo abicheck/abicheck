@@ -221,7 +221,9 @@ def test_ambiguous_short_name_not_demoted() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_lost_opaqueness_emits_break_not_silent_demotion() -> None:
+def test_a_published_definition_is_a_reported_risk() -> None:
+    """No client of the old library saw the layout, so none can break on it. It
+    is still reported: from this release on the layout is a promise."""
     old = _opaque_snapshot(opaque=True, size=None)
     new = _opaque_snapshot(opaque=False, size=128)  # definition now visible
     changes: list[Change] = [_layout_change()]
@@ -231,7 +233,7 @@ def test_lost_opaqueness_emits_break_not_silent_demotion() -> None:
     kinds = {c.kind for c in changes}
     assert ChangeKind.OPAQUE_INVARIANT_BROKEN in kinds
     broken = next(c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN)
-    assert broken.effective_verdict is None  # a real BREAKING kind, not demoted
+    assert broken.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
     # ADR-044: OPAQUE_POINTER tagging requires a genuine Visibility.PUBLIC
     # function reference (idioms._opaque_tag/_public_pointer_only), so
     # this finding's mere existence already proves its subject is public.
@@ -240,7 +242,8 @@ def test_lost_opaqueness_emits_break_not_silent_demotion() -> None:
     # The layout change itself must NOT have been silently demoted.
     layout = next(c for c in changes if c.kind == ChangeKind.TYPE_SIZE_CHANGED)
     assert layout.effective_verdict is None
-    assert any(m["rule_id"] == "lost-opaque-invariant" for m in ledger)
+    entry = next(m for m in ledger if m["rule_id"] == "opaque-definition-published")
+    assert entry["new_category"] == "risk"
 
 
 def test_lost_opaqueness_withheld_broad_rule_gets_diagnostic() -> None:
@@ -330,7 +333,16 @@ def test_lost_opaqueness_by_value_use() -> None:
     new = _opaque_snapshot(opaque=True, size=None, by_value=True)
     changes: list[Change] = []
     apply_pattern_verdicts(changes, old, new, evidence_tier=EvidenceTier.HEADER_AWARE)
-    assert any(c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN for c in changes)
+    broken = [c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN]
+    assert [c.effective_verdict for c in broken] == [None]  # the kind's BREAKING
+    # A visible definition does not excuse the value crossing.
+    visible = _opaque_snapshot(opaque=False, size=128, by_value=True)
+    changes = []
+    apply_pattern_verdicts(
+        changes, old, visible, evidence_tier=EvidenceTier.HEADER_AWARE
+    )
+    broken = [c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN]
+    assert [c.effective_verdict for c in broken] == [None]
 
 
 def test_still_hidden_opaque_not_flagged() -> None:

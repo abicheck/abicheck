@@ -49,6 +49,11 @@ from .compare.record_layout import (
     record_layout_changes,
     record_layout_index,
 )
+from .compare.reserved_space import (
+    header_reserved_uses,
+    reserved_field_rename,
+    used_reserved_changes,
+)
 from .compare.stripped_sides import removals_are_unconfirmed
 from .compare.template_instance_absence import (
     TemplateInstanceAbsence,
@@ -234,6 +239,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 or not (old.from_headers or new.from_headers),
                 vtable_facts_reliable=vtable_facts_reliable,
                 layout_indexes=layout_indexes,
+                snapshots=(old, new),
             )
         )
 
@@ -343,6 +349,7 @@ def _diff_type_pair(
     castxml_backed: bool,
     vtable_facts_reliable: bool,
     layout_indexes: tuple[RecordLayoutIndex, RecordLayoutIndex],
+    snapshots: tuple[AbiSnapshot, AbiSnapshot],
 ) -> list[Change]:
     changes: list[Change] = []
 
@@ -353,7 +360,7 @@ def _diff_type_pair(
     if not t_old.is_union:
         changes.extend(
             without_named_inline_members(
-                _diff_type_fields(name, t_old, t_new),
+                _diff_type_fields(name, t_old, t_new, snapshots),
                 t_old,
                 t_new,
                 old_types.values(),
@@ -469,67 +476,6 @@ def _append_type_finality_changes(
         )
 
 
-def _try_match_reserved_field(
-    fname: str,
-    f_old: TypeField,
-    name: str,
-    added_by_offset: dict[int, list[TypeField]],
-    added_by_type: dict[str, list[TypeField]],
-    reserved_matched_added: set[str],
-    renamed_type_changed_added: set[str],
-    *,
-    entity_id: EntityId | None = None,
-) -> Change | None:
-    """Check if a removed field is a reserved field put into use.
-
-    Returns a USED_RESERVED_FIELD Change if matched, or None.
-    """
-    if not RESERVED_FIELD.matches(fname):
-        return None
-
-    candidate: TypeField | None = None
-    # Primary: match by offset + type (when available). Excludes candidates
-    # already consumed by an earlier reserved-field or rename match at this
-    # offset (distinct added fields can share an offset_bits, e.g.
-    # overlapping anonymous-union members) — else two removed fields could
-    # claim the same added field, hiding a genuine drop (caught in review).
-    if f_old.offset_bits is not None:
-        candidate = next(
-            (
-                c
-                for c in added_by_offset.get(f_old.offset_bits, [])
-                if (
-                    c.name not in reserved_matched_added
-                    and c.name not in renamed_type_changed_added
-                    and f_old.type == c.type
-                )
-            ),
-            None,
-        )
-    # Fallback: match by type when offsets unavailable (DWARF-only)
-    if candidate is None and f_old.offset_bits is None:
-        candidates = added_by_type.get(f_old.type, [])
-        for c in candidates:
-            if (
-                c.name not in reserved_matched_added
-                and c.name not in renamed_type_changed_added
-            ):
-                candidate = c
-                break
-    if candidate is not None and not RESERVED_FIELD.matches(candidate.name):
-        # Reserved field -> real field at same offset/type -> COMPATIBLE
-        reserved_matched_added.add(candidate.name)
-        return make_change(
-            ChangeKind.USED_RESERVED_FIELD,
-            symbol=name,
-            name=name,
-            old=fname,
-            new=candidate.name,
-            entity_id=entity_id,
-        )
-    return None
-
-
 def _index_added_fields(
     old_fields: dict[str, TypeField],
     new_fields: dict[str, TypeField],
@@ -586,18 +532,17 @@ def _diff_removed_field(
     either way, since the post-processing dedup pass collapses a duplicate.
     """
     # Check if this is a reserved field put into use
-    matched = _try_match_reserved_field(
-        fname,
+    matched = reserved_field_rename(
         f_old,
         name,
         added_by_offset,
         added_by_type,
-        reserved_matched_added,
-        renamed_type_changed_added,
+        reserved_matched_added | renamed_type_changed_added,
         entity_id=entity_id,
     )
     if matched is not None:
-        return matched
+        reserved_matched_added.add(matched[0])
+        return matched[1]
     if f_old.offset_bits is not None:
         # Excludes candidates already consumed by an earlier reserved-field
         # or rename match at this offset — distinct added fields can share
@@ -611,7 +556,6 @@ def _diff_removed_field(
                 c.name not in reserved_matched_added
                 and c.name not in renamed_type_changed_added
                 and not RESERVED_FIELD.matches(fname)
-                and not RESERVED_FIELD.matches(c.name)
             )
         ]
         # Prefer an exact pure-rename match over an arbitrary first candidate:
@@ -647,7 +591,10 @@ def _diff_removed_field(
                 new=f_new.name,
                 entity_id=entity_id,
             )
-        f_new = candidates[0] if candidates else None
+        # A field retired to reserved space of another type is gone, not retyped.
+        f_new = next(
+            (c for c in candidates if not RESERVED_FIELD.matches(c.name)), None
+        )
         if f_new is not None and not cv_qualifiers_only_differ(f_old.type, f_new.type):
             renamed_type_changed_added.add(f_new.name)
             return make_change(
@@ -705,11 +652,18 @@ def _added_field_changes(
     return changes
 
 
-def _diff_type_fields(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
+def _diff_type_fields(
+    name: str,
+    t_old: RecordType,
+    t_new: RecordType,
+    snapshots: tuple[AbiSnapshot, AbiSnapshot] | None = None,
+) -> list[Change]:
     """Diff the field lists of two record types, emitting field-level changes."""
-    changes: list[Change] = []
-    old_fields = {f.name: f for f in t_old.fields}
-    new_fields = {f.name: f for f in t_new.fields}
+    uses = header_reserved_uses(t_old, t_new, snapshots)
+    retired = {gone for use in uses for gone in use.retired}
+    filled = {taken for use in uses for taken in use.filled}
+    old_fields = {f.name: f for f in t_old.fields if f.name not in retired}
+    new_fields = {f.name: f for f in t_new.fields if f.name not in filled}
     # Same qualified-identity stamp as compare.record_layout.record_layout_changes
     # above, threaded down to the field-level emitters (Codex review).
     qualified = t_new.qualified_name or t_old.qualified_name
@@ -717,6 +671,7 @@ def _diff_type_fields(name: str, t_old: RecordType, t_new: RecordType) -> list[C
     # carries no entity_id of its own (mirrors diff_types_field_facts.py's
     # identical threading for its own field-level detectors).
     entity_id = t_old.entity_id or t_new.entity_id
+    changes = used_reserved_changes(name, uses, entity_id=entity_id)
 
     added_by_offset, added_by_type = _index_added_fields(old_fields, new_fields)
     # Track which added fields were matched as reserved-field activations
