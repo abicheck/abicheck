@@ -21,8 +21,7 @@ stored and returned by the compiler according to a small set of properties,
 not according to the name the header gave it. ``long`` and ``long long`` on
 LP64, ``char`` and ``signed char`` on x86-64, ``enum E`` and ``unsigned int``
 are the same ABI under two spellings; ``int`` and ``unsigned int`` are not,
-because a sub-word argument or return is sign- or zero-extended by the
-caller's convention.
+because a client built with one reads the other's bits as another number.
 
 :class:`AbiFundamental` records those properties, read from the compiler's own
 answer (DWARF ``DW_AT_encoding``/``DW_AT_byte_size``, castxml's sized
@@ -34,10 +33,9 @@ The classes below follow the SysV x86-64 and AAPCS64 register-class rules at
 the level a caller can observe:
 
 * ``INTEGER`` -- a scalar of at most 16 bytes in general-purpose registers.
-  Signedness matters only below 8 bytes, where the convention extends the
-  value (a 4-byte ``unsigned`` returned to a caller that widens it is read
-  differently from a 4-byte ``int``). An 8- or 16-byte scalar is the same
-  register image either way.
+  Signedness matters at every size: the bits arrive unchanged, but a -1 that
+  an old client passes reads as ``2**n - 1`` in the new library, for 16 bytes
+  as for one (``formal/lean/AbiLean/ScalarSlot.lean``).
 * ``SSE`` -- a float of 4 or 8 bytes, and a vector of at most 16 bytes. Both
   travel in a vector register. Two vectors are equal only with the same lane
   count and element encoding: ``float4`` and ``int4`` share the register, but
@@ -165,8 +163,7 @@ def abi_equivalent(old: AbiFundamental, new: AbiFundamental) -> bool:
 
     Identical facts are equal. Otherwise both must have the same size and
     alignment and the same register class; within ``INTEGER`` the signedness
-    must also match unless the size is 8 bytes or more, and within ``SSE`` the
-    lane count and element encoding must match.
+    must also match, and within ``SSE`` the lane count and element encoding.
     """
     if old == new:
         return True
@@ -176,7 +173,7 @@ def abi_equivalent(old: AbiFundamental, new: AbiFundamental) -> bool:
     if old_class is not register_class(new):
         return False
     if old_class is RegisterClass.INTEGER:
-        return old.encoding is new.encoding or old.size >= 8
+        return old.encoding is new.encoding
     if old_class is RegisterClass.SSE:
         return old.lanes == new.lanes and old.encoding is new.encoding
     # BOOLEAN with the same size and alignment is the same fact apart from

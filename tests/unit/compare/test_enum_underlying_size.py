@@ -32,10 +32,11 @@ import itertools
 import pytest
 
 from abicheck.checker import compare
+from abicheck.checker_policy import Verdict
 from abicheck.compare.enum_underlying import underlying_byte_size
 from abicheck.elf_metadata import ElfMetadata
 from abicheck.model.declarations import Function, Param
-from abicheck.model.entities import EnumMember, EnumType
+from abicheck.model.entities import EnumMember, EnumType, RecordType, TypeField
 from abicheck.model.snapshot import AbiSnapshot
 
 #: spelling -> the host C ABI's size for it.
@@ -203,11 +204,15 @@ def test_signedness_is_reported_at_an_equal_size(old: str, new: str) -> None:
         for side in sides:
             side.elf = ElfMetadata()
             side.declarations.enums[0].is_scoped = scoped
-        return [
+        result = compare(*sides)
+        found = [
             c.kind.value
-            for c in compare(*sides).changes
+            for c in result.changes
             if c.kind.value == "enum_underlying_signedness_changed"
         ]
+        # An old binary reads a value outside the common range differently.
+        assert not found or result.verdict is Verdict.BREAKING
+        return found
 
     sizes = [underlying_byte_size(s, ElfMetadata().pointer_size) for s in (old, new)]
     expected = sizes[0] == sizes[1] and _SIGNED[old] != _SIGNED[new]
@@ -223,3 +228,64 @@ def test_the_sign_of_plain_char_is_the_targets() -> None:
     for side in sides:
         side.declarations.enums[0].is_scoped = True
     assert not any("signedness" in c.kind.value for c in compare(*sides).changes)
+
+
+@pytest.mark.parametrize("carrier", ["enum", "parameter", "field"])
+@pytest.mark.parametrize("name", ["char", "short", "int"])
+@pytest.mark.parametrize("flipped", [False, True], ids=["to_unsigned", "to_signed"])
+def test_a_sign_change_has_one_verdict_for_every_carrier(
+    carrier: str, name: str, flipped: bool
+) -> None:
+    """An old client that passes -1 is read wrongly in all three places.
+
+    An 8-byte parameter or field is left out: `abi_equivalent` still calls its
+    sign change compatible.
+    """
+    signed, unsigned = f"signed {name}", f"unsigned {name}"
+    if name != "char":
+        signed = name
+    # The harm itself, computed by the host rather than by abicheck.
+    raw = {
+        "char": ctypes.c_byte,
+        "short": ctypes.c_short,
+        "int": ctypes.c_int,
+    }[name](-1)
+    size = ctypes.sizeof(raw)
+    assert int.from_bytes(bytes(raw), "little") == 256**size - 1 != raw.value
+
+    sides = []
+    for version, spelling in (("1", signed), ("2", unsigned)):
+        snap = _snap(version, spelling if carrier == "enum" else "int")
+        snap.elf = ElfMetadata()
+        snap.declarations.enums[0].is_scoped = True
+        if carrier == "parameter":
+            snap.declarations.functions.append(
+                Function(
+                    name="take",
+                    mangled="take",
+                    return_type="void",
+                    params=[Param(name="v", type=spelling)],
+                )
+            )
+        if carrier == "field":
+            snap.declarations.types.append(
+                RecordType(
+                    name="Rec",
+                    kind="struct",
+                    size_bits=8 * size,
+                    fields=[TypeField(name="v", type=spelling, offset_bits=0)],
+                )
+            )
+            # A public function has to reach the record.
+            snap.declarations.functions.append(
+                Function(
+                    name="read",
+                    mangled="read",
+                    return_type="void",
+                    params=[Param(name="r", type="Rec *")],
+                )
+            )
+        sides.append(snap)
+    if flipped:
+        sides.reverse()
+    assert compare(*sides).verdict is Verdict.BREAKING

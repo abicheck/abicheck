@@ -19,7 +19,7 @@
 and ``VAR_TYPE_CHANGED`` compare the *spelled* type of a slot. A change of
 spelling between two types the compiler passes, stores and returns identically
 (``long`` -> ``long long`` on LP64, ``char`` -> ``signed char``,
-``enum E`` -> ``unsigned int``, ``__int128`` -> ``unsigned __int128``) is not
+``enum E`` -> ``unsigned int``) is not
 an ABI change, so it must not read as a break.
 
 This pass runs once per comparison, after the detectors. It re-reads, for each
