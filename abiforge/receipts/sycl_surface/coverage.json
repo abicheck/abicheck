@@ -1,0 +1,542 @@
+{
+ "runtime": {
+  "sdk": {
+   "cells": 2188,
+   "agree": 2188,
+   "known": []
+  },
+  "castxml": {
+   "cells": 2188,
+   "agree": 2188,
+   "known": [],
+   "stricter": 464,
+   "advisories": {
+    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 1,
+    "PUBLIC_REACHABILITY_CHANGED": 3
+   }
+  },
+  "clang": {
+   "cells": 2188,
+   "agree": 2188,
+   "known": [],
+   "stricter": 464,
+   "advisories": {}
+  }
+ },
+ "usm": {
+  "sdk": {
+   "cells": 492,
+   "agree": 492,
+   "known": []
+  },
+  "castxml": {
+   "cells": 492,
+   "agree": 492,
+   "known": [],
+   "stricter": 156,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 492,
+   "agree": 492,
+   "known": [],
+   "stricter": 156,
+   "advisories": {}
+  }
+ },
+ "dependencies": {
+  "sdk": {
+   "cells": 270,
+   "agree": 270,
+   "known": []
+  },
+  "castxml": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 60,
+   "advisories": {
+    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 1
+   }
+  },
+  "clang": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 60,
+   "advisories": {
+    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 1
+   }
+  }
+ },
+ "buffer": {
+  "sdk": {
+   "cells": 534,
+   "agree": 534,
+   "known": []
+  },
+  "castxml": {
+   "cells": 534,
+   "agree": 534,
+   "known": [],
+   "stricter": 144,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 534,
+   "agree": 504,
+   "known": [
+    "buffer_alias_0to1_cell",
+    "buffer_alias_0to2_cell",
+    "buffer_alias_1to0_cell",
+    "buffer_alias_1to2_cell",
+    "buffer_alias_2to0_cell",
+    "buffer_alias_2to1_cell",
+    "buffer_base_0to1_cell",
+    "buffer_base_0to2_cell",
+    "buffer_base_1to0_cell",
+    "buffer_base_1to2_cell",
+    "buffer_base_2to0_cell",
+    "buffer_base_2to1_cell",
+    "buffer_field_0to1_cell",
+    "buffer_field_0to2_cell",
+    "buffer_field_1to0_cell",
+    "buffer_field_1to2_cell",
+    "buffer_field_2to0_cell",
+    "buffer_field_2to1_cell",
+    "buffer_result_0to1_cell",
+    "buffer_result_0to2_cell",
+    "buffer_result_1to0_cell",
+    "buffer_result_1to2_cell",
+    "buffer_result_2to0_cell",
+    "buffer_result_2to1_cell",
+    "buffer_variable_0to1_cell",
+    "buffer_variable_0to2_cell",
+    "buffer_variable_1to0_cell",
+    "buffer_variable_1to2_cell",
+    "buffer_variable_2to0_cell",
+    "buffer_variable_2to1_cell"
+   ],
+   "stricter": 144,
+   "advisories": {}
+  }
+ },
+ "span": {
+  "sdk": {
+   "cells": 174,
+   "agree": 174,
+   "known": []
+  },
+  "castxml": {
+   "cells": 174,
+   "agree": 174,
+   "known": [],
+   "stricter": 42,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 174,
+   "agree": 174,
+   "known": [],
+   "stricter": 42,
+   "advisories": {}
+  }
+ },
+ "element": {
+  "sdk": {
+   "cells": 256,
+   "agree": 256,
+   "known": []
+  },
+  "castxml": {
+   "cells": 256,
+   "agree": 256,
+   "known": [],
+   "stricter": 46,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 256,
+   "agree": 256,
+   "known": [],
+   "stricter": 46,
+   "advisories": {}
+  }
+ },
+ "accessor": {
+  "sdk": {
+   "cells": 894,
+   "agree": 894,
+   "known": []
+  },
+  "castxml": {
+   "cells": 894,
+   "agree": 864,
+   "known": [
+    "accessor_base_0to1_cell",
+    "accessor_base_0to2_cell",
+    "accessor_base_1to0_cell",
+    "accessor_base_1to2_cell",
+    "accessor_base_2to0_cell",
+    "accessor_base_2to1_cell",
+    "accessor_constructor_0to1_cell",
+    "accessor_constructor_0to2_cell",
+    "accessor_constructor_1to0_cell",
+    "accessor_constructor_1to2_cell",
+    "accessor_constructor_2to0_cell",
+    "accessor_constructor_2to1_cell",
+    "accessor_field_0to1_cell",
+    "accessor_field_0to2_cell",
+    "accessor_field_1to0_cell",
+    "accessor_field_1to2_cell",
+    "accessor_field_2to0_cell",
+    "accessor_field_2to1_cell",
+    "accessor_result_0to1_cell",
+    "accessor_result_0to2_cell",
+    "accessor_result_1to0_cell",
+    "accessor_result_1to2_cell",
+    "accessor_result_2to0_cell",
+    "accessor_result_2to1_cell",
+    "accessor_variable_0to1_cell",
+    "accessor_variable_0to2_cell",
+    "accessor_variable_1to0_cell",
+    "accessor_variable_1to2_cell",
+    "accessor_variable_2to0_cell",
+    "accessor_variable_2to1_cell"
+   ],
+   "stricter": 282,
+   "advisories": {
+    "LAYOUT_UNVERIFIABLE": 5
+   }
+  },
+  "clang": {
+   "cells": 894,
+   "agree": 864,
+   "known": [
+    "accessor_alias_0to1_cell",
+    "accessor_alias_0to2_cell",
+    "accessor_alias_1to0_cell",
+    "accessor_alias_1to2_cell",
+    "accessor_alias_2to0_cell",
+    "accessor_alias_2to1_cell",
+    "accessor_base_0to1_cell",
+    "accessor_base_0to2_cell",
+    "accessor_base_1to0_cell",
+    "accessor_base_1to2_cell",
+    "accessor_base_2to0_cell",
+    "accessor_base_2to1_cell",
+    "accessor_field_0to1_cell",
+    "accessor_field_0to2_cell",
+    "accessor_field_1to0_cell",
+    "accessor_field_1to2_cell",
+    "accessor_field_2to0_cell",
+    "accessor_field_2to1_cell",
+    "accessor_result_0to1_cell",
+    "accessor_result_0to2_cell",
+    "accessor_result_1to0_cell",
+    "accessor_result_1to2_cell",
+    "accessor_result_2to0_cell",
+    "accessor_result_2to1_cell",
+    "accessor_variable_0to1_cell",
+    "accessor_variable_0to2_cell",
+    "accessor_variable_1to0_cell",
+    "accessor_variable_1to2_cell",
+    "accessor_variable_2to0_cell",
+    "accessor_variable_2to1_cell"
+   ],
+   "stricter": 282,
+   "advisories": {}
+  }
+ },
+ "host_accessor": {
+  "sdk": {
+   "cells": 270,
+   "agree": 270,
+   "known": []
+  },
+  "castxml": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 66,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 270,
+   "agree": 260,
+   "known": [
+    "host_accessor_alias_0to1_cell",
+    "host_accessor_alias_1to0_cell",
+    "host_accessor_base_0to1_cell",
+    "host_accessor_base_1to0_cell",
+    "host_accessor_field_0to1_cell",
+    "host_accessor_field_1to0_cell",
+    "host_accessor_result_0to1_cell",
+    "host_accessor_result_1to0_cell",
+    "host_accessor_variable_0to1_cell",
+    "host_accessor_variable_1to0_cell"
+   ],
+   "stricter": 66,
+   "advisories": {}
+  }
+ },
+ "local_accessor": {
+  "sdk": {
+   "cells": 270,
+   "agree": 270,
+   "known": []
+  },
+  "castxml": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 66,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 270,
+   "agree": 260,
+   "known": [
+    "local_accessor_alias_0to1_cell",
+    "local_accessor_alias_1to0_cell",
+    "local_accessor_base_0to1_cell",
+    "local_accessor_base_1to0_cell",
+    "local_accessor_field_0to1_cell",
+    "local_accessor_field_1to0_cell",
+    "local_accessor_result_0to1_cell",
+    "local_accessor_result_1to0_cell",
+    "local_accessor_variable_0to1_cell",
+    "local_accessor_variable_1to0_cell"
+   ],
+   "stricter": 66,
+   "advisories": {}
+  }
+ },
+ "index": {
+  "sdk": {
+   "cells": 2188,
+   "agree": 2188,
+   "known": []
+  },
+  "castxml": {
+   "cells": 2188,
+   "agree": 2188,
+   "known": [],
+   "stricter": 426,
+   "advisories": {
+    "LAYOUT_UNVERIFIABLE": 5
+   }
+  },
+  "clang": {
+   "cells": 2188,
+   "agree": 2188,
+   "known": [],
+   "stricter": 426,
+   "advisories": {}
+  }
+ },
+ "vector": {
+  "sdk": {
+   "cells": 894,
+   "agree": 894,
+   "known": []
+  },
+  "castxml": {
+   "cells": 894,
+   "agree": 884,
+   "known": [
+    "vector_alias_0to1_cell",
+    "vector_alias_1to0_cell",
+    "vector_constructor_0to1_cell",
+    "vector_constructor_1to0_cell",
+    "vector_field_0to1_cell",
+    "vector_field_1to0_cell",
+    "vector_result_0to1_cell",
+    "vector_result_1to0_cell",
+    "vector_variable_0to1_cell",
+    "vector_variable_1to0_cell"
+   ],
+   "stricter": 158,
+   "advisories": {
+    "PUBLIC_REACHABILITY_CHANGED": 2,
+    "LAYOUT_UNVERIFIABLE": 5
+   }
+  },
+  "clang": {
+   "cells": 894,
+   "agree": 884,
+   "known": [
+    "vector_alias_0to1_cell",
+    "vector_alias_1to0_cell",
+    "vector_base_0to1_cell",
+    "vector_base_1to0_cell",
+    "vector_field_0to1_cell",
+    "vector_field_1to0_cell",
+    "vector_result_0to1_cell",
+    "vector_result_1to0_cell",
+    "vector_variable_0to1_cell",
+    "vector_variable_1to0_cell"
+   ],
+   "stricter": 158,
+   "advisories": {}
+  }
+ },
+ "multi_ptr": {
+  "sdk": {
+   "cells": 534,
+   "agree": 534,
+   "known": []
+  },
+  "castxml": {
+   "cells": 534,
+   "agree": 534,
+   "known": [],
+   "stricter": 200,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 534,
+   "agree": 526,
+   "known": [
+    "multi_ptr_alias_0to1_cell",
+    "multi_ptr_alias_1to0_cell",
+    "multi_ptr_base_0to1_cell",
+    "multi_ptr_base_1to0_cell",
+    "multi_ptr_result_0to1_cell",
+    "multi_ptr_result_1to0_cell",
+    "multi_ptr_variable_0to1_cell",
+    "multi_ptr_variable_1to0_cell"
+   ],
+   "stricter": 200,
+   "advisories": {}
+  }
+ },
+ "enumeration": {
+  "sdk": {
+   "cells": 2670,
+   "agree": 2670,
+   "known": []
+  },
+  "castxml": {
+   "cells": 2670,
+   "agree": 2670,
+   "known": [],
+   "stricter": 588,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 2670,
+   "agree": 2670,
+   "known": [],
+   "stricter": 752,
+   "advisories": {}
+  }
+ },
+ "bundle": {
+  "sdk": {
+   "cells": 270,
+   "agree": 270,
+   "known": []
+  },
+  "castxml": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 100,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 100,
+   "advisories": {}
+  }
+ },
+ "allocator": {
+  "sdk": {
+   "cells": 174,
+   "agree": 174,
+   "known": []
+  },
+  "castxml": {
+   "cells": 174,
+   "agree": 174,
+   "known": [],
+   "stricter": 60,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 174,
+   "agree": 174,
+   "known": [],
+   "stricter": 60,
+   "advisories": {}
+  }
+ },
+ "atomic_ref": {
+  "sdk": {
+   "cells": 270,
+   "agree": 270,
+   "known": []
+  },
+  "castxml": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 100,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 270,
+   "agree": 270,
+   "known": [],
+   "stricter": 100,
+   "advisories": {}
+  }
+ },
+ "image": {
+  "sdk": {
+   "cells": 894,
+   "agree": 894,
+   "known": []
+  },
+  "castxml": {
+   "cells": 894,
+   "agree": 894,
+   "known": [],
+   "stricter": 312,
+   "advisories": {
+    "LAYOUT_UNVERIFIABLE": 4
+   }
+  },
+  "clang": {
+   "cells": 894,
+   "agree": 894,
+   "known": [],
+   "stricter": 312,
+   "advisories": {}
+  }
+ },
+ "device_data": {
+  "sdk": {
+   "cells": 154,
+   "agree": 154,
+   "known": []
+  },
+  "castxml": {
+   "cells": 154,
+   "agree": 154,
+   "known": [],
+   "stricter": 28,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 154,
+   "agree": 154,
+   "known": [],
+   "stricter": 28,
+   "advisories": {}
+  }
+ }
+}

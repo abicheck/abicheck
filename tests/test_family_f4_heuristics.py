@@ -125,7 +125,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 112: the C type name tokenizer of compare/typedef_type_identity.
     # 117: plus const_levels, which reads the words, pointer levels, template
     # arguments and `::` of a type spelling.
-    "spelling": 117,
+    # 122: the type name of an enumeration slot (compare/enum_conversion) and
+    # an enumeration constant as a template argument (uninstantiated_records).
+    "spelling": 122,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -155,7 +157,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
     # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
     # a global function or variable from a scoped or template one.
-    "grammar": 77,
+    # 78: a C++-mangled export tells a C++ interface (compare/enum_conversion).
+    "grammar": 78,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -256,6 +259,7 @@ def test_every_registered_heuristic_owns_a_site() -> None:
     #: Spelling checks the AST inventory cannot see (no regex/affix/vocab).
     uninventoried = {
         "bundle_soname_cohort": "the cohort stem is name.split('.', 1)[0]",
+        "typedef_respelling": "its vocabulary is encoded_type_match's grammar",
     }
     phantom = {
         hid

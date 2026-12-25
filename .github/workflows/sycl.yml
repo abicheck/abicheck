@@ -15,6 +15,8 @@ on:
       - 'abiforge/**/*sycl*'
       - 'abiforge/**/*fortran*'
       - 'abiforge/fixtures/sycl_cpu/**'
+      - 'abiforge/fixtures/sycl_decls/**'
+      - 'formal/fixtures/sycl_host_slots.csv'
       - 'tests/*sycl*'
       - 'tests/test_fortran_module.py'
       - 'scripts/download_micromamba_linux64.sh'
