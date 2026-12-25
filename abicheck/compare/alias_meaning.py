@@ -17,10 +17,10 @@ slots that use the alias are compared on their own.
 from __future__ import annotations
 
 import re
-from functools import cached_property
 from typing import TYPE_CHECKING, NamedTuple
 
 from ..model.abi_fundamental import AbiFundamental, Indirection, abi_equivalent
+from ..model.execution_cache import memoized_property
 from ..model.fact import Fact
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import (
@@ -144,7 +144,7 @@ class AliasMeanings:
             identities=stated[1]
         )
 
-    @cached_property
+    @memoized_property
     def _names_moved(self) -> bool:
         """Whether the two headers import other names into their namespaces."""
         tables = [side.cxx_source_names for side in self._sides]
