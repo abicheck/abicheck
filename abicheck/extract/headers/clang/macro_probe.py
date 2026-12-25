@@ -22,7 +22,7 @@ def record_integer_macros(
     command: Callable[[Path], list[str]],
     manifest: cache_dep_manifest.DepManifest,
 ) -> None:
-    if len(headers) != 1 or MACRO_TABLE in root:
+    if not headers or MACRO_TABLE in root:
         return
     try:
         with TemporaryDirectory(prefix="abicheck-macros-") as scratch:
@@ -41,7 +41,7 @@ def record_integer_macros(
             if result.returncode or not cache_dep_manifest.verify(manifest):
                 cache_dep_manifest.note_uncacheable()
                 return
-            if payload := observe(result.stdout, headers[0]):
+            if payload := observe(result.stdout, headers):
                 root[MACRO_TABLE] = payload
     except (OSError, subprocess.SubprocessError, UnicodeError):
         cache_dep_manifest.note_uncacheable()

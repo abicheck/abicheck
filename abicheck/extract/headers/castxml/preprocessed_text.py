@@ -32,7 +32,7 @@ import logging
 import os
 import re
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement
 
@@ -316,7 +316,7 @@ def resolve_preprocessed_text(
     has_cc: Callable[[str], bool],
     files_out: dict[str, set[int]] | None = None,
     defined_out: set[str] | None = None,
-    macro_header: Path | None = None,
+    macro_headers: Sequence[Path] = (),
 ) -> PreprocessedText | None:
     """Run the ``-E -dD`` sibling of *castxml_cmd* and keep the declaration
     windows of *root* that matter; ``None`` on any failure.
@@ -347,5 +347,5 @@ def resolve_preprocessed_text(
         target_default_convention(defined),
         alignment_files(files),
         bool(re.search(r"\b(?:constexpr|consteval)\b", text)),
-        observe(text, macro_header) if macro_header is not None else None,
+        observe(text, macro_headers) if macro_headers else None,
     )

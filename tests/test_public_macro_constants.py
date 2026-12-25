@@ -94,6 +94,12 @@ def test_public_macro_client(
         assert not compare(snapshots["old"], snapshots[side]).changes
 
 
+def _recorded(payload: str | None, header: Path) -> dict[str, str]:
+    """The macros *header* itself defines, as the parse recorded them."""
+    assert payload
+    return json.loads(payload)["macros"].get(str(header), {})
+
+
 def test_only_active_owned_constants(tmp_path: Path) -> None:
     header = tmp_path / "api.h"
     header.write_text("#if !defined(GUARD)\n#define GUARD 1\nint api(void);\n#endif\n")
@@ -108,26 +114,35 @@ def test_only_active_owned_constants(tmp_path: Path) -> None:
 #define CALL(x) 2
 #define LARGE 65535
 #define FLAG 1U
+#define PATH "/a" "/b"
+#define RATE 1.50
+#define EMPTY
+#define lower 7
 """
     assert observe(begin + body, header) is None
     assert observe(begin + body + '# 1 "nested.h" 1\n' + end, header) is None
     result = observe(begin + body + end, header)
-    assert result
-    table = json.loads(result)
-    assert {n: v for n, v in table.items() if not n.startswith("@")} == {
+    assert _recorded(result, header) == {
         "GUARD": "?guard",
         "VALUE": "10",
-        "EXPR": "?",
-        "CALL": "?",
-        "LARGE": "?",
-        "FLAG": "?",
+        "EXPR": "4",
+        "CALL": "(x) 2",
+        "LARGE": "65535",
+        "FLAG": "1",
+        "PATH": '="/a/b"',
+        "RATE": "=1.5",
+        "EMPTY": "?=",
+        "lower": "7",
     }
-    changed = observe(begin.replace("BUILD 8", "BUILD 9") + end, header)
-    assert changed and json.loads(changed)["@environment"] != table["@environment"]
+    # The command line defines BUILD, so it is no macro of the header.
+    assert json.loads(result or "")["external"] == ["BUILD"]
+
+
+_SCOPE = {"@format": "2", "@header": "api.h", "@producer": "clang", "@external": ""}
 
 
 def test_missing_or_incomparable_inventory() -> None:
-    scope = {"@header": "api.h", "@producer": "clang", "@environment": "env"}
+    scope = _SCOPE
     old = AbiSnapshot(
         library="lib", version="1", public_macro_constants={**scope, "COUNT": "4"}
     )
@@ -137,7 +152,8 @@ def test_missing_or_incomparable_inventory() -> None:
         {**scope, "COUNT": "?"},
         {**scope, "@header": "internal.h"},
         {**scope, "@producer": "castxml"},
-        {**scope, "@environment": "other"},
+        # Written before values were expanded: no key says what it left out.
+        {"@header": "api.h", "@producer": "clang", "@environment": "env"},
     ):
         new = AbiSnapshot(library="lib", version="2", public_macro_constants=table)
         assert not diff_public_macro_constants(old, new)
@@ -145,7 +161,7 @@ def test_missing_or_incomparable_inventory() -> None:
 
 
 def test_numeric_context_is_not_an_api_name() -> None:
-    scope = {"@header": "api.h", "@producer": "clang", "@environment": "env"}
+    scope = _SCOPE
     old = AbiSnapshot(
         library="lib",
         version="1",
@@ -193,15 +209,16 @@ _LICENSE = "/* Copyright.\n   #ifndef OTHER */\n// one line\n"
             "?guard",
         ),
         # Something of the header is outside it, so it is a default value.
-        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "1"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "1"),
+        # Around other code, 1 can be a guard or a value: nothing is claimed.
         ("int f;\n#ifndef OPT_A\n#define OPT_A 1\nint g;\n#endif\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\n#if X\nint f;\n#endif\n", "?"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\n#if X\nint f;\n#endif\n", "1"),
         ("#ifndef OPT_A\n#define OPT_A 1\n#else\nint f;\n#endif\n", "?"),
         ("#if !defined(OPT_A) && X\n#define OPT_A 1\nint f;\n#endif\n", "?"),
-        ("#ifndef API_H\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n#endif\n", "?"),
+        ("#ifndef API_H\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n#endif\n", "1"),
         # A header of nothing but one default, such as a configuration header.
-        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n", "?"),
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n", "1"),
     ],
 )
 def test_only_a_conditional_around_the_header_is_its_guard(
@@ -210,5 +227,4 @@ def test_only_a_conditional_around_the_header_is_its_guard(
     header = tmp_path / "api.h"
     header.write_text(source)
     text = f'# 1 "a.c"\n# 1 "{header}" 1\n#define OPT_A 1\n# 2 "a.c" 2\n'
-    table = json.loads(observe(text, header) or "{}")
-    assert table["OPT_A"] == value
+    assert _recorded(observe(text, header), header)["OPT_A"] == value

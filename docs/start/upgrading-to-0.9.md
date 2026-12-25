@@ -48,16 +48,25 @@ with only a declaration can also qualify the reported assurance. See
   old callers for each format or selector. This note alone changes
   neither the verdict nor the exit code. A `va_list` parameter gets the
   same note.
-- `analysis_assurance.notes` also names public macros that the header pass
-  did not evaluate, such as `#define OPT_A (1 << 2)`. A changed selector
-  value there gives no finding without `--sources`. This note alone
-  changes neither the verdict nor the exit code.
+- Public macro constants of every spelling are compared at header depth:
+  negative and large integers, suffixes, expressions such as `(1 << 2)`,
+  strings, floating literals, lowercase names and function-like macros. A
+  changed value or a removed macro gives `public_macro_value_changed` or
+  `public_macro_removed` (`API_BREAK`, exit 2). Previously most of these gave
+  `NO_CHANGE` (exit 0). This includes version macros, so a release that only
+  changes `LIB_VERSION` now reports it; suppress that symbol if clients do not
+  depend on its value. `analysis_assurance.notes` names a macro that could not
+  be compared. That note changes neither the verdict nor the exit code.
+- A header that the `-H` file includes is no longer private only because it is
+  not listed. A break of an export that it declares now gives exit 4, with or
+  without `--include`. To keep a boundary, pass a header directory or set
+  `scope.public_header_dirs`. A path such as `detail/` or `*_impl.h` also
+  marks a header as private.
 - A new public macro that replaces an enumerator by another integer, such as
   `#define OPT_A 5` next to `enum { OPT_A = 1 }`, now gives
   `public_macro_value_changed` (`API_BREAK`, exit 2). Previously it gave
   `NO_CHANGE` (exit 0). Both sides must have a macro inventory from the same
-  frontend, for a single public header with the same file name and the same
-  macros defined outside it. Otherwise `analysis_assurance.notes` says that
+  frontend that covers a public header with the same file name. Otherwise `analysis_assurance.notes` says that
   the values were not compared.
 - A C declaration respelled through a typedef to the same type, such as
   `void *` to `handle_t`, now gives `abi_equivalent_type_changed` (exit 0).
