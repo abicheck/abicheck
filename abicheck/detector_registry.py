@@ -139,6 +139,7 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.type_visibility",
     "abicheck.compare.runtime_requirements",
     "abicheck.compare.function_final",
+    "abicheck.compare.replaced_declaration",
     "abicheck.compare.vtt_entries",
     "abicheck.compare.layout_build_config",
     "abicheck.compare.fortran_module",
@@ -262,6 +263,7 @@ class DetectorRegistry:
         "abicheck.compare.type_visibility",
         "abicheck.compare.runtime_requirements",
         "abicheck.compare.function_final",
+    "abicheck.compare.replaced_declaration",
         "abicheck.compare.vtt_entries",
         "abicheck.compare.layout_build_config",
     )

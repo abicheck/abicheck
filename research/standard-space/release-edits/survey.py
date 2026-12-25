@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from itertools import combinations
 from pathlib import Path
 
 PER_LIBRARY = 60  # headers sampled per library, the same names in both trees
@@ -649,6 +650,40 @@ def write(path: Path, header: list[str], counts: dict, per_lib: dict, examples: 
             w.writerow([*tup, len(per_lib[key]), counts[key], *tail])
 
 
+def write_together(path: Path, steps: dict, classes: dict) -> None:
+    """One row per library and class: two classes occur together where a
+    library has a row of each, and one class twice where its count is over 1."""
+    with path.open("w", newline="") as out:
+        w = csv.writer(out, lineterminator="\n")
+        w.writerow(["library", "class", "count"])
+        for library in sorted(steps):
+            seen = Counter()
+            for label, count in steps[library].items():
+                for cls in classes[label]:
+                    seen[cls] += count
+            w.writerows([library, cls, seen[cls]] for cls in sorted(seen))
+
+
+def write_same(path: Path, places: dict, classes: dict) -> None:
+    """The pairs of classes, of two labels, some library made on one declaration."""
+    pairs = Counter()
+    for library in places.values():
+        pairs.update(
+            {
+                tuple(sorted((a, b)))
+                for labels in library.values()
+                for one, two in combinations(sorted(labels), 2)
+                for a in classes[one]
+                for b in classes[two]
+                if a != b
+            }
+        )
+    with path.open("w", newline="") as out:
+        w = csv.writer(out, lineterminator="\n")
+        w.writerow(["first", "second", "libraries"])
+        w.writerows([*p, n] for p, n in sorted(pairs.items(), key=lambda x: (-x[1], x[0])))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -664,6 +699,8 @@ def main() -> int:
     d.add_argument("--patterns", type=Path, required=True)
     d.add_argument("--labels", type=Path, help="observed label -> edit classes")
     d.add_argument("--classes", type=Path, help="write how many libraries make each class")
+    d.add_argument("--together", type=Path, help="write the classes each library's step holds")
+    d.add_argument("--same", type=Path, help="write the pairs of classes seen on one declaration")
     args = parser.parse_args()
     if args.cmd == "scan":
         import clang.cindex as ci
@@ -686,6 +723,8 @@ def main() -> int:
         args.out.write_text(json.dumps(result))
         return 0
     counts, libs, examples = Counter(), defaultdict(set), {}
+    # Library -> label -> how often; library -> declaration -> its labels.
+    steps, places = defaultdict(Counter), defaultdict(lambda: defaultdict(set))
     pcounts, plibs = Counter(), defaultdict(set)
     for path in args.scans:
         for name, sides in json.loads(path.read_text()).items():
@@ -695,21 +734,32 @@ def main() -> int:
             for who, what, where in edits(old, new):
                 counts[who, what] += 1
                 libs[who, what].add(name)
+                steps[name][who, what] += 1
+                places[name][where].add((who, what))
                 examples.setdefault((who, what), f"{name}: {where}")
             for p in patterns(new):
                 pcounts[p] += 1
                 plibs[p].add(name)
     write(args.edits, ["construct", "edit", "libraries", "count", "example"], counts, libs, examples)
     write(args.patterns, ["pattern", "libraries", "count"], pcounts, plibs, {})
-    if args.labels and args.classes:
-        ccounts, clibs = Counter(), defaultdict(set)
+    if args.labels:
         with args.labels.open(newline="") as f:
             classes = {(r["construct"], r["edit"]): r["classes"].split() for r in csv.DictReader(f)}
-        for label, count in counts.items():
-            for cls in classes[label]:
-                ccounts[cls] += count
-                clibs[cls] |= libs[label]
-        write(args.classes, ["class", "libraries", "count"], ccounts, clibs, {})
+        for label in sorted(counts.keys() - classes.keys()):
+            # A package updated since: name its label in LABELS to count it.
+            print(f"no row for {label}: {examples[label]}", file=sys.stderr)
+            classes[label] = []
+        if args.classes:
+            ccounts, clibs = Counter(), defaultdict(set)
+            for label, count in counts.items():
+                for cls in classes[label]:
+                    ccounts[cls] += count
+                    clibs[cls] |= libs[label]
+            write(args.classes, ["class", "libraries", "count"], ccounts, clibs, {})
+        if args.together:
+            write_together(args.together, steps, classes)
+        if args.same:
+            write_same(args.same, places, classes)
     return 0
 
 

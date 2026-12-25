@@ -6,6 +6,7 @@ import AbiLean.ApiBasis.Templates
 import AbiLean.ApiBasis.Names
 import AbiLean.ApiBasis.Layout
 import AbiLean.ApiBasis.Witnesses
+import AbiLean.ApiBasis.Pairs.Facts
 
 /-! Every computed row, in family order. -/
 namespace AbiLean.ApiBasis
