@@ -376,6 +376,16 @@ def named : String → Option Ty
   | "instance_long" => some (.boxed .long)
   | _ => none
 
+/-- In C three names are typedefs of an integer type (C11 7.19 and 7.28); in C++
+each is a type of its own ([basic.fundamental]). -/
+def namedIn (cxx : Bool) (name : String) : Option Ty :=
+  if cxx then named name
+  else match name with
+    | "wchar" => named "int"
+    | "char16" => named "ushort"
+    | "char32" => named "uint"
+    | _ => named name
+
 /-- The type a position builds from the operand. -/
 def place (position : String) (t : Ty) : Option Ty :=
   match position with

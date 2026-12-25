@@ -13,13 +13,13 @@ from __future__ import annotations
 import posixpath
 from collections.abc import Mapping
 from dataclasses import dataclass
-from functools import cached_property
 from typing import NamedTuple
 
 from ..detector_registry import registry
 from ..model import AbiSnapshot
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.execution_cache import memoized_property
 from ..model.public_macro_values import HEADER_FILE_PREFIX, REACHED_FILE_PREFIX
 
 #: ``<cstdint>`` declares what ``<stdint.h>`` does.
@@ -65,7 +65,7 @@ class _Tree:
                 )
         return cls(found[HEADER_FILE_PREFIX], found[REACHED_FILE_PREFIX])
 
-    @cached_property
+    @memoized_property
     def files(self) -> dict[str, tuple[_Include, ...]]:
         return {**self.reached, **self.given}
 

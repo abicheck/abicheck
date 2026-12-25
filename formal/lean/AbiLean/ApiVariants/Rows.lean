@@ -32,8 +32,8 @@ def Case.carried (c : Case) : Option Outcome :=
 def Case.outcome (c : Case) : Option Outcome := do
   if c.type = "-" then c.carried
   else
-    let bare ← named c.type
-    let other ← if c.newType = "-" then some bare else named c.newType
+    let bare ← namedIn c.cxx c.type
+    let other ← if c.newType = "-" then some bare else namedIn c.cxx c.newType
     if c.construct = "struct" || c.construct = "union" then c.record bare other
     else
       let a ← place c.position bare

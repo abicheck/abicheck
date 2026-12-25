@@ -4047,9 +4047,9 @@ struct/retype_same_layout,char8,uchar,parameter,extern_c,typedef,c++20,keeps,acc
 struct/retype_same_layout,char8,uchar,result,namespace,using,c++23,keeps,accepts,may,rejects
 struct/retype_same_layout,char8,uchar,object,inline_namespace,macro,c++26,keeps,accepts,may,rejects
 struct/retype_same_layout,char16,ushort,element,class,direct,c++17,keeps,accepts,may,rejects
-struct/retype_same_layout,char16,ushort,member,global,typedef,c11,keeps,accepts,may,rejects
-struct/retype_same_layout,char16,ushort,parameter,global,macro,c17,keeps,accepts,may,rejects
-struct/retype_same_layout,char16,ushort,result,global,direct,c23,keeps,accepts,may,rejects
+struct/retype_same_layout,char16,ushort,member,global,typedef,c11,keeps,accepts,may,accepts
+struct/retype_same_layout,char16,ushort,parameter,global,macro,c17,keeps,accepts,may,accepts
+struct/retype_same_layout,char16,ushort,result,global,direct,c23,keeps,accepts,may,accepts
 struct/retype_same_layout,char16,ushort,base,class_template,using,c++11,keeps,accepts,may,rejects
 struct/retype_same_layout,char16,ushort,template_argument,extern_c,typedef,c++14,keeps,accepts,may,rejects
 struct/retype_same_layout,char16,ushort,object,namespace,using,c++20,keeps,accepts,may,rejects
@@ -10863,9 +10863,9 @@ typedef/retarget_same_size,char8,uchar,referent,global,using,c++20,breaks,accept
 typedef/retarget_same_size,char8,uchar,template_argument,extern_c,typedef,c++23,keeps,rejects,may,rejects
 typedef/retarget_same_size,char8,uchar,callback_parameter,namespace,using,c++26,breaks,rejects,yes,rejects
 typedef/retarget_same_size,char16,ushort,plain,inline_namespace,typedef,c++17,breaks,accepts,yes,rejects
-typedef/retarget_same_size,char16,ushort,pointee,global,typedef,c11,keeps,rejects,may,rejects
-typedef/retarget_same_size,char16,ushort,callback_parameter,global,typedef,c17,keeps,rejects,may,rejects
-typedef/retarget_same_size,char16,ushort,plain,global,typedef,c23,keeps,accepts,may,rejects
+typedef/retarget_same_size,char16,ushort,pointee,global,typedef,c11,keeps,accepts,may,accepts
+typedef/retarget_same_size,char16,ushort,callback_parameter,global,typedef,c17,keeps,accepts,may,accepts
+typedef/retarget_same_size,char16,ushort,plain,global,typedef,c23,keeps,accepts,may,accepts
 typedef/retarget_same_size,char16,ushort,referent,class,using,c++11,breaks,accepts,yes,rejects
 typedef/retarget_same_size,char16,ushort,template_argument,class_template,using,c++14,breaks,rejects,yes,rejects
 typedef/retarget_same_size,char16,ushort,pointee,extern_c,using,c++20,keeps,rejects,may,rejects

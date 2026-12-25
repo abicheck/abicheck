@@ -124,6 +124,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "FIELD_RENAMED",
         "FLEXIBLE_ARRAY_MEMBER_CHANGED",
         "FUNC_ADDED",
+        "FUNC_BECAME_CONSTEVAL",
         "FUNC_BECAME_INLINE",
         "FUNC_CONSTEXPR_REMOVED",
         "FUNC_CONTRACT_ATTRIBUTE_ADDED",

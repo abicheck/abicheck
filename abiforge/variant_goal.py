@@ -134,6 +134,11 @@ def why_not(inst: Instance, c: Computed | None, row: Mapping[str, str]) -> str:
         if (old != c.old_client and not hidden) or rebuilt != c.rebuilt:
             return f"{family}: Lean {c.old_client}/{c.rebuilt}, measured {row[family]}"
     low, high, named = bounds(inst.cls, c)
+    if inst.cls == "static_member/static_member_added":
+        if inst.context == "class_template":
+            # gcc exports it as STB_GNU_UNIQUE, and a library with such a symbol
+            # is never unloaded (gABI extension, glibc ``dlclose``).
+            high = max(high, VERDICT_RANK["COMPATIBLE_WITH_RISK"])
     names = {v: k for k, v in VERDICT_RANK.items()}
     for backend in goal.BACKENDS:
         said = row.get(f"{backend} said")

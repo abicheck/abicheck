@@ -1,9 +1,9 @@
 {
   "canonical_python": "3.14",
   "example_cases": 232,
-  "fast_test_cases_collected": 139850,
-  "generated_utc": "2026-12-25T21:11:40+00:00",
+  "fast_test_cases_collected": 139860,
+  "generated_utc": "2026-12-25T22:02:06+00:00",
   "latest_release": "0.10.0",
   "project_version": "0.10.0",
-  "source_commit": "697cdbcbbddbac959a21ddc50bbc5c6f28a21405"
+  "source_commit": "23b946d04acd37e43cf9ba63d61c7a37ffed8f19"
 }
