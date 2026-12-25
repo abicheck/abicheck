@@ -38,7 +38,10 @@ def test_every_lane_ran_the_whole_space() -> None:
     assert tuple(rows) == SHAPES
     for shape in SHAPES:
         chosen = list(cells((shape,)))
-        sizes = {"cells": len(chosen), "clients": sum(len(tuple(c.clients())) for c in chosen)}
+        sizes = {
+            "cells": len(chosen),
+            "clients": sum(len(tuple(c.clients())) for c in chosen),
+        }
         for lane, unit in EVOLUTION_LANES.items():
             assert rows[shape][lane][unit] == sizes[unit], (shape, lane)
 

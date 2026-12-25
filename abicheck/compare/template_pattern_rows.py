@@ -26,6 +26,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.identity import EntityId, Namespace, Record
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CONSTRUCTOR
+from .canonical_slot_types import drop_same_type_respellings
 
 _CHANGED = frozenset(
     {
@@ -114,3 +115,13 @@ def defer_to_pattern_rows(
                     continue
         kept.append(change)
     return kept
+
+
+def reconcile_with_recorded_types(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """*changes* without those that the pattern rows answer, or whose two
+    spellings name one recorded canonical type."""
+    return drop_same_type_respellings(
+        defer_to_pattern_rows(changes, old, new), old, new
+    )
