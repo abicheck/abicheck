@@ -36,6 +36,7 @@ from .compare.enum_members import enum_renames
 from .compare.fact_comparison import compare_facts
 from .compare.fact_gate import both_facts_present
 from .compare.field_pointee_qualifier import field_pointee_qualifier_change
+from .compare.member_types import MemberTypes
 from .compare.type_map_pair import type_map_key
 from .detector_registry import registry
 from .diff_helpers import (
@@ -646,6 +647,7 @@ def _diff_enum_deprecated(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 def _diff_field_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Detect field renames: same offset+type, different name."""
     changes: list[Change] = []
+    types = MemberTypes(old, new)
     old_map, new_map = surface_type_maps(old, new, records_only=True)
 
     for t_old in old_map.values():
@@ -672,6 +674,7 @@ def _diff_field_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         # signature claim the same added field as its rename target instead
         # of just the first (caught in review).
         added_by_sig: dict[tuple[int, str, bool, int | None], list[TypeField]] = {}
+        same_type = types.within(t_old, t_new)
         for f in added:
             if f.offset_bits is not None:
                 sig = (f.offset_bits, f.type, f.is_bitfield, f.bitfield_bits)
@@ -691,7 +694,11 @@ def _diff_field_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 f_old.bitfield_bits,
             )
             f_new = next(
-                (c for c in added_by_sig.get(sig, []) if c.name not in renamed_to),
+                (
+                    c
+                    for c in added_by_sig.get(sig, [])
+                    if c.name not in renamed_to and same_type(f_old, c)
+                ),
                 None,
             )
             if f_new is not None:

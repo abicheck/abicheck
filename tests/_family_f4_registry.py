@@ -310,7 +310,24 @@ HEURISTICS: dict[str, str] = {
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'{'": "own_format",
     # A demangled C++ function name's parameter list, trailing qualifiers,
     # operator names and own template argument list: C++ declarator spelling.
-    "abicheck.compare.trivial_copy_use::_crosses::re:f'(?<!\\\\w){re.escape(record.name)}(?!\\\\w|::)(\\\\s*(?:const\\\\s*)?[*&])?'": "spelling",
+    "abicheck.compare.trivial_copy_use::<module>::re:'[\\\\w:]+'": "spelling",
+    "abicheck.compare.trivial_copy_use::_Uses.__init__::re:f'(?<!\\\\w){re.escape(record.name)}(?!\\\\w|::)(\\\\s*(?:const\\\\s*)?[*&])?'": "spelling",
+    "abicheck.compare.trivial_copy_use::_class_spelling::re:'\\\\[[^\\\\]]*\\\\]'": "spelling",
+    # C++ spelling of a scalar type and of a conversion-function template, and
+    # the mangled scope of a template instance (`BoxIiE`).
+    "abicheck.compare.operator_operands::<module>::re:'\\\\w+'": "spelling",
+    "abicheck.compare.operator_operands::<module>::re:'(?P<owner>.+)::operator (?!new\\\\b|delete\\\\b|co_await\\\\b)[^(]'": "spelling",
+    "abicheck.compare.operator_operands::_mangled_as::affix.startswith:f'{leaf}I'": "grammar",
+    # CastXML writes a destructor's key as `~ns::T`.
+    "abicheck.compare.trivial_copy_use::_destroyed_class::affix.startswith:'~'": "own_format",
+    # C++ type spellings: a list constructor's element type, a value-initialized
+    # default argument and an unsigned integer.
+    "abicheck.compare.aggregate_initialization::<module>::re:'\\\\binitializer_list<(?P<type>.*)>'": "spelling",
+    "abicheck.compare.aggregate_initialization::_defaults_like::affix.endswith:('{}', '()')": "spelling",
+    "abicheck.compare.aggregate_initialization::_takes::affix.startswith:'u'": "spelling",
+    # The names in a member's type, and the scopes a bare one may be in.
+    "abicheck.compare.member_types::<module>::re:'[A-Za-z_]\\\\w*(?:::[A-Za-z_]\\\\w*)*'": "spelling",
+    "abicheck.compare.member_types::_Side.meanings::affix.endswith:f'::{name}'": "spelling",
     "abicheck.compare.overload_set_key::_without_own_arguments::affix.endswith:'>'": "spelling",
     "abicheck.compare.overload_set_key::_without_parameters::affix.endswith:')'": "spelling",
     "abicheck.compare.overload_set_key::<module>::re:'(?:\\\\)|&|\\\\bconst|\\\\bvolatile|\\\\s)$'": "spelling",

@@ -125,7 +125,10 @@ def conflict(op: EditOp, row: LeanRow, config: Config) -> str:
     if row.old_client == "breaks":
         wrong = top <= source_break
     elif row.rebuilt == "rejects":
-        wrong = not low <= source_break <= top or top > source_break
+        # A stronger ceiling only where the edit states it, for the client whose
+        # outcome the evidence cannot tell from this one's (`ApiEdit.verdict_max`).
+        stated = exp.verdict_max is not None
+        wrong = not low <= source_break <= top or (top > source_break and not stated)
     else:
         wrong = low > source_break
     if not wrong:

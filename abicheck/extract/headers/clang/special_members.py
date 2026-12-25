@@ -123,7 +123,17 @@ def special_members(
         if (data.get(key) or {}).get("simple")
     }
     default = data.get("defaultCtor") or {}
-    if default.get("exists") and default.get("needsImplicit"):
+    # Clang writes the implicit one down, and no longer needs it, once the header
+    # calls it (``void f(S s = S())``).
+    written = any(
+        isinstance(m, dict)
+        and m.get("kind") == "CXXConstructorDecl"
+        and m.get("isImplicit")
+        and not m.get("explicitlyDeleted")
+        and _operation(m, str(record.get("name"))) == "default"
+        for m in ast_inner(record)
+    )
+    if default.get("exists") and (default.get("needsImplicit") or written):
         if (how := _implicit_default(record, known)) is not None:
             offered["default"] = how
     access = "private" if record.get("tagUsed") == "class" else "public"

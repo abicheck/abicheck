@@ -1760,7 +1760,7 @@ A class/struct gained the `final` specifier. Any consumer that derives from it (
 
 ### type_became_opaque
 
-The public header no longer defines the type, only declares it. Code that creates one, reads a member or names an enumerator does not compile any more. A built consumer keeps what it compiled in: hiding a definition changes no size, offset or value. A layout the library changed at the same time is reported on its own where debug information shows it.
+The public header no longer defines the type, only declares it. Code that creates one, reads a member or names an enumerator does not compile any more. A built consumer keeps the size, offsets and values it compiled in, and works only while the library keeps them too. Where debug information on both sides defines the type, a change is reported on its own. Otherwise `layout_unverifiable` says that nobody compared them.
 
 - **Maintainer:** Keep the full definition public until the next major version, and provide create, destroy and accessor functions first.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
@@ -2388,7 +2388,7 @@ A change reads as layout-compatible only because the header-derived layout has p
 
 ### layout_unverifiable
 
-The size and offsets of a public type were not available on one side, for example because it has no debug information. A real layout change may have gone unnoticed.
+The size and offsets of a public type, or the values of an enum, were not available on one side, for example because its header only declares the type and it has no debug information. A real change may have gone unnoticed.
 
 - **Maintainer:** Compare again with debug info or public headers on both sides, so the layout can be verified.
 - **Consumer:** Consumers should check their target systems.

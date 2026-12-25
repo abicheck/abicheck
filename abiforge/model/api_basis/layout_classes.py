@@ -492,7 +492,6 @@ _EDITS += [
             FIXTURES["step"].source + "\nint LyStep::next(int v) { return v; }",
         ),
         "TYPE_LOST_ABSTRACT",
-        verdict_max="COMPATIBLE_WITH_RISK",
     ),
     _virtual(
         "derived_pure_virtual_added",
@@ -541,7 +540,6 @@ _EDITS += [
             FIXTURES["circle"].source + "\nint LyCircle::area() { return 4; }",
         ),
         "FUNC_ADDED",
-        verdict_max="COMPATIBLE_WITH_RISK",
     ),
     _virtual(
         "shape_override_removed",

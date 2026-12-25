@@ -272,10 +272,11 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         _A,
         impact="The public header no longer defines the type, only declares it. "
         "Code that creates one, reads a member or names an enumerator does not "
-        "compile any more. A built consumer keeps what it compiled in: hiding a "
-        "definition changes no size, offset or value. A layout the library "
-        "changed at the same time is reported on its own where debug "
-        "information shows it.",
+        "compile any more. A built consumer keeps the size, offsets and values it "
+        "compiled in, and works only while the library keeps them too. Where "
+        "debug information on both sides defines the type, a change is reported "
+        "on its own. Otherwise `layout_unverifiable` says that nobody compared "
+        "them.",
         description_template="Type became opaque (forward-declaration only): {name} — code that needs its definition no longer compiles",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,

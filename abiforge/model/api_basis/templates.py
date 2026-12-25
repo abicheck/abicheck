@@ -322,7 +322,6 @@ EDITS: tuple[ApiEdit, ...] = (
         f"{_OWN_COPY}, and a pack deduced from one argument is that argument",
         "template <class... T> int tl_total(T... v) "
         "{ int all[] = {(int)v...}; int s = 0; for (int x : all) s += x; return s; }",
-        verdict_max="COMPATIBLE_WITH_RISK",
     ),
     _edit(
         "tmpl_class_became_pack",

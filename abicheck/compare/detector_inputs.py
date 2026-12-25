@@ -311,6 +311,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset(["declarations.types"]),
         tolerates={
             "declarations.enums": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
             "class_template_defined": _TEMPLATE_DEFINED,
         },
     ),
@@ -493,6 +494,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "overload_additions": DetectorInputs(
         tolerates={
             "cxx_source_names": _SOURCE_NAMES,
+            "cxx_template_defaults": _TEMPLATE_DEFAULTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -54,6 +55,17 @@ def test_an_operator_expects_what_lean_computed() -> None:
         goal.conflict(OP_BY_NAME[r.edit], r, _config(r)) for r in goal.lean_rows()
     ]
     assert [c for c in conflicts if c] == []
+
+
+def test_a_ceiling_above_the_outcomes_is_stated_not_missing() -> None:
+    """keeps/rejects is a source break; BREAKING needs the edit to say for whom."""
+    row = next(r for r in goal.lean_rows() if r.edit == "union_dropped")
+    op, config = OP_BY_NAME[row.edit], _config(row)
+    assert (row.old_client, row.rebuilt) == ("keeps", "rejects")
+    assert goal.conflict(op, row, config) == ""
+    assert goal.conflict(replace(op, verdict_max=None), row, config)
+    assert goal.conflict(replace(op, verdict_max="BREAKING"), row, config) == ""
+    assert goal.conflict(replace(op, verdict_min="BREAKING"), row, config)
 
 
 def test_every_basis_edit_states_the_outcomes_lean_computes() -> None:

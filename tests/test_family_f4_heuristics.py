@@ -136,7 +136,13 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 156: plus the names, declarators and placeholder types of an alias's
     # spelling (compare/alias_meaning) and `N::` qualification of a covariant
     # result's class (compare/covariant_return).
-    "spelling": 156,
+    # 165: plus the words and array bounds that rule resolves typedefs and
+    # member classes by, and the names in a member's type (compare/member_types).
+    # Plus the words of a scalar parameter and the conversion-function
+    # templates of a class (compare/operator_operands).
+    # Plus the parameter types a braced list may reach
+    # (compare/aggregate_initialization).
+    "spelling": 165,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -171,7 +177,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # reexported_names and short_names, and scope_names' owner of an export.
     # 84: plus the `_Z` test that picks the mangled side of an overload
     # (compare/overload_exact_match).
-    "grammar": 84,
+    # 85: a template instance's mangled scope (compare/operator_operands).
+    "grammar": 85,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -190,7 +197,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 65: plus a class's special-member row, dropped by its key prefix.
     # 67: plus the prefix that tells a friend class from a friend function in
     # the private-access table (policy/export_surface_changes).
-    "own_format": 67,
+    # 68: plus CastXML's `~ns::T` destructor key (compare/trivial_copy_use).
+    "own_format": 68,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

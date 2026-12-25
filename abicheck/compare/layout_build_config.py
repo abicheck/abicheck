@@ -50,6 +50,7 @@ from ..model.entities import EnumType, RecordType
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
 from .member_moves import member_moves
+from .member_types import MemberTypes
 from .pointer_layout import pointer_layout_risks
 from .record_layout import RecordLayoutIndex, record_layout_index
 
@@ -143,7 +144,8 @@ def _kept_bytes(old: AbiSnapshot, new: AbiSnapshot) -> _KeptBytes:
         )
         return before, after
 
-    return lambda before, after: member_moves(before, after, *indexes()).new
+    types = MemberTypes(old, new)
+    return lambda before, after: member_moves(before, after, *indexes(), types).new
 
 
 def _record_change(

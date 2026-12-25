@@ -49,6 +49,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .compare.hidden_definition import hidden_definition_compared, not_compared
 from .compare.template_instance_absence import uninstantiated
 from .compare.trivial_copy_use import grade_trivially_copyable_lost
 from .compare.type_map_pair import Side, TypeMapPair
@@ -519,6 +520,12 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ):
             changes.append(_layout_unverifiable(new_rec.name, old_rec, new_rec))
             continue
+        if (
+            new_rec.is_opaque
+            and (not old_rec.is_opaque or uninstantiated(old, old_rec))
+            and not hidden_definition_compared(old, new, new_rec)
+        ):
+            changes.append(not_compared(new_rec.name, old_rec, new_rec))
         # Opaque/forward-declared types carry no real layout; skip them so the
         # incomplete-type detectors own that signal.
         if old_rec.is_opaque or new_rec.is_opaque:

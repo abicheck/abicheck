@@ -341,6 +341,7 @@ private def unionEdits : List Edit := [
   unionEdit "union_member_removed_absorbed" "union_alternative_dropped" "ct_measure" "ct_sample"
     [f "milli" .int, f "value" .float] [f "milli" .int]
     [("answer", "value")] [("answer", "milli")] [get "ct_sample" "value" .float],
+  valueEdit "union_member_removed_absorbed" "union_unread_alternative_dropped" [i],
   unionEdit "union_member_removed_shrinks" "union_wide_alternative_dropped" "ct_wide_sum" "ct_wide"
     [i, f "d" .double] [i] intRole intRole (set "ct_wide" "d" .int :: setI "ct_wide"),
   unionEdit "union_member_retyped_same_size" "union_alternative_float_to_unsigned"
@@ -365,8 +366,8 @@ private def unionEdits : List Edit := [
     [i, chars 8] [] intRole intRole (setI "ct_buf")
   { buf with new := { buf.new with
       records := [{ tag := "ct_buf", body := none }]
-      -- The layout the library is now free to change.
-      hidden := [{ tag := "ct_buf", body := some [.overlay none [[f "tag" .int, i], [chars 8]]] }] } }]
+      -- The definition the library keeps to itself.
+      hidden := [Rec.union "ct_buf" [i, chars 8]] } }]
 
 /-! ### Anonymous members -/
 
@@ -401,6 +402,12 @@ private def anonymousEdits : List Edit := [
     [field "type" .int, either [f "step" .int]]
     [("type", ["type"]), ("answer", ["ratio"])] [("type", ["type"]), ("answer", ["step"])]
     [get "ct_input" "type" .int, get "ct_input" "ratio" .float],
+  anonymousEdit "anonymous_member_removed" "anonymous_union_unread_alternative_dropped"
+    "ct_event_key" "ct_event"
+    [field "type" .int, either [f "key" .int, f "pos" .float]]
+    [field "type" .int, either [f "key" .int]]
+    (same ["type", "key"]) (same ["type", "key"])
+    [set "ct_event" "type" .int, set "ct_event" "pos" .float, set "ct_event" "key" .int],
   anonymousEdit "fields_grouped_in_anonymous" "point_fields_overlaid_with_array"
     "ct_point_sum" "ct_point"
     [field "x" .int, field "y" .int]

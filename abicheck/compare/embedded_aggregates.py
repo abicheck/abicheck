@@ -7,6 +7,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Variable
 from ..model.entities import EmbeddedAggregate, RecordType
+from .member_types import MemberTypes, same_spelling
 from .unions import first_alternative_finding, renamed_alternatives
 
 
@@ -42,7 +43,7 @@ def variable_aggregate_changes(
 
 
 def embedded_aggregate_changes(
-    name: str, before: RecordType, after: RecordType
+    name: str, before: RecordType, after: RecordType, types: MemberTypes
 ) -> list[Change]:
     """A missing shape on an older snapshot is unknown."""
     old_shapes = before.embedded_aggregates or {}
@@ -51,7 +52,9 @@ def embedded_aggregate_changes(
     for field in sorted(old_shapes.keys() & new_shapes.keys()):
         old, new = old_shapes[field], new_shapes[field]
         if old.kind == new.kind:
-            changes.extend(_compare_members(name, field, old, new, before, after))
+            changes.extend(
+                _compare_members(name, field, old, new, before, after, types)
+            )
         if old.kind == new.kind == "union":
             changes.extend(
                 first_alternative_finding(
@@ -61,6 +64,7 @@ def embedded_aggregate_changes(
                     new.members,
                     before,
                     after,
+                    types.same,
                 )
             )
         if old.kind != new.kind or _reordered(old, new):
@@ -134,6 +138,7 @@ def anonymous_membership_changes(
                     right.members,
                     before,
                     after,
+                    same_spelling,
                 )
             )
     for prior, members in sorted(leaves_by_path.items()):
@@ -173,6 +178,7 @@ def _compare_members(
     new: EmbeddedAggregate,
     before: RecordType,
     after: RecordType,
+    types: MemberTypes,
 ) -> list[Change]:
     removed, added, changed = (
         (
@@ -207,7 +213,9 @@ def _compare_members(
 
     changes: list[Change] = []
     renames = (
-        renamed_alternatives(old.members, new.members) if old.kind == "union" else {}
+        renamed_alternatives(old.members, new.members, types.same)
+        if old.kind == "union"
+        else {}
     )
     for member, renamed in renames.items():
         prior.pop(member)

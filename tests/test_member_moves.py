@@ -227,3 +227,12 @@ def test_a_member_that_changed_is_no_rename(moved) -> None:
     result = _compare(_nested(None, _UNION, "union"), _nested("u", moved, "union"))
     assert result.verdict is Verdict.BREAKING
     assert ("n", "u.n") not in {(c.old_value, c.new_value) for c in result.changes}
+
+
+def test_a_member_behind_a_retyped_one_has_no_certain_place() -> None:
+    """``struct { short n; float w; } __attribute__((packed))`` puts ``w`` at 6,
+    not where the old ``int n`` had left it."""
+    packed = [("n", "short", 32), ("w", "float", 48)]
+    result = _compare(_nested(None, _STRUCT, "struct"), _nested("u", packed, "struct"))
+    assert result.verdict is Verdict.BREAKING
+    assert ChangeKind.FIELD_RENAMED not in {c.kind for c in result.changes}
