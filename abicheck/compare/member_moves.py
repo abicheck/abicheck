@@ -305,11 +305,15 @@ class _Regrouping:
         self, start: int, members: Sequence[Member], gone: list[TypeField]
     ) -> list[int | None]:
         """Where the members of an unnamed struct at *start* must be. The first
-        one opens the struct; the others are certain only when all of them,
-        measured on the flat side, fill the room before the next member."""
+        one opens the struct; the others are certain only when all of them fill
+        the room before the next member. The flat side knows the size of one
+        that keeps its type."""
         flat = {f.name: f for f in gone}
         sizes = [
-            self.bits(flat[m.name]) if m.name in flat else self.bits(m) for m in members
+            self.bits(was)
+            if (was := flat.get(m.name)) is not None and self.same_type(was, m)
+            else self.bits(m)
+            for m in members
         ]
         offsets: list[int | None] = [start]
         if not offsets_are_forced(sizes, room_from(start, self.nested)):
