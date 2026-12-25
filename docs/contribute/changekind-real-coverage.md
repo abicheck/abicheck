@@ -495,7 +495,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 |---|---|---:|---:|---:|
 | `abi_relevant_build_flag_changed` | RISK | 1 | 0 | 0 |
 | `build_context_changed` | COMPATIBLE | 0 | 0 | 2 |
-| `char_signedness_changed` | RISK | 1 | 0 | 2 |
+| `char_signedness_changed` | RISK | 1 | 0 | 3 |
 | `compile_context_conflict` | RISK | 0 | 0 | 1 |
 | `consumer_probe_rejected` | API_BREAK | 0 | 0 | 5 |
 | `cxx_standard_floor_raised` | API_BREAK | 0 | 0 | 1 |

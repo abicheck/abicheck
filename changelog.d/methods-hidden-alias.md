@@ -6,3 +6,5 @@
   take a name over. CastXML printed both sides alike and the comparison was
   clean or only a source break. The recorded size and encoding, or the record the
   slot names, now decide.
+  An alias of plain `char` whose sign a compiler option changed still means `char`:
+  it is reported as `char_signedness_changed` only, as `char` itself is.

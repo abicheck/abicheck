@@ -9,9 +9,12 @@ the slot resolved to: the size and encoding of a fundamental type, or the one
 record or enum it names.
 
 A typedef that both releases declare and that changed its target is reported on
-the typedef, so a slot that names it is not reported again. An alias in a class
-template is different: that finding is graded as a source change, because the
-slots that use the alias are compared on their own.
+the typedef, so a slot that names it is not reported again. An alias of plain
+``char`` in both releases names one type; a compiler option chose another sign
+for it, and ``char_signedness_changed`` says so.
+
+An alias in a class template is different: that finding is graded as a source
+change, because the slots that use the alias are compared on their own.
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ from ..name_classification import canonicalize_type_name
 from .short_names import RenamedTypes
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
+    resolves_to_unqualified_type,
     typedef_spelling_index,
     typedef_target,
 )
@@ -174,12 +178,11 @@ class AliasMeanings:
             if self.renamed.alike(one, other):
                 return None
             types = one, other
-        if not names or self._reported(names):
+        if not names or self._reported(names) or self._plain_char(old, new):
             return None
         return f"{old.spelling} ({types[0]})", f"{new.spelling} ({types[1]})"
 
-    def _reported(self, names: list[str]) -> bool:
-        """Whether a name leads to a typedef that has a finding of its own."""
+    def _spelling_indexes(self) -> tuple[TypedefSpellingIndex, TypedefSpellingIndex]:
         if self._indexes is None:
             old, new = self._sides
             self._indexes = typedef_spelling_index(old), typedef_spelling_index(new)
@@ -188,10 +191,24 @@ class AliasMeanings:
                 for side in self._sides
                 for name in family_rows(side.cxx_source_names or {}, TEMPLATE_CLASS)
             )
+        return self._indexes
+
+    def _plain_char(self, old: Meaning, new: Meaning) -> bool:
+        """Whether both releases mean plain ``char``, whatever its sign."""
+        return all(
+            resolves_to_unqualified_type(meaning.spelling, "char", side, index)
+            for meaning, side, index in zip(
+                (old, new), self._sides, self._spelling_indexes()
+            )
+        )
+
+    def _reported(self, names: list[str]) -> bool:
+        """Whether a name leads to a typedef that has a finding of its own."""
+        indexes = self._spelling_indexes()
         pending, seen = list(names), set(names)
         while pending:
             name = pending.pop().removeprefix("::")
-            keys = [set(index.keys_for(name)) for index in self._indexes]
+            keys = [set(index.keys_for(name)) for index in indexes]
             for key in keys[0] & keys[1]:
                 targets = [typedef_target(side, key) for side in self._sides]
                 owner = key.rpartition("::")[0]
