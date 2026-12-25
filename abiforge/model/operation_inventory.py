@@ -54,6 +54,51 @@ OPERATIONS = {
     ),
 }
 
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One kind of contact between an already-built client and the library."""
+
+    failure: str
+    rules: tuple[str, ...]
+
+
+# Every local rule of the inventory belongs to exactly one step: the first point
+# where a frozen client goes wrong when only that rule is violated. Interaction
+# rows combine the steps of their components. A step without rules is one the
+# platform ABI documents do not govern.
+STEPS = {
+    "load-image": Step(
+        "The loader refuses the image or one of its dependencies.", ("S3", "D3")
+    ),
+    "bind-symbol": Step(
+        "A recorded name or version resolves to nothing, or to another definition.",
+        ("M1", "M2", "S1", "S2", "S4"),
+    ),
+    "access-storage": Step(
+        "The client computes a stale address, extent or representation.",
+        (
+            *("L1", "L2", "L3", "L4", "A1", "A2", "A3", "A4"),
+            *("H1", "H2", "M3", "D1", "D2", "D4"),
+        ),
+    ),
+    "transfer-call": Step(
+        "Caller and callee disagree on where a value travels.",
+        ("C1", "C2", "C3", "C4", "R2"),
+    ),
+    "follow-class-tables": Step(
+        "A table entry or pointer adjustment leads to the wrong function or subobject.",
+        ("H3", "H4", "V1", "V2", "V3", "V4", "M4"),
+    ),
+    "run-protocol": Step(
+        "The two sides disagree on construction, destruction, type identity or unwinding.",
+        ("R1", "R3", "R4", "E1", "E2", "E3", "E4"),
+    ),
+    "use-compiled-value": Step(
+        "The client keeps using a constant the library no longer agrees with.", ()
+    ),
+}
+
 # Related generator edits only. A tested edit need not distinguish every
 # required observation. In particular two separate edits never prove a joint case.
 RELATED = {
@@ -83,7 +128,7 @@ RELATED = {
     "M4": "member_virtual_slots_reordered",
     "R1": "destructor_became_nonvirtual",
     "R2": "by_value_struct_became_nontrivial",
-    "R3": "array_element_stride_grew",
+    "R3": "array_delete_takes_size",
     "R4": "gnu_unique_static_added",
     "E1": "class_rtti_became_protected",
     "E2": "base_access_narrowed",

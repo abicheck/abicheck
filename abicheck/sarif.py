@@ -36,6 +36,7 @@ from abicheck.model.contract_finding_relevance import (
     contract_relevance_of,
     is_evaluated,
 )
+from abicheck.model.evidence_boundary import file_location
 from abicheck.model.evidence_status import EvidenceStatus, ReachabilityState
 from abicheck.policy.classification import evidence_status_for_result, policy_for
 from abicheck.policy.disposition_close import ledger_for
@@ -299,19 +300,16 @@ def _result_for(
     proven by the real consumer's own import table, not by an
     artifact-level library diff (Codex review).
     """
-    library, old_version, new_version = (
-        result.library,
-        result.old_version,
-        result.new_version,
-    )
+    library = result.library
+    old_version, new_version = result.old_version, result.new_version
     msg_parts = [change.description]
     if change.old_value or change.new_value:
         msg_parts.append(f"({change.old_value or '?'} → {change.new_value or '?'})")
 
     # Build physical location — prefer source header over .so when available
     phys_loc: dict[str, Any]
-    if change.source_location:
-        uri, line, column = _parse_source_location(change.source_location)
+    if location := file_location(change.source_location):
+        uri, line, column = _parse_source_location(location)
         phys_loc = {
             "artifactLocation": {"uri": uri, "uriBaseId": "%SRCROOT%"},
         }
