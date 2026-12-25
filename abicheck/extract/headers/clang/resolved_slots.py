@@ -33,6 +33,7 @@ from ....model.resolved_type import (
     render,
     slot_key,
 )
+from ..convention_macros import stored_convention_macros
 from .ast_inner import ast_inner
 from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
@@ -115,6 +116,8 @@ class _Resolver(NameLookup):
         self._texts: dict[tuple[str, int], tuple[RType, int] | None] = {}
         self._arguments: dict[int, tuple[str, ...] | None] = {}
         self._macros: dict[str, set[str]] | None = None
+        self.root = root
+        self.defined_macros: dict[str, str] | None = None
         #: The types template arguments were written from, by their text.
         self._rendered: dict[str, RType] = {}
         self._depth = 0
@@ -551,8 +554,12 @@ class _Resolver(NameLookup):
         raise Unresolved
 
     def macro_attribute(self, name: str) -> str:
-        """The convention the macro *name* spells, seen where Clang expanded it
-        in an alias."""
+        """The convention the macro *name* spells: as the preprocessor defined
+        it, or seen where Clang expanded it in an alias."""
+        if self.defined_macros is None:
+            self.defined_macros = stored_convention_macros(self.root)
+        if name in self.defined_macros:
+            return self.defined_macros[name]
         if self._macros is None:
             self._macros = {}
             for entity in self.scopes.by_id.values():

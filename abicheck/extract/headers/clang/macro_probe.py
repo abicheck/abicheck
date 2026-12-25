@@ -13,6 +13,8 @@ from ...._compiler_options import clang_ast_dump_tail
 from ....deadline import run_bounded
 from ... import cache_dep_manifest
 from ..ast_config import clang_aggregate_text
+from ..castxml.function_type_cc import file_mentions_calling_convention
+from ..convention_macros import CONVENTION_MACROS, convention_macros
 from ..macro_constants import MACRO_TABLE, observe
 
 
@@ -21,8 +23,17 @@ def record_integer_macros(
     headers: list[Path],
     command: Callable[[Path], list[str]],
     manifest: cache_dep_manifest.DepManifest,
+    *,
+    integers: bool = True,
 ) -> None:
-    if len(headers) != 1 or MACRO_TABLE in root:
+    """Record the integer macros of a lone header, and what each
+    calling-convention macro stands for."""
+    integers = integers and len(headers) == 1 and MACRO_TABLE not in root
+    # One run serves both, so a lone header asks for both.
+    conventions = CONVENTION_MACROS not in root and (
+        integers or any(file_mentions_calling_convention(str(h)) for h in headers)
+    )
+    if not integers and not conventions:
         return
     try:
         with TemporaryDirectory(prefix="abicheck-macros-") as scratch:
@@ -41,7 +52,9 @@ def record_integer_macros(
             if result.returncode or not cache_dep_manifest.verify(manifest):
                 cache_dep_manifest.note_uncacheable()
                 return
-            if payload := observe(result.stdout, headers[0]):
+            if conventions and (table := convention_macros(result.stdout)):
+                root[CONVENTION_MACROS] = table
+            if integers and (payload := observe(result.stdout, headers[0])):
                 root[MACRO_TABLE] = payload
     except (OSError, subprocess.SubprocessError, UnicodeError):
         cache_dep_manifest.note_uncacheable()

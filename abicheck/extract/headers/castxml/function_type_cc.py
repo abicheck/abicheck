@@ -174,6 +174,11 @@ def _file_mentions_calling_convention(path: str) -> bool:
     return _CC_SPELLING_RE.search(text) is not None
 
 
+def file_mentions_calling_convention(path: str) -> bool:
+    """Whether the file at *path* spells a calling convention, or is unreadable."""
+    return _file_mentions_calling_convention(path)
+
+
 def files_mention_calling_convention(root: Element) -> bool:
     """Whether any file castxml read for *root* spells a calling convention.
 

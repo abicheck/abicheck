@@ -29,17 +29,24 @@ _DECLARED = re.compile(
 _FUNCTION = re.compile(r"(?P<head>[^()]*[^() ]) (?P<rest>\(.*)")
 
 
-def function_under_declarator(qual_type: str) -> str | None:
+def function_under_declarator(
+    qual_type: str, conventions: Mapping[str, str] | None = None
+) -> str | None:
     """The function type *qual_type* declares through a macro attribute.
 
     The macro's name is dropped when Clang also prints the attribute it stands
-    for; otherwise it is all that is known of the attribute and stays."""
+    for, and replaced by the attribute when *conventions*
+    (:mod:`..convention_macros`) defines it; otherwise it is all that is known
+    of the attribute and stays."""
     found = _DECLARED.fullmatch(" ".join(qual_type.split()))
     if found is None:
         return None
     text = f"{found['result']} {found['rest']}"
     if "__attribute__" in found["rest"].rpartition(")")[0]:
         return text
+    convention = (conventions or {}).get(found["macro"])
+    if convention is not None:
+        return f"{text} __attribute__(({convention}))" if convention else text
     return f"{found['macro']} {text}"
 
 

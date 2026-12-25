@@ -40,13 +40,14 @@ def record_header_probes(
     if carries_superseded_ast(root):
         return
     if (
-        pruning_roots
-        and ordinary_driver
+        ordinary_driver
         and manifest is not None
         and clang_module_input(headers) is None
         and not is_adaptivecpp_driver(clang_bin)
     ):
-        record_integer_macros(root, headers, command, manifest)
+        record_integer_macros(
+            root, headers, command, manifest, integers=bool(pruning_roots)
+        )
     if not force_cpp:
         if ordinary_driver:
             record_c_typeof_declarators(root, headers, command, run_ast, manifest)
