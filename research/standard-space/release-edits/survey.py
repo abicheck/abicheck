@@ -792,7 +792,7 @@ def main() -> int:
         ci.conf.lib.clang_Cursor_isInlineNamespace.restype = int
         ci.conf.lib.clang_Location_isFromMainFile.restype = int
         ci.conf.lib.clang_Location_isInSystemHeader.restype = int
-        for new in range(153, 160):  # expression kinds the 18 bindings do not name
+        for new in range(1, 800):  # kinds the 18 bindings do not name
             try:
                 ci.CursorKind.from_id(new)
             except ValueError:
