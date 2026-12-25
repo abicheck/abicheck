@@ -179,13 +179,19 @@ def _pack_takes_every_use(
     )
 
 
-def _takes_every_call(old: Signature, new: Signature) -> bool:
+def _loses_result_const(old: Signature, new: Signature) -> bool:
+    """Whether only the ``const`` of the result itself went: every use of the
+    old one compiles. Aliases are read through and a scalar has none by then."""
+    return old.result != new.result == unqualified(old.result)
+
+
+def _takes_every_call(old: Signature, new: Signature, aliases_read: bool) -> bool:
     """Whether every call of *old* is one of *new*: the same types, with only
     defaulted parameters or a wider qualifier added."""
     before, after = set(old.qualifiers.split()), set(new.qualifiers.split())
     count = len(old.parameters)
     return (
-        old.result == new.result
+        (old.result == new.result or (aliases_read and _loses_result_const(old, new)))
         and before <= after
         and after - before <= _WIDENING
         and new.types[:count] == old.types
@@ -219,12 +225,6 @@ def _joins_shorter_calls(
         mandatory_parameters(new.parameters), mandatory_parameters(old.parameters)
     )
     return any(other.takes(count) for other in others for count in counts)
-
-
-def _loses_result_const(old: Signature, new: Signature) -> bool:
-    """Whether only the ``const`` of the result itself went: every use of the
-    old one compiles. Aliases are read through and a scalar has none by then."""
-    return old.result != new.result == unqualified(old.result)
 
 
 def _added(
@@ -336,6 +336,7 @@ def _paired(
     old_set: list[Signature],
     new_set: list[Signature],
     context: OverloadContext,
+    aliases_read: bool = False,
 ) -> tuple[list[Signature], _Replaced]:
     """The old overloads no new one provably stands in for, and
     ``(old, new, by a pack)`` of each other one that changed."""
@@ -351,7 +352,7 @@ def _paired(
         for new in (*gained, *(n for n in new_set if n in old_set)):
             pack = _pack_takes_every_use(name, old, new, context)
             if pack or (
-                _takes_every_call(old, new)
+                _takes_every_call(old, new, aliases_read)
                 and not (constructor and _takes_copies(old, new))
                 and not _joins_shorter_calls(
                     old,
@@ -391,7 +392,7 @@ def template_function_changes(
     if lost and new_set:
         # A difference of spelling is none: compare what the aliases name.
         read = _read_through(old_set, new_set, context)
-        still_lost, still_replaced = _paired(name, *read, context)
+        still_lost, still_replaced = _paired(name, *read, context, aliases_read=True)
         if len(still_lost) < len(lost):
             (old_set, new_set), lost, replaced = read, still_lost, still_replaced
     gained = [n for n in new_set if n not in old_set]

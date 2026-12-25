@@ -444,6 +444,15 @@ def test_an_edit_no_client_sees_is_compatible(
     assert verdict in ("NO_CHANGE", "COMPATIBLE")
 
 
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_the_release_number_is_reported_as_one(tmp_path: Path, backend: str) -> None:
+    _measure_and_compare(tmp_path, backend, _SAME["release"])
+    changes = json.loads((tmp_path / "report.json").read_text())["changes"]
+    found = {(c["kind"], c["symbol"]) for c in changes}
+    assert ("public_macro_version_changed", "LIB_VERSION_MINOR") in found
+    assert ("public_macro_version_changed", "LIB_VERSION_NUM") in found
+
+
 @pytest.mark.known_gap_canary
 @pytest.mark.parametrize("name", sorted(_UNREPORTED))
 def test_a_macro_edit_that_is_not_reported(tmp_path: Path, name: str) -> None:

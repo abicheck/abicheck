@@ -279,7 +279,9 @@ def test_a_template_edit_is_what_its_client_sees(
     if case.outcome == REJECTS:
         assert result["verdict"] in {"API_BREAK", "BREAKING"}
     if case.outcome == SAME:
-        assert result["verdict"] in {"NO_CHANGE", "COMPATIBLE"}
+        # A reported edit is one another client can tell; none has to rebuild.
+        allowed = "COMPATIBLE_WITH_RISK" if case.kind else "COMPATIBLE"
+        assert result["verdict"] in {"NO_CHANGE", allowed}
 
 
 @pytest.mark.parametrize("frontend", ["castxml", "clang"])
