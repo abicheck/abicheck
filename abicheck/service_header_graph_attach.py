@@ -119,12 +119,7 @@ def _attach_header_graph(
     from .extract.compiler_driver import resolve_clang_bin
     from .extract.headers.clang.abi_target import binary_exported_names
     from .model.header_lang_mode import recorded_lang_mode
-    from .model.header_exclusion_record import excluded_headers_from_toolchain
-    from .model.header_parse_coverage import header_parse_excluded
-    from .model.source_graph_coverage import (
-        HEADER_CALL_GRAPH_PASS,
-        HEADER_DECLARATIONS_PASS,
-    )
+    from .model.source_graph_coverage import HEADER_CALL_GRAPH_PASS
     from .workflows.dump.header_graph_staleness import prefetch_needs_reacquire
 
     cc = compile if compile is not None else CompileContext()
@@ -187,14 +182,6 @@ def _attach_header_graph(
         # stamped complete either: the flat fallback below it stamps it
         # collected from the snapshot's declarations alone (false clean).
         degrade_header_type_pass(graph)
-        graph.finalize()
-    if header_parse_excluded(snap) or excluded_headers_from_toolchain(
-        snap.ast_toolchain
-    ):
-        # The declaration nodes come from the snapshot's own header parse. A
-        # header it dropped leaves its declarations out, so an absent
-        # SOURCE_DECLARES edge proves nothing about the library.
-        graph.degraded_passes[HEADER_DECLARATIONS_PASS] = True
         graph.finalize()
     memory_trace.mark("dump.header_graph.build:done")
     if header_graph_includes and resolved_headers and cc.frontend_context == "host":

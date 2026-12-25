@@ -4,7 +4,7 @@
 from collections.abc import Mapping
 
 from ..diff_helpers import make_change
-from ..model import AccessLevel, Function
+from ..model import AbiSnapshot, AccessLevel, Function
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.concept_constraint import split_table_key
@@ -70,4 +70,19 @@ def consteval_additions(
         and (before := old_all.get(symbol)) is not None
         and before.access != AccessLevel.PRIVATE
         and is_confirmed_true(in_public_contract(before))
+    ]
+
+
+def constant_evaluation_changes(
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    old_all: Mapping[str, Function],
+    new_all: Mapping[str, Function],
+) -> list[Change]:
+    """Both directions: ``constexpr`` lost, and ``consteval`` gained."""
+    return [
+        *constexpr_removals(old_all, new_all),
+        *consteval_additions(
+            old_all, new_all, old.cxx_concept_constraints, new.cxx_concept_constraints
+        ),
     ]
