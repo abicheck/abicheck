@@ -21,9 +21,9 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, TypeVar
 
 from ..diff_cxx_rules import itanium_qualified_name
+from ..model.edge_coverage import EdgeAnswer
 from ..model.source_name_table import SPECIAL_MEMBERS, decode_mapping, family_rows
 from ..model.surface_facts import is_export_confirmed_absent
-from .edge_query import EdgeAnswer
 from .implicit_member_surface import offered_operation
 
 if TYPE_CHECKING:

@@ -44,7 +44,7 @@
       "abicheck/extract/debug_layout_semantic_ir.py": "b4cc00e22312c64e6905ef0aa6a716e3feb258be48f93a20ee1b6472aa69e89a",
       "abicheck/extract/debug_link.py": "81a0d2a6b16c024f806f6c7325ba3ecff6a82b380bf862e778d6476dc6337b3a",
       "abicheck/extract/debug_section_presence.py": "64165add03a0c77e2a63711fcc149b040b7f242d7c27c7357c0758d284823e05",
-      "abicheck/extract/declaration_provenance.py": "943a629b79720bd8ab9309708a5835d26c2b8ecbbc1410a3545743e18a9044c1",
+      "abicheck/extract/declaration_provenance.py": "865b10acc205730d8c1be5cbc6ff681dc53db5400d6b5617048bed8ff071b510",
       "abicheck/extract/dependency_exclusion.py": "19e89c24283d10700af2b725896cf9f68b52d9df1a1a9f72879051df17c6902c",
       "abicheck/extract/dependency_header_roots.py": "1eaf11025d92166b6c05dfbc73e52eb859225dc33200905fbf179f2fb61b789a",
       "abicheck/extract/detached_debug.py": "5ac64000d4c71e10662ec30e5eaf2c10bf860e85ee946010c8494e069e5d91c7",
@@ -307,7 +307,7 @@
       "abicheck/extract/headers/toolchain.py": "3f682b193ded07219fc749a77940dfff014b54dd8411e9b9677fec4611c628a1",
       "abicheck/extract/headers/unnamed_enums.py": "93e86819f0c6fc315eef184cb4f429950966707bacf89593ee9b9a3de2c16552",
       "abicheck/extract/headers/using_enum.py": "5d99d7b3ccdfff2a6930e4ac711136640394d6563d3ea99f9f6f73e0b698da62",
-      "abicheck/extract/installed_beside_public.py": "45bfad79cdf63dbf43f61ddf91ad3304528d7f463e5fcac442a573eee238cff8",
+      "abicheck/extract/installed_beside_public.py": "fc5c0d290565eb921c35c8790e7429ce8149451db9c8ec18a9a6ca88da0e4248",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
       "abicheck/extract/llvm_bitcode.py": "3dcf5cfb63dbe6c780725eee6e3851b7719ec276bf1e9ad2c085faf2b567ca5e",
       "abicheck/extract/llvm_bitcode_reader.py": "957629a2f3d17a6c17709dc60c91c28b70ca1e36d6277855b983e9fb61afaf3a",
@@ -392,7 +392,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "c0d3e364217818e800d91343ea1e52fb60bcd60274457847f78638662fb8cf3e",
+    "fingerprint": "16ee1f3ce2f9ea128bcd96141c5b447a98508cfdc261de605c8b539806466ec0",
     "generation": 150,
     "pending_release": true,
     "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. The special-member row of a class says which operations are defaulted and does not depend on whether a translation unit uses the class. The CastXML exception-specification join tells a copy constructor from a move constructor. A header installed under a system prefix beside a declared public one has an unknown origin, not a system one."

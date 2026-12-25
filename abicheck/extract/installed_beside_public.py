@@ -28,7 +28,7 @@ from .path_aliases import source_header_alias_segments
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, EnumType, Function, RecordType, Variable
 
-__all__ = ["in_doubt_beside_public", "withhold_system_origin"]
+__all__ = ["in_doubt_beside_public", "withhold_system"]
 
 _Segments = tuple[str, ...]
 Classify = Callable[[str | None], ScopeOrigin]
@@ -61,14 +61,15 @@ def in_doubt_beside_public(
     return answer
 
 
-def withhold_system_origin(
-    snapshot: AbiSnapshot, classify: Classify, public_headers: Iterable[_Segments]
+def withhold_system(
+    snapshot: AbiSnapshot,
+    classify: Classify,
+    public_headers: Iterable[_Segments],
+    is_bare_system_dir: Callable[[_Segments], bool],
 ) -> Classify:
     """Reclassify *snapshot*'s ``SYSTEM_HEADER`` declarations under
     :func:`in_doubt_beside_public`, and return that classifier."""
-    from .declaration_provenance import _is_bare_system_dir
-
-    answer = in_doubt_beside_public(classify, public_headers, _is_bare_system_dir)
+    answer = in_doubt_beside_public(classify, public_headers, is_bare_system_dir)
     answers: dict[str | None, ScopeOrigin] = {}
     declared = snapshot.declarations
     located: Iterable[Function | Variable | RecordType | EnumType] = chain(
