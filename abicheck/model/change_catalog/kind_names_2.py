@@ -339,6 +339,13 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ("CONSUMER_PROBE_REJECTED", "consumer_probe_rejected", None),
     ("CONCEPT_TIGHTENED", "concept_tightened", None),
     ("CONCEPT_REMOVED", "concept_removed", None),
+    ("CONCEPT_ADDED", "concept_added", None),
+    (
+        "CLASS_TEMPLATE_SPECIALIZATION_CHANGED",
+        "class_template_specialization_changed",
+        None,
+    ),
+    ("TEMPLATE_PARAMETER_LIST_CHANGED", "template_parameter_list_changed", None),
     ("STATIC_ASSERT_CHANGED", "static_assert_changed", None),
     ("DEDUCTION_GUIDE_SET_CHANGED", "deduction_guide_set_changed", None),
     (

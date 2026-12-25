@@ -46,6 +46,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "bit_int_width": frozenset({"bit_int_width_changed"}),
         "castxml_source_contracts": frozenset(
             {
+                "concept_added",
                 "concept_constraint_changed",
                 "concept_removed",
                 "concept_tightened",
@@ -62,6 +63,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "char8t_migration": frozenset({"char8t_migration"}),
         "concept_constraints": frozenset(
             {
+                "concept_added",
                 "concept_constraint_changed",
                 "concept_removed",
                 "concept_tightened",
@@ -507,7 +509,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "source_names": frozenset(
             {
                 "base_member_hidden",
+                "class_template_specialization_changed",
                 "deleted_overload_added",
+                "func_added",
                 "func_contract_attribute_added",
                 "func_contract_attribute_removed",
                 "func_return_changed",
@@ -515,6 +519,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "inline_function_removed",
                 "module_export_removed",
                 "namespace_alias_changed",
+                "overload_added",
+                "template_body_changed",
+                "template_parameter_list_changed",
                 "tls_constant_initialization_lost",
                 "type_base_changed",
                 "type_field_added",
@@ -522,6 +529,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "type_field_removed",
                 "type_field_type_changed",
                 "type_removed",
+                "typedef_added",
                 "typedef_base_changed",
                 "typedef_removed",
                 "using_declaration_removed",

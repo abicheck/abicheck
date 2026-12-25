@@ -35,6 +35,12 @@ from .mangled_name_template_args import (
     skip_substitution as _skip_substitution,
     skip_template_args,
 )
+from .source_name_table import (
+    CONSTRUCTOR,
+    TEMPLATE_CLASS,
+    TEMPLATE_FUNCTION,
+    family_rows,
+)
 
 if TYPE_CHECKING:
     from .snapshot import AbiSnapshot
@@ -365,6 +371,10 @@ def public_template_scopes(snapshot: AbiSnapshot) -> PublicTemplateScopes:
             if parsed is not None:
                 for pos in parsed.template_positions:
                     scopes.add(parsed.components[: pos + 1])
+    # CastXML holds no record of a template no header instantiates.
+    for family in (TEMPLATE_FUNCTION, TEMPLATE_CLASS):
+        for name in family_rows(snapshot.cxx_source_names or {}, family):
+            scopes.add(tuple(name.removesuffix(f"::{CONSTRUCTOR}").split("::")))
     heads = frozenset((s[0], s[-1]) for s in scopes if len(s) >= 2)
     return PublicTemplateScopes(frozenset(scopes), heads)
 

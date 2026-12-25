@@ -26,6 +26,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.identity import EntityId, Namespace, Record
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CONSTRUCTOR
+from .template_declarations import incomparable_classes
 
 _CHANGED = frozenset(
     {
@@ -103,10 +104,15 @@ def defer_to_pattern_rows(
         for change in changes
         if change.entity_id is None and change.kind in _CHANGED | _ALIASES
     }
+    incomparable = {
+        keys.TEMPLATE_CLASS + name for name in incomparable_classes(before, after)
+    }
     kept = []
     for change in changes:
         row = _row_key(change) if change.kind in _KINDS else None
         if row is not None and row in before:
+            if change.kind in _LAYOUTS and row in incomparable:
+                continue
             if before[row] == after.get(row):
                 continue
             if change.kind in _CHANGED | _ALIASES and change.entity_id is not None:

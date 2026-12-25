@@ -241,6 +241,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHANGE_SOURCE,
+        "Keep the template's parameter list and publish the new form as a separate template.",
+        ("template_parameter_list_changed",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
         "Restore the old default, or add a new alias for the new one, so existing spellings keep their meaning.",
         ("template_param_default_changed",),
     ),

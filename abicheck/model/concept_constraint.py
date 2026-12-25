@@ -22,9 +22,10 @@ its top-level conjunctions into atoms; the set is encoded as
 ``conj:<atom>,<atom>,...`` (sorted). A value without the prefix is an opaque
 fingerprint: it proves only *that* the constraint changed.
 
-Direction is set inclusion: the new set strictly containing the old one --
-every requirement kept, at least one added -- is a tightening
-(``CONCEPT_TIGHTENED``, API_BREAK). Equal sets are no change. Anything else
+Direction is implication: the new set implying every old atom, and not the
+reverse, is a tightening (``CONCEPT_TIGHTENED``, API_BREAK). An atom implies
+itself, and a bound (``sizeof(T) <= 4``) implies every looser bound of the same
+expression (``sizeof(T) <= 8``). Equal sets are no change. Anything else
 (relaxed, rewritten, or an opaque side) is ``CONCEPT_CONSTRAINT_CHANGED``
 (RISK): a relaxed constraint can still change overload resolution through
 subsumption, so it is not reported as safe either.
@@ -49,6 +50,7 @@ __all__ = [
     "conjunctive_atoms",
     "constraint_declaration_name",
     "constraint_digest",
+    "encode_bound_atom",
     "encode_conjunctive",
     "encode_fold_atom",
     "fold_atom_base",
@@ -89,6 +91,7 @@ REF_ATOM_PREFIX = "ref:"
 _FOLD_ATOM_PREFIX = "fold-op:"
 _POSITION_ATOM_PREFIX = "parameter-position:"
 _DEPENDENT_ATOM_PREFIX = "dependent-ref:"
+_BOUND_ATOM_PREFIX = "bound:"
 
 
 NATIVE_TEXT_CONSTRAINTS = "castxml:written-constraints"
@@ -178,6 +181,42 @@ def encode_dependent_atom(base: str, refs: str) -> str:
     return f"{_DEPENDENT_ATOM_PREFIX}{base}@{constraint_digest(refs)}"
 
 
+def encode_bound_atom(base: str, operand: str, opcode: str, bound: int) -> str:
+    """An atom comparing *operand* (its digest) with an integer constant."""
+    return f"{_BOUND_ATOM_PREFIX}{base}@{operand}{opcode}{bound}"
+
+
+def bound_atom_base(atom: str) -> str | None:
+    """The digest an extractor that did not read bounds gave the atom."""
+    return _refinement_base(atom, _BOUND_ATOM_PREFIX)
+
+
+def _bound(atom: str) -> tuple[str, str, bool, int] | None:
+    """``(operand, direction, strict, constant)`` of a bound atom."""
+    inner = dependent_atom_base(atom) or atom
+    if bound_atom_base(inner) is None:
+        return None
+    match = re.fullmatch(r"(\w+)([<>])(=?)(\d+)", inner.partition("@")[2])
+    if match is None:
+        return None
+    operand, direction, inclusive, constant = match.groups()
+    return operand, direction, not inclusive, int(constant)
+
+
+def _implies(stated: str, wanted: str) -> bool:
+    """Whether every type satisfying the atom *stated* satisfies *wanted*."""
+    if stated == wanted:
+        return True
+    ours, theirs = _bound(stated), _bound(wanted)
+    if ours is None or theirs is None or ours[:2] != theirs[:2]:
+        return False
+    _, direction, strict, constant = ours
+    _, _, wanted_strict, wanted_constant = theirs
+    if constant == wanted_constant:
+        return strict or not wanted_strict
+    return (constant < wanted_constant) == (direction == "<")
+
+
 def dependent_atom_base(atom: str) -> str | None:
     if atom.startswith(_DEPENDENT_ATOM_PREFIX):
         # The base may already carry a parameter-position refinement.
@@ -212,6 +251,10 @@ def conjunctive_atoms(value: str | None) -> frozenset[str] | None:
     return frozenset(a for a in body.split(",") if a)
 
 
+def _implies_all(stated: frozenset[str], wanted: frozenset[str]) -> bool:
+    return all(any(_implies(s, w) for s in stated) for w in wanted)
+
+
 def classify_constraint_change(
     subject: str,
     old_atoms: frozenset[str] | None,
@@ -228,17 +271,27 @@ def classify_constraint_change(
         )
     if old_atoms == new_atoms:
         return None
-    if old_atoms < new_atoms:
+    keeps_old = _implies_all(new_atoms, old_atoms)
+    kept_by_old = _implies_all(old_atoms, new_atoms)
+    if keeps_old and not kept_by_old:
+        added = (
+            f"+{len(new_atoms - old_atoms)} requirement(s), none removed"
+            if old_atoms < new_atoms
+            else "a stricter bound, no requirement dropped"
+        )
         return (
             ChangeKind.CONCEPT_TIGHTENED,
-            f"Concept constraint tightened: {subject} "
-            f"(+{len(new_atoms - old_atoms)} requirement(s), none removed)",
+            f"Concept constraint tightened: {subject} ({added})",
         )
-    if new_atoms < old_atoms:
+    if kept_by_old and not keeps_old:
+        dropped = (
+            f"-{len(old_atoms - new_atoms)} requirement(s)"
+            if new_atoms < old_atoms
+            else "a looser bound"
+        )
         return (
             ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
-            f"Concept constraint relaxed: {subject} "
-            f"(-{len(old_atoms - new_atoms)} requirement(s)); may change "
+            f"Concept constraint relaxed: {subject} ({dropped}); may change "
             "overload resolution, no compile failure proven",
         )
     return (

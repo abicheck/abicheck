@@ -43,6 +43,16 @@ TEMPLATE_FUNCTION = "template-function "
 TEMPLATE_ALIAS = "template-alias "
 #: ``<class template>`` -> JSON ``[bases, [[field, type], ...]]`` in order.
 TEMPLATE_CLASS = "template-class "
+#: ``<class or alias template>`` -> JSON list of its parameters: ``type``,
+#: ``template`` or a constant's type, then ``...`` for a pack, ``=`` for a default.
+TEMPLATE_PARAMETERS = "template-params "
+#: ``<class template>`` -> JSON ``{arguments: members}`` of the partial and
+#: explicit specializations the headers define; members are a JSON list of
+#: ``[kind, name, spelling]``.
+TEMPLATE_SPECIALIZATIONS = "template-specializations "
+#: ``<function or member of a template>`` -> JSON ``{parameters: fingerprint}``
+#: of each overload the headers define.
+TEMPLATE_BODIES = "template-bodies "
 #: ``<qualified name>`` of a variable template -> JSON ``{arguments: value}``
 #: of its partial and explicit specializations.
 TEMPLATE_VARIABLE = "template-variable "
@@ -55,6 +65,8 @@ SPECIAL_MEMBERS = "special-members "
 MODULE_EXPORT = "module-export "
 #: Present when the template families above were collected.
 TEMPLATES_MODELLED = "templates-modelled"
+#: Present when parameter lists, class template specializations and bodies were.
+SPECIALIZATIONS_MODELLED = "template-specializations-modelled"
 
 #: The leaf a constructor is recorded under.
 CONSTRUCTOR = "{ctor}"

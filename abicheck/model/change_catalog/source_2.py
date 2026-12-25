@@ -143,7 +143,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         "No binary symbol exists to compare, "
         "so this is invisible to artifact comparison; consumers that "
         "instantiate the template pick up the new body on recompile. A "
-        "source-visible risk surfaced only by source replay.",
+        "source-visible risk.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         entity_from_field="entity_discriminator",
