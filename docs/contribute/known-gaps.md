@@ -569,6 +569,18 @@ extraction profile, compared on both sides.
 
 ### False-positive risk
 
+#### Some equal header values are still compared by their spelling (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Integral constants and whole template defaults are compared by value. A class-type constant, an alias inside a compound type default, and a project's own dependent alias are compared as text.
+`false-positive` — an equal respelling of one of these reads `API_BREAK`. [Full write-up](known-gaps/some-equal-header-values-are-compared-by-spelling.md)
+<!-- canary: tests/test_known_gap_canaries_header_values.py::test_equal_values_that_are_compared_as_text -->
+
+#### A `bool` result is outside the call model (2026-12-25)
+
+**Status (2026-12-25): OPEN.** A `void` function that gains an `int` result is proven call-preserving (`API_BREAK`); one that gains a `bool` result is not, because `_Bool` is not modelled.
+`false-positive` — `void f(int)` to `bool f(int)` reads `BREAKING` although no old call reads the result. [Full write-up](known-gaps/a-bool-result-is-outside-the-call-model.md)
+<!-- canary: tests/test_known_gap_canaries_header_values.py::test_a_bool_result_is_not_proven_call_preserving -->
+
 #### A Mach-O weak copy of a C++ runtime symbol is not bound by its weak flag, so it gates as a name-only finding (2026-11-19)
 
 **Status (2026-11-19): OPEN.** A name-only runtime match is excluded from contract only when a snapshot carries a symbol table (ADR-089 A8). A Mach-O snapshot has no ELF table, so a removed `std::`/`__gnu_cxx::` weak copy keeps gating at partial assurance (`toolchain_runtime_name_unbound`) even when its `N_WEAK_DEF` / weak-definition export flag marks it as a copy every consumer instantiates itself. The contract path does not read the Mach-O weak flags (`model/macho_facts.py`), so the binding that would exclude it is not used. The result is an over-severe gating finding on macOS, not a missed break. Owner: `policy/contract_toolchain_origin.py` with the Mach-O export read in `extract/`.
