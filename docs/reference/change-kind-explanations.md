@@ -941,7 +941,7 @@ Exported thread-local (TLS) variable size changed; consumers using copy relocati
 
 ### trivially_copyable_lost
 
-A type stopped being trivially copyable (e.g. a user-declared copy/move constructor, destructor, or a non-trivial member was added). Non-trivially-copyable types are passed and returned by value differently (via a hidden reference / not in registers), so the calling convention for any function taking or returning it by value changes.
+A type stopped being trivially copyable (e.g. a user-declared copy/move constructor, destructor, or a non-trivial member was added). A type with a non-trivial copy or move constructor or destructor is passed and returned by value through a hidden reference instead of in registers, so every function that takes or returns it by value changes. When no signature uses the type by value, or only an assignment operator made the difference, calls are unchanged and only source that requires the trait (`std::atomic<T>`, `std::bit_cast`) stops compiling.
 
 - **Maintainer:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -958,7 +958,7 @@ Misaligned access can cause bus errors on strict architectures or silent data co
 
 ### type_base_changed
 
-Base class layout change shifts derived member offsets and vtable pointers; this-pointer arithmetic breaks.
+The base list changed. A base that takes space moves the derived members and vtable pointers, so already-built consumers use wrong offsets. When every member and existing base is recorded at its old offset, as with an added empty base, already-built consumers are unaffected; losing an accessible base still breaks source that converts to it.
 
 - **Maintainer:** Keep the base-class list, its order and its virtual-ness; use composition for new behaviour, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.

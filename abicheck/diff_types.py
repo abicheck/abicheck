@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from .compare.base_change_layout import grade_base_changes
 from .compare.base_class_diff import diff_bases as _diff_bases
 from .compare.embedded_aggregates import embedded_aggregate_changes
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
@@ -26,6 +27,7 @@ from .compare.enum_members import enum_renames
 from .compare.enum_underlying import enum_underlying_size_detector
 from .compare.fact_gate import both_facts_present
 from .compare.field_addition import new_field_change_kind
+from .compare.final_class_vtable import grade_final_class_appends
 from .compare.flexible_array import (
     diff_flexible_array_member,
     flexible_element_type,
@@ -242,7 +244,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
 
-    return stamp_embedded_growth_shifts(changes, old, new)
+    changes = stamp_embedded_growth_shifts(changes, old, new)
+    return grade_final_class_appends(grade_base_changes(changes, old, new), old, new)
 
 
 def _overload_group_key(f: Function) -> str:
