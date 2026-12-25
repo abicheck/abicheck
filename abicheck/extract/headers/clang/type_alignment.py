@@ -145,8 +145,10 @@ class TypeAlignments:
             return pointer_alignment_bits(self._abi)
         if text.endswith("]") and "(" not in text:
             return self.of(text[: text.index("[")])
-        # The probe is C, where the type is spelled ``_Bool``.
-        spelled = "_Bool" if text == "bool" else text
+        # The probe is C, where the type is spelled ``_Bool``. A C header can
+        # give ``bool`` a type of its own.
+        own_bool = text == "bool" and "bool" not in self._typedefs
+        spelled = "_Bool" if own_bool else text
         builtin = natural_alignment_bits(spelled, self._abi)
         if builtin is not None:
             return builtin

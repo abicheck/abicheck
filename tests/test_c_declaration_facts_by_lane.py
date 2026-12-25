@@ -257,6 +257,11 @@ def test_alignment_of_an_enum_is_unknown_to_clang() -> None:
     assert TypeAlignments(ABI, [], []).of("enum E") is None
 
 
+def test_a_typedef_named_bool_is_its_own_type() -> None:
+    wide = _decl("TypedefDecl", "bool", type_="int")
+    assert TypeAlignments(ABI, [wide]).of("bool[2]") == 32
+
+
 # --- flexible array members ---------------------------------------------------
 
 ELEMENTS = {
