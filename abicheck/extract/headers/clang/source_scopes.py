@@ -75,6 +75,13 @@ def _type_text(node: dict[str, Any]) -> str:
     return str((node.get("type") or {}).get("qualType") or "")
 
 
+def _friend_class(node: dict[str, Any]) -> str:
+    """The class ``friend struct F;`` names, in full where clang resolved it."""
+    written = node.get("type") or {}
+    text = str(written.get("desugaredQualType") or written.get("qualType") or "")
+    return text.removeprefix("struct ").removeprefix("class ").removeprefix("::")
+
+
 def _aliased(node: dict[str, Any]) -> str | None:
     """The id of the class or enumeration *node* is exactly another name of."""
     children = [c for c in ast_inner(node) if str(c.get("kind")).endswith("Type")]
@@ -123,6 +130,10 @@ class _Scopes:
         #: function names each class befriends.
         self._befriends: set[str] = set()
         self._friends: dict[str, set[str]] = defaultdict(set)
+        #: Class -> the classes it befriends, and the files that say so.
+        self._friend_classes: dict[str, tuple[set[str], set[str]]] = defaultdict(
+            lambda: (set(), set())
+        )
         #: Class -> file, for a class with a private constructor or mutable
         #: member; and those with a member template, whose uses an
         #: instantiation decides.
@@ -137,6 +148,9 @@ class _Scopes:
             self.entries += (
                 (keys.INLINE_NAMESPACE + name, types, file) for file in files
             )
+        for owner, (names, files) in self._friend_classes.items():
+            value = json.dumps(sorted(names))
+            self.entries += ((keys.FRIEND + owner, value, f) for f in files)
         self._emit_offers()
         self._emit_c_names()
         self._emit_closed()
@@ -222,6 +236,9 @@ class _Scopes:
                 self._friends[owner].update(functions)
                 if not functions:
                     self._befriends.add(owner)
+                    if (befriended := _friend_class(child)) and not foreign:
+                        self._friend_classes[owner][0].add(befriended)
+                        self._friend_classes[owner][1].add(here)
             if str(kind).endswith("TemplateDecl"):
                 self._generic.add(owner)
             if name and effective != "private":

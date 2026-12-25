@@ -39,6 +39,7 @@ from ..model.resolved_type import (
     typedef_of_slot,
 )
 from ..model.source_name_table import INLINE_NAMESPACE, decode_strings, family_rows
+from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import shape_changes
 from .template_default_uses import completed_slot_types
@@ -124,14 +125,34 @@ class ResolvedSlots:
         )
         return old, new
 
+    def pairs_two_versions(self, symbol: str) -> bool:
+        """Whether *symbol* is CastXML's key of a constructor whose class is
+        ``a::v1::S`` on one side and ``a::v2::S`` on the other. The key leaves
+        the inline namespace out, and neither class's own constructor changed."""
+        owner = synthetic_ctor_owner(symbol)
+        return owner is not None and not self._one_type(owner, owner)
+
+    def retargeted(self, key: str) -> bool:
+        """Whether the alias of typedef slot *key* names another type.
+
+        ``typedef S *P;`` still names ``a::S *`` when another inline namespace
+        offers that ``S``. The slots written through ``P`` have the finding
+        then, since it is only built code that tells the two apart."""
+        before, after = self.old.get(key), self.new.get(key)
+        return (
+            before is not None
+            and after is not None
+            and not self._one_type(before, after)
+            and self._comparable(before, 0) != self._comparable(after, 1)
+        )
+
     @memoized_property
     def changed_aliases(self) -> frozenset[str]:
         """Bare names of the aliases that no longer name the same type."""
         return frozenset(
             alias.rpartition("::")[2]
             for key in self.old.keys() & self.new.keys()
-            if self.old[key] != self.new[key]
-            and (alias := typedef_of_slot(key)) is not None
+            if (alias := typedef_of_slot(key)) is not None and self.retargeted(key)
         )
 
     @memoized_property

@@ -67,6 +67,13 @@ SPECIAL_MEMBERS = "special-members "
 #: module's primary interface declares -> ``+<module>`` when the interface
 #: exports it, ``-<module>`` when it does not.
 MODULE_EXPORT = "module-export "
+#: ``<class>`` -> JSON list of the classes it befriends, by qualified name where
+#: a public header declares them outside the declaration itself.
+FRIEND = "friend "
+#: ``<qualified name>`` of a public variable declared ``constexpr`` or ``const``
+#: outside a template -> ``"constexpr"``, or ``"const "`` and its type; the type
+#: is left out when the declaration has no initializer.
+CONSTANT_VARIABLE = "constant-variable "
 #: ``<symbol>`` of a ``consteval`` function that is not a template pattern ->
 #: ``<class>(<parameter>, ...)`` for a constructor, else ``""``.
 CONSTEVAL = "consteval "

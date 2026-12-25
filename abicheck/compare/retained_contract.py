@@ -15,11 +15,13 @@ finding between the two refuses the move.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 from ..model import source_name_table as keys
+from ..model.change_catalog.kinds import ChangeKind
 from ..model.concept_constraint import (
     REF_ATOM_PREFIX,
     conjunctive_atoms,
@@ -27,11 +29,14 @@ from ..model.concept_constraint import (
     split_table_key,
 )
 from ..model.mangled_name import itanium_scope_components, msvc_scope_components
+from ..model.resolved_type import FIELD_SLOT, slot_key, spells_unnamed_record
 from ..model.source_name_table import family_rows
 from ..model.template_default_table import split_template_default_key
 from .concept_bodies import concept_atoms, expand_concepts
+from .constant_variables import lost_constant_expression
 from .implicit_member_offers import ROW_NAME
 from .implicit_member_surface import offered_operation
+from .offered_names import OfferedNames
 from .scope_lookup import function_name
 from .special_members import SERVED_BY
 from .template_class_patterns import PatternSide, class_pattern_changes
@@ -40,6 +45,7 @@ from .template_signature import TemplateSignature, accepts_every_call
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
+    from ..model.change import Change
     from ..model.declarations import Function
     from ..model.entities import RecordType
     from ..model.fact import Fact
@@ -50,6 +56,8 @@ __all__ = ["RetainedContract", "base_accesses", "fact_values"]
 #: How a ``SPECIAL_MEMBERS`` row says that a client may use the operation.
 _USABLE = frozenset({"declared", "defaulted", "implicit"})
 _ACCESS = {"": 0, "protected": 1, "private": 2}
+#: A member of a resolved record text, before its type.
+_MEMBER_NAME = re.compile(r"([{;])(\w*)::")
 #: The rows that state a class template's own pattern and its members'.
 _CLASS_ROWS = (
     keys.TEMPLATE_CLASS,
@@ -66,6 +74,7 @@ class _Types(Protocol):
 
     old: ScopeLookup
     new: ScopeLookup
+    by_name: bool
 
     def same_type(self, name: str, target: str) -> bool: ...
 
@@ -87,9 +96,15 @@ def _within(name: str, subject: str) -> bool:
 class RetainedContract:
     """The facts of two snapshots beside the ones ``ScopeLookup`` indexes."""
 
-    def __init__(self, sides: _Types, old: AbiSnapshot, new: AbiSnapshot) -> None:
+    def __init__(
+        self, sides: _Types, old: AbiSnapshot, new: AbiSnapshot, *, layout: bool = True
+    ) -> None:
         self.sides = sides
+        #: Whether an object of one side has to be one of the other as well.
+        self.layout = layout
+        self.offers = OfferedNames(sides)
         self.functions = old.function_map, new.function_map
+        self._slots = old.resolved_slot_types or {}, new.resolved_slot_types or {}
         self.defaults = old.cxx_template_defaults, new.cxx_template_defaults
         self.constraints = old.cxx_concept_constraints, new.cxx_concept_constraints
         #: Each side's concepts by transparent name.
@@ -119,6 +134,14 @@ class RetainedContract:
         before = self.family(0, family).get(name)
         after = self.family(1, family).get(target)
         return _decoded(before), _decoded(after)
+
+    def same_evaluation(self, name: str, target: str) -> bool:
+        """Whether a constant expression that read the variable still may."""
+        return not lost_constant_expression(
+            self.family(0, keys.CONSTANT_VARIABLE).get(name),
+            self.family(1, keys.CONSTANT_VARIABLE).get(target),
+            self.sides.new.enums,
+        )
 
     def same_concept(self, name: str, target: str) -> bool:
         before, after = self._concepts[0].get(name), self._concepts[1].get(target)
@@ -152,13 +175,10 @@ class RetainedContract:
     ) -> bool:
         if (
             (before.kind == "union") != (after.kind == "union")
-            or before.size_bits != after.size_bits
-            or before.alignment_bits != after.alignment_bits
             or before.is_opaque != after.is_opaque
             or before.is_template_pattern != after.is_template_pattern
-            or len(before.fields) != len(after.fields)
-            or not self._same_slots(before, after)
             or _access_list(before) != _access_list(after)
+            or (self.layout and not self._same_layout(before, after))
         ):
             return False
         for old_fact, new_fact in (
@@ -173,16 +193,48 @@ class RetainedContract:
                 for o, n in zip(old_bases, new_bases)
             ):
                 return False
-        return self._same_class(name, target, before, after) and all(
-            o.name == n.name
-            and o.offset_bits == n.offset_bits
-            and o.bitfield_bits == n.bitfield_bits
-            and o.access == n.access
-            and o.is_const == n.is_const
-            and o.is_volatile == n.is_volatile
-            and o.is_mutable == n.is_mutable
-            and self.sides.same_spelling(o.type, n.type, name, target)
-            for o, n in zip(before.fields, after.fields)
+        old_fields, new_fields = (
+            [f for f in record.fields if self.layout or f.access.value != "private"]
+            for record in (before, after)
+        )
+        # A new member behind the others leaves every use of them alone.
+        return self._same_class(name, target, before, after) and (
+            len(old_fields) <= len(new_fields)
+            and all(
+                o.name == n.name
+                and o.access == n.access
+                and o.is_const == n.is_const
+                and o.is_volatile == n.is_volatile
+                and o.is_mutable == n.is_mutable
+                and self.sides.same_spelling(o.type, n.type, name, target)
+                and self._same_unnamed(before, after, o.name)
+                for o, n in zip(old_fields, new_fields)
+            )
+        )
+
+    def _same_layout(self, before: RecordType, after: RecordType) -> bool:
+        """Whether both sides read an object of the class the same way."""
+        if self.sides.by_name and None in (before.size_bits, after.size_bits):
+            # Clang lays out only what a header uses. An unmeasured version
+            # proves another layout by its members alone.
+            return len(before.fields) == len(after.fields) and self._same_slots(
+                before, after
+            )
+        traits = [
+            (before.is_standard_layout, after.is_standard_layout),
+            (before.is_trivially_copyable, after.is_trivially_copyable),
+            (before.trivial_for_calls, after.trivial_for_calls),
+        ]
+        return (
+            before.size_bits == after.size_bits
+            and before.alignment_bits == after.alignment_bits
+            and len(before.fields) == len(after.fields)
+            and all(
+                (o.offset_bits, o.bitfield_bits) == (n.offset_bits, n.bitfield_bits)
+                for o, n in zip(before.fields, after.fields)
+            )
+            and not any(o != n and None not in (o, n) for o, n in traits)
+            and self._same_slots(before, after)
         )
 
     def _same_slots(self, before: RecordType, after: RecordType) -> bool:
@@ -206,18 +258,27 @@ class RetainedContract:
         self, name: str, target: str, before: RecordType, after: RecordType
     ) -> bool:
         """Whether what *before* offers beyond its bases and fields is there."""
-        traits = [
-            (before.is_standard_layout, after.is_standard_layout),
-            (before.is_trivially_copyable, after.is_trivially_copyable),
-            (before.trivial_for_calls, after.trivial_for_calls),
-        ]
         return (
             not (after.is_final and not before.is_final)
-            and not any(o != n and None not in (o, n) for o, n in traits)
             and self._same_operations(name, target)
             and self._same_initialization(name, target)
             and self._same_member_types(name, target)
+            and self.offers.same_offers(name, target)
         )
+
+    def _same_unnamed(self, before: RecordType, after: RecordType, member: str) -> bool:
+        """Whether a member whose type has no name declares the same record."""
+        texts = [
+            side.get(slot_key(FIELD_SLOT, record.qualified_name or record.name, member))
+            for side, record in zip(self._slots, (before, after))
+        ]
+        if texts[0] is None or texts[1] is None:
+            return texts[0] == texts[1]
+        if not any(spells_unnamed_record(text or "") for text in texts):
+            return True
+        # ``{z::a::T;}`` is a member ``z`` of type ``a::T``.
+        old, new = (_MEMBER_NAME.sub(r"\1 \2 : ", text or "") for text in texts)
+        return self.sides.same_spelling(old, new, "", "")
 
     def _same_operations(self, name: str, target: str) -> bool:
         """Whether a caller can still create, copy and destroy the class."""
@@ -254,7 +315,10 @@ class RetainedContract:
         current = (now or {}).get("members")
         return (
             current is not None
-            and len(current) == len(members)
+            and (
+                len(current) == len(members)
+                or (not self.layout and len(current) > len(members))
+            )
             and all(
                 self.sides.same_spelling(o, n, name, target)
                 for o, n in zip(members, current)
@@ -306,8 +370,9 @@ class RetainedContract:
         before, after = pair.restated()
         return (
             before.keys() <= after.keys()
-            and not any(
-                class_pattern_changes(
+            and all(
+                not self.layout and self._appended(change)
+                for change in class_pattern_changes(
                     PatternSide(before, {}, lambda _: False),
                     PatternSide(after, {}, lambda _: False),
                     lambda _: False,
@@ -321,6 +386,15 @@ class RetainedContract:
                 if key.startswith(keys.TEMPLATE_HEAD)
             )
             and pair.same_parameters()
+            and self.offers.same_offers(name, target)
+        )
+
+    @staticmethod
+    def _appended(change: Change) -> bool:
+        """Whether a class template only got data members behind the others."""
+        return change.kind is ChangeKind.TYPE_FIELD_ADDED and (
+            f"{change.new_value}; ".startswith(f"{change.old_value or ''}; ")
+            or not change.old_value
         )
 
     def same_function_template(self, name: str, target: str) -> bool:
@@ -328,7 +402,8 @@ class RetainedContract:
         still usable in a constant expression."""
         pair = self._declared(name, target)
         return (
-            pair.same_head("function")
+            not self.offers.gained_deleted(name, target)
+            and pair.same_head("function")
             and pair.same_evaluation()
             and pair.same_parameters()
         )

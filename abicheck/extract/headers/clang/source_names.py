@@ -241,8 +241,22 @@ class _Collector:
         elif kind in _VALUES and name:
             self._remember(node, "variable", owner, name, "", access)
             if kind == "VarDecl":
+                if access == "public" and not levels:
+                    self._constant(node, qualified, file)
                 self._variable(node, children, (*scope, name), file, mode, levels)
         return off
+
+    def _constant(self, node: dict[str, Any], qualified: str, file: str) -> None:
+        """How far a caller may use the variable in a constant expression."""
+        if "parentDeclContextId" in node:
+            return  # The definition of a member its class already declared.
+        written = node.get("type") or {}
+        spelled = str(written.get("desugaredQualType") or written.get("qualType") or "")
+        if node.get("constexpr"):
+            self._add(keys.CONSTANT_VARIABLE + qualified, "constexpr", file)
+        elif spelled.startswith("const ") or spelled.endswith("const"):
+            typed = spelled.removeprefix("const ") if node.get("init") else ""
+            self._add(keys.CONSTANT_VARIABLE + qualified, f"const {typed}", file)
 
     def _variable(
         self,

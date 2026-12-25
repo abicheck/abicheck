@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
     from ..model.entities import EnumType, RecordType
 
-__all__ = ["ScopeLookup", "scope_lookup"]
+__all__ = ["ScopeLookup", "scope_lookup", "template_arguments"]
 
 _DEPTH = 16
 #: The scope parser's operator leaves, as source spells them.
@@ -66,12 +66,28 @@ def function_name(function: Function) -> str:
     )
     if components:
         *scope, leaf = components
+        if template_arguments(function):
+            leaf = name
         return "::".join([*scope, _OPERATORS.get(leaf, leaf)])
     if is_mangled_identity(symbol):
         return symbol
     # A template pattern has no symbol; its key is a name.
     entity = function.entity_id
     return (render_display_name_or_leaf(entity) if entity else "") or name
+
+
+def template_arguments(function: Function) -> str:
+    """The arguments of an instance or explicit specialization of a function
+    template, as its symbol encodes them: ``IiE`` of ``f<int>``."""
+    name = function.name.split("(", 1)[0].partition("<")[0]
+    components = itanium_scope_components(function.mangled)
+    if function.is_extern_c or not components or not name:
+        return ""
+    arguments = components[-1].removeprefix(name)
+    if arguments == components[-1] or arguments[:1] != "I" or arguments[-1] != "E":
+        return ""
+    # ``f`` instantiated is ``fIiE``, and so is a function of that name.
+    return arguments if f"{len(name)}{name}{arguments}" in function.mangled else ""
 
 
 def _literal_operator_components(symbol: str, name: str) -> list[str] | None:
@@ -259,6 +275,12 @@ class ScopeLookup:
                 self.template_functions,
                 self.template_aliases,
             )
+        )
+
+    def defines_type(self, name: str) -> bool:
+        """Whether *name* is a type's own, also of ``typedef struct {} S;``."""
+        return any(
+            name in names for names in (self.types, self.enums, self.template_classes)
         )
 
     def names_type(self, name: str) -> bool:

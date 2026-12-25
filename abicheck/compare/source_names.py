@@ -20,7 +20,9 @@ from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .aggregate_loss import aggregate_losses
+from .constant_variables import constant_expression_losses
 from .function_evaluation import evaluation_changes
+from .offered_names import predefined_operator
 from .overload_ambiguity import callable_key
 from .pattern_types import PatternTypes
 from .special_members import lost_special_members
@@ -286,7 +288,11 @@ def _deleted_overloads(old: _Side, new: _Side) -> Iterator[Change]:
         # A signature that was callable before is ``func_deleted``'s.
         if signature in before or symbol in old.functions:
             continue
-        if not old.callables.get(name):
+        owner, _, leaf = name.rpartition("::")
+        if not old.callables.get(name) and not (
+            owner in old.types
+            and predefined_operator(leaf, signature.removeprefix(name))
+        ):
             continue
         yield _finding(
             ChangeKind.DELETED_OVERLOAD_ADDED,
@@ -605,4 +611,9 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_special_members(before, after),
         *aggregate_losses(before.table, after.table),
         *evaluation_changes(old, new),
+        *constant_expression_losses(
+            before.rows(keys.CONSTANT_VARIABLE),
+            after.rows(keys.CONSTANT_VARIABLE),
+            {e.qualified_name or e.name for e in new.declarations.enums},
+        ),
     ]
