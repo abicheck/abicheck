@@ -338,6 +338,9 @@ internal_type_leaks_via_public_api H
 private_header_leak              H
 public_macro_removed             H    # plan A5
 public_macro_value_changed       H
+public_macro_added               H
+public_macro_expansion_changed   H
+public_macro_version_changed     H
 public_not_exported              BH
 public_surface_grew              H
 public_surface_shrank            H

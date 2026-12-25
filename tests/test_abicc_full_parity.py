@@ -18,6 +18,8 @@ All tests build AbiSnapshot objects directly (no castxml required).
 
 from __future__ import annotations
 
+import pytest
+
 from abicheck.checker import (
     _API_BREAK_KINDS,
     _BREAKING_KINDS,
@@ -432,6 +434,27 @@ class TestRemovedConstOverload:
             c for c in result.changes if c.kind == ChangeKind.REMOVED_CONST_OVERLOAD
         )
         assert "const" in change.description.lower()
+
+    @pytest.mark.parametrize(
+        ("mutable", "const", "reported"),
+        [
+            ("_ZN1S1gEv", "_ZNK1S1gEv", True),
+            ("_ZN2ns1S1gEv", "_ZNK2ns1S1gEv", True),
+            ("_ZN1TIiE1gEv", "_ZNK1TIiE1gEv", True),
+            # Members of two classes are not overloads of each other.
+            ("_ZN1S1gEv", "_ZNK1R1gEv", False),
+            ("_ZN1TIiE1gEv", "_ZNK1TIlE1gEv", False),
+        ],
+    )
+    def test_a_header_names_the_member_alone(
+        self, mutable: str, const: str, reported: bool
+    ) -> None:
+        """A header record is called ``g``; its class is in the symbol, whose
+        demangled form also carries the ``const``."""
+        kept = _func("g", mutable, is_const=False)
+        old = _snap(functions=[kept, _func("g", const, is_const=True)])
+        found = _kinds(compare(old, _snap(functions=[kept])))
+        assert (ChangeKind.REMOVED_CONST_OVERLOAD in found) is reported
 
     def test_both_versions_present_no_change(self) -> None:
         """Both const and non-const still present → no change."""

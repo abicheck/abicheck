@@ -706,6 +706,10 @@ def _year_oracle(construct: str, std: str) -> bool:
         "abi_tag": {"c++": 2011},
         "hidden_friend": {"c++": 2011},
         "using_declaration": {"c++": 2011},
+        "method": {"c++": 2011},
+        "special_member": {"c++": 2011},
+        "operator_function": {"c++": 2011},
+        "static_member": {"c++": 2011},
         "restrict_pointer": {"c": 1999},
         "flexible_array": {"c": 1999},
         "atomic": {"c": 2011},
@@ -735,6 +739,7 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
         ("typedef", "respelled"),
         ("inline_function", "constexpr_added"),
         ("inline_function", "constexpr_removed"),
+        ("callback", "callback_noexcept_change"),
     }
     total = 0
     for p in space.all_points():

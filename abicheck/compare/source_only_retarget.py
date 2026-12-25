@@ -126,6 +126,8 @@ def grade_source_only_retargets(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """Grade the two retypes of the module docstring as source breaks."""
+    if not any(change.kind in _RETYPES for change in changes):
+        return changes
     out: list[Change] = []
     symbols = {f.mangled for f in new.declarations.functions}
     for change in changes:

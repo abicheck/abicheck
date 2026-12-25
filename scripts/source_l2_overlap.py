@@ -83,6 +83,7 @@ class Row:
 L2_ONLY_KINDS: frozenset[str] = frozenset(
     {
         "CLASS_TEMPLATE_FRIEND_REMOVED",
+        "LAYOUT_UNVERIFIABLE",
         "AGGREGATE_DESIGNATOR_ORDER_CHANGED",
         "ANON_FIELD_CHANGED",
         "BASE_CLASS_ACCESS_NARROWED",

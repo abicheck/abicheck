@@ -103,6 +103,7 @@ BINARY_GATED: frozenset[ChangeKind] = frozenset(
         # DWARF-level type, field, enum, member and function facts.
         ChangeKind.TYPE_BECAME_ABSTRACT,
         ChangeKind.TYPE_BECAME_FINAL,
+        ChangeKind.TYPE_BECAME_OPAQUE,
         ChangeKind.TYPEDEF_REMOVED,
         ChangeKind.ENUM_BECAME_SCOPED,
         ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,

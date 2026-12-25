@@ -35,6 +35,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable
 
+from .compare.overload_set_key import function_overload_set_key
 from .compare.public_surface import reconciled_variable_surfaces
 from .compare.template_surface import (
     qualified_name_lookup,
@@ -283,7 +284,7 @@ def _diff_const_overloads(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         f: Function, name_of: Callable[[Function | Variable], str]
     ) -> _GroupKey:
         return (
-            name_of(f),
+            function_overload_set_key(f, name_of(f)),
             tuple((p.type, p.pointer_depth, p.kind.value) for p in f.params),
         )
 

@@ -39,7 +39,6 @@ merely assumed.
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import cache
 
 from ..detector_registry import registry
 from ..diff_helpers import make_change
@@ -47,6 +46,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import EnumType, RecordType
+from ..model.execution_cache import memoized
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
 from .member_moves import member_moves
@@ -131,7 +131,7 @@ def _kept_bytes(old: AbiSnapshot, new: AbiSnapshot) -> _KeptBytes:
     """:func:`~.member_moves.member_moves` over the two snapshots, whose layout
     indexes are built only when a record needs them."""
 
-    @cache
+    @memoized(maxsize=1)
     def indexes() -> tuple[RecordLayoutIndex, RecordLayoutIndex]:
         before, after = (
             record_layout_index(

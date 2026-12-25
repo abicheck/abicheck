@@ -10,7 +10,6 @@ of ``Box<int>::get(int, int)`` does not say that the pattern declares
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 
 from ..model.declarations import Function
 from ..model.export_entity_name import strip_template_args
@@ -62,7 +61,7 @@ def with_pattern_defaults(
         if len(found) != 1 or any(p.default is not None for p in function.params):
             continue
         params = [
-            p if q.default is None else replace(p, default=q.default)
+            p if q.default is None else replace_with_fact_sync(p, default=q.default)
             for p, q in zip(function.params, found[0].params, strict=True)
         ]
         completed[symbol] = replace_with_fact_sync(function, params=params)

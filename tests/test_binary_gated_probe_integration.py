@@ -132,6 +132,13 @@ PROBES: dict[str, Probe] = {
         "S::~S() {}\nint use(S* s) { return s->x; }",
     ),
     "type_became_final": Probe(case="case125_class_became_final"),
+    # The library keeps the definition, so its debug data shows no change.
+    "type_became_opaque": _inline(
+        "struct S { int x; };\nint use(S*);",
+        "struct S;\nint use(S*);",
+        "int use(S* s) { return s->x; }",
+        "struct S { int x; };\nint use(S* s) { return s->x; }",
+    ),
     "typedef_removed": _inline(
         "typedef int Handle;\nstruct S { Handle h; };\nint use(S*);",
         "struct S { int h; };\nint use(S*);",
@@ -357,6 +364,11 @@ PROBES: dict[str, Probe] = {
         "int f(int);",
         "int f(int x) { return x; }",
         header_reaches=False,  # producer is L4 source replay
+    ),
+    "template_parameter_list_changed": _inline(
+        "template <class T> struct Box { T value; };\nint f(int);",
+        "template <int N> struct Box { int value[N]; };\nint f(int);",
+        "int f(int x) { return x; }",
     ),
     "template_param_default_changed": _inline(
         "template <class T, class U = T> struct Box { T t; U u; };\nint use(Box<char, char>*);",
