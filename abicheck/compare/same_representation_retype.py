@@ -24,11 +24,13 @@ client does with it:
   qualifiers of the object itself must be equal: a variable that becomes
   ``const`` moves to read-only memory and keeps its own finding. No callback
   type converts to one with another parameter type, so this is ``API_BREAK``.
-* an object pointer parameter against ``void *`` in a function with C linkage.
-  Every object pointer converts to ``void *`` with the same or more qualifiers,
-  so direct calls still compile and only a stored function pointer may not:
-  ``COMPATIBLE_WITH_RISK``, as for a parameter whose pointee gained ``const``.
-  The other direction and a result need a cast in C++: ``API_BREAK``.
+* an object pointer parameter that is relaxed to ``void *`` in a function with C
+  linkage, and a ``void *`` result that now names its type. Every object pointer
+  converts to ``void *`` with the same or more qualifiers, so each direct call
+  still compiles and passes what it passed: ``COMPATIBLE_WITH_RISK``, because a
+  stored pointer to the function has another type. The opposite directions keep
+  their finding: a client may pass a pointer the library no longer takes, or
+  read a result that is no longer what it was.
 * the outermost bound of an exported array. ``int tab[]`` and ``int tab[4]`` are
   compatible types (C17 6.7.6.2p6). With an equal symbol size a gained bound
   changes nothing; without a bound ``sizeof tab`` no longer compiles.
@@ -168,9 +170,9 @@ def _void_pointer_grade(
         return None
     if "void" not in (before[0], after[0]) or functions & {before[0], after[0]}:
         return None
-    if not result and after[0] == "void" and before[1] <= after[1]:
-        return Verdict.COMPATIBLE_WITH_RISK
-    return Verdict.API_BREAK
+    given, taken = (after, before) if result else (before, after)
+    relaxed = taken[0] == "void" and given[1] <= taken[1]
+    return Verdict.COMPATIBLE_WITH_RISK if relaxed else None
 
 
 def _slot_grade(

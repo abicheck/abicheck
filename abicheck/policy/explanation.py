@@ -111,8 +111,8 @@ _RULE_CONSEQUENCE: Mapping[str, str] = MappingProxyType(
         ),
         "retype.void-pointer": (
             "Built consumers keep working, because every object pointer is passed "
-            "the same way. Source may need a cast, and a stored pointer to the "
-            "function has another type."
+            "the same way. Direct calls compile; a stored pointer to the function "
+            "has another type."
         ),
         "retype.array-bound": (
             "Built consumers keep working, because the exported array is the same "

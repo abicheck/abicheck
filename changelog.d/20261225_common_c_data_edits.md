@@ -9,8 +9,9 @@
     moves and the bytes were reserved.
   - `const` or `volatile` added or removed behind a pointer, in a variable, a
     field, a typedef or a callback type, is a source break and not an ABI break.
-  - An object pointer parameter of a C function that becomes `void *` is a risk.
-    The opposite change, and either change of a result, is a source break.
+  - An object pointer parameter of a C function that becomes `void *`, and a
+    `void *` result that becomes a typed pointer, is a risk. The opposite changes
+    stay breaks.
   - An exported array declared `tab[]` that gains its bound is compatible, and
     one that loses it is a source break, when the exported object keeps its size.
   - A variable that left the header while the library still exports it with the

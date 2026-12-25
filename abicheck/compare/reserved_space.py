@@ -191,9 +191,14 @@ def _one_class(slots: tuple[Slot, ...]) -> bool:
 
 
 def _same_slots(old: tuple[Slot, ...], new: tuple[Slot, ...]) -> bool:
-    return [(s.name, s.type, s.start, s.size) for s in old] == [
-        (s.name, s.type, s.start, s.size) for s in new
-    ]
+    """The same names at the same places, and at most another type for a single
+    value: a retype of that field, whose bytes nothing took and nothing divided.
+    An array of other elements is reserved space divided another way."""
+    return [(s.name, s.start) for s in old] == [(s.name, s.start) for s in new] and all(
+        a.type == b.type
+        or not (_ARRAY_SUFFIX.search(a.type) or _ARRAY_SUFFIX.search(b.type))
+        for a, b in zip(old, new, strict=True)
+    )
 
 
 def _ends_before(

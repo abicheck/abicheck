@@ -197,6 +197,15 @@ def test_reserved_bytes_in_use_are_not_a_break(old, new):
     assert set(_dwarf(old, new)) == {USED}
 
 
+def test_a_reserved_field_that_keeps_its_name_is_retyped():
+    """``void *reserved`` as ``struct p *reserved`` took no reserved bytes: it is
+    the same field with another type (catalog case187)."""
+    old, new = (((R, "void *", 0),), ((R, "void (*)(int)", 0),))
+    assert USED not in _header(old, new)
+    assert USED not in _dwarf(old, new)
+    assert _header(old, new) and _dwarf(old, new)
+
+
 @pytest.mark.parametrize(
     ("old", "new"),
     [

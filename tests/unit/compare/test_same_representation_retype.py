@@ -129,8 +129,9 @@ RISK, SOURCE, BREAK = (
         ("H *", "void *", RISK),
         ("H *", "const void *", RISK),
         ("const H *", "const void *", RISK),
-        ("const H *", "void *", SOURCE),  # drops const
-        ("void *", "H *", SOURCE),  # needs a cast in C++
+        ("const H *", "void *", BREAK),  # drops const
+        ("void *", "H *", BREAK),  # a client may pass anything
+        ("void *", "H **", BREAK),
         ("H *", "G *", BREAK),
         ("H **", "void **", BREAK),
         ("H *", "void **", BREAK),
@@ -160,14 +161,24 @@ def test_one_unproven_slot_keeps_the_break(before: Function, after: Function) ->
 
 
 def test_the_worst_slot_grades_the_signature() -> None:
-    before = _call("f", "int", "H *", "void *")
-    assert _call_verdict(before, _call("f", "int", "void *", "void *")) is RISK
-    assert _call_verdict(before, _call("f", "int", "void *", "H *")) is SOURCE
+    callback, stricter = "void (*)(a *)", "void (*)(const a *)"
+    before = _call("f", "int", "H *", callback)
+    assert _call_verdict(before, _call("f", "int", "void *", callback)) is RISK
+    assert _call_verdict(before, _call("f", "int", "void *", stricter)) is SOURCE
 
 
-@pytest.mark.parametrize(("old", "new"), [("H *", "void *"), ("void *", "H *")])
-def test_a_result_needs_a_cast_one_way(old: str, new: str) -> None:
-    assert _call_verdict(_call("f", old), _call("f", new)) is SOURCE
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        ("void *", "H *", RISK),  # the client still gets a void *
+        ("const void *", "H *", RISK),
+        ("void *", "const H *", BREAK),
+        ("H *", "void *", BREAK),  # the client reads it as an H
+        ("void *", "H **", BREAK),
+    ],
+)
+def test_a_result_converts_the_other_way(old: str, new: str, expected: Verdict) -> None:
+    assert _call_verdict(_call("f", old), _call("f", new)) is expected
 
 
 def _variable(kind: str) -> Variable:
