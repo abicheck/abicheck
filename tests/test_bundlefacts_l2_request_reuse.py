@@ -56,6 +56,7 @@ from abicheck.extract import header_surface
 from abicheck.extract.headers.castxml import backend as castxml_backend
 from abicheck.serialization import save_bundle_facts
 from abicheck.storage import header_ast_cache as dumper_cache
+from abicheck.storage.derived_ast import carries_superseded_ast
 from abicheck.storage.header_ast_cache import (
     ast_acquisition_active,
     ast_acquisition_scope,
@@ -211,9 +212,15 @@ class _AcquisitionCounters:
             self.requests[(backend, key)] += 1
 
             def counted_producer():
-                """Count only a genuine producer run, never a waiter."""
-                self.producer_runs[(backend, key)] += 1
-                return producer()
+                """Count only a genuine producer run, never a waiter.
+
+                Nor the header graph's deferred answer: that run leaves clang's
+                document undecoded for the castxml join, whose run decodes it.
+                """
+                result = producer()
+                if not carries_superseded_ast(result):
+                    self.producer_runs[(backend, key)] += 1
+                return result
 
             return real_run(backend, key, counted_producer, group, witness)
 
@@ -441,9 +448,11 @@ class TestBundleFactsLiveRouteReuse:
             )
 
     def test_differing_compile_context_is_not_merged(
-        self, release: dict, monkeypatch: pytest.MonkeyPatch
+        self, release: dict, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         """Members with a genuinely different macro set get separate keys."""
+        # Another test's cached projection would answer without a decode.
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
         counters = _AcquisitionCounters()
         counters.install(monkeypatch)
         split = {
