@@ -24,10 +24,11 @@ import sys
 import tempfile
 from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 from abiforge import goal
-from abiforge.model.config import STANDARDS, Config, default_config
+from abiforge.model.config import STANDARDS, Config, Consumer, default_config
 from abiforge.model.seeds import SEED_BY_NAME, Seed
 from abiforge.operators import EditOp
 from abiforge.run.cells import CellContext, CellResult, run_cell
@@ -37,6 +38,9 @@ from abiforge.run.toolchains import build_toolchains
 
 #: The two ways a cell reads headers, each with its own producer.
 LANES = (("gcc", "castxml"), ("clang", "clang"))
+#: gcc's executables copy a library's object into themselves and clang's reach
+#: it in the library. Each lane also runs the clients built the other way.
+OTHER_DATA_ACCESS = {"gcc": True, "clang": False}
 #: Edits per work item: enough to share an old side, few enough to spread.
 BATCH = 8
 
@@ -57,7 +61,8 @@ def configs(op: EditOp, seed: Seed) -> list[Config]:
                     s for s in STANDARDS if s.lang == seed.lang and op.standard_ok(s)
                 )
             )
-        out.append(config)
+        other = replace(config.flags, pic=OTHER_DATA_ACCESS[family])
+        out.append(config.with_(consumers=(Consumer(), Consumer(flags=other))))
     return out
 
 
@@ -79,6 +84,15 @@ def rebuilt_outcome(
         if _run(out, new.dir).key() != clients.baseline[shape].key():
             outcome = "differs"
     return outcome
+
+
+def shown_by_rebuild(op: EditOp, config: Config, rebuilt: str) -> bool:
+    """Whether the rebuilt clients show the effect *op* must report.
+
+    The oracle runs old programs and checks syntax. A rebuilt client that no
+    longer links, or that prints another value, shows a source break too.
+    """
+    return op.expect(config).verdict_min == "API_BREAK" and rebuilt != "accepts"
 
 
 def measure_cell(
@@ -104,6 +118,10 @@ def measure_cell(
         old = ctx.cache.get(seed, config)
         new = ctx.new_cache.get(op, seed, config)
         row["rebuilt"] = rebuilt_outcome(ctx, seed, config, old, new, op.name)
+        if row["cell"] == "non-observable" and shown_by_rebuild(
+            op, config, row["rebuilt"]
+        ):
+            row["cell"], row["detail"] = "agree", ""
         row["signals"] = "; ".join(truth.signals)[:300]
     return row
 

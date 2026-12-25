@@ -129,7 +129,7 @@ def expand (ms : List Macro) : Nat → List String → Expr → Option Expr
 /-! ## Declarations and the library -/
 
 inductive ObjTy where
-  | int | unsigned | long | double | text | ints
+  | int | unsigned | float | long | double | text | ints
   deriving DecidableEq, Repr
 
 /-- A name the header gives a value: an enumerator or an in-class constant. -/

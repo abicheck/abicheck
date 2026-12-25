@@ -198,6 +198,10 @@ class Flags:
     abi_version: int | None = None  # gcc -fabi-version=N
     vtordisp: int | None = None  # MSVC /vdN
     stdlib: str | None = None  # "libc++" (clang -stdlib=); None = toolchain default
+    # How an executable reaches the library's objects; None = toolchain default.
+    # True: through the GOT, in the library. False: a copy in the executable, of
+    # the size and alignment it was linked with.
+    pic: bool | None = None
 
     @property
     def id(self) -> str:
@@ -218,6 +222,8 @@ class Flags:
             parts.append(f"vd{self.vtordisp}")
         if self.stdlib is not None:
             parts.append(self.stdlib.replace("+", "x"))
+        if self.pic is not None:
+            parts.append("pic" if self.pic else "nopic")
         return "+".join(parts)
 
     def unsupported_reason(self, tc: Toolchain, lang: str) -> str | None:
@@ -234,6 +240,8 @@ class Flags:
             return "/vd affects C++ classes only"
         if self.stdlib is not None and lang != "c++":
             return "-stdlib selects a C++ standard library"
+        if self.pic is not None and tc.family not in ("gcc", "clang"):
+            return "-fPIC and -no-pie choose how an ELF executable reaches data"
         if self.stdlib is not None and tc.family != "clang":
             return "-stdlib is a clang switch"
         if tc.family == "msvc" and (self.short_enums or self.visibility != "default"):
@@ -261,6 +269,8 @@ class Flags:
             out.append(f"-D_GLIBCXX_USE_CXX11_ABI={self.cxx11_abi}")
         if self.abi_version is not None:
             out.append(f"-fabi-version={self.abi_version}")
+        if self.pic is not None:
+            out += ["-fPIC"] if self.pic else ["-fno-pic", "-no-pie"]
         if self.stdlib is not None and lang == "c++":
             out.append(f"-stdlib={self.stdlib}")
         return out

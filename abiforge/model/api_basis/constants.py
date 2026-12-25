@@ -105,6 +105,15 @@ C_FIXTURES: dict[str, Fixture] = {
         'extern int cn_level_now __attribute__((weak, alias("cn_level_default")));\n'
         "int cn_reported(void) { return cn_level_default; }",
     ),
+    # A library may use an instruction that faults on a less aligned address.
+    "lane": Fixture(
+        "variable",
+        "extern int cn_lane[4] __attribute__((aligned(16)));\nint cn_lane_fits(void);",
+        "r += cn_lane[0] + cn_lane_fits();",
+        "int cn_lane[4] __attribute__((aligned(16))) = {1, 2, 3, 4};\n"
+        "int cn_lane_fits(void) { volatile unsigned long at = (unsigned long)cn_lane; "
+        "return at % __alignof__(cn_lane) == 0; }",
+    ),
     "connect": Fixture(
         _MACRO,
         "int cn_connect(int port);",
@@ -407,6 +416,18 @@ C_EDITS: tuple[ApiEdit, ...] = (
         header="extern int cn_is_ready;",
         source="int cn_is_ready = 4;",
         kinds=("VAR_REMOVED",),
+    ),
+    ApiEdit(
+        "object_alignment_raised",
+        ("variable/alignment_change",),
+        "lane",
+        "breaks",
+        "accepts",
+        "A client that holds the copy of cn_lane placed it for 16 bytes, and the "
+        "library now relies on 64",
+        header=C_FIXTURES["lane"].header.replace("aligned(16)", "aligned(64)"),
+        source=C_FIXTURES["lane"].source.replace("aligned(16)", "aligned(64)"),
+        kinds=("VAR_ALIGNMENT_CHANGED",),
     ),
     ApiEdit(
         "object_alias_separated",

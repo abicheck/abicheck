@@ -149,7 +149,7 @@ def variableEdits : List TextEdit := [
   one "variable_renamed" "object_renamed_plain" g [{ g with name := "g_new", storage := "g" }],
   one "initial_value_change" "const_object_value_changed"
     { g with isConst := true, initial := 3 } [{ g with isConst := true, initial := 4 }],
-  one "retyped_same_size" "object_retyped_same_size" g [{ g with ty := .unsigned }],
+  one "retyped_same_size" "object_retyped_same_size" g [{ g with ty := .float }],
   one "size_grows" "var_type_change" g [{ g with ty := .long, bytes := 8, align := 8 }],
   one "size_grows" "object_array_grew" { g with ty := .ints, bytes := 16 }
     [{ g with ty := .ints, bytes := 32 }],
@@ -159,7 +159,7 @@ def variableEdits : List TextEdit := [
   one "tls_change" "object_became_tls" g [{ g with threadLocal := true }],
   one "binding_change" "object_became_weak" g [{ g with weak := true }],
   one "alignment_change" "object_alignment_reduced" { g with align := 16 } [{ g with align := 2 }],
-  one "alignment_change" "var_alignment_raised" { g with align := 16 } [{ g with align := 64 }],
+  one "alignment_change" "object_alignment_raised" { g with align := 16 } [{ g with align := 64 }],
   one "version_change" "object_moved_version_node" g [{ g with version := "V2" }],
   one "became_inline" "object_became_inline_variable" g [{ g with weak := true }],
   one "export_declaration_mismatch" "source_only_var_export_added"
