@@ -379,7 +379,8 @@ while the same run with `-I` pointing at the same directory read `BREAKING`.
 - It stays `PRIVATE_HEADER` when the run states a boundary: a header directory,
   `scope.public_header_dirs`, or a parsed header left out of the public list.
   It also does when its own path says so, relative to the provided headers
-  (`detail/`, `internal/`, `impl/`, `private/`, `*_impl.h`, `*_p.h`).
+  (`detail/`, `internal/`, `impl/`, `private/`, `*_impl.h`, `*_p.h`,
+  `*_internal.h`, `*_private.h`).
 - Debug information names headers that only a source file includes, so a
   snapshot without a header parse keeps the old rule.
 - Naming one more search root can place a header. It never makes one private.

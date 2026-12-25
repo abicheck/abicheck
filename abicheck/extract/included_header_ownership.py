@@ -28,8 +28,18 @@ Segments = tuple[str, ...]
 PRIVATE_SEGMENTS: frozenset[str] = frozenset(
     {"detail", "details", "internal", "private", "impl", "_impl"}
 )
-#: Basename suffixes that mark a private header (``foo_p.h``, ``foo_impl.h``).
-PRIVATE_SUFFIXES: tuple[str, ...] = ("_p.h", "_impl.h", "_internal.h", "_priv.h")
+#: Basename suffixes that mark a private header (``foo_p.h``, ``foo-private.hpp``).
+#: ``_impl.hpp`` is absent: it often holds the bodies of public templates.
+PRIVATE_SUFFIXES: tuple[str, ...] = (
+    "_p.h",
+    "_impl.h",
+    *(
+        f"{separator}{mark}{extension}"
+        for separator in "_-"
+        for mark in ("internal", "priv", "private")
+        for extension in (".h", ".hh", ".hpp", ".hxx")
+    ),
+)
 #: Whole basenames (without the extension) that do the same.
 _PRIVATE_STEMS = frozenset({"internal", "private", "detail", "impl"})
 

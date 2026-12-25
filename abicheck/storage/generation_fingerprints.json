@@ -308,7 +308,7 @@
       "abicheck/extract/headers/toolchain.py": "3f682b193ded07219fc749a77940dfff014b54dd8411e9b9677fec4611c628a1",
       "abicheck/extract/headers/unnamed_enums.py": "93e86819f0c6fc315eef184cb4f429950966707bacf89593ee9b9a3de2c16552",
       "abicheck/extract/headers/using_enum.py": "5d99d7b3ccdfff2a6930e4ac711136640394d6563d3ea99f9f6f73e0b698da62",
-      "abicheck/extract/included_header_ownership.py": "e89dd8c487be8381f422f9ce419a67f582534bd3925a7568f97c5184a387204a",
+      "abicheck/extract/included_header_ownership.py": "258a1c5581d2aec6295f33521c63fa61030f25b96c07875c1b080bdcb25eed4c",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
       "abicheck/extract/llvm_bitcode.py": "3dcf5cfb63dbe6c780725eee6e3851b7719ec276bf1e9ad2c085faf2b567ca5e",
       "abicheck/extract/llvm_bitcode_reader.py": "957629a2f3d17a6c17709dc60c91c28b70ca1e36d6277855b983e9fb61afaf3a",
@@ -394,7 +394,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "867d4dc2c2489a659caaa2483fe098a4b38618cffcccc7715df15f7e5e4662a1",
+    "fingerprint": "83fbef80c61521242a7080f09cdab97fd73ad9007b4a8d1919b0061e9f2a7c10",
     "generation": 150,
     "pending_release": true,
     "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Record every macro the public headers define, with its evaluated value and the outside macros it depends on, for any number of headers and the headers they include. A header that a listed public header includes is unplaced instead of private."

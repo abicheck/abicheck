@@ -46,6 +46,11 @@ def _segments(path: str) -> tuple[str, ...]:
         ("/w/internal/lib/a_impl.h", True),
         ("/w/internal/lib/qstring_p.h", True),
         ("/w/internal/lib/internal.h", True),
+        ("/w/internal/lib/detail_private.h", True),
+        ("/w/internal/lib/glib-private.h", True),
+        ("/w/internal/lib/Tree_Internal.hpp", True),
+        ("/w/internal/lib/private_key.h", False),
+        ("/w/internal/lib/array_impl.hpp", False),  # Bodies of public templates.
         ("/w/internal/lib/details_of_order.h", False),
         ("/w/internal/common/b.h", False),
     ],
