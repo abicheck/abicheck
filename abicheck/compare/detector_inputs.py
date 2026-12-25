@@ -71,6 +71,7 @@ _FROM_HEADERS = (
     "a provenance flag the binary projection sets to the projected view's "
     "own truth (no header evidence), not an emptied input"
 )
+_OWNERS = "whose header declares an alias; without it the presence finding stays"
 _LOOKUP = (
     "auxiliary type/typedef lookups enriching symbol checks; where binary "
     "clears them it also erases the signatures they enrich (elf_only_mode), "
@@ -496,6 +497,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs": _LOOKUP,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _OWNERS,
         },
     ),
     "method_qualifiers": DetectorInputs(
@@ -520,6 +522,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _OWNERS,
         },
     ),
     "unnamed_types": _NONE,
@@ -594,6 +597,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
         },
+    ),
+    "debug_declarations": DetectorInputs(
+        requires=frozenset({"resolved_slot_types"}),
+        tolerates={"from_headers": _FROM_HEADERS},
     ),
     "source_names": DetectorInputs(
         requires=frozenset({"cxx_source_names"}),

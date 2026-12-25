@@ -335,6 +335,7 @@ def _judge_pair(
     A refusal (``AbicheckError``, e.g. a profile mismatch) is abicheck's answer:
     ``REFUSED`` plus the error type, with nothing disclosed and no findings.
     """
+    from abicheck.compare.debug_declarations import DEBUG_DECLARATION_RULE
     from abicheck.errors import AbicheckError
     from abicheck.policy.binary_gate_marker import BINARY_GATE_RULE_ID
 
@@ -347,7 +348,7 @@ def _judge_pair(
     disclosed = frozenset(
         ch.kind.name
         for ch in result.changes
-        if ch.modulation_rule == BINARY_GATE_RULE_ID
+        if ch.modulation_rule in (BINARY_GATE_RULE_ID, DEBUG_DECLARATION_RULE)
     )
     return Judgement(
         result.verdict.name,

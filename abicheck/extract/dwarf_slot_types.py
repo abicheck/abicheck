@@ -108,6 +108,10 @@ class SlotTypes:
         if self._typedefs.setdefault(qualified, text) != text:
             self._typedefs[qualified] = None
 
+    def text(self, die: Any, cu: Any) -> str | None:
+        """The type *die*'s ``DW_AT_type`` gives, for a row of :meth:`table`."""
+        return self._slot_text(die, cu)
+
     def _slot_text(self, die: Any, cu: Any, adjust: bool = False) -> str | None:
         try:
             rtype = self._target(die, cu, 0)
@@ -275,9 +279,10 @@ class SlotTypes:
         functions: Iterable[Function],
         variables: Iterable[Variable],
         records: Iterable[RecordType],
+        others: Iterable[tuple[str, str | None]] = (),
     ) -> dict[str, str]:
         """The table ``AbiSnapshot.resolved_slot_types`` stores."""
-        rows: list[tuple[str, str | None]] = []
+        rows: list[tuple[str, str | None]] = list(others)
 
         def add(key: str, owner: Any, fact: str = "type_identities_fact") -> None:
             rows.append((key, self._slots.get((id(owner), fact))))

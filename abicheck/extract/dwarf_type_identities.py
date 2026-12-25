@@ -19,6 +19,7 @@ from ..model.entities import (
 )
 from ..model.specialization_spelling import split_top_level
 from .dwarf_access import access_from_dwarf, default_member_access_for_tag
+from .dwarf_member_slots import MemberSlots
 from .dwarf_refs import resolve_die_ref
 from .dwarf_slot_types import SlotTypes
 
@@ -62,7 +63,9 @@ def _named(die: Any) -> bool:
 class TypeIdentities:
     """One dump's type names by DIE, and the slots waiting for them."""
 
-    def __init__(self) -> None:
+    def __init__(self, members: MemberSlots | None = None) -> None:
+        #: What the records' members and the aliases' files say beyond a type.
+        self.members = members or MemberSlots()
         self._names: dict[int, str] = {}
         self._targets: dict[int, int | None] = {}
         self._slots: list[tuple[Any, str, int]] = []
@@ -105,10 +108,20 @@ class TypeIdentities:
             self._targets[offset] = found
         return found
 
-    def of_bases(self, record: RecordType, die: Any, children: Any, cu: Any) -> None:
-        """Note *record*'s direct bases, with the access each one states."""
+    def typedef(self, qualified: str, die: Any, cu: Any) -> None:
+        self.types.typedef(qualified, die, cu)
+        self.members.typedef(qualified, die, cu)
+
+    def of_record(self, record: RecordType, die: Any, children: Any, cu: Any) -> None:
+        """Note *record*'s members and its direct bases."""
+        children = list(die.iter_children()) if children is None else children
+        self.members.record(record.name, die, children, cu, self.types.text)
+        self._of_bases(record, die, children, cu)
+
+    def _of_bases(self, record: RecordType, die: Any, children: Any, cu: Any) -> None:
+        """Note the direct bases, with the access each one states."""
         found: list[tuple[int, bool, AccessLevel]] = []
-        for child in children if children is not None else die.iter_children():
+        for child in children:
             if child.tag != "DW_TAG_inheritance":
                 continue
             target = self._target(child, cu)
@@ -125,7 +138,13 @@ class TypeIdentities:
 
     def slot_types(self, walk: Any) -> dict[str, str]:
         """``AbiSnapshot.resolved_slot_types`` of the finished *walk*."""
-        return self.types.table(self._names, walk.functions, walk.variables, walk.types)
+        return self.types.table(
+            self._names,
+            walk.functions,
+            walk.variables,
+            walk.types,
+            self.members.rows(),
+        )
 
     def finalize(self) -> None:
         """Turn every noted target into the name the walk gave it."""

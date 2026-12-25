@@ -34,14 +34,16 @@ The default is recorded only where DWARF states it unambiguously:
   unit's address size: the i386 ABI aligns an 8-byte ``double``/``long long``
   to 4 while compilers place a global at 8, so beyond the address size the
   declared default is not a single number;
+* a pointer, a reference or a pointer to a member, aligned like an address;
 * an array, whose alignment is its element's.
 
 A record without ``DW_AT_alignment`` has the alignment of its most aligned
 member (:class:`RecordAlignments`), unless a member's offset or the
 record's size shows it is packed. A packed record whose layout looks natural is
 not told apart: producers write no word for ``packed``, only GCC names the
-``-fpack-struct`` option, which leaves its records undecided. A variable of such a
-record type, and any variable of a DWARF 4 unit, stays ``None`` (unknown).
+``-fpack-struct`` option, which leaves its records undecided. A variable of an
+undecided record type, and any variable of a DWARF 4 unit, stays ``None``
+(unknown).
 
 The default is *declared* (``Fact`` PRESENT) only on a standalone definition,
 one DIE that both compilers annotate. GCC splits ``extern int v;`` (the
@@ -118,20 +120,28 @@ def _unit_header(cu: Any, key: str) -> int:
         return 0
 
 
-def _type_default_bytes(die: Any, cu: Any, address_size: int, depth: int) -> int | None:
+def _type_default_bytes(
+    die: Any,
+    cu: Any,
+    address_size: int,
+    depth: int,
+    records: RecordAlignments | None = None,
+) -> int | None:
     if die is None or depth > _MAX_DEPTH:
         return None
     own = attr_int(die, "DW_AT_alignment")
     if own > 0:
         return own
-    if die.tag in _THROUGH:
+    if die.tag in _THROUGH or (
+        die.tag == "DW_TAG_array_type" and "DW_AT_GNU_vector" not in die.attributes
+    ):
         return _type_default_bytes(
-            resolve_type_die(die, cu), cu, address_size, depth + 1
+            resolve_type_die(die, cu), cu, address_size, depth + 1, records
         )
-    if die.tag == "DW_TAG_array_type" and "DW_AT_GNU_vector" not in die.attributes:
-        return _type_default_bytes(
-            resolve_type_die(die, cu), cu, address_size, depth + 1
-        )
+    if die.tag in _ADDRESSES:
+        return address_size or None
+    if die.tag in _RECORDS:
+        return (records.of(die) or None) if records is not None else None
     fundamental = dwarf_fundamental(die, cu)
     if fundamental is None:
         return None
@@ -380,13 +390,14 @@ def _type_bytes(die: Any) -> int:
     own = attr_int(die, "DW_AT_alignment")
     if own > 0:
         return own
-    size = _unit_header(die.cu, "address_size")
-    if die.tag in _ADDRESSES:
-        return max(size, 0)
-    return _type_default_bytes(die, die.cu, size, 0) or 0
+    return (
+        _type_default_bytes(die, die.cu, _unit_header(die.cu, "address_size"), 0) or 0
+    )
 
 
-def dwarf_variable_alignment_bits(die: Any, cu: Any) -> int | None:
+def dwarf_variable_alignment_bits(
+    die: Any, cu: Any, records: RecordAlignments | None = None
+) -> int | None:
     """The declared alignment, in bits, of the variable *die* declares.
 
     Its own ``DW_AT_alignment`` when present; in a DWARF 5 unit otherwise its
@@ -401,16 +412,20 @@ def dwarf_variable_alignment_bits(die: Any, cu: Any) -> int | None:
     address_size = _unit_header(cu, "address_size")
     if address_size <= 0:
         return None
-    default = _type_default_bytes(resolve_type_die(die, cu), cu, address_size, 0)
+    default = _type_default_bytes(
+        resolve_type_die(die, cu), cu, address_size, 0, records
+    )
     return default * 8 if default else None
 
 
-def dwarf_variable_alignment_fact(die: Any, cu: Any) -> Fact[int | None]:
+def dwarf_variable_alignment_fact(
+    die: Any, cu: Any, records: RecordAlignments | None = None
+) -> Fact[int | None]:
     """:func:`dwarf_variable_alignment_bits` as a fact: an explicit
     ``DW_AT_alignment``, or a default on a standalone definition, is PRESENT;
     a default read from a declaration or a definition completing one is
     PARTIAL (module docstring); unknown is PRESENT ``None``, as before."""
-    bits = dwarf_variable_alignment_bits(die, cu)
+    bits = dwarf_variable_alignment_bits(die, cu, records)
     if bits is None or attr_int(die, "DW_AT_alignment") > 0:
         return Fact.present(bits)
     attrs = die.attributes
@@ -419,10 +434,12 @@ def dwarf_variable_alignment_fact(die: Any, cu: Any) -> Fact[int | None]:
     return Fact.present(bits)
 
 
-def dwarf_variable_layout_facts(die: Any, cu: Any) -> dict[str, Any]:
+def dwarf_variable_layout_facts(
+    die: Any, cu: Any, records: RecordAlignments | None = None
+) -> dict[str, Any]:
     """The ``Variable`` layout fields a ``DW_TAG_variable`` states: its type's
     ABI fact (``dwarf_abi_fact``) and its declared alignment (above)."""
     return {
         "type_abi_fact": dwarf_type_abi_fact(die, cu),
-        "alignment_bits_fact": dwarf_variable_alignment_fact(die, cu),
+        "alignment_bits_fact": dwarf_variable_alignment_fact(die, cu, records),
     }

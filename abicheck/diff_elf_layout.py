@@ -85,6 +85,7 @@ from .diff_helpers import make_change
 from .model import AbiSnapshot, stdlib_namespaces_excluded
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.change_catalog.registry import Verdict
 from .model.evidence_status import Confidence
 from .name_classification import STDLIB_RTTI_PREFIXES as _RUNTIME_RTTI_PREFIXES
 
@@ -446,6 +447,36 @@ def _span_uncorroborated(old: AbiSnapshot, new: AbiSnapshot, sym: str) -> bool:
     return o.size_bound_by is None or o.size_bound_by != n.size_bound_by
 
 
+def _base_access_only_widened(old: AbiSnapshot, new: AbiSnapshot, key: str) -> bool:
+    """Whether the type descriptors of *key* differ in one respect: a base that
+    was not public is public now.
+
+    One public base takes the short descriptor and one private base the long
+    one, so the size changes with the access. Old casts to a public base still
+    match, and a cast that found nothing before may find the base. A virtual
+    base has a VTT, and a base that moved changes the vtable.
+    """
+    if old.elf is None or new.elf is None:
+        return False
+    before, after = (
+        (side.elf.rtti_access or {}).get("_ZTI" + key)
+        for side in (old, new)
+        if side.elf
+    )
+    if not before or not after or before.keys() != after.keys() or before == after:
+        return False
+    sizes = [
+        {s.name: s.size for s in side.elf.symbols if s.name[4:] == key}
+        for side in (old, new)
+        if side.elf
+    ]
+    return (
+        all(after[base] or not public for base, public in before.items())
+        and sizes[0].get("_ZTV" + key) == sizes[1].get("_ZTV" + key)
+        and all("_ZTT" + key not in found for found in sizes)
+    )
+
+
 @registry.detector("elf_layout", requires_support=_layout_support)
 def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Binary-only vtable / RTTI layout change detector (no DWARF needed).
@@ -527,14 +558,24 @@ def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         cls = _class_name(sym)
         o_shape = _inheritance_shape(o_size, pointer_size)
         n_shape = _inheritance_shape(n_size, pointer_size)
+        widened = _base_access_only_widened(old, new, key)
         changes.append(
             make_change(
                 ChangeKind.RTTI_INHERITANCE_CHANGED,
                 symbol=sym,
                 name=cls,
-                detail=f"{o_shape} → {n_shape}",
+                detail=f"{o_shape} → {n_shape}"
+                + (", the same bases with wider access" if widened else ""),
                 old=str(o_size),
                 new=str(n_size),
+                effective_verdict=Verdict.COMPATIBLE if widened else None,
+                modulation_rule="rtti-base-access-widened" if widened else None,
+                modulation_reason=(
+                    "the descriptor names the same bases, and each public one is "
+                    "still public"
+                )
+                if widened
+                else None,
                 # Inheritance shape inferred from _ZTI symbol size alone.
                 confidence=Confidence.MEDIUM,
             )

@@ -24,6 +24,14 @@ from .int_spelling import canonical_int_spelling
 
 __all__ = [
     "ALIGNMENT_SLOT",
+    "LIBRARY_BODIES_SLOT",
+    "MEMBER_CONSTANT_SLOT",
+    "MEMBER_RESULT_SLOT",
+    "MEMBER_VALUE_SLOT",
+    "PRIVATE_TYPE_SLOT",
+    "TOOLCHAIN_ALIAS_SLOT",
+    "USING_SLOT",
+    "INLINE_NAMESPACE_SLOT",
     "FIELD_SLOT",
     "RETURN_SLOT",
     "TYPEDEF_SLOT",
@@ -57,6 +65,24 @@ TYPEDEF_SLOT = "typedef"
 #: The alignment in bits an attribute gives an alias. Such an alias has no
 #: ``TYPEDEF_SLOT`` entry: it is more than another name for its target.
 ALIGNMENT_SLOT = "alignment"
+#: What the debug info of a library without headers says about declarations no
+#: other table holds (``extract/dwarf_member_slots``). ``owner, symbol`` -> the
+#: result of a function, or the type of a constant, that a class declares and
+#: the library may not export; and the value of such a constant.
+MEMBER_RESULT_SLOT = "member-result"
+MEMBER_CONSTANT_SLOT = "member-constant"
+MEMBER_VALUE_SLOT = "member-value"
+#: A nested type only members and friends of its class can name -> ``private``,
+#: or ``unknown`` when the compiler does not write the access of such a type.
+PRIVATE_TYPE_SLOT = "private-type"
+#: A class each of whose member functions the library defines and exports.
+LIBRARY_BODIES_SLOT = "library-bodies"
+#: A name a using-declaration gives a C function -> the name of the function.
+USING_SLOT = "using"
+#: A namespace that is inline, so that its members are found without its name.
+INLINE_NAMESPACE_SLOT = "inline-namespace"
+#: An alias that only headers of the compiler or the C library declare.
+TOOLCHAIN_ALIAS_SLOT = "toolchain-alias"
 
 _CV = ("const", "volatile")
 _WORDS = frozenset(

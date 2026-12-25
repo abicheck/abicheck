@@ -15,16 +15,19 @@ reaches the library's slots.
 
 Ownership comes from the recorded header origin. A name whose origin is
 unknown (a debug-info snapshot, a header found only under a ``-I`` root, an older
-baseline) keeps its presence finding, except that a record of the standard
-library's own namespaces says who owns it by name. A recorded origin wins over
+baseline) keeps its presence finding, with two exceptions: debug info says which
+aliases only headers of the compiler or the C library declare, and a record of
+the standard library's own namespaces says who owns it by name. A recorded origin wins over
 the name: ``std::hash<K>`` in the library's header is the library's own.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from ..model.execution_cache import memoized_property
+from ..model.resolved_type import TOOLCHAIN_ALIAS_SLOT, slot_key
 from ..model.stdlib_surface import stdlib_namespaces_excluded
 from ..model.vocabulary import ScopeOrigin
 from ..name_classification import STDLIB_TYPE_NAMESPACE_PREFIXES
@@ -35,13 +38,25 @@ if TYPE_CHECKING:
 
 __all__ = ["DependencyPresence"]
 
+_TOOLCHAIN_ALIAS = slot_key(TOOLCHAIN_ALIAS_SLOT, "")
+
+
+def _alias_origins(side: AbiSnapshot) -> Mapping[str, ScopeOrigin]:
+    if side.from_headers or not side.resolved_slot_types:
+        return side.typedef_origins or {}
+    return {
+        key[len(_TOOLCHAIN_ALIAS) :]: ScopeOrigin.SYSTEM_HEADER
+        for key in side.resolved_slot_types
+        if key.startswith(_TOOLCHAIN_ALIAS)
+    }
+
 
 class DependencyPresence:
     """Whether a name only one side holds is a dependency's."""
 
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._pair = (old, new)
-        self._origins = [s.typedef_origins or {} for s in (old, new)]
+        self._origins = [_alias_origins(s) for s in (old, new)]
 
     @memoized_property
     def _exclude_stdlib(self) -> bool:

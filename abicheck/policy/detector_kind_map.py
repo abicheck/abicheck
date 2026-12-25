@@ -78,6 +78,14 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "ctor_overload_ambiguity": frozenset({"ctor_overload_ambiguity_risk"}),
+        "debug_declarations": frozenset(
+            {
+                "declaration_renamed",
+                "func_return_changed",
+                "var_type_changed",
+                "var_value_changed",
+            }
+        ),
         "deduction_guides": frozenset({"deduction_guide_set_changed"}),
         "dwarf": frozenset(
             {
@@ -599,12 +607,19 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "type_identities": frozenset(
             {
+                "field_bitfield_changed",
+                "field_renamed",
                 "func_params_changed",
                 "func_return_changed",
                 "type_alignment_changed",
+                "type_field_added",
+                "type_field_removed",
                 "type_field_type_changed",
                 "typedef_base_changed",
+                "union_field_added",
+                "union_field_removed",
                 "union_field_type_changed",
+                "used_reserved_field",
                 "var_type_changed",
             }
         ),

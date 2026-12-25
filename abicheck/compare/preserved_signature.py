@@ -1,17 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Attach ADR-094 D8 evidence to precisely the E13/E14 signature edits."""
+"""Attach ADR-094 D8 evidence to precisely the E13/E14 signature edits.
+
+Without headers, debug info proves one of them: a ``void`` result that became a
+scalar in ``rax`` or ``xmm0``. The old caller reads no result and loses both
+registers in any call. Debug info omits a calling convention, so an edit
+that depends on the argument registers stays unproven there.
+"""
 
 from __future__ import annotations
 
 from collections import Counter
 
+from ..model.call_interface import SYSV_AMD64, returns_scalar_register
 from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX, header_default_callback_abi
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
 from ..model.snapshot import AbiSnapshot
 from ..model.surface_facts import is_binary_exported, is_header_declared
-from .call_axis_shadow import SIGNATURE_KINDS, call_axis_shadow
+from .call_axis_shadow import SIGNATURE_KINDS, abi_of, call_axis_shadow
 from .call_interface import AxisStatus
 
 
@@ -37,6 +44,14 @@ def _word_swap(left: str, right: str) -> bool:
 
 
 def _single_edit(before: Function, after: Function, kind: ChangeKind) -> bool:
+    """Whether *before* became *after* by one of the proven edits and no other.
+
+    A virtual function is left out: the library may call an override compiled
+    against the old declaration, which leaves the new result unset and reads an
+    argument that is no longer passed.
+    """
+    if before.is_virtual or after.is_virtual:
+        return False
     old = [(p.name, p.type) for p in before.params]
     new = [(p.name, p.type) for p in after.params]
     left, right = before.return_type, after.return_type
@@ -95,21 +110,54 @@ def _same_slot(change: Change, before: Function, after: Function) -> bool:
     )
 
 
-def record_preserved_calls(
+def _gained_result(before: Function, after: Function) -> bool:
+    """Whether only a ``void`` result became one the old caller may ignore."""
+    return (
+        before.return_type == "void"
+        and before.return_pointer_depth == 0
+        and _single_edit(before, after, ChangeKind.FUNC_RETURN_CHANGED)
+        and (before.is_variadic, before.is_static)
+        == (after.is_variadic, after.is_static)
+        and (
+            after.return_pointer_depth > 0
+            or returns_scalar_register(after.return_type_abi_fact, after.return_type)
+        )
+    )
+
+
+def _proven_by_debug_info(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
-) -> None:
-    """Record the proof before suppression. Never read a serialized report."""
-    if not any(change.kind in SIGNATURE_KINDS for change in changes):
-        return
+) -> dict[str, ChangeKind]:
+    """The exported functions whose debug info shows a harmless new result."""
+    if any(s.from_headers or abi_of(s) != SYSV_AMD64 for s in (old, new)):
+        return {}
+    kinds: dict[str, set[ChangeKind]] = {}
+    for change in changes:
+        if change.kind in SIGNATURE_KINDS:
+            kinds.setdefault(change.symbol, set()).add(change.kind)
+    counts = [Counter(f.mangled for f in s.declarations.functions) for s in (old, new)]
+    return {
+        symbol: ChangeKind.FUNC_RETURN_CHANGED
+        for symbol, found in kinds.items()
+        if found == {ChangeKind.FUNC_RETURN_CHANGED}
+        and all(count[symbol] == 1 for count in counts)
+        and all(is_binary_exported(s.function_map[symbol]) for s in (old, new))
+        and _gained_result(old.function_map[symbol], new.function_map[symbol])
+    }
+
+
+def _proven_by_headers(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> dict[str, ChangeKind]:
     if not all(_linux_lp64(s) for s in (old, new)):
-        return
+        return {}
     records = [
         record
         for record in call_axis_shadow(old, new, changes)
         if record.axis.status is AxisStatus.PRESERVED and len(record.kinds) == 1
     ]
     if not records:
-        return
+        return {}
     counts = [Counter(f.mangled for f in s.declarations.functions) for s in (old, new)]
     proven: dict[str, ChangeKind] = {}
     for record in records:
@@ -121,6 +169,18 @@ def record_preserved_calls(
         kind = record.kinds[0]
         if _single_edit(old.function_map[symbol], new.function_map[symbol], kind):
             proven[symbol] = kind
+    return proven
+
+
+def record_preserved_calls(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> None:
+    """Record the proof before suppression. Never read a serialized report."""
+    if not any(change.kind in SIGNATURE_KINDS for change in changes):
+        return
+    proven = _proven_by_headers(changes, old, new) or _proven_by_debug_info(
+        changes, old, new
+    )
     for change in changes:
         symbol = change.symbol
         if symbol in proven:

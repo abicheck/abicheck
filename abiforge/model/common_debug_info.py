@@ -65,7 +65,6 @@ SYMBOLS_KEPT: Mapping[str, str] = {
     "c*_included_result_retyped": "C and Itanium names omit a function's result",
     "cxx_spell_*_result_other_scope": "an Itanium name omits a function's result",
     "cxx_spell_field_other_scope": "no symbol names a field's type",
-    "cxx_public_static_constant_retyped": "an unused member constant has no symbol",
     "cxx_c_function_left_namespace": "the name of an extern C function omits its scope",
     "cxx_default_argument_*_changed": "an Itanium name omits a function's result",
 }
@@ -81,6 +80,9 @@ MAY_BE_HARMLESS: Mapping[str, str] = {
     "c*_version_string_grew": _LOCAL,
     "cxx_constant_retyped": _LOCAL,
     "cxx_member_constant_*_other_value": "an enum no code uses is left out",
+    "cxx_public_static_constant_retyped": "GCC records no access on a constexpr member",
+    "c_variable_alignment_record_raised": "the address of the old object allows 64 "
+    "bytes, and GCC records no alignment that only a definition states",
     "c_variable_became_accessor_*": "the variable may have been private already",
 }
 
