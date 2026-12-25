@@ -263,6 +263,21 @@ ENCODINGS: tuple[Encoding, ...] = (
         reference="m32",
         target=("-m32",),
     ),
+    # 32-bit pointers on 64-bit registers.
+    Encoding(
+        "x32",
+        ("-gdwarf-5", "-mx32"),
+        link=("-mx32",),
+        reference="x32",
+        target=("-mx32",),
+    ),
+    Encoding(
+        "x32-dwarf4",
+        ("-gdwarf-4", "-mx32"),
+        link=("-mx32",),
+        reference="x32",
+        target=("-mx32",),
+    ),
     Encoding(
         "class-always",
         ("-gdwarf-5", "-femit-class-debug-always"),
@@ -333,7 +348,7 @@ _ALIGNMENT_ABSENT = (
 #: Targets that pass this union in the same place whatever its members are.
 _ONE_PLACE = (
     *(
-        (f"m32{version}", "i386 passes every aggregate on the stack")
+        (f"m32{version}", "these 32-bit targets pass every union in one place")
         for version in ("", "-dwarf2", "-dwarf4")
     ),
     ("pe", "Windows passes a small aggregate in a general register"),

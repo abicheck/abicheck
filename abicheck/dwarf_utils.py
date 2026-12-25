@@ -76,7 +76,12 @@ def unit_producer(top: Any) -> str:
     Clang writes recorded switches into ``DW_AT_producer``, and for Apple
     targets into ``DW_AT_APPLE_flags``.
     """
-    words = attr_str(top, "DW_AT_producer"), attr_str(top, "DW_AT_APPLE_flags")
+    words = (
+        attr_str(top, name)
+        for name in ("DW_AT_producer", "DW_AT_APPLE_flags")
+        if name in top.attributes
+        and isinstance(top.attributes[name].value, (bytes, str))  # else damaged
+    )
     return " ".join(filter(None, words))
 
 

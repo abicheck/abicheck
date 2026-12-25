@@ -7,3 +7,5 @@
 - Clang 14 to 17 units in DWARF 4 that record their switches now state default alignments, so an added or removed `_Alignas` is reported.
 - A comparison without headers no longer stops with `SemanticIrAuthorityError` when one side leaves a typedef undefined and a record name has several definitions.
 - When a record name has several definitions, its alignment now comes from the definition compared. A record could be reported as packed, or not, depending on the link order.
+- A changed aggregate that moves between registers is now reported for x32, AArch64 ILP32, RV32 hard float, MIPS n32 and 31-bit s390 libraries. These targets were stated as not decided.
+- A function returning a structure from an s390x library is no longer reported as returning it in another register. s390x always returns a structure in memory.

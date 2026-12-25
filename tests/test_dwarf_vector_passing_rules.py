@@ -14,6 +14,7 @@ import pytest
 from abicheck.compare.declined_comparisons import declined_scope
 from abicheck.compare.value_passing import diff_value_passing
 from abicheck.dwarf_advanced import AdvancedDwarfMetadata
+from abicheck.dwarf_utils import unit_producer
 from abicheck.extract.dwarf_vector_passing import passing_parts, wide_vector
 from abicheck.model import AbiSnapshot
 
@@ -150,3 +151,19 @@ def test_a_function_with_an_open_place_is_declined(old, new, declined) -> None:
     with declined_scope() as found:
         diff_value_passing(side("old", old), side("new", new))
     assert [d.entity for d in found] == declined
+
+
+@pytest.mark.parametrize(
+    ("stated", "text"),
+    [
+        ({}, ""),
+        ({"producer": b"clang", "APPLE_flags": b"-mavx"}, "clang -mavx"),
+        ({"APPLE_flags": "-mavx"}, "-mavx"),
+        # Damaged debug info: a number is no compiler and no switch.
+        ({"producer": 7}, ""),
+        ({"producer": b"clang", "APPLE_flags": 7}, "clang"),
+        ({"producer": None, "APPLE_flags": b"-mavx"}, "-mavx"),
+    ],
+)
+def test_only_text_names_a_compiler(stated, text) -> None:
+    assert unit_producer(_Die("compile_unit", **stated)) == text

@@ -113,7 +113,7 @@ _COMPLEX = {
 }
 
 
-def member_pieces(member: TypeField) -> list[Piece] | None:
+def member_pieces(member: TypeField, pointer_bits: int = 64) -> list[Piece] | None:
     """*member*'s scalars, or ``None`` when its type does not decide them.
 
     Read from the ABI fact (``TypeField.type_abi_fact``): a fundamental, an
@@ -135,7 +135,9 @@ def member_pieces(member: TypeField) -> list[Piece] | None:
         parts = _COMPLEX.get(member.type)
         if parts:
             return [Piece(at + n, parts, "FLOAT", parts) for n in (0, parts)]
-        return [Piece(at, 64, "POINTER", 64)] if _is_pointer(member.type) else None
+        if not _is_pointer(member.type):
+            return None
+        return [Piece(at, pointer_bits, "POINTER", pointer_bits)]
     size = abi.size * 8
     if abi.indirection is not Indirection.NONE:
         return [Piece(at, size, "POINTER", size)]
@@ -188,7 +190,7 @@ def _merge(current: str | None, new: str) -> str:
 
 
 def return_convention(
-    size_bits: int | None, fields: list[TypeField]
+    size_bits: int | None, fields: list[TypeField], pointer_bits: int = 64
 ) -> tuple[str, ...] | None:
     """``("memory",)``, ``("x87",)`` or ``("regs", eightbyte classes)``, or
     ``None`` if undecided."""
@@ -201,7 +203,7 @@ def return_convention(
         return ("memory",)
     eightbytes: list[str | None] = [None] * ((size + 7) // 8)
     for member in fields:
-        pieces = member_pieces(member)
+        pieces = member_pieces(member, pointer_bits)
         if pieces is None:
             return None
         for piece in pieces:

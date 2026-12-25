@@ -27,7 +27,7 @@ import subprocess
 import sys
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -49,6 +49,19 @@ from abiforge.run import toolchains
 LIBRARY = "libdwarf_catalog.so"
 #: GCC cross compilers whose libraries are PE images.
 _MINGW = {"mingw64": "x86_64-w64-mingw32", "mingw32": "i686-w64-mingw32"}
+#: How each 64-bit GCC cross compiler spells the narrower data models that x86
+#: calls ``-m32`` and ``-mx32``. A target without an entry has no such model.
+_NARROWER = {
+    "-m32": {
+        "powerpc64": ("-m32",),
+        "powerpc64le": ("-m32",),
+        "sparc64": ("-m32",),
+        "s390x": ("-m31",),
+        "mips64el": ("-mabi=32",),
+        "riscv64": ("-march=rv32gc", "-mabi=ilp32d"),
+    },
+    "-mx32": {"mips64el": ("-mabi=n32",), "aarch64": ("-mabi=ilp32",)},
+}
 _POST_TOOLS = {
     "dwp": "dwp",
     "llvm-dwp": "llvm-dwp",
@@ -327,6 +340,27 @@ def _judge(old: Any, new: Any) -> tuple[Finding, ...]:
     return judgement.findings
 
 
+def on_target(tc: Toolchain, encoding: Encoding) -> Encoding | None:
+    """*encoding* in the switches of *tc*'s architecture, ``None`` if it has no
+    such data model."""
+    (model,) = set(encoding.target) & _NARROWER.keys() or {None}
+    if model is None or (tc.arch not in _LINUX and tc.arch not in _MINGW):
+        return encoding
+    switches = _NARROWER[model].get(tc.arch)
+    if switches is None:
+        return None
+
+    def spelled(flags: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(s for f in flags for s in (switches if f == model else (f,)))
+
+    return replace(
+        encoding,
+        flags=spelled(encoding.flags),
+        link=spelled(encoding.link),
+        target=spelled(encoding.target),
+    )
+
+
 def run_cell(
     tc: Toolchain, encoding: Encoding, constructs: Sequence[Construct], work: Path
 ) -> CellResult:
@@ -338,8 +372,16 @@ def run_cell(
         result.status = "not-applicable"
         result.reason = f"{tc.id} builds no {encoding.image} library"
         return result
-    flags = encoding.flags
-    if encoding.image == "elf" and toolchains.rejects_flags(tc, flags):
+    reference = on_target(tc, ENCODING_BY_NAME[encoding.reference])
+    spelled = on_target(tc, encoding)
+    if spelled is None or reference is None:
+        result.status = "not-applicable"
+        result.reason = f"{tc.arch} has no data model like {encoding.target}"
+        return result
+    encoding, flags = spelled, spelled.flags
+    # Like the cells, the probe links no libc: a cross compiler has none for a
+    # second data model.
+    if encoding.image == "elf" and toolchains.rejects_flags(tc, (*flags, "-nostdlib")):
         result.status, result.reason = "unavailable", f"{tc.id} rejects {flags}"
         return result
     usable = [c for c in constructs if supported(tc, c, encoding.target)]
@@ -347,7 +389,7 @@ def run_cell(
     try:
         build(tc, encoding, "old", usable, work / "old")
         build(tc, encoding, "new", usable, work / "new")
-        build(tc, ENCODING_BY_NAME[encoding.reference], "old", usable, work / "ref")
+        build(tc, reference, "old", usable, work / "ref")
     except Unavailable as exc:
         result.status, result.reason = "unavailable", str(exc)
         return result

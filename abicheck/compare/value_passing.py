@@ -51,6 +51,7 @@ class _Side:
     records_by_name: dict[str, RecordType]
     lp64_x86_64: bool = False
     returned_by_value: frozenset[str] = frozenset()
+    pointer_bits: int = 64
 
     def entity_for(self, _record: RecordType) -> None:
         return None
@@ -62,11 +63,11 @@ class _Side:
         if not leaves or not record.size_bits:
             return None
         if isinstance(self.rule, str):
-            return return_convention(record.size_bits, leaves)
+            return return_convention(record.size_bits, leaves, self.pointer_bits)
         own = set() if record.is_union else {id(member) for member in record.fields}
         pieces: list[Piece] = []
         for leaf in leaves:
-            found = member_pieces(leaf) or ()
+            found = member_pieces(leaf, self.pointer_bits) or ()
             held = "own" if id(leaf) in own and len(found) == 1 else "nested"
             held = "array" if leaf.name == ARRAY_ELEMENT else held
             pieces.extend(replace(piece, held=held) for piece in found)
@@ -118,7 +119,8 @@ def passing_side(snap: AbiSnapshot) -> _Side | None:
         records[key] = record
     for key in ambiguous:
         del records[key]
-    return _Side(rule, records)
+    narrow = snap.elf is not None and snap.elf.elf_class == 32
+    return _Side(rule, records, pointer_bits=32 if narrow else 64)
 
 
 def _slots(function: Function) -> Iterator[tuple[str, str]]:
@@ -200,6 +202,8 @@ def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = passing_side(old), passing_side(new)
     if before is None or after is None or before.rule is not after.rule:
         return []
+    if before.pointer_bits != after.pointer_bits:
+        return []  # another architecture: x32 against x86-64
     changes = []
     decided: dict[
         tuple[str, str, bool], tuple[tuple[str, ...], tuple[str, ...]] | None
@@ -253,8 +257,9 @@ def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 
 def _reported(side: _Side, *functions: Function) -> bool:
-    """Whether ``record_return_convention`` judges these functions' return."""
-    return side.rule == "sysv" and any(
+    """Whether ``record_return_convention`` judges these functions' return:
+    it reads LP64 libraries only, not x32."""
+    return (side.rule, side.pointer_bits) == ("sysv", 64) and any(
         fn.return_by_value_fact is not None and fn.return_by_value_fact.value is True
         for fn in functions
     )
