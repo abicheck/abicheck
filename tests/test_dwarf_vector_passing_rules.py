@@ -15,7 +15,11 @@ from abicheck.compare.declined_comparisons import declined_scope
 from abicheck.compare.value_passing import diff_value_passing
 from abicheck.dwarf_advanced import AdvancedDwarfMetadata
 from abicheck.dwarf_utils import unit_producer
-from abicheck.extract.dwarf_vector_passing import passing_parts, wide_vector
+from abicheck.extract.dwarf_vector_passing import (
+    DefinedPlaces,
+    passing_parts,
+    wide_vector,
+)
 from abicheck.model import AbiSnapshot
 
 
@@ -99,7 +103,6 @@ GCC, CLANG = "GNU C17 13", "clang version 18 -grecord-command-line"
         ("x64", f"{GCC} -march=x86-64", "ret", "@vector32", ["ret@vector:memory"]),
         ("x64", f"{GCC} -mavx -march=x86-64", "p7", "@vector32", ["p7@vector:register"]),
         ("x64", f"{GCC} -mavx -march=x86-64", "p7", "@vector64", ["p7@vector:memory"]),
-        ("x64", f"{GCC} -mavx -march=x86-64", "p8", "@vector32", []),
         ("x64", GCC, "p0", "@vector32", ["p0@vector:unknown"]),
         (
             "x64",
@@ -113,7 +116,11 @@ GCC, CLANG = "GNU C17 13", "clang version 18 -grecord-command-line"
         ("x86", f"{GCC} -mavx -march=i686", "p0", "trivial@vector32", ["p0:trivial"]),
         ("win64", f"{CLANG} -mavx", "p0", "trivial@vector32", ["p0:trivial"]),
         ("x86", f"{GCC} -march=i686", "p2", "@vector32", ["p2@vector:memory"]),
-        ("x86", f"{GCC} -march=i686", "p3", "@vector32", []),
+        # Every other parameter of this function is an integer.
+        ("x64", f"{GCC} -mavx -march=x86-64", "p8", "@vector32", ["p8@vector:register"]),
+        ("x86", f"{GCC} -march=i686 -mavx", "p3", "@vector32", ["p3@vector:register"]),
+        ("win64", f"{CLANG} -mavx", "p3", "@vector32", ["p3@vector:register"]),
+        ("win64", f"{CLANG} -mavx", "p4", "@vector32", ["p4@vector:memory"]),
         ("x86", CLANG, "p0", "@vector32", ["p0@vector:2 parts"]),
         ("x86", f"{CLANG} -mavx", "p0", "@vector64", ["p0@vector:2 parts"]),
         ("x86", CLANG, "p0", "@vector64", ["p0@vector:4 parts"]),
@@ -126,8 +133,90 @@ def test_a_place_follows_the_target_and_the_switches(
     arch, producer, slot, trait, parts
 ) -> None:
     top = _Die("compile_unit", producer=producer.encode())
-    cu = SimpleNamespace(get_top_DIE=lambda: top)
-    assert passing_parts(slot, trait, cu, arch) == parts
+    cu = SimpleNamespace(get_top_DIE=lambda: top, dwarfinfo=CU.dwarfinfo)
+    die = _function(*[INT] * 9)
+    assert passing_parts(slot, trait, die, cu, arch) == parts
+
+
+def _function(*types: _Die, **stated: object) -> _Die:
+    parameters = (_Die("formal_parameter", type=t) for t in types)
+    return _Die("subprogram", *parameters, **stated)
+
+
+def _base(encoding: int, size: int) -> _Die:
+    return _Die("base_type", encoding=encoding, byte_size=size)
+
+
+INT, DOUBLE, LONG_DOUBLE = _base(5, 4), _base(4, 8), _base(4, 16)
+PAIR = _struct(16, _member(DOUBLE), _member(DOUBLE))
+BIG = _struct(24, _member(DOUBLE), _member(DOUBLE), _member(DOUBLE))
+V16, V32, V64 = _vector(16), _vector(32), _vector(64)
+
+
+@pytest.mark.parametrize(
+    ("arch", "before", "place"),
+    [
+        ("x64", [DOUBLE] * 7, "register"),
+        ("x64", [DOUBLE] * 8, "memory"),
+        ("x64", [INT] * 20, "register"),
+        ("x64", [V32] * 7, "register"),
+        ("x64", [V32] * 8, "memory"),
+        ("x64", [V16] * 8, "memory"),
+        ("x64", [V64] * 20, "register"),  # built for AVX: in memory themselves
+        ("x64", [BIG] * 20, "register"),
+        ("x64", [_base(3, 8)] * 8, "memory"),  # _Complex float: one each
+        ("x64", [PAIR] * 3, "register"),
+        ("x64", [PAIR] * 4, "unknown"),  # a structure's own registers are not read
+        ("x64", [LONG_DOUBLE] * 8, "unknown"),  # or a __float128
+        ("x64", [DOUBLE] * 6 + [PAIR], "unknown"),
+        ("x86", [DOUBLE] * 9, "register"),
+        ("x86", [V32] * 2, "register"),
+        ("x86", [V32] * 3, "memory"),
+        ("x86", [PAIR] * 9, "register"),
+    ],
+)
+def test_the_registers_left_decide_the_place(arch, before, place) -> None:
+    top = _Die("compile_unit", producer=f"{GCC} -mavx -march=x86-64".encode())
+    cu = SimpleNamespace(get_top_DIE=lambda: top, dwarfinfo=CU.dwarfinfo)
+    slot = f"p{len(before)}"
+    found = passing_parts(slot, "@vector32", _function(*before, V32), cu, arch)
+    assert found == [f"{slot}@vector:{place}"]
+
+
+@pytest.mark.parametrize("last_unit", ["definition", "declaration"])
+def test_only_the_unit_with_the_code_places_a_vector(last_unit) -> None:
+    """In either order, and for a member declared inside its class."""
+    traits: dict[str, str] = {}
+    declared = _function(declaration=1)
+    declared.offset = 40
+    member = _function(specification=30)
+    member.attributes["DW_AT_specification"].form = "DW_FORM_ref4"
+
+    def caller() -> None:
+        unit = DefinedPlaces()
+        for name in ("f", "m"):
+            unit.record(traits, name, ["p0:trivial", "p0@vector:memory"], declared)
+        unit.settle(traits)
+
+    def definition() -> None:
+        unit = DefinedPlaces()
+        placed = ["p0:trivial", "p0@vector:register"]
+        unit.record(traits, "f", placed, _function())
+        unit.completes(member, SimpleNamespace(cu_offset=10))
+        unit.record(traits, "m", placed, declared)
+        unit.settle(traits)
+
+    steps = [caller, definition]
+    for step in steps if last_unit == "definition" else reversed(steps):
+        step()
+    assert traits == dict.fromkeys("fm", "p0:trivial|p0@vector:register")
+
+
+def test_definitions_that_disagree_leave_the_place_unknown() -> None:
+    traits: dict[str, str] = {}
+    for place in ("register", "memory", "register"):
+        DefinedPlaces().record(traits, "f", [f"p10@vector:{place}"], _function())
+    assert traits == {"f": "p10@vector:unknown"}
 
 
 @pytest.mark.parametrize(

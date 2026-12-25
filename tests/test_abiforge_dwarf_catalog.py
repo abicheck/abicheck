@@ -102,12 +102,15 @@ def test_silence_is_scoped_to_the_named_producer() -> None:
 
 
 @pytest.mark.parametrize("packed", [False, True])
-def test_a_package_without_units_is_unavailable(
+def test_a_package_without_units_is_never_judged(
     packed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """GNU dwp succeeds on MIPS objects and writes none of their sections."""
+    """GNU dwp succeeds on MIPS objects and writes none of their sections;
+    llvm-dwp is asked next."""
+    asked = []
 
     def dwp(command: list[str], work: Path) -> None:
+        asked.append(command[0])
         content = b"\x7fELF .debug_info.dwo" if packed else b"\x7fELF .debug_cu_index"
         (work / command[command.index("-o") + 1]).write_bytes(content)
 
@@ -117,9 +120,46 @@ def test_a_package_without_units_is_unavailable(
     encoding = ENCODING_BY_NAME["dwp4"]
     if packed:
         dwarf_catalog._post(tool, encoding, tmp_path)
+        assert asked == ["mips64el-linux-gnuabi64-dwp"]
         return
-    with pytest.raises(dwarf_catalog.Unavailable, match="packs no unit of mips64el"):
+    with pytest.raises(
+        dwarf_catalog.Unavailable, match="llvm-dwp packs no unit of mips64el"
+    ):
         dwarf_catalog._post(tool, encoding, tmp_path)
+    assert asked == ["mips64el-linux-gnuabi64-dwp", "llvm-dwp"]
+
+
+@pytest.mark.parametrize(
+    ("said", "impossible"),
+    [
+        ("dwz: a.so: Unknown debugging section .debug_addr", True),
+        ("dwz: a.so: DWARF compression not beneficial", False),
+        ("dwz: No space left on device", False),
+    ],
+)
+def test_only_a_limit_of_the_format_tool_is_impossible(
+    said: str, impossible: bool, tmp_path: Path
+) -> None:
+    script = ["sh", "-c", f"echo '{said}' >&2; exit 1"]
+    with pytest.raises(dwarf_catalog.Unavailable) as caught:
+        dwarf_catalog._checked(script, tmp_path)
+    assert isinstance(caught.value, dwarf_catalog.Impossible) is impossible
+
+
+@pytest.mark.parametrize(
+    ("said", "absent"),
+    [
+        ("gcc-12: error: unrecognized argument in option '-gz=zstd'", True),
+        ("gcc: error: unrecognized command-line option '-m32'", True),
+        ("clang: error: unsupported argument 'zstd' to option '-gz='", True),
+        ("gcc-9: error: '-gdwarf64' is ambiguous; use '-gdwarf-64' for", True),
+        ("/usr/bin/ld: cannot find -lgcc: No such file or directory", False),
+        ("fatal error: bits/libc-header-start.h: No such file", False),
+        ("", False),
+    ],
+)
+def test_a_missing_library_is_not_a_missing_switch(said: str, absent: bool) -> None:
+    assert bool(dwarf_catalog._NO_SWITCH.search(said)) is absent
 
 
 def _explain(result: dwarf_catalog.CellResult) -> str:
@@ -162,3 +202,14 @@ def test_every_producer_under(encoding: Encoding) -> None:
     assert not failed, "\n\n".join(map(_explain, failed))
     if not any(r.status == "ok" for r in results):
         pytest.skip("; ".join(sorted({r.reason for r in results})))
+
+
+def test_a_recording_is_stale_once_its_switches_change() -> None:
+    from dataclasses import replace
+
+    from abiforge.model.dwarf_catalog import CONSTRUCTS
+    from abiforge.run.dwarf_recorded import _digest
+
+    switched = next(c for c in CONSTRUCTS if c.switches[0] != c.switches[1])
+    reverse = replace(switched, switches=switched.switches[::-1])
+    assert _digest([switched]) != _digest([reverse])

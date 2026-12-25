@@ -263,6 +263,8 @@ struct R{float f[4];} | struct R{float f[8];} | struct R{short s;double d;} | st
 struct R{double d;short s;short t;} | struct R{double d;int *p;} | struct R{int i; int j;}
 struct R{struct {float a;} s;} | struct R{struct {float a;} s; int i;}
 struct R{union {float a;} u;} | struct R{union {float a; int i;} u;}
+struct R{float f;long i[1];} | struct R{long i[2];} | struct R{double d;unsigned long i[1];}
+struct R{float f;union {long i;} u;} | struct R{float f[1];long long i[1];}
 """
 TARGETS = {
     "armv7-linux-gnueabihf": [],

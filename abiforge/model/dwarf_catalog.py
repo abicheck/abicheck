@@ -216,6 +216,8 @@ ENCODINGS: tuple[Encoding, ...] = (
     Encoding("os", ("-gdwarf-5", "-Os")),
     Encoding("zlib", ("-gdwarf-5", "-gz=zlib"), link=("-gz=zlib",)),
     Encoding("zstd", ("-gdwarf-5", "-gz=zstd"), link=("-gz=zstd",)),
+    # The same compression for a compiler that has no switch for it.
+    Encoding("zstd-objcopy", ("-gdwarf-5",), post="zstd"),
     Encoding("types4", ("-gdwarf-4", "-fdebug-types-section")),
     Encoding("types5", ("-gdwarf-5", "-fdebug-types-section")),
     Encoding("split4", ("-gdwarf-4", "-gsplit-dwarf")),

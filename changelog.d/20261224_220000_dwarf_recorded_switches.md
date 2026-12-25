@@ -9,3 +9,5 @@
 - When a record name has several definitions, its alignment now comes from the definition compared. A record could be reported as packed, or not, depending on the link order.
 - A changed aggregate that moves between registers is now reported for x32, AArch64 ILP32, RV32 hard float, MIPS n32 and 31-bit s390 libraries. These targets were stated as not decided.
 - A function returning a structure from an s390x library is no longer reported as returning it in another register. s390x always returns a structure in memory.
+- The place of a wide vector is read only from the unit that defines the function. A caller rebuilt with another `-mavx` setting no longer reports a change in a library function it only declares.
+- A wide vector after other floating or vector parameters is placed by the registers those take, not by its position.

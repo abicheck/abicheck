@@ -229,6 +229,7 @@ def _walk_cu(root: Any, meta: AdvancedDwarfMetadata, CU: Any) -> None:
 
         if tag in ("DW_TAG_subprogram", "DW_TAG_subroutine_type"):
             _extract_calling_convention(die, meta, CU, cache=cache)
+            cache.places.completes(die, CU)
             continue
 
         if tag in ("DW_TAG_structure_type", "DW_TAG_class_type"):
@@ -248,13 +249,12 @@ def _walk_cu(root: Any, meta: AdvancedDwarfMetadata, CU: Any) -> None:
 
         # Push children in reverse order (DFS left-to-right)
         stack.extend(reversed(list(die.iter_children())))
+    cache.places.settle(meta.value_abi_traits)
 
 
 # ---------------------------------------------------------------------------
 # Calling convention extraction
 # ---------------------------------------------------------------------------
-
-# _resolve_type_die is imported from dwarf_utils at the top of this module.
 
 
 @dataclass
@@ -270,6 +270,7 @@ class _DwarfTypeCache:
     ret_facts: dict[int, tuple[str | None, int | None, bool]] = field(
         default_factory=dict
     )
+    places: _dvp.DefinedPlaces = field(default_factory=_dvp.DefinedPlaces)
 
 
 def _is_nontrivial_aggregate(
@@ -446,9 +447,6 @@ def _aggregate_byte_size_for_typed_die(
     return size if size > 0 else None
 
 
-#: Scalar (leaf) type tags whose alignment is byte-size-derived (or DW_AT_alignment).
-
-
 def _type_ref_offset(die: Any, CU: Any) -> int | None:
     """Absolute ``.debug_info`` offset *die*'s ``DW_AT_type`` names, read from
     the raw attribute without constructing the target DIE; ``None`` when it
@@ -563,9 +561,10 @@ def _extract_calling_convention(
 
     # Fallback value-ABI trait (for platforms where DW_AT_calling_convention is omitted)
     parts: list[str] = []
+    arch = meta.target_arch
     ret_trait, ret_size, ret_unaligned = _return_facts(die, CU, cache)
     if ret_trait is not None:
-        parts.extend(_dvp.passing_parts("ret", ret_trait, CU, meta.target_arch))
+        parts.extend(_dvp.passing_parts("ret", ret_trait, die, CU, arch))
         if ret_size is not None:
             meta.return_value_sizes[key] = ret_size
         if ret_unaligned:
@@ -580,10 +579,11 @@ def _extract_calling_convention(
             else _param_trait_for_ref(ref, CU, cache)
         )
         if ptrait is not None:
-            parts.extend(_dvp.passing_parts(f"p{pidx}", ptrait, CU, meta.target_arch))
+            parts.extend(_dvp.passing_parts(f"p{pidx}", ptrait, die, CU, arch))
         pidx += 1
     if parts:
-        meta.value_abi_traits[key] = "|".join(parts)
+        places = (cache or _DwarfTypeCache()).places
+        places.record(meta.value_abi_traits, key, parts, die)
 
 
 # ---------------------------------------------------------------------------

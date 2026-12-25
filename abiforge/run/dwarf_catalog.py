@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -70,6 +71,7 @@ _POST_TOOLS = {
     "dwz-sup": "dwz",
     "dwz-lost": "dwz",
     "debuglink": "objcopy",
+    "zstd": "objcopy",
 }
 
 
@@ -95,6 +97,20 @@ _CODEGEN_KINDS = frozenset(
 
 class Unavailable(RuntimeError):
     """The host cannot build a cell; never a pass."""
+
+
+class Impossible(Unavailable):
+    """No release of the tools writes such a file, so no library has it."""
+
+
+#: What a driver says of a switch it does not have, as against one it has but
+#: cannot carry out here (a missing library or assembler).
+_NO_SWITCH = re.compile(
+    r"unrecognized (command-line option|argument)|unsupported (argument|option)"
+    r"|unknown argument|is ambiguous; use"
+)
+#: dwz(1): "DW_FORM_addrx and .debug_addr ... are not supported yet" (0.17 too).
+_NO_DWZ = "Unknown debugging section .debug_addr"
 
 
 @dataclass
@@ -141,7 +157,8 @@ def _run(cmd: Sequence[object], cwd: Path) -> subprocess.CompletedProcess[str]:
 def _checked(cmd: Sequence[object], cwd: Path) -> None:
     proc = _run(cmd, cwd)
     if proc.returncode:
-        raise Unavailable(f"{Path(str(cmd[0])).name}: {proc.stderr.strip()[-600:]}")
+        why = f"{Path(str(cmd[0])).name}: {proc.stderr.strip()[-600:]}"
+        raise (Impossible if _NO_DWZ in proc.stderr else Unavailable)(why)
 
 
 def _suffix(construct: Construct) -> str:
@@ -272,16 +289,21 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
     step = encoding.post
     tool = _POST_TOOLS.get(step)
     if tool in ("objcopy", "dwp"):
-        # The host's reads its own architecture only.
-        tool = _tool(_beside(tc, tool))
+        # The host's objcopy reads its own architecture only; GNU dwp reads any
+        # but MIPS, and a RISC-V binutils ships none.
+        own = _beside(tc, tool)
+        tool = _tool(own, "dwp") if tool == "dwp" else _tool(own)
     elif tool:
         tool = _tool(tool)
     if step in ("dwp", "llvm-dwp"):
         # Named inputs: GNU dwp -e crashes on some skeletons.
         units = sorted(p.name for p in work.glob("*.dwo"))
         _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
-        if b".debug_info.dwo" not in (work / f"{LIBRARY}.dwp").read_bytes():
+        if not _packed(work) and step == "dwp":
             # GNU dwp skips the sections of a MIPS object and still succeeds.
+            tool = _tool("llvm-dwp")
+            _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
+        if not _packed(work):
             raise Unavailable(f"{tool} packs no unit of {tc.arch}")
         _drop_dwo(work)
     elif step == "drop-dwo":
@@ -297,10 +319,16 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
             raise Unavailable("dwz wrote no supplementary file")
         if step == "dwz-lost":
             (work / "common.debug").unlink()
+    elif step == "zstd":
+        _checked([tool, "--compress-debug-sections=zstd", LIBRARY], work)
     elif step == "debuglink":
         _checked([tool, "--only-keep-debug", LIBRARY, f"{LIBRARY}.debug"], work)
         _checked([tool, "--strip-debug", LIBRARY], work)
         _checked([tool, f"--add-gnu-debuglink={LIBRARY}.debug", LIBRARY], work)
+
+
+def _packed(work: Path) -> bool:
+    return b".debug_info.dwo" in (work / f"{LIBRARY}.dwp").read_bytes()
 
 
 def _drop_dwo(work: Path) -> None:
@@ -382,7 +410,10 @@ def run_cell(
     # Like the cells, the probe links no libc: a cross compiler has none for a
     # second data model.
     if encoding.image == "elf" and toolchains.rejects_flags(tc, (*flags, "-nostdlib")):
-        result.status, result.reason = "unavailable", f"{tc.id} rejects {flags}"
+        said = _run([tc.cc, *flags, "-fsyntax-only", "-xc", "/dev/null"], Path.cwd())
+        absent = _NO_SWITCH.search(said.stderr)
+        result.status = "not-applicable" if absent else "unavailable"
+        result.reason = f"{tc.id} rejects {flags}"
         return result
     usable = [c for c in constructs if supported(tc, c, encoding.target)]
     result.unsupported = [c.name for c in constructs if c not in usable]
@@ -391,7 +422,9 @@ def run_cell(
         build(tc, encoding, "new", usable, work / "new")
         build(tc, reference, "old", usable, work / "ref")
     except Unavailable as exc:
-        result.status, result.reason = "unavailable", str(exc)
+        impossible = isinstance(exc, Impossible)
+        result.status = "not-applicable" if impossible else "unavailable"
+        result.reason = str(exc)
         return result
     return judge_cell(result, encoding, usable, work)
 

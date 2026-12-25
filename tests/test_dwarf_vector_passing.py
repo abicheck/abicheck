@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import subprocess
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -111,6 +112,22 @@ def test_pairs_of_switches_enable_what_the_compiler_says(cc: str) -> None:
     assert not wrong
 
 
+@pytest.mark.integration
+def test_a_reversed_switch_leaves_no_trace(cc: str) -> None:
+    """Three in a row: the middle one undoes, the last may undo that."""
+    wrong = {}
+    names = ("avx", "avx2", "avx512f", "avx512bw", "fma", "f16c", "sse4.2")
+    for arch in ("x86-64", "haswell", "skylake-avx512"):
+        for first, undone, last in product(names, repeat=3):
+            flags = f"-march={arch} -m{first} -mno-{undone} -m{last}"
+            macros = _macros(cc, *flags.split())
+            vendor = "clang version 18" if cc.startswith("clang") else "GNU C17"
+            held = register_bytes(f"{vendor} {flags}")
+            if macros is not None and held != (_enabled(macros),) * 2:
+                wrong[flags] = held, _enabled(macros)
+    assert not wrong
+
+
 SOURCE = """
 typedef float v32 __attribute__((vector_size(32)));
 typedef double v64 __attribute__((vector_size(64)));
@@ -170,6 +187,95 @@ def test_a_stated_place_is_where_a_caller_puts_the_vector(
         stated = {p.split(":")[1] for p in parts if "@vector" in p}
         # A union and a structure of more than the vector are left out.
         assert stated == (set() if name in ("mixed", "both") else {places[name]}), name
+
+
+CROWDED = """
+typedef float V __attribute__((vector_size(32)));
+typedef struct { double a, b; } D;
+typedef struct { double a, b, c; } B;
+extern V v; extern D d; extern B b;
+extern long double l; extern _Complex float c; extern double x;
+"""
+FULL = {
+    "d,d,d,d": "D,D,D,D",
+    "1,1,1,1,1,1,1,1": "int,int,int,int,int,int,int,int",
+    "x,x,x,x,x,x,x": "double,double,double,double,double,double,double",
+    "x,x,x,x,x,x,x,x": "double,double,double,double,double,double,double,double",
+    "l,l,l,l,l,l,l,l": ",".join(["long double"] * 8),
+    "b,b,b": "B,B,B",
+    "c,c,c,c,c,c,c,c": ",".join(["_Complex float"] * 8),
+    "v,v,v,v,v,v,v": "V,V,V,V,V,V,V",
+    "v,v,v,v,v,v,v,v": "V,V,V,V,V,V,V,V",
+}
+
+
+@pytest.mark.integration
+def test_a_vector_after_others_is_where_the_function_reads_it(
+    cc: str, tmp_path: Path
+) -> None:
+    """The callee's own code: the last value comes from ``ymm`` or the stack."""
+    bodies = []
+    for number, types in enumerate(FULL.values()):
+        names = ", ".join(f"{t} a{i}" for i, t in enumerate(types.split(",")))
+        bodies.append(f"V f{number}({names}, V last) {{ return last; }}")
+    (tmp_path / "lib.c").write_text(CROWDED + "\n".join(bodies), encoding="utf-8")
+    flags = ["-w", "-O1", "-mavx", "-g", "-grecord-gcc-switches", "-fPIC", "lib.c"]
+    library = tmp_path / "lib.so"
+    subprocess.run([cc, *flags, "-shared", "-o", library], cwd=tmp_path, check=True)
+    text = subprocess.run(
+        [cc, *flags, "-S", "-o", "-"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    traits = parse_dwarf(library)[1].value_abi_traits
+    decided = 0
+    for number, types in enumerate(FULL.values()):
+        body = re.search(rf"^f{number}:(.*?)\n\tret", text, re.M | re.S)
+        assert body is not None
+        read = "memory" if re.search(r"\(%r[sb]p\)", body[1]) else "register"
+        slots = dict(p.split(":") for p in traits[f"f{number}"].split("|"))
+        stated = slots[f"p{types.count(',') + 1}@vector"]
+        assert stated in (read, "unknown"), types
+        decided += stated == read
+    assert decided >= len(FULL) - 2
+
+
+@pytest.mark.integration
+def test_a_callers_switches_do_not_move_a_function(cc: str, tmp_path: Path) -> None:
+    """Neither a plain function nor a member its class declares in both units."""
+    cxx = cc.replace("gcc", "g++").replace("clang", "clang++")
+    if shutil.which(cxx) is None:
+        pytest.skip(f"{cxx} is not installed")
+    header = (
+        "typedef float V __attribute__((vector_size(32)));\n"
+        'struct K { V go(V); static V st(V); };\nextern "C" float fun(V);\n'
+    )
+    (tmp_path / "def.cpp").write_text(
+        header + "V K::go(V v) { return v; }\nV K::st(V v) { return v; }\n"
+        'extern "C" float fun(V v) { return v[0]; }\n'
+    )
+    (tmp_path / "use.cpp").write_text(
+        header + 'extern "C" void *get() { return (void *)fun; }\n'
+        "void *use(K *k, V *v) { *v = k->go(K::st(*v)); return (void *)fun; }\n"
+    )
+    record = ["-w", "-g", "-fPIC", "-grecord-gcc-switches"]
+    for name, switch in (("def", "-mavx"), ("use", "-mno-avx")):
+        subprocess.run(
+            [cxx, *record, switch, "-c", f"{name}.cpp"], cwd=tmp_path, check=True
+        )
+    for order in (["def.o", "use.o"], ["use.o", "def.o"]):
+        library = tmp_path / "lib.so"
+        subprocess.run(
+            [cxx, "-shared", *order, "-o", library], cwd=tmp_path, check=True
+        )
+        traits = parse_dwarf(library)[1].value_abi_traits
+        for name in ("fun", "_ZN1K2goEDv8_f", "_ZN1K2stEDv8_f"):
+            stated = {
+                p.split(":")[1] for p in traits[name].split("|") if "@vector" in p
+            }
+            assert stated == {"register"}, (order, name, traits[name])
 
 
 def test_a_place_only_one_side_states_is_not_compared() -> None:

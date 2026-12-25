@@ -58,6 +58,9 @@ _MANIFEST = "cell.json"
 
 def _digest(constructs: Sequence[Construct]) -> str:
     text = "\0".join(c.source(side) for c in constructs for side in ("old", "new"))
+    switches = [(c.name, c.switches) for c in constructs if any(c.switches)]
+    if switches:
+        text += repr(switches)
     return hashlib.sha256(text.encode()).hexdigest()
 
 

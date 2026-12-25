@@ -20,13 +20,20 @@ attribute, which DWARF does not carry.
 
 from __future__ import annotations
 
+from itertools import islice
 from typing import Any
 
 from ..dwarf_utils import attr_int, resolve_type_die, unit_producer, vector_byte_size
 from ..model.execution_cache import memoized
 from .dwarf_value_abi_trait import VALUE_ABI_TRAIT_UNKNOWN
 
-__all__ = ["VECTOR_SLOT", "passing_parts", "register_bytes", "wide_vector"]
+__all__ = [
+    "VECTOR_SLOT",
+    "DefinedPlaces",
+    "passing_parts",
+    "register_bytes",
+    "wide_vector",
+]
 
 #: What marks a slot's vector place in a value-ABI trait fingerprint.
 VECTOR_SLOT = "@vector"
@@ -36,6 +43,8 @@ _MAX_DEPTH = 16
 _SYSV = "x64"
 _REGISTERS = {_SYSV: 8, "x86": 3, "win64": 4}
 _RECORDS = ("DW_TAG_structure_type", "DW_TAG_class_type")
+_UNION = "DW_TAG_union_type"
+_ATE_COMPLEX, _ATE_FLOAT, _ATE_DECIMAL = 0x03, 0x04, 0x0F
 _CV = (
     "DW_TAG_typedef",
     "DW_TAG_const_type",
@@ -72,12 +81,16 @@ _MAY_IMPLY_AVX = ("vaes", "vpclmulqdq")
 #: Switches whose ``-mno-`` form also disables AVX.
 _AVX_NEEDS = frozenset("avx sse sse2 sse3 ssse3 sse4 sse4.1 sse4.2".split())
 
+#: And, with Clang alone, AVX-512.
+_AVX512_NEEDS = ("fma", "f16c")
+
 
 @memoized(maxsize=4096)
 def register_bytes(producer: str | None) -> tuple[int, int] | None:
     """The least and the most the widest vector register *producer*'s switches
     enable can hold, or ``None`` when it records no x86 switches."""
-    switches = (producer or "").split()
+    switches = _effective((producer or "").split())
+    clang = "clang" in switches
     recorded = any(s.startswith("-grecord-") for s in switches)
     arch = [s[len("-march=") :] for s in switches if s.startswith("-march=")]
     known = _ARCH_BYTES.get(arch[-1]) if arch else 16 if recorded else None
@@ -90,7 +103,7 @@ def register_bytes(producer: str | None) -> tuple[int, int] | None:
             name = name[3:]
             if name in _AVX_NEEDS:
                 least = most = 16
-            elif name in ("avx2", "avx512f"):
+            elif name in ("avx2", "avx512f") or clang and name in _AVX512_NEEDS:
                 least, most = min(least, 32), min(most, 32)
             elif name == "evex512":
                 least = min(least, 32)
@@ -106,6 +119,17 @@ def register_bytes(producer: str | None) -> tuple[int, int] | None:
     if (least, most) == (16, 64):
         return None
     return least, most
+
+
+def _effective(switches: list[str]) -> list[str]:
+    """*switches* without each ``-mNAME`` or ``-mno-NAME`` a later one repeats
+    or reverses: compilers apply the last alone, and none of the first's effects."""
+    last = {s.replace("-mno-", "-m", 1): at for at, s in enumerate(switches)}
+    return [
+        s
+        for at, s in enumerate(switches)
+        if not s.startswith("-m") or last[s.replace("-mno-", "-m", 1)] == at
+    ]
 
 
 def wide_vector(die: Any, cu: Any, depth: int = 0) -> int | None:
@@ -143,28 +167,160 @@ def wide_vector(die: Any, cu: Any, depth: int = 0) -> int | None:
     return size if size == attr_int(die, "DW_AT_byte_size") else None
 
 
-def passing_parts(slot: str, trait: str, cu: Any, arch: str) -> list[str]:
-    """The fingerprint parts of *slot*, whose type has *trait*: its triviality,
-    ``@vector`` and a width, or both. *arch* is the binary's."""
+def passing_parts(slot: str, trait: str, die: Any, cu: Any, arch: str) -> list[str]:
+    """The fingerprint parts of *slot* of the function *die*, whose type has
+    *trait*: its triviality, ``@vector`` and a width, or both. *arch* is the
+    binary's."""
     triviality, _, width = trait.partition(VECTOR_SLOT)
     parts = [f"{slot}:{triviality}"] if triviality else []
-    registers = _REGISTERS.get(arch)
-    if not width or registers is None or (triviality and arch != _SYSV):
+    if not width or arch not in _REGISTERS or (triviality and arch != _SYSV):
         return parts
-    if slot != "ret" and int(slot[1:]) >= registers:
-        return parts  # in memory once the earlier ones took the registers
-    producer = unit_producer(cu.get_top_DIE())
-    split = arch != _SYSV and "clang" in producer
-    if arch == "win64" and not split:
+    target = _Target(arch, unit_producer(cu.get_top_DIE()))
+    if arch == "win64" and not target.split:
         return parts
-    place = _place(int(width), register_bytes(producer), split)
-    return [*parts, f"{slot}{VECTOR_SLOT}:{place}"]
+    taken = (0, 0) if slot == "ret" else _taken(int(slot[1:]), die, cu, target)
+    return [*parts, f"{slot}{VECTOR_SLOT}:{target.place(int(width), taken)}"]
 
 
-def _place(width: int, held: tuple[int, int] | None, split: bool) -> str:
-    least, most = held or (0, max(_WIDE))
-    if width <= least:
-        return "register"
-    if width <= most or (split and least != most):
-        return VALUE_ABI_TRAIT_UNKNOWN
-    return f"{width // most} parts" if split else "memory"
+class _Target:
+    """How one unit's code passes vectors."""
+
+    def __init__(self, arch: str, producer: str) -> None:
+        self.arch = arch
+        self.registers = _REGISTERS[arch]
+        self.split = arch != _SYSV and "clang" in producer
+        self.least, self.most = register_bytes(producer) or (0, max(_WIDE))
+
+    def place(self, width: int, taken: tuple[int, int]) -> str:
+        """Where a vector goes once *taken* registers, at least and at most, are."""
+        if width > self.most and not self.split or taken[0] >= self.registers:
+            return "memory"
+        if width > self.least and (width <= self.most or self.least != self.most):
+            return VALUE_ABI_TRAIT_UNKNOWN
+        needed = max(1, width // self.least)
+        if taken[1] + needed > self.registers and taken[0] != taken[1]:
+            return VALUE_ABI_TRAIT_UNKNOWN
+        return "register" if needed == 1 else f"{needed} parts"
+
+
+def _taken(index: int, die: Any, cu: Any, target: _Target) -> tuple[int, int]:
+    """The least and the most vector registers the parameters of *die* before
+    the *index*-th occupy."""
+    least = most = 0
+    if target.arch == "win64":
+        # Each value takes a position, as does the address of a returned structure.
+        result = _plain(resolve_type_die(die, cu), cu)
+        most = int(result is not None and result.tag in (*_RECORDS, _UNION))
+    earlier = (c for c in die.iter_children() if c.tag == "DW_TAG_formal_parameter")
+    for parameter in islice(earlier, index):
+        fewest, greatest = _occupied(parameter, cu, target, (least, most))
+        least, most = least + fewest, most + greatest
+    return least, most
+
+
+def _occupied(
+    parameter: Any, cu: Any, target: _Target, taken: tuple[int, int]
+) -> tuple[int, int]:
+    type_die = _plain(resolve_type_die(parameter, cu), cu)
+    record = type_die is not None and type_die.tag in (*_RECORDS, _UNION)
+    wide = None if record and target.arch != _SYSV else wide_vector(type_die, cu)
+    if wide:
+        place = target.place(wide, taken)
+        split = max(1, wide // max(16, target.least)) if target.split else 1
+        if target.arch == "win64":
+            return 1, split
+        if place == "memory":
+            return 0, 0
+        sure = place != VALUE_ABI_TRAIT_UNKNOWN and not record
+        return split if sure else 0, split
+    if target.arch == "win64":
+        return 1, 1
+    if type_die is None:
+        return 0, 2
+    size = attr_int(type_die, "DW_AT_byte_size")
+    if "DW_AT_GNU_vector" in type_die.attributes:
+        element = resolve_type_die(type_die, cu)
+        held = attr_int(element, "DW_AT_byte_size") if element is not None else 0
+        size = vector_byte_size(type_die, held) or 0
+        if target.arch == _SYSV:
+            return int(size == 16), 1
+        return 0, int(size == 16)
+    if target.arch != _SYSV:
+        return 0, 0
+    if record:
+        return 0, 2 if size <= 16 else 0
+    if type_die.tag != "DW_TAG_base_type":
+        return 0, 0
+    # A long double is passed in memory and a __float128 in a register.
+    encoding = attr_int(type_die, "DW_AT_encoding")
+    if encoding == _ATE_COMPLEX:
+        return int(size <= 8), 2 if size == 16 else int(size <= 8)
+    if encoding in (_ATE_FLOAT, _ATE_DECIMAL):
+        return int(size <= 8), 1
+    return 0, 0
+
+
+def _plain(die: Any, cu: Any) -> Any:
+    """*die* without its typedefs and qualifiers."""
+    for _ in range(_MAX_DEPTH):
+        if die is None or die.tag not in _CV:
+            return die
+        die = resolve_type_die(die, cu)
+    return None
+
+
+class DefinedPlaces:
+    """The vector places of one unit's functions, stated by their definitions.
+
+    A caller's unit declares the same function under its own switches, and a
+    class declares its members in every unit that includes it. Only the unit
+    that holds the code says where that code takes a value.
+    """
+
+    def __init__(self) -> None:
+        self._declared: dict[int, tuple[str, list[str]]] = {}
+        self._completed: set[int] = set()
+
+    def record(
+        self, traits: dict[str, str], key: str, parts: list[str], die: Any
+    ) -> None:
+        """Add *key*'s *parts*, read from *die*, to *traits*."""
+        placed = [part for part in parts if VECTOR_SLOT in part]
+        if "DW_AT_declaration" in die.attributes:
+            if placed:
+                self._declared[die.offset] = key, placed
+                placed = []
+        _merge(traits, key, [p for p in parts if VECTOR_SLOT not in p], placed)
+
+    def completes(self, die: Any, cu: Any) -> None:
+        """Note the declaration in this unit that *die* is the definition of."""
+        named = die.attributes.get("DW_AT_specification")
+        if named is not None:
+            base = 0 if named.form == "DW_FORM_ref_addr" else cu.cu_offset
+            self._completed.add(named.value + base)
+
+    def settle(self, traits: dict[str, str]) -> None:
+        """State the places of the members this unit defines."""
+        for offset in self._completed & self._declared.keys():
+            key, placed = self._declared[offset]
+            _merge(traits, key, [], placed)
+
+
+def _merge(
+    traits: dict[str, str], key: str, plain: list[str], placed: list[str]
+) -> None:
+    """Two definitions that disagree, as inline ones can, leave a place unknown."""
+    known = [part for part in traits.get(key, "").split("|") if part]
+    slots = dict(p.split(":", 1) for p in known if VECTOR_SLOT in p)
+    for slot, place in (part.split(":", 1) for part in placed):
+        same = slots.get(slot, place) == place
+        slots[slot] = place if same else VALUE_ABI_TRAIT_UNKNOWN
+    plain = plain or [part for part in known if VECTOR_SLOT not in part]
+    parts = [*plain, *(f"{slot}:{place}" for slot, place in slots.items())]
+    if parts:
+        traits[key] = "|".join(sorted(parts, key=_slot_order))
+
+
+def _slot_order(part: str) -> tuple[int, bool]:
+    slot = part.partition(":")[0].partition("@")[0]
+    return (-1 if slot == "ret" else int(slot[1:])), VECTOR_SLOT in part

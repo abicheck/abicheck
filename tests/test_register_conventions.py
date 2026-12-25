@@ -290,3 +290,18 @@ def test_a_pointer_is_as_wide_as_the_library_says() -> None:
         side = passing_side(snap)
         assert side is not None
         assert side.convention(side.records_by_name["R"]) == expected
+
+
+@pytest.mark.parametrize("elf_class", [32, 64])
+def test_an_array_of_long_is_as_wide_as_the_data_model(elf_class: int) -> None:
+    """RISC-V passes ``{float; long[1]}`` in one register of each file."""
+    abi = AbiFundamental(encoding=FundamentalEncoding.FLOAT, size=4, align=4)
+    word = elf_class
+    fields = [_field("float", 0, abi), _field("long[1]", word, None)]
+    snap = _snapshot("EM_RISCV", elf_class, 4)
+    snap.declarations.types = [
+        RecordType(name="R", kind="struct", size_bits=2 * word, fields=fields)
+    ]
+    side = passing_side(snap)
+    assert side is not None
+    assert side.convention(side.records_by_name["R"]) == ("each", "FLOAT", "INTEGER")

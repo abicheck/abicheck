@@ -68,6 +68,9 @@ class LayoutIndex(Protocol):
     def lp64_x86_64(self) -> bool: ...
 
     @property
+    def pointer_bits(self) -> int: ...
+
+    @property
     def returned_by_value(self) -> frozenset[str]: ...
 
     @property
@@ -262,7 +265,7 @@ def _array_elements(member: TypeField, index: LayoutIndex) -> list[TypeField] | 
         one = _scalar_fields(record, index, 0, set())
         size = record.size_bits
     else:
-        abi = lp64_scalar(element)
+        abi = lp64_scalar(element, index.pointer_bits // 8)
         if abi is None:
             return None
         one = [TypeField(member.name, element.strip(), 0)]
@@ -281,7 +284,9 @@ def _array_elements(member: TypeField, index: LayoutIndex) -> list[TypeField] | 
     ]
 
 
-def _unnamed_elements(record: RecordType, member: TypeField) -> list[TypeField] | None:
+def _unnamed_elements(
+    record: RecordType, member: TypeField, index: LayoutIndex
+) -> list[TypeField] | None:
     """The scalars of a member whose own type has no name.
 
     Its members are recorded without offsets, so only a union's and a lone one's
@@ -295,7 +300,7 @@ def _unnamed_elements(record: RecordType, member: TypeField) -> list[TypeField] 
     leaves = []
     for name, spelling, bits in unnamed.members:
         leaf = TypeField(name, spelling, member.offset_bits)
-        abi = lp64_scalar(spelling)
+        abi = lp64_scalar(spelling, index.pointer_bits // 8)
         if abi is not None:
             leaf.type_abi_fact = Fact.present(abi)
         if bits is not None or member_pieces(leaf) is None:
@@ -340,7 +345,7 @@ def _scalar_fields(
             continue
         elements = _array_elements(member, index)
         if elements is None:
-            elements = _unnamed_elements(record, member)
+            elements = _unnamed_elements(record, member, index)
         if elements is not None:
             leaves.extend(
                 replace(leaf, offset_bits=offset + (leaf.offset_bits or 0))
