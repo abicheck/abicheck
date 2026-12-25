@@ -236,6 +236,10 @@ _TEMPLATES = {
         "{0}() {{}} {0}(const T &a) : a(a) {{}}"
         " {0}(const T &a, int b) : a(a), b(b) {{}} T a; int b;",
     ),
+    "PackBesidePrivate": (
+        "private: T a; T b;",
+        "template <class... A> {0}(A...) {{}} private: T a; T b;",
+    ),
     "ValuesOnly": ("T a; T b;", "{0}(T a, T b) : a(a), b(b) {{}} T a; T b;"),
     "Defaulted": ("T a; T b;", "{0}() = default; T a; T b;"),
     "Method": ("T a; T b;", "T sum() const {{ return a + b; }} T a; T b;"),

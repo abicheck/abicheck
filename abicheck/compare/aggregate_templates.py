@@ -61,7 +61,9 @@ def _elements(table: Mapping[str, str], owner: str, *, cxx17: bool) -> list[str]
 def _takes(parameters: list[str], values: list[str]) -> bool:
     """Whether a constructor with *parameters* takes *values* and no more."""
     marks = [keys.parameter_marks(p) for p in parameters]
-    if len(values) > len(marks) or any(pack for _, pack, _ in marks):
+    if any(pack for _, pack, _ in marks):
+        return True  # it takes whatever its parameters deduce
+    if len(values) > len(marks):
         return False
     if not all(defaulted for _, _, defaulted in marks[len(values) :]):
         return False
