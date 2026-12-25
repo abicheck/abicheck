@@ -49,6 +49,44 @@ _LAMBDA_CALL = re.compile(r"E[0-9]*_cl(?=[IE])")
 _SKIP_CHARS = frozenset("abcdefghijlmnostvwxyzPRKVO")
 
 
+#: ``<operator-name>`` codes whose operands are all expressions.
+_EXPRESSION_OPERATORS = frozenset(
+    """ps ng ad de co pl mi ml dv rm an or eo aS pL mI mL dV rM aN oR eO ls rs lS
+    rS eq ne lt gt le ge ss nt aa oo pp mm cm pm pt dt ds ix qu nx sz az""".split()
+)
+
+
+def _expression_step(name: str, i: int, stack: list[tuple[str, bool]]) -> int | None:
+    """Read one token of a ``decltype`` expression at *i*; ``None`` if it is not
+    modelled. The template's author wrote the expression, in terms of its
+    parameters, so a name in it says nothing about the template arguments."""
+    c = name[i]
+    if c == "E":
+        stack.pop()
+        if stack and stack[-1][0] != "X":
+            _type_done(stack)
+        return i + 1
+    if c.isdigit():
+        j = i
+        while name[j : j + 1].isdigit():
+            j += 1
+        end = j + int(name[i:j])
+        return end if end <= len(name) else None
+    if c == "I":
+        stack.append(("I", False))
+        return i + 1
+    if c in "TS":
+        if name[i : i + 2] == "St":
+            return i + 2
+        return _skip_seq_id(name, i + 1, "_")
+    if name.startswith("fp", i):
+        return _skip_seq_id(name, i + 2, "_")
+    if name.startswith("cl", i):
+        stack.append(("X", False))
+        return i + 2
+    return i + 2 if name[i : i + 2] in _EXPRESSION_OPERATORS else None
+
+
 def _skip_seq_id(name: str, i: int, terminator: str) -> int | None:
     """Skip a ``[<seq-id>]<terminator>`` body; ``None`` if malformed."""
     while i < len(name) and (name[i].isdigit() or name[i].isupper()):
@@ -125,6 +163,12 @@ def _scan(name: str) -> bool | None:
             stack.pop()  # the literal's closing E
             i += 1
             _type_done(stack)
+            continue
+        if stack and stack[-1][0] == "X":
+            step = _expression_step(name, i, stack)
+            if step is None:
+                return None
+            i, prev_std = step, False
             continue
         if c.isdigit():
             j = i
@@ -221,6 +265,10 @@ def _scan(name: str) -> bool | None:
                 continue
             if i + 1 < n and name[i + 1] == "p":
                 i += 2  # pack expansion prefix, like a pointer qualifier
+                continue
+            if i + 1 < n and name[i + 1] in "Tt":
+                stack.append(("X", False))  # decltype(<expression>)
+                i += 2
                 continue
             # Dn (nullptr_t), Di/Ds/Du/Dh/Df/Dd/De/Da/Dc builtins.
             if i + 1 < n and name[i + 1] in "nisuhfdeac":

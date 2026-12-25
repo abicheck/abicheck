@@ -147,7 +147,7 @@
       "abicheck/extract/headers/castxml/deleted_comparison_join.py": "92ba3bcfbb6e352392da21205fea03be5a44069599d576a2943c259504b894f9",
       "abicheck/extract/headers/castxml/document_evidence.py": "7a4698fd5e0a5dc56f63e295653dc9131e16dbe2ada5239457c96baa16108b30",
       "abicheck/extract/headers/castxml/dumper.py": "43231d3b75490ce49fe9439688664a81d33a16c8a4b0eb2ba339cad55fb48966",
-      "abicheck/extract/headers/castxml/duplicate_declarations.py": "9cf305f79042933d13bb26b2a06a8249c5811249a8e2638ab7a7ab7fdf1cab1d",
+      "abicheck/extract/headers/castxml/duplicate_declarations.py": "9a1266b9d4e413e5400891c9dbbcb6491846d444a5a6d8dadfbc1d2ac3cd1655",
       "abicheck/extract/headers/castxml/enum_using.py": "9a54ffa4a4970b5aa7f25f0db8b963fddf40ea3fc57242614c60be1d8d8197b5",
       "abicheck/extract/headers/castxml/enums.py": "eb04e6b426bfb4c0c881d3f88012940d1e153020df4e9af07f36346f2f706512",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
@@ -391,10 +391,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "854d15ca727aaf1e467e521a56c0da829f30e77a8f397a601054576cc66244dc",
+    "fingerprint": "78d30a7f32ccfd886939bd87fa8fb92d3bf91a77a38ede5ce12f3976b56699ab",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states and read decltype expressions in standard names and collapse standard instances over lambdas"
   },
   "resolver": {
     "files": {
