@@ -160,6 +160,19 @@ def test_describe_a_stderr_only_difference(
     )
 
 
+def test_describe_names_the_loaders_reason() -> None:
+    want = RunResult(0, "1\n", "")
+    for reason in (
+        "version `V1' not found",
+        "ASan runtime does not come first",
+    ):
+        got = RunResult(1, "", f"./call: libedit.so: {reason} (required by ./call)")
+        assert ex._describe(want, got) == f"exit 0 -> 1 ({reason})"
+    lost = "error while loading shared libraries: libx.so: cannot open"
+    got = RunResult(127, "", f"./call: {lost}\n")
+    assert ex._describe(want, got) == f"exit 0 -> 127 ({lost})"
+
+
 # --- toolchain discovery and probes ---------------------------------------------
 
 

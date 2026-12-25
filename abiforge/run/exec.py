@@ -505,7 +505,9 @@ def binary_layout_only(
 def _describe(want: RunResult, got: RunResult) -> str:
     if got.rc != want.rc:
         m = re.search(
-            r"(undefined symbol: \S+|pure virtual method called|Segmentation fault)",
+            r"(undefined symbol: \S+|version `[^']*' not found"
+            r"|error while loading shared libraries: .*|\w+ runtime does not come first"
+            r"|pure virtual method called|Segmentation fault)",
             got.stderr,
         )
         return f"exit {want.rc} -> {got.rc}" + (f" ({m.group(1)})" if m else "")

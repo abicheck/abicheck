@@ -11,7 +11,7 @@ from typing import Any
 from abiforge.checkers import operation_mapping
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS, SOURCE_REFERENCES
 from abiforge.model.linux_coverage_map import MAP_FILE, obligations
-from abiforge.model.operation_inventory import OPERATIONS, PROBES, RELATED
+from abiforge.model.operation_inventory import OPERATIONS, PROBES, RELATED, STEPS
 from abiforge.operators import OP_BY_NAME
 from abiforge.run.c_abi_l2_receipts import family_obligations
 
@@ -53,8 +53,9 @@ def _validate_links(labels: set[str], families: set[str]) -> None:
                 raise ValueError(f"unknown or repeated reference for {name}: {keys}")
         if not op.linux_ids or not op.observation:
             raise ValueError(f"empty operation: {name}")
-    if unexpected := operation_mapping.CANDIDATES.keys() - OPERATIONS.keys():
-        raise ValueError(f"unknown detector operations: {sorted(unexpected)}")
+    stepped = [rule for step in STEPS.values() for rule in step.rules]
+    if sorted(stepped) != sorted(label for label in labels if "×" not in label):
+        raise ValueError("the consumer steps do not partition the local rules")
     for group, requirement in OBLIGATIONS.items():
         if (
             not requirement.sources
@@ -112,6 +113,7 @@ def inventory() -> dict[str, Any]:
         "direction": "frozen-client-v1-to-provider-v2",
         "status": "inventory-only",
         "operations": {key: asdict(op) for key, op in OPERATIONS.items()},
+        "steps": {key: asdict(step) for key, step in STEPS.items()},
         "linux_obligations": linux,
         "campaigns": {name: entry for name, (entry, _) in PROBES.items()},
         "c_abi_groups": {key: asdict(group) for key, group in OBLIGATIONS.items()},
