@@ -17,7 +17,15 @@ import pytest
 from abicheck.checker import compare
 from abicheck.compare.source_names import diff_source_names
 from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
-from abicheck.model import AbiSnapshot, RecordType, source_name_table as keys
+from abicheck.model import (
+    AbiSnapshot,
+    Function,
+    Param,
+    RecordType,
+    TypeField,
+    Variable,
+    source_name_table as keys,
+)
 from abicheck.model.change_catalog.registry import Verdict
 from abicheck.model.fact import Fact
 from abicheck.model.identity import entity_id_for_typedef
@@ -166,6 +174,7 @@ def test_a_new_template_brings_its_specializations() -> None:
 
 _F = f"{keys.TEMPLATE_FUNCTION}f"
 _T, _P = ["int", ["type-param-0"], ""], ["int", ["type-param-0 *"], ""]
+_PARAMS = "header_only_function_params_changed"
 
 
 @pytest.mark.parametrize(
@@ -187,11 +196,13 @@ def test_a_body_is_compared_under_its_own_signature(name: str, symbol: str) -> N
     [
         ([_T], [_T, _P], ["overload_added"]),
         ([_T, _P], [_T, _P, ["int", ["int"], ""]], ["func_added"]),
-        # One more defaulted parameter still is the old function.
-        ([_T], [["int", ["type-param-0", "int="], ""]], []),
-        # A pack of the same form takes the old argument.
-        ([_T], [["int", ["type-param-0..."], ""]], []),
-        ([_P], [["int", ["type-param-0 *..."], ""]], []),
+        # The function's address has another type, whatever its calls accept.
+        ([_T], [["int", ["type-param-0", "int="], ""]], [_PARAMS]),
+        ([_T], [["int", ["type-param-0..."], ""]], [_PARAMS]),
+        ([_P], [["int", ["type-param-0 *..."], ""]], [_PARAMS]),
+        # Beside the old one it is an addition, not its replacement.
+        ([_T], [_T, ["int", ["type-param-0", "int="], ""]], ["overload_added"]),
+        ([_T], [_T, ["int", ["type-param-0..."], ""]], ["overload_added"]),
         (
             [_T],
             [["int", ["type-param-0 *..."], ""]],
@@ -206,6 +217,55 @@ def test_a_body_is_compared_under_its_own_signature(name: str, symbol: str) -> N
 )
 def test_an_overload_set_of_templates(old: Any, new: Any, kinds: list[str]) -> None:
     assert [k for k, _ in found({_F: old}, {_F: new})] == kinds
+
+
+def _defaults(signature: list[Any], *defaults: str | None) -> dict[str, Any]:
+    result, parameters, _ = signature
+    return {f"function f({result} ({', '.join(parameters)}))": defaults}
+
+
+_AB = ["int", ["type-param-0", "type-param-1"], ""]
+
+
+@pytest.mark.parametrize(
+    ("old", "old_defaults", "new", "safe"),
+    [
+        (_T, (None,), ["int", ["type-param-0..."], ""], True),
+        (_AB, (None, None), ["int", ["type-param-0..."], ""], True),
+        (_AB, (None, None), ["int", ["type-param-0", "type-param-1..."], ""], True),
+        # f(1, {}) used the default.
+        (_AB, (None, "int"), ["int", ["type-param-0", "type-param-1..."], ""], False),
+        # f<int, char>(1) wrote an argument no parameter names.
+        (_T, (None, None), ["int", ["type-param-0..."], ""], False),
+        # One T for both arguments: f(1L, {}) deduced it from the first.
+        (
+            ["int", ["type-param-0", "type-param-0"], ""],
+            (None,),
+            ["int", ["type-param-0..."], ""],
+            False,
+        ),
+        # f<int, char>(...) names them in the other order.
+        (
+            ["int", ["type-param-1", "type-param-0"], ""],
+            (None, None),
+            ["int", ["type-param-0..."], ""],
+            False,
+        ),
+        # Nothing states the old parameter list.
+        (_T, None, ["int", ["type-param-0..."], ""], False),
+    ],
+)
+def test_a_pack_is_a_risk_only_when_it_takes_every_use(
+    old: Any, old_defaults: Any, new: Any, safe: bool
+) -> None:
+    before, after = snap({_F: [old]}), snap({_F: [new]})
+    if old_defaults is not None:
+        before.cxx_template_defaults = _defaults(old, *old_defaults)
+    pack = int(new[1][-1].split("-")[2].split(".")[0])
+    after.cxx_template_defaults = _defaults(new, *(None,) * (pack + 1))
+    (change,) = diff_source_names(before, after)
+    assert change.kind.value == _PARAMS
+    assert (change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK) is safe
 
 
 def test_additions_are_not_repeated_for_a_new_class() -> None:
@@ -275,3 +335,68 @@ def test_a_retargeted_alias_template_is_a_source_break(target: str) -> None:
     result = compare(old, new)
     assert result.verdict is Verdict.API_BREAK
     assert {c.kind.value for c in result.changes} == {"typedef_base_changed"}
+
+
+def _function(symbol: str, result: str, *params: str, c: bool = False) -> Function:
+    return Function(
+        name="f",
+        mangled=symbol,
+        return_type=result,
+        params=[Param(name="", type=p) for p in params],
+        is_extern_c=c,
+    )
+
+
+@pytest.mark.parametrize(
+    ("uses", "resolved"),
+    [
+        ({}, True),
+        # The symbol names what a C++ parameter resolves to.
+        ({"functions": [_function("_Z1fPi", "int", "P<int>")]}, True),
+        ({"functions": [_function("f", "int", "P<int>", c=True)]}, False),
+        ({"functions": [_function("_Z1fv", "P<int>")]}, False),
+        ({"functions": [_function("_Z1fv", "Pod<int>")]}, True),
+        ({"variables": [Variable(name="v", mangled="v", type="P<int>")]}, False),
+        (
+            {
+                "types": [
+                    RecordType(
+                        name="S",
+                        kind="struct",
+                        fields=[TypeField(name="m", type="n::P<int>")],
+                    )
+                ]
+            },
+            False,
+        ),
+        # Another alias of it carries the use on.
+        (
+            {
+                "typedefs": {"W": "P<int>"},
+                "functions": [_function("_Z1fv", "const W *")],
+            },
+            False,
+        ),
+        ({"typedefs": {"W": "P<int>"}}, True),
+        ({"table": {f"{keys.TEMPLATE_CLASS}X": [[], [["a", "P<int>"]]]}}, False),
+        ({"table": {_F: [["P<type-param-0>", ["type-param-0"], ""]]}}, True),
+        (
+            {
+                "table": {_F: [["P<type-param-0>", ["type-param-0"], ""]]},
+                "functions": [_function("_Z1fIiEPT_S0_", "int *", "int")],
+            },
+            False,
+        ),
+    ],
+)
+def test_a_use_of_the_alias_that_no_record_resolves(uses: Any, resolved: bool) -> None:
+    """A library that hands out ``P<int>`` breaks a built client; a finding may
+    drop to a source break only when no declaration does."""
+    row = f"{keys.TEMPLATE_ALIAS}P"
+    old = snap({row: "type-param-0 *", **uses.get("table", {})}, *uses.get("types", ()))
+    old.declarations.functions.extend(uses.get("functions", ()))
+    old.declarations.variables.extend(uses.get("variables", ()))
+    old.declarations.typedefs_qualified.update(uses.get("typedefs", {}))
+    new = snap({row: "type-param-0", **uses.get("table", {})})
+    change = next(c for c in diff_source_names(old, new) if c.symbol == "P")
+    assert (change.effective_verdict is Verdict.API_BREAK) is resolved

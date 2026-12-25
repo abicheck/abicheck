@@ -99,6 +99,19 @@ def decode_parameters(value: str) -> list[str]:
     return [str(item) for item in json.loads(value)]
 
 
+def parameter_marks(parameter: str) -> tuple[str, bool, bool]:
+    """``(spelling, pack, defaulted)`` of a parameter of a :data:`TEMPLATE_PARAMETERS`
+    or :data:`TEMPLATE_FUNCTION` row."""
+    spelled = parameter.removesuffix("=")
+    bare = spelled.removesuffix("...")
+    return bare.rstrip(), bare != spelled, spelled != parameter
+
+
+def mandatory_parameters(parameters: Iterable[str]) -> int:
+    """How many of *parameters* a use has to spell: no default and no pack."""
+    return sum(not any(parameter_marks(p)[1:]) for p in parameters)
+
+
 def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
     """The rows of one *family*, keyed without its prefix."""
     return {

@@ -9,9 +9,9 @@ did not model the table (``None``) proves nothing, so nothing is reported.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
@@ -21,6 +21,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
 from .special_members import lost_special_members
+from .template_alias_use import instance_unmatched, unresolved_alias_use
 from .template_declarations import (
     body_changes,
     finding as _finding,
@@ -29,6 +30,7 @@ from .template_declarations import (
     specialization_changes,
     template_additions,
 )
+from .template_functions import TemplateDefaultsTable, template_function_changes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -53,6 +55,7 @@ class _Side:
     implicit_members: bool
     #: Names ``using std::X;`` declares; ``None`` when the side did not model them.
     std_reexports: frozenset[str] | None = None
+    template_defaults: TemplateDefaultsTable | None = None
 
     def rows(self, family: str) -> dict[str, str]:
         return family_rows(self.table, family)
@@ -332,121 +335,6 @@ def _attributes(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
-Signature = tuple[str, tuple[str, ...], str]
-_ANY_PARAMETER = re.compile(r"\btype-param(?:-\d+)+")
-
-
-def _signatures(value: str) -> list[Signature]:
-    return [(str(r), tuple(map(str, p)), str(q)) for r, p, q in json.loads(value)]
-
-
-def _unpacked(old: tuple[str, ...], new: tuple[str, ...]) -> tuple[str, ...] | None:
-    """*new* with its trailing pack expanded to take the arguments of *old*.
-
-    A pack of ``P(T)...`` deduces each element by itself, so it takes any
-    argument a parameter of the same form took. ``None`` when it does not.
-    """
-    if not new or not new[-1].endswith("..."):
-        return new
-    head, pack = new[:-1], new[-1]
-    taken = old[len(head) :]
-    element = _ANY_PARAMETER.sub("type-param", pack.removesuffix("..."))
-    forms = {_ANY_PARAMETER.sub("type-param", p.removesuffix("=")) for p in taken}
-    if any(p != pack for p in taken) and forms != {element}:
-        return None
-    return head + taken
-
-
-def _accepts(old: Signature, new: Signature) -> bool:
-    """Whether every call of *old* is still a call of *new*: the same types,
-    with only defaulted parameters, a trailing pack or a wider qualifier added."""
-    params = _unpacked(old[1], new[1])
-    if (
-        old[0] != new[0]
-        or old[2] not in ("", new[2])
-        or params is None
-        or len(params) < len(old[1])
-    ):
-        return False
-    return all(
-        after.removesuffix("=") == before.removesuffix("=")
-        and (after.endswith("=") or not before.endswith("="))
-        for before, after in zip(old[1], params, strict=False)
-    ) and all(extra.endswith("=") for extra in params[len(old[1]) :])
-
-
-def _signature_text(name: str, signature: Signature) -> str:
-    result, params, qualifiers = signature
-    text = f"{name}({', '.join(p.removesuffix('=') for p in params)})"
-    return " ".join(filter(None, (result, text, qualifiers)))
-
-
-def _template_overload(
-    name: str, old_set: list[Signature], new_set: list[Signature], constructor: bool
-) -> Change | None:
-    """An overload that extends no old one: it can take over an old call."""
-    gained = [n for n in new_set if not any(_accepts(s, n) for s in old_set)]
-    if not gained:
-        return None
-    text = "; ".join(_signature_text(name, s) for s in gained)
-    # The address of a name with one declaration was unambiguous before.
-    single = len(old_set) == 1 and not constructor
-    return _finding(
-        ChangeKind.OVERLOAD_ADDED if single else ChangeKind.FUNC_ADDED,
-        name,
-        f"Template overload added to {name}: {text}",
-        "; ".join(_signature_text(name, s) for s in old_set),
-        text,
-    )
-
-
-def _template_function(name: str, before: str, after: str | None) -> Change | None:
-    old_set, new_set = _signatures(before), _signatures(after or "[]")
-    lost = [s for s in old_set if not any(_accepts(s, n) for n in new_set)]
-    display = (
-        name.replace(f"::{CONSTRUCTOR}", f"::{name.split('::')[-2]}")
-        if (name.endswith(CONSTRUCTOR))
-        else name
-    )
-    if not lost:
-        return _template_overload(display, old_set, new_set, name != display)
-    gained = [n for n in new_set if n not in old_set]
-    was = "; ".join(_signature_text(display, s) for s in lost)
-    if not gained:
-        return _finding(
-            ChangeKind.INLINE_FUNCTION_REMOVED,
-            display,
-            f"Template function {was} was removed",
-            was,
-            None,
-        )
-    now = "; ".join(_signature_text(display, s) for s in gained)
-    if {s[1:] for s in lost} <= {n[1:] for n in gained}:
-        # Every call still matches; only what it returns differs. The pattern
-        # has no symbol of its own, so a client meets this when it compiles.
-        change = _finding(
-            ChangeKind.FUNC_RETURN_CHANGED,
-            display,
-            f"Template function return type changed: {was} -> {now}",
-            was,
-            now,
-        )
-        change.effective_verdict = Verdict.API_BREAK
-        change.modulation_rule = "func_return_changed.template_pattern"
-        change.modulation_reason = (
-            "The template itself has no library export; an exported "
-            "instantiation is compared by its own symbol."
-        )
-        return change
-    return _finding(
-        ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
-        display,
-        f"Template function signature changed: {was} -> {now}",
-        was,
-        now,
-    )
-
-
 def _pattern(value: str) -> tuple[list[str], list[list[str]]]:
     bases, fields = json.loads(value)
     return bases, fields
@@ -584,9 +472,13 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
             )
         ):
             continue
-        change = _template_function(name, value, functions.get(name))
-        if change is not None:
-            yield change
+        yield from template_function_changes(
+            name,
+            value,
+            functions.get(name),
+            (old.template_defaults, new.template_defaults),
+            partial(instance_unmatched, old, new, name),
+        )
     aliases = new.rows(keys.TEMPLATE_ALIAS)
     for name, target in sorted(old.rows(keys.TEMPLATE_ALIAS).items()):
         current = aliases.get(name)
@@ -610,12 +502,15 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
                 target,
                 current,
             )
-            change.effective_verdict = Verdict.API_BREAK
-            change.modulation_rule = "typedef_base_changed.template_pattern"
-            change.modulation_reason = (
-                "An alias of a template is no part of a binary: a symbol and a "
-                "record member are compared with its target substituted."
-            )
+            if (use := unresolved_alias_use(old, new, name)) is None:
+                change.effective_verdict = Verdict.API_BREAK
+                change.modulation_rule = "typedef_base_changed.template_pattern"
+                change.modulation_reason = (
+                    "An alias of a template is no part of a binary, and no "
+                    "declaration of the library leaves a use of it unresolved."
+                )
+            else:
+                change.description += f"; {use} is declared with it"
             yield change
     yield from template_additions(old, new)
     if all(keys.SPECIALIZATIONS_MODELLED in side.table for side in (old, new)):
@@ -657,6 +552,7 @@ def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> _Side:
             if snapshot.std_reexports is None
             else frozenset(snapshot.std_reexports)
         ),
+        template_defaults=snapshot.cxx_template_defaults,
     )
 
 

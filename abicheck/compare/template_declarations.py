@@ -30,6 +30,7 @@ __all__ = [
     "finding",
     "incomparable_classes",
     "parameter_changes",
+    "record_name",
     "specialization_changes",
     "template_additions",
 ]
@@ -89,10 +90,14 @@ def _bare(name: str) -> str:
 def _kind(parameters: list[str], index: int) -> str | None:
     """What the argument at *index* has to be; a pack takes the rest."""
     if index < len(parameters):
-        return parameters[index].removesuffix("=").removesuffix("...")
-    if parameters and parameters[-1].endswith("..."):
-        return parameters[-1].removesuffix("...")
+        return keys.parameter_marks(parameters[index])[0]
+    if _ends_with_pack(parameters):
+        return keys.parameter_marks(parameters[-1])[0]
     return None
+
+
+def _ends_with_pack(parameters: list[str]) -> bool:
+    return bool(parameters) and keys.parameter_marks(parameters[-1])[1]
 
 
 def _lost_parameter(old: list[str], new: list[str]) -> tuple[bool, bool]:
@@ -101,7 +106,7 @@ def _lost_parameter(old: list[str], new: list[str]) -> tuple[bool, bool]:
 
     A list that is only too short is ``mandatory_template_param_added``'s.
     """
-    unbounded = bool(old) and old[-1].endswith("...")
+    unbounded = _ends_with_pack(old)
     rejects = retypes = False
     for index in range(max(len(old), len(new) + 1) if unbounded else len(old)):
         was, now = _kind(old, index), _kind(new, index)
@@ -132,7 +137,7 @@ def incomparable_classes(
         if name not in after or after[name] == value:
             continue
         before, now = map(keys.decode_parameters, (value, after[name]))
-        mandatory = any(not p.endswith(("=", "...")) for p in now[len(before) :])
+        mandatory = keys.mandatory_parameters(now[len(before) :])
         if mandatory or _lost_parameter(before, now)[0]:
             out.add(name)
     return frozenset(out)
@@ -263,8 +268,9 @@ def body_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
 # -- additions
 
 
-def _record_name(function: Function) -> str:
-    """The qualified name of a pattern's record, which has no mangled name."""
+def record_name(function: Function) -> str:
+    """The qualified name a function's record states, also for a pattern, which
+    has no mangled name."""
     entity = function.entity_id
     if entity is None or not entity.leaf_name:
         return ""
@@ -282,7 +288,7 @@ def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]
         new.rows(keys.TEMPLATE_CLASS).keys() - old.rows(keys.TEMPLATE_CLASS).keys()
     )
     recorded = {_bare(name) for name in new.callables} | {
-        _bare(name) for f in new.functions.values() if (name := _record_name(f))
+        _bare(name) for f in new.functions.values() if (name := record_name(f))
     }
     for family, kind, what in (
         (keys.TEMPLATE_FUNCTION, ChangeKind.FUNC_ADDED, "Template function"),
