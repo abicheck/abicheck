@@ -19,6 +19,8 @@ private def call (c n : String) (args : List Arg) (o : Object := {}) : Use :=
   .call [c] n args (some o)
 
 private def get := m "MeCalc" "get" [.int] 10
+/-- `Num get(Num v);` -/
+private def written := { m "MeCalc" "get" [.named "Num"] 10 with ret := .named "Num" }
 private def put := { m "MeCalc" "put" [.int, .int] 20 with defaults := [5] }
 private def mix := m "MeCalc" "mix" [.int] 30
 private def mixText := m "MeCalc" "mix" [.ptr (.const .char)] 40
@@ -63,7 +65,7 @@ def edits : List Edit := [
   one "nonpublic_method_added" "method_private_added" get
     [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }] useGet,
   { cls := "method/nonpublic_method_removed", edit := "method_private_dropped"
-    old := [get, { m "MePriv" "hidden" [] 1 with access := .priv }], new := [get]
+    old := [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }], new := [get]
     uses := useGet },
   one "overload_added" "method_overload_added" get
     [get, m "MeCalc" "get" [.int, .int] 11] useGet,
@@ -119,7 +121,7 @@ def edits : List Edit := [
     [{ tmpl with isTemplate := false, placement := .library }] [call "MeTmp" "same" [int]]
     [call "MeTmp" "same" [int]],
   one "deleted" "method_deleted" get [{ get with placement := .deleted }] useGet,
-  one "declaration_text_only" "method_type_respelled" get [get] useGet,
+  one "declaration_text_only" "method_type_respelled" get [written.read [("Num", .int)]] useGet,
   one "constexpr_change" "method_constexpr_removed" { inl with isConstexpr := true } [inl]
     [.call ["MeInl"] "twice" [int] (some {}) (constant := true)]
 ]
@@ -128,6 +130,11 @@ def rows : List Row := edits.map Edit.row
 
 /-- Every old source compiles, links and runs against the old release. -/
 theorem old_side_valid : edits.all Edit.wellFormed = true := by decide +kernel
+
+/-- The same text beside an alias of another type is another declaration. -/
+theorem respelling_needs_the_alias :
+    oldClient (imports [get] useGet) (exports [written.read [("Num", .long)]]) = .breaks := by
+  decide +kernel
 
 /-! ## Edits of a member function, for every declaration
 
@@ -185,7 +192,23 @@ theorem parameter_const_keeps (t : Ty) (rest : List Ty) (h : t.param = t)
   have := parameter_const_not_mangled f t rest h
   rw [this]; cases f; simp_all [Fn.sym]
 
+/-- A parameter written through an alias of its own type keeps old clients,
+whatever else the header declares. -/
+theorem respelled_parameter_keeps (aliases : List (String × Ty)) (n : String) (t : Ty)
+    (ps : f.params = [t]) (is : aliases.lookup n = some t) :
+    bound f { f with params := [Ty.named n].map (Ty.read aliases) } = .keeps := by
+  refine same_symbol_and_contract_keeps f _ placed ?_ rfl
+  simp [Fn.sym, ps, Ty.read, is]
+
 end
+
+/-- A parameter whose alias now names another type breaks old clients, although the
+header's text did not change. -/
+theorem retargeted_alias_breaks (before after : List (String × Ty)) (n : String) (t u : Ty)
+    (ps : f.params = [Ty.named n].map (Ty.read before)) (was : before.lookup n = some t)
+    (is : after.lookup n = some u) (ne : u.param ≠ t.param) :
+    bound f { f with params := [Ty.named n].map (Ty.read after) } = .breaks :=
+  other_symbol_breaks f _ (by simp [Fn.sym, ps, Ty.read, was, is, ne])
 
 /-- Adding, removing or retyping a parameter breaks, a defaulted one too. -/
 theorem parameter_change_breaks (ps : List Ty) (d : List Int)
@@ -246,15 +269,15 @@ theorem lost_template_rejects (e : Edit) (u : Use) (used : u ∈ e.explicit)
 
 /-- Two different functions with the same conversion ranks: neither is better
 unless one of them alone is a template. Defaults do not enter. -/
-theorem equal_ranks_tie (ranks : List Nat) (f g : Fn) (same : f.isTemplate = g.isTemplate) :
-    better (ranks, f) (ranks, g) = false := by
-  cases h : g.isTemplate <;> simp [better, same, h]
+theorem equal_ranks_tie (ranks : List Conversion) (f g : Fn)
+    (same : f.isTemplate = g.isTemplate) : better (ranks, f) (ranks, g) = false := by
+  cases h : g.isTemplate <;> simp [better, betterRanks_irrefl, same, h]
 
 /-- A call is ill-formed when a new overload ties with the old one: the added
 parameters all have defaults and the others convert alike. For every pair of
 declarations and every call with arguments. -/
 theorem tied_overload_rejects (f g : Fn) (args : List Arg) (o : Option Object)
-    (ranks : List Nat) (c : Bool) (to : Ty) (ne : f ≠ g)
+    (ranks : List Conversion) (c : Bool) (to : Ty) (ne : f ≠ g)
     (same : f.isTemplate = g.isTemplate) (scope : g.scope = f.scope) (name : g.name = f.name)
     (old : viable o args f = some ranks) (new : viable o args g = some ranks) :
     evaluate [f, g] (.call f.scope f.name args o c to) = .none := by
@@ -301,7 +324,7 @@ theorem const_object_rejects (fs : List Fn) (s : List String) (n : String)
     (plain : ∀ g ∈ fs, g.member = true ∧ g.constQual = false) :
     evaluate fs (.call s n args (some o) c to) = .none :=
   nothing_viable_rejects fs s n args (some o) c to fun g hg _ _ => by
-    simp [viable, objectRank, is, (plain g hg).1, (plain g hg).2]
+    simp [viable, objectConversion, is, (plain g hg).1, (plain g hg).2]
 
 /-- A constant expression calls only `constexpr` functions ([expr.const]). -/
 theorem constant_needs_constexpr (fs : List Fn) (s : List String) (n : String)

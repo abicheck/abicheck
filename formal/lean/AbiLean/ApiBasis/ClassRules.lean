@@ -136,7 +136,7 @@ theorem explicit_not_mangled (h : Header) (e : Entry) (f : Fn) (b : Bool) :
 theorem conversion_target_mangled (h : Header) (f g : Fn) (t u : Ty) (ne : t ≠ u) :
     (fnImport h (.cv t) f).1 ≠ (fnImport h (.cv u) g).1 := by simp [fnImport, ne]
 
-theorem best_mem {α : Type} [DecidableEq α] (cs : List (List Nat × α)) (a : α)
+theorem best_mem {α : Type} [DecidableEq α] (cs : List (List Conversion × α)) (a : α)
     (h : best cs = some a) : ∃ r, (r, a) ∈ cs := by
   unfold best at h
   split at h
