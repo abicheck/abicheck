@@ -212,3 +212,74 @@ def test_shared_acquisition_matches_reference_with_a_derived_consumer(
     assert exit_opt == exit_ref == 4
     assert "vector_size(32)" in optimized
     assert optimized == reference, first_difference(optimized, reference)
+
+
+@pytest.mark.parametrize("cached", ["nothing", "ASTs"])
+def test_no_dump_waits_for_an_ast_while_it_holds_a_projection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cached: str
+) -> None:
+    """The header graph reads and stores its projection under a lock that other
+    processes share, and it asks for the AST under another one. Two members of
+    a release that took the two in opposite order waited for each other for
+    ever. An AST's holder may ask for the projection, so nobody may hold the
+    projection and wait for an AST."""
+    import threading
+    from contextlib import contextmanager
+
+    from abicheck.buildsource import header_graph_projection_cache as projections
+    from abicheck.storage import cross_process_lock as locks
+    from abicheck.workflows.dump.cache import store
+
+    real, held, orders = locks.single_flight, threading.local(), set()
+
+    @contextmanager
+    def recording(name: str, **kwargs: Any) -> Any:
+        kind = name.rsplit(":", 1)[0]
+        mine = held.__dict__.setdefault("names", [])
+        orders.update((outer, kind) for outer in (None, *mine))
+        with real(name, **kwargs):
+            mine.append(kind)
+            try:
+                yield
+            finally:
+                mine.remove(kind)
+
+    sides = []
+    for side, member in (("old", "int w;"), ("new", "long w;")):
+        folder = tmp_path / side
+        folder.mkdir()
+        (folder / "api.h").write_text(
+            f"struct Widget {{ {member} }};\nint area(const struct Widget *w);\n"
+        )
+        (folder / "api.c").write_text(
+            '#include "api.h"\nint area(const struct Widget *w) { return w->w; }\n'
+        )
+        library = folder / "libapi.so"
+        subprocess.run(
+            ["gcc", "-shared", "-fPIC", str(folder / "api.c"), "-o", str(library)],
+            check=True,
+        )
+        sides += [str(library), "--header", f"{side}={folder / 'api.h'}"]
+    monkeypatch.setenv("ABICHECK_SIDE_PROCESSES", "0")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+    def compare() -> None:
+        result = CliRunner().invoke(main, ["compare", *sides, "-o", "json=-"])
+        assert result.exit_code == 4, result.output[-3000:]
+
+    if cached != "nothing":
+        compare()
+        # No stored snapshot: the second comparison reads the headers again.
+        monkeypatch.setattr(store, "_CACHE_DIR", tmp_path / "snapshots")
+        for path in (tmp_path / "cache").rglob("*.projection.json"):
+            path.unlink()
+    monkeypatch.setattr(locks, "single_flight", recording)
+    monkeypatch.setattr(projections, "single_flight", recording)
+    compare()
+    # Both locks were in use, or their order says nothing.
+    assert {"projection", "ast:clang"} <= {inner for _, inner in orders}, orders
+    assert not {
+        (outer, inner)
+        for outer, inner in orders
+        if outer == "projection" and inner.startswith("ast:")
+    }
