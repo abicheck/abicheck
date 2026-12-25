@@ -89,25 +89,28 @@ def added_template_list_constructors(
         keys.family_rows(table, keys.TEMPLATE_FUNCTION) for table in (old, new)
     )
     classes = keys.family_rows(old, keys.TEMPLATE_CLASS)
+    aliases: dict[str, dict[str, str]] = {}
+    for alias, target in keys.family_rows(new, keys.TEMPLATE_ALIAS).items():
+        owner, _, leaf = alias.rpartition("::")
+        aliases.setdefault(owner, {})[leaf] = target
     for name, value in sorted(after.items()):
         owner, _, leaf = name.rpartition("::")
         if leaf != keys.CONSTRUCTOR or owner not in classes:
             continue
-        aliases = {
-            alias.rpartition("::")[2]: target
-            for alias, target in keys.family_rows(new, keys.TEMPLATE_ALIAS).items()
-            if alias.rpartition("::")[0] == owner
-        }
-        known = {
-            _element(row[1], aliases) for row in json.loads(before.get(name, "[]"))
-        }
-        for _, parameters, _ in json.loads(value):
+        members = aliases.get(owner, {})
+        known = {_element(p, members) for p in _parameters(before.get(name, "[]"))}
+        for parameters in _parameters(value):
             if (
-                (element := _element(parameters, aliases)) is not None
+                (element := _element(parameters, members)) is not None
                 and element not in known
                 and keys.mandatory_parameters(parameters[1:]) == 0
             ):
                 yield _list_constructor(owner, name, parameters)
+
+
+def _parameters(value: str) -> list[list[str]]:
+    """The parameters of each overload of a ``template-function`` row."""
+    return [parameters for _, parameters, _ in json.loads(value)]
 
 
 def _constructors(side: AbiSnapshot) -> dict[str, list[tuple[Function, str | None]]]:

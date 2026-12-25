@@ -21,7 +21,9 @@ from pathlib import Path
 import pytest
 
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
-from tests.test_source_names_integration import build, pytestmark  # noqa: F401
+from tests.test_source_names_integration import build, pytestmark as _TOOLS
+
+pytestmark = [pytest.mark.integration, *_TOOLS]
 
 _ORDER = ["NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING"]
 
@@ -302,8 +304,6 @@ def test_a_measured_client_bounds_the_verdict(tmp_path: Path, name: str) -> None
 
 # -- an addition a rebuilt client selects instead of what it used
 
-_SPECIALIZED = "function_template_specialization_added"
-_LISTED = "initializer_list_constructor_added"
 _CLASS = "#include <initializer_list>\n%sstruct A { int n; A(int a, int b) : n(a + b) {} %s };\n"
 _TEMPLATED = "template <class T> "
 _SIZE = "n((int)l.size()) {}"
@@ -326,44 +326,44 @@ def listed(old: str, new: str, *, template: str = "", control: bool = False) -> 
 
 
 SELECTIONS = {
-    "function": (_SPECIALIZED, added(
+    "function": ("function_template_specialization_added", added(
         "template <class T> int f(T) { return 1; }\n",
         "template <> int f<int>(int);", "r = f(1);",
         "template <> int f<int>(int) { return 2; }",
     )),
-    "function_defined_later": (_SPECIALIZED, added(
+    "function_defined_later": ("function_template_specialization_added", added(
         "template <class T> int f(T);\ntemplate <class T> int f(T) { return 1; }\n",
         "template <> inline int f(int) { return 2; }", "r = f(1);",
     )),
-    "member_of_a_class_template": (_SPECIALIZED, added(
+    "member_of_a_class_template": ("function_template_specialization_added", added(
         "template <class T> struct A { int g() const { return 1; } };\n",
         "template <> inline int A<int>::g() const { return 2; }",
         "A<int> a; r = a.g();",
     )),
-    "member_template": (_SPECIALIZED, added(
+    "member_template": ("function_template_specialization_added", added(
         "struct S { template <class T> int g(T) { return 1; } };\n",
         "template <> inline int S::g<int>(int) { return 2; }", "S s; r = s.g(1);",
     )),
     # No client could instantiate a template it cannot see defined.
-    "control_function_only_declared": (_SPECIALIZED, added(
+    "control_function_only_declared": ("function_template_specialization_added", added(
         "template <class T> int f(T);\ntemplate <> inline int f(int) { return 1; }\n",
         "template <> inline int f(char) { return 2; }", "r = f(1);", control=True,
     )),
-    "list": (_LISTED, listed("", f"A(std::initializer_list<int> l) : {_SIZE}")),
-    "list_by_reference": (_LISTED, listed(
+    "list": ("initializer_list_constructor_added", listed("", f"A(std::initializer_list<int> l) : {_SIZE}")),
+    "list_by_reference": ("initializer_list_constructor_added", listed(
         "typedef std::initializer_list<int> L;", f"A(const L &l, int = 1) : {_SIZE}",
     )),
-    "list_of_a_class_template": (_LISTED, listed(
+    "list_of_a_class_template": ("initializer_list_constructor_added", listed(
         "typedef std::initializer_list<T> L;", f"A(L l) : {_SIZE}",
         template=_TEMPLATED,
     )),
-    "private_list": (_LISTED, listed(
+    "private_list": ("initializer_list_constructor_added", listed(
         "", f"private: A(std::initializer_list<int> l) : {_SIZE}",
     )),
-    "control_list_and_more": (_LISTED, listed(
+    "control_list_and_more": ("initializer_list_constructor_added", listed(
         "", f"A(std::initializer_list<int> l, char *) : {_SIZE}", control=True,
     )),
-    "control_no_old_braces": (_LISTED, Case(
+    "control_no_old_braces": ("initializer_list_constructor_added", Case(
         "#include <initializer_list>\nstruct A { int n; A() : n(3) {} };",
         "#include <initializer_list>\nstruct A { int n; A() : n(3) {} "
         f"A(std::initializer_list<int> l) : {_SIZE} }};",

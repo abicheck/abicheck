@@ -16,7 +16,9 @@ from typing import NamedTuple
 
 import pytest
 
-from tests.test_source_names_integration import build, compare, pytestmark  # noqa: F401
+from tests.test_source_names_integration import build, compare, pytestmark as _TOOLS
+
+pytestmark = [pytest.mark.integration, *_TOOLS]
 
 REJECTS, DIFFERS, SAME = "rejects", "differs", "same"
 

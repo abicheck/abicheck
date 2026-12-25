@@ -14,7 +14,6 @@ needs no other proof.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Protocol
 
@@ -136,9 +135,6 @@ def unresolved_alias_use(old: AliasSide, new: AliasSide, alias: str) -> str | No
             if names(value):
                 return name
     for name, value in templates.items():
-        if any(
-            names(result) or any(map(names, parameters))
-            for result, parameters, _ in json.loads(value)
-        ) and instance_unmatched(old, new, name):
+        if names(value) and instance_unmatched(old, new, name):
             return name
     return None
