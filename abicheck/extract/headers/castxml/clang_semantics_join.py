@@ -92,7 +92,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v115"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v116"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -566,7 +566,7 @@ def join_clang_semantics(
             None,
             templates,
             None,
-            inline_reach=InlineReach() if any(inline_scope) else None,
+            inline_reach=InlineReach(private_access={}) if any(inline_scope) else None,
             source_names=NO_SOURCE_NAMES,
         )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
