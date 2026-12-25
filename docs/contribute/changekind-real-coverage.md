@@ -352,7 +352,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `behavioural_default_changed` | RISK | 0 | 0 | 1 |
 | `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |
 | `class_template_specialization_changed` | RISK | 0 | 0 | 2 |
-| `concept_added` | COMPATIBLE | 0 | 0 | 1 |
+| `concept_added` | COMPATIBLE | 0 | 0 | 2 |
 | `concept_removed` | API_BREAK | 0 | 0 | 3 |
 | `constant_added` | COMPATIBLE | 0 | 0 | 1 |
 | `constant_changed` | API_BREAK | 1 | 0 | 9 |
