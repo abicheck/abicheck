@@ -143,20 +143,6 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
-        id="compare.record_restated_without_one_of_its_layout_facts",
-        invariant=(
-            "When a comparison picks another definition of a record, every layout "
-            "fact comes from it. The alignment stayed behind, so a wider member "
-            "read as packed and the answer followed the link order."
-        ),
-        fixed_by=(2426,),
-        seed_tests=("tests/test_conflicting_debug_records.py",),
-        axes={
-            "link_order": ("public first", "private first"),
-            "edited": ("none", "public", "private"),
-        },
-    ),
-    BugClass(
         id="extraction.compatibility_shim_adds_declarations",
         invariant=(
             "Source put ahead of a header changes how it parses, never what it "

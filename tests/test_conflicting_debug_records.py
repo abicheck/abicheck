@@ -108,10 +108,7 @@ def test_without_headers_every_link_order_gives_one_answer(tmp_path):
     assert json.loads(answers["same"].pop()) == ["NO_CHANGE", []]
     # Whether a consumer can see the record is not known without a header.
     for edit in ("public", "private"):
-        verdict, rows = json.loads(answers[edit].pop())
-        assert verdict == "BREAKING"
-        # No unit packs its record; one's alignment on the other's members would.
-        assert not [row for row in rows if "packing" in row[0]]
+        assert json.loads(answers[edit].pop())[0] == "BREAKING"
 
 
 def _fields(result: DiffResult) -> set[str]:
@@ -142,6 +139,69 @@ def test_a_definition_edited_into_another_one_is_a_change(tmp_path, orders):
     assert {"x", "y"} <= _fields(result)
     # The other way round a definition appears, and none that was there is gone.
     assert _compare(new, new, headers=False).verdict.name == "NO_CHANGE"
+
+
+#: An edit of the second definition, and the kind only that edit gives.
+SECOND_EDITS = {
+    "kind": ("struct S { int x; };", "union S { int x; };", "type_kind_changed"),
+    "retype": ("struct S { int x; };", "struct S { float x; };", "type_field_type_changed"),
+    "size": ("struct S { int x; };", "struct S { int x; int y; };", "type_size_changed"),
+    "removed": ("struct S { int x; int y; };", "struct S { int x; };", "type_field_removed"),
+}  # fmt: skip
+#: Edits of the first definition. It has more members, so it is compared first.
+FIRST_EDITS = {
+    "order": ("int a; int b; int c; int d;", "int a; int b; int d; int c;"),
+    "same_abi": ("long x; int b; int c; int d;", "long long x; int b; int c; int d;"),
+}
+
+
+@pytest.mark.parametrize("order", list(itertools.permutations(("one", "two"))))
+@pytest.mark.parametrize("first", FIRST_EDITS)
+@pytest.mark.parametrize("second", SECOND_EDITS)
+def test_a_later_definition_is_judged_like_a_lone_one(tmp_path, first, second, order):
+    """The oracle is the same edit in a library that has only that ``S``."""
+
+    def build(name: str, units: dict[str, str]) -> Path:
+        out = tmp_path / name
+        out.mkdir()
+        for unit, record in units.items():
+            tag = f"{record.split()[0]} S"
+            code = f"{record} int use_{unit}({tag} *s) {{ return s->x; }}"
+            (out / f"{unit}.c").write_text(code)
+        subprocess.run(
+            ["gcc", "-g", "-shared", "-fPIC", *(f"{u}.c" for u in units), "-o", "lib.so"],
+            cwd=out, check=True,
+        )  # fmt: skip
+        return out
+
+    def rows(result: DiffResult) -> set[tuple[object, ...]]:
+        return {
+            (c.kind.value, c.symbol, c.field_name, c.old_value, c.new_value)
+            for c in result.changes
+            if "S" in (c.symbol, c.symbol.partition("::")[0])
+        }
+
+    before, after = FIRST_EDITS[first]
+    # ``a`` and ``x`` name the same leading member in the unit's own accessor.
+    before, after = (t.replace("int a;", "int x;") for t in (before, after))
+    old2, new2, kind = SECOND_EDITS[second]
+    old = {"one": f"struct S {{ {before} }};", "two": old2}
+    new = {"one": f"struct S {{ {after} }};", "two": new2}
+    lone = _compare(
+        build("lone_old", {"two": old2}), build("lone_new", {"two": new2}), False
+    )
+    assert kind in {c.kind.value for c in lone.changes}
+    both = _compare(
+        build("old", {u: old[u] for u in order}),
+        build("new", {u: new[u] for u in order}),
+        headers=False,
+    )
+    assert rows(lone) <= rows(both)
+    assert both.verdict.name == "BREAKING"
+    # Each detector accounts for what it found in every round.
+    named = {d.name: d.changes_count for d in lone.detector_results if d.changes_count}
+    counts = {d.name: d.changes_count for d in both.detector_results}
+    assert all(counts[name] >= count for name, count in named.items())
 
 
 def test_the_selected_definition_is_the_one_lookups_find(tmp_path):

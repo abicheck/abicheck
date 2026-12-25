@@ -516,7 +516,7 @@ def reconcile_packed_c_layout(
         )
     ):
         records = compiled_packed_bitfields(records, dwarf_meta)
-        from ..model.semantic_ir_record_layout import with_compiled_record_layout
+        from ..model.semantic_ir_record_layout import with_compiled_record_sizes
 
-        header_ir = with_compiled_record_layout(header_ir, ast_result.types, records)
+        header_ir = with_compiled_record_sizes(header_ir, ast_result.types, records)
     return records, header_ir
