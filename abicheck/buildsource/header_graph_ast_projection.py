@@ -89,6 +89,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from ..deadline import check as check_deadline
 from ..errors import SnapshotError
 from ..extract.headers.clang.ast_inner import (
     MalformedClangAstError as MalformedClangAstError,
@@ -110,6 +111,7 @@ from ..model.source_graph_coverage import (
 )
 from ..process_resources import BudgetedExecutor
 from ..storage.acyclic_json import gc_paused
+from ..storage.ast_handoff import current_ast_handoff
 from .ast_special_members import collect_special_member_names
 from .call_graph import (
     augment_graph_with_calls,
@@ -692,8 +694,20 @@ class HeaderGraphBisectionMemo:
     def enter(self, scope: ExitStack, key: Hashable) -> None:
         """Hold *key*'s slot for the rest of *scope*; raise
         :class:`MemoizedParseFailure` when a sibling already learned this
-        whole-tree parse fails."""
-        scope.enter_context(self.slot(key))
+        whole-tree parse fails.
+
+        A sibling holds the slot until its dump is done, and that dump can be
+        waiting for the declarations this thread's dump is producing. So this
+        thread's dump stops waiting for it before the wait starts; its own
+        clang run then shares the sibling's through the AST cache."""
+        with self._lock:
+            key_lock = self._key_locks.setdefault(key, threading.Lock())
+        if not key_lock.acquire(blocking=False):
+            if (handoff := current_ast_handoff()) is not None:
+                handoff.stored()
+            while not key_lock.acquire(timeout=0.1):
+                check_deadline()
+        scope.callback(key_lock.release)
         hit = self.get(key)
         if hit is not None:
             raise MemoizedParseFailure(hit)

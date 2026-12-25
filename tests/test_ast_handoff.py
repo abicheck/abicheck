@@ -12,13 +12,15 @@ import os
 import shutil
 import subprocess
 import threading
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from abicheck.buildsource.header_graph_ast_projection import HeaderGraphBisectionMemo
 from abicheck.deadline import DeadlineExceeded, deadline_scope
-from abicheck.storage.ast_handoff import DEFERRED, AstHandoff
+from abicheck.storage.ast_handoff import DEFERRED, AstHandoff, ast_handoff_scope
 from abicheck.storage.derived_ast import DerivedAstArtifact
 from tests._abicheck_subprocess import abicheck_command
 
@@ -82,6 +84,70 @@ def test_only_the_first_existing_document_is_deferred(tmp_path: Path) -> None:
     document.write_text("{}")
     assert handoff.first_offer(document) == (DEFERRED,)
     assert handoff.first_offer(document) is None
+
+
+@pytest.mark.parametrize("members", [2, 3, 5])
+@pytest.mark.parametrize("producer", ["first", "last"])
+def test_members_of_one_header_tree_never_wait_for_each_other(
+    members: int, producer: str
+) -> None:
+    """Every member's graph queues for one slot, held until its dump is done.
+    One dump produces the declarations of all, and waits for its own graph."""
+    memo, handoffs = HeaderGraphBisectionMemo(), [AstHandoff() for _ in range(members)]
+    produced = threading.Event()
+    leader = 0 if producer == "first" else members - 1
+    first_holds = threading.Event()
+    errors: list[BaseException] = []
+
+    def graph(index: int) -> None:
+        handoff = handoffs[index]
+        try:
+            with (
+                deadline_scope(10),
+                ast_handoff_scope(handoff),
+                ExitStack() as scope,
+            ):
+                if index:
+                    first_holds.wait(5)
+                memo.enter(scope, "headers")
+                first_holds.set()
+                handoff.hand_over(
+                    DerivedAstArtifact(DEFERRED, True, None), lambda *_: None
+                )
+        except BaseException as exc:
+            errors.append(exc)
+
+    def dump(index: int) -> None:
+        try:
+            with deadline_scope(10):
+                if index == leader:
+                    handoffs[index].wait_stored()
+                    produced.set()
+                assert produced.wait(10)
+        except BaseException as exc:
+            errors.append(exc)
+        finally:
+            handoffs[index].finish()
+
+    threads = [
+        threading.Thread(target=work, args=(index,), daemon=True)
+        for index in range(members)
+        for work in (graph, dump)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(20)
+    assert errors == [] and not any(thread.is_alive() for thread in threads)
+
+
+def test_an_uncontended_slot_keeps_the_dump_waiting_for_the_ast() -> None:
+    """The dump reads the graph's AST only if it waits for it."""
+    handoff = AstHandoff()
+    with ast_handoff_scope(handoff), ExitStack() as scope:
+        HeaderGraphBisectionMemo().enter(scope, "headers")
+        with deadline_scope(0.05), pytest.raises(DeadlineExceeded):
+            handoff.wait_stored()
 
 
 def _dump(

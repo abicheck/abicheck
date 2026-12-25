@@ -287,6 +287,25 @@ CONCURRENCY_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="concurrency.lock_held_across_a_wait_for_a_sibling",
+        invariant=(
+            "Members of one release that share a header tree finish whatever "
+            "order their dumps and header graphs start in. A graph holds the "
+            "tree's slot until its dump is done, a dump waits for the member "
+            "that produces the shared declarations, and that member waits for "
+            "its own graph, so a graph that must queue for the slot first "
+            "tells its dump not to wait for it. With no queue the dump still "
+            "waits, so clang still runs once."
+        ),
+        fixed_by=(),
+        seed_tests=(
+            "tests/test_ast_handoff.py",
+            "tests/test_l2_ast_acquisition_singleflight.py",
+        ),
+        public_surfaces=("cli",),
+        axes={"members": ("2", "3", "5"), "producer": ("first", "last")},
+    ),
+    BugClass(
         id="storage.package_gc_or_lock_breaks_a_live_package",
         invariant=(
             "Collecting a ProjectSnapshot package's superseded refs and "
