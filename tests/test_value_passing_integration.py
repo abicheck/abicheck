@@ -509,13 +509,11 @@ def test_an_undecided_move_is_stated(
     tmp_path: Path, old_record: str, new_record: str, declined: bool
 ) -> None:
     """A 32-byte vector's place depends on the caller's CPU flags on x86-64.
-    Elsewhere it always goes by address."""
+    The AArch64 model reads no vector that wide either; Win64 has no model."""
     body = "void take(union R r) { (void)r; }"
     old, _ = _build(tmp_path / "old", "gcc", WIDE + old_record, body)
     new, _ = _build(tmp_path / "new", "gcc", WIDE + new_record, body)
     _, kinds = _compare(old, new)
     report = (new.parent / "report.json").read_text()
     assert "value_abi_trait_changed" not in kinds
-    assert ("not decided on this target" in report) == (
-        declined and not WIN64 and not HOST_IS_AARCH64
-    )
+    assert ("not decided on this target" in report) == (declined and not WIN64)

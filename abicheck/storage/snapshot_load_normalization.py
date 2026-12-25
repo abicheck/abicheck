@@ -61,6 +61,7 @@ from .closure_marking import (
     source_proven_marker_free,
 )
 from .guards import decision_key, identity_text, mapping as _mapping_guard, strict_int
+from .macho_data_exports import hold_macho_data_exports_as_variables
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
@@ -225,6 +226,7 @@ def backfill_missing_elf_binding(snap: AbiSnapshot) -> None:
     answer for such a name, so the stored value is not kept.
     """
     if snap.elf is None:
+        hold_macho_data_exports_as_variables(snap)
         stamp_macho_elf_binding(snap)
         return
     elf = snap.elf

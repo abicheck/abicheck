@@ -144,7 +144,7 @@ def _dump(
 ) -> tuple[dict[str, Any], int]:
     """The snapshot, and how many times clang wrote an AST for it."""
     from abicheck.extract.headers.clang import backend
-    from abicheck.serialization import snapshot_to_dict
+    from abicheck.serialization import save_snapshot
     from abicheck.workflows.dump import header_graph_prefetch as prefetch
     from abicheck.workflows.dump.native import run_dump
 
@@ -162,12 +162,12 @@ def _dump(
         patch.setitem(defaults, "run_ast", counting)
         if not shared:
             patch.setattr(prefetch, "AstHandoff", lambda: None)
-        snapshot = snapshot_to_dict(
-            run_dump(library, "elf", [header], [], "1.0", "c++")
-        )
-    snapshot.pop("created_at", None)
-    text = json.dumps(snapshot, sort_keys=True)
-    return json.loads(text), sum("-ast-dump=json" in cmd for cmd in runs)
+        snapshot = run_dump(library, "elf", [header], [], "1.0", "c++")
+    # The stored document: a flat one has no place for a Mach-O image's sizes.
+    out = header.parent / f"snapshot-{shared}.json"
+    save_snapshot(snapshot, out)
+    document = json.loads(out.read_text(), object_hook=_without_time)
+    return document, sum("-ast-dump=json" in cmd for cmd in runs)
 
 
 def _without_time(node: dict[str, Any]) -> dict[str, Any]:
@@ -250,5 +250,6 @@ def test_release_sides_of_one_header_tree_do_not_wait_for_each_other(
         }
         sides = [str(tmp_path / side) for side in ("old", "new")]
         cmd = [*abicheck_command(), "compare", *sides, "-H", str(header)]
-        done = subprocess.run(cmd, env=env, timeout=120, capture_output=True, text=True)
+        # A circle never ends; a loaded macOS runner took over 120 s without one.
+        done = subprocess.run(cmd, env=env, timeout=600, capture_output=True, text=True)
         assert done.returncode == 0, done.stderr

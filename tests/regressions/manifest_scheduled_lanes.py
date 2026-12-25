@@ -269,4 +269,19 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
             "reader": ("before", "after"),
         },
     ),
+    BugClass(
+        id="extract.export_kind_depends_on_dump_route",
+        invariant=(
+            "Every dump route of one image holds an export as the same kind of "
+            "declaration, code or data, and a stored snapshot of any age agrees. "
+            "The header-free Mach-O route held vtables and typeinfo as functions."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_macho_data_exports_are_variables.py",),
+        axes={
+            "route": ("extractor", "dumper", "cli"),
+            "operand": ("live", "stored", "older"),
+            "section": ("text", "text const", "data const", "data"),
+        },
+    ),
 )

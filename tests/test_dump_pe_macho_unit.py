@@ -9,6 +9,7 @@ import pytest
 
 from abicheck.errors import SnapshotError, ValidationError
 from abicheck.model import AbiSnapshot, Function, Visibility
+from abicheck.model.macho_facts import MachoExport
 
 # ── extract_pe() ──────────────────────────────────────────────────────────────
 
@@ -386,8 +387,7 @@ class TestDumpMacho:
 
         p = tmp_path / "lib.dylib"
         p.write_bytes(b"\xfe\xed\xfa\xce" + b"\x00" * 100)
-        export = MagicMock()
-        export.name = "_myFunc"
+        export = MachoExport("_myFunc")
         macho_meta = MagicMock()
         macho_meta.exports = [export]
         macho_meta.install_name = "libtest.dylib"
@@ -431,10 +431,8 @@ class TestDumpMacho:
 
         p = tmp_path / "lib.dylib"
         p.write_bytes(b"\x00" * 100)
-        exp_named = MagicMock()
-        exp_named.name = "_func"
-        exp_empty = MagicMock()
-        exp_empty.name = ""
+        exp_named = MachoExport("_func")
+        exp_empty = MachoExport("")
         macho_meta = MagicMock()
         macho_meta.exports = [exp_named, exp_empty]
         macho_meta.install_name = "libtest.dylib"
@@ -450,8 +448,7 @@ class TestDumpMacho:
 
         p = tmp_path / "lib.dylib"
         p.write_bytes(b"\x00" * 100)
-        export = MagicMock()
-        export.name = "_ZN3foo3barEv"  # C++ mangled
+        export = MachoExport("_ZN3foo3barEv")  # C++ mangled
         macho_meta = MagicMock()
         macho_meta.exports = [export]
         macho_meta.install_name = "libtest.dylib"
@@ -708,8 +705,7 @@ class TestMachoHeaderScoping:
 
         p = tmp_path / "lib.dylib"
         p.write_bytes(b"\xfe\xed\xfa\xce" + b"\x00" * 100)
-        export = MagicMock()
-        export.name = "_publicFn"
+        export = MachoExport("_publicFn")
         macho_meta = MagicMock()
         macho_meta.exports = [export]
         macho_meta.install_name = "libtest.dylib"
@@ -732,8 +728,7 @@ class TestMachoHeaderScoping:
 
         p = tmp_path / "lib.dylib"
         p.write_bytes(b"\xfe\xed\xfa\xce" + b"\x00" * 100)
-        export = MagicMock()
-        export.name = "_publicFn"
+        export = MachoExport("_publicFn")
         macho_meta = MagicMock()
         macho_meta.exports = [export]
         macho_meta.install_name = "libtest.dylib"

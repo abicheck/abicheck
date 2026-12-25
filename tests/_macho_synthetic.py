@@ -113,7 +113,8 @@ def _segment_commands(
                 0,
                 0,
                 0,
-                0,
+                # A linker marks __text as pure instructions.
+                0x80000400 if sectname == "__text" else 0,
                 0,
                 0,
                 0,
