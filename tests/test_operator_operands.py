@@ -339,13 +339,14 @@ _FORMS_KEPT = {"explicit_is_no_operand", "unrelated"}
 @pytest.mark.parametrize("case", sorted(_FORMS))
 def test_what_an_operand_meant_before(tmp_path: Path, case: str, backend: str) -> None:
     classes, old, new, use = _FORMS[case]
-    if (case, backend) == ("template_of_both", "castxml"):
-        pytest.skip("docs/contribute/known-gaps.md: a class of the client's own")
     operand = "Any<int> any;" if "any" in use else "D d;" if "d %" in use else ""
     client = f"auto f(A &a, B &b) {{ {operand} return {use}; }}\n"
     keeps, kinds = _measure_forms(tmp_path, classes, old, new, client, backend)
     assert keeps is (case in _FORMS_KEPT)
-    assert (ChangeKind.OVERLOAD_ADDED in kinds) is not keeps
+    # docs/contribute/known-gaps.md, "Two client uses": when this fails, the gap
+    # is closed; delete the exception and its sentence there.
+    gap = (case, backend) == ("template_of_both", "castxml")
+    assert (ChangeKind.OVERLOAD_ADDED in kinds) is (not keeps and not gap)
 
 
 # -- the proof on stated facts
