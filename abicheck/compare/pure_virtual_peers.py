@@ -85,12 +85,15 @@ def pure_virtual_pair_changes(
     from .public_surface import public_functions
     from .type_impact import TypeImpact
 
-    new_functions = new.function_map
+    pure = [f for f in old.declarations.functions if f.is_pure_virtual]
+    if not pure:
+        return []
+    old_functions, new_functions = old.function_map, new.function_map
     pairs = [
         (f, peer)
-        for mangled, f in old.function_map.items()
-        if f.is_pure_virtual
-        and mangled not in compared
+        for f in pure
+        if (mangled := f.mangled) not in compared
+        and old_functions.get(mangled) is f
         and (peer := new_functions.get(mangled)) is not None
         and peer.is_pure_virtual
         and not is_confirmed_false(in_public_contract(f))
@@ -118,7 +121,7 @@ def pure_virtual_pair_changes(
     ]
     if not found:
         return []
-    impact = TypeImpact(old, public_functions(old))
+    impact = TypeImpact(old, public_functions(old), new=new)
     return [
         change
         for f, changes in found

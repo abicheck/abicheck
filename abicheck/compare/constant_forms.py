@@ -28,6 +28,7 @@ from ..model.resolved_constants import resolved_constant_values
 from ..model.snapshot import AbiSnapshot
 from ..model.source_contract_evidence import public_reachability
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
+from .macro_inventory_scope import environment_differs, incomparable_context
 
 _MACRO, _ENUMERATOR, _CONSTANT = "macro", "enumerator", "constant"
 
@@ -117,9 +118,6 @@ def join_constant_forms(
     """*changes* with each moved constant's removal and addition as one."""
     if not any(change.kind in _TRIGGERS for change in changes):
         return changes
-    # Local: this module is imported while the detector registry loads.
-    from .public_macro_constants import environment_differs, incomparable_context
-
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     macros = not incomparable_context(left, right)
     before, after = (_Forms(side, macros=macros) for side in (old, new))

@@ -78,8 +78,14 @@ def implicit_member_owner(key: str, f: Function) -> str | None:
     return owner_class_of(f)
 
 
-def _record_names(types: Iterable[RecordType]) -> frozenset[str]:
-    return frozenset(t.qualified_name or t.name for t in types)
+def _record_names(
+    types: Iterable[RecordType], source_scopes: Mapping[str, str]
+) -> frozenset[str]:
+    """Every name a record answers to. An implicit member is keyed without the
+    inline namespaces of its class, so ``a::v1::S`` is present as ``a::S`` too."""
+    return frozenset(t.qualified_name or t.name for t in types) | frozenset(
+        source_scopes.values()
+    )
 
 
 def _maybe_present(own: frozenset[str], other: frozenset[str]) -> frozenset[str]:
@@ -104,12 +110,18 @@ def is_unexported_implicit_member(f: Function) -> bool:
 
 
 def _is_orphan_implicit_member(
-    key: str, f: Function, own: frozenset[str], present: frozenset[str]
+    key: str,
+    f: Function,
+    own: frozenset[str],
+    present: frozenset[str],
+    source_scopes: Mapping[str, str],
 ) -> bool:
     if not is_unexported_implicit_member(f):
         return False
     owner = implicit_member_owner(key, f)
-    if owner is None or owner in present:
+    if owner is None or not present.isdisjoint(
+        (owner, source_scopes.get(owner, owner))
+    ):
         return False
     # An owner its own side does not describe cannot be told from a homonym.
     leaf = owner.rsplit("::", 1)[-1]
@@ -177,7 +189,7 @@ def offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
     return None
 
 
-def _source_scopes(snapshot: AbiSnapshot) -> dict[str, str]:
+def _source_scopes(types: Iterable[RecordType]) -> dict[str, str]:
     """Record qualified name -> the name without its inline namespaces.
 
     Source names ``a::v1::S`` as ``a::S`` when ``v1`` is inline, and the record's
@@ -185,7 +197,7 @@ def _source_scopes(snapshot: AbiSnapshot) -> dict[str, str]:
     left as it is written.
     """
     found: dict[str, list[str]] = {}
-    for record in snapshot.declarations.types:
+    for record in types:
         entity = record.entity_id
         qualified = record.qualified_name
         if entity is None or qualified is None:
@@ -266,23 +278,24 @@ def drop_orphan_implicit_members(
     A side that declares no record at all proves one absent only when the
     other side declares some and the empty one is more than a symbol table.
     """
-    old_records = _record_names(old.declarations.types)
-    new_records = _record_names(new.declarations.types)
+    old_types, new_types = old.declarations.types, new.declarations.types
+    scopes = _source_scopes(old_types), _source_scopes(new_types)
+    old_records = _record_names(old_types, scopes[0])
+    new_records = _record_names(new_types, scopes[1])
     if new_records or (old_records and not new.elf_only_mode):
         present = _maybe_present(old_records, new_records)
         old_map = {
             k: f
             for k, f in old_map.items()
-            if not _is_orphan_implicit_member(k, f, old_records, present)
+            if not _is_orphan_implicit_member(k, f, old_records, present, scopes[0])
         }
     if old_records or (new_records and not old.elf_only_mode):
         present = _maybe_present(new_records, old_records)
         new_map = {
             k: f
             for k, f in new_map.items()
-            if not _is_orphan_implicit_member(k, f, new_records, present)
+            if not _is_orphan_implicit_member(k, f, new_records, present, scopes[1])
         }
-    scopes = _source_scopes(old), _source_scopes(new)
     return (
         drop_replaced_implicit_members(old_map, new_map, scopes),
         drop_replaced_implicit_members(new_map, old_map, scopes[::-1]),

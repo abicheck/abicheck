@@ -40,25 +40,29 @@ class DependencyPresence:
     """Whether a name only one side holds is a dependency's."""
 
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
-        # A library compared for its own ``std::`` surface owns those names.
-        self._exclude_stdlib = stdlib_namespaces_excluded(old, new)
+        self._pair = (old, new)
         self._origins = [s.typedef_origins or {} for s in (old, new)]
+
+    @cached_property
+    def _exclude_stdlib(self) -> bool:
+        """A library compared for its own ``std::`` surface owns those names."""
+        return stdlib_namespaces_excluded(*self._pair)
 
     def owns(self, declaration: RecordType | EnumType) -> bool:
         """Whether *declaration* is a dependency's, by origin or namespace."""
         if declaration.origin is not ScopeOrigin.UNKNOWN:
             return declaration.origin is ScopeOrigin.SYSTEM_HEADER
         identity = declaration.qualified_name or declaration.name
-        return self._exclude_stdlib and identity.startswith(
-            STDLIB_TYPE_NAMESPACE_PREFIXES
+        return (
+            identity.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES) and self._exclude_stdlib
         )
 
     def owns_alias(self, alias: str) -> bool:
         """Whether typedef *alias* is a dependency's, by origin or namespace."""
         return alias in self.typedef_aliases or (
-            self._exclude_stdlib
+            alias.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
             and not any(alias in origins for origins in self._origins)
-            and alias.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
+            and self._exclude_stdlib
         )
 
     @cached_property

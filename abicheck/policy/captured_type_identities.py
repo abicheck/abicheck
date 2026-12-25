@@ -86,4 +86,5 @@ def field_identities(rec: RecordType) -> Iterator[str]:
     fork the exact walk, its resolved identity continues the chain. A field
     without a ``PRESENT`` fact yields nothing, leaving the walk as before."""
     for fld in rec.fields:
-        yield from present_identities(fld.type_identities_fact)
+        if fld.type_identities_fact is not None:
+            yield from present_identities(fld.type_identities_fact)

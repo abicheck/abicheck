@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .execution_cache import memoized
 from .int_spelling import canonical_int_spelling
 
 __all__ = [
@@ -68,6 +69,7 @@ def slot_key(slot: str, *owner: str) -> str:
     return "\t".join((slot, *owner))
 
 
+@memoized(maxsize=1024)
 def parameter_slot(index: int) -> str:
     return f"param{index}"
 

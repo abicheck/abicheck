@@ -8,6 +8,7 @@ import re
 from ..diff_helpers import unplaced_unnamed
 from ..model.aggregate_spelling import parse_aggregate
 from ..model.entities import EmbeddedAggregate
+from ..model.execution_cache import memoized
 
 _PLACEHOLDER = re.compile(r"<(?:anon|enum|unnamed|anonymous)|\((?:unnamed|anonymous)")
 _PLACEHOLDER_TEXT = re.compile(
@@ -19,6 +20,7 @@ _KIND = re.compile(r"\b(?:struct|union|enum)\b")
 QUALIFIER = re.compile(r"\b(?:const|volatile)\b")
 
 
+@memoized(maxsize=65536)
 def is_nameless(spelling: str) -> bool:
     """Whether a producer had no name for the type it spelled."""
     return not re.search(r"\w", _BOUND.sub("", spelling)) or bool(

@@ -83,16 +83,17 @@ def typedef_target(snap: AbiSnapshot, key: str) -> str:
 
 def typedef_spelling_index(snap: AbiSnapshot) -> TypedefSpellingIndex:
     """Build the spelling index for *snap* in one pass over its maps."""
-    qualified = snap.declarations.typedefs_qualified
+    declared = snap.declarations
+    qualified = declared.typedefs_qualified
     tails: dict[str, list[str]] = {}
-    for key, target in (qualified or snap.declarations.typedefs).items():
+    for key, target in (qualified or declared.typedefs).items():
         if target and (qualified or "::" in key):
             tails.setdefault(key.rsplit("::", 1)[-1], []).append(key)
     return TypedefSpellingIndex(
         has_qualified=bool(qualified),
         qualified=frozenset(k for k, t in qualified.items() if t),
         tails={tail: tuple(keys) for tail, keys in tails.items()},
-        bare=frozenset(k for k, t in snap.declarations.typedefs.items() if t),
+        bare=frozenset(k for k, t in declared.typedefs.items() if t),
     )
 
 

@@ -781,11 +781,11 @@ def refine_abi_equivalent_retypes(
             )
         elif (
             change.kind in _SIGNATURE_KINDS
+            and (found := _qualifier_only_respelling(change, index)) is not None
             and not (
                 change.kind is ChangeKind.FUNC_PARAMS_CHANGED
                 and index.slots.hides_parameter_change(change.symbol)
             )
-            and (found := _qualifier_only_respelling(change, index)) is not None
         ):
             result.extend(found)
         else:

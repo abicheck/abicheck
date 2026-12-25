@@ -311,7 +311,7 @@ def _existing_field_changes(
     name: str,
     old_fields: dict[str, FieldInfo],
     new_fields: dict[str, FieldInfo],
-    respelled: Callable[[str, str], bool],
+    respelled: Callable[[str, str], bool] = lambda _record, _member: False,
 ) -> list[Change]:
     """Offset and type drift for fields present on both sides."""
     changes: list[Change] = []

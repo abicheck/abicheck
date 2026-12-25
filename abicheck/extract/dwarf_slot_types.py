@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from ..dwarf_utils import base_type_name, decode_member_location, resolve_type_die
 from ..model import Function, Param, RecordType, Variable
 from ..model.resolved_type import (
     FIELD_SLOT,
@@ -33,6 +34,7 @@ from ..model.resolved_type import (
     render,
     slot_key,
 )
+from .dwarf_records import bitfield_offset_bits
 from .dwarf_refs import resolve_die_ref
 
 __all__ = ["SlotTypes"]
@@ -55,7 +57,8 @@ _TEMPLATE_PARAMETERS = frozenset(
 #: On a type DIE each of these says more than the type it refers to.
 _SPECIAL = ("DW_AT_alignment", "DW_AT_address_class", "DW_AT_GNU_vector")
 _NORMAL_CONVENTION = 1
-_MARK = re.compile("\x01(\\d+)\x01")
+#: ``=`` marks a record or enum without a name that no typedef stands before.
+_MARK = re.compile("\x01(=?)(\\d+)\x01")
 
 
 def _text(die: Any, name: str) -> str:
@@ -125,14 +128,21 @@ class SlotTypes:
         if any(name in die.attributes for name in _SPECIAL) and tag not in _RECORDS:
             raise Unresolved
         if tag in ("DW_TAG_base_type", "DW_TAG_unspecified_type"):
-            name = _text(die, "DW_AT_name")
+            if not _text(die, "DW_AT_name"):
+                raise Unresolved
+            name = base_type_name(die)
+            if name == "complex" or name.endswith("storage]"):
+                raise Unresolved  # the width the name leaves out is not stated
             return arithmetic(name) or leaf(name)
         if tag in _RECORDS or tag == "DW_TAG_enumeration_type":
             self._look_inside(die, cu, depth)
-            return leaf(f"\x01{die.offset}\x01")
+            unnamed = "" if _text(die, "DW_AT_name") else "="
+            return leaf(f"\x01{unnamed}{die.offset}\x01")
         if tag == "DW_TAG_typedef" and not self._states_alignment(cu):
             raise Unresolved
-        if tag in ("DW_TAG_typedef", "DW_TAG_restrict_type"):
+        if tag == "DW_TAG_typedef":
+            return _named_by_typedef(self._target(die, cu, depth))
+        if tag == "DW_TAG_restrict_type":
             return self._target(die, cu, depth)
         if tag in _QUALIFIERS:
             return qualify(self._target(die, cu, depth), _QUALIFIERS[tag])
@@ -213,16 +223,13 @@ class SlotTypes:
                     return
                 if child.tag != "DW_TAG_member":
                     continue
-                place = _number(child, "DW_AT_data_member_location")
-                bit = _number(child, "DW_AT_data_bit_offset")
-                width = _number(child, "DW_AT_bit_size")
-                where = ",".join(
-                    "" if n is None else str(n) for n in (place, bit, width)
-                )
+                where = _place(child, cu)
                 text = render(self._target(child, cu, depth))
                 members.append(f"{_text(child, 'DW_AT_name')}:{where}:{text};")
         except Unresolved:
             return
+        if not members and size not in (0, 1):
+            return  # GCC leaves the members of a transparent union out
         self._shapes[die.offset] = f"{_RECORDS[die.tag]}[{size}]{{{''.join(members)}}}"
 
     # -- after the walk -----------------------------------------------------
@@ -232,8 +239,10 @@ class SlotTypes:
 
         def name(match: re.Match[str]) -> str:
             nonlocal missing
-            offset = int(match[1])
-            known = names.get(offset)
+            offset = int(match[2])
+            # A type unit joins a member's own record with an equal one that a
+            # typedef names; the member still declares a record without a name.
+            known = None if match[1] else names.get(offset)
             if known is None and depth < _MAX_DEPTH and offset in self._shapes:
                 known = self._named(self._shapes[offset], names, depth + 1)
             if known is None or offset in self._ambiguous:
@@ -279,6 +288,36 @@ class SlotTypes:
             if known is None or table.setdefault(key, known) != known:
                 dropped.add(key)
         return {key: text for key, text in table.items() if key not in dropped}
+
+
+def _named_by_typedef(rtype: RType) -> RType:
+    """*rtype* where a typedef names it: an unnamed record answers to it."""
+    if rtype[0] == "leaf" and str(rtype[2]).startswith("\x01="):
+        return ("leaf", rtype[1], rtype[2].replace("=", "", 1))
+    return rtype
+
+
+def _place(member: Any, cu: Any) -> str:
+    """Where *member* lies, however its DWARF version writes that: its bit
+    offset, and the width of a bit-field."""
+    attr = member.attributes.get("DW_AT_data_member_location")
+    start = decode_member_location(None if attr is None else attr.value)
+    width = _number(member, "DW_AT_bit_size")
+    if width is None:
+        bits = None if start is None else start * 8
+    else:
+        size = None
+        if "DW_AT_byte_size" not in member.attributes:
+            storage = resolve_type_die(member, cu)
+            for _ in range(_MAX_DEPTH):
+                if storage is None or "DW_AT_byte_size" in storage.attributes:
+                    break
+                storage = resolve_type_die(storage, cu)
+            size = None if storage is None else _number(storage, "DW_AT_byte_size")
+        bits = bitfield_offset_bits(member, cu, start, size, width)
+    if bits is None:
+        raise Unresolved
+    return f"{bits}" if width is None else f"{bits}:{width}"
 
 
 def _bounds(die: Any) -> list[str]:

@@ -356,8 +356,8 @@ def _diff_type_pair(
                 _diff_type_fields(name, t_old, t_new),
                 t_old,
                 t_new,
-                old_types.values(),
-                new_types.values(),
+                old_types.values,
+                new_types.values,
             )
         )
     changes.extend(_diff_type_bases(name, t_old, t_new))
@@ -1018,7 +1018,6 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     cv_facts_reliable = family_reliable(old, "header_cv") and family_reliable(
         new, "header_cv"
     )
-    types = old.declarations.types, new.declarations.types
 
     for t_old in old_unions.values():
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
@@ -1029,7 +1028,8 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 diff_union_members(t_old, t_new, cv_facts_reliable=cv_facts_reliable),
                 t_old,
                 t_new,
-                *types,
+                lambda: old.declarations.types,
+                lambda: new.declarations.types,
             )
         )
 

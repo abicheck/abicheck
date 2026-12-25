@@ -174,14 +174,14 @@ class ResolvedSlots:
     def hides_parameter_change(self, symbol: str) -> bool:
         """Whether a parameter kept its spelling and provably changed its type,
         so the list cannot be judged by the spellings that differ."""
+        if not self.old or not self.new:
+            return False
         before, after = (side.get(symbol) for side in self.functions)
         return (
             before is not None
             and after is not None
             and any(
-                self.resolved_change(
-                    slot_key(parameter_slot(i), symbol), p.type, q.type
-                )
+                self.resolved_change((parameter_slot(i), symbol), p.type, q.type)
                 for i, (p, q) in enumerate(zip(before.params, after.params))
             )
         )
@@ -194,16 +194,18 @@ class ResolvedSlots:
         return key in self.old and key in self.new
 
     def resolved_change(
-        self, key: str, written_old: str, written_new: str
+        self, slot: tuple[str, ...], written_old: str, written_new: str
     ) -> tuple[str, str] | None:
-        """Both types of a slot whose one spelling names two types.
+        """Both types of a slot (:func:`slot_key`'s arguments) whose one spelling
+        names two types.
 
         ``None`` too when an alias the spelling mentions was itself retargeted:
         that is reported once, on the alias. A header declares every unnamed
         record it uses, so its members are compared there; DWARF may keep
         nothing but the slot."""
-        if not self.one_producer:
+        if not self.one_producer or not self.old or not self.new:
             return None
+        key = slot_key(*slot)
         before, after = self.old.get(key), self.new.get(key)
         if (
             before is None
@@ -231,6 +233,8 @@ def _respelled(change: Change, slots: ResolvedSlots) -> bool:
         return slots.same_alias(change.qualified_name or symbol, before, after)
     owner, field = change.qualified_name or symbol, change.field_name
     if change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED:
+        if before == after:
+            return False  # one type, whose size in the debug information changed
         head, _, member = symbol.rpartition("::")
         field = field or member
         outer, _, leaf = owner.rpartition("::")
@@ -257,6 +261,8 @@ def drop_same_type_respellings(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without the retypes whose slots kept their type."""
+    if not any(change.kind in _KINDS for change in changes):
+        return changes
     if not old.resolved_slot_types or not new.resolved_slot_types:
         return changes
     slots = ResolvedSlots(old, new)

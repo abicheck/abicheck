@@ -123,11 +123,12 @@ def dwarf_layout_types_or_empty(
     from ..dwarf_snapshot import extract_dwarf_declarations
 
     declarations = extract_dwarf_declarations(so_path, elf_meta, session=session)
+    slots = declarations.resolved_slot_types
     dwarf_meta.function_signatures = capture_dwarf_function_signatures(
-        declarations.functions
+        declarations.functions, slots
     )
     dwarf_meta.variable_signatures = capture_dwarf_variable_signatures(
-        declarations.variables
+        declarations.variables, slots
     )
     return list(declarations.types) if is_clang_backend else []
 

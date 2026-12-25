@@ -31,6 +31,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 from ..model import AbiSnapshot, AccessLevel, RecordType
+from ..model.aggregate_spelling import aggregate_spelling
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
@@ -112,7 +113,10 @@ def _collect(
     for member in record.fields:
         if member.offset_bits is None:
             return False
-        out.members.add((at + member.offset_bits, member.name, member.type))
+        # An unnamed type is what it declares, which its placeholder leaves out.
+        shape = (record.embedded_aggregates or {}).get(member.name)
+        spelled = member.type if shape is None else aggregate_spelling(shape)
+        out.members.add((at + member.offset_bits, member.name, spelled))
         if public and member.access == AccessLevel.PUBLIC:
             out.public.add((at + member.offset_bits, member.name))
     labels = names.value or []

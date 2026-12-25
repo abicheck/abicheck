@@ -34,7 +34,7 @@ from ....model.resolved_type import (
     slot_key,
 )
 from ..convention_macros import stored_convention_macros
-from .ast_inner import ast_inner
+from .ast_inner import ast_inner, stated_flag
 from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
 
@@ -185,7 +185,7 @@ class _Resolver(NameLookup):
         if convention not in self.default_conventions:
             suffix += f" __attribute__(({convention}))"
         types = [self.tree(child, depth + 1) for child in children]
-        return function(types[0], types[1:], bool(node.get("variadic")), suffix)
+        return function(types[0], types[1:], stated_flag(node, "variadic"), suffix)
 
     def _declared(self, node: dict[str, Any], depth: int) -> RType:
         entity = self.scopes.by_id.get(str((node.get("decl") or {}).get("id")))

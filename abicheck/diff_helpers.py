@@ -475,6 +475,7 @@ _LOCATED_UNNAMED_RE = re.compile(
 _DECLARATOR_RE = re.compile(r"[*&]|\[\w*\]")
 
 
+@memoized(maxsize=65536)
 def unplaced_unnamed(spelling: str) -> str:
     """*spelling* without the position of an unnamed type in its header."""
     return _LOCATED_UNNAMED_RE.sub(r"<unnamed \1>", spelling)

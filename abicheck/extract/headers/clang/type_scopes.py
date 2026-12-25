@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 from ....model.resolved_type import Unresolved
-from .ast_inner import ast_inner
+from .ast_inner import ast_inner, stated_flag
 
 __all__ = ["END", "Entity", "Scope", "TypeScopes"]
 
@@ -164,7 +164,7 @@ class TypeScopes:
                 scope,
                 name or "(anonymous namespace)",
                 # The members of an unnamed namespace are found outside it.
-                inline=bool(node.get("isInline")) or not name,
+                inline=stated_flag(node, "isInline") or not name,
                 position=self._count,
             )
         self.namespace_ids[str(node.get("id"))] = inner

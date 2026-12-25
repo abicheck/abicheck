@@ -24,6 +24,7 @@ from abicheck.model import (
     Variable,
 )
 from abicheck.model.entities import EnumType
+from abicheck.model.fact import Fact
 
 
 def _fn(name: str, parameter: str, returns: str = "void") -> Function:
@@ -174,3 +175,31 @@ def test_matches_a_transitive_closure_on_random_graphs(seed: int) -> None:
             if reaches[f.mangled.removeprefix("use_"), part]
         }
         assert {m for _, m in impact.symbols_for(part)} == expected, (part, edges)
+
+
+@pytest.mark.parametrize(
+    ("identity", "recorded", "reached"),
+    [
+        ("a::T", "b::T", False),
+        ("a::T", "a::T", True),
+        # An inline or unnamed scope one of the names leaves out.
+        ("a::T", "a::v1::T", True),
+        ("a::v1::T", "a::T", True),
+        ("T", "b::T", True),
+        (None, "b::T", True),
+    ],
+)
+def test_an_identity_rules_out_a_homonym_of_another_scope(
+    identity: str | None, recorded: str, reached: bool
+) -> None:
+    """``T`` in the slot is ``a::T``, of which nothing else is recorded."""
+    use = _fn("use", "T *")
+    if identity is not None:
+        use.params[0].type_identities_fact = Fact.present((identity,))
+    snap = AbiSnapshot(
+        library="l",
+        version="1",
+        functions=[use],
+        types=[_record("T", "int", qualified_name=recorded)],
+    )
+    assert _users(snap, recorded) == ({"use"} if reached else set())

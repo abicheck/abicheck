@@ -334,7 +334,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.diff_cxx_rules::_less_than_led_operator_token_len::affix.startswith:tok": "spelling",
     "abicheck.diff_cxx_rules::_operator_angle_token_len::affix.startswith:tok": "spelling",
     "abicheck.diff_cxx_rules::_split_at_top_level_separators::affix.startswith:'::'": "spelling",
-    "abicheck.diff_cxx_rules::owner_class_of::affix.startswith:'operator '": "spelling",
+    "abicheck.diff_cxx_rules::owner_of_name::affix.startswith:'operator '": "spelling",
     "abicheck.diff_cxx_rules::qualified_name_scope_components::affix.startswith:'operator '": "spelling",
     "abicheck.diff_default_value_reliability::<module>::re:'^expr:[0-9a-f]{16}$'": "own_format",
     "abicheck.diff_elf_layout::<module>::re:'^_ZTh(?P<offset>n?\\\\d+)_(?P<base>.+)$'": "grammar",

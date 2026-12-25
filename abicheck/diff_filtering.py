@@ -47,6 +47,7 @@ from .compare.type_symbol_disambiguation import _collect_function_type_refs
 from .model import AbiSnapshot, Function
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.execution_cache import per_object
 from .model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from .model.surface_facts import is_abi_visible
 
@@ -132,27 +133,28 @@ def _build_location_index(
     new: AbiSnapshot,
 ) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
     """Build type, function, and variable location lookup dicts from snapshots."""
+    before, after = old.declarations, new.declarations
     type_loc: dict[str, str] = {}
-    for t in old.declarations.types:
+    for t in before.types:
         if t.source_location:
             type_loc[t.name] = t.source_location
-    for t in new.declarations.types:
+    for t in after.types:
         if t.source_location:
             type_loc.setdefault(t.name, t.source_location)
 
     func_loc: dict[str, str] = {}
-    for f in old.declarations.functions:
+    for f in before.functions:
         if f.source_location:
             func_loc[f.mangled] = f.source_location
-    for f in new.declarations.functions:
+    for f in after.functions:
         if f.source_location:
             func_loc.setdefault(f.mangled, f.source_location)
 
     var_loc: dict[str, str] = {}
-    for v in old.declarations.variables:
+    for v in before.variables:
         if v.source_location:
             var_loc[v.mangled] = v.source_location
-    for v in new.declarations.variables:
+    for v in after.variables:
         if v.source_location:
             var_loc.setdefault(v.mangled, v.source_location)
 
@@ -416,7 +418,7 @@ def _enrich_affected_symbols(
 
     from .compare.type_impact import add_indirect_users, changed_type_namer
 
-    type_name = changed_type_namer(type_changes, old, new)
+    type_name = per_object(changed_type_namer(type_changes, old, new))
     affected_types = {type_name(c) for c in type_changes}
 
     old_pub = impact_candidate_functions(old)
@@ -433,7 +435,9 @@ def _enrich_affected_symbols(
         affected_types, old, new, old_pub, type_to_funcs, type_to_mangled
     )
     # Every other way to it: typedef, base, field, owning class, variable.
-    add_indirect_users(affected_types, old, old_pub, type_to_funcs, type_to_mangled)
+    add_indirect_users(
+        affected_types, old, new, old_pub, type_to_funcs, type_to_mangled
+    )
 
     # Assign to changes — include both demangled names (display) and
     # mangled names (appcompat matching, FIX-A Part 3).

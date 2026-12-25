@@ -9,10 +9,9 @@ value changed.
 
 from __future__ import annotations
 
+from ...compare.macro_inventory_scope import environment_differs, incomparable_context
 from ...compare.public_macro_constants import (
     declared_names,
-    environment_differs,
-    incomparable_context,
     selector_values,
     unverified_macros,
 )
