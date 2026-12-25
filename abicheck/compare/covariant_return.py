@@ -39,6 +39,8 @@ cv or pointer-kind difference, or a class it cannot find keeps the break.
 
 from __future__ import annotations
 
+from collections import Counter
+
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
@@ -153,10 +155,11 @@ def _bases_at_zero(snap: AbiSnapshot, rec: RecordType) -> list[str]:
     direct = fact.value if fact.is_present and fact.value else ()
     known = [d.identity for d in direct] if len(direct) == len(bases) else []
     leaves = [b.rpartition("::")[2] for b in bases]
+    shared = Counter(leaves)
     found = []
     for at, (base, leaf) in enumerate(zip(bases, leaves, strict=True)):
         offset = rec.base_offsets.get(base)
-        if offset is None and leaves.count(leaf) == 1:
+        if offset is None and shared[leaf] == 1:
             offset = rec.base_offsets.get(leaf)
         if base in virtual or offset != 0:
             continue

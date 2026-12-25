@@ -33,7 +33,9 @@ _LOST = "Every use compiles; an overload that takes R && is now the better match
 #: Class templates of the standard library. A Clang snapshot does not say what an
 #: unrecorded name is, and an alias template such as ``enable_if_t`` can be ``int``.
 _STANDARD_CLASSES = frozenset(
-    "array basic_string basic_string_view bitset complex deque forward_list function "
+    f"{scope}{name}"
+    for scope in ("", "std::")
+    for name in "array basic_string basic_string_view bitset complex deque forward_list function "
     "list map multimap multiset optional pair priority_queue queue set shared_ptr span "
     "stack tuple unique_ptr unordered_map unordered_multimap unordered_multiset "
     "unordered_set variant vector weak_ptr".split()
@@ -64,8 +66,7 @@ def _is_class(ctype: CType, slot: SlotPair) -> bool:
     kind, _, name = str(ctype[2]).partition(" ")
     if kind == "record" or _specializations(slot):
         return True
-    standard = name.removeprefix("std::") in _STANDARD_CLASSES
-    return kind == "?" and len(ctype) > 3 and standard
+    return kind == "?" and len(ctype) > 3 and name in _STANDARD_CLASSES
 
 
 def _own_const(spelling: str | None) -> tuple[bool, str] | None:

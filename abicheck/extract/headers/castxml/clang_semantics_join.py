@@ -566,7 +566,7 @@ def join_clang_semantics(
             None,
             templates,
             None,
-            inline_reach=InlineReach(private_access={}) if any(inline_scope) else None,
+            inline_reach=InlineReach() if any(inline_scope) else None,
             source_names=NO_SOURCE_NAMES,
         )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)

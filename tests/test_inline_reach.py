@@ -963,12 +963,14 @@ def test_private_access_survives_storage_and_a_merge_only_narrows_it() -> None:
     merged = merge_inline_reach([closed, other])
     assert merged is not None
     assert merged.private_access == {"_Zg": None, "_Zh": ("_Zpeek", "class ns::F")}
-    # A document from before the field does not say who can name a member.
+    # A document from before the field closes no member.
     old = InlineReach.from_json({"reached": {}, "symbols": {}, "unresolved": []})
-    assert old.private_access is None
-    for parts in ([closed, old], [old, closed], [closed, None]):
-        partial = merge_inline_reach(parts)
-        assert partial is not None and partial.private_access is None
+    assert old.private_access == {}
+    assert "private_access" not in old.to_json()
+    # A unit without the fact leaves the union partial, which closes no member.
+    partial = merge_inline_reach([closed, None])
+    assert partial is not None
+    assert any(text.startswith("<") for text in partial.unresolved)
 
 
 @pytest.mark.parametrize("bad", [[], {"_Zg": "x"}, {"_Zg": [1]}, "_Zg"])

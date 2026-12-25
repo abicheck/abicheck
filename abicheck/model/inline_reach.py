@@ -52,9 +52,9 @@ class InlineReach:
     unresolved: tuple[str, ...] = ()
     symbols: Mapping[str, str] = field(default_factory=dict)
     #: Private member function -> the friends that the headers leave undefined.
-    #: ``None`` for a member that a consumer can name, or for the whole field
-    #: when it was not collected.
-    private_access: Mapping[str, tuple[str, ...] | None] | None = None
+    #: A member that a consumer can name has no friends listed but ``None``, and
+    #: one that is missing is read the same way.
+    private_access: Mapping[str, tuple[str, ...] | None] = field(default_factory=dict)
 
     @property
     def complete(self) -> bool:
@@ -67,7 +67,7 @@ class InlineReach:
             "symbols": dict(sorted(self.symbols.items())),
             "unresolved": sorted(set(self.unresolved)),
         }
-        if self.private_access is not None:
+        if self.private_access:
             document["private_access"] = {
                 symbol: None if friends is None else sorted(friends)
                 for symbol, friends in sorted(self.private_access.items())
@@ -94,7 +94,7 @@ class InlineReach:
             reached=reached,
             unresolved=tuple(sorted(set(unresolved))),
             symbols=symbols,
-            private_access=_private_access(value.get(_PRIVATE)),
+            private_access=_private_access(value.get(_PRIVATE, {})),
         )
 
 
@@ -113,9 +113,7 @@ def _names_to_bodies(value: object, what: str) -> dict[str, str]:
     return dict(sorted(value.items()))
 
 
-def _private_access(value: object) -> dict[str, tuple[str, ...] | None] | None:
-    if value is None:
-        return None
+def _private_access(value: object) -> dict[str, tuple[str, ...] | None]:
     if not isinstance(value, Mapping):
         raise TypeError("expected private members mapped to undefined friends")
     found: dict[str, tuple[str, ...] | None] = {}
@@ -140,14 +138,14 @@ def merge_inline_reach(parts: Iterable[InlineReach | None]) -> InlineReach | Non
     reached: dict[str, str] = {}
     symbols: dict[str, str] = {}
     unresolved: set[str] = set()
-    access: dict[str, tuple[str, ...] | None] | None = {}
+    access: dict[str, tuple[str, ...] | None] = {}
     seen = missing = False
     for part in parts:
-        access = _merged_access(access, part)
         if part is None:
             missing = True
             continue
         seen = True
+        _merge_access(access, part.private_access)
         for name, body in part.reached.items():
             reached.setdefault(name, body)
         for name, body in part.symbols.items():
@@ -165,20 +163,18 @@ def merge_inline_reach(parts: Iterable[InlineReach | None]) -> InlineReach | Non
     )
 
 
-def _merged_access(
-    merged: dict[str, tuple[str, ...] | None] | None, part: InlineReach | None
-) -> dict[str, tuple[str, ...] | None] | None:
+def _merge_access(
+    merged: dict[str, tuple[str, ...] | None],
+    part: Mapping[str, tuple[str, ...] | None],
+) -> None:
     """A member is closed when it is closed in every unit that declares it."""
-    if merged is None or part is None or part.private_access is None:
-        return None
-    for symbol, friends in part.private_access.items():
+    for symbol, friends in part.items():
         before = merged.get(symbol, ())
         merged[symbol] = (
             None
             if friends is None or before is None
             else tuple(sorted({*before, *friends}))
         )
-    return merged
 
 
 #: Itanium operator codes (``<operator-name>``) and the spelling Clang gives
