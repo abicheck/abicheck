@@ -8,8 +8,8 @@ did not model the table (``None``) proves nothing, so nothing is reported.
 
 from __future__ import annotations
 
-import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Set
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ..demangle import demangle_batch
@@ -21,18 +21,35 @@ from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .declaration_equality import renamer, same_function
 from .diagnostic_attributes import grade_lost_attributes
 from .overload_ambiguity import callable_key
-from .pattern_member_types import PatternAliases, unqualified
+from .pattern_member_types import PatternAliases
+from .rebuilt_selection import (
+    added_function_specializations,
+    added_template_list_constructors,
+)
+from .retargeted_template_use import (
+    instance_unmatched,
+    is_template_instance,
+    unresolved_alias_use,
+)
 from .scope_names import finding, narrowed_member_classes, withdrawn_friends
 from .short_names import short_name_changes
 from .source_name_side import SourceNameSide
 from .special_members import lost_special_members
+from .specialization_aliases import specialized_aliases
 from .template_declarations import (
     body_changes,
-    incomparable_classes,
     parameter_changes,
+    record_name,
     specialization_changes,
     template_additions,
 )
+from .template_functions import (
+    OverloadContext,
+    Signature,
+    template_function_changes,
+)
+from .template_heads import function_head_changes, function_heads
+from .template_layouts import template_layout_changes, template_pattern
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function
@@ -369,207 +386,14 @@ def _attributes(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
             yield change if gained else grade_lost_attributes(change, tokens)
 
 
-Signature = tuple[str, tuple[str, ...], str]
-
-
-def _signatures(value: str) -> list[Signature]:
-    return [(str(r), tuple(map(str, p)), str(q)) for r, p, q in json.loads(value)]
-
-
-def _unpacked(old: tuple[str, ...], new: tuple[str, ...]) -> tuple[str, ...] | None:
-    """*new* with its trailing pack expanded to take the arguments of *old*.
-
-    A pack of ``P(T)...`` deduces each element by itself, so it takes any
-    argument a parameter of the same form took. ``None`` when it does not.
-    """
-    if not new or not (last := keys.decode_parameter(new[-1])).pack:
-        return new
-    head, pack = new[:-1], new[-1]
-    taken = old[len(head) :]
-    forms = {(p.shape, p.pack) for p in map(keys.decode_parameter, taken)}
-    if any(p != pack for p in taken) and forms != {(last.shape, False)}:
-        return None
-    return head + taken
-
-
-def _accepts(old: Signature, new: Signature) -> bool:
-    """Whether every call of *old* is still a call of *new*: the same types,
-    with only defaulted parameters, a trailing pack or a wider qualifier added,
-    or a result that is no longer ``const`` itself."""
-    params = _unpacked(old[1], new[1])
-    if (
-        new[0] not in (old[0], unqualified(old[0]))
-        or old[2] not in ("", new[2])
-        or params is None
-        or len(params) < len(old[1])
-    ):
-        return False
-    return all(
-        after.removesuffix("=") == before.removesuffix("=")
-        and (after.endswith("=") or not before.endswith("="))
-        for before, after in zip(old[1], params, strict=False)
-    ) and all(extra.endswith("=") for extra in params[len(old[1]) :])
-
-
-def _signature_text(name: str, signature: Signature) -> str:
-    result, params, qualifiers = signature
-    text = f"{name}({', '.join(p.removesuffix('=') for p in params)})"
-    return " ".join(filter(None, (result, text, qualifiers)))
-
-
-def _template_overload(
-    name: str, old_set: list[Signature], new_set: list[Signature], constructor: bool
-) -> Change | None:
-    """An overload that extends no old one: it can take over an old call."""
-    gained = [n for n in new_set if not any(_accepts(s, n) for s in old_set)]
-    if not gained:
-        return None
-    text = "; ".join(_signature_text(name, s) for s in gained)
-    # The address of a name with one declaration was unambiguous before.
-    single = len(old_set) == 1 and not constructor
-    return finding(
-        ChangeKind.OVERLOAD_ADDED if single else ChangeKind.FUNC_ADDED,
-        name,
-        f"Template overload added to {name}: {text}",
-        "; ".join(_signature_text(name, s) for s in old_set),
-        text,
-    )
-
-
-def _read(
-    signatures: list[Signature], name: str, side: SourceNameSide
-) -> list[Signature]:
-    """*signatures* with the aliases that *side* declares read through."""
+def _read(side: SourceNameSide, name: str, signature: Signature) -> Signature:
+    """*signature* of the function *name*, the aliases of *side* read through."""
     owner = name.rpartition("::")[0]
-    return [
-        (
-            side.aliases.result(result, owner),
-            tuple(side.aliases.parameter(p, owner) for p in params),
-            qualifiers,
-        )
-        for result, params, qualifiers in signatures
-    ]
-
-
-def _template_function(
-    name: str, before: str, after: str | None, old: SourceNameSide, new: SourceNameSide
-) -> Change | None:
-    old_set, new_set = _signatures(before), _signatures(after or "[]")
-    lost = [s for s in old_set if not any(_accepts(s, n) for n in new_set)]
-    if lost and new_set:
-        read = _read(new_set, name, new)
-        lost = [
-            s
-            for s, r in zip(lost, _read(lost, name, old), strict=True)
-            if not any(_accepts(r, n) for n in read)
-        ]
-        if not lost:
-            # Only the spelling differs: compare what the aliases name.
-            old_set, new_set = _read(old_set, name, old), read
-    display = (
-        name.replace(f"::{CONSTRUCTOR}", f"::{name.split('::')[-2]}")
-        if (name.endswith(CONSTRUCTOR))
-        else name
+    return Signature(
+        side.aliases.result(signature.result, owner),
+        tuple(side.aliases.parameter(p, owner) for p in signature.parameters),
+        signature.qualifiers,
     )
-    if not lost:
-        return _template_overload(display, old_set, new_set, name != display)
-    gained = [n for n in new_set if n not in old_set]
-    was = "; ".join(_signature_text(display, s) for s in lost)
-    if not gained:
-        return finding(
-            ChangeKind.INLINE_FUNCTION_REMOVED,
-            display,
-            f"Template function {was} was removed",
-            was,
-            None,
-        )
-    now = "; ".join(_signature_text(display, s) for s in gained)
-    if {s[1:] for s in lost} <= {n[1:] for n in gained}:
-        # Every call still matches; only what it returns differs. The pattern
-        # has no symbol of its own, so a client meets this when it compiles.
-        change = finding(
-            ChangeKind.FUNC_RETURN_CHANGED,
-            display,
-            f"Template function return type changed: {was} -> {now}",
-            was,
-            now,
-        )
-        change.effective_verdict = Verdict.API_BREAK
-        change.modulation_rule = "func_return_changed.template_pattern"
-        change.modulation_reason = (
-            "The template itself has no library export; an exported "
-            "instantiation is compared by its own symbol."
-        )
-        return change
-    return finding(
-        ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
-        display,
-        f"Template function signature changed: {was} -> {now}",
-        was,
-        now,
-    )
-
-
-def _pattern(value: str) -> tuple[list[str], list[list[str]]]:
-    bases, fields = json.loads(value)
-    return bases, fields
-
-
-def _template_layouts(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
-    """Pattern layouts no compared record shows: neither side holds an
-    instantiation (or the pattern itself), so no layout finding exists."""
-    seen = {
-        (record.qualified_name or record.name).partition("<")[0]
-        for side in (old, new)
-        for record in side.types.values()
-        if "<" in (record.qualified_name or record.name) or record.is_template_pattern
-    }
-    seen |= incomparable_classes(old.table, new.table)
-    after = new.rows(keys.TEMPLATE_CLASS)
-    for name, value in sorted(old.rows(keys.TEMPLATE_CLASS).items()):
-        if name in seen or value == after.get(name):
-            continue
-        if name not in after:
-            yield finding(
-                ChangeKind.TYPE_REMOVED,
-                name,
-                f"Class template {name} was removed",
-                name,
-                None,
-            )
-            continue
-        (old_bases, old_fields), (new_bases, new_fields) = (
-            _pattern(value),
-            _pattern(after[name]),
-        )
-        if old_bases != new_bases:
-            yield finding(
-                ChangeKind.TYPE_BASE_CHANGED,
-                name,
-                f"Base classes of class template {name} changed",
-                ", ".join(old_bases) or None,
-                ", ".join(new_bases) or None,
-            )
-        if old_fields == new_fields:
-            continue
-        before_types, after_types = dict(old_fields), dict(new_fields)
-        kind = (
-            ChangeKind.TYPE_FIELD_REMOVED
-            if before_types.keys() - after_types.keys()
-            else ChangeKind.TYPE_FIELD_ADDED
-            if after_types.keys() - before_types.keys()
-            else ChangeKind.TYPE_FIELD_TYPE_CHANGED
-            if before_types != after_types
-            else ChangeKind.TYPE_FIELD_OFFSET_CHANGED
-        )
-        yield finding(
-            kind,
-            name,
-            f"Data members of class template {name} changed, so every "
-            "specialization a caller instantiates has a new layout",
-            "; ".join(f"{t} {f}" for f, t in old_fields),
-            "; ".join(f"{t} {f}" for f, t in new_fields),
-        )
 
 
 def _inherited(name: str, family: str, new: SourceNameSide) -> bool:
@@ -579,7 +403,7 @@ def _inherited(name: str, family: str, new: SourceNameSide) -> bool:
     if raw is None or leaf == CONSTRUCTOR:
         return False
     scope = owner.rpartition("::")[0]
-    for spelled in _pattern(raw)[0]:
+    for spelled in template_pattern(raw)[0]:
         base = spelled.partition("<")[0]
         for candidate in {base, f"{scope}::{base}" if scope else base}:
             member = f"{candidate}::{leaf}"
@@ -626,10 +450,72 @@ def _variable_templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Ch
             )
 
 
+def _plain_overloads(side: SourceNameSide, name: str) -> list[Signature]:
+    """The functions called *name* that are no templates."""
+    return [
+        Signature(
+            f.return_type,
+            tuple(p.type + ("=" if p.default is not None else "") for p in f.params),
+            "",
+        )
+        for f in side.functions.values()
+        if callable_key(f) == name and not is_template_instance(f)
+    ]
+
+
+def _alias_targets(
+    old: SourceNameSide, new: SourceNameSide, gone: Set[str]
+) -> Iterator[tuple[str, str, str | None]]:
+    """``(name, old target, new target or None)`` of each changed alias."""
+    aliases = new.rows(keys.TEMPLATE_ALIAS)
+    for name, target in sorted(old.rows(keys.TEMPLATE_ALIAS).items()):
+        current = aliases.get(name)
+        if current == target or name.rpartition("::")[0] in gone:
+            continue
+        if current is None and (
+            new.declares(name) or _inherited(name, keys.TEMPLATE_ALIAS, new)
+        ):
+            continue
+        yield name, target, current
+    yield from specialized_aliases(old.table, new.table)
+
+
+def _template_aliases(
+    old: SourceNameSide, new: SourceNameSide, gone: Set[str]
+) -> Iterator[Change]:
+    for name, target, current in _alias_targets(old, new, gone):
+        if current is None:
+            yield finding(
+                ChangeKind.TYPEDEF_REMOVED,
+                name,
+                f"Alias {name} was removed",
+                target,
+                None,
+            )
+            continue
+        change = finding(
+            ChangeKind.TYPEDEF_BASE_CHANGED,
+            name,
+            f"Alias {name} changed its target: {target} -> {current}",
+            target,
+            current,
+        )
+        if (use := unresolved_alias_use(old, new, name)) is None:
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "typedef_base_changed.template_pattern"
+            change.modulation_reason = (
+                "An alias of a template is no part of a binary, and no "
+                "declaration of the library leaves a use of it unresolved."
+            )
+        else:
+            change.description += f"; {use} is declared with it"
+        yield change
+
+
 def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     if any(keys.TEMPLATES_MODELLED not in side.table for side in (old, new)):
         return
-    yield from _template_layouts(old, new)
+    yield from template_layout_changes(old, new)
     old_classes, new_classes = (
         side.rows(keys.TEMPLATE_CLASS).keys() for side in (old, new)
     )
@@ -650,44 +536,31 @@ def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
             )
         ):
             continue
-        change = _template_function(name, value, functions.get(name), old, new)
-        if change is not None:
-            yield change
-    aliases = new.rows(keys.TEMPLATE_ALIAS)
-    for name, target in sorted(old.rows(keys.TEMPLATE_ALIAS).items()):
-        current = aliases.get(name)
-        if current == target or name.rpartition("::")[0] in gone:
-            continue
-        if current is None:
-            if new.declares(name) or _inherited(name, keys.TEMPLATE_ALIAS, new):
-                continue
-            yield finding(
-                ChangeKind.TYPEDEF_REMOVED,
-                name,
-                f"Alias {name} was removed",
-                target,
-                None,
-            )
-        else:
-            change = finding(
-                ChangeKind.TYPEDEF_BASE_CHANGED,
-                name,
-                f"Alias {name} changed its target: {target} -> {current}",
-                target,
-                current,
-            )
-            change.effective_verdict = Verdict.API_BREAK
-            change.modulation_rule = "typedef_base_changed.template_pattern"
-            change.modulation_reason = (
-                "An alias of a template is no part of a binary: a symbol and a "
-                "record member are compared with its target substituted."
-            )
-            yield change
+        yield from template_function_changes(
+            name,
+            value,
+            functions.get(name),
+            OverloadContext(
+                (old.template_defaults, new.template_defaults),
+                (
+                    function_heads(old.table.get(keys.TEMPLATE_HEAD + name)),
+                    function_heads(new.table.get(keys.TEMPLATE_HEAD + name)),
+                ),
+                partial(instance_unmatched, old, new, name),
+                partial(_plain_overloads, old, name),
+                (partial(_read, old, name), partial(_read, new, name)),
+            ),
+        )
+    recorded = frozenset(map(record_name, new.functions.values()))
+    yield from function_head_changes(old.table, new.table, recorded)
+    yield from _template_aliases(old, new, gone)
     yield from template_additions(old, new)
     if all(keys.SPECIALIZATIONS_MODELLED in side.table for side in (old, new)):
         yield from body_changes(old, new)
         yield from parameter_changes(old, new)
         yield from specialization_changes(old, new)
+        yield from added_function_specializations(old.table, new.table)
+        yield from added_template_list_constructors(old.table, new.table)
 
 
 def _special_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
@@ -747,6 +620,7 @@ def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> SourceNameSide:
             if snapshot.std_reexports is None
             else frozenset(snapshot.std_reexports)
         ),
+        template_defaults=snapshot.cxx_template_defaults,
     )
 
 

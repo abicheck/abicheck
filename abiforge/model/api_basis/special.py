@@ -434,7 +434,7 @@ CTOR_EDITS: tuple[ApiEdit, ...] = (
             "SpFill::SpFill(std::initializer_list<int> values) : sum_(0) "
             "{ for (int v : values) sum_ += v; }",
         ),
-        "FUNC_ADDED",
+        "FUNC_ADDED INITIALIZER_LIST_CONSTRUCTOR_ADDED",
     ),
     _edit(
         "ctor_default_withdrawn",

@@ -76,6 +76,7 @@ from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex, requirement_parameter_positions
 from .context import is_builtin_file, node_file
 from .dependent_references import dependent_references
+from .integer_bounds import integer_bound
 from .lambda_aliases import direct_lambda_record, primary_lambda_call_operator
 from .lambda_pack_folds import normalize_pack_folds
 from .source_spans import source_span_reader
@@ -153,36 +154,6 @@ def _type_param_names(children: list[Any]) -> tuple[str, ...]:
         for c in children
         if isinstance(c, dict) and c.get("kind") in _TEMPLATE_PARAM_KINDS
     )
-
-
-_MIRRORED = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
-
-
-def _integer_constant(node: dict[str, Any]) -> int | None:
-    while node.get("kind") in {"ImplicitCastExpr", "ParenExpr"}:
-        inner = [c for c in ast_inner(node) if isinstance(c, dict)]
-        if len(inner) != 1:
-            return None
-        node = inner[0]
-    value = node.get("value") if node.get("kind") == "IntegerLiteral" else None
-    return int(value) if isinstance(value, str) and value.isdigit() else None
-
-
-def _integer_bound(
-    expr: dict[str, Any], inner: list[dict[str, Any]]
-) -> tuple[dict[str, Any], str, int] | None:
-    """``(operand, opcode, constant)`` of ``operand <= constant`` or its mirror."""
-    opcode = str(expr.get("opcode"))
-    if expr.get("kind") != "BinaryOperator" or opcode not in _MIRRORED:
-        return None
-    if len(inner) != 2:
-        return None
-    left, right = (_integer_constant(side) for side in inner)
-    if left is None and right is not None:
-        return inner[0], opcode, right
-    if right is None and left is not None:
-        return inner[1], _MIRRORED[opcode], left
-    return None
 
 
 class _Collector:
@@ -679,14 +650,12 @@ class _Collector:
                 )
                 return
         atom = _digest("atom", self._index.serialize(expr, names))
-        if (bound := _integer_bound(expr, inner)) is not None:
-            operand, opcode, constant = bound
-            refs = dependent_references(operand, names, header, self._read_span)
+        if (bound := integer_bound(expr)) is not None:
+            refs = dependent_references(bound.operand, names, header, self._read_span)
             if None not in refs:
-                spelled = self._index.serialize(operand, names)
-                atom = encode_bound_atom(
-                    atom, _digest(spelled, json.dumps(refs)), opcode, constant
-                )
+                spelled = self._index.serialize(bound.operand, names)
+                operand = _digest(spelled, json.dumps(refs), bound.constant_type)
+                atom = encode_bound_atom(atom, operand, bound.opcode, bound.constant)
         yield self._with_dependent_references(atom, expr, names, header)
 
 

@@ -12,8 +12,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
-from typing import NamedTuple
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 #: ``<scope>::<name>`` -> JSON list of the :func:`encode_member` targets.
 USING = "using "
@@ -50,12 +49,45 @@ TEMPLATE_CLASS = "template-class "
 TEMPLATE_PARAMETERS = "template-params "
 #: ``<class template>`` -> JSON ``{arguments: members}`` of the partial and
 #: explicit specializations the headers define; members are a JSON list of
-#: ``[kind, name, spelling]``.
+#: ``[kind, name, spelling]``, and :data:`HIDDEN_MEMBER` precedes the kind of one that is
+#: not public. An ``other`` member only states its name.
 TEMPLATE_SPECIALIZATIONS = "template-specializations "
 #: ``<class template>`` -> JSON ``{arguments: names}``: the public member names
 #: of its own definition, under ``""``, and of each written specialization.
 #: The name ``""`` stands for what a definition's bases bring.
 TEMPLATE_MEMBERS = "template-members "
+HIDDEN_MEMBER = "hidden "
+#: ``<function template, or member of a class template>`` -> ``"1"`` when the
+#: header defines it, so a client instantiates it, ``""`` when it only declares it.
+TEMPLATE_DEFINED = "template-defined "
+#: ``<symbol>`` -> ``<the TEMPLATE_DEFINED name>`` of each ``template <>``
+#: specialization of one that the header writes, with one of the marks below
+#: when it is deleted or a member class.
+FUNCTION_SPECIALIZATION = "function-specialization "
+DELETED_SPECIALIZATION = " = delete"
+CLASS_SPECIALIZATION = " {}"
+#: ``<function template, or member of a class template>`` -> JSON
+#: ``{parameters: [[template parameters, flags], ...]}`` of its overloads, the
+#: template parameters as in :data:`TEMPLATE_PARAMETERS`, the flags of
+#: ``constrained`` and ``static``.
+TEMPLATE_HEAD = "template-head "
+#: ``<class template>`` -> JSON ``{arguments: digest}`` over everything that
+#: decides the layout of an instance of the primary definition (arguments ``""``)
+#: and of each written specialization. One whose layout depends on something the
+#: headers do not show has no entry.
+TEMPLATE_LAYOUT = "template-layout "
+#: ``<name>`` without its namespace, of the types a class template can have as an
+#: argument -> a digest over what the template can ask of it, ``""`` when that is
+#: not known.
+TYPE_LAYOUT = "type-layout "
+#: ``<class template>`` -> JSON list of the alignment and packing its primary
+#: definition states for itself and its members. Only when it states some.
+TEMPLATE_ALIGNMENT = "template-alignment "
+#: ``<class template>`` -> JSON ``{member: width}`` of its bit-fields, if any.
+TEMPLATE_BIT_FIELDS = "template-bit-fields "
+#: ``<class template>`` -> JSON list of the virtual bases and functions its
+#: primary definition introduces, in order. Only when it introduces some.
+TEMPLATE_VIRTUAL = "template-virtual "
 #: ``<function or member of a template>`` -> JSON ``{parameters: fingerprint}``
 #: of each overload the headers define.
 TEMPLATE_BODIES = "template-bodies "
@@ -119,36 +151,77 @@ def decode_member_names(value: str | None) -> dict[str, frozenset[str]]:
     return {str(k): frozenset(map(str, names)) for k, names in rows}
 
 
-_POSITION = re.compile(r"\btype-param(?:-\d+)+")
-
-
-class Parameter(NamedTuple):
-    """One item of a template's parameter list, or of a function's."""
-
-    form: str
-    pack: bool
-    defaulted: bool
-
-    @property
-    def optional(self) -> bool:
-        return self.pack or self.defaulted
-
-    @property
-    def shape(self) -> str:
-        """The form without the positions of the parameters it names."""
-        return _POSITION.sub("type-param", self.form)
-
-
-def decode_parameter(text: str) -> Parameter:
-    """``int=`` has a default and ``type...`` is a pack."""
-    form = text.removesuffix("=")
-    pack = form.endswith("...")
-    return Parameter(form.removesuffix("..."), pack, form != text)
-
-
-def decode_parameters(value: str) -> list[Parameter]:
+def decode_parameters(value: str) -> list[str]:
     """A :data:`TEMPLATE_PARAMETERS` row, in declaration order."""
-    return [decode_parameter(str(item)) for item in json.loads(value)]
+    return [str(item) for item in json.loads(value)]
+
+
+def parameter_marks(parameter: str) -> tuple[str, bool, bool]:
+    """``(spelling, pack, defaulted)`` of a parameter of a :data:`TEMPLATE_PARAMETERS`
+    or :data:`TEMPLATE_FUNCTION` row."""
+    spelled = parameter.removesuffix("=")
+    bare = spelled.removesuffix("...")
+    return bare.rstrip(), bare != spelled, spelled != parameter
+
+
+_TYPE_PARAMETER = re.compile(r"\btype-param-(\d+)\b(?!-)")
+
+
+def type_parameters(spelled: str) -> list[int]:
+    """The template parameters of the outermost level *spelled* names, in order."""
+    return [int(index) for index in _TYPE_PARAMETER.findall(spelled)]
+
+
+def with_arguments(spelled: str, arguments: Sequence[str]) -> str:
+    """*spelled* with every such parameter replaced by its argument."""
+    return _TYPE_PARAMETER.sub(lambda match: arguments[int(match[1])], spelled)
+
+
+def any_parameter(spelled: str) -> str:
+    """*spelled* with every such parameter written alike."""
+    return _TYPE_PARAMETER.sub("type-param", spelled)
+
+
+def binds_an_lvalue(parameter: str) -> bool:
+    """Whether *parameter* is ``T &`` or ``T &&`` of a deduced ``T``, which takes
+    an lvalue as it is."""
+    spelled, pack, _ = parameter_marks(parameter)
+    return not pack and any_parameter(spelled) in ("type-param &", "type-param &&")
+
+
+def specialized_name(value: str) -> tuple[str, bool, bool]:
+    """``(the TEMPLATE_DEFINED name, deleted, member class)`` of a
+    :data:`FUNCTION_SPECIALIZATION` row."""
+    name = value.removesuffix(DELETED_SPECIALIZATION)
+    template = name.removesuffix(CLASS_SPECIALIZATION)
+    return template, name != value, template != name
+
+
+def specialization_members(body: str) -> list[tuple[str, str, str]]:
+    """``(kind, name, spelling)`` of each member in a body of a
+    :data:`TEMPLATE_SPECIALIZATIONS` row."""
+    return [(kind, name, spelled) for kind, name, spelled in json.loads(body)]
+
+
+def public_members(body: str) -> tuple[set[str], bool]:
+    """``(public names, whether there are bases)`` of a body in a
+    :data:`TEMPLATE_SPECIALIZATIONS` row."""
+    members = [(kind, name) for kind, name, _ in specialization_members(body)]
+    return (
+        {n for k, n in members if k not in ("base", "body") and HIDDEN_MEMBER not in k},
+        any(kind == "base" for kind, _ in members),
+    )
+
+
+def is_partial(arguments: str) -> bool:
+    """Whether the *arguments* of a :data:`TEMPLATE_SPECIALIZATIONS` entry name
+    a template parameter."""
+    return "type-param-" in arguments
+
+
+def mandatory_parameters(parameters: Iterable[str]) -> int:
+    """How many of *parameters* a use has to spell: no default and no pack."""
+    return sum(not any(parameter_marks(p)[1:]) for p in parameters)
 
 
 def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
@@ -208,3 +281,22 @@ def module_private_names(table: Mapping[str, str] | None) -> frozenset[str]:
         for name, value in family_rows(table or {}, MODULE_EXPORT).items()
         if not module_export_state(value)[1]
     )
+
+
+def merge_disagreeing(key: str, first: str, second: str) -> str | None:
+    """The row of *key* when two translation units state it differently, or
+    ``None`` when no single row holds for both.
+
+    What a template names can resolve to more declarations in the unit that
+    includes more, so its layout is known only where the digests agree. A
+    template one unit only declares is defined when another one defines it.
+    """
+    if key.startswith(TEMPLATE_DEFINED):
+        return first or second
+    if key.startswith(TYPE_LAYOUT):
+        return ""
+    if key.startswith(TEMPLATE_LAYOUT):
+        known, other = json.loads(first), json.loads(second)
+        shared = {k: v for k, v in known.items() if other.get(k) == v}
+        return json.dumps(shared, sort_keys=True)
+    return None

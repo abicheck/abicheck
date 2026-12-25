@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
-from dataclasses import dataclass, field
 from typing import Any
 
 from ....model import source_name_table as keys
@@ -19,6 +17,7 @@ from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
 from .ast_inner import ast_inner
 from .attributes import _function_qualifiers
+from .class_name_rows import ClassNames, class_name_rows
 from .concept_constraints import _type_param_names, _without_auto_constraints
 from .context import (
     has_explicit_asm_label,
@@ -31,8 +30,11 @@ from .module_exports import module_export_rows
 from .return_type import return_type
 from .special_members import special_members
 from .template_default_entries import positional_spelling
+from .template_instances import TemplateInstances
+from .template_layout import TemplateLayouts
 from .template_rows import (
     CLASS_SPECIALIZATIONS,
+    add_function_head,
     merge_parameters,
     parameter_kinds,
     public_member_names,
@@ -98,18 +100,6 @@ _PATTERNS = _FUNCTIONS | _RECORDS | {"TypeAliasDecl"}
 _VALUES = frozenset({"FieldDecl", "VarDecl", "EnumConstantDecl"})
 
 
-@dataclass
-class _Class:
-    file: str
-    parents: list[tuple[str, str]] = field(default_factory=list)
-    #: name -> ``(kind, parameters, symbol, access)`` per declaration.
-    members: dict[str, list[tuple[str, str, str, str]]] = field(
-        default_factory=lambda: defaultdict(list)
-    )
-    #: names a using-declaration brings in -> its public targets.
-    using: dict[str, set[Member]] = field(default_factory=lambda: defaultdict(set))
-
-
 def _type_text(node: dict[str, Any]) -> str:
     return str((node.get("type") or {}).get("qualType") or "")
 
@@ -119,14 +109,41 @@ def _base_name(spelled: str) -> str:
     return spelled.partition("<")[0].removeprefix("typename ").strip().lstrip(":")
 
 
+def _function_name(node: dict[str, Any]) -> str:
+    if node.get("kind") == "CXXConstructorDecl":
+        return CONSTRUCTOR
+    return str(node.get("name") or "")
+
+
+def _parameters(
+    node: dict[str, Any], levels: tuple[tuple[str, ...], ...]
+) -> tuple[list[str], str]:
+    """The parameter types of a function, and its qualifiers with a space before
+    each."""
+    parameters = [
+        positional_spelling(_type_text(c), levels)
+        for c in ast_inner(node)
+        if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
+    ]
+    qualifiers = _function_qualifiers(_type_text(node))
+    return parameters, "".join(
+        f" {word}"
+        for word in qualifiers.replace("&&", " && ").split()
+        if word in {"const", "volatile", "&", "&&"}
+    )
+
+
 class _Collector:
     def __init__(self, root: dict[str, Any]) -> None:
         self.entries: list[SourceNameEntry] = []
-        self._classes: dict[str, _Class] = {}
+        self._classes: dict[str, ClassNames] = {}
         #: declaration id -> ``(kind, owner, name, parameters, symbol, access)``.
         self._ids: dict[str, Member] = {}
         self._namespaces: dict[str, str] = {}
         self._functions: dict[str, tuple[list[Any], str]] = {}
+        self._heads: dict[str, tuple[dict[str, list[list[list[str]]]], str]] = {}
+        #: Function template declarations -> ``(scope, access)``.
+        self._declared: dict[str, tuple[tuple[str, ...], str]] = {}
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
         self._specializations: dict[str, tuple[dict[str, str], str]] = {}
         self._members: dict[str, tuple[dict[str, list[str]], str]] = {}
@@ -134,12 +151,15 @@ class _Collector:
         self._parameters: dict[str, tuple[list[str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
+        self._layouts = TemplateLayouts()
+        self._instances = TemplateInstances()
         self.entries.extend(NO_SOURCE_NAMES)
         #: ``(class, befriended class as spelled or declared, file)``.
         self._friends: list[tuple[str, str, str]] = []
         self._walk(root, (), "", "public", "namespace", ())
         self._resolve_usings()
-        self._class_rows()
+        for row in class_name_rows(self._classes):
+            self._add(*row)
         self._friend_rows()
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
@@ -149,6 +169,8 @@ class _Collector:
             self._add(
                 keys.TEMPLATE_MEMBERS + name, json.dumps(names, sort_keys=True), file
             )
+        for row in (*self._layouts.rows(), *self._instances.rows()):
+            self._add(*row)
         for family, tables in (
             (keys.TEMPLATE_VARIABLE, self._variables),
             (keys.TEMPLATE_SPECIALIZATIONS, self._specializations),
@@ -156,6 +178,11 @@ class _Collector:
         ):
             for name, (values, file) in tables.items():
                 self._add(family + name, json.dumps(values, sort_keys=True), file)
+        for name, (heads, file) in self._heads.items():
+            ordered = {parameters: sorted(rows) for parameters, rows in heads.items()}
+            self._add(
+                keys.TEMPLATE_HEAD + name, json.dumps(ordered, sort_keys=True), file
+            )
 
     def _add(self, key: str, value: str, file: str) -> None:
         if file and not is_builtin_file(file):
@@ -180,6 +207,9 @@ class _Collector:
         name = str(node.get("name") or "")
         children = ast_inner(node)
         child_scope, child_mode, child_levels = scope, "off", levels
+        if mode == "namespace":
+            self._layouts.declare(node, scope, file)
+            self._instances.declare(node, "::".join((*scope, name)), file)
         if mode != "off" and access == "public" or mode == "record":
             child_scope, child_mode, child_levels = self._declaration(
                 node, kind, name, children, scope, file, access, mode, levels
@@ -225,6 +255,7 @@ class _Collector:
                 table, _ = self._specializations.setdefault(qualified, ({}, file))
                 table[written[0]] = written[1]
                 self._member_names(qualified, written[0], node, file)
+                self._layouts.template(qualified, written[0], node, levels, file)
             return off
         if kind in {"UsingShadowDecl", "ConstructorUsingShadowDecl"}:
             self._usings.append((owner, node, file, access))
@@ -254,6 +285,8 @@ class _Collector:
             if levels and mode == "record":
                 self._alias(node, qualified, file, access, levels)
         elif kind in _VALUES and name:
+            if levels and mode == "record":
+                self._instances.pattern(node, node, qualified, file)
             self._remember(node, "variable", owner, name, "", access)
             if kind == "VarDecl":
                 self._variable(node, children, (*scope, name), file, mode, levels)
@@ -326,6 +359,15 @@ class _Collector:
         if pattern is None:
             return
         if kind == "FunctionTemplateDecl":
+            declared = self._declared.get(
+                str(node.get("previousDecl")), (scope, access)
+            )
+            self._declared[str(node.get("id"))] = declared
+            if declared[0] != scope:
+                # The definition of a member, outside its class. Its own row is
+                # the declaration's, which spells the parameters of the class.
+                self._body(pattern, declared, file, inner)
+                return
             self._function(
                 pattern, scope, file, access, mode, inner, node, template=True
             )
@@ -333,8 +375,11 @@ class _Collector:
         qualified = "::".join((*scope, name))
         self._remember(node, "type", "::".join(scope), name, "", access)
         if kind == "ClassTemplateDecl":
+            self._instances.owner(node, qualified, file)
             self._record(pattern, qualified, file)
             self._class_template(pattern, qualified, scope, name, file, access, inner)
+            if access == "public" and pattern.get("completeDefinition"):
+                self._layouts.template(qualified, "", node, levels, file)
         else:
             self._alias(pattern, qualified, file, access, inner)
 
@@ -376,7 +421,7 @@ class _Collector:
     def _record(self, node: dict[str, Any], qualified: str, file: str) -> None:
         if not node.get("completeDefinition"):
             return
-        self._classes[qualified] = _Class(
+        self._classes[qualified] = ClassNames(
             file,
             [
                 (_base_name(_type_text(base)), str(base.get("access") or ""))
@@ -443,6 +488,22 @@ class _Collector:
         if (record := self._classes.get(owner)) is not None:
             record.members[name].append((kind, params, symbol, access))
 
+    def _body(
+        self,
+        node: dict[str, Any],
+        declared: tuple[tuple[str, ...], str],
+        file: str,
+        levels: tuple[tuple[str, ...], ...],
+    ) -> None:
+        """The fingerprint of a public templated function's body, if it has one."""
+        scope, access = declared
+        body = template_body(node, levels, file) if access == "public" else None
+        if body is not None:
+            qualified = "::".join((*scope, _function_name(node)))
+            parameters, suffix = _parameters(node, levels)
+            bodies, _ = self._bodies.setdefault(qualified, ({}, file))
+            bodies[f"({', '.join(parameters)}){suffix}"] = body
+
     def _function(
         self,
         node: dict[str, Any],
@@ -458,21 +519,11 @@ class _Collector:
         if node.get("isImplicit"):
             return
         owner = "::".join(scope)
-        constructor = node.get("kind") == "CXXConstructorDecl"
-        name = CONSTRUCTOR if constructor else str(node.get("name") or "")
+        name = _function_name(node)
+        constructor = name == CONSTRUCTOR
         if not name:
             return
-        parameters = [
-            positional_spelling(_type_text(c), levels)
-            for c in ast_inner(node)
-            if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
-        ]
-        qualifiers = _function_qualifiers(_type_text(node))
-        suffix = "".join(
-            f" {word}"
-            for word in qualifiers.replace("&&", " && ").split()
-            if word in {"const", "volatile", "&", "&&"}
-        )
+        parameters, suffix = _parameters(node, levels)
         params = f"({', '.join(parameters)}){suffix}"
         self._remember(
             {**declaration, "mangledName": undecorated_symbol(node)},
@@ -529,11 +580,13 @@ class _Collector:
                 ],
                 suffix.strip(),
             ]
+            self._instances.pattern(node, declaration, qualified, file)
             rows, _ = self._functions.setdefault(qualified, ([], file))
             if row not in rows:
                 rows.append(row)
-            if (body := template_body(node, levels, file)) is not None:
-                self._bodies.setdefault(qualified, ({}, file))[0][params] = body
+            heads, _ = self._heads.setdefault(qualified, ({}, file))
+            add_function_head(heads.setdefault(params, []), declaration, node, levels)
+            self._body(node, (scope, access), file, levels)
 
     def _alias(
         self,
@@ -634,73 +687,6 @@ class _Collector:
             scope = f"{owner}::" if owner else ""
             self._add(f"{keys.USING}{scope}{name}", keys.encode_members(targets), file)
 
-    def _reachable(
-        self, name: str, record: _Class, seen: frozenset[str] = frozenset()
-    ) -> set[Member]:
-        """The public base members lookup of *name* finds through public bases."""
-        found: set[Member] = set()
-        for base, access in record.parents:
-            target = self._classes.get(base)
-            if access != "public" or target is None or base in seen:
-                continue
-            own = target.members.get(name)
-            if own or target.using.get(name):
-                found |= {
-                    (kind, base, name, params, symbol, member_access)
-                    for kind, params, symbol, member_access in own or ()
-                    if member_access == "public"
-                }
-                found |= target.using.get(name, set())
-            else:
-                found |= self._reachable(name, target, seen | {base})
-        return found
-
-    def _declared_in_a_base(self, name: str, record: _Class, depth: int = 0) -> bool:
-        return depth < 32 and any(
-            (base := self._classes.get(spelled)) is not None
-            and (
-                name in base.members or self._declared_in_a_base(name, base, depth + 1)
-            )
-            for spelled, _ in record.parents
-        )
-
-    def _class_rows(self) -> None:
-        self._link_bases()
-        for owner, record in self._classes.items():
-            for name, targets in record.using.items():
-                self._add(
-                    f"{keys.USING}{owner}::{name}",
-                    keys.encode_members(targets),
-                    record.file,
-                )
-            if not record.parents:
-                continue
-            nonpublic = sorted(b for b, access in record.parents if access != "public")
-            if nonpublic:
-                self._add(
-                    keys.NONPUBLIC_BASES + owner, json.dumps(nonpublic), record.file
-                )
-            for name, own in record.members.items():
-                if name != CONSTRUCTOR and not self._declared_in_a_base(name, record):
-                    continue
-                lists = {params for _, params, _, access in own if access == "public"}
-                key = f"{owner}::{name}"
-                self._add(keys.OWN + key, json.dumps(sorted(lists)), record.file)
-                if name == CONSTRUCTOR:
-                    continue
-                exposed = {
-                    (m[0], m[1], m[2], m[3], m[4]) for m in record.using.get(name, ())
-                }
-                hidden = {
-                    member
-                    for member in self._reachable(name, record)
-                    if member[:5] not in exposed
-                }
-                if hidden:
-                    self._add(
-                        keys.HIDDEN + key, keys.encode_members(hidden), record.file
-                    )
-
     def _friend_templates(
         self,
         children: list[Any],
@@ -742,20 +728,6 @@ class _Collector:
                     else keys.FRIEND_ONLY
                 )
                 self._add(f"{keys.FRIEND_CLASS}{owner} {name}", state, file)
-
-    def _link_bases(self) -> None:
-        """Replace each base spelling with the class it names from its scope."""
-        for owner, record in self._classes.items():
-            scopes = owner.split("::")[:-1]
-            linked = []
-            for spelled, access in record.parents:
-                candidates = [
-                    "::".join((*scopes[:end], spelled))
-                    for end in range(len(scopes), -1, -1)
-                ]
-                name = next((c for c in candidates if c in self._classes), spelled)
-                linked.append((name, access))
-            record.parents = linked
 
 
 def source_name_entries(root: dict[str, Any]) -> list[SourceNameEntry]:

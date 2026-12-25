@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (494 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (496 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -1034,7 +1034,7 @@ Underlying type changed; old code using the typedef operates on wrong representa
 - **Maintainer:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
-- **Examples:** [case73](examples/case73_typedef_underlying_changed.md) ([safe redesign](examples/case73_typedef_underlying_changed.md#safe-redesign))
+- **Examples:** [case28](examples/case28_typedef_opaque.md) ([safe redesign](examples/case28_typedef_opaque.md#safe-redesign)), [case73](examples/case73_typedef_underlying_changed.md) ([safe redesign](examples/case73_typedef_underlying_changed.md#safe-redesign))
 
 ### union_field_removed
 
@@ -2282,6 +2282,14 @@ Symbol visibility changed to STV_PROTECTED. The symbol remains exported and call
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 - **Examples:** [case51](examples/case51_protected_visibility.md) ([safe redesign](examples/case51_protected_visibility.md#safe-redesign))
 
+### function_template_specialization_added
+
+The header now declares an explicit specialization of a function template, or of a member of a class template, that it already defined. Source that uses those arguments calls the specialization after a rebuild; an already-built consumer keeps the instance it made from the template.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### generated_file_dependency_unstable
 
 The build graph indicates a generated-file dependency risk (e.g. missing or unstable generator dependencies). Generated public declarations may differ from what was analyzed; rebuild determinism is not guaranteed.
@@ -2353,6 +2361,14 @@ The transitive include closure behind a public header changed (per the depfile/-
 - **Maintainer:** Confirm that the declaration entered or left the public headers on purpose.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
+
+### initializer_list_constructor_added
+
+An existing class gained a constructor from std::initializer_list. List-initialization considers such a constructor before every other, so source that writes X{a, b} can select it after a rebuild; an already-built consumer keeps calling the old constructor.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### inline_body_changed
 

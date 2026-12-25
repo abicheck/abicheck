@@ -67,6 +67,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.CONCEPT_ADDED,
     # tests/test_template_declarations_integration.py
     ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED,
+    ChangeKind.FUNCTION_TEMPLATE_SPECIALIZATION_ADDED,
+    ChangeKind.INITIALIZER_LIST_CONSTRUCTOR_ADDED,
     ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
     ChangeKind.STATIC_ASSERT_CHANGED,
     # tests/test_deduction_guides_cli.py

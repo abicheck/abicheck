@@ -1,9 +1,9 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 488,
+    "total_kinds": 493,
     "backed": 361,
-    "unbacked": 127
+    "unbacked": 132
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -1622,9 +1622,11 @@
     "bundle_manifest_entry_unsatisfied",
     "bundle_manifest_instantiation_added",
     "bundle_unresolved_intra_dependency",
+    "class_template_specialization_changed",
     "common_symbol_risk",
     "compat_version_changed",
     "compile_context_conflict",
+    "concept_added",
     "concept_removed",
     "consumer_probe_rejected",
     "consumer_required_symbol_removed",
@@ -1643,6 +1645,7 @@
     "fortran_module_name_removed",
     "fortran_module_procedure_changed",
     "fortran_module_record_components_changed",
+    "function_template_specialization_added",
     "generated_file_dependency_unstable",
     "generated_header_changed",
     "generated_header_reaches_public_api",
@@ -1651,6 +1654,7 @@
     "header_parse_context_drift",
     "identity_collision_detected",
     "include_graph_public_header_drift",
+    "initializer_list_constructor_added",
     "interpreter_changed",
     "kabi_export_type_changed",
     "kabi_symbol_added",
@@ -1723,6 +1727,7 @@
     "suppression_reachability_unknown",
     "suppression_would_hide_public_break",
     "sycl_spirv_builtin_storage_class_unverified",
+    "template_parameter_list_changed",
     "tls_constant_initialization_lost",
     "toolchain_version_changed",
     "unclassified_surface_change",

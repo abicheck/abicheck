@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 494,
+  "count": 496,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -1560,6 +1560,15 @@
       "examples": "case51_protected_visibility"
     },
     {
+      "kind": "function_template_specialization_added",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "function_template_specialization_added",
+      "examples": ""
+    },
+    {
       "kind": "generated_file_dependency_unstable",
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
@@ -1746,6 +1755,15 @@
       "severity": "warning",
       "min_evidence": "L5",
       "doc_slug": "include_graph_public_header_drift",
+      "examples": ""
+    },
+    {
+      "kind": "initializer_list_constructor_added",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "initializer_list_constructor_added",
       "examples": ""
     },
     {
@@ -3978,7 +3996,7 @@
       "severity": "error",
       "min_evidence": "L1",
       "doc_slug": "typedef_base_changed",
-      "examples": "case73_typedef_underlying_changed"
+      "examples": "case28_typedef_opaque,case73_typedef_underlying_changed"
     },
     {
       "kind": "typedef_removed",

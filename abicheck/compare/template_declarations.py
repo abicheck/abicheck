@@ -16,10 +16,11 @@ from typing import TYPE_CHECKING, Protocol
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.fundamental_type import holds_every_value
+from ..model.export_entity_name import entity_name_components
 from ..model.identity import Namespace, Record
 from ..model.type_identifiers import type_identifiers
 from .scope_names import finding
+from .template_parameters import parameter_list_change
 
 if TYPE_CHECKING:
     from ..model import Function
@@ -30,12 +31,16 @@ __all__ = [
     "body_changes",
     "incomparable_classes",
     "parameter_changes",
+    "record_name",
     "specialization_changes",
     "template_additions",
 ]
 
 #: Members of a specialization no record comparison reads.
-_VALUES = frozenset({"constant", "enumerator", "body"})
+_VALUES = frozenset(
+    {"body"}
+    | {p + k for p in ("", keys.HIDDEN_MEMBER) for k in ("constant", "enumerator")}
+)
 
 
 class TemplateSide(Protocol):
@@ -74,39 +79,6 @@ def _bare(name: str) -> str:
 # -- parameter lists
 
 
-def _kind(parameters: list[keys.Parameter], index: int) -> str | None:
-    """What the argument at *index* has to be; a pack takes the rest."""
-    if index < len(parameters):
-        return parameters[index].form
-    if parameters and parameters[-1].pack:
-        return parameters[-1].form
-    return None
-
-
-def _lost_parameter(
-    old: list[keys.Parameter], new: list[keys.Parameter]
-) -> tuple[bool, bool, bool]:
-    """``(unfit, narrowed, retyped)``: whether no argument list *old* accepted
-    fits *new*, whether a constant argument gets a type that excludes some of
-    its values, and whether it only gets another type.
-
-    A list that is only too short is ``mandatory_template_param_added``'s.
-    """
-    unbounded = bool(old) and old[-1].pack
-    unfit = narrowed = retyped = False
-    for index in range(max(len(old), len(new) + 1) if unbounded else len(old)):
-        was, now = _kind(old, index), _kind(new, index)
-        if was == now:
-            continue
-        if was is None or now is None or {was, now} & {"type", "template"}:
-            unfit = True
-        elif holds_every_value(now, was) is False:
-            narrowed = True
-        else:
-            retyped = True
-    return unfit, narrowed, retyped
-
-
 def incomparable_classes(
     old: Mapping[str, str], new: Mapping[str, str]
 ) -> frozenset[str]:
@@ -125,8 +97,8 @@ def incomparable_classes(
         if name not in after or after[name] == value:
             continue
         before, now = map(keys.decode_parameters, (value, after[name]))
-        mandatory = any(not p.optional for p in now[len(before) :])
-        if mandatory or _lost_parameter(before, now)[0]:
+        mandatory = keys.mandatory_parameters(now[len(before) :])
+        if mandatory or parameter_list_change(before, now).rejects:
             out.add(name)
     return frozenset(out)
 
@@ -138,24 +110,22 @@ def parameter_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
         if name not in after or after[name] == value:
             continue
         before, now = map(keys.decode_parameters, (value, after[name]))
-        unfit, narrowed, retyped = _lost_parameter(before, now)
-        if not (unfit or narrowed or retyped):
+        difference = parameter_list_change(before, now)
+        if not any(difference):
             continue
-        spelled = [
-            f"{name}<{', '.join(json.loads(row))}>" for row in (value, after[name])
-        ]
+        spelled = [f"{name}<{', '.join(p)}>" for p in (before, now)]
         change = finding(
             ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
             name,
             f"Template parameters of {name} changed: {spelled[0]} -> {spelled[1]}",
             *spelled,
         )
-        if not (unfit or narrowed):
+        if not difference.breaks:
             change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
             change.modulation_rule = "template_parameter_list_changed.constant_type"
             change.modulation_reason = (
-                "Only the type of a constant parameter changed, and the new type "
-                "is not known to exclude a value of the old one."
+                "Only the type of a constant parameter changed, and the new one "
+                "holds every value of the old."
             )
         yield change
 
@@ -240,7 +210,7 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
                 old_body is not None
                 and new_body is not None
                 and name in instantiated
-                and "type-param-" not in arguments
+                and not keys.is_partial(arguments)
                 and not _differs_only_in_values(old_body, new_body)
             ):
                 continue  # its record's fields, bases and members are compared
@@ -267,7 +237,7 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
             if lost:
                 change.effective_verdict = Verdict.API_BREAK
                 change.modulation_rule = (
-                    "class_template_specialization_changed.lost_member"
+                    "class_template_specialization_changed.member_lost"
                 )
                 change.modulation_reason = (
                     "A use of a member the selected definition lacks no longer "
@@ -303,8 +273,9 @@ def body_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
 # -- additions
 
 
-def _record_name(function: Function) -> str:
-    """The qualified name of a pattern's record, which has no mangled name."""
+def record_name(function: Function) -> str:
+    """The qualified name a function's record states, also for a pattern, which
+    has no mangled name."""
     entity = function.entity_id
     if entity is None or not entity.leaf_name:
         return ""
@@ -322,7 +293,13 @@ def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]
         new.rows(keys.TEMPLATE_CLASS).keys() - old.rows(keys.TEMPLATE_CLASS).keys()
     )
     recorded = {_bare(name) for name in new.callables} | {
-        _bare(name) for f in new.functions.values() if (name := _record_name(f))
+        _bare(name) for f in new.functions.values() if (name := record_name(f))
+    }
+    # The clang backend records the pattern of a function template, too.
+    patterns = {
+        record_name(f)
+        for symbol, f in new.functions.items()
+        if entity_name_components(symbol) is None and not f.is_extern_c
     }
     for family, kind, what in (
         (keys.TEMPLATE_FUNCTION, ChangeKind.FUNC_ADDED, "Template function"),
@@ -331,11 +308,18 @@ def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]
         added = new.rows(family).keys() - old.rows(family).keys()
         for name in sorted(added):
             owner, _, leaf = name.rpartition("::")
-            if (
-                owner in new_classes
-                or name in recorded
-                or leaf == keys.CONSTRUCTOR
-                or any(side.declares(name) for side in (old, new))
-            ):
+            if owner in new_classes or leaf == keys.CONSTRUCTOR or name in patterns:
+                continue
+            if family == keys.TEMPLATE_FUNCTION and name in old.callables:
+                yield finding(
+                    ChangeKind.OVERLOAD_ADDED,
+                    name,
+                    f"Template overload added to {name}: it can take over a call "
+                    "that converted its arguments",
+                    None,
+                    name,
+                )
+                continue
+            if name in recorded or any(side.declares(name) for side in (old, new)):
                 continue
             yield finding(kind, name, f"{what} added: {name}", None, name)

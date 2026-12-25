@@ -36,6 +36,7 @@ from abicheck.model.source_name_table import (
     TEMPLATE_PARAMETERS,
     decode_parameters,
     family_rows,
+    mandatory_parameters,
 )
 from abicheck.model.vocabulary import ScopeOrigin
 
@@ -127,7 +128,7 @@ def _required_parameters(snap: AbiSnapshot) -> dict[str, int]:
     """Per class or alias template, the arguments every use has to spell."""
     rows = family_rows(snap.cxx_source_names or {}, TEMPLATE_PARAMETERS)
     return {
-        name: sum(not p.optional for p in decode_parameters(value))
+        name: mandatory_parameters(decode_parameters(value))
         for name, value in rows.items()
     }
 

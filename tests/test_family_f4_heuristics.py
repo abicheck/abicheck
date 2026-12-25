@@ -198,7 +198,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 67: plus the prefix that tells a friend class from a friend function in
     # the private-access table (policy/export_surface_changes).
     # 68: plus CastXML's `~ns::T` destructor key (compare/trivial_copy_use).
-    "own_format": 68,
+    # 65: the reader of a template signature moved to compare/template_functions.
+    "own_format": 65,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

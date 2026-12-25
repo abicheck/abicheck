@@ -292,9 +292,16 @@ CASES = {
     ),
     "template_default_argument": Case(
         "template <class T> int h(T);",
-        "template <class T> int h(T, int = 0);",
-        "int c() { return h(7); }",
+        "template <class T> int h(T = T());",
+        "int c() { int (*p)(int) = h<int>; return h(7) + p(7); }",
         None,
+    ),
+    # h(7) still compiles; the type of h<int> is another one.
+    "template_defaulted_parameter": Case(
+        "template <class T> int h(T);",
+        "template <class T> int h(T, int = 0);",
+        "int c() { int (*p)(int) = h<int>; return p(7); }",
+        "header_only_function_params_changed",
     ),
     "template_constructors_renamed": Case(
         "template <class T> struct Box { Box(); Box(const Box &); ~Box(); T value; };",
@@ -519,3 +526,34 @@ def test_each_source_only_kind_names_a_client_that_stops_compiling(
         build(tmp_path / side, "int anchor() { return 1; }")
 
     assert kind in compare(tmp_path, frontend=frontend)
+
+
+@pytest.mark.known_gap_canary
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+def test_canary_a_class_that_becomes_nodiscard(tmp_path: Path, frontend: str) -> None:
+    for side, attribute in (("old", ""), ("new", "[[nodiscard]] ")):
+        (tmp_path / side).mkdir()
+        (tmp_path / side / "api.h").write_text(
+            f"struct {attribute}Status {{ int code; }};\nStatus open_it();\n"
+        )
+        build(tmp_path / side, "Status open_it() { return Status(); }")
+    client = '#include "api.h"\nint main() { open_it(); }\n'
+    warned = [
+        subprocess.run(
+            [
+                "g++",
+                "-std=c++17",
+                "-fsyntax-only",
+                f"-I{tmp_path / side}",
+                "-xc++",
+                "-",
+            ],
+            input=client,
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stderr
+        for side in ("old", "new")
+    ]
+    assert not warned[0] and "nodiscard" in warned[1]
+    assert compare(tmp_path, frontend=frontend) == {}

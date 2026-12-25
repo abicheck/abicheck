@@ -87,16 +87,11 @@ _TEMPLATE_DEFINED = (
     "tells a specialization the headers only name from an opaque one; it is "
     "cleared together with the records it qualifies"
 )
-_TEMPLATE_DEFAULTS = (
-    "names the constructor templates that keep a former aggregate's braces "
-    "compiling; the class it would clear is gone together with the table"
-)
 _SOURCE_NAMES = (
-    "the header source-name tables only add proof that a template is still "
-    "declared or that an alias is a template; without them each reader keeps "
-    "the answer it gave before the tables existed"
+    "the header source-name tables only add proof: that a template is still "
+    "declared or keeps its instances, or that an alias is a template; without "
+    "them every removal stays reported"
 )
-_TEMPLATE_DEFAULTS = "only reads a template argument equal to its default as left out"
 _NAMES_AND_REEXPORTS = f"{_REEXPORTS}; {_SOURCE_NAMES}"
 _BUILD_MODE = (
     "re-derived from the always-present mangled symbols when the recorded "
@@ -141,8 +136,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
-            "cxx_template_defaults": _TEMPLATE_DEFAULTS,
             "cxx_source_names": _NAMES_AND_REEXPORTS,
+            "cxx_template_defaults": "a constructor template only withdraws an aggregate-initialization finding",
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
@@ -493,8 +488,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "overload_additions": DetectorInputs(
         tolerates={
+            "cxx_template_defaults": "only reads a template argument equal to its default as left out",
             "cxx_source_names": _SOURCE_NAMES,
-            "cxx_template_defaults": _TEMPLATE_DEFAULTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
@@ -617,8 +612,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "source_names": DetectorInputs(
         requires=frozenset({"cxx_source_names"}),
         tolerates={
+            "cxx_template_defaults": "without it an overload that gained a parameter or a pack keeps its API break, and an argument equal to its default stays spelled",
             "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
-            "cxx_template_defaults": _TEMPLATE_DEFAULTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,

@@ -17,7 +17,15 @@ import pytest
 from abicheck.checker import compare
 from abicheck.compare.source_names import diff_source_names
 from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
-from abicheck.model import AbiSnapshot, RecordType, source_name_table as keys
+from abicheck.model import (
+    AbiSnapshot,
+    Function,
+    Param,
+    RecordType,
+    TypeField,
+    Variable,
+    source_name_table as keys,
+)
 from abicheck.model.change_catalog.registry import Verdict
 from abicheck.model.fact import Fact
 from abicheck.model.identity import entity_id_for_typedef
@@ -93,15 +101,19 @@ def test_a_parameter_list_finding_means_a_use_is_lost(old: tuple[str, ...]) -> N
         assert bool(reported) is bool(unfit), (old, new, lost)
 
 
-def test_another_constant_type_is_a_risk_only() -> None:
+def test_only_a_constant_type_known_to_hold_every_value_is_a_risk() -> None:
+    """An enumeration takes no integer, and a name that is no integer type is
+    one: the extractor writes what an alias stands for."""
     row = f"{keys.TEMPLATE_PARAMETERS}X"
-    for old, new in (("int", "long"), ("int", "Color"), ("size_t", "int")):
+    (wider,) = diff_source_names(snap({row: ["int"]}), snap({row: ["long"]}))
+    assert wider.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+    for old, new in (("int", "Color"), ("Color", "int"), ("int", "type")):
         (change,) = diff_source_names(snap({row: [old]}), snap({row: [new]}))
-        assert change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
-    (other,) = diff_source_names(snap({row: ["int"]}), snap({row: ["type"]}))
-    assert other.effective_verdict is None
+        assert change.effective_verdict is None
 
 
+#: ``long`` has 32 bits on Windows, and a header does not say where it is used.
+_WINDOWS = {"long": (-(2**31), 2**31 - 1), "unsigned long": (0, 2**32 - 1)}
 _LIMITS = {
     "bool": (0, 1),
     "signed char": (-128, 127),
@@ -122,8 +134,10 @@ def test_an_integer_parameter_that_excludes_an_old_argument(old: str, new: str) 
     """[expr.const]: an argument that narrows is ill-formed."""
     row = f"{keys.TEMPLATE_PARAMETERS}X"
     (change,) = diff_source_names(snap({row: [old]}), snap({row: [new]}))
-    (low, high), (least, most) = _LIMITS[old], _LIMITS[new]
-    excluded = low < least or high > most
+    excluded = False
+    for limits in (_LIMITS, {**_LIMITS, **_WINDOWS}):
+        (low, high), (least, most) = limits[old], limits[new]
+        excluded |= low < least or high > most
     assert (change.effective_verdict is None) is excluded
 
 
@@ -166,6 +180,7 @@ def _class(name: str, defined: bool, specs: dict[str, str]) -> dict[str, Any]:
     rows: dict[str, Any] = {f"{keys.TEMPLATE_PARAMETERS}{name}": ["type"]}
     if defined:
         rows[f"{keys.TEMPLATE_CLASS}{name}"] = [[], []]
+        rows[f"{keys.TEMPLATE_LAYOUT}{name}"] = {"": "primary", **specs}
     if specs:
         rows[f"{keys.TEMPLATE_SPECIALIZATIONS}{name}"] = specs
     return rows
@@ -250,6 +265,7 @@ def test_a_new_template_brings_its_specializations() -> None:
 
 _F = f"{keys.TEMPLATE_FUNCTION}f"
 _T, _P = ["int", ["type-param-0"], ""], ["int", ["type-param-0 *"], ""]
+_PARAMS = "header_only_function_params_changed"
 
 
 @pytest.mark.parametrize(
@@ -271,11 +287,13 @@ def test_a_body_is_compared_under_its_own_signature(name: str, symbol: str) -> N
     [
         ([_T], [_T, _P], ["overload_added"]),
         ([_T, _P], [_T, _P, ["int", ["int"], ""]], ["func_added"]),
-        # One more defaulted parameter still is the old function.
-        ([_T], [["int", ["type-param-0", "int="], ""]], []),
-        # A pack of the same form takes the old argument.
-        ([_T], [["int", ["type-param-0..."], ""]], []),
-        ([_P], [["int", ["type-param-0 *..."], ""]], []),
+        # The function's address has another type, whatever its calls accept.
+        ([_T], [["int", ["type-param-0", "int="], ""]], [_PARAMS]),
+        ([_T], [["int", ["type-param-0..."], ""]], [_PARAMS]),
+        ([_P], [["int", ["type-param-0 *..."], ""]], [_PARAMS]),
+        # Beside the old one it is an addition, not its replacement.
+        ([_T], [_T, ["int", ["type-param-0", "int="], ""]], ["overload_added"]),
+        ([_T], [_T, ["int", ["type-param-0..."], ""]], ["overload_added"]),
         (
             [_T],
             [["int", ["type-param-0 *..."], ""]],
@@ -290,6 +308,65 @@ def test_a_body_is_compared_under_its_own_signature(name: str, symbol: str) -> N
 )
 def test_an_overload_set_of_templates(old: Any, new: Any, kinds: list[str]) -> None:
     assert [k for k, _ in found({_F: old}, {_F: new})] == kinds
+
+
+def _defaults(signature: list[Any], *defaults: str | None) -> dict[str, Any]:
+    result, parameters, _ = signature
+    return {f"function f({result} ({', '.join(parameters)}))": defaults}
+
+
+def _head(signature: list[Any], *parameters: str, flags: Any = ()) -> dict[str, Any]:
+    _, types, qualifiers = signature
+    spelled = " ".join(filter(None, (f"({', '.join(types)})", qualifiers)))
+    return {keys.TEMPLATE_HEAD + "f": {spelled: [[list(parameters), list(flags)]]}}
+
+
+_AB = ["int", ["type-param-0", "type-param-1"], ""]
+
+
+@pytest.mark.parametrize(
+    ("old", "old_defaults", "new", "safe"),
+    [
+        (_T, (None,), ["int", ["type-param-0..."], ""], True),
+        (_AB, (None, None), ["int", ["type-param-0..."], ""], True),
+        (_AB, (None, None), ["int", ["type-param-0", "type-param-1..."], ""], True),
+        # f(1, {}) used the default.
+        (_AB, (None, "int"), ["int", ["type-param-0", "type-param-1..."], ""], False),
+        # f<int, char>(1) wrote an argument no parameter names.
+        (_T, (None, None), ["int", ["type-param-0..."], ""], False),
+        # One T for both arguments: f(1L, {}) deduced it from the first.
+        (
+            ["int", ["type-param-0", "type-param-0"], ""],
+            (None,),
+            ["int", ["type-param-0..."], ""],
+            False,
+        ),
+        # f<int, char>(...) names them in the other order.
+        (
+            ["int", ["type-param-1", "type-param-0"], ""],
+            (None, None),
+            ["int", ["type-param-0..."], ""],
+            False,
+        ),
+        # Nothing states the old parameter list.
+        (_T, None, ["int", ["type-param-0..."], ""], False),
+    ],
+)
+def test_a_pack_is_a_risk_only_when_it_takes_every_use(
+    old: Any, old_defaults: Any, new: Any, safe: bool
+) -> None:
+    pack = int(new[1][-1].split("-")[2].split(".")[0])
+    heads = [
+        _head(old, *["type"] * len(old_defaults or ())),
+        _head(new, *["type"] * pack, "type..."),
+    ]
+    before, after = snap({_F: [old]} | heads[0]), snap({_F: [new]} | heads[1])
+    if old_defaults is not None:
+        before.cxx_template_defaults = _defaults(old, *old_defaults)
+    after.cxx_template_defaults = _defaults(new, *(None,) * (pack + 1))
+    (change,) = diff_source_names(before, after)
+    assert change.kind.value == _PARAMS
+    assert (change.effective_verdict is Verdict.COMPATIBLE_WITH_RISK) is safe
 
 
 def test_additions_are_not_repeated_for_a_new_class() -> None:
@@ -314,10 +391,26 @@ def _record(name: str) -> RecordType:
     [
         (_class("n::X", True, {"char": _FIELD}), True),
         (_class("n::X", True, {"char": _FIELD, "long": _FIELD}), True),
+        # A new partial specialization can be the instance's origin now.
+        (
+            _class("n::X", True, {"char": _FIELD, "type-param-0 *": _FIELD}),
+            False,
+        ),
         # The instance may have come from the specialization that is gone.
         (_class("n::X", True, {}), False),
         (_class("n::X", False, {"char": _FIELD}), False),
         ({}, False),
+        # The layout changed, or nothing states it.
+        (
+            _class("n::X", True, {"char": _FIELD})
+            | {f"{keys.TEMPLATE_LAYOUT}n::X": {"": "other", "char": _FIELD}},
+            False,
+        ),
+        (
+            _class("n::X", True, {"char": _FIELD})
+            | {f"{keys.TEMPLATE_LAYOUT}n::X": {"char": _FIELD}},
+            False,
+        ),
     ],
 )
 def test_an_instance_goes_with_its_template(after: Any, vanished: bool) -> None:
@@ -359,3 +452,68 @@ def test_a_retargeted_alias_template_is_a_source_break(target: str) -> None:
     result = compare(old, new)
     assert result.verdict is Verdict.API_BREAK
     assert {c.kind.value for c in result.changes} == {"typedef_base_changed"}
+
+
+def _function(symbol: str, result: str, *params: str, c: bool = False) -> Function:
+    return Function(
+        name="f",
+        mangled=symbol,
+        return_type=result,
+        params=[Param(name="", type=p) for p in params],
+        is_extern_c=c,
+    )
+
+
+@pytest.mark.parametrize(
+    ("uses", "resolved"),
+    [
+        ({}, True),
+        # The symbol names what a C++ parameter resolves to.
+        ({"functions": [_function("_Z1fPi", "int", "P<int>")]}, True),
+        ({"functions": [_function("f", "int", "P<int>", c=True)]}, False),
+        ({"functions": [_function("_Z1fv", "P<int>")]}, False),
+        ({"functions": [_function("_Z1fv", "Pod<int>")]}, True),
+        ({"variables": [Variable(name="v", mangled="v", type="P<int>")]}, False),
+        (
+            {
+                "types": [
+                    RecordType(
+                        name="S",
+                        kind="struct",
+                        fields=[TypeField(name="m", type="n::P<int>")],
+                    )
+                ]
+            },
+            False,
+        ),
+        # Another alias of it carries the use on.
+        (
+            {
+                "typedefs": {"W": "P<int>"},
+                "functions": [_function("_Z1fv", "const W *")],
+            },
+            False,
+        ),
+        ({"typedefs": {"W": "P<int>"}}, True),
+        ({"table": {f"{keys.TEMPLATE_CLASS}X": [[], [["a", "P<int>"]]]}}, False),
+        ({"table": {_F: [["P<type-param-0>", ["type-param-0"], ""]]}}, True),
+        (
+            {
+                "table": {_F: [["P<type-param-0>", ["type-param-0"], ""]]},
+                "functions": [_function("_Z1fIiEPT_S0_", "int *", "int")],
+            },
+            False,
+        ),
+    ],
+)
+def test_a_use_of_the_alias_that_no_record_resolves(uses: Any, resolved: bool) -> None:
+    """A library that hands out ``P<int>`` breaks a built client; a finding may
+    drop to a source break only when no declaration does."""
+    row = f"{keys.TEMPLATE_ALIAS}P"
+    old = snap({row: "type-param-0 *", **uses.get("table", {})}, *uses.get("types", ()))
+    old.declarations.functions.extend(uses.get("functions", ()))
+    old.declarations.variables.extend(uses.get("variables", ()))
+    old.declarations.typedefs_qualified.update(uses.get("typedefs", {}))
+    new = snap({row: "type-param-0", **uses.get("table", {})})
+    change = next(c for c in diff_source_names(old, new) if c.symbol == "P")
+    assert (change.effective_verdict is Verdict.API_BREAK) is resolved

@@ -80,6 +80,10 @@ class ApiEdit:
             raise ValueError(f"{self.name}: changes neither header nor source")
         if self.rebuilt == "differs" and not (self.kinds or self.any_of):
             raise ValueError(f"{self.name}: a changed result must be reported by kind")
+        # The ceiling is raised for a client the edit does affect, so silence is
+        # not an answer either.
+        if self.verdict_max and not (self.kinds or self.any_of):
+            raise ValueError(f"{self.name}: a raised ceiling must name its finding")
 
     @property
     def verdict_bounds(self) -> tuple[str, str]:

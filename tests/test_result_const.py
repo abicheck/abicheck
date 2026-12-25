@@ -157,8 +157,12 @@ def test_a_result_const_counts_as_far_as_a_client_sees_it(
         assert result_.verdict in expected, (backend, answers, result_.changes)
 
 
-@pytest.mark.known_gap_canary
-def test_canary_a_template_member_that_loses_const(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("backend", "driver"), [("castxml", "g++"), ("clang", "clang++")]
+)
+def test_a_template_member_that_loses_const(
+    backend: str, driver: str, tmp_path: Path
+) -> None:
     call = "K<n::R>().make()"
     roots = []
     for side, result in (("old", "const T"), ("new", "T")):
@@ -178,7 +182,7 @@ def test_canary_a_template_member_that_loses_const(tmp_path: Path) -> None:
         )
         roots.append(root)
     assert [_client(root, _CLIENTS["picks"], call) for root in roots] == [2, 1]
-    if not shutil.which("castxml"):
-        pytest.skip("needs castxml")
-    result = compare(*(_snapshot(root, "castxml") for root in roots))
-    assert result.verdict is Verdict.NO_CHANGE
+    if not (shutil.which(backend) and shutil.which(driver)):
+        pytest.skip(f"needs {backend} and {driver}")
+    result = compare(*(_snapshot(root, backend) for root in roots))
+    assert result.verdict is Verdict.COMPATIBLE_WITH_RISK, result.changes

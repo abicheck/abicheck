@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..model.source_name_table import family_rows
+from ..model.template_default_table import TemplateDefaults
 from .class_ancestry import derives
 from .pattern_member_types import PatternAliases
 
@@ -39,6 +40,7 @@ class SourceNameSide:
     implicit_members: bool
     #: Names ``using std::X;`` declares; ``None`` when the side did not model them.
     std_reexports: frozenset[str] | None = None
+    template_defaults: Mapping[str, TemplateDefaults] | None = None
 
     def rows(self, family: str) -> dict[str, str]:
         return family_rows(self.table, family)

@@ -14,9 +14,11 @@ import re
 from typing import Any
 
 from ....buildsource.source_extractors.clang_nodes import _param_ids, _subtree_hash
+from ....model import source_name_table as keys
 from ...declaration_provenance import is_system_header
 from .ast_inner import ast_inner
 from .concept_constraints import (
+    _is_expression,
     _is_template_parameter_pack,
     _type_param_names,
     _without_auto_constraints,
@@ -26,10 +28,14 @@ from .template_default_entries import positional_spelling
 
 __all__ = [
     "CLASS_SPECIALIZATIONS",
+    "add_function_head",
+    "is_written_specialization",
     "merge_parameters",
     "parameter_kinds",
     "public_member_names",
+    "specialization_arguments",
     "template_body",
+    "unnamed_spelling",
     "written_specialization",
 ]
 
@@ -44,6 +50,11 @@ _PARAMETER_REFERENCES = frozenset({"NonTypeTemplateParmDecl", "SizeOfPackExpr"})
 _UNNAMED = re.compile(r"\((?:unnamed|anonymous|lambda)\b[^()]*\)")
 
 Levels = tuple[tuple[str, ...], ...]
+
+
+def unnamed_spelling(spelled: str) -> str:
+    """*spelled* without the file and line of an unnamed entity."""
+    return _UNNAMED.sub("(unnamed)", spelled)
 
 
 def _type_text(node: dict[str, Any]) -> str:
@@ -63,7 +74,9 @@ def parameter_kinds(children: list[Any], levels: Levels) -> list[str]:
         elif kind == "TemplateTemplateParmDecl":
             text = "template"
         elif kind == "NonTypeTemplateParmDecl":
-            written = _without_auto_constraints(_type_text(child))
+            # ``std::size_t`` and ``unsigned long`` take the same arguments.
+            resolved = (child.get("type") or {}).get("desugaredQualType")
+            written = _without_auto_constraints(resolved or _type_text(child))
             text = positional_spelling(written, levels)
         else:
             continue
@@ -85,6 +98,56 @@ def merge_parameters(seen: list[str], again: list[str]) -> list[str]:
     return [max(a, b, key=len) for a, b in zip(seen, again, strict=True)]
 
 
+def _is_constrained(declaration: dict[str, Any], node: dict[str, Any]) -> bool:
+    """Whether a type-constraint or requires-clause limits the template
+    *declaration* or its function *node*."""
+    parameters = [
+        c
+        for c in ast_inner(declaration)
+        if isinstance(c, dict) and c.get("kind") == "TemplateTypeParmDecl"
+    ]
+    return any(
+        _is_expression(child)
+        for owner in (declaration, node, *parameters)
+        for child in ast_inner(owner)
+    )
+
+
+def add_function_head(
+    heads: list[list[list[str]]],
+    declaration: dict[str, Any],
+    node: dict[str, Any],
+    levels: Levels,
+) -> None:
+    """Add to *heads* what a use of a templated function meets besides its
+    type: ``[template parameters, flags]``. Two templates can differ in it alone."""
+    kinds = (
+        parameter_kinds(ast_inner(declaration), levels)
+        if declaration.get("kind") == "FunctionTemplateDecl"
+        else []
+    )
+    flags = [
+        flag
+        for flag, stated in (
+            ("constrained", _is_constrained(declaration, node)),
+            (
+                "static",
+                node.get("kind") == "CXXMethodDecl"
+                and node.get("storageClass") == "static",
+            ),
+        )
+        if stated
+    ]
+    for head in heads:
+        if head[1] != flags:
+            continue
+        merged = merge_parameters(head[0], kinds)
+        if merge_parameters(kinds, head[0]) == merged:
+            head[0] = merged
+            return
+    heads.append([kinds, flags])
+
+
 def _place(node: dict[str, Any]) -> tuple[Any, ...]:
     loc = node.get("loc") or {}
     return tuple(
@@ -93,7 +156,7 @@ def _place(node: dict[str, Any]) -> tuple[Any, ...]:
     )
 
 
-def _written_here(node: dict[str, Any]) -> bool:
+def is_written_specialization(node: dict[str, Any]) -> bool:
     """Whether *node* is a specialization's own definition.
 
     An explicit instantiation's members, its injected name included, sit in the
@@ -124,6 +187,15 @@ def _argument(node: dict[str, Any], levels: Levels) -> str:
     expression = next((c for c in ast_inner(node) if isinstance(c, dict)), {})
     named = (expression.get("referencedDecl") or {}).get("name")
     return positional_spelling(str(named), levels) if named else "?"
+
+
+def specialization_arguments(node: dict[str, Any], levels: Levels) -> list[str]:
+    """The template arguments *node* specializes its template for."""
+    return [
+        _argument(child, levels)
+        for child in ast_inner(node)
+        if isinstance(child, dict) and child.get("kind") == "TemplateArgument"
+    ]
 
 
 def _positional(node: Any, levels: Levels) -> Any:
@@ -179,9 +251,25 @@ def _constant(node: dict[str, Any], levels: Levels) -> str:
     return _initializer_value(_positional(node, levels)) or ""
 
 
+#: Members whose name counts and whose content other rows or records state. An
+#: ``IndirectFieldDecl`` is what an unnamed struct or union declares here.
+_NAMED_ONLY = frozenset(
+    {
+        "ClassTemplateDecl",
+        "FunctionTemplateDecl",
+        "IndirectFieldDecl",
+        "TypeAliasTemplateDecl",
+        "UsingDecl",
+        "VarTemplateDecl",
+    }
+)
+
+
 def _member(node: dict[str, Any], levels: Levels, file: str) -> list[list[str]]:
     kind, name = node.get("kind"), str(node.get("name") or "")
-    spelled = _UNNAMED.sub("(unnamed)", positional_spelling(_type_text(node), levels))
+    spelled = unnamed_spelling(positional_spelling(_type_text(node), levels))
+    if name and kind in _NAMED_ONLY:
+        return [["other", name.rpartition("::")[2], ""]]
     if node.get("isImplicit"):
         return []
     if kind == "FieldDecl":
@@ -196,6 +284,8 @@ def _member(node: dict[str, Any], levels: Levels, file: str) -> list[list[str]]:
         ]
     if kind in {"TypeAliasDecl", "TypedefDecl"}:
         return [["type", name, spelled]]
+    if kind == "CXXRecordDecl" and name:
+        return [["other", name, ""]]
     if kind in _METHODS:
         body = template_body(node, levels, file) if levels[0] else None
         return [["function", name, spelled]] + (
@@ -263,18 +353,21 @@ def written_specialization(
     An explicit specialization's functions are ordinary ones, compared by
     their own records; only a partial one's bodies are listed here.
     """
-    if not node.get("completeDefinition") or not _written_here(node):
+    if not node.get("completeDefinition") or not is_written_specialization(node):
         return None
     children = [c for c in ast_inner(node) if isinstance(c, dict)]
     own = (_type_param_names(children), *levels)
-    arguments = [
-        _argument(c, own) for c in children if c.get("kind") == "TemplateArgument"
-    ]
     members = [
         ["base", positional_spelling(_type_text(base), own), str(base.get("access"))]
         for base in node.get("bases") or ()
         if isinstance(base, dict)
     ]
+    access = "private" if node.get("tagUsed") == "class" else "public"
     for child in children:
-        members += _member(child, own, file)
-    return ", ".join(arguments), json.dumps(members)
+        if child.get("kind") == "AccessSpecDecl":
+            access = str(child.get("access") or access)
+        for member in _member(child, own, file):
+            if access != "public" and member[0] != "body":
+                member[0] = keys.HIDDEN_MEMBER + member[0]
+            members.append(member)
+    return ", ".join(specialization_arguments(node, own)), json.dumps(members)

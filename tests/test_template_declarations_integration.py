@@ -19,9 +19,11 @@ import pytest
 from tests.test_source_names_integration import (
     build,
     compare,
-    pytestmark,  # noqa: F401
+    pytestmark as _TOOLS,
     report,
 )
+
+pytestmark = [pytest.mark.integration, *_TOOLS]
 
 REJECTS, DIFFERS, SAME = "rejects", "differs", "same"
 
@@ -197,10 +199,11 @@ CASES = {
         "template <class T> int f(const T *) { return 2; } };",
         "S().f((const int *)nullptr)", DIFFERS, "overload_added",
     ),
+    # This client is safe; one that tests whether f(1, 2, 3) compiles is not.
     "function_became_pack": Case(
         "template <class T> int f(int a, T b) { return a; }",
         "template <class... T> int f(int a, T... b) { return a; }",
-        "f(4, 'c')", SAME, None,
+        "f(4, 'c')", SAME, "header_only_function_params_changed",
     ),
     "pack_of_pointers": Case(
         "template <class T> int f(T a) { return 1; }",

@@ -205,7 +205,12 @@ def _bound(atom: str) -> tuple[str, str, bool, int] | None:
 
 
 def _implies(stated: str, wanted: str) -> bool:
-    """Whether every type satisfying the atom *stated* satisfies *wanted*."""
+    """Whether every type satisfying the atom *stated* satisfies *wanted*.
+
+    ``x <= 4`` and ``x < 5`` differ for a ``double`` and not for an ``int``. The
+    extractor states a bound on an integer inclusively, so a strict one next to
+    an inclusive one means the type is unknown, and no direction is proved.
+    """
     if stated == wanted:
         return True
     ours, theirs = _bound(stated), _bound(wanted)
@@ -215,7 +220,10 @@ def _implies(stated: str, wanted: str) -> bool:
     _, _, wanted_strict, wanted_constant = theirs
     if constant == wanted_constant:
         return strict or not wanted_strict
-    return (constant < wanted_constant) == (direction == "<")
+    distance = (
+        wanted_constant - constant if direction == "<" else (constant - wanted_constant)
+    )
+    return distance > (1 if wanted_strict and not strict else 0)
 
 
 def written_bound_implies(stated: str, wanted: str) -> bool:
@@ -318,6 +326,12 @@ def classify_constraint_change(
             ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
             f"Concept constraint relaxed: {subject} ({dropped}); may change "
             "overload resolution, no compile failure proven",
+        )
+    if keeps_old:
+        return (
+            ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
+            f"Concept constraint rewritten: {subject} (an equivalent bound); may "
+            "change overload resolution, the accepted types are the same",
         )
     return (
         ChangeKind.CONCEPT_CONSTRAINT_CHANGED,

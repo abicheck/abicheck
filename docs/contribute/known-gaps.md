@@ -309,12 +309,12 @@ and exception-handler behavior with identical export names.
 
 `false-clean` — one backend misses a retyped pointee, or grades a retyped result as a source break, when the alias keeps its spelling.
 
-#### A template member's result that loses its own `const` is not reported (2026-12-25)
+#### A class that becomes `[[nodiscard]]` is not reported (2026-12-25)
 
-**Status (2026-12-25): OPEN, narrow.** `template<class T> struct K { const T make(); };` with the `const` removed compiles for every old use, but a client that overloads `pick(T &&)` beside `pick(const T &)` chooses the first after a rebuild. An ordinary function is reported as a risk (`compare/result_const.py`). A template's member is compared as source text by `compare/source_names.py`, whose `_accepts` takes the removed `const` for a wider declaration. Closing the gap needs a risk finding there. A `const` that a template member's result gains is reported.
-<!-- canary: tests/test_result_const.py::test_canary_a_template_member_that_loses_const -->
+**Status (2026-12-25): OPEN, narrow.** `struct [[nodiscard]] Status` makes every call that drops a returned `Status` a warning, which `-Werror` turns into an error. The attribute on a function is reported (`func_contract_attribute_added`), but the header readers record none on a class, so the change gives no finding. Closing the gap needs the attribute in `model/source_name_table`, and a finding for each function that returns the class by value.
+<!-- canary: tests/test_source_names_integration.py::test_canary_a_class_that_becomes_nodiscard -->
 
-`false-clean` — a template member's result that loses its own `const` gives no finding.
+`false-clean` — a class that gains `[[nodiscard]]` gives no finding.
 
 #### A castxml base whose bare leaf two records share is not resolved by the leak walk (2026-11-05)
 

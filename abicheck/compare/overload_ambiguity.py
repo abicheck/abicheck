@@ -70,7 +70,12 @@ if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, Param
     from ..model.change import Change
 
-__all__ = ["callable_key", "is_scalar_type", "ambiguity_witness"]
+__all__ = [
+    "ambiguity_witness",
+    "callable_key",
+    "is_scalar_type",
+    "resolved_spelling",
+]
 
 _ARITHMETIC = frozenset(
     {
@@ -123,7 +128,7 @@ def _strip_cv(spelling: str) -> str:
     return " ".join(tokens)
 
 
-def _resolve(spelling: str, typedefs: Mapping[str, str]) -> str:
+def resolved_spelling(spelling: str, typedefs: Mapping[str, str]) -> str:
     current = canonicalize_type_name(spelling).strip()
     for _ in range(_MAX_TYPEDEF_HOPS):
         bare = _strip_cv(current)
@@ -140,7 +145,7 @@ def is_scalar_type(
     """Whether a parameter of type *spelling* is a scalar ``{}`` converts to by
     identity: arithmetic, enum, object/function pointer, pointer-to-member.
     References and class types are not (their conversions rank differently)."""
-    resolved = _resolve(spelling, typedefs)
+    resolved = resolved_spelling(spelling, typedefs)
     top = _top_level(resolved)
     if "&" in top:
         return False
@@ -174,7 +179,9 @@ def _witness_argument(
 ) -> str | None:
     """The argument for one position: the parameter's own name when both
     sides take the same type, ``{}`` when both take a scalar, else ``None``."""
-    if _resolve(p_old.type, typedefs) == _resolve(p_new.type, typedefs):
+    if resolved_spelling(p_old.type, typedefs) == resolved_spelling(
+        p_new.type, typedefs
+    ):
         return p_old.name or "_"
     both_scalar = is_scalar_type(p_old.type, typedefs, enums) and is_scalar_type(
         p_new.type, typedefs, enums
@@ -228,10 +235,10 @@ def _passed(spelling: str, typedefs: Mapping[str, str]) -> str:
     text = canonicalize_type_name(spelling).strip()
     declarators = [c for c in _top_level(text) if c in "*&"]
     if declarators == ["&"] and "const" in text.split():
-        return _resolve(_strip_reference(text), typedefs)
+        return resolved_spelling(_strip_reference(text), typedefs)
     if declarators:
         return " ".join(text.split())
-    return _resolve(text, typedefs)
+    return resolved_spelling(text, typedefs)
 
 
 def _default_witness(
@@ -291,11 +298,11 @@ def _may_tie_or_win(
     if _wins_braced_call(rival, braced, typedefs):
         return True
     for i, arg in enumerate(args):
-        theirs = _strip_reference(_resolve(rival.params[i].type, typedefs))
+        theirs = _strip_reference(resolved_spelling(rival.params[i].type, typedefs))
         if arg == "{}":
             if not is_scalar_type(theirs, typedefs, enums):
                 return False  # a user-defined conversion: worse
-        elif theirs != _resolve(best.params[i].type, typedefs):
+        elif theirs != resolved_spelling(best.params[i].type, typedefs):
             return False  # a conversion where *best* binds exactly: worse
     return True
 
@@ -308,7 +315,7 @@ def _wins_braced_call(
     ``std::initializer_list`` at one of them (see the module docstring)."""
     return any(
         i < len(other.params)
-        and "initializer_list" in _resolve(other.params[i].type, typedefs)
+        and "initializer_list" in resolved_spelling(other.params[i].type, typedefs)
         for i in braced
     )
 
@@ -323,7 +330,9 @@ def _callback_specialization(param: Param, typedefs: Mapping[str, str]) -> str |
     identities = (
         fact.value if fact is not None and fact.status is FactStatus.PRESENT else None
     )
-    return rvalue_std_function(param.type, _resolve(param.type, typedefs), identities)
+    return rvalue_std_function(
+        param.type, resolved_spelling(param.type, typedefs), identities
+    )
 
 
 def _callback_witness(

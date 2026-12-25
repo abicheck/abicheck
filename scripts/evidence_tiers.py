@@ -209,6 +209,8 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "concept_removed": "L2",
     "concept_added": "L2",
     "class_template_specialization_changed": "L2",
+    "function_template_specialization_added": "L2",
+    "initializer_list_constructor_added": "L2",
     "template_parameter_list_changed": "L2",
     "overload_added": "L0",
     # G23 Phase D — ecosystem detectors (all read symbol-level manifests / names).

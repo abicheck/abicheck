@@ -44,6 +44,7 @@ _CHANGED = frozenset(
         ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED,
         ChangeKind.INLINE_FUNCTION_REMOVED,
         ChangeKind.FUNC_REMOVED,
+        ChangeKind.PARAM_DEFAULT_VALUE_ADDED,
     }
 )
 #: Reported by record comparisons only, so a row change keeps them.
