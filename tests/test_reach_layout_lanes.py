@@ -69,6 +69,20 @@ EDITS: dict[str, Edit] = {
         'A a;a.x=5;printf("%d",get(&a));',
         breaks=False,
     ),
+    "template_base_added": Edit(
+        "template<class T>struct Eq{}; struct A{int x;}; int get(A*);",
+        "template<class T>struct Eq{}; struct A:Eq<A>{int x;}; int get(A*);",
+        "int get(A*a){return a->x;}",
+        'A a;a.x=5;printf("%d",get(&a));',
+        breaks=False,
+    ),
+    "template_base_with_a_field_added": Edit(
+        "template<class T>struct Eq{int b;}; struct A{int x;}; int get(A*);",
+        "template<class T>struct Eq{int b;}; struct A:Eq<A>{int x;}; int get(A*);",
+        "int get(A*a){return a->x;}",
+        'A a[2];a[0].x=5;a[1].x=6;printf("%d",get(a));',
+        breaks=True,
+    ),
     # Two subobjects of one empty type may not share an address.
     "empty_base_added_beside_a_first_member_of_its_type": Edit(
         "struct Tag{}; struct A{Tag t;int x;}; long at(A*);",
