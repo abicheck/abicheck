@@ -315,6 +315,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "ctor_explicit_added",
                 "ctor_explicit_removed",
                 "func_added",
+                "func_became_consteval",
                 "func_became_inline",
                 "func_constexpr_removed",
                 "func_contract_attribute_added",
@@ -478,6 +479,14 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {"param_pointer_level_changed", "return_pointer_level_changed"}
         ),
         "protected_visibility": frozenset({"protected_visibility_changed"}),
+        "public_header_files": frozenset(
+            {
+                "foreign_include_removed",
+                "public_header_added",
+                "public_header_removed",
+                "public_include_removed",
+            }
+        ),
         "public_macro_constants": frozenset(
             {
                 "public_macro_expansion_changed",

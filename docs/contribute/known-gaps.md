@@ -939,6 +939,17 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 <!-- canary: tests/test_pe_noheader_export_identity.py::test_canary_lld_undecorated_i686_stdcall_leaf_is_not_decoded -->
 
+### Wrong answers on real library releases (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](../../research/standard-space/release-edits/held-out/END-TO-END.md)) showed these. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name; with CastXML, a deleted copy constructor that becomes defaulted reads as `public_reachability_changed`.
+<!-- canary: tests/test_real_release_gap_canaries.py::test_a_member_template_makes_its_sibling_look_inline -->
+<!-- canary: tests/test_real_release_gap_canaries.py::test_a_copy_constructor_that_works_again_reads_as_newly_public -->
+
+### Real library releases that are compared badly or not at all (2026-12-25)
+
+**Status (2026-12-25): OPEN.** From the same study. (1) Headers that need a compiler option (`-fPIC` for Qt) or an extension Clang lacks (`std::tr2::direct_bases` in Open CASCADE) are dropped, and their edits are missed; the report lists the dropped headers. (2) Headers that move to a versioned include directory make the pair not comparable (heif, openjp2). (3) cpprest and fcl, which include much of Boost, need more than 12 GB. (4) Two instantiations of one function template over unrelated lambdas are paired and read as a parameter change (sdbus-c++). (5) A static assertion that a macro of another library brings into an inline function reads as this library's (GStreamer, from GLib). (6) A release number held by a single macro that no other macro confirms (`X_VERSION` 1807 to 1883) reads as an API break.
+<!-- no-canary: needs the released packages, which are not in the repository -->
+
 ## Do not re-attempt
 
 Approaches that were tried, measured or reviewed and did not help. Their value is stopping a re-attempt; read the write-up before trying anything similar.

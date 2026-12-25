@@ -83,6 +83,8 @@ EXPECTED_STRUCT = _MEMBER | {
     "pointee_rename",
     "member_cv_change",
     "member_access_change",
+    "no_unique_address_change",
+    "flexible_array_change",
     "declaration_text_only",
 }
 EXPECTED_INHERITANCE = {
@@ -124,6 +126,7 @@ EXPECTED_FUNCTION = {
     "binding_change",
     "visibility_change",
     "version_change",
+    "asm_label_change",
     "symbol_type_change",
     "declaration_text_only",
 }
@@ -181,6 +184,7 @@ EXPECTED_VARIABLE = {
     "cv_change",
     "initial_value_change",
     "tls_change",
+    "tls_initialization_change",
     "visibility_change",
     "binding_change",
     "alignment_change",
@@ -201,6 +205,7 @@ EXPECTED_TYPEDEF = {
     "typedef_removed",
     "typedef_renamed",
     "typedef_added",
+    "operand_type_changed",
     "respelled",
 }
 EXPECTED_TEMPLATE = {
@@ -444,17 +449,19 @@ def test_coverage_counts_the_edit_class_that_ran() -> None:
 
 
 @pytest.mark.parametrize(
-    "construct,edit",
+    "construct,edit,others",
     [
-        ("enum", "scoped_change"),
-        ("variable", "became_inline"),
-        ("typedef", "respelled"),
+        ("enum", "scoped_change", set()),
+        ("variable", "became_inline", {"tls_initialization_change"}),
+        ("typedef", "respelled", set()),
+        ("struct", "no_unique_address_change", set()),
     ],
 )
 def test_a_cxx_only_class_of_a_c_construct_has_no_c_point(
-    construct: str, edit: str
+    construct: str, edit: str, others: set[str]
 ) -> None:
-    """C has no scoped enum, no inline variable and no alias-declaration."""
+    """C has no scoped enum, inline variable, constinit, alias-declaration or
+    empty member that shares its storage."""
     edits_by_lang = {
         lang: {
             p.edit
@@ -465,7 +472,7 @@ def test_a_cxx_only_class_of_a_c_construct_has_no_c_point(
     }
     assert edit not in edits_by_lang["c"]
     assert edit in edits_by_lang["c++"]
-    assert edits_by_lang["c"] == SPLIT[construct] - {edit}
+    assert edits_by_lang["c"] == SPLIT[construct] - {edit} - others
 
 
 def test_the_enum_exclusions_are_the_stated_rules() -> None:

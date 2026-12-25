@@ -676,4 +676,29 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "initializer_list_constructor_added",
         None,
     ),
+    (
+        "PUBLIC_HEADER_ADDED",
+        "public_header_added",
+        "a public header file is new → COMPATIBLE",
+    ),
+    (
+        "PUBLIC_HEADER_REMOVED",
+        "public_header_removed",
+        "a public header file is gone, whatever became of its declarations → API_BREAK",
+    ),
+    (
+        "PUBLIC_INCLUDE_REMOVED",
+        "public_include_removed",
+        "a public header no longer brings another public header → API_BREAK",
+    ),
+    (
+        "FOREIGN_INCLUDE_REMOVED",
+        "foreign_include_removed",
+        "a public header no longer includes a header of another library → RISK",
+    ),
+    (
+        "FUNC_BECAME_CONSTEVAL",
+        "func_became_consteval",
+        "a public function takes constant arguments only → API_BREAK",
+    ),
 )

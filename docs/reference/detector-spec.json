@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 496,
+  "count": 501,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -1128,6 +1128,15 @@
       "examples": ""
     },
     {
+      "kind": "foreign_include_removed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "foreign_include_removed",
+      "examples": ""
+    },
+    {
       "kind": "fortify_source_weakened",
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
@@ -1197,6 +1206,15 @@
       "severity": "warning",
       "min_evidence": "L0",
       "doc_slug": "func_added_elf_only",
+      "examples": ""
+    },
+    {
+      "kind": "func_became_consteval",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "func_became_consteval",
       "examples": ""
     },
     {
@@ -2493,6 +2511,33 @@
       "severity": "warning",
       "min_evidence": "L5",
       "doc_slug": "public_dependency_role_unknown",
+      "examples": ""
+    },
+    {
+      "kind": "public_header_added",
+      "category": "addition",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_header_added",
+      "examples": ""
+    },
+    {
+      "kind": "public_header_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_header_removed",
+      "examples": ""
+    },
+    {
+      "kind": "public_include_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_include_removed",
       "examples": ""
     },
     {

@@ -56,7 +56,8 @@ from .type_reachability import directly_referenced_stdlib_types
 #: separately as ``USED_RESERVED_FIELD``) and the ABICC-parity
 #: ``_diff_reserved_fields`` detector itself.
 _RESERVED_FIELD_RE = re.compile(
-    r"^_{0,2}(reserved|pad|padding|spare|unused|mbz|fill|filler)\d*$",
+    r"^_{0,2}(?:(?:[a-z]+_){0,2}(?:reserved|pad|padding|spare|unused|p?dummy)"
+    r"|mbz|fill|filler)_?\d*(?:b|bits?\d*)?$",
     re.IGNORECASE,
 )
 

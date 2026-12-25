@@ -100,6 +100,8 @@ class EditClass:
 
 ANY_EDIT = "any"
 
+_CXX_ONLY = frozenset({"c++"})
+
 # --- struct: record layout ---------------------------------------------------
 
 MEMBER_OPERATIONS: tuple[str, ...] = ("insert", "remove")
@@ -191,13 +193,23 @@ _STRUCT_OTHER: tuple[tuple[str, str], ...] = (
         "definition does not",
     ),
     (
+        "no_unique_address_change",
+        "an empty member gains or loses [[no_unique_address]], and with it the "
+        "storage of its own (C++)",
+    ),
+    (
+        "flexible_array_change",
+        "a flexible array member gets a bound, or a bounded one loses it",
+    ),
+    (
         "member_access_change",
         "a member's access (public/protected/private) changes, layout unchanged",
     ),
 )
 
 STRUCT_EDIT_CLASSES: tuple[EditClass, ...] = _member_edits() + tuple(
-    EditClass("struct", n, d) for n, d in _STRUCT_OTHER
+    EditClass("struct", n, d, _CXX_ONLY if n == "no_unique_address_change" else None)
+    for n, d in _STRUCT_OTHER
 )
 
 # --- inheritance: base-class subobjects --------------------------------------
@@ -223,7 +235,6 @@ INHERITANCE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
 # its definition (inline or out of line, what its body imports) and the ELF
 # symbol that exports it (name, binding, visibility, version, type).
 
-_CXX_ONLY = frozenset({"c++"})
 _CXX_FUNCTION_EDITS = frozenset(
     {
         "default_argument_changed",
@@ -293,6 +304,7 @@ FUNCTION_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
             "the symbol's visibility changes (default, protected, hidden)",
         ),
         ("version_change", "the symbol's version node changes"),
+        ("asm_label_change", "the assembler name the declaration gives changes"),
         ("symbol_type_change", "the symbol's type changes (function, ifunc, unique)"),
         (
             "declaration_text_only",
@@ -439,8 +451,10 @@ def _enum_edits(construct: str) -> tuple[EditClass, ...]:
 # initial value lives in the library, and the symbol's binding, visibility,
 # type (STT_TLS) and version decide what the reference resolves to.
 
+_CXX_VARIABLE_EDITS = frozenset({"became_inline", "tls_initialization_change"})
+
 VARIABLE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
-    EditClass("variable", n, d, _CXX_ONLY if n == "became_inline" else None)
+    EditClass("variable", n, d, _CXX_ONLY if n in _CXX_VARIABLE_EDITS else None)
     for n, d in (
         ("retyped_same_size", "the object's type changes, its size unchanged"),
         ("size_grows", "the object's type or array bound grows"),
@@ -448,6 +462,11 @@ VARIABLE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
         ("cv_change", "the object gains or loses const/volatile"),
         ("initial_value_change", "the object's initializer changes"),
         ("tls_change", "the object becomes thread-local, or stops being"),
+        (
+            "tls_initialization_change",
+            "a thread-local object gains or loses constinit: whether a client "
+            "runs its initializer before it reads (C++)",
+        ),
         ("visibility_change", "the symbol's visibility changes"),
         ("binding_change", "the symbol's binding changes (global, weak)"),
         ("alignment_change", "the object's alignment changes"),
@@ -489,6 +508,10 @@ TYPEDEF_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
         ("typedef_removed", "the typedef is removed"),
         ("typedef_renamed", "the typedef is renamed, its target unchanged"),
         ("typedef_added", "a new typedef is added"),
+        (
+            "operand_type_changed",
+            "the operand of the typedef's typeof or decltype gets another type",
+        ),
         (
             "respelled",
             "the typedef becomes an alias-declaration (using) naming the same type",

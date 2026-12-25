@@ -67,6 +67,7 @@ ctor_overload_ambiguity_risk     H
 field_access_changed             BH_BD_ACCESS
 field_access_widened             BH_BD_ACCESS
 func_constexpr_removed           H
+func_became_consteval            H
 func_contract_attribute_added    H
 func_contract_attribute_removed  H
 func_deleted                     H
@@ -341,6 +342,10 @@ private_header_leak              H
 public_macro_removed             H    # plan A5
 public_macro_value_changed       H
 public_macro_added               H
+public_header_added              H
+public_header_removed            H
+public_include_removed           H
+foreign_include_removed          H
 public_macro_expansion_changed   H
 public_macro_version_changed     H
 public_not_exported              BH

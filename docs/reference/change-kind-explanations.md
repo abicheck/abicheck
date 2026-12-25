@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (496 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (501 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -1438,6 +1438,14 @@ Fortran consumers may need to update derived-type constructors and component acc
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
+### func_became_consteval
+
+A public function became consteval. Every call must now be a constant expression, so source that passes it a run-time value no longer compiles, and its address cannot be taken.
+
+- **Maintainer:** Restore the specifier, or announce the source break and release it as a new major version.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### func_became_final
 
 A virtual member function gained the `final` virt-specifier. Its vtable slot and its symbol are unchanged, so built consumers keep working, but a consumer class that overrides it no longer compiles ([class.virtual]/4).
@@ -1582,6 +1590,22 @@ A const/volatile behind a pointer/reference parameter was removed, or added at a
 - **Maintainer:** Restore the pointee qualifier, or announce the source break; add an overload if both forms are needed.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
+
+### public_header_removed
+
+A public header file is gone. Source that includes it no longer compiles, even when another header now has its declarations. Built consumers are unaffected by the file itself.
+
+- **Maintainer:** Keep a header under the old name that includes the new one.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### public_include_removed
+
+A public header no longer brings another public header of the library, directly or through a third one. Source that includes only the first and uses names of the second no longer compiles.
+
+- **Maintainer:** Keep the include, or announce which header clients must now name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### public_macro_removed
 
@@ -2183,6 +2207,14 @@ The floating-point calling convention changed between builds (-mfloat-abi=soft/s
 - **Maintainer:** Restore the old flag, or tell consumers to build with the same setting.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L3, + build context (compile DB / flags)
+
+### foreign_include_removed
+
+A public header no longer includes a header of another library or of the language. Source that got those names through it, and does not include their own header, no longer compiles.
+
+- **Maintainer:** Keep the include, or announce which header clients must now name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### fortify_source_weakened
 
@@ -3676,6 +3708,13 @@ The two L5 source graphs do not both establish the role of a public entry's depe
 
 - **Maintainer:** Fix the side whose sources were not all read, or capture it again with this version, so dependency roles can be compared.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
+
+### public_header_added
+
+The release installs a public header the old one did not have. No client of the old release names it.
+
+- **Maintainer:** Confirm that the new API is intentional and documented; once released it has to be kept.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### public_macro_added
 

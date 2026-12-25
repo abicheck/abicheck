@@ -120,6 +120,18 @@ TRIALS = {
         "struct Holder { const int *p; };",
         "int main(){int n = 1; Holder h{&n}; *h.p=0; return n;}",
     ),
+    "FOREIGN_INCLUDE_REMOVED": HeaderTrial(
+        "edit_seed.h",
+        "#include <limits.h>\nint l2_limit();",
+        "int l2_limit();",
+        "int main(){return INT_MAX != 2147483647;}",
+    ),
+    "FUNC_BECAME_CONSTEVAL": HeaderTrial(
+        "_Z4cubei",
+        "constexpr int cube(int x){return x*x*x;}",
+        "consteval int cube(int x){return x*x*x;}",
+        "int main(int n, char**){return cube(n)-1;}",
+    ),
     "FUNC_CONSTEXPR_REMOVED": HeaderTrial(
         "_Z4cubei",
         "inline constexpr int cube(int x){return x*x*x;}",

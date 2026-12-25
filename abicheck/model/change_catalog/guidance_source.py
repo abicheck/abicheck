@@ -8,6 +8,16 @@ from .guidance_row import ConsumerAction as Do, GuidanceRow
 
 ROWS: tuple[GuidanceRow, ...] = (
     (
+        Do.CHANGE_SOURCE,
+        "Keep a header under the old name that includes the new one.",
+        ("public_header_removed",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Keep the include, or announce which header clients must now name.",
+        ("public_include_removed", "foreign_include_removed"),
+    ),
+    (
         Do.CHECK_USAGE,
         "Hide the symbol, or declare it in a public header if it is meant to be API.",
         (

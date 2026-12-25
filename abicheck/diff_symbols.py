@@ -49,7 +49,7 @@ from .compare.finding_identity.ctor_dtor import (
     reconcile_ctor_dtor_key_drift,
     synthetic_ctor_scope as _synthetic_ctor_scope,
 )
-from .compare.function_constexpr import constexpr_removals
+from .compare.function_constexpr import constant_evaluation_changes
 from .compare.function_cutover import function_identity_index
 from .compare.function_lifecycle import (
     converting_ctor_signature,
@@ -496,7 +496,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
 
-    changes.extend(constexpr_removals(old_all, new_all))
+    changes.extend(constant_evaluation_changes(old, new, old_all, new_all))
     changes.extend(call_boundary_changes(old, new, old_all, new_all, old_decls))
     changes.extend(_detect_newly_deleted_functions(old_all, new_all, old, new))
 

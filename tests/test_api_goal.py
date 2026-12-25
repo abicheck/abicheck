@@ -252,6 +252,26 @@ def test_every_observed_edit_has_a_class_or_a_reason() -> None:
         assert bool(row["classes"]) != bool(row["reason"]), label
 
 
+@pytest.mark.parametrize("step", ["a", "b"])
+def test_every_held_out_edit_has_a_class_or_a_reason(step: str) -> None:
+    labels = {(r["construct"], r["edit"]) for r in _survey("labels.csv")}
+    seen = {(r["construct"], r["edit"]) for r in _survey(f"held-out/edits-{step}.csv")}
+    assert seen and seen <= labels
+
+
+def test_every_construct_of_the_languages_has_classes_or_a_reason() -> None:
+    rows = _survey("constructs.csv")
+    known = set(goal.classes())
+    for row in rows:
+        assert set(row["classes"].split()) <= known, row["construct"]
+        assert row["classes"] or row["reason"], row["construct"]
+    with (goal.ROOT / "research/standard-space/single-factors/grammar.csv").open(
+        encoding="utf-8", newline=""
+    ) as f:
+        grammar = {next(iter(r.values())) for r in csv.DictReader(f)}
+    assert grammar <= {r["construct"] for r in rows if r["source"] == "grammar"}
+
+
 def test_a_weight_is_at_least_that_of_every_label_of_the_class() -> None:
     libraries = {
         (r["construct"], r["edit"]): int(r["libraries"]) for r in _survey("edits.csv")

@@ -37,6 +37,7 @@ from ...model.public_macro_values import (
 )
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin, is_system_header
+from .header_files import file_includes, header_entries
 
 MACRO_TABLE = "_abicheck_integer_macros"
 _MARKER = re.compile(r'^#\s*(?:line\s+)?\d+\s+"((?:\\.|[^"\\])*)"')
@@ -177,14 +178,15 @@ class _Header:
 _Live = dict[str, tuple[str, str, bool]]
 
 
-def _live_macros(text: str, own: set[str]) -> tuple[_Live, str] | None:
-    """The macros active behind the last header of *own*, and the directives
-    before the first one. ``None`` when the text does not show every header from
+def _live_macros(text: str, own: set[str]) -> tuple[_Live, str, list[str]] | None:
+    """The macros active behind the last header of *own*, the directives before
+    the first one, and the files entered that are no system header. ``None`` when the text does not show every header from
     its start to its end."""
     live: _Live = {}
     before: list[str] = []
     files: list[str] = []
     seen: set[str] = set()
+    reached: list[str] = []
     system = False
     for line in _without_raw_strings(text).splitlines():
         if not line.startswith("#"):
@@ -199,6 +201,8 @@ def _live_macros(text: str, own: set[str]) -> tuple[_Live, str] | None:
                 files.pop()
             elif "1" in flags or not files:
                 files.append(current)
+                if "1" in flags and not (system or is_system_header(current)):
+                    reached.append(current)
             else:
                 files[-1] = current
             if current in own:
@@ -219,7 +223,7 @@ def _live_macros(text: str, own: set[str]) -> tuple[_Live, str] | None:
             live[name] = tail, path, system or is_system_header(path)
     if seen != own or (files and files[-1] in own) or len(files) != 1:
         return None
-    return live, "".join(before)
+    return live, "".join(before), reached
 
 
 def observe(text: str, *headers: Path) -> str | None:
@@ -234,7 +238,7 @@ def observe(text: str, *headers: Path) -> str | None:
     found = _live_macros(text, own)
     if found is None:
         return None
-    live, before = found
+    live, before, reached = found
     table: dict[str, str] = {}
     included: dict[str, tuple[str, str]] = {}
     system: dict[str, str] = {}
@@ -274,6 +278,7 @@ def observe(text: str, *headers: Path) -> str | None:
         table[UNRECORDED_KEY] = hashlib.sha256("".join(dropped).encode()).hexdigest()
     table[NAMES_KEY] = ALL_NAMES
     table["@paths"] = json.dumps(sorted(own))
+    table["@files"] = json.dumps(file_includes(reached, own))
     table["@origins"] = json.dumps(origins, sort_keys=True)
     table["@entries"] = json.dumps(entries, sort_keys=True)
     return json.dumps(table, sort_keys=True)
@@ -309,6 +314,7 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
         paths = json.loads(table.pop("@paths", "[]"))
         origins = json.loads(table.pop("@origins", "{}"))
         entries = json.loads(table.pop("@entries", "{}"))
+        files = json.loads(table.pop("@files", "{}"))
     except ValueError:
         return None
     public = {path for path in {*paths, *origins.values()} if is_public(path)}
@@ -326,6 +332,9 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
             value = table.pop(name)
             if value not in NON_INTEGER_VALUES:
                 table[INCLUDED_MACRO_PREFIX + name] = value
+    # The text of a reached file says nothing about whether a client may name it.
+    shown = {path: includes for path, includes in files.items() if is_public(path)}
+    table.update(header_entries(shown, directories))
     table[HEADER_KEY] = Path(paths[0]).name if len(paths) == 1 else HEADER_SET
     table[PRODUCER_KEY] = producer
     return table

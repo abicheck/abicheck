@@ -38,6 +38,11 @@ ALL_NAMES = "all"
 #: A public macro can expand through it, so its definition is recorded.
 RESERVED_MACRO_PREFIX = "@macro "
 INCLUDED_MACRO_PREFIX = "@included "
+#: Before the name a client includes a public header by: one the run was given,
+#: and one it only reached through those. The value lists what the header
+#: includes, one name per line; ``?`` precedes one under a condition.
+HEADER_FILE_PREFIX = "@file "
+REACHED_FILE_PREFIX = "@reached "
 #: Before the name of a macro that a system header defines. One that a client may
 #: not name is there when another recorded macro reads it.
 SYSTEM_MACRO_PREFIX = "@system "

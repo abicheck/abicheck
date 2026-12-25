@@ -150,6 +150,7 @@ FEATURE_STANDARDS: dict[str, tuple[StdRange, ...]] = {
         ),
     ),
     "concepts": (StdRange("c++", "c++20", "P0734R0 (concepts), [temp.concept]"),),
+    "coroutines": (StdRange("c++", "c++20", "P0912R5, [dcl.fct.def.coroutine]"),),
     "no_unique_address": (
         StdRange(
             "c++", "c++20", "P0840R2 ([[no_unique_address]]), [dcl.attr.nouniqueaddr]"
@@ -232,6 +233,10 @@ CONSTRUCTS: tuple[Construct, ...] = (
     Construct("anonymous_member", _BOTH),
     Construct("forward_declaration", _BOTH),
     Construct("attribute", _BOTH),
+    # A type whose promise makes a function a coroutine, and an awaitable.
+    Construct("coroutine", _CXX, "coroutines"),
+    # What a header file offers beside its own declarations.
+    Construct("header_file", _BOTH),
 )
 CONSTRUCT_BY_NAME: dict[str, Construct] = {c.name: c for c in CONSTRUCTS}
 
@@ -395,6 +400,12 @@ ROLE_CONSTRUCT: dict[str, str] = {
         family.role(name): fixture.construct
         for family in API_FAMILIES
         for name, fixture in family.fixtures.items()
+    },
+    **{
+        family.file_role(name): fixture.construct
+        for family in API_FAMILIES
+        for name, fixture in family.fixtures.items()
+        if fixture.file
     },
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",

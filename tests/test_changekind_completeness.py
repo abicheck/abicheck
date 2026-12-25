@@ -180,6 +180,11 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.PUBLIC_TYPEDEF_TARGET_CHANGED,
     # L4 source-replay removals / constexpr body — tests/test_l3l4l5_new_kinds.py.
     ChangeKind.PUBLIC_MACRO_REMOVED,
+    ChangeKind.PUBLIC_HEADER_ADDED,  # test_public_header_files.py
+    ChangeKind.PUBLIC_HEADER_REMOVED,
+    ChangeKind.PUBLIC_INCLUDE_REMOVED,
+    ChangeKind.FOREIGN_INCLUDE_REMOVED,
+    ChangeKind.FUNC_BECAME_CONSTEVAL,  # test_language_construct_edits_integration.py
     ChangeKind.PUBLIC_MACRO_ADDED,
     ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
     ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,

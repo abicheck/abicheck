@@ -196,14 +196,16 @@ def _api_basis_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
     rows: list[tuple[str, str, str, dict[str, object]]] = []
     for family in API_FAMILIES:
         for i, edit in enumerate(family.edits):
-            producer, backend = (("gcc", "castxml"), ("clang", "clang"))[i % 2]
+            since = max(family.fixtures[edit.fixture].since, edit.since or 0)
+            # GCC 13 has no C++23 explicit object parameter; clang 18 does.
+            lane = 1 if since > 202002 else i % 2
+            producer, backend = (("gcc", "castxml"), ("clang", "clang"))[lane]
             changes: dict[str, object] = {
                 "evidence": STRIPPED_HEADERS,
                 "header_backend": backend,
             }
-            since = max(family.fixtures[edit.fixture].since, edit.since or 0)
             if since > 201703:
-                changes["std"] = "c++20"
+                changes["std"] = "c++20" if since <= 202002 else "c++23"
             rows.append((edit.name, family.seed, producer, changes))
     return tuple(rows)
 

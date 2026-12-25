@@ -401,6 +401,7 @@ def _with_semantics(
 _CPP_JOIN_TEXT = re.compile(
     rb"\b(?:template|auto|delete|using|thread_local)\b|=\s*default\b"
     rb"|\bnamespace\s+\w+\s*=|~\s*\w+\s*\(|\binline\s+namespace\b|\bfriend\b"
+    rb"|\boperator\s*\"\""
 )
 #: A contract attribute, or a macro named after one.
 _CONTRACT_ATTRIBUTE_TEXT = re.compile(
