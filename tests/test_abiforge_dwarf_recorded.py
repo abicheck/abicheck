@@ -86,3 +86,28 @@ def test_a_new_recording_holds_the_judged_attempt(
     archive = tmp_path / dwarf_recorded.archive_name("gcc13/dwarf5")
     replayed = dwarf_recorded.judge(archive, tmp_path / "work")
     assert (replayed.status, replayed.unsupported) == ("ok", [left_out])
+
+
+def test_a_cell_of_each_kind_of_producer_can_be_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The recorder finds every producer the catalog itself runs."""
+    kinds = {
+        "host1": (dwarf_recorded.toolchains, "build_toolchains"),
+        "cross1": (dwarf_catalog, "cross_toolchains"),
+        "icx1": (dwarf_catalog, "intel_toolchains"),
+    }
+    for name, (module, finder) in kinds.items():
+        found = [SimpleNamespace(id=name)]
+        monkeypatch.setattr(module, finder, lambda found=found: found)
+    asked: list[str] = []
+
+    def run_cell(tc: SimpleNamespace, *_: object) -> SimpleNamespace:
+        asked.append(tc.id)
+        return SimpleNamespace(passed=False, as_dict=dict)
+
+    monkeypatch.setattr(dwarf_catalog, "run_cell", run_cell)
+    for name in kinds:
+        with pytest.raises(ValueError, match=name):
+            dwarf_recorded.record(f"{name}/dwarf5", tmp_path)
+    assert asked == list(kinds)

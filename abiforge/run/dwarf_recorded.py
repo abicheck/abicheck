@@ -71,7 +71,11 @@ def archive_name(cell: str) -> str:
 def record(cell: str, directory: Path) -> CellResult:
     """Build *cell*, judge it, and keep its libraries in *directory*."""
     producer, _, name = cell.partition("/")
-    every = [*toolchains.build_toolchains(), *dwarf_catalog.cross_toolchains()]
+    every = [
+        *toolchains.build_toolchains(),
+        *dwarf_catalog.cross_toolchains(),
+        *dwarf_catalog.intel_toolchains(),
+    ]
     tc = next((t for t in every if t.id == producer), None)
     if tc is None:
         raise dwarf_catalog.Unavailable(f"{producer} is not installed")

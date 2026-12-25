@@ -412,7 +412,8 @@ def _raise_unpacked(
 
 
 def _packed(work: Path) -> bool:
-    return b".debug_info.dwo" in (work / f"{LIBRARY}.dwp").read_bytes()
+    package = work / f"{LIBRARY}.dwp"
+    return package.exists() and b".debug_info.dwo" in package.read_bytes()
 
 
 def _drop_dwo(work: Path) -> None:

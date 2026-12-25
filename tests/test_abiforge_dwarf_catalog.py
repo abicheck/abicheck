@@ -433,3 +433,12 @@ def test_a_compiler_that_does_not_start_leaves_its_cell_unavailable(
         with pytest.raises(dwarf_catalog.Unavailable, match="did not start"):
             dwarf_catalog._run([cc, "-c"], tmp_path)
         assert not dwarf_catalog._says(re.compile(""), [cc, "-c"])
+
+
+def test_a_packer_that_writes_no_package_packed_nothing(tmp_path: Path) -> None:
+    assert not dwarf_catalog._packed(tmp_path)
+    package = tmp_path / f"{dwarf_catalog.LIBRARY}.dwp"
+    package.write_bytes(b"\x7fELF")
+    assert not dwarf_catalog._packed(tmp_path)
+    package.write_bytes(b"\x7fELF .debug_info.dwo")
+    assert dwarf_catalog._packed(tmp_path)

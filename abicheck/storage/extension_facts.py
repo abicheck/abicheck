@@ -79,6 +79,7 @@ from .wire_extensions import (
     WireExtensions,
     attach,
     extensions_of,
+    refuse_unwritable_extensions,
 )
 
 __all__ = [
@@ -363,6 +364,7 @@ def _apply_member_facts(snap: Any) -> None:
 
 def sync_model_extension_facts(snap: Any) -> None:
     """Record model extension facts before writing or digesting the snapshot."""
+    refuse_unwritable_extensions(snap)  # new carriers would hide the lost ones
     sync_export_read_fact(snap)
     sync_macho_sizes_fact(snap)
     sync_standalone_modules(snap, write_extension_fact)
