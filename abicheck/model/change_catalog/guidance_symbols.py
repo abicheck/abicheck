@@ -145,6 +145,7 @@ ROWS: tuple[GuidanceRow, ...] = (
             "ctor_explicit_removed",
             "ctor_explicit_condition_changed",
             "variable_template_pattern_changed",
+            "class_template_specialization_changed",
         ),
     ),
     (
@@ -270,6 +271,7 @@ ROWS: tuple[GuidanceRow, ...] = (
             "var_added_elf_only",
             "var_export_added",
             "type_added",
+            "concept_added",
             "constant_added",
             "typedef_added",
             "hidden_friend_added",

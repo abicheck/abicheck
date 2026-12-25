@@ -64,6 +64,10 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
     # tests/test_concept_constraints_l2.py
     ChangeKind.CONCEPT_REMOVED,
+    ChangeKind.CONCEPT_ADDED,
+    # tests/test_template_declarations_integration.py
+    ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED,
+    ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
     ChangeKind.STATIC_ASSERT_CHANGED,
     # tests/test_deduction_guides_cli.py
     ChangeKind.DEDUCTION_GUIDE_SET_CHANGED,

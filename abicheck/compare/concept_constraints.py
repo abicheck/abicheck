@@ -52,6 +52,7 @@ from ..model.concept_constraint import (
     ASSERTION_INVENTORY,
     NATIVE_TEXT_CONSTRAINTS,
     assertion_fingerprint_base,
+    bound_atom_base,
     classify_constraint_change,
     conjunctive_atoms,
     constraint_digest,
@@ -104,6 +105,7 @@ def _comparable_atoms(atoms: frozenset[str], other: frozenset[str]) -> frozenset
             parent := dependent_atom_base(base)
             or fold_atom_base(base)
             or parameter_atom_base(base)
+            or bound_atom_base(base)
         ) is not None:
             if parent in other:
                 atom = parent
@@ -312,6 +314,18 @@ def diff_concept_constraint_tables(
                     symbol=name,
                     description=f"Public concept removed: {name}",
                     old_value=old[key],
+                    **public_reachability(True),
+                )
+            )
+    for key in sorted(new.keys() - old.keys()):
+        kind_, name = split_table_key(key)
+        if kind_ == "concept":
+            changes.append(
+                Change(
+                    kind=ChangeKind.CONCEPT_ADDED,
+                    symbol=name,
+                    description=f"Public concept added: {name}",
+                    new_value=new[key],
                     **public_reachability(True),
                 )
             )

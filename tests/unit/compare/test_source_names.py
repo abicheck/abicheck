@@ -249,7 +249,7 @@ def test_contract_attributes() -> None:
             "header_only_function_params_changed",
         ),
         ([sig("T0", "T0=")], [sig("T0", "T0")], "header_only_function_params_changed"),
-        ([sig("T0", "T0")], [sig("T0", "T0="), sig("T0")], None),
+        ([sig("T0", "T0")], [sig("T0", "T0="), sig("T0")], "overload_added"),
         ([sig("T0")], [sig("T0", quals="const")], None),
         (
             [sig("T0", quals="const")],
@@ -266,6 +266,8 @@ def test_a_template_function(
     old = snap({**MARK, row: before})
     new = snap({**MARK, **({} if after is None else {row: after}), "x": ""})
     display = name.replace("{ctor}", "Box")
+    if expected == "overload_added" and display != name:
+        expected = "func_added"  # a constructor has no address to become ambiguous
     assert found(old, new) == ([(expected, display)] if expected else [])
     # Without the marker the families were never collected.
     assert found(snap({row: before}), new) == []

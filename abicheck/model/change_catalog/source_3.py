@@ -194,6 +194,17 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "concept_added",
+        _C,
+        is_addition=True,
+        impact="A public C++20 concept was added. No old source names it and a concept has no symbol, so existing consumers are unaffected.",
+        description_template="Public concept added: {name}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "deduction_guide_set_changed",
         _R,
         impact="The public explicit deduction guide set changed. Consumers may "

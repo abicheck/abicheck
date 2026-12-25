@@ -321,6 +321,17 @@ REPLAY_TWINS += (
     ReplayTwin(ChangeKind.CONCEPT_CONSTRAINT_CHANGED, _CONCEPT_KINDS, _symbol, _symbol),
 )
 
+# A template's body: the header's source-name rows (compare/template_declarations)
+# and the replay both fingerprint it, under the template's qualified name.
+REPLAY_TWINS += (
+    ReplayTwin(
+        ChangeKind.TEMPLATE_BODY_CHANGED,
+        frozenset({ChangeKind.TEMPLATE_BODY_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+)
+
 DISTINCT_FACETS: tuple[DistinctFacet, ...] = (
     DistinctFacet(
         ChangeKind.TEMPLATE_BODY_CHANGED,

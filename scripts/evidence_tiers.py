@@ -207,6 +207,9 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # reads it needs L2.
     "ctor_overload_ambiguity_risk": "L2",
     "concept_removed": "L2",
+    "concept_added": "L2",
+    "class_template_specialization_changed": "L2",
+    "template_parameter_list_changed": "L2",
     "overload_added": "L0",
     # G23 Phase D — ecosystem detectors (all read symbol-level manifests / names).
     "unnamed_type_in_public_abi": "L0",  # exported mangled symbol names

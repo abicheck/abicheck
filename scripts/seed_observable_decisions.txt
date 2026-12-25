@@ -314,6 +314,9 @@ abi_relevant_build_flag_changed  DBD
 concept_constraint_changed       H
 static_assert_changed            H
 concept_removed                 H
+concept_added                   H
+class_template_specialization_changed H
+template_parameter_list_changed H
 concept_tightened               H
 deduction_guide_set_changed      H
 using_declaration_removed        H

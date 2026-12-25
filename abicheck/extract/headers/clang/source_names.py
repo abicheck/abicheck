@@ -30,6 +30,13 @@ from .module_exports import module_export_rows
 from .return_type import return_type
 from .special_members import special_members
 from .template_default_entries import positional_spelling
+from .template_rows import (
+    CLASS_SPECIALIZATIONS,
+    merge_parameters,
+    parameter_kinds,
+    template_body,
+    written_specialization,
+)
 
 __all__ = [
     "NO_SOURCE_NAMES",
@@ -42,7 +49,10 @@ __all__ = [
 SourceNameEntry = tuple[str, str, str]
 
 #: The rows of headers that spell none of these constructs.
-NO_SOURCE_NAMES: list[SourceNameEntry] = [(keys.TEMPLATES_MODELLED, "", "")]
+NO_SOURCE_NAMES: list[SourceNameEntry] = [
+    (keys.TEMPLATES_MODELLED, "", ""),
+    (keys.SPECIALIZATIONS_MODELLED, "", ""),
+]
 
 _METHODS = {"CXXMethodDecl", "CXXConversionDecl"}
 _FUNCTIONS = {"FunctionDecl", "CXXConstructorDecl", *_METHODS}
@@ -106,18 +116,26 @@ class _Collector:
         self._namespaces: dict[str, str] = {}
         self._functions: dict[str, tuple[list[Any], str]] = {}
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
+        self._specializations: dict[str, tuple[dict[str, str], str]] = {}
+        self._bodies: dict[str, tuple[dict[str, str], str]] = {}
+        self._parameters: dict[str, tuple[list[str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
-        self.entries.append((keys.TEMPLATES_MODELLED, "", ""))
+        self.entries.extend(NO_SOURCE_NAMES)
         self._walk(root, (), "", "public", "namespace", ())
         self._resolve_usings()
         self._class_rows()
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
-        for name, (values, file) in self._variables.items():
-            self._add(
-                keys.TEMPLATE_VARIABLE + name, json.dumps(values, sort_keys=True), file
-            )
+        for name, (parameters, file) in self._parameters.items():
+            self._add(keys.TEMPLATE_PARAMETERS + name, json.dumps(parameters), file)
+        for family, tables in (
+            (keys.TEMPLATE_VARIABLE, self._variables),
+            (keys.TEMPLATE_SPECIALIZATIONS, self._specializations),
+            (keys.TEMPLATE_BODIES, self._bodies),
+        ):
+            for name, (values, file) in tables.items():
+                self._add(family + name, json.dumps(values, sort_keys=True), file)
 
     def _add(self, key: str, value: str, file: str) -> None:
         if file and not is_builtin_file(file):
@@ -181,6 +199,11 @@ class _Collector:
             return self._namespace_row(node, kind, name, scope, file, levels)
         if kind in _VARIABLE_SPECIALIZATIONS:
             self._variable_specialization(node, children, qualified, file, levels)
+            return off
+        if kind in CLASS_SPECIALIZATIONS:
+            if (written := written_specialization(node, levels, file)) is not None:
+                table, _ = self._specializations.setdefault(qualified, ({}, file))
+                table[written[0]] = written[1]
             return off
         if kind in {"UsingShadowDecl", "ConstructorUsingShadowDecl"}:
             self._usings.append((owner, node, file, access))
@@ -261,6 +284,10 @@ class _Collector:
     ) -> None:
         """A class, function or alias template's written pattern."""
         inner = (_type_param_names(children), *levels)
+        if kind != "FunctionTemplateDecl" and access == "public":
+            self._template_parameters(
+                "::".join((*scope, name)), parameter_kinds(children, inner), file
+            )
         pattern = next(
             (c for c in children if isinstance(c, dict) and c.get("kind") in _PATTERNS),
             None,
@@ -279,6 +306,12 @@ class _Collector:
             self._class_template(pattern, qualified, scope, name, file, access, inner)
         else:
             self._alias(pattern, qualified, file, access, inner)
+
+    def _template_parameters(
+        self, qualified: str, parameters: list[str], file: str
+    ) -> None:
+        seen, first = self._parameters.get(qualified, (parameters, file))
+        self._parameters[qualified] = (merge_parameters(seen, parameters), first)
 
     def _class_declaration(
         self,
@@ -461,6 +494,8 @@ class _Collector:
             rows, _ = self._functions.setdefault(qualified, ([], file))
             if row not in rows:
                 rows.append(row)
+            if (body := template_body(node, levels, file)) is not None:
+                self._bodies.setdefault(qualified, ({}, file))[0][params] = body
 
     def _alias(
         self,

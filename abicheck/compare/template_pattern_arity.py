@@ -32,6 +32,11 @@ from abicheck.compare.template_surface import qualified_name_lookup, strip_templ
 from abicheck.model.availability import FactStatus
 from abicheck.model.execution_cache import memoized
 from abicheck.model.source_contract_evidence import ContractEvidenceByName
+from abicheck.model.source_name_table import (
+    TEMPLATE_PARAMETERS,
+    decode_parameters,
+    family_rows,
+)
 from abicheck.model.vocabulary import ScopeOrigin
 
 if TYPE_CHECKING:
@@ -44,8 +49,8 @@ def pattern_mandatory_arity(rec: RecordType) -> int | None:
 
     Defaults are trailing, so that count is exactly the arguments every use
     must spell. Known limit: the fact does not mark a parameter pack, which
-    reads as a parameter with no default, so appending ``class... Ts`` counts
-    as one more mandatory argument.
+    reads as a parameter with no default. The header's own parameter list
+    (:func:`_required_parameters`) does, and is preferred where recorded.
     """
     if not rec.is_template_pattern:
         return None
@@ -118,11 +123,21 @@ def _record_identity(rec: RecordType) -> str:
     return rec.qualified_name or rec.name
 
 
+def _required_parameters(snap: AbiSnapshot) -> dict[str, int]:
+    """Per class or alias template, the arguments every use has to spell."""
+    rows = family_rows(snap.cxx_source_names or {}, TEMPLATE_PARAMETERS)
+    return {
+        name: sum(not p.endswith(("=", "...")) for p in decode_parameters(value))
+        for name, value in rows.items()
+    }
+
+
 def collect_arity_observations(
     snap: AbiSnapshot, funcs: list[Function]
 ) -> ArityObservations:
     """Every template arity *snap* witnesses, keyed by qualified template stem."""
     obs = ArityObservations()
+    required = _required_parameters(snap)
     name_of, hdr = qualified_name_lookup(snap), bool(snap.from_headers)
     for f in funcs:
         qname = name_of(f)
@@ -130,10 +145,13 @@ def collect_arity_observations(
         if arity is None:
             continue
         stem = strip_template_args(qname)
+        owner = qname.partition("<")[0]
+        if owner != stem and owner in required:
+            continue  # the arguments are its class's, whose list is known
         obs.add(stem, ArityEvidence.INSTANTIATION, arity, "function")
         # ADR-084: an export-only function proves no public contract.
         obs.is_public.add(stem, f, header_parsed=hdr)
-    minimums = snap.class_template_min_args or {}
+    minimums = {**(snap.class_template_min_args or {}), **required}
     for stem, arity in minimums.items():
         obs.add(stem, ArityEvidence.EXACT_PATTERN, arity, "type")
         obs.is_public.confirm(stem)
