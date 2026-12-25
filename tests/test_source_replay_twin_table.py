@@ -350,3 +350,31 @@ def test_a_same_kind_replay_pair_folds_one_copy() -> None:
     )
     assert [c.kind for c in kept] == [kind, kind]
     assert sum(c.evidence_category == SOURCE_REPLAY_EVIDENCE for c in kept) == 1
+
+
+@pytest.mark.parametrize(
+    "header_kind",
+    [
+        ChangeKind.INLINE_BODY_CHANGED,
+        ChangeKind.PUBLIC_CONSUMER_COMPILED_DEPENDENCY_CHANGED,
+    ],
+)
+def test_a_finding_from_the_header_graph_is_the_header_copy(header_kind) -> None:
+    """The graph of the headers is tagged with the replay's evidence bucket."""
+
+    def finding(kind: ChangeKind, name: str, location: str) -> Change:
+        return Change(
+            kind=kind,
+            symbol=name,
+            description="",
+            evidence_category=SOURCE_REPLAY_EVIDENCE,
+            source_location=location,
+        )
+
+    header = finding(header_kind, "_ZN1n1fEi", "[L2_HEADER_GRAPH]")
+    replay, other = (
+        finding(ChangeKind.INLINE_BODY_CHANGED, name, "api.h:4 [L4_SOURCE_ABI]")
+        for name in ("n::f", "n::g")
+    )
+    for order in ([header, replay, other], [other, replay, header]):
+        assert drop_replay_twins(order) == [c for c in order if c is not replay]

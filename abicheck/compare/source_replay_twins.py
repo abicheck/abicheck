@@ -63,6 +63,7 @@ from ..model.change_catalog.assembled import (
     RISK_KINDS,
 )
 from ..model.change_catalog.kinds import ChangeKind
+from .graph_risk_names import HEADER_GRAPH_LOCATION
 
 #: The evidence bucket the L4 source replay tags its findings with (set by
 #: ``buildsource.evidence_report`` before the disposition pipeline runs).
@@ -408,6 +409,15 @@ def _severity(kind: ChangeKind) -> int:
     return 1
 
 
+def _is_replay(change: Change) -> bool:
+    """A finding from the graph of the headers shares the replay's evidence
+    bucket, but it is the header tier's copy."""
+    return (
+        change.evidence_category == SOURCE_REPLAY_EVIDENCE
+        and change.source_location != HEADER_GRAPH_LOCATION
+    )
+
+
 def _pair_one_twin(
     changes: list[Change], twin: ReplayTwin
 ) -> list[tuple[Change, Change]]:
@@ -421,7 +431,7 @@ def _pair_one_twin(
     header_by_key: dict[str, list[int]] = {}
     header_by_fallback: dict[str, list[int]] = {}
     for i, c in enumerate(changes):
-        if c.kind in twin.header and c.evidence_category != SOURCE_REPLAY_EVIDENCE:
+        if c.kind in twin.header and not _is_replay(c):
             key = twin.header_key(c)
             if key is not None:
                 header_by_key.setdefault(key, []).append(i)
@@ -432,7 +442,7 @@ def _pair_one_twin(
     used: set[int] = set()
     pairs: list[tuple[Change, Change]] = []
     for i, c in enumerate(changes):
-        if c.kind is not twin.replay or c.evidence_category != SOURCE_REPLAY_EVIDENCE:
+        if c.kind is not twin.replay or not _is_replay(c):
             continue
         if c.source_device_target is not None:
             continue  # The header observation belongs to the host context.

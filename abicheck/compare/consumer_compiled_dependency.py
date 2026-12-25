@@ -60,7 +60,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.graph_facts import GraphEdge
 from ..model.source_graph_coverage import HEADER_BODY_ATTR, HEADER_CALL_GRAPH_PASS
 from ..model.source_graph_query import is_public_dependency_node
-from .graph_risk_names import example_names
+from .graph_risk_names import HEADER_GRAPH_LOCATION, example_names
 
 if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary
@@ -77,9 +77,6 @@ _EXACT = "exact"
 #: The resolution an unresolvable call carries; mirrors
 #: ``buildsource.call_graph.RESOLUTION_UNKNOWN``.
 _UNKNOWN_CALL = "unknown"
-
-#: The boundary a finding is attributed to. Header-only evidence, so not L5.
-_BOUNDARY = "[L2_HEADER_GRAPH]"
 
 
 def _header_pass_complete(graph: SourceGraphSummary) -> bool:
@@ -182,7 +179,7 @@ def consumer_compiled_dependency_findings(
                 description=description,
                 old_value=f"{len(before)} compiled-in dependencies",
                 new_value=f"{len(after)} compiled-in dependencies",
-                source_location=_BOUNDARY,
+                source_location=HEADER_GRAPH_LOCATION,
             )
         )
     return findings

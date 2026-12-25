@@ -30,6 +30,7 @@ from ..model.source_graph_coverage import (
     same_header_body,
 )
 from ..model.source_graph_query import is_public_dependency_node
+from .graph_risk_names import HEADER_GRAPH_LOCATION
 
 if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary
@@ -135,7 +136,7 @@ def header_body_change_findings(
             ),
             old_value=old_print,
             new_value=new_print,
-            source_location="[L2_HEADER_GRAPH]",
+            source_location=HEADER_GRAPH_LOCATION,
         )
         for body in changed
         for label, new_print in [after[body]]
@@ -160,7 +161,7 @@ def header_body_change_findings(
                 ),
                 old_value=old_print,
                 new_value=new_print,
-                source_location="[L2_HEADER_GRAPH]",
+                source_location=HEADER_GRAPH_LOCATION,
             )
         )
     return findings
