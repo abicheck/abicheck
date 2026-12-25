@@ -514,14 +514,14 @@ static void finish(void *,void *) {
         q(format).c_str(), (long long)size);
   }
 fprintf(out,"{\"kind\":\"end\",\"errors\":%d}\n",errorcount);fclose(out);}
-// The configure options, with the installation prefix left out of every path.
+// The configure options, with the installation prefix marked, not named.
 static std::string configured(const char *text) {
   std::string kept(text);
   const char *option=strstr(text," --prefix=/");
   if(!option)return kept;
   option+=strlen(" --prefix=");
   const std::string prefix(option,strcspn(option," "));
-  for(size_t at=0;(at=kept.find(prefix,at))!=std::string::npos;)kept.erase(at,prefix.size());
+  for(size_t at=0;(at=kept.find(prefix,at))!=std::string::npos;)kept.replace(at++,prefix.size(),"@");
   return kept;
 }
 // plugin_default_version_check, but a relocated GCC is the same build: conda

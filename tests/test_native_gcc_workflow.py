@@ -433,6 +433,8 @@ def test_the_real_gcc_guard_skips_only_for_a_non_gcc(
     [
         (("PREFIX", "/relocated"), True),
         (("configure ", "configure --with-sysroot=/another "), False),
+        # The prefix occurs once more in the path: another directory.
+        (("--libdir=PREFIX/", "--libdir=PREFIXPREFIX/"), False),
         (("--enable-languages=", "--enable-languages=ada,"), False),
         (("configure ", "configure --enable-checking=yes "), False),
     ],
@@ -455,9 +457,8 @@ def test_a_relocated_gcc_is_the_same_build(
     shutil.copytree(sdk, headers)
     stamp = headers / "configargs.h"
     text = stamp.read_text(encoding="utf-8")
-    before, after = rewrite
-    if before == "PREFIX":
-        before = text.split(" --prefix=", 1)[1].split(" ", 1)[0]
+    prefix = text.split(" --prefix=", 1)[1].split(" ", 1)[0]
+    before, after = (part.replace("PREFIX", prefix) for part in rewrite)
     assert before in text
     stamp.write_text(text.replace(before, after), encoding="utf-8")
     module = "abicheck.extract.headers.gcc.build"

@@ -290,7 +290,7 @@
       "abicheck/extract/headers/gcc/build.py": "10e4bcbe5b0e9233775773d847213fffb40fd5a3597dcb4aa16161efb82663a1",
       "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
-      "abicheck/extract/headers/gcc/gcc_facts.cc": "3ddb97c3ab1a98404fee6a2b17cdd3c0c5366e03cef34672462051acffcc1190",
+      "abicheck/extract/headers/gcc/gcc_facts.cc": "a669dd41237d8c56559ff6a616396da18bf217ccb834e8a2bfb2c21df5ea7e95",
       "abicheck/extract/headers/gcc/named_specializations.py": "680795668ce7da01a54ab5a4c2ed8f4578bcda5a0ddd4ad91572788f7d0793b1",
       "abicheck/extract/headers/gcc/projection.py": "c34020757983e6545040f0a2a6b0406da3d9433c094a2842ad68f86bf24e7a14",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
@@ -391,7 +391,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "f8e3161810aca5ecaee4133d48baf42f703cd7298e0978c039e216bb6051eb57",
+    "fingerprint": "afe6313ca8773ef9c7e48a4d49c529af9898abc43e38ee24ba04560f91e5385c",
     "generation": 150,
     "pending_release": true,
     "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states and read decltype expressions in standard names and collapse standard instances over lambdas  Dependency scoping also keeps the record a slot's recorded identity names, and a build-packing decorator parameter was renamed (no fact changes there).  Probe files are written and read as UTF-8 on every host. a record keeps its own scope when a member's mangling is read too deep; the header graph takes the binary's ABI from the export table A nested specialization resolves to its own record, quoted options are not packing options, an empty enum definition is not a declaration, and only the installation prefix may differ between a GCC and its plugin headers."
