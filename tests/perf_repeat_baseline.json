@@ -265,7 +265,7 @@
     "abicheck/model/owner_recovery.py(itanium_special_name_owner_identifiers)": 326,
     "abicheck/model/owner_recovery.py(itanium_special_name_owner_scope_components)": 326,
     "abicheck/model/qualified_name_split.py(version_suffix)": 256,
-    "abicheck/model/resolved_type.py(slot_key)": 346,
+    "abicheck/model/resolved_type.py(slot_key)": 748,
     "abicheck/model/root_relative_path.py(RootRelativePath.from_project_layout)": 1380,
     "abicheck/model/semantic_ir.py(SemanticIR.canonical_entities)": 27,
     "abicheck/model/semantic_ir.py(_fact_field_names)": 210,
@@ -356,5 +356,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 229547
+  "total": 229949
 }
