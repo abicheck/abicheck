@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from ..demangle import demangle_one_batched
 from ..model.abi_fundamental import FundamentalEncoding, Indirection
+from ..model.execution_cache import memoized
 from ..model.lp64_scalars import lp64_scalar
 from ..model.mangled_name import itanium_scope_components_with_template_positions
 from ..model.source_name_table import (
@@ -93,6 +94,7 @@ C_LINKAGE = Scope(None)
 UNSCOPED = frozenset({FILE_SCOPE, C_LINKAGE})
 
 
+@memoized(maxsize=4096)
 def scope_of(symbol: str) -> Scope:
     """The scope a mangled function or variable is declared in."""
     parsed = itanium_scope_components_with_template_positions(symbol)

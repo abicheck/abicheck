@@ -263,4 +263,61 @@ theorem tied_overload_rejects (f g : Fn) (args : List Arg) (o : Option Object)
   have ne' : g ≠ f := fun h => ne h.symm
   simp [evaluate, chosen, choose, scope, name, old, new, fg, gf, ne, ne']
 
+/-- With no viable candidate there is no best one, so the use is ill-formed. -/
+theorem nothing_viable_rejects (fs : List Fn) (s : List String) (n : String)
+    (args : List Arg) (o : Option Object) (c : Bool) (to : Ty)
+    (none : ∀ g ∈ fs, g.scope = s → g.name = n → viable o args g = .none) :
+    evaluate fs (.call s n args o c to) = .none := by
+  have empty : (fs.filterMap fun f =>
+      if f.scope = s && f.name = n then (viable o args f).map fun r => (r, f) else .none)
+      = [] := by
+    rw [List.filterMap_eq_nil_iff]
+    intro g hg
+    by_cases h : g.scope = s ∧ g.name = n
+    · simp [h.1, h.2, none g hg h.1 h.2]
+    · simp only [Bool.and_eq_true, decide_eq_true_eq, h, if_false]
+  simp only [evaluate, chosen, choose, empty, List.filter_nil]
+
+/-- A removed or renamed member: the name finds nothing. -/
+theorem lost_name_rejects (fs : List Fn) (s : List String) (n : String)
+    (args : List Arg) (o : Option Object) (c : Bool) (to : Ty)
+    (gone : ∀ g ∈ fs, g.name ≠ n) : evaluate fs (.call s n args o c to) = .none :=
+  nothing_viable_rejects fs s n args o c to fun g hg _ h => absurd h (gone g hg)
+
+/-- A removed default argument or an added parameter: a call that passes fewer
+arguments than every declaration requires. -/
+theorem missing_argument_rejects (fs : List Fn) (s : List String) (n : String)
+    (args : List Arg) (o : Option Object) (c : Bool) (to : Ty)
+    (short : ∀ g ∈ fs, args.length + g.defaults.length < g.params.length) :
+    evaluate fs (.call s n args o c to) = .none :=
+  nothing_viable_rejects fs s n args o c to fun g hg _ _ => by
+    have := short g hg
+    simp only [viable]
+    exact if_neg (by omega)
+
+/-- A `const` object needs a `const` or a static member. -/
+theorem const_object_rejects (fs : List Fn) (s : List String) (n : String)
+    (args : List Arg) (o : Object) (c : Bool) (to : Ty) (is : o.isConst = true)
+    (plain : ∀ g ∈ fs, g.member = true ∧ g.constQual = false) :
+    evaluate fs (.call s n args (some o) c to) = .none :=
+  nothing_viable_rejects fs s n args (some o) c to fun g hg _ _ => by
+    simp [viable, objectRank, is, (plain g hg).1, (plain g hg).2]
+
+/-- A constant expression calls only `constexpr` functions ([expr.const]). -/
+theorem constant_needs_constexpr (fs : List Fn) (s : List String) (n : String)
+    (args : List Arg) (o : Option Object) (to : Ty)
+    (none : ∀ g ∈ fs, g.isConstexpr = false) (picked : Fn) (from_fs : picked ∈ fs)
+    (picks : choose fs s n args o = some picked) :
+    evaluate fs (.call s n args o true to) = .none := by
+  simp [evaluate, chosen, picks, none picked from_fs]
+
+/-- A client that reads `noexcept` of the call sees it added or removed. -/
+theorem noexcept_read_differs (fs gs : List Fn) (s : List String) (n : String)
+    (args : List Arg) (o : Option Object) (f g : Fn)
+    (before : choose fs s n args o = some f) (after : choose gs s n args o = some g)
+    (uf : usable f = true) (ug : usable g = true) (ne : f.isNoexcept ≠ g.isNoexcept) :
+    evaluate fs (.noexceptOf s n args o) ≠ evaluate gs (.noexceptOf s n args o) := by
+  simp only [evaluate, chosen, before, after, uf, ug]
+  cases hf : f.isNoexcept <;> cases hg : g.isNoexcept <;> simp_all
+
 end AbiLean.ApiBasis.Methods

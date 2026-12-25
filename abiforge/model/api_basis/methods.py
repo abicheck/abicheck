@@ -346,7 +346,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "accepts",
         "The return type is not mangled: the old call reads eax, the result is in xmm0",
         "double get(int v);",
-        "double MeCalc::get(int v) { return seed + v; }",
+        "double MeCalc::get(int v) { double out = seed; return out + v; }",
         "FUNC_RETURN_CHANGED",
     ),
     _edit(

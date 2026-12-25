@@ -147,7 +147,8 @@ def _covariant(change: Change, new: AbiSnapshot) -> bool:
     return narrowed_to_offset_zero_base(n_name, o_name, new)
 
 
-def _shape(spelling: str | None) -> tuple[list[str], str] | None:
+@memoized(maxsize=4096)
+def _shape(spelling: str | None) -> tuple[tuple[str, ...], str] | None:
     """The referent of a pointer or reference and its last declarator; ``None``
     for any other type (a function type and an array included)."""
     tokens = _tokens(spelling or "")
@@ -158,7 +159,7 @@ def _shape(spelling: str | None) -> tuple[list[str], str] | None:
     referent = [t for t in tokens[:-1] if t not in _TAGS]
     if not any(t in _SIGILS for t in referent):
         referent.sort()
-    return referent, tokens[-1]
+    return tuple(referent), tokens[-1]
 
 
 def _same_address(change: Change) -> bool:

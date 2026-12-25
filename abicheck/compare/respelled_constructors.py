@@ -16,21 +16,17 @@ from ..model.declarations import Function
 from ..model.snapshot import AbiSnapshot
 from ..model.synthetic_key import synthetic_ctor_owner
 from .cxx_type_identity import Scope
-from .slot_types import SlotTypes, Written
+from .slot_types import SlotPair, SlotTypes, written_param
 
 _REMOVED = frozenset({ChangeKind.FUNC_REMOVED, ChangeKind.INLINE_FUNCTION_REMOVED})
 _ADDED = frozenset({ChangeKind.FUNC_ADDED})
 
 
-def _written(fn: Function) -> list[Written]:
-    return [Written(p.type, p.type_abi_fact, p.type_identities_fact) for p in fn.params]
-
-
 def _same(old: Function, new: Function, owner: str, index: SlotTypes) -> bool:
-    before, after = _written(old), _written(new)
+    before, after = ([written_param(p) for p in fn.params] for fn in (old, new))
     scope = Scope(owner, "<" in owner)
     return (len(before), old.is_deleted) == (len(after), new.is_deleted) and all(
-        a.spelling == b.spelling or index.same(a, b, scope, parameter=True)
+        a.spelling == b.spelling or index.same[SlotPair(a, b, scope, True)]
         for a, b in zip(before, after)
     )
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..model.execution_cache import memoized
 from ..model.name_heuristics import (
     LazyFactInput,
     NameHeuristicEffect,
@@ -59,6 +60,7 @@ def typedef_like(spelling: str) -> bool:
     return leaf is not None and leaf.isidentifier() and leaf not in _BUILTIN_TYPE_NAMES
 
 
+@memoized(maxsize=4096)
 def _respells(typedef_side: str, encoded: str) -> bool:
     """Whether *typedef_side* can be another name for *encoded*: a user type
     name that is not the encoded type's own name (``Cfg`` for an encoded
@@ -68,6 +70,7 @@ def _respells(typedef_side: str, encoded: str) -> bool:
     )
 
 
+@memoized(maxsize=4096)
 def _omits_defaults(short: str, encoded: str) -> bool:
     """Whether *short* is *encoded* without its last template arguments.
 
@@ -91,6 +94,7 @@ def _mangled_param_types(mangled: str) -> tuple[str, ...] | None:
     return demangled_params(text) if text else None
 
 
+@memoized(maxsize=4096)
 def _encoded_form(spelling: str) -> str:
     """*spelling* in the comparison form ``demangled_params`` yields."""
     from ..model.special_member_identity import demangled_params
@@ -98,6 +102,7 @@ def _encoded_form(spelling: str) -> str:
     return (demangled_params(f"f({spelling})") or ("",))[0]
 
 
+@memoized(maxsize=4096)
 def respelled_typedef_positions(
     mangled: str, o_types: tuple[str, ...], n_types: tuple[str, ...]
 ) -> frozenset[int]:
@@ -119,10 +124,11 @@ def respelled_typedef_positions(
         return frozenset()
     explained = set()
     for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types)):
-        for full, other in ((_encoded_form(a), b), (_encoded_form(b), a)):
-            if full == enc and (
-                _respells(other, enc) or _omits_defaults(_encoded_form(other), enc)
-            ):
+        if a == b:
+            continue
+        old_form, new_form = _encoded_form(a), _encoded_form(b)
+        for full, other, form in ((old_form, b, new_form), (new_form, a, old_form)):
+            if full == enc and (_respells(other, enc) or _omits_defaults(form, enc)):
                 explained.add(i)
     return frozenset(explained)
 

@@ -69,7 +69,7 @@ from enum import Enum
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.declarations import Function, Param, Variable
+from ..model.declarations import Function, Variable
 from ..model.entities import RecordType, TypeField
 from ..model.execution_cache import memoized
 from ..model.fact import replace_with_fact_sync
@@ -83,7 +83,7 @@ from .parameter_facts import (
     return_pointee_qualifier_changes,
 )
 from .respelled_constructors import drop_respelled_constructors
-from .slot_types import UNREAD_DEFAULT, SlotTypes, Written
+from .slot_types import UNREAD_DEFAULT, SlotPair, SlotTypes, Written
 from .typedef_respelling import respelled_typedef_positions
 from .typedef_type_identity import pointer_depth
 
@@ -128,16 +128,6 @@ class _Slot(Enum):
     EQUIVALENT = 2
 
 
-def _return_slot(fn: Function) -> Written:
-    return Written(
-        fn.return_type, fn.return_type_abi_fact, fn.return_type_identities_fact
-    )
-
-
-def _param_slot(param: Param) -> Written:
-    return Written(param.type, param.type_abi_fact, param.type_identities_fact)
-
-
 def _value_slot(value: TypeField | Variable) -> Written:
     return Written(value.type, value.type_abi_fact, value.type_identities_fact)
 
@@ -154,13 +144,12 @@ def _params_retyped(
     old_params, new_params = old_fn.params, new_fn.params
     if len(old_params) != len(new_params) or not old_params:
         return None
-    scope = index.scopes[symbol]
+    slots = index.parameters[symbol]
     vouched: frozenset[int] | None = None
     answer: _Slot | None = None
     for at, (old_p, new_p) in enumerate(zip(old_params, new_params)):
-        old_slot, new_slot = _param_slot(old_p), _param_slot(new_p)
         if old_p.type != new_p.type:
-            if index.same(old_slot, new_slot, scope, parameter=True):
+            if index.same[slots[at]]:
                 answer = answer or _Slot.SAME
                 continue
             if vouched is None:
@@ -191,8 +180,8 @@ def _function_retype(change: Change, index: SlotTypes) -> _Slot | None:
         return _params_retyped(old_fn, new_fn, index, change.symbol)
     if old_fn.return_type == new_fn.return_type:
         return None
-    old_slot, new_slot = _return_slot(old_fn), _return_slot(new_fn)
-    if index.same(old_slot, new_slot, index.scopes[change.symbol]):
+    returned = index.returned[change.symbol]
+    if returned is not None and index.same[returned]:
         return _Slot.SAME
     facts = compare_facts(
         old_fn.return_type_abi_fact, new_fn.return_type_abi_fact, UNREAD_DEFAULT
@@ -210,25 +199,16 @@ def _template_respelling(change: Change, index: SlotTypes) -> bool:
     if old_fn is None or new_fn is None:
         return False
     returned = change.kind is ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED
-    pairs = (
-        [(_return_slot(old_fn), _return_slot(new_fn))]
-        if returned
-        else [
-            (_param_slot(a), _param_slot(b))
-            for a, b in zip(old_fn.params, new_fn.params)
-        ]
-    )
+    result = index.returned[change.symbol]
+    pairs = index.parameters[change.symbol] if not returned else (result,)
     written = {
         at: pair
         for at, pair in enumerate(pairs)
-        if (pair[0].spelling, pair[1].spelling) == (change.old_value, change.new_value)
+        if pair is not None
+        and pair.old.spelling == change.old_value
+        and pair.new.spelling == change.new_value
     }
-    scope = index.scopes[change.symbol]
-    left = {
-        at
-        for at, pair in written.items()
-        if not index.same(*pair, scope, parameter=not returned)
-    }
+    left = {at for at, pair in written.items() if not index.same[pair]}
     if left and not returned:
         left -= respelled_typedef_positions(
             change.symbol,
@@ -249,7 +229,8 @@ def _qualifier_only_respelling(change: Change, index: SlotTypes) -> list[Change]
         return None
     name = change.demangled_symbol or old_fn.name
     if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
-        texts = index.pointer_texts(_return_slot(old_fn), _return_slot(new_fn), scope)
+        returned = index.returned[change.symbol]
+        texts = None if returned is None else index.pointer_texts[returned]
         if texts is None:
             return None
         return (
@@ -266,13 +247,12 @@ def _qualifier_only_respelling(change: Change, index: SlotTypes) -> list[Change]
         return None
     found: list[Change] = []
     requalified = False
-    for old_p, new_p in zip(old_fn.params, new_fn.params):
-        if old_p.type == new_p.type:
+    for old_p, new_p, slot in zip(
+        old_fn.params, new_fn.params, index.parameters[change.symbol]
+    ):
+        if old_p.type == new_p.type or index.same[slot]:
             continue
-        slots = _param_slot(old_p), _param_slot(new_p)
-        if index.same(*slots, scope, parameter=True):
-            continue
-        texts = index.pointer_texts(*slots, scope, parameter=True)
+        texts = index.pointer_texts[slot]
         if texts is None:
             return None
         written, resolved = (
@@ -306,9 +286,8 @@ def _false_return_depth(change: Change, index: SlotTypes) -> bool:
     old_fn, new_fn = index.functions[change.symbol]
     if old_fn is None or new_fn is None:
         return False
-    pair = index.types(
-        _return_slot(old_fn), _return_slot(new_fn), index.scopes[change.symbol]
-    )
+    returned = index.returned[change.symbol]
+    pair = None if returned is None else index.types[returned]
     if pair is None:
         return False
     depth = pointer_depth(pair[0])
@@ -338,7 +317,7 @@ def _field_retype(
     old_slot, new_slot = _value_slot(old_f), _value_slot(new_f)
     owner = old_rec.qualified_name or old_rec.name
     scope = FILE_SCOPE if index.c_mode else Scope(owner, "<" in owner)
-    if index.same(old_slot, new_slot, scope):
+    if index.same[SlotPair(old_slot, new_slot, scope)]:
         return _Slot.SAME
     facts = compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, UNREAD_DEFAULT)
     return _Slot.EQUIVALENT if index.equal(facts, old_f.type, new_f.type) else None
@@ -421,7 +400,7 @@ def _variable_retype(
     if old_var is None or new_var is None or old_var.type == new_var.type:
         return None
     old_slot, new_slot = _value_slot(old_var), _value_slot(new_var)
-    if index.same(old_slot, new_slot, index.scopes[change.symbol]):
+    if index.same[SlotPair(old_slot, new_slot, index.scopes[change.symbol])]:
         return _Slot.SAME
     facts = compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, UNREAD_DEFAULT)
     return (
@@ -448,9 +427,9 @@ def _typedef_retype(
     if change.old_value and change.new_value and keys[0] and keys[0] == keys[1]:
         owner = keys[0].rpartition("::")[0]
         scope = FILE_SCOPE if index.c_mode else Scope(owner, "<" in owner)
-        if index.same(old_slot, new_slot, scope):
+        if index.same[SlotPair(old_slot, new_slot, scope)]:
             return _Slot.SAME
-    elif index.c_mode and index.same(old_slot, new_slot, FILE_SCOPE):
+    elif index.c_mode and index.same[SlotPair(old_slot, new_slot, FILE_SCOPE)]:
         return _Slot.SAME
     facts = compare_facts(old_slot.abi, new_slot.abi, UNREAD_DEFAULT)
     return (

@@ -106,16 +106,21 @@ def _declared_keys(
 ) -> tuple[set[OverloadKey], set[OverloadKey]]:
     """Header spellings, with a new declaration that only respells an old one
     keyed as the old one is."""
-    before = {_declared_key(f) for f in old_group}
+    # An unchanged overload is often the very same object on both sides.
+    keys = {
+        id(f): _declared_key(f)
+        for f in {id(f): f for f in (*old_group, *new_group)}.values()
+    }
+    before = {keys[id(f)] for f in old_group}
     named = {f.mangled: f for f in old_group if f.mangled.startswith("_Z")}
     new_keys: set[OverloadKey] = set()
     for f in new_group:
         # The linker name encodes the parameter types.
-        new_keys.add(_declared_key(named.get(f.mangled, f)))
+        new_keys.add(keys[id(named.get(f.mangled, f))])
     if types is not None and before != new_keys:
         for one, other in respelled_constructors(old_group, new_group, types):
-            new_keys.discard(_declared_key(other))
-            new_keys.add(_declared_key(one))
+            new_keys.discard(keys[id(other)])
+            new_keys.add(keys[id(one)])
     return before, new_keys
 
 

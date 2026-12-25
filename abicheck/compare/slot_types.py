@@ -4,7 +4,7 @@
 
 A slot is a parameter, a result, a field, a variable or an alias. This module
 answers three questions about its old and new spelling: whether both name the
-same type (:meth:`SlotTypes.same`), whether both types are identical at the ABI
+same type (:attr:`SlotTypes.same`), whether both types are identical at the ABI
 by recorded fact (:meth:`SlotTypes.equal`), and which pointers they spell
 (:attr:`SlotTypes.pointer_texts`). A C spelling is read by
 :mod:`.typedef_type_identity`, a C++ one by :mod:`.cxx_type_identity`.
@@ -23,7 +23,7 @@ from ..model.abi_fundamental import (
 )
 from ..model.availability import FactStatus
 from ..model.call_interface import SYSV_AMD64
-from ..model.declarations import Function
+from ..model.declarations import Function, Param
 from ..model.entities import RecordType, TypeField
 from ..model.fact import Fact
 from ..model.identity import Namespace, Record
@@ -78,6 +78,19 @@ class Written(NamedTuple):
             return Slot(self.spelling, parameter, scope)
         abi = self.abi.value if self.abi is not None and self.abi.is_present else None
         return Slot(self.spelling, parameter, scope, self.entity, abi)
+
+
+def written_param(param: Param) -> Written:
+    return Written(param.type, param.type_abi_fact, param.type_identities_fact)
+
+
+class SlotPair(NamedTuple):
+    """Both sides of one slot and where its names are looked up."""
+
+    old: Written
+    new: Written
+    scope: Scope
+    parameter: bool = False
 
 
 def _values_equal(
@@ -151,7 +164,17 @@ class SlotTypes:
         self.functions = Computed(self._functions)
         #: The scope both written types of a function or variable are read in.
         self.scopes = Computed(self._scope)
-        self._types = Computed(self._resolve)
+        self._resolved = Computed(self._resolve)
+        #: Both sides' result, for a function that both sides have.
+        self.returned = Computed(self._returned)
+        #: Both sides' parameters, as far as both have one.
+        self.parameters = Computed(self._parameters)
+        #: The types of both spellings, or ``None`` when one is not proven.
+        self.types = Computed(self._slot_types)
+        #: Whether both spellings name one type and no recorded fact denies it.
+        self.same = Computed(self._same)
+        #: The pointers that both spellings name.
+        self.pointer_texts = Computed(self._pointer_texts)
 
     def _functions(self, symbol: str) -> tuple[Function | None, Function | None]:
         return self._old.function_map.get(symbol), self._new.function_map.get(symbol)
@@ -182,25 +205,42 @@ class SlotTypes:
         )
         return None if before is None or after is None else (before, after)
 
-    def types(
-        self, old: Written, new: Written, scope: Scope, *, parameter: bool = False
-    ) -> tuple[CType, CType] | None:
-        """The types of both spellings, or ``None`` when one is not proven."""
-        return self._types[
+    def _returned(self, symbol: str) -> SlotPair | None:
+        old, new = self.functions[symbol]
+        if old is None or new is None:
+            return None
+        before, after = (
+            Written(
+                f.return_type, f.return_type_abi_fact, f.return_type_identities_fact
+            )
+            for f in (old, new)
+        )
+        return SlotPair(before, after, self.scopes[symbol])
+
+    def _parameters(self, symbol: str) -> tuple[SlotPair, ...]:
+        old, new = self.functions[symbol]
+        if old is None or new is None:
+            return ()
+        scope = self.scopes[symbol]
+        return tuple(
+            SlotPair(written_param(a), written_param(b), scope, True)
+            for a, b in zip(old.params, new.params)
+        )
+
+    def _slot_types(self, pair: SlotPair) -> tuple[CType, CType] | None:
+        old, new, scope, parameter = pair
+        return self._resolved[
             old.slot(scope, parameter=parameter, cxx=not self.c_mode),
             new.slot(scope, parameter=parameter, cxx=not self.c_mode),
         ]
 
-    def same(
-        self, old: Written, new: Written, scope: Scope, *, parameter: bool = False
-    ) -> bool:
-        """Whether both spellings name one type and no recorded fact denies it.
-
-        An option such as ``-mlong-double-64`` changes what one name means. A
+    def _same(self, slot: SlotPair) -> bool:
+        """An option such as ``-mlong-double-64`` changes what one name means. A
         fact that only one side states in full leaves that open. In C++ it leaves
         it open only for a type that such an option sets: a frontend that does not
         record the fact for another type says nothing about it."""
-        pair = self.types(old, new, scope, parameter=parameter)
+        old, new = slot.old, slot.new
+        pair = self.types[slot]
         if pair is None or pair[0] != pair[1]:
             return False
         if None not in (old.entity, new.entity) and old.entity != new.entity:
@@ -215,10 +255,8 @@ class SlotTypes:
         after = self._decimal_value(self._new, facts.new_value, new.spelling)
         return before is None or after is None or abi_equivalent(before, after)
 
-    def pointer_texts(
-        self, old: Written, new: Written, scope: Scope, *, parameter: bool = False
-    ) -> tuple[str, str] | None:
-        pair = self.types(old, new, scope, parameter=parameter)
+    def _pointer_texts(self, slot: SlotPair) -> tuple[str, str] | None:
+        pair = self.types[slot]
         return pointer_spellings(*pair) if pair else None
 
     @property

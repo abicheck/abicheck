@@ -228,9 +228,10 @@ def _witness_args(
 
 def _required(f: Function) -> int:
     """How many arguments a call must pass."""
-    return next(
-        (n for n in range(len(f.params) + 1) if _viable_arity(f, n)), len(f.params)
-    )
+    count = len(f.params)
+    while count and f.params[count - 1].default is not None:
+        count -= 1
+    return count
 
 
 def _passed(spelling: str, typedefs: Mapping[str, str]) -> str:
@@ -400,6 +401,8 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
     old_groups = _groups(old_map.values(), declaration_keys)
     changes: list[Change] = []
     for key, declarations in _groups(new_map.values(), declaration_keys).items():
+        if len(declarations) < 2:
+            continue
         old_decls = old_groups.get(key, {})
         previous = [symbols[0] for symbols in old_decls.values()]
         # A declaration is kept when any of its symbols survives, not only
