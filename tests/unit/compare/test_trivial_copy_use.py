@@ -8,6 +8,7 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.model import AbiSnapshot, Function, Param, RecordType, TypeField, Variable
+from abicheck.pe_metadata import PeMetadata
 
 
 def _side(trivial: bool, calls: bool | None, use: dict) -> AbiSnapshot:
@@ -45,8 +46,12 @@ def _side(trivial: bool, calls: bool | None, use: dict) -> AbiSnapshot:
     )
 
 
-def _severity(use: dict, calls: tuple[bool | None, bool | None]) -> str:
+def _severity(
+    use: dict, calls: tuple[bool | None, bool | None], pe: bool = False
+) -> str:
     old, new = _side(True, calls[0], use), _side(False, calls[1], use)
+    if pe:
+        old.pe, new.pe = PeMetadata(), PeMetadata()
     (change,) = [
         c
         for c in compare(old, new).changes
@@ -91,3 +96,14 @@ def test_without_one_it_is_a_source_break(use: str) -> None:
 def test_an_unchanged_call_trait_is_a_source_break(use: str) -> None:
     """An added ``operator=`` changes the trait and no call."""
     assert _severity({**BY_VALUE, **BY_ADDRESS}[use], (True, True)) == "API_BREAK"
+
+
+@pytest.mark.parametrize("use", BY_VALUE)
+def test_the_call_trait_proves_nothing_on_windows(use: str) -> None:
+    """MSVC returns a class with a user-provided ``operator=`` in memory."""
+    assert _severity(BY_VALUE[use], (True, True), pe=True) == "BREAKING"
+
+
+@pytest.mark.parametrize("use", BY_ADDRESS)
+def test_an_unused_type_is_a_source_break_on_windows(use: str) -> None:
+    assert _severity(BY_ADDRESS[use], (True, True), pe=True) == "API_BREAK"

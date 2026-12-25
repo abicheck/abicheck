@@ -6,6 +6,8 @@
 of calls" are different properties. The ABI one looks only at the copy and move
 constructors and the destructor (Itanium C++ ABI 3.1.2.3, [class.temporary]/3),
 so an added ``operator=`` changes the trait and leaves every call as it was.
+The Microsoft ABI differs: a user-provided ``operator=`` also moves a returned
+object from a register to memory, so on a PE library the trait proves nothing.
 And a type no signature passes or returns by value has no such call at all.
 
 Either way existing binaries keep working. Source that needs the trait
@@ -45,6 +47,7 @@ class ValueUses:
 
     def __init__(self, snap: AbiSnapshot) -> None:
         self._snap = snap
+        self.is_pe = snap.pe is not None
 
     @cached_property
     def names(self) -> frozenset[str]:
@@ -76,7 +79,8 @@ def passing_is_unchanged(
 ) -> str | None:
     """Why no call passes the type differently, or ``None`` when one may."""
     if (
-        old.trivial_for_calls is not None
+        not (old_uses.is_pe or new_uses.is_pe)
+        and old.trivial_for_calls is not None
         and old.trivial_for_calls == new.trivial_for_calls
     ):
         return (

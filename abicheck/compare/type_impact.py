@@ -3,10 +3,9 @@
 """Which exported symbols reach a changed type, and through what.
 
 A signature spells the types it takes and returns. A caller depends on a type's
-layout through more than that spelling: a typedef
-that names it (``foo_t`` for ``struct foo``), a base class, the class a method
-belongs to (``this``), a field several records deep, or an exported object of
-the type. A finding with none of those symbols listed reads, to a
+layout through more than that spelling: a typedef that names it (``foo_t`` for
+``struct foo``), a base class, the class a method belongs to (``this``), a field
+several records deep, or an exported object of the type. A finding with none of those symbols listed reads, to a
 consumer-scoped comparison, as one the consumer cannot be affected by.
 
 :class:`TypeImpact` holds the declarations of one snapshot as a graph whose

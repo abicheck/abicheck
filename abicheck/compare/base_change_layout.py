@@ -14,9 +14,10 @@ finding by what an old client relies on:
   base that was gained is a risk, because a client class that also contains the
   gained type is laid out differently once it is rebuilt;
 * the same, but an accessible base is gone, or a public member is now behind a
-  base that is not public: source that uses it stops compiling, while compiled code already carries the (unchanged) offset, so this is a
-  source break. A class with run-time type information keeps the breaking
-  verdict, since ``catch`` and ``dynamic_cast`` look the base up by name;
+  base that is not public: source that uses it stops compiling, while compiled
+  code already carries the (unchanged) offset, so this is a source break. A
+  class with run-time type information keeps the breaking verdict, since
+  ``catch`` and ``dynamic_cast`` look the base up by name;
 * anything else, or anything not known on both sides, keeps the kind's own
   breaking verdict.
 
