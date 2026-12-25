@@ -26,6 +26,7 @@ arity table states the same change with its own symbol.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Mapping
 
 from ..model import source_name_table as keys
@@ -226,6 +227,100 @@ def _is_row_finding(change: Change, table: Mapping[str, str]) -> bool:
     return False
 
 
+def _is_specialization(change: Change) -> bool:
+    """Whether a layout finding is about a partial specialization. A record
+    states its parameters by position; an instance has none."""
+    if change.kind not in _CLASSES:
+        return False
+    if change.entity_id is None:
+        return change.symbol.endswith(">")
+    return "<" in change.symbol and "parameter-" in change.symbol
+
+
+def _record_names(change: Change) -> str:
+    """The qualified name of the class a record finding is about."""
+    scope = () if change.entity_id is None else _scope(change.entity_id)
+    return "::".join((*scope, change.symbol))
+
+
+def _row_fields(row: str) -> list[str]:
+    """The member names a ``TEMPLATE_CLASS`` row states."""
+    return [name for name, _ in json.loads(row)[1]]
+
+
+class _Specializations:
+    """The members of each side's template specializations, by either reader.
+
+    The rows and the records can spell the arguments of one specialization
+    differently (``enable_if_t<B>``, a parameter's own name); its template and
+    its members are then what the two findings have in common."""
+
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
+        self._sides = tuple(
+            (
+                side.cxx_source_names or {},
+                {
+                    record.qualified_name or record.name: [
+                        field.name for field in record.fields
+                    ]
+                    for record in side.declarations.types
+                    if "<" in record.name
+                },
+            )
+            for side in (old, new)
+        )
+
+    def members(self, name: str, *, row: bool) -> tuple[str, str] | None:
+        """The member names of *name* on each side, ``None`` when unknown."""
+        sides = []
+        for table, records in self._sides:
+            if not row:
+                fields = records.get(name)
+            elif (value := table.get(keys.TEMPLATE_CLASS + name)) is not None:
+                fields = _row_fields(value)
+            else:
+                fields = None
+            if fields is None:
+                return None
+            sides.append(";".join(fields))
+        return sides[0], sides[1]
+
+
+def _specialized_once(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """*changes* without a row finding about a specialization whose record
+    finding, which names the member, was kept."""
+    recorded = [
+        change
+        for change in changes
+        if change.entity_id is not None and _is_specialization(change)
+    ]
+    if not recorded:
+        return changes
+    names = {_record_names(change) for change in recorded}
+    sides = _Specializations(old, new)
+    edits: Counter[tuple[str, tuple[str, str] | None]] = Counter(
+        (name.partition("<")[0], members)
+        for name in names
+        if (members := sides.members(name, row=False)) is not None
+    )
+    kept = []
+    for change in changes:
+        if change.entity_id is None and _is_specialization(change):
+            if change.symbol in names:
+                continue
+            edit = (
+                change.symbol.partition("<")[0],
+                sides.members(change.symbol, row=True),
+            )
+            if edits[edit] > 0:
+                edits[edit] -= 1
+                continue
+        kept.append(change)
+    return kept
+
+
 def _stated_once(changes: list[Change], table: Mapping[str, str]) -> list[Change]:
     """*changes* without a row finding another finding states with a symbol."""
     once = _MEMBERS | {ChangeKind.FIELD_RENAMED}
@@ -276,6 +371,11 @@ def defer_to_pattern_rows(
         for change in changes
         if change.entity_id is None and change.kind in _CHANGED | _ALIASES
     }
+    laid_out = {
+        change.symbol
+        for change in changes
+        if change.entity_id is None and change.kind in _CLASSES
+    }
     gone = {
         change.symbol
         for change in changes
@@ -317,6 +417,9 @@ def defer_to_pattern_rows(
             if change.kind is ChangeKind.TYPE_REMOVED and _symbol(row) in gone:
                 continue
             answered = row in before and row in after
+            if answered and _is_specialization(change) and _symbol(row) in laid_out:
+                kept.append(change)
+                continue
             if answered and change.kind not in _RESPELLED_ONLY | {
                 ChangeKind.TYPE_REMOVED
             }:
@@ -335,4 +438,4 @@ def defer_to_pattern_rows(
                 if _symbol(row) in reported:
                     continue
         kept.append(change)
-    return _stated_once(kept, before)
+    return _specialized_once(_stated_once(kept, before), old, new)

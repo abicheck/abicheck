@@ -3,10 +3,17 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from abicheck.compare.template_pattern_rows import defer_to_pattern_rows
-from abicheck.model import AbiSnapshot, source_name_table as keys
+from abicheck.model import (
+    AbiSnapshot,
+    RecordType,
+    TypeField,
+    source_name_table as keys,
+)
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.identity import EntityId, EntityKind, Namespace, Record
@@ -143,3 +150,47 @@ def test_everything_else_is_kept() -> None:
     missing = AbiSnapshot(library="l", version="1")
     assert defer_to_pattern_rows([pattern], unmodelled, unmodelled) == [pattern]
     assert defer_to_pattern_rows([pattern], missing, same) == [pattern]
+
+
+@pytest.mark.parametrize(
+    ("template", "members", "one"),
+    [
+        ("Box", ["a", "b"], True),
+        ("Box", ["a", "c"], False),
+        ("Crate", ["a", "b"], False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("written", "row"),
+    [
+        ("std::enable_if_t<T::f>", "typename enable_if<T::f, void>::type"),
+        ("Buffer<T, non-type-parameter-0-1>", "Buffer<T, Count>"),
+        ("T *", "T *"),
+        ("T> requires Callable<T", "T"),
+    ],
+)
+def test_a_specialization_under_two_spellings_is_one_finding(
+    written: str, row: str, template: str, members: list[str], one: bool
+) -> None:
+    name = f"Box<type-parameter-0-0, {written}>"
+    key = f"template-class n::{template}<type-parameter-0-0, {row}>"
+    record = finding(K.TYPE_FIELD_REMOVED, name, EntityId((NS,), EntityKind.TYPE, name))
+    pattern = finding(K.TYPE_FIELD_REMOVED, key.partition(" ")[2], None)
+
+    def side(fields: list[str]) -> AbiSnapshot:
+        shape = [[], [[field, "int"] for field in fields]]
+        snapshot = rows(json.dumps(shape), key)
+        recorded = ["a", "b"][: len(fields)]
+        snapshot.declarations.types = [
+            RecordType(
+                name=name,
+                qualified_name=f"n::{name}",
+                kind="struct",
+                fields=[TypeField(name=field, type="int") for field in recorded],
+            )
+        ]
+        return snapshot
+
+    kept = defer_to_pattern_rows([record, pattern], side(members), side(["a"]))
+    same_name = template == "Box" and written == row
+    assert kept == ([record] if one or same_name else [record, pattern])

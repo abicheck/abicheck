@@ -18,7 +18,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.known_gap_canary]
     "header,old,new",
     [
         ("struct P {{ int v; }}; constexpr P p{{{}}};", "4", "2 * 2"),
-        ("using I = int; template <class T = {}> struct S {{}};", "int *", "I *"),
     ],
 )
 def test_equal_values_that_are_compared_as_text(tmp_path, header, old, new):
