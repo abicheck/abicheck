@@ -21,7 +21,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
-from .pattern_aliases import PatternAliases
+from .pattern_member_types import PatternAliases
 from .special_members import lost_special_members
 
 if TYPE_CHECKING:

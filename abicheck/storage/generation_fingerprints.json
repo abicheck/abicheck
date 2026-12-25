@@ -133,12 +133,12 @@
       "abicheck/extract/headers/backend_registry.py": "5223cf34abe3322c36cf70d9381f22a8c079408aca80a1559b82f7d007c7cccb",
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "709d10b2219dce625ef3237b15483c8ce3a1b8bc5da5e12e1112a90482840a29",
-      "abicheck/extract/headers/castxml/backend.py": "91f8bcd23d996c10dd730282ec35b46cae232de4460da56cf619e7d28be32051",
+      "abicheck/extract/headers/castxml/backend.py": "95c4042acd4785ee8cf38ac951243ff0f2ad87e19859fe08bd3fc5634ca4c064",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "eab280e9a0b272f33d16afda2503fb8c45c5265602b631db9b50835ac55ed1ce",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "5df67678491f21bb1f538e58e34c16fe977ac97e59a4efafd0516c8f54147979",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "70c20325c7af8360318b19817172c3788d947e8136c3372acf2806a4e1092cea",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "bd729b75a8d5ea3e1913b25b7ed621149e66a560d715e77f9b2407cdeb297e00",
       "abicheck/extract/headers/castxml/context.py": "b07677ada8f3077f15ff1d5e13549cd32124ab243b7039c446e0aba8e85ac3db",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
@@ -152,6 +152,7 @@
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
       "abicheck/extract/headers/castxml/function_type_cc.py": "fc1d93d3348f73017f81aea89dcd3c864809dc546cd7cdca92087594b1aee540",
       "abicheck/extract/headers/castxml/functions.py": "d5c67f9459234ecd1953aa763f6c416185481d14e9ee477458a9a23913b106e5",
+      "abicheck/extract/headers/castxml/header_code.py": "30bb768aac6fd6f59ee3b4897c8ae9472295c3ccf885727a97b133ad13e27a7b",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
       "abicheck/extract/headers/castxml/location.py": "1a637950cf96049a78473b1fed09a7ef57fac29a5261f9197328c48269995b35",
@@ -222,7 +223,8 @@
       "abicheck/extract/headers/clang/functions.py": "8f9f08aee26dc0c4a81d13445b0c11fb3b7f6c21f8bfd4cc2bf76141023de9c9",
       "abicheck/extract/headers/clang/header_probes.py": "5b6da8d4d02476e2359ef11f67c3a960a23299c911b4ae86ddafdccd35a15ed2",
       "abicheck/extract/headers/clang/i386_transport.py": "d66dd7f2746eb06a3b8094dda50fefb49c5157495002a01940c6f1b8d04fcdd1",
-      "abicheck/extract/headers/clang/inline_reach.py": "365df3f5b1abf28f2f83143b48825713fcde821a4aa774d7a51d4fd798467781",
+      "abicheck/extract/headers/clang/initializer_nodes.py": "139ad2b1f963d75538488c996edc1b211240fcd1f80b367765b1922dfca3dad0",
+      "abicheck/extract/headers/clang/inline_reach.py": "1b6fd886d69ae149462672480206c973a2035ff12a34be0f3924a05a6092ed82",
       "abicheck/extract/headers/clang/inline_reach_scope.py": "df178b235f70caa3893d78f0b8339b379b7a95ca5a75aae56b47992941db4f9e",
       "abicheck/extract/headers/clang/inline_semantics.py": "faab5c2149830789d7cc75d9ebf677f8cd1df4b9106457a828d776b442311a33",
       "abicheck/extract/headers/clang/instantiated_bases.py": "df21b11d8f172c34f326846b9e8a5630e5b1bac55a40d11a25e869c401a72ee1",
@@ -390,10 +392,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "ebcf7a4f187773419581b0da6727a8b45c769987ae72c5e57a553f8640b2d98e",
+    "fingerprint": "a65f06b25ac372f19229f9eeb065ba654100e231b9b01c3a34bc338843187511",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers"
+    "reason": "inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code"
   },
   "resolver": {
     "files": {

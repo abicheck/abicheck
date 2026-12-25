@@ -102,6 +102,8 @@ class PublicSurface:
     header_origin_unknown_types: set[str] = field(default_factory=set)
     private_unexported_methods: set[str] = field(default_factory=set)
     preserved_method_removals: set[str] = field(default_factory=set)
+    #: Exported private members that only the library itself can call.
+    library_only_methods: set[str] = field(default_factory=set)
     resolvable: bool = False
     # The snapshot's `public_header_identifiers` (schema v54): every
     # identifier the public header set's raw text spells, every #if branch
