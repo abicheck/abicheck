@@ -941,7 +941,7 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 ### Wrong answers on real library releases (2026-12-25)
 
-**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](../../research/standard-space/release-edits/held-out/END-TO-END.md)) showed these. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name; with CastXML, a deleted copy constructor that becomes defaulted reads as `public_reachability_changed`.
+**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/release-edits/held-out/END-TO-END.md)) showed these. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name; with CastXML, a deleted copy constructor that becomes defaulted reads as `public_reachability_changed`.
 <!-- canary: tests/test_real_release_gap_canaries.py::test_a_member_template_makes_its_sibling_look_inline -->
 <!-- canary: tests/test_real_release_gap_canaries.py::test_a_copy_constructor_that_works_again_reads_as_newly_public -->
 
