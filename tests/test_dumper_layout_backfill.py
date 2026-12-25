@@ -108,7 +108,6 @@ class TestDwarfLayoutTypesOrEmpty:
             variables = [Variable("offset", "offset", "int", alignment_bits=128)]
             resolved_slot_types = {"param0\tpoint": "int"}
             declarations = property(lambda self: self)
-            resolved_slot_types = None
 
         calls = []
 
@@ -153,7 +152,6 @@ class TestDwarfLayoutTypesOrEmpty:
             variables = ()
             resolved_slot_types = None
             declarations = property(lambda self: self)
-            resolved_slot_types = None
 
         monkeypatch.setattr(
             dwarf_snapshot,
