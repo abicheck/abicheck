@@ -94,7 +94,12 @@ int main(void) { SHOW(@); return 0; }
 def _headers() -> tuple[str, str]:
     sides = []
     for side in (0, 1):
-        lines = ["#pragma once", "#define BASE 3", "#define TWICE(v) ((v) * 2)"]
+        lines = [
+            "#pragma once",
+            f"#define LIB_VERSION {side}",
+            "#define BASE 3",
+            "#define TWICE(v) ((v) * 2)",
+        ]
         lines += [
             f"#define M{i}{edit[side]}"
             for i, edit in enumerate(_EDITS)
@@ -159,18 +164,18 @@ def test_every_form_agrees_with_a_compiled_client(tmp_path: Path, backend: str) 
         if after is None:
             assert new is None and kind is REMOVED, case
         elif before is None:
-            assert kind is ADDED, case
+            assert kind is ChangeKind.PUBLIC_MACRO_ADDED, case
         elif new is None:
             assert kind is VALUE, case
         elif new == old:
             assert kind is None, case
         elif before.startswith("("):
-            assert kind is EXPANSION, case
+            assert kind is ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED, case
         else:
             # The value moved, or only the type did.
             moved = old.split(maxsplit=1)[1] != new.split(maxsplit=1)[1]
             assert kind is (VALUE if moved else EXPANSION), case
-    assert not found
+    assert found == {"LIB_VERSION": ChangeKind.PUBLIC_MACRO_VERSION_CHANGED}
 
 
 @pytest.mark.parametrize(
