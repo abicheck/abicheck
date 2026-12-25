@@ -46,6 +46,12 @@ from .template_rows import (
     template_body,
     written_specialization,
 )
+from .type_attributes import (
+    MODELLED_ATTRIBUTES,
+    function_attributes,
+    is_nodiscard,
+    typedef_attributes,
+)
 
 __all__ = [
     "NO_SOURCE_NAMES",
@@ -74,27 +80,15 @@ _TYPES = {
     "TypeAliasDecl",
     "TypeAliasTemplateDecl",
 }
-_ATTRIBUTES = {
-    "WarnUnusedResultAttr": "warn_unused_result",
-    "NoReturnAttr": "noreturn",
-    "CXX11NoReturnAttr": "noreturn",
-    "PureAttr": "pure",
-    "ConstAttr": "const",
-    "C11NoReturnAttr": "noreturn",
-    "FormatAttr": "format",
-    "FormatArgAttr": "format_arg",
-    "RestrictAttr": "malloc",
-    "AllocSizeAttr": "alloc_size",
-    "AllocAlignAttr": "alloc_align",
-    "AssumeAlignedAttr": "assume_aligned",
-    "ReturnsTwiceAttr": "returns_twice",
-    "SentinelAttr": "sentinel",
-}
 #: The rows of headers that spell none of these constructs.
 NO_SOURCE_NAMES: list[SourceNameEntry] = [
     (keys.TEMPLATES_MODELLED, "", ""),
     (keys.SPECIALIZATIONS_MODELLED, "", ""),
-    (keys.SCOPES_MODELLED, ",".join(sorted(set(_ATTRIBUTES.values()))), ""),
+    (
+        keys.SCOPES_MODELLED,
+        ",".join(sorted(MODELLED_ATTRIBUTES)),
+        "",
+    ),
 ]
 
 _NAMESPACES = frozenset({"NamespaceDecl", "NamespaceAliasDecl", "UsingDirectiveDecl"})
@@ -288,6 +282,10 @@ class _Collector:
             return off
         if kind in _TYPES:
             self._remember(node, "type", owner, name, "", access)
+            self._nodiscard(node, qualified, file, access)
+            if access == "public" and not levels:
+                if stated := typedef_attributes(node):
+                    self._add(keys.TYPEDEF_ATTRIBUTES + qualified, stated, file)
             if levels and mode == "record":
                 self._alias(node, qualified, file, access, levels)
         elif kind in _VALUES and name:
@@ -382,12 +380,19 @@ class _Collector:
         self._remember(node, "type", "::".join(scope), name, "", access)
         if kind == "ClassTemplateDecl":
             self._instances.owner(node, qualified, file)
+            self._nodiscard(pattern, qualified, file, access)
             self._record(pattern, qualified, file)
             self._class_template(pattern, qualified, scope, name, file, access, inner)
             if access == "public" and pattern.get("completeDefinition"):
                 self._layouts.template(qualified, "", node, levels, file)
         else:
             self._alias(pattern, qualified, file, access, inner)
+
+    def _nodiscard(
+        self, node: dict[str, Any], qualified: str, file: str, access: str
+    ) -> None:
+        if access == "public" and is_nodiscard(node):
+            self._add(keys.NODISCARD_TYPE + qualified, "", file)
 
     def _template_parameters(
         self, qualified: str, parameters: list[str], file: str
@@ -408,6 +413,7 @@ class _Collector:
         if not name:
             return False
         self._remember(node, "type", "::".join(scope), name, "", access)
+        self._nodiscard(node, "::".join((*scope, name)), file, access)
         if not node.get("completeDefinition") or access != "public":
             return False
         qualified = "::".join((*scope, name))
@@ -571,12 +577,7 @@ class _Collector:
                 )
             return
         symbol = undecorated_symbol(node)
-        tokens = {
-            token
-            for child in ast_inner(node)
-            if isinstance(child, dict)
-            and (token := _ATTRIBUTES.get(str(child.get("kind"))))
-        }
+        tokens = function_attributes(node)
         if symbol and not levels and not has_explicit_asm_label(node):
             if tokens:
                 self._add(keys.ATTRIBUTES + symbol, ",".join(sorted(tokens)), file)

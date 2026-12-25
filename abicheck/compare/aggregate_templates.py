@@ -25,6 +25,15 @@ if TYPE_CHECKING:
 
 __all__ = ["lost_template_aggregates"]
 
+#: The name and the type of a member.
+_Field = tuple[str, str]
+
+
+def _pattern(table: Mapping[str, str], owner: str) -> tuple[list[str], list[_Field]]:
+    """The bases and the members of the class template *owner*."""
+    bases, fields = json.loads(table[keys.TEMPLATE_CLASS + owner])
+    return list(map(str, bases)), [(str(name), str(type_)) for name, type_ in fields]
+
 
 def _constructors(table: Mapping[str, str], owner: str) -> list[list[str]]:
     """The parameter lists of the public constructors of *owner*."""
@@ -37,7 +46,7 @@ def _constructors(table: Mapping[str, str], owner: str) -> list[list[str]]:
 def _elements(table: Mapping[str, str], owner: str, *, cxx17: bool) -> list[str]:
     """The types ``= {...}`` gives the pattern *owner*, bases first; none when
     anything but its constructors keeps it from being an aggregate."""
-    bases, fields = json.loads(table[keys.TEMPLATE_CLASS + owner])
+    bases, fields = _pattern(table, owner)
     names = keys.decode_member_names(table.get(keys.TEMPLATE_MEMBERS + owner))
     if (
         (bases and not cxx17)
@@ -46,7 +55,7 @@ def _elements(table: Mapping[str, str], owner: str, *, cxx17: bool) -> list[str]
         or any(name and name not in names.get("", ()) for name, _ in fields)
     ):
         return []
-    return [*map(str, bases), *(str(spelled) for _, spelled in fields)]
+    return [*bases, *(spelled for _, spelled in fields)]
 
 
 def _takes(parameters: list[str], values: list[str]) -> bool:
@@ -71,7 +80,7 @@ def _lost_default(
 ) -> bool:
     """Whether ``T<int> t;`` compiled through the implicit default constructor
     of *owner*, and *constructors* ends that."""
-    fields = json.loads(old[keys.TEMPLATE_CLASS + owner])[1]
+    _, fields = _pattern(old, owner)
     constructor = f"{owner}::{keys.CONSTRUCTOR}"
     deleted = {name.partition("(")[0] for name in keys.family_rows(old, keys.DELETED)}
     return (
@@ -128,7 +137,7 @@ def lost_template_aggregates(
             any(_takes(c, elements[:n]) for c in constructors)
             for n in range(len(elements) + 1)
         ):
-            fields = json.loads(old[keys.TEMPLATE_CLASS + owner])[1]
+            _, fields = _pattern(old, owner)
             members = f"{{{', '.join(name for name, _ in fields)}}}"
             yield _loss(
                 owner,

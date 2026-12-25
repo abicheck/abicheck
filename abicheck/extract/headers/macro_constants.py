@@ -306,10 +306,9 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
         return origin == ScopeOrigin.PUBLIC_HEADER
 
     try:
-        paths, origins, entries = (
-            json.loads(table.pop(key, "{}"))
-            for key in ("@paths", "@origins", "@entries")
-        )
+        paths = json.loads(table.pop("@paths", "[]"))
+        origins = json.loads(table.pop("@origins", "{}"))
+        entries = json.loads(table.pop("@entries", "{}"))
     except ValueError:
         return None
     public = {path for path in {*paths, *origins.values()} if is_public(path)}

@@ -260,27 +260,3 @@ def test_case98_standard_floor_reads_partial_no_change_at_debug_headers(
         "NO_CHANGE",
         "partial",
     )
-
-
-# -- "An attribute added to a typedef that both sides spell the same way gives
-#    no finding"
-
-
-def test_an_attribute_added_to_a_typedef_is_not_seen(tmp_path: Path) -> None:
-    _require("clang", "gcc")
-    header = (
-        "struct rec {{ int a; }}; typedef struct rec rec_t{0}; int use(rec_t *p);\n"
-    )
-    report = _compare_libraries(
-        tmp_path,
-        frontend="clang",
-        lang="c",
-        sides=_write_pair(
-            tmp_path,
-            "c",
-            (header.format(""), header.format(" __attribute__((aligned(16)))")),
-            '#include "api.h"\nint use(struct rec *p) { return p->a; }\n',
-        ),
-        debug=False,
-    )
-    assert report["verdict"] == "NO_CHANGE"

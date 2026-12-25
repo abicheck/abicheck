@@ -4,7 +4,7 @@
 ``namespace a { using namespace b; }`` and ``namespace a = b;`` both let a caller
 write ``a::S`` for ``b::S``. The directive answers only where ``a`` and its inline
 namespaces declare no ``S``, and only when every namespace it leads to means the
-same one ([namespace.qual]); ``short_names.ScopeLookup`` does that lookup.
+same one ([namespace.qual]); ``scope_lookup`` does that lookup.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from ..model import source_name_table as keys
+from .scope_lookup import ScopeLookup, join_scope
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -29,10 +30,6 @@ class NominatedNames(NamedTuple):
     enumerators: dict[str, str]
 
 
-def _join(scope: str, leaf: str) -> str:
-    return f"{scope}::{leaf}" if scope else leaf
-
-
 def nominated_names(snap: AbiSnapshot) -> NominatedNames:
     found = NominatedNames({}, {}, {})
     table = snap.cxx_source_names or {}
@@ -40,8 +37,6 @@ def nominated_names(snap: AbiSnapshot) -> NominatedNames:
     directives = keys.family_rows(table, keys.USING_DIRECTIVE)
     if not aliases and not directives:
         return found
-    from .short_names import ScopeLookup
-
     lookup = ScopeLookup(snap)
     #: What the caller writes -> the namespace whose names it then finds.
     scopes = {scope: scope for scope in lookup.directives} | {
@@ -59,14 +54,14 @@ def nominated_names(snap: AbiSnapshot) -> NominatedNames:
             entities = lookup.find(scope, leaf)
             names = {entity.name for entity in entities}
             kinds = {entity.kind for entity in entities}
-            if len(names) != 1 or (name := names.pop()) == _join(written, leaf):
+            if len(names) != 1 or (name := names.pop()) == join_scope(written, leaf):
                 continue
             if kinds <= _TYPES:
-                found.types[_join(written, leaf)] = name
+                found.types[join_scope(written, leaf)] = name
             elif kinds == {"function"}:
-                found.functions[_join(written, leaf)] = name
+                found.functions[join_scope(written, leaf)] = name
             elif kinds == {"enumerator"}:
-                found.enumerators[_join(written, leaf)] = name
+                found.enumerators[join_scope(written, leaf)] = name
     return found
 
 

@@ -322,7 +322,7 @@ _FORMS = {
         "int operator%(const B &, const B &)",
         "a % a",
     ),
-    # Only Clang lists a class template the header never instantiates.
+    # The header never instantiates the template that converts to both.
     "template_of_both": (
         _PLAIN + "template <class T> struct Any { T t;"
         " operator A() const { return A{1}; } operator B() const { return B{1}; } };",
@@ -343,10 +343,7 @@ def test_what_an_operand_meant_before(tmp_path: Path, case: str, backend: str) -
     client = f"auto f(A &a, B &b) {{ {operand} return {use}; }}\n"
     keeps, kinds = _measure_forms(tmp_path, classes, old, new, client, backend)
     assert keeps is (case in _FORMS_KEPT)
-    # docs/contribute/known-gaps.md, "Two client uses": when this fails, the gap
-    # is closed; delete the exception and its sentence there.
-    gap = (case, backend) == ("template_of_both", "castxml")
-    assert (ChangeKind.OVERLOAD_ADDED in kinds) is (not keeps and not gap)
+    assert (ChangeKind.OVERLOAD_ADDED in kinds) is (not keeps)
 
 
 # -- the proof on stated facts

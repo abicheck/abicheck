@@ -28,6 +28,7 @@ from .declaration_equality import (
     same_record,
 )
 from .nominated_names import nominated_names
+from .scope_lookup import join_scope
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, EnumType, Function, RecordType
@@ -127,10 +128,11 @@ def enumerators_offered(
     offered = (new.enum_using_bindings or {}).get(scope) or {}
     target = after.qualified_name or after.name
     nominated = nominated_names(new).enumerators
+    home = target.rpartition("::")[0]
     return all(
         offered.get(member.name, "").endswith(f"{target}::{member.name}")
-        or nominated.get(f"{scope}::{member.name}" if scope else member.name)
-        == f"{target.rpartition('::')[0]}::{member.name}".removeprefix("::")
+        or nominated.get(join_scope(scope, member.name))
+        == join_scope(home, member.name)
         for member in before.members
     )
 

@@ -15,13 +15,14 @@ templates the headers declare. Whatever it cannot read is taken to convert,
 and an operator template is taken to accept every class.
 Two uses are outside what the headers can say: ``&operator==`` without a target
 type is ambiguous once a second operator exists, and a class of the client's
-own may convert to both (``docs/contribute/known-gaps.md``). That class may be
-an instance of a library template: CastXML does not list one the headers never
-instantiate.
+own may convert to both (``docs/contribute/known-gaps.md``). A library template
+whose instance does so is read from the source names, because CastXML does not
+list one that the headers never instantiate.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from ..model.export_entity_name import entity_name_components
 from ..model.fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
 from ..model.mangled_name import itanium_scope_components
 from ..model.name_decoration import itanium_structors
+from ..model.source_name_table import TEMPLATE_FUNCTION, family_rows
 from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import ScopeOrigin
 from .constructor_replacement import constructed_class
@@ -225,11 +227,23 @@ class _Side:
                     found.setdefault(_template_of(owner), []).append(slot)
         return found
 
+    def _template_conversions(self) -> list[str]:
+        """What the conversion functions of class templates return."""
+        rows = family_rows(self.snapshot.cxx_source_names or {}, TEMPLATE_FUNCTION)
+        read = map(
+            json.loads, (v for k, v in rows.items() if _CONVERSION_TEMPLATE.match(k))
+        )
+        return [str(overload[0]) for overloads in read for overload in overloads]
+
     @memoized_property
     def _conversions(self) -> list[tuple[str, _Slot, bool]]:
         """``(class, what it converts to, whether only explicitly)`` of each
         conversion function."""
         found = [(owner, _Slot(None), False) for owner in self._member_templates[1]]
+        found += [
+            (_SOME_TEMPLATE, self._read(result, None), False)
+            for result in self._template_conversions()
+        ]
         for function in self.snapshot.declarations.functions:
             explicit = function.is_explicit is True
             if (

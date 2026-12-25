@@ -53,6 +53,21 @@ pattern is its value, and `f(auto)` is `template <class T> f(T)`, so a pack that
 takes every old call is no break. The deduced result of an `extern` instance is
 still open on the main page. See `tests/test_template_use_variants_integration.py`.
 
+### Facts of a type name that no slot shows (closed 2026-12-25)
+
+- `struct [[nodiscard]] Status`, an enumeration and a class template with the
+  attribute are one finding for the type (`NODISCARD_TYPE` rows).
+- `aligned`, `may_alias` and `address_space` of a typedef are recorded
+  (`TYPEDEF_ATTRIBUTES` rows) and compared by `compare/typedef_attributes.py`: a
+  stricter alignment that an exported slot names is a break. See
+  `tests/test_typedef_attributes_integration.py`, which runs the old client.
+- An alias that keeps its spelling and means another type is seen by both backends:
+  CastXML states the fundamental type behind a pointer, and a result that Clang does
+  not resolve is looked up through the using-declarations, using-directives and
+  namespace aliases of its scope. See `tests/test_one_spelling_two_types.py`.
+- A snapshot with headers compared at `--depth binary` keeps the DWARF typedefs its
+  signatures name. See `tests/test_binary_depth_typedefs_integration.py`.
+
 ### No macro was compared beside a new system header or in a directory of headers (closed 2026-12-25)
 
 One digest covered every macro defined outside the header, so `#include <stdint.h>`
