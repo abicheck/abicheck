@@ -34,8 +34,9 @@ _OPERATORS = {
     "<=": operator.le,
     ">": operator.gt,
     ">=": operator.ge,
+    "==": operator.eq,
 }
-_MIRROR = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+_MIRROR = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "==": "=="}
 _CONSTANTS = range(6)
 #: The operand as it is written, and the values it can have.
 _OPERANDS = {
@@ -107,7 +108,11 @@ def test_the_direction_follows_the_admitted_values(
         change = classify_constraint_change("C", atoms[old], atoms[new])
         text = change[1] if change else "equivalent"
         pairs = list(zip(before, after, strict=True))
-        narrower = all(a < b for b, a in pairs)
+        # A size that common types have, admitted before and rejected now, breaks
+        # its caller whatever else changed.
+        narrower = all(a < b for b, a in pairs) or all(
+            {1, 2, 4, 8, 16} & (b - a) for b, a in pairs
+        )
         wider = all(b < a for b, a in pairs)
         same = all(a == b for b, a in pairs)
         # The checker does not know the domain, so it may order two bounds of

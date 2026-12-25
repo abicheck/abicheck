@@ -173,13 +173,13 @@
   "detail": "",
   "digest": "e0c970164d6ca48c",
   "edit": "class_became_nodiscard",
-  "kinds": "",
+  "kinds": "FUNC_CONTRACT_ATTRIBUTE_ADDED",
   "old_client": "keeps",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
   "signals": "",
   "std": "c++17",
-  "verdict": "NO_CHANGE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "clang",
@@ -187,13 +187,13 @@
   "detail": "",
   "digest": "e0c970164d6ca48c",
   "edit": "class_became_nodiscard",
-  "kinds": "",
+  "kinds": "FUNC_CONTRACT_ATTRIBUTE_ADDED",
   "old_client": "keeps",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
   "signals": "",
   "std": "c++17",
-  "verdict": "NO_CHANGE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "castxml",

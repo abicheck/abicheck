@@ -39,6 +39,7 @@ from abicheck.model.fact import Fact
 from abicheck.model.macro_constants import evaluate
 from abicheck.model.macro_definitions import MacroTable, encode
 from abicheck.model.public_macro_values import ALL_NAMES, NAMES_KEY
+from abicheck.policy.analysis_assurance._macro_values import macro_value_findings
 from abicheck.serialization import load_snapshot, save_snapshot
 from abicheck.workflows.dump.native import run_dump
 
@@ -538,3 +539,64 @@ def test_an_alternative_token_keeps_its_spelling_in_a_string() -> None:
 def test_a_scope_after_an_angle_bracket_is_no_digraph() -> None:
     assert encode(" A<::B>") == "=A < :: B >"
     assert encode(" A<:::B:>") == "=A <: :: B :>"
+
+
+@pytest.mark.parametrize(
+    ("library", "stem", "kind"),
+    [
+        ("libfoo.so.3", "FOO", VERSION),
+        ("/usr/lib/libfoo-2.4.so", "FOO", VERSION),
+        ("foo.dll", "LIBFOO", VERSION),
+        ("libfoo_bar.dylib", "FOO_BAR", VERSION),
+        ("libfoo.so.3", "TLS", VALUE),
+        ("libfoo.so.3", "FOO_CONFIG", VALUE),
+        ("", "", VALUE),
+    ],
+)
+def test_two_numbers_state_the_release_of_the_library_they_name(
+    library: str, stem: str, kind: ChangeKind
+) -> None:
+    def side(minor: int) -> AbiSnapshot:
+        macros = {f"{stem}_VERSION_MAJOR": " 1", f"{stem}_VERSION_MINOR": f" {minor}"}
+        snapshot = _snapshot(macros)
+        snapshot.library = library
+        return snapshot
+
+    assert _found(side(1), side(2)) == [(kind, f"{stem}_VERSION_MINOR")]
+
+
+def _with_system(own: dict[str, str], system: dict[str, str]) -> AbiSnapshot:
+    snapshot = _snapshot(own)
+    assert snapshot.public_macro_constants is not None
+    snapshot.public_macro_constants.update(
+        {f"@system {name}": encode(text) for name, text in system.items()}
+    )
+    snapshot.from_headers = True
+    return snapshot
+
+
+def test_a_system_header_that_differs_is_no_edit_of_the_library() -> None:
+    """The two sides were read on two systems: only what the library's own text
+    changed is a finding, and the rest is named as not compared."""
+    own = {"CAP": " SYS_MAX", "TWICE": " (SYS_MAX * 2)", "OTHER": " 3"}
+    old = _with_system(own, {"SYS_MAX": " __MAX", "__MAX": " 100"})
+    new = _with_system(
+        {**own, "TWICE": " (SYS_MAX * 3)"}, {"SYS_MAX": " __MAX", "__MAX": " 200"}
+    )
+    assert _found(old, new) == [(VALUE, "TWICE")]
+    (note,) = macro_value_findings(old, new)
+    assert "'CAP'" in note.reason and "'OTHER'" not in note.reason
+
+
+def test_inventories_too_large_to_record_are_compared_only_when_equal() -> None:
+    old, new = _snapshot({"CAP": " 1"}), _snapshot({"CAP": " 2"})
+    for snapshot, digest in ((old, "a"), (new, "a")):
+        assert snapshot.public_macro_constants is not None
+        snapshot.public_macro_constants["@unrecorded"] = digest
+    assert _found(old, new) == [(VALUE, "CAP")]
+    assert new.public_macro_constants is not None
+    new.public_macro_constants["@unrecorded"] = "b"
+    assert not _found(old, new)
+    old.from_headers = new.from_headers = True
+    (note,) = macro_value_findings(old, new)
+    assert "too large to record" in note.reason

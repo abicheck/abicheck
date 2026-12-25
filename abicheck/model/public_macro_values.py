@@ -17,17 +17,18 @@ GUARD_VALUE = "?guard"
 SELF_VALUE = "?self"
 NON_INTEGER_VALUES = frozenset({UNMODELLED_VALUE, GUARD_VALUE, SELF_VALUE})
 
-#: The frontend that made the inventory, the header it covers (or
-#: :data:`SEVERAL_HEADERS`), and a digest of the macros defined outside: by the
-#: compiler, its command line, and a dependency too large to record.
+#: The frontend that made the inventory, the header it covers (:data:`HEADER_SET`
+#: when it covers several), and a digest of the macros defined before the first
+#: header: the target's, the compiler's and the command line's. An older snapshot
+#: has the macros of system headers in that digest too.
 PRODUCER_KEY = "@producer"
 HEADER_KEY = "@header"
 ENVIRONMENT_KEY = "@environment"
+HEADER_SET = "(several)"
 CONTEXT_KEYS = (PRODUCER_KEY, HEADER_KEY, ENVIRONMENT_KEY)
-#: The system headers the public ones include, each with a digest of its text:
-#: ``path digest`` per line. Including another one is the header's own edit;
-#: another text of the same one is another environment.
-SYSTEM_KEY = "@system"
+#: A digest of the macros other headers define, present when there were too many
+#: to record each.
+UNRECORDED_KEY = "@unrecorded"
 #: Present when the inventory has every public name and definition. An older
 #: one has names in capitals only, so a name it lacks may still be defined.
 NAMES_KEY = "@names"
@@ -37,10 +38,11 @@ ALL_NAMES = "all"
 #: A public macro can expand through it, so its definition is recorded.
 RESERVED_MACRO_PREFIX = "@macro "
 INCLUDED_MACRO_PREFIX = "@included "
-#: The :data:`HEADER_KEY` of an inventory over more than one header.
-SEVERAL_HEADERS = "*"
 #: Before the name a client includes a public header by: one the run was given,
 #: and one it only reached through those. The value lists what the header
 #: includes, one name per line; ``?`` precedes one under a condition.
 HEADER_FILE_PREFIX = "@file "
 REACHED_FILE_PREFIX = "@reached "
+#: Before the name of a macro that a system header defines. One that a client may
+#: not name is there when another recorded macro reads it.
+SYSTEM_MACRO_PREFIX = "@system "

@@ -49,6 +49,13 @@ CASES = {
         "int c(int &v) { static_assert(noexcept(take(v))); return take(v); }",
         None,
     ),
+    # ``Box<float>`` and ``Box<float, 1>`` are one type.
+    "default_argument_written_in_a_result": Case(
+        "template <class T, int N = 1> struct Box { T v[N]; };\nBox<float> get(int k);",
+        "template <class T, int N = 1> struct Box { T v[N]; };\nBox<float, 1> get(int k);",
+        "float c() { Box<float> b = get(1); return b.v[0]; }",
+        None,
+    ),
     # -- using-declarations
     "using_unhides_overload": Case(
         _P + "struct D : P { using P::g; int g(const char *); };",
@@ -536,26 +543,34 @@ def test_each_source_only_kind_names_a_client_that_stops_compiling(
     assert kind in compare(tmp_path, frontend=frontend)
 
 
-@pytest.mark.known_gap_canary
+_NODISCARD = {
+    "class": "struct %s Status { int code; };\nStatus open_it();\n",
+    "enumeration": "enum class %s Status { ok };\nStatus open_it();\n",
+    "template": "template <class T> struct %s Status { T code; };\n"
+    "Status<int> open_it();\n",
+    "macro": "#define WUR %s\nnamespace n { struct WUR Status { int code; }; }\n"
+    "n::Status open_it();\n",
+}
+
+
 @pytest.mark.parametrize("frontend", ["castxml", "clang"])
-def test_canary_a_class_that_becomes_nodiscard(tmp_path: Path, frontend: str) -> None:
-    for side, attribute in (("old", ""), ("new", "[[nodiscard]] ")):
+@pytest.mark.parametrize("lost", [False, True])
+@pytest.mark.parametrize("shape", _NODISCARD)
+def test_a_type_that_becomes_nodiscard(
+    tmp_path: Path, frontend: str, shape: str, lost: bool
+) -> None:
+    """Oracle: whether g++ warns about a dropped result with each header."""
+    attributes = ["", "[[nodiscard]]"]
+    for side, attribute in zip(("old", "new"), attributes[:: -1 if lost else 1]):
         (tmp_path / side).mkdir()
-        (tmp_path / side / "api.h").write_text(
-            f"struct {attribute}Status {{ int code; }};\nStatus open_it();\n"
-        )
-        build(tmp_path / side, "Status open_it() { return Status(); }")
+        (tmp_path / side / "api.h").write_text(_NODISCARD[shape] % attribute)
+        build(tmp_path / side, "decltype(open_it()) open_it() { return {}; }")
     client = '#include "api.h"\nint main() { open_it(); }\n'
+    command = ["g++", "-std=c++17", "-fsyntax-only", "-xc++", "-"]
     warned = [
-        subprocess.run(
-            [
-                "g++",
-                "-std=c++17",
-                "-fsyntax-only",
-                f"-I{tmp_path / side}",
-                "-xc++",
-                "-",
-            ],
+        "nodiscard"
+        in subprocess.run(
+            [*command, f"-I{tmp_path / side}"],
             input=client,
             text=True,
             capture_output=True,
@@ -563,5 +578,6 @@ def test_canary_a_class_that_becomes_nodiscard(tmp_path: Path, frontend: str) ->
         ).stderr
         for side in ("old", "new")
     ]
-    assert not warned[0] and "nodiscard" in warned[1]
-    assert compare(tmp_path, frontend=frontend) == {}
+    assert warned == [lost, not lost]
+    kind = f"func_contract_attribute_{'removed' if lost else 'added'}"
+    assert kind in compare(tmp_path, frontend=frontend)

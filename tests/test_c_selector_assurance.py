@@ -59,7 +59,7 @@ def _macros(table: dict[str, str] | None, **kw) -> AbiSnapshot:
         ({"A": "?self"}, {}, None),
         ({"A": "1"}, {"A": "1", "@producer": "castxml"}, "frontend"),
         ({"A": "1"}, {"A": "1", "@header": "b.h"}, "public header"),
-        ({"A": "1"}, {"A": "1", "@environment": "f"}, "outside that header"),
+        ({"A": "1"}, {"A": "1", "@environment": "f"}, "defined before the headers"),
         (None, {"A": "1"}, "one side"),
         (None, None, "both sides"),
     ],
@@ -201,7 +201,7 @@ def test_a_va_list_hides_the_same_sequence_as_an_ellipsis(
     assert bool(variadic_findings(side, side)) is noted
 
 
-_MACRO, _VARIADIC = "Public macro values", "C variadic argument protocols"
+_VARIADIC = "C variadic argument protocols"
 _GUARDED = "#ifndef API_H\n#define API_H\n{}int px_set(int option);\n#endif\n"
 _VA = "#include <stdarg.h>\nint px_set(int option, va_list ap);\n"
 _ENUM = _GUARDED.replace("{}", "enum {{ PX_A = 1 }};\n{}")
@@ -226,12 +226,12 @@ _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | ChangeKind | None]
             "api.h": _GUARDED.format('#include "opts.h"\n'),
             "opts.h": "#define PX_A 2\n",
         },
-        _MACRO,
+        _VALUE,
     ),
     "two_headers": (
         {"api.h": _GUARDED.format(""), "b.h": "#define PX_A 1\n"},
         {"api.h": _GUARDED.format(""), "b.h": "#define PX_A 2\n"},
-        _MACRO,
+        _VALUE,
     ),
     "expression_over_enumerator": (
         {"api.h": _ENUM.format("")},

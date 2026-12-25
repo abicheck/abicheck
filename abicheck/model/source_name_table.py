@@ -69,7 +69,7 @@ CLASS_SPECIALIZATION = " {}"
 #: ``<function template, or member of a class template>`` -> JSON
 #: ``{parameters: [[template parameters, flags], ...]}`` of its overloads, the
 #: template parameters as in :data:`TEMPLATE_PARAMETERS`, the flags of
-#: ``constrained`` and ``static``.
+#: ``constrained``, ``static`` and ``noexcept`` (``noexcept?`` for a condition).
 TEMPLATE_HEAD = "template-head "
 #: ``<class template>`` -> JSON ``{arguments: digest}`` over everything that
 #: decides the layout of an instance of the primary definition (arguments ``""``)
@@ -97,6 +97,14 @@ TEMPLATE_VARIABLE = "template-variable "
 #: ``<class>`` -> JSON ``{operation: "declared" | "implicit" | "unknown"}`` of
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
+#: ``<private member class>`` -> the same as :data:`SPECIAL_MEMBERS`, where a member
+#: a caller may use, or a friend, gives it an object of the class.
+HANDED_OUT_MEMBERS = "handed-out-members "
+#: ``<class or class template>`` -> which of its constructors keep it from being an aggregate:
+#: ``provided`` (one the library writes the body of) or ``inherited``
+#: (``using B::B;``, from C++17 on). ``""`` when each is ``= default`` or
+#: deleted on its first declaration, or there is none.
+OWN_CONSTRUCTORS = "own-constructors "
 #: ``<qualified name>`` of a type, alias, variable, template or concept a named
 #: module's primary interface declares -> ``+<module>`` when the interface
 #: exports it, ``-<module>`` when it does not.
@@ -116,6 +124,17 @@ FRIEND_ONLY = "friend-only"
 #: Present when the two families above, same-parameter :data:`HIDDEN` members
 #: and the attribute vocabulary in its value were collected.
 SCOPES_MODELLED = "scopes-modelled"
+#: ``<class, enumeration or class template>`` declared ``[[nodiscard]]``: every
+#: call that returns one by value warns when the caller drops it.
+NODISCARD_TYPE = "nodiscard-type "
+#: Beside the attributes in the value of :data:`SCOPES_MODELLED` when these rows
+#: were collected.
+NODISCARD_TYPES_MODELLED = "nodiscard-type"
+#: ``<typedef>`` -> JSON of what its declaration adds to the type it names:
+#: ``{"aligned": bytes, "may_alias": 1, "address_space": n}``.
+TYPEDEF_ATTRIBUTES = "typedef-attributes "
+#: As :data:`NODISCARD_TYPES_MODELLED`, for these rows.
+TYPEDEF_ATTRIBUTES_MODELLED = "typedef-attributes"
 #: The :data:`ATTRIBUTES` tokens of a table without :data:`SCOPES_MODELLED`.
 FIRST_ATTRIBUTES = frozenset({"warn_unused_result", "noreturn", "pure", "const"})
 

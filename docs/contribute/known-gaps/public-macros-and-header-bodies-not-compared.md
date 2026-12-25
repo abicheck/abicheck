@@ -11,7 +11,7 @@ generated: false
 
 Index: [Known gaps](../known-gaps.md)
 
-**Status (2026-12-25): OPEN.** Each case below was compiled and run as a client
+**Status (2026-12-25): OPEN, narrowed.** Each case below was compiled and run as a client
 of both headers; the canaries repeat that measurement.
 
 ## Macros
@@ -24,24 +24,20 @@ of both headers; the canaries repeat that measurement.
 - **A branch the parse did not take.** The preprocessor gives one set of active
   definitions. `CAP` under `#ifdef LIB_LARGE` is compared only when the headers
   are parsed with `-DLIB_LARGE`.
-- **A macro of an included header.** The inventory covers one public header. A
-  macro another project header defines is recorded, and compared when a public
-  macro expands through it. When it changes alone, the comparison adds a note
-  under "public macro values" and no finding.
+- **A macro saved with `#pragma push_macro`.** The preprocessed text of gcc and
+  clang does not show the pragma, so the value `pop_macro` restores is not known.
+  A note names the macro as not compared.
+- **A macro of a header the caller does not call public.** With `-H api.h` through
+  the Python API, or a private directory, a macro another project header defines is
+  compared only when a public macro expands through it. A note names the others.
 
 ## A release stated by two numbers
 
 A `*_VERSION` name also belongs to configuration formats and protocols, where a
 client passes the number to the library. The change is taken for the number of
 the release only when the macros of the same stem state one: `MAJOR`, `MINOR`
-and `PATCH`, or a string that starts with three numbers. A library that states
-`MAJOR` and `MINOR` only gets `public_macro_value_changed`, a false positive.
+and `PATCH`, a string that starts with three numbers, or `MAJOR` and `MINOR` under
+the name of the library (`FOO_` or `LIBFOO_` for `libfoo`). Another stem with two
+numbers gets `public_macro_value_changed`, which is right for a protocol and a
+false positive for a release. The headers do not say which it is.
 Owner: `abicheck/compare/release_number_macros.py`.
-
-## Header bodies
-
-A body is reported when a private helper, constructor, destructor, constant or
-variable it is compiled with changed. A constructor or destructor of a class
-template is recorded under the name of the template, and a use names the
-specialization, so the two do not meet. Owner:
-`abicheck/buildsource/header_bodies.py`.

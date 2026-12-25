@@ -8,6 +8,9 @@ on. So a macro is a release number when the macros of its stem show a release in
 both headers and the new header shows a later one: its parts
 (``LIB_MAJOR``, ``LIB_SUB_VERSION``), or a string that holds the whole
 (``"Lua 5.4.6"``). One integer alone (``TLS_VERSION 2``) shows none.
+
+Two numbers (``FOO_VERSION_MAJOR`` and ``_MINOR``) are how a protocol states its
+version as well, so they do only when the stem is the name of the library itself.
 """
 
 from __future__ import annotations
@@ -99,8 +102,20 @@ def _stem(name: str) -> str | None:
     return stem if _SAYS_VERSION.intersection(words) else f"{stem} parts"
 
 
-def _releases(table: MacroTable) -> dict[str, _Release]:
-    """Stem -> the release its macros state."""
+def _plain(name: str) -> str:
+    return "".join(filter(str.isalnum, name)).upper()
+
+
+def _library_stem(library: str) -> str:
+    """``FOO`` for ``libfoo-1.2.so.3``."""
+    base = re.split(r"[/\\]", library)[-1].removeprefix("lib")
+    return _plain(re.split(r"\.(?:so|dll|dylib|\d)|-\d", base)[0])
+
+
+def _releases(table: MacroTable, library: str = "") -> dict[str, _Release]:
+    """Stem -> the release its macros state: three numbers of one release, or a
+    string that starts with them, or two numbers of *library* itself."""
+    own = _library_stem(library)
     parts: dict[str, dict[int, int]] = {}
     found: dict[str, _Release] = {}
     for name in sorted(table.every_name()):
@@ -123,6 +138,10 @@ def _releases(table: MacroTable) -> dict[str, _Release]:
             found[stem] = tuple(numbers[part] for part in sorted(numbers))
             if completed:
                 found[f"{stem} parts"] = found[stem]
+        elif numbers.keys() == {0, 1} and own:
+            named = _plain(stem.removesuffix(" parts"))
+            if named in (own, f"LIB{own}"):
+                found.setdefault(stem, (numbers[0], numbers[1], 0))
     return found
 
 
@@ -149,7 +168,7 @@ RELEASE_NUMBER_MACRO = register_name_heuristic(
         "library's own release number"
     ),
     matcher=lambda name: _stem(name) is not None,
-    helpers=(_words, _part, _stem, _numbers, _releases),
+    helpers=(_words, _part, _stem, _numbers, _releases, _library_stem, _plain),
     patterns=(_CONTRACT, _DOTTED),
     confirmed_by=StructuralFact(
         "compare.release_number_macros.states_a_later_release",
@@ -158,13 +177,15 @@ RELEASE_NUMBER_MACRO = register_name_heuristic(
 )
 
 
-def release_number_macros(before: MacroTable, after: MacroTable) -> frozenset[str]:
-    """The macros on both sides that state the release number of the library."""
+def release_number_macros(
+    before: MacroTable, after: MacroTable, library: str = ""
+) -> frozenset[str]:
+    """The macros on both sides that state the release number of *library*."""
     names = before.every_name() & after.every_name()
     nominated = [n for n in names if RELEASE_NUMBER_MACRO.matches(n)]
     if not nominated:
         return frozenset()
-    old, new = _releases(before), _releases(after)
+    old, new = _releases(before, library), _releases(after, library)
     return frozenset(
         n for n in nominated if RELEASE_NUMBER_MACRO.confirmed(n, (n, old, new))
     )

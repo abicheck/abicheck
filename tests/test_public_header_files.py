@@ -15,10 +15,10 @@ import pytest
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.compare.header_files import diff_public_header_files
-from abicheck.compare.public_macro_constants import diff_public_macro_constants
 from abicheck.extract.headers.header_files import header_entries, include_targets
 from abicheck.extract.headers.macro_constants import observe
 from abicheck.model import AbiSnapshot
+from abicheck.model.public_macro_values import UNMODELLED_VALUE
 from abicheck.serialization import load_snapshot, save_snapshot
 from abicheck.workflows.dump.native import run_dump
 
@@ -202,30 +202,7 @@ def test_one_unreadable_header_blocks_only_its_own_macros(tmp_path: Path) -> Non
     payload = observe(_preprocessed(paths), *paths)
     assert payload is not None
     table = json.loads(payload)
-    assert table["A"] == "1" and "B" not in table and "@included B" in table
-
-
-SCOPE = {"@header": "*", "@producer": "clang", "@environment": "e", "@names": "all"}
-
-
-@pytest.mark.parametrize(
-    ("old_system", "new_system", "compared"),
-    [
-        ("/usr/include/limits.h 1", "/usr/include/limits.h 1", True),
-        # Including another system header is the library's own edit.
-        ("/usr/include/limits.h 1", "", True),
-        ("", "/usr/include/limits.h 1", True),
-        # The same header with another text is another machine.
-        ("/usr/include/limits.h 1", "/usr/include/limits.h 2", False),
-    ],
-)
-def test_system_headers_decide_whether_macros_compare(
-    old_system: str, new_system: str, compared: bool
-) -> None:
-    old = _snapshot({}, **SCOPE, **{"@system": old_system}, SIZE="1")
-    new = _snapshot({}, **SCOPE, **{"@system": new_system}, SIZE="2")
-    kinds = [c.kind for c in diff_public_macro_constants(old, new)]
-    assert kinds == ([K.PUBLIC_MACRO_VALUE_CHANGED] if compared else [])
+    assert table["A"] == "1" and table["B"] == UNMODELLED_VALUE
 
 
 OLD = {

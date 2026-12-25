@@ -203,6 +203,62 @@ _CHANGED: dict[str, _Edit] = {
         "",
         'printf("%d\\n",(int)(CAP));',
     ),
+    "macro_of_an_included_header": (
+        "c",
+        "#define UNIT 4\f#define CAP 16",
+        "#define UNIT 5\f#define CAP 16",
+        "",
+        'printf("%d\\n", UNIT);',
+    ),
+    "value_beside_a_new_system_header": (
+        "c",
+        "#define CAP 16",
+        "#include <stdint.h>\n#define CAP 17",
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    ),
+    "removed_beside_a_new_system_header": (
+        "c++",
+        "#define CAP 16",
+        "#include <string>",
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    ),
+    "value_beside_a_lost_system_header": (
+        "c",
+        "#include <limits.h>\n#define CAP(x) ((x) + 1)",
+        "#define CAP(x) ((x) + 2)",
+        "",
+        'printf("%d\\n",(int)(CAP(1)));',
+    ),
+    "value_through_a_new_system_macro": (
+        "c",
+        "#define CAP 127",
+        "#include <stdint.h>\n#define CAP UINT8_MAX",
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    ),
+    "the_system_header_a_macro_needs_is_gone": (
+        "c",
+        "#include <stdint.h>\n#define CAP UINT8_MAX",
+        "#define CAP UINT8_MAX",
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    ),
+    "a_system_header_defines_it_otherwise": (
+        "c",
+        "#define PIPE_BUF 512",
+        "#include <linux/limits.h>",
+        "",
+        'printf("%d\\n",(int)(PIPE_BUF));',
+    ),
+    "changed_beside_a_raw_string": (
+        "c++",
+        '#define CAP 1\ninline const char *t() { return R"(\n#undef CAP\n)"; }',
+        '#define CAP 2\ninline const char *t() { return R"(\n#undef CAP\n)"; }',
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    ),
     "pub_and_private_change": (
         "c",
         "#define UNIT 4\x0c#define CAP 8",
@@ -305,6 +361,36 @@ _SAME: dict[str, _Edit] = {
         "",
         'printf("%d\\n",(int)(K));',
     ),
+    "a_new_system_header": (
+        "c",
+        "#define CAP 16\n#define WIDTH(x) ((x) * 8)",
+        "#include <stdint.h>\n#define CAP 16\n#define WIDTH(x) ((x) * 8)",
+        "",
+        'printf("%d\\n",(int)(WIDTH(CAP)));',
+    ),
+    "a_new_system_header_a_macro_named": (
+        "c",
+        "#define CAP UINT8_MAX",
+        "#include <stdint.h>\n#define CAP UINT8_MAX",
+        "#include <stdint.h>",
+        'printf("%d\\n",(int)(CAP));',
+    ),
+    "a_system_header_defines_the_same": (
+        "c",
+        "#ifndef INT64_MIN\n#define INT64_MIN (-9223372036854775807L - 1)\n#endif",
+        "#include <stdint.h>\n#ifndef INT64_MIN\n"
+        "#define INT64_MIN (-9223372036854775807L - 1)\n#endif",
+        "",
+        'printf("%ld\\n",(long)(INT64_MIN));',
+    ),
+    "a_pushed_macro": (
+        "c",
+        "#define CAP 1",
+        '#define CAP 1\n#pragma push_macro("CAP")\n#undef CAP\n#define CAP 9\n'
+        '#pragma pop_macro("CAP")',
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    ),
     "moved": (
         "c",
         "#define CAP 16",
@@ -324,6 +410,15 @@ _SAME: dict[str, _Edit] = {
 
 #: Edits a client sees and the comparison does not report.
 _UNREPORTED: dict[str, _Edit] = {
+    "changed_behind_a_pushed_macro": (
+        "c",
+        '#define CAP 1\n#pragma push_macro("CAP")\n#undef CAP\n#define CAP 9\n'
+        '#pragma pop_macro("CAP")',
+        '#define CAP 2\n#pragma push_macro("CAP")\n#undef CAP\n#define CAP 9\n'
+        '#pragma pop_macro("CAP")',
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    ),
     "spelling_made_a_string": (
         "c",
         "#define CAP 16",
@@ -338,21 +433,14 @@ _UNREPORTED: dict[str, _Edit] = {
         "",
         'printf("%d\\n", CAP);',
     ),
-    "macro_of_an_included_header": (
-        "c",
-        "#define UNIT 4\f#define CAP 16",
-        "#define UNIT 5\f#define CAP 16",
-        "",
-        'printf("%d\\n", UNIT);',
-    ),
 }
 
 _TWO_PART_RELEASE: _Edit = (
     "c",
-    "#define LIB_VERSION_MAJOR 1\n#define LIB_VERSION_MINOR 4",
-    "#define LIB_VERSION_MAJOR 1\n#define LIB_VERSION_MINOR 5",
+    "#define {0}_VERSION_MAJOR 1\n#define {0}_VERSION_MINOR 4",
+    "#define {0}_VERSION_MAJOR 1\n#define {0}_VERSION_MINOR 5",
     "",
-    'printf("%d\\n", LIB_VERSION_MINOR >= 4);',
+    'printf("%d\\n", {0}_VERSION_MINOR >= 4);',
 )
 
 
@@ -385,7 +473,12 @@ def _printed(
 
 
 def _measure_and_compare(
-    tmp_path: Path, backend: str, edit: _Edit, flags: tuple[str, ...] = ()
+    tmp_path: Path,
+    backend: str,
+    edit: _Edit,
+    flags: tuple[str, ...] = (),
+    *,
+    directory: bool = False,
 ) -> tuple[str | None, str | None, str]:
     """The client on the old and on the new header, and the reported verdict."""
     if not shutil.which(backend):
@@ -405,14 +498,21 @@ def _measure_and_compare(
     args: list[object] = ["compare"]
     printed = []
     for side, text in (("old", old), ("new", new)):
-        root = tmp_path / side
+        root = tmp_path / side / "include"
+        root.parent.mkdir()
         _write(root, text)
+        if directory:
+            (root / "other.h").write_text("#pragma once\n#define OTHER 1\n")
         subprocess.run(
             [compiler, "-w", "-g0", "-s", "-shared", "-fPIC", source, "-I", root]
             + ["-o", root / "libapi.so"],
             check=True,
         )
-        args += [root / "libapi.so", "-H", f"{side}={root / 'api.h'}"]
+        args += [
+            root / "libapi.so",
+            "-H",
+            f"{side}={root if directory else root / 'api.h'}",
+        ]
         printed.append(_printed(root, compiler, str(client), flags))
     assert printed[0] is not None, "the client is of the old header"
     if language == "c":
@@ -434,6 +534,29 @@ def test_an_edit_a_client_sees_is_not_compatible(
     assert verdict in ("COMPATIBLE_WITH_RISK", "API_BREAK")
 
 
+#: The edits whose meaning depends on where else a macro is defined, and samples.
+_ACROSS_HEADERS = sorted(
+    name
+    for name, edit in (_CHANGED | _SAME).items()
+    if "#include" in edit[1] + edit[2]
+    or "\f" in edit[1] + edit[2]
+    or name in ("gate", "hides_field", "guard_rename", "release", "a_pushed_macro")
+)
+
+
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("name", _ACROSS_HEADERS)
+def test_a_directory_of_headers_is_compared_like_one_header(
+    tmp_path: Path, backend: str, name: str
+) -> None:
+    edit = (_CHANGED | _SAME)[name]
+    before, after, verdict = _measure_and_compare(
+        tmp_path, backend, edit, directory=True
+    )
+    assert (before == after) is (name in _SAME)
+    assert (verdict in ("NO_CHANGE", "COMPATIBLE")) is (name in _SAME)
+
+
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("name", sorted(_SAME))
 def test_an_edit_no_client_sees_is_compatible(
@@ -442,6 +565,31 @@ def test_an_edit_no_client_sees_is_compatible(
     before, after, verdict = _measure_and_compare(tmp_path, backend, _SAME[name])
     assert before == after
     assert verdict in ("NO_CHANGE", "COMPATIBLE")
+
+
+@pytest.mark.parametrize("directory", [False, True])
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_a_lost_system_header_is_no_macro_edit(
+    tmp_path: Path, backend: str, directory: bool
+) -> None:
+    """A client of the macro sees nothing. One that took ``std::vector`` from the
+    header does, so the include is what the report names, as a risk."""
+    edit = (
+        "c++",
+        "#include <vector>\n#define CAP 16",
+        "#define CAP 16",
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    )
+    before, after, verdict = _measure_and_compare(
+        tmp_path, backend, edit, directory=directory
+    )
+    assert before == after
+    assert verdict == "COMPATIBLE_WITH_RISK"
+    changes = json.loads((tmp_path / "report.json").read_text())["changes"]
+    kinds = {c["kind"] for c in changes}
+    assert "foreign_include_removed" in kinds
+    assert not any("macro" in kind for kind in kinds)
 
 
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
@@ -463,8 +611,14 @@ def test_a_macro_edit_that_is_not_reported(tmp_path: Path, name: str) -> None:
     assert verdict == "NO_CHANGE"
 
 
-@pytest.mark.known_gap_canary
-def test_a_release_of_two_numbers_is_a_value_change(tmp_path: Path) -> None:
-    before, after, verdict = _measure_and_compare(tmp_path, "clang", _TWO_PART_RELEASE)
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("stem", ["LIBAPI", "TLS"])
+def test_a_release_of_two_numbers_is_the_librarys_by_name(
+    tmp_path: Path, backend: str, stem: str
+) -> None:
+    """The library is ``libapi``: ``TLS_VERSION_MAJOR`` may be a protocol's."""
+    language, *texts = _TWO_PART_RELEASE
+    edit = (language, *(text.format(stem) for text in texts))
+    before, after, verdict = _measure_and_compare(tmp_path, backend, edit)
     assert before == after
-    assert verdict == "API_BREAK"
+    assert verdict == ("API_BREAK" if stem == "TLS" else "COMPATIBLE")

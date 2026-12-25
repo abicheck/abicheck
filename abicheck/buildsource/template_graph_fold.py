@@ -69,7 +69,7 @@ from ..model.graph_facts import (
     GraphNode,
     _normalize_graph_identity,
 )
-from .template_class_origin import PARTIAL_PATTERN_KIND
+from .template_class_origin import PARTIAL_PATTERN_KIND, PRIMARY_PATTERN_KIND
 from .template_graph import (
     _FUNCTION_KIND,
     _VALUE_DECL_KINDS,
@@ -214,7 +214,10 @@ def augment_graph_with_templates(
     instantiation's proven pattern rides on its node as the
     ``instantiated_from`` attribute (``primary``/``partial``), and a declared
     partial specialization (``PARTIAL_PATTERN_KIND``) mints only its
-    ``template_decl://<template>#<signature>`` node, instantiated or not.
+    ``template_decl://<template>#<signature>`` node, instantiated or not,
+    with ``defined`` if it has a body. A primary template that is defined and
+    has a specialization (``PRIMARY_PATTERN_KIND``) has ``defined`` and
+    ``min_args`` on its node.
     A resolved *type*
     argument gets a :data:`EDGE_TEMPLATE_USES_TYPE` edge onto
     ``type://<qname>``; a resolved *declaration* argument
@@ -272,12 +275,26 @@ def augment_graph_with_templates(
         )
         added += len(graph.edges) - before
 
+    defined: dict[tuple[str, str], dict[str, Any]] = {
+        (i.template_qname, i.template_signature): (
+            {"defined": True}
+            if i.template_signature
+            else {"defined": True, "min_args": i.min_args}
+        )
+        for i in instantiations
+        if i.defined
+    }
     for inst in instantiations:
         template_id = template_decl_node_id(
             inst.template_qname, inst.template_signature
         )
-        ensure_node(template_id, NODE_TEMPLATE_DECL, inst.template_qname)
-        if inst.kind == PARTIAL_PATTERN_KIND:
+        ensure_node(
+            template_id,
+            NODE_TEMPLATE_DECL,
+            inst.template_qname,
+            attrs=defined.get((inst.template_qname, inst.template_signature)),
+        )
+        if inst.kind in (PARTIAL_PATTERN_KIND, PRIMARY_PATTERN_KIND):
             continue  # a declared pattern: its template_decl node is the fact
 
         # The instantiation's own *resolved* symbol identity, NOT an

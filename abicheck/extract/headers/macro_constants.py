@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Observe the active macros of the installed headers a run was given.
+"""Observe the active macros of a single installed header.
 
 The preprocessing stream supplies activity and ownership. Do not promote an
 include guard or a command line definition into the public source contract.
@@ -15,7 +15,6 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Collection, Sequence
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
@@ -25,14 +24,16 @@ from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
     GUARD_VALUE,
     HEADER_KEY,
+    HEADER_SET,
     INCLUDED_MACRO_PREFIX,
     NAMES_KEY,
+    NON_INTEGER_VALUES,
     PRODUCER_KEY,
     RESERVED_MACRO_PREFIX,
     SELF_VALUE,
-    SEVERAL_HEADERS,
-    SYSTEM_KEY,
+    SYSTEM_MACRO_PREFIX,
     UNMODELLED_VALUE,
+    UNRECORDED_KEY,
 )
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin, is_system_header
@@ -50,12 +51,18 @@ _COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*', re.DOTALL)
 _OPENING = re.compile(
     r"#\s*(?:ifndef\s+(\w+)|if\s*!\s*defined\s*(?:\(\s*(\w+)\s*\)|(\w+)))"
 )
-#: Of the macros of included headers past this many, only those a public one
-#: expands through are recorded; of the others, that they are defined.
+#: Macros of included headers past this many are digested, not recorded.
 _MAX_INCLUDED = 4096
-#: Past this many they are part of the environment.
-_MAX_NAMED = 32768
 _WORD = re.compile(r"[A-Za-z_]\w*")
+#: The preprocessed text does not show this pragma: what it restores is unknown.
+_PUSHED = re.compile(r'\bpush_macro\s*\(\s*\\?"(\w+)')
+#: A directive that gives lines another number or file.
+_RENUMBERS = re.compile(r"(?m)^[ \t]*#\s*(?:line\b|[0-9])")
+_STRING = re.compile(
+    r"""(?P<raw>(?<!\w)(?:u8|[uUL])?R"(?P<mark>[^ ()\\\s]{0,16})\(.*?\)(?P=mark)")"""
+    r"""|"(?:\\.|[^"\\\n])*"|(?<!\w)'(?:\\.|[^'\\\n])*\'""",
+    re.DOTALL,
+)
 _INTEGER = re.compile(r"0[xX][a-fA-F0-9]+|0[0-7]*|[1-9][0-9]*")
 
 
@@ -79,29 +86,6 @@ def _context_value(tail: str) -> str:
     if value != UNMODELLED_VALUE:
         return value
     return f"=unrecorded_{hashlib.sha256(tail.encode()).hexdigest()[:16]}"
-
-
-def _text_digest(path: str) -> str:
-    try:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
-    except OSError:
-        return "?"
-
-
-def _only_used(
-    table: dict[str, str], included: dict[str, tuple[str, str]]
-) -> dict[str, tuple[str, str]]:
-    used: set[str] = set()
-    todo = [word for text in table.values() for word in _WORD.findall(text)]
-    while todo:
-        name = todo.pop()
-        if name in included and name not in used:
-            used.add(name)
-            todo += _WORD.findall(included[name][1])
-    return {
-        name: (prefix, text if name in used else "=unrecorded")
-        for name, (prefix, text) in included.items()
-    }
 
 
 def _include_guard(source: str) -> str | None:
@@ -146,128 +130,157 @@ def _entry(name: str, tail: str, guards: set[str], include_guard: str | None) ->
     return _value(tail)
 
 
-class _Source:
-    """What the text of one public header adds to the preprocessed stream."""
-
-    def __init__(self, header: Path) -> None:
-        self.text = header.read_text(encoding="utf-8")
-        self.moves_lines = bool(
-            re.search(r"(?m)^[ \t]*#\s*(?:line\b|[0-9])", self.text)
-        )
-        #: A definition here may be popped, or be the text of a raw string.
-        self.unread = any(t in self.text for t in ("push_macro", "pop_macro", 'R"'))
-        self.guards = set(_GUARD.findall(self.text))
-        self.include_guard = _include_guard(self.text)
+def _without_raw_strings(text: str) -> str:
+    """*text* without the raw strings, one of which can hold a directive line."""
+    if 'R"' not in text:
+        return text
+    return _STRING.sub(lambda m: '""' if m["raw"] is not None else m[0], text)
 
 
-def _sources(headers: Sequence[Path]) -> dict[str, _Source] | None:
-    """The given headers by path; None when the stream cannot be read by one."""
-    try:
-        found = {
-            os.path.normpath(path): _Source(path)
-            for path in (header.resolve() for header in headers)
-        }
-    except (OSError, UnicodeError):
-        return None
-    if not found or any(s.moves_lines for s in found.values()):
-        return None
-    if len(found) == 1 and next(iter(found.values())).unread:
-        return None
-    return found
+def _reached(
+    roots: dict[str, tuple[str, str]], system: dict[str, str]
+) -> dict[str, tuple[str, str]]:
+    """The *system* macros a client may name, and those that a recorded one is
+    written with, as far as a definition says."""
+    kept: dict[str, tuple[str, str]] = {}
+    public = [name for name in system if _NAME.fullmatch(name)]
+    todo = [name for _, value in roots.values() for name in _WORD.findall(value)]
+    todo += public
+    while todo:
+        name = todo.pop()
+        if name not in system or name in kept:
+            continue
+        value = _context_value(system[name])
+        kept[name] = SYSTEM_MACRO_PREFIX, value
+        todo += _WORD.findall(value)
+    return kept
 
 
-class _Stream:
-    """The files a preprocessed stream is in, from its line markers."""
+class _Header:
+    """What the text of one header says about its guards."""
 
-    def __init__(self, own: Collection[str]) -> None:
-        self.own = own
-        self.stack: list[str] = []
-        self.system = False
-        self.entered: set[str] = set()
-        #: The system headers entered from a public one.
-        self.system_files: set[str] = set()
-        #: Every file of the tree, not of the system, the stream entered.
-        self.reached: list[str] = []
+    def __init__(self, path: str) -> None:
+        try:
+            source = Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            source = ""
+        self.renumbers = _RENUMBERS.search(source) is not None
+        self.pushed = frozenset(_PUSHED.findall(source))
+        self._guards = set(_GUARD.findall(source))
+        self._include_guard = _include_guard(source)
 
-    def marker(self, path: str, flags: list[str]) -> None:
-        self.system = "3" in flags or path.startswith("<")
-        if "1" in flags:
-            self.stack.append(path)
-            if path in self.own:
-                self.entered.add(path)
-            if path.startswith("<"):
-                return
-            if self.system or is_system_header(path):
-                if self.inside:
-                    self.system_files.add(path)
-            else:
-                self.reached.append(path)
-        elif "2" in flags and self.stack:
-            self.stack.pop()
-
-    @property
-    def current(self) -> str:
-        return self.stack[-1] if self.stack else ""
-
-    @property
-    def inside(self) -> bool:
-        """In a public header, or in what one includes."""
-        return any(path in self.own for path in self.stack)
+    def entry(self, name: str, tail: str) -> str:
+        return _entry(name, tail, self._guards, self._include_guard)
 
 
-def observe(text: str, *headers: Path) -> str | None:
-    """The macros and the files of *headers*, read from the stream that includes
-    them in turn. An empty inventory is an answer; None is none."""
-    sources = _sources(headers)
-    if sources is None or "\ufffd" in text:
-        return None
-    stream = _Stream(sources)
-    table: dict[str, str] = {}
-    included: dict[str, tuple[str, str]] = {}
-    external = hashlib.sha256()
-    for line in text.splitlines():
+#: name -> (what follows it in ``#define``, the file, whether that is a system
+#: header).
+_Live = dict[str, tuple[str, str, bool]]
+
+
+def _live_macros(text: str, own: set[str]) -> tuple[_Live, str, list[str]] | None:
+    """The macros active behind the last header of *own*, the directives before
+    the first one, and the files entered that are no system header. ``None`` when the text does not show every header from
+    its start to its end."""
+    live: _Live = {}
+    before: list[str] = []
+    files: list[str] = []
+    seen: set[str] = set()
+    reached: list[str] = []
+    system = False
+    for line in _without_raw_strings(text).splitlines():
         if not line.startswith("#"):
             continue
         if marker := _MARKER.match(line):
-            path = os.path.normpath(re.sub(r"\\(.)", r"\1", marker[1]))
-            stream.marker(path, line[marker.end() :].split())
+            current = os.path.normpath(re.sub(r"\\(.)", r"\1", marker[1]))
+            flags = line[marker.end() :].split()
+            system = "3" in flags or current.startswith("<")
+            if "2" in flags:
+                if len(files) < 2 or files[-2] != current:
+                    return None
+                files.pop()
+            elif "1" in flags or not files:
+                files.append(current)
+                if "1" in flags and not (system or is_system_header(current)):
+                    reached.append(current)
+            else:
+                files[-1] = current
+            if current in own:
+                seen.add(current)
             continue
         match = _DIRECTIVE.fullmatch(line)
         if not match:
             continue
         op, name, tail = match.groups()
-        source = sources.get(stream.current)
-        table.pop(name, None)
-        included.pop(name, None)
-        if source is None and not stream.inside:
+        if not seen:
             # Different predefines or command-line options can explain an
             # apparent disappearance.
-            external.update((line + "\n").encode())
-        elif source is None and (stream.system or is_system_header(stream.current)):
+            before.append(line + "\n")
             continue
-        elif op == "define":
-            public = _NAME.fullmatch(name)
-            if source is not None and public and not source.unread:
-                table[name] = _entry(name, tail, source.guards, source.include_guard)
-            else:
-                prefix = INCLUDED_MACRO_PREFIX if public else RESERVED_MACRO_PREFIX
-                included[name] = prefix, _context_value(tail)
-    # Every header was entered, by itself or through another, and was left.
-    if stream.entered != set(sources) or stream.inside:
+        live.pop(name, None)
+        if op == "define" and files:
+            path = files[-1]
+            live[name] = tail, path, system or is_system_header(path)
+    if seen != own or (files and files[-1] in own) or len(files) != 1:
         return None
-    if len(included) > _MAX_NAMED:
-        external.update(json.dumps(included, sort_keys=True).encode())
+    return live, "".join(before), reached
+
+
+def observe(text: str, *headers: Path) -> str | None:
+    """Keep a scoped observation, including an affirmative empty inventory."""
+    try:
+        own = {os.path.normpath(header.resolve(strict=True)) for header in headers}
+    except OSError:
+        return None
+    texts = {path: _Header(path) for path in own}
+    if not own or "\ufffd" in text or any(h.renumbers for h in texts.values()):
+        return None
+    found = _live_macros(text, own)
+    if found is None:
+        return None
+    live, before, reached = found
+    table: dict[str, str] = {}
+    included: dict[str, tuple[str, str]] = {}
+    system: dict[str, str] = {}
+    origins: dict[str, str] = {}
+    entries: dict[str, str] = {}
+    for name, (tail, path, is_system) in live.items():
+        public = _NAME.fullmatch(name)
+        if public:
+            if path not in texts:
+                texts[path] = _Header(path)
+            origins[name] = path
+            entries[name] = texts[path].entry(name, tail)
+        if public and path in own:
+            table[name] = entries.pop(name)
+        elif is_system:
+            system[name] = tail
+        else:
+            prefix = INCLUDED_MACRO_PREFIX if public else RESERVED_MACRO_PREFIX
+            included[name] = prefix, _context_value(tail)
+    for name in {name for header in texts.values() for name in header.pushed}:
+        if name in table:
+            table[name] = UNMODELLED_VALUE
+        elif name in entries:
+            entries[name] = UNMODELLED_VALUE
+    dropped: list[str] = []
+    if len(included) > _MAX_INCLUDED:
+        dropped.append(json.dumps(included, sort_keys=True))
+        entries = {n: e for n, e in entries.items() if n not in included}
         included = {}
-    elif len(included) > _MAX_INCLUDED:
-        included = _only_used(table, included)
-    table.update((prefix + n, v) for n, (prefix, v) in included.items())
-    table[ENVIRONMENT_KEY] = external.hexdigest()
+    context = _reached(included | {n: ("", v) for n, v in table.items()}, system)
+    if len(context) > _MAX_INCLUDED:
+        dropped.append(json.dumps(context, sort_keys=True))
+        context = {}
+    table.update((prefix + n, v) for n, (prefix, v) in (context | included).items())
+    table[ENVIRONMENT_KEY] = hashlib.sha256(before.encode()).hexdigest()
+    if dropped:
+        table[UNRECORDED_KEY] = hashlib.sha256("".join(dropped).encode()).hexdigest()
     table[NAMES_KEY] = ALL_NAMES
-    table[SYSTEM_KEY] = "\n".join(
-        f"{path} {_text_digest(path)}" for path in sorted(stream.system_files)
-    )
-    table["@paths"] = json.dumps(sorted(sources))
-    table["@files"] = json.dumps(file_includes(stream.reached, sources))
+    table["@paths"] = json.dumps(sorted(own))
+    table["@files"] = json.dumps(file_includes(reached, own))
+    table["@origins"] = json.dumps(origins, sort_keys=True)
+    table["@entries"] = json.dumps(entries, sort_keys=True)
     return json.dumps(table, sort_keys=True)
 
 
@@ -290,19 +303,38 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
         isinstance(v, str) for v in table.values()
     ):
         return None
-    paths = json.loads(table.pop("@paths", "[]"))
-    files = json.loads(table.pop("@files", "{}"))
-    segs = getattr(parser, "_pub_header_segs", [])
-    dirs = getattr(parser, "_pub_dir_segs", [])
+    segments = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
 
     def is_public(path: str) -> bool:
-        origin = classify_origin(path, segs, dirs, have_public_set=True)
+        origin = classify_origin(path, segments, directories, have_public_set=True)
         return origin == ScopeOrigin.PUBLIC_HEADER
 
-    if not paths or not all(map(is_public, paths)):
+    try:
+        paths = json.loads(table.pop("@paths", "[]"))
+        origins = json.loads(table.pop("@origins", "{}"))
+        entries = json.loads(table.pop("@entries", "{}"))
+        files = json.loads(table.pop("@files", "{}"))
+    except ValueError:
         return None
-    public = {path: found for path, found in files.items() if is_public(path)}
-    table.update(header_entries(public, dirs))
-    table[HEADER_KEY] = Path(paths[0]).name if len(paths) == 1 else SEVERAL_HEADERS
+    public = {path for path in {*paths, *origins.values()} if is_public(path)}
+    if public.isdisjoint(paths):
+        return None
+    # A parsed header the caller does not call public is only included by one, and
+    # an included header that the caller calls public has a contract of its own,
+    # also under ``/usr/include``.
+    for name, path in origins.items():
+        if path in public and name in entries:
+            for prefix in (INCLUDED_MACRO_PREFIX, SYSTEM_MACRO_PREFIX):
+                table.pop(prefix + name, None)
+            table[name] = entries[name]
+        elif path not in public and name in table:
+            value = table.pop(name)
+            if value not in NON_INTEGER_VALUES:
+                table[INCLUDED_MACRO_PREFIX + name] = value
+    # The text of a reached file says nothing about whether a client may name it.
+    shown = {path: includes for path, includes in files.items() if is_public(path)}
+    table.update(header_entries(shown, directories))
+    table[HEADER_KEY] = Path(paths[0]).name if len(paths) == 1 else HEADER_SET
     table[PRODUCER_KEY] = producer
     return table

@@ -307,71 +307,140 @@ CASES: dict[str, Case] = {
 }
 
 
+def _behind(inner: str, client: str, offered: str, after: str = "") -> Case:
+    """A declaration that moved from ``a`` to ``b``; *offered* is what the new
+    header says about ``a``."""
+    return Case(
+        Side(f"namespace a {{ {inner} }}"),
+        Side(f"namespace b {{ {after or inner} }} {offered}"),
+        "",
+        client,
+    )
+
+
+_NOMINATED = "namespace a { using namespace b; }"
+_ALIASED = "namespace a = b;"
+CASES |= {
+    "class_behind_a_directive": _behind(_S, "a::S{6}.x", _NOMINATED),
+    "class_behind_a_namespace_alias": _behind(_S, "a::S{6}.x", _ALIASED),
+    "function_behind_a_directive": _behind(_F, "a::f(3)", _NOMINATED),
+    "function_behind_a_namespace_alias": _behind(_F, "a::f(3)", _ALIASED),
+    "enumerators_behind_a_directive": _behind("enum S { X = 2 };", "a::X", _NOMINATED),
+    "class_in_an_inline_namespace_behind_a_directive": _behind(
+        _S, "a::S{6}.x", _NOMINATED, f"inline namespace v1 {{ {_S} }}"
+    ),
+    "member_class_behind_a_directive": _behind(
+        "struct S { int x; struct I { int k; }; };", "a::S::I{1}.k", _NOMINATED
+    ),
+    "class_behind_two_directives_that_disagree": _behind(
+        _S,
+        "a::S{6}.x",
+        f"namespace c {{ {_S} }} "
+        "namespace a { using namespace b; using namespace c; }",
+    ),
+    "class_behind_a_directive_with_another_method": _behind(
+        "struct S { int x; int g() { return x; } };",
+        "a::S{3}.g()",
+        _NOMINATED,
+        "struct S { int x; void g() {} };",
+    ),
+    "inline_function_that_lost_its_body": Case(
+        Side("inline int g(int v) { return v; }"), Side("int g(int v);"), "", "g(1)"
+    ),
+    "inline_function_that_moved_into_the_library": Case(
+        Side("inline int g(int v) { return v; }"),
+        Side("int g(int v);", "int g(int v) { return v; }"),
+        "",
+        "g(1)",
+    ),
+}
+
+
+def _handed_out(member: str, client: str, decls: str = "") -> Case:
+    """The copy of a private member class is deleted."""
+    copied = "struct I { int k; I(int v) : k(v) {} }; "
+    fixed = "struct I { int k; I(int v) : k(v) {} I(const I &) = delete; }; "
+    return Case(
+        *(Side(f"class O {{ {inner}{member} }};") for inner in (copied, fixed)),
+        decls,
+        client,
+    )
+
+
+CASES["member_initializer_beside_a_constructor"] = Case(
+    Side("struct V { V() {} int a; };"),
+    Side("struct V { V() {} int a = 1; };"),
+    "",
+    "V().a == V().a",
+)
+_GIVES = "static I &r() { static I i{3}; return i; }"
+CASES |= {
+    "private_class_handed_out_by_a_function": _handed_out(
+        f"public: {_GIVES}", "[] { auto i = O::r(); return i.k; }()"
+    ),
+    "private_class_handed_out_by_a_field": _handed_out(
+        "public: I i{3};", "[] { O o; auto i = o.i; return i.k; }()"
+    ),
+    "private_class_handed_out_to_a_derived_class": _handed_out(
+        f"protected: {_GIVES}",
+        "E::g()",
+        "struct E : O { static int g() { auto i = r(); return i.k; } };",
+    ),
+}
+
+
 @pytest.mark.parametrize("name", CASES)
 def test_the_verdict_matches_the_measured_client(tmp_path: Path, name: str) -> None:
     assert misjudged(tmp_path, CASES[name]) == []
 
 
-#: Edits whose answer is not the measured one yet: the case, its outcome and
-#: what CastXML and clang say.
-GAPS = {
-    "a_using_declaration_that_makes_a_call_ambiguous": (
-        Case(
-            Side("struct B { int f(int) { return 1; } }; "
-                 "struct D : B { int f(long) { return 2; } };"),
-            Side("struct B { int f(int) { return 1; } }; "
-                 "struct D : B { using B::f; int f(long) { return 2; } };"),
-            "",
-            "D().f(1.5)",
+_UNION = "union U { V v; int i; };", "[] { U u; u.i = 3; return u.i; }()"
+#: Edits that end a use only some callers have: a risk by the taxonomy, which
+#: names the use. An overload added by any other declaration is graded the same.
+RISKS = {
+    "a_using_declaration_that_makes_a_call_ambiguous": Case(
+        Side(
+            "struct B { int f(int) { return 1; } }; "
+            "struct D : B { int f(long) { return 2; } };"
         ),
-        "rejects",
-        ("COMPATIBLE_WITH_RISK", "COMPATIBLE_WITH_RISK"),
-    ),
-    "a_member_initializer_in_a_class_a_union_holds": (
-        Case(
-            Side("struct V { int a; };"),
-            Side("struct V { int a = 1; };"),
-            "union U { V v; int i; };",
-            "[] { U u; u.i = 3; return u.i; }()",
+        Side(
+            "struct B { int f(int) { return 1; } }; "
+            "struct D : B { using B::f; int f(long) { return 2; } };"
         ),
-        "rejects",
-        ("COMPATIBLE", "COMPATIBLE"),
+        "",
+        "D().f(1.5)",
+        "overload_added",
     ),
-    "an_inline_function_that_lost_its_body": (
-        Case(Side("inline int g(int v) { return v; }"), Side("int g(int v);"), "", "g(1)"),
-        "rejects",
-        ("COMPATIBLE_WITH_RISK", "COMPATIBLE_WITH_RISK"),
+    "a_member_initializer_in_a_class_a_union_holds": Case(
+        Side("struct V { int a; };"), Side("struct V { int a = 1; };"), *_UNION
     ),
-    "a_class_that_moved_behind_a_directive": (
-        Case(
-            Side("namespace a { struct S { int x; }; }"),
-            Side("namespace b { struct S { int x; }; } "
-                 "namespace a { using namespace b; }"),
-            "",
-            "a::S{6}.x",
-        ),
-        "accepts",
-        ("API_BREAK", "API_BREAK"),
+    "a_member_initializer_inside_a_member": Case(
+        Side("struct W { int q; }; struct V { W w; };"),
+        Side("struct W { int q = 1; }; struct V { W w; };"),
+        *_UNION,
     ),
-    "a_private_class_handed_out_and_not_copied": (
-        _befriended(
-            "class O { struct I { int k; }; "
-            "public: static I &r() { static I i{3}; return i; } };",
-            "class O { struct I { int k; I(int v) : k(v) {} I(const I &) = delete; }; "
-            "public: static I &r() { static I i{3}; return i; } };",
-            "[] { auto i = O::r(); return i.k; }()",
-        ),
-        "rejects",
-        ("API_BREAK", "COMPATIBLE_WITH_RISK"),
+    "a_member_initializer_beside_a_defaulted_constructor": Case(
+        Side("struct V { V() = default; int a; };"),
+        Side("struct V { V() = default; int a = 1; };"),
+        *_UNION,
     ),
-}  # fmt: skip
+}
 
 
-@pytest.mark.known_gap_canary
-@pytest.mark.parametrize("name", GAPS)
-def test_an_edit_of_a_name_that_is_graded_wrongly(tmp_path: Path, name: str) -> None:
-    case, outcome, verdicts = GAPS[name]
+@pytest.mark.parametrize("name", RISKS)
+def test_an_edit_that_ends_one_use_is_a_risk(tmp_path: Path, name: str) -> None:
+    measured, answers = read(tmp_path, RISKS[name])
+    assert measured == "rejects"
+    kind = RISKS[name].kind or "field_default_initializer_changed"
+    for verdict, kinds in answers.values():
+        assert verdict == "COMPATIBLE_WITH_RISK"
+        assert kind in kinds
+
+
+def test_a_private_class_no_caller_holds_loses_nothing(tmp_path: Path) -> None:
+    case = _handed_out(f"{_GIVES} public: static int g() {{ return r().k; }}", "O::g()")
     measured, answers = read(tmp_path, case)
-    assert measured == outcome
-    given = {backend: verdict for backend, (verdict, _) in answers.items()}
-    assert given == dict(zip(("castxml", "clang"), verdicts, strict=True)), answers
+    assert measured == "accepts"
+    for backend, (verdict, kinds) in answers.items():
+        assert "inline_function_removed" not in kinds, backend
+        assert verdict in {"NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK"}
