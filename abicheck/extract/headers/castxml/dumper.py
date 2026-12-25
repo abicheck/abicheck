@@ -135,6 +135,7 @@ from .typedef_parsing import (
     _deprecation_marker as _deprecation_marker,
     _extract_contract_attributes as _extract_contract_attributes,
 )
+from .unnamed_records import typedef_target
 from .variable_alignment import variable_alignment_fact
 from .vector_spellings import load_vector_spellings
 
@@ -629,7 +630,7 @@ class _CastxmlParser:
 
     def _underlying_type_name(self, id_: str, depth: int = 0) -> str:
         """Follow typedef chains to the concrete base type name."""
-        return _castxml_type_resolution.underlying_type_name(self._ctx, id_, depth)
+        return typedef_target(self._ctx, id_, depth)
 
     def parse_typedefs(self) -> dict[str, str]:
         return _typedefs_helpers.parse_typedefs(

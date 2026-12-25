@@ -96,7 +96,10 @@ from .context import (
     qualtype,
     source_location,
 )
-from .embedded_aggregates import record_embedded_aggregates
+from .embedded_aggregates import (
+    record_anonymous_aggregates,
+    record_embedded_aggregates,
+)
 from .friend_template_grants import FriendTemplateGrants
 from .owned_tag import owned_tag_decl
 from .qualifiers import (
@@ -431,10 +434,10 @@ def _build_record(
             node, lambda field: _bitfield_width(field, evaluate_bitfield_int)[0]
         ),
         anonymous_aggregates=(
-            record_embedded_aggregates(
+            record_anonymous_aggregates(
                 node,
                 lambda field: _bitfield_width(field, evaluate_bitfield_int)[0],
-                injected=injected,
+                injected,
             )
             if injected
             else None
@@ -650,6 +653,10 @@ def _bitfield_width(
         if isinstance(child, dict):
             return evaluate_bitfield_int(child), True
     return None, True
+
+
+def bit_width(field: dict[str, Any], evaluate: IntEvaluator) -> int | None:
+    return _bitfield_width(field, evaluate)[0]
 
 
 def _anonymous_member_names(node: dict[str, Any]) -> set[str]:

@@ -24,6 +24,7 @@ free of an import of ``dumper_clang``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -32,10 +33,12 @@ from ....model.c_typeof import direct_typeof_desugaring
 from ....model.fact import Fact
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
+from ...nested_aggregate import declarator, nested_member_type, unnamed_enum_type
 from ..pack_index_returns import AliasReturnModifier, PackIndexReturn, ReturnIndirection
 from .ast_inner import ast_inner
 from .callable_alias_types import named_type_declarations, record_alias_target_id
 from .context import _Decl, is_builtin_file
+from .embedded_aggregates import BitWidth, variable_embedded_aggregates
 from .qualifiers import desugared_qualtype
 
 if TYPE_CHECKING:
@@ -46,8 +49,12 @@ __all__ = [
     "declared_typedef_facts",
     "resolved_record_alias_targets",
     "typedef_abi_facts",
+    "typedef_targets",
     "typedef_underlying",
 ]
+
+#: Not a callable that only mentions an enum.
+_ENUM_TARGET = re.compile(r"(?:(?:const|volatile) )*enum [^()]*\([^()]*\)[^()]*$")
 
 
 class TypedefSource(Protocol):
@@ -76,6 +83,27 @@ def typedef_underlying(node: dict[str, Any]) -> str:
         or written
         or desugared
     )
+
+
+def typedef_targets(
+    named: list[tuple[_Decl, str]], records: list[_Decl], bit_width: BitWidth
+) -> list[tuple[_Decl, str, str]]:
+    """*named* typedefs, each with the type it stands for.
+
+    One that reaches an unnamed type through a declarator is spelled by what
+    that type holds: nothing else in the snapshot records it.
+    """
+    shapes = variable_embedded_aggregates(records, [e for e, _ in named], bit_width)
+    found = []
+    for entry, name in named:
+        target = typedef_underlying(entry.node) or "?"
+        around = declarator(target)
+        if around and (shape := shapes.get(id(entry.node))) is not None:
+            target = nested_member_type(shape, around)
+        elif around and _ENUM_TARGET.match(target):
+            target = unnamed_enum_type(target)
+        found.append((entry, name, target))
+    return found
 
 
 def _is_resolved_unary_transform(node: dict[str, Any]) -> bool:

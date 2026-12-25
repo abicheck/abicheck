@@ -33,12 +33,17 @@ from .enum_members import enum_renames
 from .enum_sentinel import is_confirmed_enum_sentinel
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
-    from collections.abc import Set as AbstractSet
+    from collections.abc import Callable, Set as AbstractSet
 
     from ..model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
 
 
-def diff_struct_layouts(o: DwarfMetadata, n: DwarfMetadata) -> list[Change]:
+def diff_struct_layouts(
+    o: DwarfMetadata,
+    n: DwarfMetadata,
+    respelled: Callable[[str, str], bool] = lambda _record, _member: False,
+) -> list[Change]:
+    """*respelled* says a member's unnamed record type only got or lost a name."""
     old_structs: dict[str, StructLayout] = getattr(o, "structs", {})
     new_structs: dict[str, StructLayout] = getattr(n, "structs", {})
     changes: list[Change] = []
@@ -51,7 +56,7 @@ def diff_struct_layouts(o: DwarfMetadata, n: DwarfMetadata) -> list[Change]:
         new_fields = {f.name: f for f in new_s.fields}
         changes += _struct_size_and_alignment_changes(name, old_s, new_s)
         changes += _removed_field_changes(name, old_fields, new_fields)
-        changes += _existing_field_changes(name, old_fields, new_fields)
+        changes += _existing_field_changes(name, old_fields, new_fields, respelled)
     return changes
 
 
@@ -303,7 +308,10 @@ def _start_byte(field: FieldInfo) -> int | None:
 
 
 def _existing_field_changes(
-    name: str, old_fields: dict[str, FieldInfo], new_fields: dict[str, FieldInfo]
+    name: str,
+    old_fields: dict[str, FieldInfo],
+    new_fields: dict[str, FieldInfo],
+    respelled: Callable[[str, str], bool],
 ) -> list[Change]:
     """Offset and type drift for fields present on both sides."""
     changes: list[Change] = []
@@ -354,7 +362,7 @@ def _existing_field_changes(
             and new_f.byte_size is not None
             and old_f.byte_size != new_f.byte_size
         )
-        if type_name_changed or type_size_changed:
+        if type_size_changed or (type_name_changed and not respelled(name, fname)):
             changes.append(
                 make_change(
                     ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
