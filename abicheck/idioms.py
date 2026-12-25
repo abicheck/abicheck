@@ -92,10 +92,7 @@ _FUNC_PTR_RE = re.compile(r"\(\s*\*\s*\)|\(\s*\*[^)]*\)\s*\(")
 
 
 def _is_pointer(type_str: str) -> bool:
-    """Whether the type itself has a pointer, not one of its template arguments
-    (``std::iterator_traits<const T *>`` is a class)."""
-    if "*" not in type_str or "<" not in type_str:
-        return "*" in type_str
+    """Whether the type has a pointer outside its template arguments."""
     depth = 0
     for char in type_str:
         if char == "*" and depth == 0:

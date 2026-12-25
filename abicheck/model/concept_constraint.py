@@ -24,8 +24,10 @@ fingerprint: it proves only *that* the constraint changed.
 
 Direction is implication: the new set implying every old atom, and not the
 reverse, is a tightening (``CONCEPT_TIGHTENED``, API_BREAK). An atom implies
-itself, and a bound (``sizeof(T) <= 4``) implies every looser bound of the same
-expression (``sizeof(T) <= 8``). Equal sets are no change. Anything else
+itself, and a bound (``sizeof(T) <= 4``, ``sizeof(T) == 4``) implies every looser
+bound of the same expression (``sizeof(T) <= 8``). Two bounds of which neither
+implies the other are a tightening too once a common size passes the old one and
+fails the new one. Equal sets are no change. Anything else
 (relaxed, rewritten, or an opaque side) is ``CONCEPT_CONSTRAINT_CHANGED``
 (RISK): a relaxed constraint can still change overload resolution through
 subsumption, so it is not reported as safe either.
@@ -197,11 +199,18 @@ def _bound(atom: str) -> tuple[str, str, bool, int] | None:
     inner = dependent_atom_base(atom) or atom
     if bound_atom_base(inner) is None:
         return None
-    match = re.fullmatch(r"(\w+)([<>])(=?)(\d+)", inner.partition("@")[2])
+    match = re.fullmatch(r"(\w+?)([<>=])(=?)(\d+)", inner.partition("@")[2])
     if match is None:
         return None
     operand, direction, inclusive, constant = match.groups()
     return operand, direction, not inclusive, int(constant)
+
+
+def _admits(bound: tuple[str, str, bool, int], value: int) -> bool:
+    _, direction, strict, constant = bound
+    if value == constant:
+        return not strict
+    return direction != "=" and (value < constant) == (direction == "<")
 
 
 def _implies(stated: str, wanted: str) -> bool:
@@ -214,7 +223,11 @@ def _implies(stated: str, wanted: str) -> bool:
     if stated == wanted:
         return True
     ours, theirs = _bound(stated), _bound(wanted)
-    if ours is None or theirs is None or ours[:2] != theirs[:2]:
+    if ours is None or theirs is None or ours[0] != theirs[0]:
+        return False
+    if ours[1] == "=":
+        return _admits(theirs, ours[3])
+    if ours[1] != theirs[1]:
         return False
     _, direction, strict, constant = ours
     _, _, wanted_strict, wanted_constant = theirs
@@ -236,7 +249,7 @@ def written_bound_implies(stated: str, wanted: str) -> bool:
 
     def atom(text: str) -> str:
         match = re.fullmatch(
-            r"((?:sizeof|alignof)\s*\(type-param(?:-\d+)+\))\s*([<>]=?)\s*(0|[1-9]\d*)",
+            r"((?:sizeof|alignof)\s*\(type-param(?:-\d+)+\))\s*([<>]=?|==)\s*(0|[1-9]\d*)",
             text.strip(),
         )
         if match is None:
@@ -285,7 +298,40 @@ def conjunctive_atoms(value: str | None) -> frozenset[str] | None:
 
 
 def _implies_all(stated: frozenset[str], wanted: frozenset[str]) -> bool:
-    return all(any(_implies(s, w) for s in stated) for w in wanted)
+    return all(
+        any(_implies(s, w) for s in stated) or _pinned(stated, w) for w in wanted
+    )
+
+
+def _pinned(stated: frozenset[str], wanted: str) -> bool:
+    """Whether ``x == 4`` follows from ``x <= 4`` and ``x >= 4``."""
+    theirs = _bound(wanted)
+    if theirs is None or theirs[1] != "=":
+        return False
+    ours = {b for s in stated if (b := _bound(s)) is not None and b[0] == theirs[0]}
+    return {(b[1], b[2]) for b in ours if b[3] == theirs[3]} >= {
+        ("<", False),
+        (">", False),
+    }
+
+
+def _rejected_value(old: frozenset[str], new: frozenset[str]) -> int | None:
+    """A size the *old* bounds admit and a *new* one does not.
+
+    Beside other requirements only the sizes that both integers and floating-point
+    numbers have are tried, because the others may be excluded there.
+    """
+    before = [b for a in old if (b := _bound(a)) is not None]
+    others = {a for a in old if _bound(a) is None}
+    for atom in sorted(new - old):
+        bound = _bound(atom)
+        same = [b for b in before if bound is not None and b[0] == bound[0]]
+        if bound is None or not same or len(same) != len(before):
+            continue
+        for value in (4, 8) if others else (1, 2, 4, 8, 16):
+            if all(_admits(b, value) for b in same) and not _admits(bound, value):
+                return value
+    return None
 
 
 def classify_constraint_change(
@@ -332,6 +378,13 @@ def classify_constraint_change(
             ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
             f"Concept constraint rewritten: {subject} (an equivalent bound); may "
             "change overload resolution, the accepted types are the same",
+        )
+    rejected = _rejected_value(old_atoms, new_atoms)
+    if rejected is not None:
+        return (
+            ChangeKind.CONCEPT_TIGHTENED,
+            f"Concept constraint changed: {subject} (a bound that admitted "
+            f"{rejected} rejects it now)",
         )
     return (
         ChangeKind.CONCEPT_CONSTRAINT_CHANGED,

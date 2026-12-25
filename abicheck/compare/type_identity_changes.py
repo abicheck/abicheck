@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from ..detector_registry import registry
 from ..diff_helpers import lookup_matched_type, make_change
 from ..diff_types_surface import surface_type_maps
-from ..model import AbiSnapshot, Fact, Function, Param, TypeField, Variable
+from ..model import AbiSnapshot, Fact, Param, TypeField, Variable
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.return_evidence import contextual_return_spelling
@@ -116,14 +116,6 @@ def _slot(value: Param | Variable | TypeField) -> Meaning:
     return Meaning(value.type, value.type_identities_fact, value.type_abi_fact)
 
 
-def _result(function: Function) -> Meaning:
-    return Meaning(
-        function.return_type,
-        function.return_type_identities_fact,
-        function.return_type_abi_fact,
-    )
-
-
 def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
     """The enums the signature comparison resolves: those headers declare."""
     if not snap.from_headers:
@@ -141,7 +133,7 @@ def _function_changes(
         *reconciled_function_surfaces(old, new), (old, new)
     ):
         entity_id = before.entity_id or after.entity_id
-        returned = _changed(_result(before), _result(after), aliases)
+        returned = _changed(*aliases.looked_up(before, after), aliases)
         if returned is not None and not (
             contextual_return_spelling(before) and contextual_return_spelling(after)
         ):

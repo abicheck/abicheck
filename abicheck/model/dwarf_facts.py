@@ -164,6 +164,8 @@ class DwarfMetadata:
     # None means that no independent callable inventory was captured.
     function_signatures: dict[str, DwarfFunctionSignature] | None = None
     variable_signatures: dict[str, DwarfVariableSignature] | None = None
+    #: The typedefs that the two inventories name, and those these are made of.
+    signature_typedefs: dict[str, str] | None = None
 
 
 @dataclass

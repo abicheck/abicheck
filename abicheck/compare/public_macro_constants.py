@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare the macros of one public header, taken under the same predefines.
+"""Compare the macros of the public headers, taken under the same predefines.
 
 A macro has no symbol: a built client has its expansion compiled in, and only a
 rebuilt one meets the new definition. So no finding here is a binary break. What
@@ -14,6 +14,12 @@ each one says follows from what the two definitions prove:
   (``PUBLIC_MACRO_VERSION_CHANGED``);
 * two spellings of one constant, and specifiers that change nothing a client
   declares with them (``API_EXPORT``), are no change of the macro.
+
+A macro can expand through one of a system header. When one release includes that
+header and the other does not, the definition is read for both. When both include
+it and it differs, the two were not read on the same system: a macro that differs
+only through it is no finding, and :func:`differing_through_system` names it for
+the report.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ from ..model.public_macro_values import (
     NAMES_KEY,
     SELF_VALUE,
     UNMODELLED_VALUE,
+    UNRECORDED_KEY,
 )
 from .macro_definition_change import (
     MacroComparison,
@@ -59,6 +66,7 @@ def _comparable(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
         not left
         or not right
         or any(not left.get(key) or left[key] != right.get(key) for key in CONTEXT_KEYS)
+        or left.get(UNRECORDED_KEY) != right.get(UNRECORDED_KEY)
     ):
         return False, "requires comparable public macro inventories on both sides"
     return True, None
@@ -69,6 +77,20 @@ def has_all_names(old: AbiSnapshot, new: AbiSnapshot) -> bool:
     return all(
         (s.public_macro_constants or {}).get(NAMES_KEY) == ALL_NAMES for s in (old, new)
     )
+
+
+def macro_tables(old: AbiSnapshot, new: AbiSnapshot) -> tuple[MacroTable, MacroTable]:
+    """The macros of both headers. The old one reads the system headers that the
+    new one added as well: a client that used them had to include them."""
+    after = MacroTable(new.public_macro_constants or {})
+    return MacroTable(old.public_macro_constants or {}).with_system_of(after), after
+
+
+def differing_through_system(old: AbiSnapshot, new: AbiSnapshot) -> list[str]:
+    """The public macros that differ only because a system header does."""
+    before, after = macro_tables(old, new)
+    macros = MacroComparison(before, after, cxx=_is_cxx(old), library=new.library)
+    return [name for name in macros.names() if macros.only_the_system(name)]
 
 
 def _is_cxx(snapshot: AbiSnapshot) -> bool:
@@ -112,7 +134,9 @@ def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Chan
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     if not has_all_names(old, new):
         return _plain_integer_changes(left, right)
-    macros = MacroComparison(MacroTable(left), MacroTable(right), cxx=_is_cxx(old))
+    macros = MacroComparison(
+        *macro_tables(old, new), cxx=_is_cxx(old), library=new.library
+    )
     return [
         change
         for name in macros.names()
@@ -181,11 +205,16 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
     if not _comparable(old, new)[0] or not has_all_names(old, new):
         return []
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
-    before, after = MacroTable(left), MacroTable(right)
+    before, after = macro_tables(old, new)
     old_values, new_values = selector_values(old), selector_values(new)
     known, declared, cxx = client_names(old), client_names(new), _is_cxx(old)
     macros = MacroComparison(
-        before, after, cxx=cxx, old_calls=known.calls, new_calls=declared.calls
+        before,
+        after,
+        cxx=cxx,
+        old_calls=known.calls,
+        new_calls=declared.calls,
+        library=new.library,
     )
     changes = [
         change

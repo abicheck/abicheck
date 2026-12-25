@@ -15,7 +15,7 @@ from .ast_inner import ast_inner
 
 __all__ = ["IntegerBound", "integer_bound"]
 
-_MIRRORED = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+_MIRRORED = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "==": "=="}
 _INTEGERS = frozenset(
     {
         "char",
@@ -106,6 +106,10 @@ def integer_bound(expr: dict[str, Any]) -> IntegerBound | None:
     if _type_name(operand) not in _INTEGERS:
         return IntegerBound(operand, opcode, constant, constant_type)
     opcode, constant = _inclusive(opcode, constant)
-    if _is_alignment(operand) and opcode != "<":
+    if _is_alignment(operand) and opcode in ("<=", ">="):
         constant = _power_of_two(opcode, constant)
+    if (opcode, constant) == ("<=", 1) and operand.get(
+        "kind"
+    ) == "UnaryExprOrTypeTraitExpr":
+        opcode = "=="  # no size and no alignment is zero
     return IntegerBound(operand, opcode, constant, "")

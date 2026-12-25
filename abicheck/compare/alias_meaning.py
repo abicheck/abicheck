@@ -17,12 +17,19 @@ slots that use the alias are compared on their own.
 from __future__ import annotations
 
 import re
-from typing import NamedTuple
+from functools import cached_property
+from typing import TYPE_CHECKING, NamedTuple
 
 from ..model.abi_fundamental import AbiFundamental, Indirection, abi_equivalent
 from ..model.fact import Fact
 from ..model.snapshot import AbiSnapshot
-from ..model.source_name_table import TEMPLATE_CLASS, family_rows
+from ..model.source_name_table import (
+    NAMESPACE_ALIAS,
+    TEMPLATE_CLASS,
+    USING,
+    USING_DIRECTIVE,
+    family_rows,
+)
 from ..model.specialization_spelling import split_top_level
 from ..name_classification import canonicalize_type_name
 from .short_names import RenamedTypes
@@ -32,6 +39,9 @@ from .typedef_spelling_keys import (
     typedef_target,
 )
 from .typedef_type_identity import ARITHMETIC, TAGS
+
+if TYPE_CHECKING:
+    from ..model.declarations import Function
 
 __all__ = ["AliasMeanings", "Meaning"]
 
@@ -70,6 +80,15 @@ def _names(spelling: str) -> list[str]:
     return [name for name in _NAME.findall(spelling) if name not in _KEYWORDS]
 
 
+def _scope(function: Function) -> str:
+    """The class or namespace that declares *function*."""
+    from ..demangle import demangle_one_batched
+
+    written = demangle_one_batched(function.mangled) or function.name
+    head = written.partition("(")[0].partition("<")[0]
+    return head.rpartition("::")[0]
+
+
 def _path(name: str) -> list[str]:
     return [*map(canonicalize_type_name, split_top_level(name, "::"))]
 
@@ -89,6 +108,50 @@ class AliasMeanings:
         #: Two frontends write one record's name in two ways.
         self._one_producer = old.ast_producer == new.ast_producer
         self.renamed = RenamedTypes(old, new)
+
+    def looked_up(self, old: Function, new: Function) -> tuple[Meaning, Meaning]:
+        """Both results, with the alias a namespace finds where the frontend
+        recorded no type for one spelling.
+
+        Clang prints a result that a using-declaration, a using-directive or a
+        namespace alias names as it is written, and resolves nothing."""
+        results = (
+            Meaning(
+                f.return_type, f.return_type_identities_fact, f.return_type_abi_fact
+            )
+            for f in (old, new)
+        )
+        before, after = results
+        if (
+            not self._names_moved
+            or before.spelling != after.spelling
+            or any(m.abi is not None and m.abi.is_present for m in (before, after))
+            or before.entity() is not None
+            or after.entity() is not None
+            or len(names := _names(before.spelling)) != 1
+        ):
+            return before, after
+        found = [
+            lookup.alias(scope, names[0])
+            for lookup, scope in zip(self.renamed.lookups(), map(_scope, (old, new)))
+        ]
+        if None in found or found[0] == found[1]:
+            return before, after
+        stated: list[Fact[tuple[str, ...]]] = [
+            Fact.present((str(target),)) for target in found
+        ]
+        return before._replace(identities=stated[0]), after._replace(
+            identities=stated[1]
+        )
+
+    @cached_property
+    def _names_moved(self) -> bool:
+        """Whether the two headers import other names into their namespaces."""
+        tables = [side.cxx_source_names for side in self._sides]
+        return None not in tables and any(
+            family_rows(tables[0] or {}, family) != family_rows(tables[1] or {}, family)
+            for family in (USING, USING_DIRECTIVE, NAMESPACE_ALIAS)
+        )
 
     def change(self, old: Meaning, new: Meaning) -> tuple[str, str] | None:
         """Both spellings with their types when one spelling names two types."""

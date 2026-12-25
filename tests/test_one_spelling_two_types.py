@@ -262,35 +262,32 @@ def test_a_break_that_the_spelling_hides(name: str, tmp_path: Path) -> None:
         assert Verdict.BREAKING not in verdicts.values(), verdicts
 
 
-#: What a frontend records too little about, and the backend that does not see it.
-_UNSEEN = {
-    "pointer to an alias in two namespaces": (
-        Pair(
-            _TWO + "struct K { p::T *at(); };",
-            _TWO + "struct K { q::T *at(); };",
-            "p::T *K::at() { static p::T t = 5; return &t; }",
-            "q::T *K::at() { static q::T t = 5; return &t; }",
-            "*K().at()",
-        ),
-        "castxml",
+#: Shapes of which one frontend prints a slot without its scope or its type.
+_HIDDEN = {
+    "pointer to an alias in two namespaces": Pair(
+        _TWO + "struct K { p::T *at(); };",
+        _TWO + "struct K { q::T *at(); };",
+        "p::T *K::at() { static p::T t = 5; return &t; }",
+        "q::T *K::at() { static q::T t = 5; return &t; }",
+        "*K().at()",
     ),
-    "result through a using-declaration": (
-        _result(f"{_TWO}using p::T;\n", "T", "T", f"{_TWO}using q::T;\n"),
-        "clang",
+    "result through a using-declaration": _result(
+        f"{_TWO}using p::T;\n", "T", "T", f"{_TWO}using q::T;\n"
+    ),
+    "result through a using-directive": _result(
+        f"{_TWO}using namespace p;\n", "T", "T", f"{_TWO}using namespace q;\n"
+    ),
+    "result through a namespace alias": _result(
+        f"{_TWO}namespace n = p;\n", "n::T", "n::T", f"{_TWO}namespace n = q;\n"
     ),
 }
 
 
-@pytest.mark.known_gap_canary
-@pytest.mark.parametrize("name", _UNSEEN)
-def test_canary_a_type_that_one_backend_does_not_record(
-    name: str, tmp_path: Path
-) -> None:
-    pair, blind = _UNSEEN[name]
-    before, after = _run(tmp_path, pair)
+@pytest.mark.parametrize("name", _HIDDEN)
+def test_a_type_that_one_backend_does_not_print(name: str, tmp_path: Path) -> None:
+    before, after = _run(tmp_path, _HIDDEN[name])
     assert before != after
     verdicts = _verdicts(tmp_path)
-    if blind not in verdicts:
-        pytest.skip(f"needs {blind} and its compiler")
-    assert verdicts.pop(blind) is not Verdict.BREAKING
-    assert set(verdicts.values()) <= {Verdict.BREAKING}
+    if not verdicts:
+        pytest.skip("needs a header backend and its compiler")
+    assert set(verdicts.values()) == {Verdict.BREAKING}, verdicts

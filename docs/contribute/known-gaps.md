@@ -81,36 +81,13 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 `false-clean` — the class's size and vtable findings still make the verdict `BREAKING`, but no finding names the moved method. [Full write-up](known-gaps/a-virtual-s-moved-slot-is-not-reported-when-headers-are-given.md)
 <!-- canary: tests/test_vtable_inherited_destructor_slot.py::test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers -->
 
-#### Five edits of a C++ name are not graded as the caller meets them
+#### A changed deduced result of an `extern template` instance is graded as a changed body (2026-12-25)
 
-**Status (2026-12-25): OPEN.** A using-declaration that makes a call ambiguous and an inline function that lost its body without an export read `COMPATIBLE_WITH_RISK`; a default member initializer that keeps the class out of a caller's union reads `COMPATIBLE`; with clang, a private member class that a public member hands out and that can no longer be copied reads `COMPATIBLE`; a class that moved behind a using-directive or a namespace alias reads `API_BREAK`.
-`false-clean` — the finding is there, and its grade does not say that a rebuild can fail; the moved class is the opposite, a false break. [Full write-up](known-gaps/five-edits-of-a-cxx-name-are-not-graded-as-the-caller-meets-them.md)
-<!-- canary: tests/test_api_names_callers_integration.py::test_an_edit_of_a_name_that_is_graded_wrongly -->
+**Status (2026-12-25): OPEN, narrow.** `extern template struct A<int>;` stays, and the body of its member `auto get()` returns `double` where it returned `int`. An old client reads the wrong register. The finding is `template_body_changed`, a risk. Clang deduces the result of an instance only when something uses it, its symbol does not state it, and CastXML lists no such instance, so neither header reader has the two types. Closing it needs a probe that asks the compiler for the type of a call on each instance the headers declare `extern`. Owner: `extract/headers/clang/template_instances.py`.
+<!-- canary: tests/test_template_use_variants_integration.py::test_canary_a_deduced_result_of_an_extern_instance -->
 
-#### Seven edits of a template are not graded as the caller meets them
+`false-clean` — the finding is there, and its grade does not say that the old program fails.
 
-**Status (2026-12-25): OPEN.** A changed deduced result of an instance the headers declare `extern`, a bound that becomes an equality, and an `explicit` condition written through a macro read `COMPATIBLE_WITH_RISK`; with CastXML, a function template that loses `noexcept` reads `NO_CHANGE`. An abbreviated function template that becomes a pack, and `sizeof(int)` written `4` in a pattern, read `API_BREAK`, and no caller notices them.
-`false-clean` — the grade does not say that the old program or a rebuild fails; the last two are the opposite, false breaks. [Full write-up](known-gaps/template-edits-not-graded-as-the-caller-meets-them.md)
-<!-- canary: tests/test_template_use_variants_integration.py::test_canary_a_template_edit_graded_too_low_or_too_high -->
-
-### Parser inputs: corrupt input reads as empty or escapes as an untyped exception
-
-Found by the parser fuzz oracle in `tests/test_parser_fuzz_oracle.py`
-(`tests/_parser_fuzz_oracle.py` holds the oracle: a corrupted input must raise
-an allowed type, record an explicit `partial`/`failed` export read (or, for a
-debug-info reader, a debug-info read failure), or read as non-empty; a truncated input must lose no fact without such a record; and no
-parse may raise another type or run past its time budget). Each entry below is
-one way the oracle fails. How strict the tests are: a fuzz test for a parser
-with an entry here is marked xfail only when *every* violation it finds matches
-that entry's message pattern (`KnownGap.pattern` in the test module); any other
-violation fails the test, and a run that finds none passes. The fast lane uses
-a fixed Hypothesis seed and may or may not reach a gap; the `slow` lane
-reaches each one. The canary named under each entry asserts the gapped answer
-deterministically and fails when the gap closes.
-
-The PE, Mach-O, DWARF and storage-v2 entries were closed on 2026-11-13 (see
-the archive); the CLI-level matrix over the same inputs is
-`tests/test_corrupt_input_matrix.py`.
 
 #### A corrupted DWARF attribute that still decodes reads as its new value (2026-11-13)
 **Status (2026-12-24): NARROWED.** A unit whose entries end before the unit does, and a reference that names no entry of its own unit, now refuse the dump (`extract/debug_section_presence.py`, `extract/dwarf_refs.py`). What is left has no trace in the file: one byte of an abbreviation or of a value changed into another valid one, such as a different `DW_AT_byte_size`, is read as written. DWARF carries no checksum. `extract/dwarf_decl_file.py` also drops a declaration file whose line program is unreadable, with nothing recorded.
@@ -285,17 +262,19 @@ current emitter, which is unchanged.
 `false-clean` — a gcc-backend dump reports a gained export or a lost `inline` as a plain addition.
 <!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_keeps_an_unexported_declaration_public -->
 
-#### An inline default constructor that ends aggregate initialization is not reported (2026-12-25)
-
-**Status (2026-12-25): OPEN.** `struct S { int a; int b; };` gains `S() {}`, and `S s = {1, 2};` stops compiling. The comparison reports a compatible change. In C++11 to C++17, `S() = default;` keeps the class an aggregate, and no snapshot field says which of the two an inline constructor is. The Clang AST has it (`explicitlyDefaulted`), CastXML's output does not, so a fix needs an extracted fact with an unknown value for CastXML. Every other first constructor is reported. Owner: `abicheck/compare/aggregate_initialization.py`.
-`false-clean` — a source break of brace initialization reads as compatible.
-<!-- canary: tests/test_aggregate_initialization.py::test_an_inline_default_constructor_is_not_reported -->
-
 #### Two client uses that an operator for another class can break are not reported (2026-12-25)
 
-**Status (2026-12-25): OPEN, narrow.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. CastXML also writes an inline `A(...)` as `A()`, so a class it converts from is not seen when no export names the constructor. That client class may be an instance of a library template (`Any<int>` with `operator A` and `operator B`): Clang lists the template's own members, but CastXML lists no template that the headers never instantiate. The first two are not visible in the library's headers, and reporting every such addition would flag each new class that has an operator. Owner: `abicheck/compare/operator_operands.py`.
+**Status (2026-12-25): OPEN, narrowed.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. Neither use is visible in the library's headers, and reporting every such addition would flag each new class that has an operator. CastXML also writes an inline `A(...)` as `A()`, so a class it converts from is not seen when no export names the constructor. A class template of the library that converts to both classes is read on both backends since 2026-12-25. Owner: `abicheck/compare/operator_operands.py`.
 `false-clean` — a source break in an unusual client reads as compatible.
 <!-- canary: tests/test_operator_operands.py::test_a_client_class_of_both_types_is_not_reported -->
+
+
+#### From debug information alone, a pointer to a respelled typedef reads as another type (2026-12-25)
+
+**Status (2026-12-25): OPEN.** `int take(id_type *v)` respelled as `int take(unsigned *v)`, with `typedef unsigned id_type;`, is one type. Two DWARF dumps without headers report `func_params_changed`, `BREAKING`; a result, a variable and a value parameter respelled the same way are judged right, and so are snapshots that hold headers. The compiler leaves the unused typedef out of the new debug information, so only the old side can resolve the name. Owner: `compare/function_signature.py`.
+`false-positive` — a respelling fails a binary-only comparison.
+<!-- canary: tests/test_binary_depth_typedefs_integration.py::test_canary_a_pointer_to_a_respelled_typedef_from_debug_info -->
+
 
 #### Stripped ELF misses loss of a public C++ base path
 
@@ -307,20 +286,6 @@ from nonpublic; the header comparison can distinguish private from protected.
 The frozen client in `tests/test_base_access_runtime.py` verifies cross-cast
 and exception-handler behavior with identical export names.
 
-
-#### An alias that means another type is not seen where the frontend records neither its scope nor its value (2026-12-25)
-
-**Status (2026-12-25): OPEN, narrow.** `T` can mean another type without a change of its spelling. `compare/alias_meaning.py` reports it from the recorded size and encoding of the slot, or from the record or enum the slot names. Two shapes record neither. CastXML prints `p::T *` and `q::T *` both as `T*`, and for a pointer or a reference it records only the size of the address. The Clang AST prints a result as `T` with no resolved form when a using-declaration, a using-directive or a namespace alias supplies the name, so the change is only reported on that declaration, as an API break. The other backend reports each shape as breaking. Closing the gap needs the pointee's fundamental type in the CastXML snapshot and the result's canonical type in the Clang one.
-<!-- canary: tests/test_one_spelling_two_types.py::test_canary_a_type_that_one_backend_does_not_record -->
-
-`false-clean` — one backend misses a retyped pointee, or grades a retyped result as a source break, when the alias keeps its spelling.
-
-#### A class that becomes `[[nodiscard]]` is not reported (2026-12-25)
-
-**Status (2026-12-25): OPEN, narrow.** `struct [[nodiscard]] Status` makes every call that drops a returned `Status` a warning, which `-Werror` turns into an error. The attribute on a function is reported (`func_contract_attribute_added`), but the header readers record none on a class, so the change gives no finding. Closing the gap needs the attribute in `model/source_name_table`, and a finding for each function that returns the class by value.
-<!-- canary: tests/test_source_names_integration.py::test_canary_a_class_that_becomes_nodiscard -->
-
-`false-clean` — a class that gains `[[nodiscard]]` gives no finding.
 
 #### A castxml base whose bare leaf two records share is not resolved by the leak walk (2026-11-05)
 
@@ -385,12 +350,11 @@ and exception-handler behavior with identical export names.
 
 #### What the comparison of public macros and header bodies does not see (2026-12-25)
 
-**Status (2026-12-25): OPEN.** Macros are compared as the definitions one public header leaves active, by what they expand to. Not reported: a constant of the same value whose spelling a client makes a string or pastes (`16` to `(4 * 4)`), a definition in a branch the parse did not take, a macro of an included header that no public macro names (an informational note lists it), and every macro when the two headers include other system headers, for example after `#include <cstdint>` was added (an informational note says so). A constructor or destructor of a private class template that a public body runs is not compared. A release stated by two numbers only is reported as a value change. [Full write-up](known-gaps/public-macros-and-header-bodies-not-compared.md)
+**Status (2026-12-25): OPEN, narrowed.** Macros are compared as the definitions the public headers leave active, one header or a directory of them, by what they expand to, also when a release adds or drops a system header. Not reported: a constant of the same value whose spelling a client makes a string or pastes (`16` to `(4 * 4)`), a definition in a branch the parse did not take, and a macro that a header saves with `#pragma push_macro` (an informational note says that it was not compared). `API_VERSION_MAJOR` and `_MINOR` alone are reported as a value change unless they carry the name of the library. [Full write-up](known-gaps/public-macros-and-header-bodies-not-compared.md)
 <!-- canary: tests/test_public_macro_clients.py::test_a_macro_edit_that_is_not_reported -->
-<!-- canary: tests/test_public_macro_clients.py::test_a_release_of_two_numbers_is_a_value_change -->
-<!-- canary: tests/test_header_body_change.py::test_the_constructor_of_a_private_template_is_not_compared -->
 
 `false-clean` — Such an edit reads `NO_CHANGE` while a client that depends on it does something else after a rebuild.
+
 
 #### Header-pass body coverage is one blanket unit, not per body (2026-10-11)
 
@@ -637,18 +601,6 @@ extraction profile, compared on both sides.
 
 **Status (2026-11-09): OPEN.** `using V = fakevec::vec<float>;` held by a public struct field, rebuilt so the alias names `basic_vec<float, avx512_tag>` instead of `basic_vec<float, avx2_tag>` (same size, alignment and members; no exported function takes `V`), reads `typedef_base_changed` (BREAKING) on `V` under both the header lane and, since extractor generation 45 records namespace-scope functions and the typedefs they reach, the DWARF-only lane. The struct's layout and every exported mangling are unchanged, so the release is compatible with risk. A retarget whose old and new targets are distinct record identities is gated whatever their layout; telling a layout-identical retarget from one a consumer's code would observe needs the record layouts the snapshot already holds. `false-positive`. Owner: `compare/` typedef detector and `policy/` classification.
 <!-- canary: tests/test_dwarf_dependency_scope_integration.py::test_a_field_only_alias_retarget_does_not_gate -->
-
-#### An attribute added to a typedef that both sides spell the same way gives no finding (2026-12-23)
-
-**Status (2026-12-25): OPEN, narrowed.** `typedef struct rec rec_t;` rebuilt as `typedef struct rec rec_t __attribute__((aligned(16)));` with `int use(rec_t *)` unchanged reads `NO_CHANGE`, although the new library may use aligned moves that crash an old client. Neither header frontend records the alignment, `may_alias` or `address_space` of a typedef. A respelling from `struct rec *` to `rec_t *` is judged by the header text: it is the same type when the public headers name no such attribute, and stays `func_params_changed` when they do. Closing this needs the attributes of a typedef as extracted facts. Owner: `extract/headers/`.
-`false-negative` — an attribute change on an unchanged alias name gives no finding.
-<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_an_attribute_added_to_a_typedef_is_not_seen -->
-
-#### A header snapshot compared at `--depth binary` reports a typedef respelling as a risk (2026-12-25)
-
-**Status (2026-12-25): OPEN.** `typedef unsigned int id_t;` with a result respelled from `id_t` to `unsigned int` reads `NO_CHANGE` from binaries and from headers, and `abi_equivalent_type_changed` (risk) when snapshots that hold headers are compared at `--depth binary`. `policy/depth_projection.py` drops the header's typedefs, and a snapshot does not store the DWARF ones next to the DWARF signatures. Closing this needs the DWARF typedef table as a stored fact. Owner: `extract/`, `storage/`.
-`false-positive` — the same type under a typedef name is a risk finding, and the exit code stays 0.
-<!-- canary: tests/test_dwarf_callable_signatures.py::test_binary_depth_keeps_declared_object_types_and_alignment -->
 
 #### An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW (2026-11-08)
 

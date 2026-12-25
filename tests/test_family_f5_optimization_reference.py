@@ -61,7 +61,6 @@ import example_catalog  # noqa: E402
 
 from abicheck.workflows.dump.cache import api as dump_cache_api
 from tests._abicheck_subprocess import abicheck_command
-from tests._family_f5_coverage import COVERAGE, B, D, F, H, L, R
 
 _SITES = scan_optimization_sites()
 

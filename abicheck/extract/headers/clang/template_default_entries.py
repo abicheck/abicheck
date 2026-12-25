@@ -21,7 +21,7 @@ template's members and is not read.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from ....model import ScopeOrigin
@@ -39,6 +39,7 @@ from .concept_constraints import (
 )
 from .constant_arguments import with_constant_values
 from .context import is_builtin_file, node_file
+from .return_type import return_type
 from .specialization_arguments import (
     _specialization_spelling,
     positional_specialization_name,
@@ -100,6 +101,20 @@ _RECORD, _SPECIALIZATION, _UNKEYED, _OFF = "record", "specialization", "unkeyed"
 _TEMPLATE_PARAM_KINDS = frozenset(
     {"TemplateTypeParmDecl", "NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"}
 )
+
+
+_PLACEHOLDER = re.compile(r"\bauto\b")
+
+
+def with_invented_names(spelled: Iterable[str], names: tuple[str, ...]) -> list[str]:
+    """Parameter types with each ``auto`` written as the template parameter it
+    invents: ``f(auto)`` declares ``template <class T> f(T)`` ([dcl.fct]/22).
+    Clang names that parameter ``a:auto`` or ``auto:1``, at its place in *names*."""
+    invented = iter([name for name in names if ":" in name])
+    return [
+        _PLACEHOLDER.sub(lambda match: next(invented, match[0]), text)
+        for text in spelled
+    ]
 
 
 def positional_spelling(spelling: str, levels: tuple[tuple[str, ...], ...]) -> str:
@@ -345,7 +360,11 @@ class _Collector:
             function_type = _without_auto_constraints(
                 str((pattern.get("type") or {}).get("qualType", ""))
             )
-            name += f"({positional_spelling(function_type, levels)})"
+            result = return_type(function_type)
+            (parameters,) = with_invented_names(
+                [function_type.removeprefix(result)], levels[0]
+            )
+            name += f"({positional_spelling(result + parameters, levels)})"
             if signature is not None:
                 name += f" template<{signature}>"
         self.entries.append((template_default_key(family, name), defaults, header))

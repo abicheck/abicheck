@@ -106,6 +106,7 @@ class TestDwarfLayoutTypesOrEmpty:
             types = expected
             functions = [Function("point", "point", "void", params=[Param("n", "int")])]
             variables = [Variable("offset", "offset", "int", alignment_bits=128)]
+            typedefs: dict[str, str] = {}
             declarations = property(lambda self: self)
 
         calls = []
@@ -148,6 +149,7 @@ class TestDwarfLayoutTypesOrEmpty:
             types = expected
             functions = ()
             variables = ()
+            typedefs: dict[str, str] = {}
             declarations = property(lambda self: self)
 
         monkeypatch.setattr(

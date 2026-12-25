@@ -38,7 +38,7 @@ def record_calling_convention_macros(
         lambda t: bool(calling_conventions_in(t)),
         present,
         defined,
-        headers[0] if len(headers) == 1 else None,
+        headers,
     )
     if table is None:
         return

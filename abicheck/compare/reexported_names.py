@@ -2,7 +2,7 @@
 """Declarations that moved to another scope and kept their old name.
 
 ``namespace old_ns { using new_ns::S; }`` (or an alias declaration of the same
-name) leaves every use of ``old_ns::S`` compiling, now naming ``new_ns::S``.
+name, a using-directive, or ``namespace old_ns = new_ns;``) leaves every use of ``old_ns::S`` compiling, now naming ``new_ns::S``.
 The class is then compared with its new self instead of read as removed. Only
 what a caller compiles itself is kept this way: an exported member's symbol
 spells the new scope, and an existing caller still misses the old one.
@@ -27,6 +27,8 @@ from .declaration_equality import (
     same_function,
     same_record,
 )
+from .nominated_names import nominated_names
+from .scope_lookup import join_scope
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, EnumType, Function, RecordType
@@ -68,6 +70,9 @@ def reexported_names(snap: AbiSnapshot) -> dict[str, str]:
         }
         if len(targets) == 1 and (target := targets.pop()) in declared:
             named[name] = target
+    for name, target in nominated_names(snap).types.items():
+        if target in declared:
+            named.setdefault(name, target)
     if named:
         named |= {
             f"{alias}::{member}": f"{target}::{member}"
@@ -122,15 +127,20 @@ def enumerators_offered(
         return True  # it moved with the class that holds it
     offered = (new.enum_using_bindings or {}).get(scope) or {}
     target = after.qualified_name or after.name
+    nominated = nominated_names(new).enumerators
+    home = target.rpartition("::")[0]
     return all(
         offered.get(member.name, "").endswith(f"{target}::{member.name}")
+        or nominated.get(join_scope(scope, member.name))
+        == join_scope(home, member.name)
         for member in before.members
     )
 
 
 def _reexported_functions(snap: AbiSnapshot) -> dict[str, str]:
-    """``{name: the function it names}`` for namespace using-declarations."""
-    named = {}
+    """``{name: the function it names}`` for the using-declarations and
+    using-directives of namespaces, and their aliases."""
+    named = dict(nominated_names(snap).functions)
     for name, value in keys.family_rows(
         snap.cxx_source_names or {}, keys.USING
     ).items():
@@ -164,7 +174,8 @@ def _moved(removed: Collection[str], old: AbiSnapshot, new: AbiSnapshot) -> set[
     )
     # A name written before an inline namespace took its declaration in is
     # still the one a caller writes.
-    spell_old, spell_new = renamer(names), keys.without_inline_namespaces(inline)
+    spell_new = keys.without_inline_namespaces(inline)
+    spell_old = renamer({name: spell_new(target) for name, target in names.items()})
     tables = old.cxx_source_names, new.cxx_source_names
 
     def written(symbol: str) -> str:
