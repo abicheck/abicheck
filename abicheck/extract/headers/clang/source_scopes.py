@@ -31,7 +31,13 @@ _TYPES = {
     "TypeAliasTemplateDecl",
 }
 _ALIASES = {"TypedefDecl", "TypeAliasDecl"}
-_NAMED = _TYPES | {"FunctionDecl", "FunctionTemplateDecl", "VarDecl", "VarTemplateDecl"}
+_NAMED = _TYPES | {
+    "ConceptDecl",
+    "FunctionDecl",
+    "FunctionTemplateDecl",
+    "VarDecl",
+    "VarTemplateDecl",
+}
 _METHODS = {
     "CXXMethodDecl",
     "CXXConversionDecl",

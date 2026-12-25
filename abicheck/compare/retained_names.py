@@ -34,6 +34,7 @@ from .scope_lookup import (
     debug_scope_lookup,
     function_name,
     members_of,
+    resolve_type,
     scope_lookup,
 )
 from .template_signature import accepts_every_call, decode_signatures
@@ -57,6 +58,7 @@ _REMOVALS = frozenset(
         ChangeKind.CONSTANT_REMOVED,
         ChangeKind.TYPEDEF_REMOVED,
         ChangeKind.HIDDEN_FRIEND_REMOVED,
+        ChangeKind.CONCEPT_REMOVED,
     }
 )
 _RESPELLED = frozenset(
@@ -77,12 +79,6 @@ _SIGNATURES = frozenset(
         ChangeKind.FUNC_RETURN_CHANGED,
     }
 )
-
-
-def _prefixes(scope: str) -> list[str]:
-    """*scope* and each scope around it, innermost first, then the global one."""
-    parts = scope.split("::") if scope else []
-    return ["::".join(parts[:end]) for end in range(len(parts), -1, -1)]
 
 
 class _Equivalence:
@@ -141,6 +137,16 @@ class _Equivalence:
         if len(reached) != 1 or not self.same_type(name, reached[0]):
             return None
         return reached[0]
+
+    def concept_target(self, change: Change) -> str | None:
+        """The concept a removed name still reaches, with one definition."""
+        name = self.old.transparent(change.symbol)
+        for target in sorted(self.reached(change.symbol)):
+            if target in self.new.concepts and self._contract.same_concept(
+                name, target
+            ):
+                return target
+        return None
 
     def _enumerator_target(self, name: str) -> str | None:
         """The enumerator that *name*, the record of one constant of an unnamed
@@ -279,8 +285,8 @@ class _Equivalence:
         )
 
     def _same_name(self, before: str, after: str, old_in: str, new_in: str) -> bool:
-        old_name = _resolve(before, old_in, self.old)
-        new_name = _resolve(after, new_in, self.new)
+        old_name = resolve_type(before, old_in, self.old)
+        new_name = resolve_type(after, new_in, self.new)
         if old_name is None and new_name is None:
             return before == after
         if old_name is None or new_name is None:
@@ -331,7 +337,9 @@ class _Equivalence:
     def _associated(self, side: ScopeLookup, spelled: str, scope: str) -> set[str]:
         """The namespaces an argument of type *spelled* brings into a call."""
         found: set[str] = set()
-        pending = [_resolve(name, scope, side) for name in IDENT_RE.findall(spelled)]
+        pending = [
+            resolve_type(name, scope, side) for name in IDENT_RE.findall(spelled)
+        ]
         seen: set[str] = set()
         while pending:
             name = pending.pop()
@@ -341,7 +349,7 @@ class _Equivalence:
             namespace = name.rpartition("::")[0]
             if name in side.typedefs:
                 pending += [
-                    _resolve(target, namespace, side)
+                    resolve_type(target, namespace, side)
                     for target in IDENT_RE.findall(side.typedefs[name])
                 ]
                 continue
@@ -350,7 +358,7 @@ class _Equivalence:
                     *(fact_values(record.bases_fact) or ()),
                     *(fact_values(record.virtual_bases_fact) or ()),
                 ]
-                pending += [_resolve(base, name, side) for base in bases]
+                pending += [resolve_type(base, name, side) for base in bases]
             while namespace in side.types or namespace in side.template_classes:
                 namespace = namespace.rpartition("::")[0]
             found.add(namespace)
@@ -403,24 +411,6 @@ class _Equivalence:
         )
 
 
-def _resolve(name: str, scope: str, side: ScopeLookup) -> str | None:
-    """The type *name* means inside *scope*, by unqualified lookup."""
-    for prefix in _prefixes(scope):
-        written = side.transparent(f"{prefix}::{name}" if prefix else name)
-        reached = side.reached(written)
-        # An alias left behind reaches itself and the type it names.
-        for declared in (
-            side.types,
-            side.enums,
-            side.template_classes,
-            side.typedefs,
-            side.template_aliases,
-        ):
-            if targets := [target for target in reached if target in declared]:
-                return min(targets)
-    return None
-
-
 class _Retained:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot, sides: _Equivalence):
         self._sides = sides
@@ -445,6 +435,7 @@ class _Retained:
             ChangeKind.CONSTANT_REMOVED: self._constant,
             ChangeKind.TYPEDEF_REMOVED: self._typedef,
             ChangeKind.HIDDEN_FRIEND_REMOVED: self._function,
+            ChangeKind.CONCEPT_REMOVED: self._sides.concept_target,
         }
         return by_kind[change.kind](change)
 
@@ -493,7 +484,7 @@ class _Retained:
         found = set()
         for parameter in function.params:
             for word in IDENT_RE.findall(parameter.type):
-                old_type = _resolve(word, owner, sides.old)
+                old_type = resolve_type(word, owner, sides.old)
                 target = old_type and sides.type_target(old_type)
                 if target:
                     scope = target.rpartition("::")[0]
@@ -542,7 +533,7 @@ class _Retained:
             return None
         found: set[str] = set()
         for base in bases:
-            name = _resolve(base, owner, new) if "<" not in base else None
+            name = resolve_type(base, owner, new) if "<" not in base else None
             if name is None or name not in new.types:
                 return None
             # CastXML writes a base by its leaf, which several types can share.

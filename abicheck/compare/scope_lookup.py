@@ -15,6 +15,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from typing import TYPE_CHECKING
 
 from ..model import source_name_table as keys
+from ..model.concept_constraint import split_table_key
 from ..model.identity import InlineNamespace, Namespace, Record
 from ..model.inline_reach import OPERATOR_SPELLINGS
 from ..model.mangled_name import itanium_scope_components, msvc_scope_components
@@ -123,6 +124,7 @@ class ScopeLookup:
         typedefs: Mapping[str, str],
         constants: Mapping[str, str],
         enumerator_imports: Mapping[str, Mapping[str, str] | None] | None = None,
+        constraints: Mapping[str, str] | None = None,
     ) -> None:
         self.table = table
         self._inline = frozenset(family_rows(table, keys.INLINE_NAMESPACE))
@@ -166,6 +168,14 @@ class ScopeLookup:
                 self.variables.setdefault(self.transparent(name), []).append(variable)
         self.typedefs = self._renamed(typedefs)
         self.constants = self._renamed(constants)
+        rows = (
+            (split_table_key(key), text) for key, text in (constraints or {}).items()
+        )
+        self.concepts = {
+            self.transparent(name): text
+            for (kind, name), text in rows
+            if kind == "concept"
+        }
         self.template_classes = self._renamed(family_rows(table, keys.TEMPLATE_CLASS))
         self.template_functions = self._renamed(
             family_rows(table, keys.TEMPLATE_FUNCTION)
@@ -244,6 +254,7 @@ class ScopeLookup:
                 self.variables,
                 self.typedefs,
                 self.constants,
+                self.concepts,
                 self.template_classes,
                 self.template_functions,
                 self.template_aliases,
@@ -273,6 +284,7 @@ class ScopeLookup:
             self.variables,
             self.typedefs,
             self.constants,
+            self.concepts,
             self.template_classes,
             self.template_functions,
             self.template_aliases,
@@ -323,6 +335,30 @@ class ScopeLookup:
                 yield f"{other}::{leaf}"
 
 
+def prefixes(scope: str) -> list[str]:
+    """*scope* and each scope around it, innermost first, then the global one."""
+    parts = scope.split("::") if scope else []
+    return ["::".join(parts[:end]) for end in range(len(parts), -1, -1)]
+
+
+def resolve_type(name: str, scope: str, side: ScopeLookup) -> str | None:
+    """The type *name* means inside *scope*, by unqualified lookup."""
+    for prefix in prefixes(scope):
+        written = side.transparent(f"{prefix}::{name}" if prefix else name)
+        reached = side.reached(written)
+        # An alias left behind reaches itself and the type it names.
+        for declared in (
+            side.types,
+            side.enums,
+            side.template_classes,
+            side.typedefs,
+            side.template_aliases,
+        ):
+            if targets := [target for target in reached if target in declared]:
+                return min(targets)
+    return None
+
+
 def scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
     """The lookup of *snapshot*; ``None`` when its scopes were not modelled."""
     table = snapshot.cxx_source_names
@@ -363,4 +399,5 @@ def _lookup(snapshot: AbiSnapshot, table: Mapping[str, str]) -> ScopeLookup:
         typedefs=snapshot.declarations.typedefs_qualified,
         constants=snapshot.declarations.constants,
         enumerator_imports=snapshot.enum_using_bindings,
+        constraints=snapshot.cxx_concept_constraints,
     )

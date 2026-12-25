@@ -15,7 +15,6 @@ finding between the two refuses the move.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
@@ -24,11 +23,13 @@ from ..model import source_name_table as keys
 from ..model.concept_constraint import (
     REF_ATOM_PREFIX,
     conjunctive_atoms,
+    ref_atom_body,
     split_table_key,
 )
 from ..model.mangled_name import itanium_scope_components, msvc_scope_components
 from ..model.source_name_table import family_rows
 from ..model.template_default_table import split_template_default_key
+from .concept_bodies import concept_atoms, expand_concepts
 from .implicit_member_offers import ROW_NAME
 from .implicit_member_surface import offered_operation
 from .scope_lookup import function_name
@@ -91,6 +92,14 @@ class RetainedContract:
         self.functions = old.function_map, new.function_map
         self.defaults = old.cxx_template_defaults, new.cxx_template_defaults
         self.constraints = old.cxx_concept_constraints, new.cxx_concept_constraints
+        #: Each side's concepts by transparent name.
+        self._concepts = tuple(
+            {side.transparent(name): atoms for name, atoms in bodies.items()}
+            for side, bodies in (
+                (sides.old, concept_atoms(self.constraints[0] or {})),
+                (sides.new, concept_atoms(self.constraints[1] or {})),
+            )
+        )
         self._rows: tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]] = (
             {},
             {},
@@ -110,6 +119,31 @@ class RetainedContract:
         before = self.family(0, family).get(name)
         after = self.family(1, family).get(target)
         return _decoded(before), _decoded(after)
+
+    def same_concept(self, name: str, target: str) -> bool:
+        before, after = self._concepts[0].get(name), self._concepts[1].get(target)
+        if before is None or after is None:
+            return self.sides.old.concepts[name] == self.sides.new.concepts[target]
+        return before == after
+
+    def constraint_atoms(self, atoms: frozenset[str], side: int) -> frozenset[str]:
+        """*atoms* with every concept replaced by its definition, so that a
+        concept that moved along is the same requirement."""
+        lookup = (self.sides.old, self.sides.new)[side]
+        found = set()
+        for atom in atoms:
+            concept, _, arguments = (ref_atom_body(atom) or "").rpartition("@")
+            name = lookup.transparent(concept)
+            if not concept or name not in lookup.concepts:
+                found.add(atom)
+            elif self._concepts[side].get(name) is None:
+                found.add(f"{lookup.concepts[name]}@{arguments}")
+            else:
+                found |= expand_concepts(
+                    frozenset({f"{REF_ATOM_PREFIX}{name}@{arguments}"}),
+                    self._concepts[side],
+                )
+        return frozenset(found)
 
     # -- a class that is not a template
 
@@ -474,12 +508,8 @@ class _TemplatePair:
     def _same_constraints(self) -> bool:
         """Whether no argument list has to meet another ``requires``."""
         before, after = (
-            self._constraints(table or {}, side, name)
-            for table, side, name in zip(
-                self.contract.constraints,
-                (self.contract.sides.old, self.contract.sides.new),
-                (self.name, self.target),
-            )
+            self._constraints(side, name)
+            for side, name in enumerate((self.name, self.target))
         )
         return all(
             any(
@@ -490,24 +520,20 @@ class _TemplatePair:
             if now
         )
 
-    def _constraints(
-        self, table: Mapping[str, str], side: ScopeLookup, name: str
-    ) -> dict[tuple[str, str], object]:
+    def _constraints(self, side: int, name: str) -> dict[tuple[str, str], object]:
         """*name*'s constraints: atoms, or the whole text of an opaque one."""
-        prefix = f"{REF_ATOM_PREFIX}{name.rpartition('::')[0]}::"
+        contract = self.contract
+        lookup = (contract.sides.old, contract.sides.new)[side]
         found: dict[tuple[str, str], object] = {}
-        for key, value in table.items():
+        for key, value in (contract.constraints[side] or {}).items():
             kind, subject = split_table_key(key)
             if kind in (None, "static_assert") or not _within(
-                name, side.transparent(subject)
+                name, lookup.transparent(subject)
             ):
                 continue
             atoms = conjunctive_atoms(value)
-            # A concept beside the template moved with it.
             found[str(kind), subject] = (
-                value
-                if atoms is None
-                else frozenset(re.sub(f"^{re.escape(prefix)}", "::", a) for a in atoms)
+                value if atoms is None else contract.constraint_atoms(atoms, side)
             )
         return found
 
