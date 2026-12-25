@@ -98,6 +98,10 @@ _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
             or o.public_macro_constants != n.public_macro_constants
         ),
     ),
+    (
+        "requires a changed source name table",
+        lambda o, n: o.cxx_source_names == n.cxx_source_names,
+    ),
     ("missing ELF metadata", lambda o, n: o.elf is None or n.elf is None),
     (
         "requires SysV AMD64 ELF evidence",

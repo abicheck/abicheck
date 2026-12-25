@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 
 from ..model.entities import EnumMember, EnumType
+from ..model.execution_cache import memoized
 from ..model.snapshot import AbiSnapshot
 from ..model.unnamed_enums import (
     ENUMERATOR_PREFIX,
@@ -104,10 +105,11 @@ def _integer(text: str | None) -> int | None:
         return None
 
 
-def record_owner(enum: EnumType) -> str | None:
-    """The record whose member has the unnamed enum of *enum* as its type.
+@memoized(maxsize=4096)
+def record_owner(enum_name: str) -> str | None:
+    """The record whose member has the unnamed enum *enum_name* as its type.
 
     Debug information names no other declaration that leads to the constant.
     """
-    scope, found, _ = enum.name.rpartition("::" + ENUMERATOR_PREFIX)
+    scope, found, _ = enum_name.rpartition("::" + ENUMERATOR_PREFIX)
     return scope if found else None

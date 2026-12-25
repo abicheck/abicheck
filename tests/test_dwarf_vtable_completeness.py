@@ -105,6 +105,7 @@ def _builder() -> _DwarfSnapshotBuilder:
     builder = _DwarfSnapshotBuilder.__new__(_DwarfSnapshotBuilder)
     builder._alignments = RecordAlignments()
     builder.types = []
+    builder.enums = []
     builder._seen_type_names = set()
     builder._logged_type_dups = set()
     builder._record_by_qualified_name = {}

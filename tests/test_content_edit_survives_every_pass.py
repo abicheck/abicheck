@@ -90,6 +90,14 @@ PLACES = {
     ) * 2 + ("u.m[1]",),
 }  # fmt: skip
 
+#: Two edits at once, the second inside a record the first one named: nothing
+#: states where that record's unnamed member ends, so the finding is kept.
+KEPT = {
+    (edit, place)
+    for edit in ("nested_variant", "union_order")
+    for place in ("tag_added", "tag_removed")
+}
+
 ROWS = [(edit, place) for edit in EDITS for place in PLACES]
 SCALARS = "int float short char".split()
 
@@ -187,4 +195,5 @@ def test_no_pass_drops_an_edit_of_the_content(
     }
     hidden = [ROWS[i] for i, broken in enumerate(breaks) if broken and i not in told]
     invented = [ROWS[i] for i in sorted(told) if not breaks[i]]
-    assert (hidden, invented) == ([], [])
+    assert hidden == []
+    assert set(invented) <= KEPT

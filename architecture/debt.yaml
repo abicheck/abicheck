@@ -432,7 +432,7 @@
     },
     {
       "path": "abicheck/diff_cxx_rules.py",
-      "baseline_lines": 1244,
+      "baseline_lines": 1241,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

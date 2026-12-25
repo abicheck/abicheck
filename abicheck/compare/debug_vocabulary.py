@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+from collections import Counter
 from collections.abc import Callable
 from enum import Enum
 from typing import Any
@@ -66,8 +67,12 @@ def _reworded(
         snap.declarations, debug_layout=None, debug_advanced=None
     )
     reworded = _without(declarations, declared)
+    slots = snap.resolved_slot_types
+    if slots and declared:
+        slots = _reworded_slots(slots, declared)
     if (
         reworded is declarations
+        and slots is snap.resolved_slot_types
         and basic is snap.declarations.debug_layout
         and advanced is snap.declarations.debug_advanced
     ):
@@ -81,8 +86,20 @@ def _reworded(
     ir = snap.semantic_ir
     assert ir is not None  # its store is what was just read
     object.__setattr__(result, "semantic_ir", ir.attached(reworded))
+    result.resolved_slot_types = slots
     result.invalidate_indexes()
     return result
+
+
+def _reworded_slots(slots: dict[str, str], missing: frozenset[str]) -> dict[str, str]:
+    """The resolved type of each slot, which must use the words of the declared
+    types beside it. Slots that lose their scope and then share a key are left
+    out: neither answers for the other."""
+    if NAMESPACE in missing:
+        shared = Counter(without_scopes(key) for key in slots)
+        slots = {k: v for k, v in slots.items() if shared[without_scopes(k)] == 1}
+    said: dict[str, str] = _without(slots, missing)
+    return said
 
 
 def _without(value: Any, missing: frozenset[str]) -> Any:

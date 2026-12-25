@@ -260,9 +260,8 @@ def _referenced_identifiers_for_function(
 def _referenced_identifiers_for_variable(
     refs: ReferencedIdentifiers, node_id: str, var: Variable
 ) -> set[str]:
-    """*var*'s own referenced type identifiers -- see
-    :func:`_referenced_identifiers_for_function`'s docstring for the same
-    collision-fallback rationale, applied to a variable's own type."""
+    """*var*'s own referenced type identifiers, by the collision fallback of
+    :func:`_referenced_identifiers_for_function`."""
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
         return cached
@@ -272,9 +271,10 @@ def _referenced_identifiers_for_variable(
 def _referenced_identifiers_for_record(
     refs: ReferencedIdentifiers, node_id: str, rec: RecordType
 ) -> set[str]:
-    """The record's referenced types, including exact witnessed base patterns
-    and the identities the compiler resolved each field to."""
-    idents = {*(rec.instantiated_base_patterns or ()), *field_identities(rec)}
+    """The types *rec* refers to, with its base patterns and field identities."""
+    idents = set(rec.instantiated_base_patterns or ())
+    if any(f.type_identities_fact is not None for f in rec.fields):
+        idents.update(field_identities(rec))
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
         return cached | idents

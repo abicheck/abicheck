@@ -96,6 +96,10 @@ class _Place:
     member: bool = False
     function: str = ""
 
+    def body(self, function: str) -> _Place:
+        """Inside *function*, or an expression: nothing there is private."""
+        return _Place(self.path, member=self.member, function=function)
+
 
 class _Scopes:
     def __init__(self, root: dict[str, Any]) -> None:
@@ -400,9 +404,9 @@ class _References:
             return
         inner = place
         if kind in {"FunctionDecl", *_METHODS}:
-            inner = replace(place, access="public", function=kind if method else name)
+            inner = place.body(kind if method else name)
         elif kind.endswith("Expr"):
-            inner = replace(place, access="public")
+            inner = place.body(place.function)
         for child in ast_inner(node):
             if plain_method and child.get("kind") == "ParmVarDecl":
                 for part in ast_inner(child):

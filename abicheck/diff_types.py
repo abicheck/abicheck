@@ -36,10 +36,10 @@ from .compare.flexible_array import (
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
 from .compare.method_qualifiers import diff_method_qualifiers
+from .compare.named_inline_members import without_named_inline_members
 from .compare.nameless_types import (
     AliasOwnedTags,
     alias_target_changes,
-    without_named_inline_members,
 )
 from .compare.public_surface import (
     reconciled_function_surfaces,
@@ -356,17 +356,10 @@ def _diff_type_pair(
     if not t_old.is_opaque and t_new.is_opaque:
         return [became_opaque(name, t_old, t_new)]
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
-    changes.extend(embedded_aggregate_changes(name, t_old, t_new))
+    members = embedded_aggregate_changes(name, t_old, t_new)
     if not t_old.is_union:
-        changes.extend(
-            without_named_inline_members(
-                _diff_type_fields(name, t_old, t_new, snapshots),
-                t_old,
-                t_new,
-                old_types.values(),
-                new_types.values(),
-            )
-        )
+        members += _diff_type_fields(name, t_old, t_new, snapshots)
+    changes += without_named_inline_members(members, t_old, t_new, *snapshots)
     changes.extend(_diff_type_bases(name, t_old, t_new))
     changes.extend(
         _diff_type_vtable(
@@ -973,7 +966,6 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     cv_facts_reliable = family_reliable(old, "header_cv") and family_reliable(
         new, "header_cv"
     )
-    types = old.declarations.types, new.declarations.types
 
     for t_old in old_unions.values():
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
@@ -984,7 +976,8 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 diff_union_members(t_old, t_new, cv_facts_reliable=cv_facts_reliable),
                 t_old,
                 t_new,
-                *types,
+                old,
+                new,
             )
         )
 

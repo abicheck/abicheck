@@ -53,3 +53,14 @@ def ast_inner(node: Any) -> list[Any]:
             f"{type(children).__name__}, expected a list"
         )
     return children
+
+
+def stated_flag(node: Any, key: str) -> bool:
+    """A flag clang's JSON dumper writes only when it is true.
+
+    For a key written with ``attributeOnlyIfTrue`` (``variadic`` of a function
+    type, ``isInline`` of a namespace) absence is clang's statement that the
+    flag is false. A key that clang omits for another reason has no such
+    reading and must not be read here.
+    """
+    return node.get(key) is True

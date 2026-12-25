@@ -1,8 +1,12 @@
-"""The pieces that decide whether a slot kept its type, without a compiler."""
+"""The pieces that decide whether a slot kept its type."""
 
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -171,12 +175,17 @@ def test_a_word_the_resolved_text_omits_keeps_the_finding() -> None:
 def test_two_producers_prove_equality_but_no_difference() -> None:
     key = slot_key(RETURN_SLOT, "use")
     old, new = _side({key: "int*"}, "T *"), _side({key: "double*"}, "T *")
-    assert ResolvedSlots(old, new).resolved_change(key, "T *", "T *") == (
+    assert ResolvedSlots(old, new).resolved_change(
+        (RETURN_SLOT, "use"), "T *", "T *"
+    ) == (
         "int*",
         "double*",
     )
     new.ast_producer = "clang"
-    assert ResolvedSlots(old, new).resolved_change(key, "T *", "T *") is None
+    assert (
+        ResolvedSlots(old, new).resolved_change((RETURN_SLOT, "use"), "T *", "T *")
+        is None
+    )
 
 
 def test_a_retargeted_alias_owns_its_change() -> None:
@@ -194,3 +203,103 @@ def test_the_table_survives_storage() -> None:
     assert loaded.resolved_slot_types == table
     absent = snapshot_from_dict(json.loads(snapshot_to_json(_side(None, "int", "L *"))))
     assert not absent.resolved_slot_types
+
+
+_WHOLE = """
+typedef struct { int n; } named_t;
+struct Whole {
+  struct { char a; unsigned b : 3; unsigned c : 9; struct { long d; } e; } packed;
+  union { int x; double y; } either;
+  named_t named;
+};
+double _Complex wide;
+float _Complex narrow;
+int use(struct Whole *w, named_t *t) { return w->packed.a + t->n; }
+"""
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF")
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+def test_every_form_of_one_debug_info_names_one_type(
+    tmp_path: Path, compiler: str
+) -> None:
+    """DWARF versions write a member's place in four ways, and type units join
+    equal records: the resolved type is that of the source in all of them.
+
+    The expected texts are the x86-64 psABI layout of the source, by hand.
+    """
+    from abicheck.service import run_dump
+
+    if shutil.which(compiler) is None:
+        pytest.skip(f"{compiler} not installed")
+    source = tmp_path / "a.c"
+    source.write_text(_WHOLE)
+    expected = {
+        slot_key("field", "Whole", "packed"): (
+            "struct[16]{a:0:char;b:8:3:unsigned int;c:11:9:unsigned int;"
+            "e:64:struct[8]{d:0:long;};}"
+        ),
+        slot_key("field", "Whole", "either"): "union[8]{x:0:int;y:0:double;}",
+        slot_key(TYPEDEF_SLOT, "named_t"): "struct[4]{n:0:int;}",
+        slot_key("variable", "wide"): "complex double",
+        slot_key("variable", "narrow"): "complex float",
+    }
+    for version in (2, 3, 4, 5):
+        for units in ([], ["-fdebug-types-section"]):
+            library = tmp_path / f"lib{version}{len(units)}.so"
+            subprocess.run(
+                [compiler, f"-gdwarf-{version}", *units, "-shared", "-fPIC"]
+                + [str(source), "-o", str(library)],
+                check=True,
+            )
+            slots = run_dump(library, "elf").resolved_slot_types or {}
+            found = {key: slots.get(key) for key in expected}
+            assert found == expected, (version, units)
+
+
+_SPELLED = """
+typedef unsigned int id_t_;
+typedef struct { int n; } pair_t;
+extern id_t_ counter;
+id_t_ take(pair_t *p, const id_t_ *q, long r);
+"""
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="builds ELF")
+def test_a_header_dump_keeps_what_its_debug_information_resolves(
+    tmp_path: Path,
+) -> None:
+    """At binary depth a dump with headers answers for a slot like one without,
+    read live or from storage."""
+    from abicheck.policy.depth_projection import project_pair_to_depth
+    from abicheck.service import run_dump
+
+    if shutil.which("gcc") is None or shutil.which("castxml") is None:
+        pytest.skip("gcc and castxml needed")
+    (tmp_path / "a.h").write_text(_SPELLED)
+    (tmp_path / "a.c").write_text(
+        '#include "a.h"\nid_t_ counter;\n'
+        "id_t_ take(pair_t *p, const id_t_ *q, long r) { return p->n + *q + r; }\n"
+    )
+    library = tmp_path / "liba.so"
+    subprocess.run(
+        ["gcc", "-g", "-shared", "-fPIC", str(tmp_path / "a.c"), "-o", str(library)],
+        check=True,
+    )
+    bare = run_dump(library, "elf")
+    rich = run_dump(library, "elf", headers=[tmp_path / "a.h"], lang="c")
+    stored = snapshot_from_dict(json.loads(snapshot_to_json(rich)))
+    expected = {
+        slot_key("return", "take"): "unsigned int",
+        slot_key("param0", "take"): "pair_t*",
+        slot_key("param1", "take"): "unsigned int const*",
+        slot_key("param2", "take"): "long",
+        slot_key("variable", "counter"): "unsigned int",
+    }
+    for side in (rich, stored):
+        projected, other = project_pair_to_depth(side, bare, "binary")
+        assert projected.resolved_slot_types == expected
+        slots = other.resolved_slot_types or {}
+        assert {key: slots.get(key) for key in expected} == expected

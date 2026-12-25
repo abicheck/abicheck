@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .execution_cache import memoized
 from .int_spelling import canonical_int_spelling
 
 __all__ = [
@@ -80,6 +81,7 @@ def typedef_of_slot(key: str) -> str | None:
     return alias if separator and slot == TYPEDEF_SLOT else None
 
 
+@memoized(maxsize=1024)
 def parameter_slot(index: int) -> str:
     return f"param{index}"
 

@@ -43,19 +43,26 @@ def member_type_spellings(record: RecordType) -> Iterator[str]:
     yield from unnamed_member_spellings(record)
 
 
+def record_type_spellings(record: RecordType) -> list[str]:
+    """:func:`member_type_spellings` and the bases: all *record* is built of."""
+    bases = (*record.resolved_bases(), *record.resolved_virtual_bases())
+    return [*member_type_spellings(record), *bases]
+
+
 def unnamed_member_spellings(record: RecordType) -> Iterator[str]:
     """The types spelled inside the unnamed records *record* holds."""
     for shape in (record.embedded_aggregates or {}).values():
-        yield from _spellings(shape)
+        yield from aggregate_type_spellings(shape)
 
 
-def _spellings(aggregate: EmbeddedAggregate) -> Iterator[str]:
+def aggregate_type_spellings(aggregate: EmbeddedAggregate) -> Iterator[str]:
+    """Every type spelled in *aggregate*, at any depth, without member names."""
     for member in aggregate.members:
         inner = parse_aggregate(member.type)
         if inner is None:
             yield member.type
         else:
-            yield from _spellings(inner[0])
+            yield from aggregate_type_spellings(inner[0])
 
 
 def parse_aggregate(spelling: str) -> tuple[EmbeddedAggregate, str] | None:

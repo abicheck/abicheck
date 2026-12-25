@@ -516,9 +516,9 @@ def is_abi_surface_type_name(name: str, *, exclude_stdlib: bool) -> bool:
     return not is_non_abi_surface_type(name, exclude_stdlib_namespaces=exclude_stdlib)
 
 
+@memoized(maxsize=4096)
 def is_cxx_runtime_library(library: str | None) -> bool:
-    """Return True if *library* names a C++ runtime / standard-library DSO that
-    owns the ``std::`` namespace.
+    """Whether *library* is a C++ runtime DSO, which owns the ``std::`` namespace.
 
     Accepts both SONAMEs (``libstdc++.so.6``, ``/usr/lib/libc++.so.1``) and
     short names (``stdc++``, ``c++``): the optional ``lib`` prefix is stripped

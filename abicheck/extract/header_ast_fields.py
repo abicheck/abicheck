@@ -438,7 +438,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     defaults, arities, defined = _template_tables(parser, producer)
     lambda_calls = _lambda_call_kinds(parser, producer, typedefs_qualified)
     slots = header_resolved_slots(parser, producer)
-    state_enum_field_facts(parser, types, enums, slots)
+    state_enum_field_facts(parser, producer, types, enums, slots)
     return HeaderAstFields(
         functions=functions,
         variables=variables,

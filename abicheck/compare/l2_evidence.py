@@ -330,7 +330,7 @@ def enum_value_change(
         old_value=str(old_members[member]),
         new_value=str(new_members[member]),
         entity_id=old.entity_id or new.entity_id,
-        caused_by_type=record_owner(old),
+        caused_by_type=record_owner(old.name),
         review_evidence={
             "enum_declarations": {
                 "old": enum_declaration(old, member, paths[0]),

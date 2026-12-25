@@ -15,7 +15,8 @@ anonymous namespace, an inline one).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from functools import partial
 
 from ..detector_registry import registry
 from ..diff_helpers import lookup_matched_type, make_change
@@ -36,11 +37,15 @@ from ..model.resolved_type import (
     typedef_of_slot,
 )
 from ..model.return_evidence import contextual_return_spelling
-from ..model.specialization_spelling import split_top_level
+from ..model.specialization_spelling import (
+    canonical_specialization_spelling,
+    split_top_level,
+)
 from ..name_classification import canonicalize_type_name
 from .alias_alignment import alias_alignment_changes
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
 from .implicit_member_surface import is_same_implicit_transfer
+from .named_inline_members import respelled_members
 from .parameter_spellings import enum_parameter_spellings
 from .public_surface import (
     reconciled_function_surfaces,
@@ -48,6 +53,7 @@ from .public_surface import (
 )
 from .same_type_slots import ResolvedSlots, written_alias
 from .template_surface import strip_template_args
+from .unnamed_layout import canonical_record_text
 
 __all__ = ["identity_change"]
 
@@ -74,6 +80,8 @@ def identity_change(
         new_type
     ):
         return None
+    if _one_notation(before) == _one_notation(after):
+        return None
     old_path, new_path = split_top_level(before, "::"), split_top_level(after, "::")
     leaf = old_path[-1]
     if (stem := leaf.partition("<")[0]) != leaf and leaf != new_path[-1]:
@@ -87,6 +95,11 @@ def identity_change(
     return old_type.replace(leaf, before, 1), new_type.replace(leaf, after, 1)
 
 
+def _one_notation(name: str) -> str:
+    """*name* whichever tool wrote it: ``B<int >`` and ``B<int>`` are one type."""
+    return canonical_specialization_spelling(canonicalize_type_name(name))
+
+
 def _completed_change(
     old_type: str, new_type: str, before: str, after: str, stem: str
 ) -> tuple[str, str] | None:
@@ -94,9 +107,7 @@ def _completed_change(
 
     A specialization *stem* spelled through an alias is left to the alias.
     """
-    if strip_template_args(before) != strip_template_args(
-        after
-    ) or canonicalize_type_name(before) == canonicalize_type_name(after):
+    if strip_template_args(before) != strip_template_args(after):
         return None
     spelled = []
     for written, full in ((old_type, before), (new_type, after)):
@@ -133,10 +144,15 @@ def _unnamed_target_changes(
         before, after = slots.old[key], slots.new[key]
         if (
             (name := typedef_of_slot(key)) is not None
-            and before != after
+            and canonical_record_text(before) != canonical_record_text(after)
             and spells_unnamed_record(before)
             and spells_unnamed_record(after)
         ):
+            if before.endswith("}") and all(
+                (record := side.type_by_name(name)) is not None and record.fields
+                for side in (old, new)
+            ):
+                continue  # The alias is the record's name: its own diff decides.
             written = written_alias(name, old), written_alias(name, new)
             if written[0] != written[1]:
                 # The spelling comparison reports what the members say.
@@ -180,7 +196,7 @@ def _function_changes(
             before.return_type_identities_fact,
             after.return_type_identities_fact,
         ) or slots.resolved_change(
-            slot_key(RETURN_SLOT, symbol), before.return_type, after.return_type
+            (RETURN_SLOT, symbol), before.return_type, after.return_type
         )
         if returned is not None and not (
             contextual_return_spelling(before) and contextual_return_spelling(after)
@@ -193,9 +209,7 @@ def _function_changes(
                 new=returned[1],
                 entity_id=entity_id,
             )
-        if len(before.params) != len(after.params) or is_same_implicit_transfer(
-            symbol, before, after
-        ):
+        if len(before.params) != len(after.params):
             continue
         # The signature comparison spells an enum in full and reports it itself.
         if any(
@@ -210,12 +224,10 @@ def _function_changes(
             identity_change(
                 p.type, q.type, p.type_identities_fact, q.type_identities_fact
             )
-            or slots.resolved_change(
-                slot_key(parameter_slot(i), symbol), p.type, q.type
-            )
+            or slots.resolved_change((parameter_slot(i), symbol), p.type, q.type)
             for i, (p, q) in enumerate(zip(before.params, after.params, strict=True))
         ]
-        if any(pairs):
+        if any(pairs) and not is_same_implicit_transfer(symbol, before, after):
             yield make_change(
                 ChangeKind.FUNC_PARAMS_CHANGED,
                 symbol=symbol,
@@ -238,14 +250,17 @@ def _variable_changes(
     old_variables, new_variables = reconciled_variable_surfaces(old, new)
     for symbol in sorted(old_variables.keys() & new_variables.keys()):
         before, after = old_variables[symbol], new_variables[symbol]
-        pair = identity_change(
-            before.type,
-            after.type,
-            before.type_identities_fact,
-            after.type_identities_fact,
-        ) or slots.resolved_change(
-            slot_key(VARIABLE_SLOT, symbol), before.type, after.type
-        )
+        slot = VARIABLE_SLOT, symbol
+        shapes = before.embedded_aggregate, after.embedded_aggregate
+        if shapes[0] is not None and shapes[1] is not None:
+            pair = slots.record_beyond_members(slot_key(*slot), shapes[0], shapes[1])
+        else:
+            pair = identity_change(
+                before.type,
+                after.type,
+                before.type_identities_fact,
+                after.type_identities_fact,
+            ) or slots.resolved_change(slot, before.type, after.type)
         if pair is not None:
             yield make_change(
                 ChangeKind.VAR_TYPE_CHANGED,
@@ -267,10 +282,17 @@ def _own_shapes(
     return None if old is None or new is None else (old, new)
 
 
+def _member_respelled(
+    respelled: Callable[[str, str], bool], record: str, member: str, path: str
+) -> bool:
+    return respelled(record, f"{member}.{path}")
+
+
 def _field_changes(
     old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
 ) -> Iterator[Change]:
     old_types, new_types = surface_type_maps(old, new)
+    respelled = respelled_members(old, new)
     for before in old_types.values():
         after = lookup_matched_type(old_types, new_types, before)
         if after is None:
@@ -280,10 +302,14 @@ def _field_changes(
             peer = fields.get(field.name)
             if peer is None:
                 continue
-            key = slot_key(FIELD_SLOT, before.qualified_name or before.name, field.name)
+            slot = FIELD_SLOT, before.qualified_name or before.name, field.name
             shapes = _own_shapes(before, field.name, after)
             pair = (
-                slots.record_beyond_members(key, *shapes)
+                slots.record_beyond_members(
+                    slot_key(*slot),
+                    *shapes,
+                    partial(_member_respelled, respelled, *slot[1:]),
+                )
                 if shapes is not None
                 else identity_change(
                     field.type,
@@ -291,7 +317,7 @@ def _field_changes(
                     field.type_identities_fact,
                     peer.type_identities_fact,
                 )
-                or slots.resolved_change(key, field.type, peer.type)
+                or slots.resolved_change(slot, field.type, peer.type)
             )
             if pair is not None:
                 yield make_change(

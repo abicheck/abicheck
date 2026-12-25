@@ -14,6 +14,7 @@ answer, so that a change of content is always told by one of them.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from functools import partial
 
 from ..model.aggregate_spelling import aggregate_spelling
@@ -32,6 +33,8 @@ __all__ = [
 ]
 
 _ENUM = re.compile(r"\benum\b|<enum>")
+#: What stands before the members: ``[size/align]``, ``[size]``, ``[packed]``.
+_LAYOUT = re.compile(r"\[([^/\]]*)(?:/([^\]]*))?\]")
 #: A text cut at the records it writes out: literal parts and :class:`_Record`.
 _Parts = tuple["str | _Record", ...]
 
@@ -95,6 +98,9 @@ def keeps_member_layout(before: str, after: str) -> bool:
 
 
 def _kept(before: _Parts, after: _Parts) -> bool:
+    if len(before) != len(after) and 1 in (len(before), len(after)):
+        # One side has a name: ``compare/named_inline_members`` judges the two.
+        return True
     return len(before) == len(after) and all(
         _kept_record(old, new)
         if isinstance(old, _Record) and isinstance(new, _Record)
@@ -121,7 +127,33 @@ def _kept_record(old: _Record, new: _Record) -> bool:
     return True
 
 
-def tells_a_break(changes: list[Change]) -> bool:
+def member_texts(text: str | None) -> dict[str, str]:
+    """What *text* says of each member of the record it writes out."""
+    record = _first_record(text)
+    return {} if record is None else {name: _text(h) for name, h in record.members}
+
+
+def has_natural_layout(text: str | None, record: RecordType) -> bool:
+    """Whether the unnamed record *text* writes out provably takes the size and
+    the alignment *record* has, which has the same members without gaps."""
+    unnamed = _first_record(text)
+    if unnamed is None:
+        return False  # its producer could not say
+    stated = _LAYOUT.search(unnamed.head)
+    if stated is None:
+        return True  # an attribute would have been named
+    size, align = stated.groups()
+    if align is None:  # DWARF counts bytes, and names an alignment as such
+        return size.isdigit() and int(size) * 8 == record.size_bits
+    return (size, align) == (str(record.size_bits), str(record.alignment_bits))
+
+
+def _first_record(text: str | None) -> _Record | None:
+    parts = _parse(text) if text else ()
+    return next((part for part in parts if isinstance(part, _Record)), None)
+
+
+def tells_a_break(changes: Iterable[Change]) -> bool:
     """Whether a member-by-member comparison already reports a break."""
     return any(
         (meta := REGISTRY.get(change.kind.value)) is not None

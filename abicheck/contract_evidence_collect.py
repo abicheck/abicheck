@@ -107,7 +107,7 @@ from .contract_relevance_types import (
 from .diff_cxx_rules import owner_class_of
 from .export_surface import ExportSurface, observed_exports_by_platform
 from .model import AbiSnapshot, EnumType, Function, RecordType
-from .model.aggregate_spelling import member_type_spellings
+from .model.aggregate_spelling import record_type_spellings
 from .model.graph_entity_identity import SnapshotIdentities, snapshot_identities
 from .model.surface_facts import in_public_surface
 from .model.type_identifiers import type_identifiers as _type_identifiers
@@ -474,8 +474,7 @@ def build_type_graph(
     for rec in snap.declarations.types:
         node = index.record_node(rec)
         canonical(node, _type_identity(rec))
-        bases = [*rec.resolved_bases(), *rec.resolved_virtual_bases()]
-        for spelling in (*member_type_spellings(rec), *bases):
+        for spelling in record_type_spellings(rec):
             link(node, index.resolve_type_string(spelling))
         _link_type_aliases(rec, node, nodes, edges)
 

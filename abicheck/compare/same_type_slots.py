@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
+from ..diff_helpers import unplaced_unnamed
 from ..model import AbiSnapshot, Function
-from ..model.aggregate_spelling import aggregate_spelling
+from ..model.aggregate_spelling import aggregate_type_spellings
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import EmbeddedAggregate
@@ -35,7 +36,6 @@ from ..model.resolved_type import (
     VARIABLE_SLOT,
     parameter_slot,
     slot_key,
-    spells_unnamed_record,
     typedef_of_slot,
 )
 from ..name_classification import canonicalize_type_name
@@ -88,6 +88,11 @@ _OPEN_BOUND = re.compile(r"(?<=[^\]])\[0\](?=(?:\[\d+\])*$)")
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
 
 
+def _written(spelling: str) -> str:
+    """*spelling* without the place of a type that has no name in it."""
+    return canonicalize_type_name(unplaced_unnamed(spelling))
+
+
 def _extra_words(spelling: str) -> list[str]:
     return sorted(w.strip("_") for w in _UNRESOLVED_WORDS.findall(spelling))
 
@@ -99,7 +104,6 @@ class ResolvedSlots:
         self.old: Mapping[str, str] = old.resolved_slot_types or {}
         self.new: Mapping[str, str] = new.resolved_slot_types or {}
         self._sides = (old, new)
-        self.headers = old.from_headers
         #: Two producers may write one type two ways, so only one producer's
         #: texts prove a difference.
         self.one_producer = (
@@ -179,14 +183,14 @@ class ResolvedSlots:
     def hides_parameter_change(self, symbol: str) -> bool:
         """Whether a parameter kept its spelling and provably changed its type,
         so the list cannot be judged by the spellings that differ."""
+        if not self.old or not self.new:
+            return False
         before, after = (side.get(symbol) for side in self.functions)
         return (
             before is not None
             and after is not None
             and any(
-                self.resolved_change(
-                    slot_key(parameter_slot(i), symbol), p.type, q.type
-                )
+                self.resolved_change((parameter_slot(i), symbol), p.type, q.type)
                 for i, (p, q) in enumerate(zip(before.params, after.params))
             )
         )
@@ -199,24 +203,23 @@ class ResolvedSlots:
         return key in self.old and key in self.new
 
     def resolved_change(
-        self, key: str, written_old: str, written_new: str
+        self, slot: tuple[str, ...], written_old: str, written_new: str
     ) -> tuple[str, str] | None:
-        """Both types of a slot whose one spelling names two types.
+        """Both types of a slot (:func:`slot_key`'s arguments) whose one spelling
+        names two types.
 
         ``None`` too when an alias the spelling mentions was itself retargeted:
-        that is reported once, on the alias. A header declares every unnamed
-        record it uses, so its members are compared there; DWARF may keep
-        nothing but the slot."""
-        if not self.one_producer:
+        that is reported once, on the alias. A slot whose unnamed record both
+        sides kept the members of is :meth:`record_beyond_members`' to answer."""
+        if not self.one_producer or not self.old or not self.new:
             return None
+        key = slot_key(*slot)
         before, after = self.old.get(key), self.new.get(key)
         if (
             before is None
             or after is None
             or canonical_record_text(before) == canonical_record_text(after)
-            or canonicalize_type_name(written_old)
-            != canonicalize_type_name(written_new)
-            or (self.headers and spells_unnamed_record(before + after))
+            or _written(written_old) != _written(written_new)
             or not self.changed_aliases.isdisjoint(_IDENTIFIER.findall(written_old))
         ):
             return None
@@ -227,19 +230,25 @@ class ResolvedSlots:
         key: str,
         old: EmbeddedAggregate,
         new: EmbeddedAggregate,
+        respelled: Callable[[str], bool] = lambda _path: False,
     ) -> tuple[str, str] | None:
         """Both types of a slot whose unnamed record changed in a way that the
         comparison of its members, *old* and *new*, does not call a break: an
-        attribute that moves them, or a member's type of the same spelling."""
+        attribute that moves them, or a member's type of the same spelling.
+        *respelled* says that the member at a path only got or lost a name."""
         before, after = self.old.get(key), self.new.get(key)
         if (
             not self.one_producer
             or before is None
             or after is None
             or keeps_member_layout(before, after)
-            or tells_a_break(shape_changes("", old, new))
+            or tells_a_break(
+                c
+                for c in shape_changes("", old, new)
+                if not respelled(c.field_name or "")
+            )
             or not self.changed_aliases.isdisjoint(
-                _IDENTIFIER.findall(aggregate_spelling(old))
+                _IDENTIFIER.findall(" ".join(aggregate_type_spellings(old)))
             )
         ):
             return None
@@ -259,6 +268,8 @@ def _respelled(change: Change, slots: ResolvedSlots) -> bool:
         return slots.same_alias(change.qualified_name or symbol, before, after)
     owner, field = change.qualified_name or symbol, change.field_name
     if change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED:
+        if before == after:
+            return False  # one type, whose size in the debug information changed
         head, _, member = symbol.rpartition("::")
         field = field or member
         outer, _, leaf = owner.rpartition("::")
@@ -285,6 +296,8 @@ def drop_same_type_respellings(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without the retypes whose slots kept their type."""
+    if not any(change.kind in _KINDS for change in changes):
+        return changes
     if not old.resolved_slot_types or not new.resolved_slot_types:
         return changes
     slots = ResolvedSlots(old, new)

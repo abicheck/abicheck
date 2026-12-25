@@ -122,7 +122,6 @@ def join_constant_forms(
     """*changes* with each moved constant's removal and addition as one."""
     if not any(change.kind in _TRIGGERS for change in changes):
         return changes
-
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     macros = not incomparable_context(left, right)
     before, after = (_Forms(side, macros=macros) for side in (old, new))
