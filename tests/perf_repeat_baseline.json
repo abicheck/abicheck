@@ -134,10 +134,8 @@
     "abicheck/compare/type_map_pair.py(type_map_key)": 2144,
     "abicheck/compare/type_symbol_disambiguation.py(_declarations)": 68,
     "abicheck/compare/type_symbol_disambiguation.py(ambiguous_type_spellings)": 34,
-    "abicheck/compare/typedef_respelling.py(_core_leaf)": 250,
-    "abicheck/compare/typedef_respelling.py(_encoded_form)": 498,
-    "abicheck/compare/typedef_respelling.py(_respells)": 249,
-    "abicheck/compare/typedef_respelling.py(typedef_like)": 250,
+    "abicheck/compare/typedef_respelling.py(_core_leaf)": 1,
+    "abicheck/compare/typedef_respelling.py(typedef_like)": 1,
     "abicheck/compare/typedef_spelling_keys.py(TypedefSpellingIndex.keys_for)": 116,
     "abicheck/compare/typedef_spelling_keys.py(typedef_spelling_index)": 28,
     "abicheck/compare/typedef_type_identity.py(CTypeNames._parse)": 14,
@@ -310,10 +308,9 @@
     "abicheck/model/snapshot_reliability.py(both_header_aware)": 126,
     "abicheck/model/snapshot_reliability.py(both_state_pointee_qualifiers)": 14,
     "abicheck/model/snapshot_reliability.py(family_reliable)": 190,
-    "abicheck/model/special_member_identity.py(_normalize_integers)": 752,
-    "abicheck/model/special_member_identity.py(demangled_params)": 498,
-    "abicheck/model/special_member_identity.py(split_demangled_signature)": 596,
-    "abicheck/model/special_member_identity.py(split_top_level)": 968,
+    "abicheck/model/special_member_identity.py(_normalize_integers)": 250,
+    "abicheck/model/special_member_identity.py(split_demangled_signature)": 98,
+    "abicheck/model/special_member_identity.py(split_top_level)": 467,
     "abicheck/model/stdlib_surface.py(stdlib_namespaces_excluded)": 270,
     "abicheck/model/surface_facts.py(_legacy_header_evidence)": 400,
     "abicheck/model/surface_facts.py(_tri)": 328,
@@ -385,5 +382,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 252549
+  "total": 249305
 }

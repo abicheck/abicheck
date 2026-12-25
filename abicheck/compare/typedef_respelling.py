@@ -72,6 +72,20 @@ def _encoded_form(spelling: str) -> str:
     return (demangled_params(f"f({spelling})") or ("",))[0]
 
 
+@memoized(maxsize=4096)
+def _one_type(encoded: str, old: str, new: str) -> bool:
+    """Whether one spelling is the *encoded* type and the other another name
+    of it, or both name the encoded template specialization."""
+    if (_encoded_form(old) == encoded and _respells(new, encoded)) or (
+        _encoded_form(new) == encoded and _respells(old, encoded)
+    ):
+        return True
+    if "<" not in encoded:
+        return False
+    matches = {spelling_match(old, encoded), spelling_match(new, encoded)}
+    return None not in matches and matches != {SpellingMatch.ALIAS}
+
+
 def respelled_typedef_positions(
     mangled: str, o_types: tuple[str, ...], n_types: tuple[str, ...]
 ) -> frozenset[int]:
@@ -93,17 +107,11 @@ def respelled_typedef_positions(
     encoded = _mangled_param_types(mangled)
     if encoded is None or not (len(encoded) == len(o_types) == len(n_types)):
         return frozenset()
-    explained = set()
-    for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types)):
-        if _encoded_form(a) == enc and _respells(b, enc):
-            explained.add(i)
-        elif _encoded_form(b) == enc and _respells(a, enc):
-            explained.add(i)
-        elif "<" in enc:
-            matches = {spelling_match(a, enc), spelling_match(b, enc)}
-            if None not in matches and matches != {SpellingMatch.ALIAS}:
-                explained.add(i)
-    return frozenset(explained)
+    return frozenset(
+        i
+        for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types))
+        if a != b and _one_type(enc, a, b)
+    )
 
 
 def elided_default_templates(
