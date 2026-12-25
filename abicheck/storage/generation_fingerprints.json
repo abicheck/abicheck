@@ -393,7 +393,7 @@
     "fingerprint": "e9e7d63ab8dbacf17ca1605b6cde9992e1b74edc5c1ae7592807e15ae0047b0c",
     "generation": 150,
     "pending_release": true,
-    "reason": "A header graph tells its dump to stop waiting before it waits for another graph. The facts read are the same. Preserve ordinary qualified aliases and resolve proven unary transforms."
+    "reason": "Release the projection lock before acquiring an AST; the facts read are unchanged. Preserve ordinary qualified aliases and resolve proven unary transforms."
   },
   "resolver": {
     "files": {
