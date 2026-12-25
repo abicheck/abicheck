@@ -70,7 +70,7 @@ def alias_alignment_bits(node: dict[str, Any], inert: Collection[str]) -> int | 
     """The alignment (bits) an alias's ``aligned`` attribute states. ``None``
     without one, when its value is not spelled, and beside any other attribute
     that is not *inert*."""
-    values = [_attr_alignment_bits(attr) for attr in _aligned_attrs(node)]
+    values = attribute_alignments(node)
     known = [value for value in values if value is not None]
     kinds = {
         str(child.get("kind"))
