@@ -206,6 +206,8 @@ class ChangeKind(StrEnum):
     SYCL_SPIRV_BUILTIN_STORAGE_CLASS_CHANGED = 'sycl_spirv_builtin_storage_class_changed'
     SYCL_SPIRV_BUILTIN_STORAGE_CLASS_UNVERIFIED = 'sycl_spirv_builtin_storage_class_unverified'
     ARRAY_COOKIE_CHANGED = 'array_cookie_changed'
+    FUNCTION_TEMPLATE_SPECIALIZATION_ADDED = 'function_template_specialization_added'
+    INITIALIZER_LIST_CONSTRUCTOR_ADDED = 'initializer_list_constructor_added'
     FUNC_BECAME_INLINE = 'func_became_inline'
     FUNC_LOST_INLINE = 'func_lost_inline'
     FUNC_DELETED_ELF_FALLBACK = 'func_deleted_elf_fallback'

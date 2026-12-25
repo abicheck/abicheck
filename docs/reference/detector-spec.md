@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (491 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (493 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -179,6 +179,7 @@ One row per `ChangeKind` (491 total). Columns fuse the verdict partition (`check
 | `func_virtual_removed` | breaking | `BREAKING` | `error` | L2 | `func_virtual_removed` | [case168](examples/case168_virtual_method_devirtualized.md) |
 | `func_visibility_changed` | breaking | `BREAKING` | `error` | L0 | `func_visibility_changed` | [case06](examples/case06_visibility.md), [case59](examples/case59_func_became_inline.md) |
 | `func_visibility_protected_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `func_visibility_protected_changed` | [case51](examples/case51_protected_visibility.md) |
+| `function_template_specialization_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `function_template_specialization_added` | — |
 | `generated_file_dependency_unstable` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `generated_file_dependency_unstable` | — |
 | `generated_header_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `generated_header_changed` | — |
 | `generated_header_reaches_public_api` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `generated_header_reaches_public_api` | — |
@@ -200,6 +201,7 @@ One row per `ChangeKind` (491 total). Columns fuse the verdict partition (`check
 | `imported_symbol_removed` | quality | `COMPATIBLE` | `warning` | L0 | `imported_symbol_removed` | — |
 | `imported_symbol_unprovided` | breaking | `BREAKING` | `error` | L0 | `imported_symbol_unprovided` | — |
 | `include_graph_public_header_drift` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `include_graph_public_header_drift` | — |
+| `initializer_list_constructor_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `initializer_list_constructor_added` | — |
 | `inline_body_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `inline_body_changed` | — |
 | `inline_body_references_renamed_member` | breaking | `BREAKING` | `error` | L2 | `inline_body_references_renamed_member` | [case89](examples/case89_inline_accessor_renamed_pimpl_member.md) |
 | `inline_function_removed` | api_break | `API_BREAK` | `warning` | L4 | `inline_function_removed` | [case157](examples/case157_inline_function_removed.md) |

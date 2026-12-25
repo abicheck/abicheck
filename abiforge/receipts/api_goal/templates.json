@@ -649,13 +649,13 @@
   "detail": "",
   "digest": "66384610c0ad2b02",
   "edit": "tmpl_function_became_pack",
-  "kinds": "",
+  "kinds": "HEADER_ONLY_FUNCTION_PARAMS_CHANGED",
   "old_client": "keeps",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "NO_CHANGE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "clang",
@@ -663,13 +663,13 @@
   "detail": "",
   "digest": "66384610c0ad2b02",
   "edit": "tmpl_function_became_pack",
-  "kinds": "",
+  "kinds": "HEADER_ONLY_FUNCTION_PARAMS_CHANGED",
   "old_client": "keeps",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "NO_CHANGE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "castxml",
@@ -761,13 +761,13 @@
   "detail": "",
   "digest": "02f42fa0b8c244b4",
   "edit": "tmpl_function_param_defaulted",
-  "kinds": "",
+  "kinds": "HEADER_ONLY_FUNCTION_PARAMS_CHANGED",
   "old_client": "keeps",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "NO_CHANGE"
+  "verdict": "API_BREAK"
  },
  {
   "backend": "clang",
@@ -775,13 +775,13 @@
   "detail": "",
   "digest": "02f42fa0b8c244b4",
   "edit": "tmpl_function_param_defaulted",
-  "kinds": "",
+  "kinds": "HEADER_ONLY_FUNCTION_PARAMS_CHANGED",
   "old_client": "keeps",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "NO_CHANGE"
+  "verdict": "API_BREAK"
  },
  {
   "backend": "castxml",
@@ -789,13 +789,13 @@
   "detail": "",
   "digest": "2e758ab544e75f96",
   "edit": "tmpl_function_specialization_added",
-  "kinds": "FUNC_ADDED PUBLIC_SURFACE_GREW",
+  "kinds": "FUNCTION_TEMPLATE_SPECIALIZATION_ADDED FUNC_ADDED PUBLIC_SURFACE_GREW",
   "old_client": "keeps",
   "rebuilt": "differs",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "COMPATIBLE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "clang",
@@ -803,13 +803,13 @@
   "detail": "",
   "digest": "2e758ab544e75f96",
   "edit": "tmpl_function_specialization_added",
-  "kinds": "FUNC_ADDED PUBLIC_SURFACE_GREW",
+  "kinds": "FUNCTION_TEMPLATE_SPECIALIZATION_ADDED FUNC_ADDED PUBLIC_SURFACE_GREW",
   "old_client": "keeps",
   "rebuilt": "differs",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "COMPATIBLE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "castxml",

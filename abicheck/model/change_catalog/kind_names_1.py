@@ -666,4 +666,14 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "array_cookie_changed",
         "new T[n] starts or stops storing the element count → arrays freed at the wrong address → BREAKING",
     ),
+    (
+        "FUNCTION_TEMPLATE_SPECIALIZATION_ADDED",
+        "function_template_specialization_added",
+        None,
+    ),
+    (
+        "INITIALIZER_LIST_CONSTRUCTOR_ADDED",
+        "initializer_list_constructor_added",
+        None,
+    ),
 )

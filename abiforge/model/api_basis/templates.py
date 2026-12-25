@@ -289,6 +289,7 @@ EDITS: tuple[ApiEdit, ...] = (
         f"{_OWN_COPY}, and the old call takes the default; a client that "
         "initializes int (*f)(int) with tl_scale<int> no longer compiles",
         "template <class T> T tl_scale(T v, T by = T(2)) { return v * by; }",
+        kinds="HEADER_ONLY_FUNCTION_PARAMS_CHANGED",
         verdict_max="API_BREAK",
     ),
     _edit(
@@ -319,9 +320,11 @@ EDITS: tuple[ApiEdit, ...] = (
         "total",
         "keeps",
         "accepts",
-        f"{_OWN_COPY}, and a pack deduced from one argument is that argument",
+        f"{_OWN_COPY}, and a pack deduced from one argument is that argument; "
+        "a client that tests whether tl_total(1, 2) compiles gets another answer",
         "template <class... T> int tl_total(T... v) "
         "{ int all[] = {(int)v...}; int s = 0; for (int x : all) s += x; return s; }",
+        kinds="HEADER_ONLY_FUNCTION_PARAMS_CHANGED",
         verdict_max="COMPATIBLE_WITH_RISK",
     ),
     _edit(
@@ -440,7 +443,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "The rebuilt client calls the library's tl_round<double>",
         _old("round") + "\ntemplate <> int tl_round<double>(double v);",
         "template <> int tl_round<double>(double v) { return (int)v; }",
-        kinds="FUNC_ADDED",
+        kinds="FUNC_ADDED FUNCTION_TEMPLATE_SPECIALIZATION_ADDED",
     ),
     _edit(
         "tmpl_function_specialization_removed",

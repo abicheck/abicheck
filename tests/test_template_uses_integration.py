@@ -275,14 +275,20 @@ def _verdict(root: Path, frontend: str, std: str) -> tuple[str, list[str]]:
     return report["verdict"], [c["kind"] for c in report["changes"]]
 
 
+def _build_sides(root: Path, case: Case) -> None:
+    for side in ("old", "new"):
+        (root / side).mkdir()
+        (root / side / "api.h").write_text(f"#pragma once\n{getattr(case, side)}\n")
+        source = getattr(case, f"{side}_source")
+        build(
+            root / side, f"int anchor() {{ return 1; }}\n{source}", f"-std={case.std}"
+        )
+
+
 @pytest.mark.parametrize("name", CASES)
 def test_a_measured_client_bounds_the_verdict(tmp_path: Path, name: str) -> None:
     case = CASES[name]
-    for side in ("old", "new"):
-        (tmp_path / side).mkdir()
-        (tmp_path / side / "api.h").write_text(f"#pragma once\n{getattr(case, side)}\n")
-        source = getattr(case, f"{side}_source") or "int anchor() { return 1; }"
-        build(tmp_path / side, source, f"-std={case.std}")
+    _build_sides(tmp_path, case)
     required = _required(tmp_path, case)
     assert (required == "NO_CHANGE") is case.control, required
 
@@ -292,3 +298,94 @@ def test_a_measured_client_bounds_the_verdict(tmp_path: Path, name: str) -> None
             assert _ORDER.index(verdict) <= _ORDER.index("COMPATIBLE_WITH_RISK"), kinds
         else:
             assert _ORDER.index(verdict) >= _ORDER.index(required), (frontend, kinds)
+
+
+# -- an addition a rebuilt client selects instead of what it used
+
+_SPECIALIZED = "function_template_specialization_added"
+_LISTED = "initializer_list_constructor_added"
+_CLASS = "#include <initializer_list>\n%sstruct A { int n; A(int a, int b) : n(a + b) {} %s };\n"
+_TEMPLATED = "template <class T> "
+_SIZE = "n((int)l.size()) {}"
+
+
+def added(
+    old: str, new: str, client: str, source: str = "", *, control: bool = False
+) -> Case:
+    return Case(old, old + new, client, new_source=source, control=control)
+
+
+def listed(old: str, new: str, *, template: str = "", control: bool = False) -> Case:
+    client = f"A{'<int>' if template else ''} a{{3, 4}}; r = a.n;"
+    return Case(
+        _CLASS % (template, old),
+        _CLASS % (template, old + new),
+        client,
+        control=control,
+    )
+
+
+SELECTIONS = {
+    "function": (_SPECIALIZED, added(
+        "template <class T> int f(T) { return 1; }\n",
+        "template <> int f<int>(int);", "r = f(1);",
+        "template <> int f<int>(int) { return 2; }",
+    )),
+    "function_defined_later": (_SPECIALIZED, added(
+        "template <class T> int f(T);\ntemplate <class T> int f(T) { return 1; }\n",
+        "template <> inline int f(int) { return 2; }", "r = f(1);",
+    )),
+    "member_of_a_class_template": (_SPECIALIZED, added(
+        "template <class T> struct A { int g() const { return 1; } };\n",
+        "template <> inline int A<int>::g() const { return 2; }",
+        "A<int> a; r = a.g();",
+    )),
+    "member_template": (_SPECIALIZED, added(
+        "struct S { template <class T> int g(T) { return 1; } };\n",
+        "template <> inline int S::g<int>(int) { return 2; }", "S s; r = s.g(1);",
+    )),
+    # No client could instantiate a template it cannot see defined.
+    "control_function_only_declared": (_SPECIALIZED, added(
+        "template <class T> int f(T);\ntemplate <> inline int f(int) { return 1; }\n",
+        "template <> inline int f(char) { return 2; }", "r = f(1);", control=True,
+    )),
+    "list": (_LISTED, listed("", f"A(std::initializer_list<int> l) : {_SIZE}")),
+    "list_by_reference": (_LISTED, listed(
+        "typedef std::initializer_list<int> L;", f"A(const L &l, int = 1) : {_SIZE}",
+    )),
+    "list_of_a_class_template": (_LISTED, listed(
+        "typedef std::initializer_list<T> L;", f"A(L l) : {_SIZE}",
+        template=_TEMPLATED,
+    )),
+    "private_list": (_LISTED, listed(
+        "", f"private: A(std::initializer_list<int> l) : {_SIZE}",
+    )),
+    "control_list_and_more": (_LISTED, listed(
+        "", f"A(std::initializer_list<int> l, char *) : {_SIZE}", control=True,
+    )),
+    "control_no_old_braces": (_LISTED, Case(
+        "#include <initializer_list>\nstruct A { int n; A() : n(3) {} };",
+        "#include <initializer_list>\nstruct A { int n; A() : n(3) {} "
+        f"A(std::initializer_list<int> l) : {_SIZE} }};",
+        "A a{}; r = a.n;", control=True,
+    )),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("name", SELECTIONS)
+def test_a_rebuilt_client_that_selects_an_addition_is_told(
+    tmp_path: Path, name: str
+) -> None:
+    kind, case = SELECTIONS[name]
+    old, new = tmp_path / "old", tmp_path / "new"
+    _build_sides(tmp_path, case)
+    assert _client(old, case)
+    before = _run(old, old)
+    assert _run(old, new) == before
+    rebuilt = _client(new, case) and _run(new, new)
+    assert (rebuilt == before) is case.control
+
+    for frontend in ("castxml", "clang"):
+        verdict, kinds = _verdict(tmp_path, frontend, case.std)
+        assert (kind in kinds) is not case.control, (frontend, kinds)
+        assert _ORDER.index(verdict) <= _ORDER.index("COMPATIBLE_WITH_RISK"), kinds

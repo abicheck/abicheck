@@ -11,14 +11,18 @@ names the function.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable, Iterator, Mapping
 from typing import NamedTuple
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.source_name_table import CONSTRUCTOR, parameter_marks
+from ..model.source_name_table import (
+    CONSTRUCTOR,
+    any_parameter,
+    parameter_marks,
+    type_parameters,
+)
 from ..model.template_default_table import TemplateDefaults, template_default_key
 from .template_declarations import finding
 
@@ -26,7 +30,6 @@ __all__ = ["Signature", "TemplateDefaultsTable", "template_function_changes"]
 
 TemplateDefaultsTable = Mapping[str, TemplateDefaults]
 
-_ANY_PARAMETER = re.compile(r"\btype-param-(?P<index>\d+)\b(?!-)")
 #: Qualifiers that only widen what a member can be called on. ``&`` and ``&&``
 #: narrow it.
 _WIDENING = frozenset({"const", "volatile"})
@@ -99,19 +102,17 @@ def _pack_takes_every_use(
         return False
     if old.result != new.result or old.qualifiers != new.qualifiers:
         return False
-    named = [_ANY_PARAMETER.findall(text) for text in (element, *taken)]
+    named = [type_parameters(text) for text in (element, *taken)]
     if any(len(indexes) != 1 for indexes in named):
         return False
-    first, *absorbed = (int(indexes[0]) for indexes in named)
+    first, *absorbed = (indexes[0] for indexes in named)
     if absorbed != list(range(first, first + len(taken))):
         return False
-    form = _ANY_PARAMETER.sub("type-param", element)
-    if any(_ANY_PARAMETER.sub("type-param", t) != form for t in taken):
+    form = any_parameter(element)
+    if any(any_parameter(t) != form for t in taken):
         return False
     elsewhere = {
-        int(index)
-        for text in (old.result, *head)
-        for index in _ANY_PARAMETER.findall(text)
+        index for text in (old.result, *head) for index in type_parameters(text)
     }
     before, after = (
         _parameter_defaults(name, signature, table)

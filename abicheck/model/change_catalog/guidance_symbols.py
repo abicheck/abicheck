@@ -146,6 +146,8 @@ ROWS: tuple[GuidanceRow, ...] = (
             "ctor_explicit_condition_changed",
             "variable_template_pattern_changed",
             "class_template_specialization_changed",
+            "function_template_specialization_added",
+            "initializer_list_constructor_added",
         ),
     ),
     (

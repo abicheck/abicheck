@@ -11,6 +11,7 @@ template pattern with their parameters spelled by position. A key is
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 
 #: ``<scope>::<name>`` -> JSON list of the :func:`encode_member` targets.
@@ -50,6 +51,12 @@ TEMPLATE_PARAMETERS = "template-params "
 #: explicit specializations the headers define; members are a JSON list of
 #: ``[kind, name, spelling]``.
 TEMPLATE_SPECIALIZATIONS = "template-specializations "
+#: ``<function template, or member of a class template>`` -> ``"1"`` when the
+#: header defines it, so a client instantiates it, ``""`` when it only declares it.
+TEMPLATE_DEFINED = "template-defined "
+#: ``<symbol>`` -> ``<the TEMPLATE_DEFINED name>`` of each ``template <>``
+#: specialization of one that the header writes.
+FUNCTION_SPECIALIZATION = "function-specialization "
 #: ``<class template>`` -> JSON ``{arguments: digest}`` over everything that
 #: decides the layout of an instance of the primary definition (arguments ``""``)
 #: and of each written specialization. One whose layout depends on something the
@@ -118,6 +125,19 @@ def parameter_marks(parameter: str) -> tuple[str, bool, bool]:
     spelled = parameter.removesuffix("=")
     bare = spelled.removesuffix("...")
     return bare.rstrip(), bare != spelled, spelled != parameter
+
+
+_TYPE_PARAMETER = re.compile(r"\btype-param-(\d+)\b(?!-)")
+
+
+def type_parameters(spelled: str) -> list[int]:
+    """The template parameters of the outermost level *spelled* names, in order."""
+    return [int(index) for index in _TYPE_PARAMETER.findall(spelled)]
+
+
+def any_parameter(spelled: str) -> str:
+    """*spelled* with every such parameter written alike."""
+    return _TYPE_PARAMETER.sub("type-param", spelled)
 
 
 def is_partial(arguments: str) -> bool:

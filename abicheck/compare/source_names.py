@@ -19,6 +19,10 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
+from .rebuilt_selection import (
+    added_function_specializations,
+    added_template_list_constructors,
+)
 from .retargeted_template_use import instance_unmatched, unresolved_alias_use
 from .special_members import lost_special_members
 from .template_declarations import (
@@ -454,6 +458,8 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
         yield from body_changes(old, new)
         yield from parameter_changes(old, new)
         yield from specialization_changes(old, new)
+        yield from added_function_specializations(old.table, new.table)
+        yield from added_template_list_constructors(old.table, new.table)
 
 
 def _special_members(old: _Side, new: _Side) -> Iterator[Change]:

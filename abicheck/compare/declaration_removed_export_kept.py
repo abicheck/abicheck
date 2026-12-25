@@ -25,6 +25,7 @@ from .edge_query import export_table_covered
 from .header_overloads import lost_header_overloads
 from .instantiation_replacement import pair_instantiation_replacements
 from .parameter_replacement import pair_parameter_replacements
+from .rebuilt_selection import added_list_constructors
 
 __all__ = ["finish_function_changes", "grade_declaration_removed_export_kept"]
 
@@ -62,6 +63,7 @@ def finish_function_changes(
     replacements, then grade removals whose export survives."""
     changes.extend(lost_header_overloads(old, new, changes, functions))
     changes.extend(lost_aggregate_initialization(old, new))
+    changes.extend(added_list_constructors(old, new))
     # Grade first: a removal whose export survives is not a replaced
     # instantiation, and pairing skips it.
     graded = grade_declaration_removed_export_kept(
