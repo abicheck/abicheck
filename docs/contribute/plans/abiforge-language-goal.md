@@ -48,17 +48,20 @@ One row shows one instance of a rule, and a model can compute it for the wrong r
 
 ## Status
 
-Reached on 2026-12-25 for the classes of the model: 373 classes, 100 % on each track, 894 measured cells.
+Reached on 2026-12-25 for the classes of the model: 405 classes, 100 % on each track, 960 measured cells.
 
 | Family | Classes |
 |---|---:|
-| layout | 135 |
-| constants, macros and bodies | 46 |
-| C types | 43 |
-| names | 43 |
-| special members and operators | 38 |
-| functions and methods | 35 |
-| templates | 33 |
+| layout | 138 |
+| names, attributes and header files | 52 |
+| constants, macros and bodies | 51 |
+| C types | 44 |
+| special members and operators | 42 |
+| templates and concepts | 38 |
+| functions and methods | 37 |
+| coroutines | 3 |
+
+The model grew from 373 to 405 classes when 135 libraries it was not written from were read ([held-out survey](../../../research/standard-space/release-edits/held-out/README.md)). The heaviest new classes are an include added (107 of 198 libraries), a header file added (85), an include removed (70) and a header file removed (39).
 
 The reviews of each family went past the representative edits and found siblings that are still graded wrongly. They are listed in [known gaps](../known-gaps.md), each with a canary test.
 
@@ -70,4 +73,7 @@ The reviews of each family went past the representative edits and found siblings
 * A break by rule that this platform hides (an `int` result read as `long`) passes as *non-observable* only when `HIDDEN` in `abiforge/goal.py` lists the edit with what hides it. The list is empty.
 * The evidence is a stripped binary and its headers. A library that withdraws a type definition and also changes the layout it no longer publishes breaks a client that allocated the old one, and neither input shows it. The matrix withdraws a definition without changing it (`union_definition_withdrawn`, `used_record_became_opaque`: old client keeps, rebuilt rejects); for such a type the report also says that the new layout was not compared (`layout_unverifiable`).
 * A dropped union alternative breaks the old client only when the library still used it, which the same evidence does not show. `union_field_removed` therefore stays a binary break, and the edits whose library never touched the alternative state that ceiling with its reason.
+* The matrix is not an error rate on real releases. On a fixed random sample from 78 pairs of released libraries, 12 of 120 findings were false (10 %), 3 of 60 edited declarations with no finding were missed (5 %), and none of 35 decided declarations drawn from the whole interface was; 25 of those 60 could not be decided ([study](../../../research/standard-space/release-edits/held-out/END-TO-END.md)). The checker was the one before the fixes that came out of the study, and the sample was not repeated after them.
+* The held-out survey is not finished: 107 of 136 libraries have their second step, and the first 63 have none.
+* An include that names another library's header is reported as a risk and has no class: which names it brought is not this library's text.
 * MSVC, PE and Mach-O are outside this goal.

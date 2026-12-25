@@ -32,3 +32,6 @@
 - **More reserved members and end marks are recognised** — `pdummy`,
   `_gtk_reserved1`, `m_padding`, `reserved8b`; `*_NB`, `*_CNT`, `*_LASTENTRY`,
   `FOO_N_BARS`.
+- **A header that one side's parse dropped is no reachability change** — its
+  declarations read as `PUBLIC_REACHABILITY_CHANGED` when the other side
+  parsed the header.
