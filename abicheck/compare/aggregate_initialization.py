@@ -25,7 +25,8 @@ More cases are not reported. A constructor template may take the values.
 A base class the headers do not define may have a virtual function, and then
 the class never was an aggregate. A constructor whose parameters have the types
 of the members but no names, or unrelated ones (``h`` for ``height``), is taken
-to set them in order.
+to set them in order. What a constructor without parameters stores for ``= {}`` is
+not known.
 A member that is an instance of a class template (``std::array``) is not read
 for its own braces. A designated initializer in a client newer than the headers
 is not known, nor whether a constructor the old class declared was ``= default``.
@@ -218,6 +219,14 @@ def _names_another(param: Param, value: _Element, names: Iterable[str]) -> bool:
     )
 
 
+def _makes_one_without_values(function: Function) -> bool:
+    return (
+        function.access is AccessLevel.PUBLIC
+        and not function.is_deleted
+        and all(param.default is not None for param in function.params)
+    )
+
+
 def _accepts(function: Function, elements: Sequence[_Element], count: int) -> bool:
     """Whether ``= {...}`` with the first *count* values of *elements* selects
     *function* and means the same.
@@ -240,7 +249,7 @@ def _accepts(function: Function, elements: Sequence[_Element], count: int) -> bo
         return False
     if len(values) > len(params) and function.is_variadic is not True:
         return False
-    if values and not all(map(_defaults_like, params[count:], elements[count:])):
+    if not all(map(_defaults_like, params[count:], elements[count:])):
         return False
     return all(
         _takes(param.type, _identities(param), value)
@@ -310,10 +319,10 @@ def lost_aggregate_initialization(
             or not elements
             or not (since_cxx17 or elements[0].name)
             or not (since_cxx20 or any(_user_provided(f, owner) for f in constructors))
-            or not (templated or any(_accepts(f, elements, 0) for f in constructors))
+            or not (templated or any(map(_makes_one_without_values, constructors)))
         ):
             continue
-        sizes = range(1, len(elements) + 1)
+        sizes = range(len(elements) + 1)
         if (
             not since_cxx20
             and not _omits_braces(elements, leaves, declared)

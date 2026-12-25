@@ -31,6 +31,7 @@ _ADDED = {
     "OneDefaulted": "{0}(int = 0);",
     "EveryCount": "{0}(); {0}(int); {0}(int, int);",
     "ExplicitFull": "{0}(); explicit {0}(int, int = 0);",
+    "ExplicitDefaulted": "explicit {0}(int = 0, int = 0);",
     "List": "{0}(); {0}(std::initializer_list<int>);",
     "Template": "{0}(); template <class... A> {0}(A...);",
     "Private": "{0}(); private: {0}(int, int); public:",
@@ -196,6 +197,13 @@ _VALUES = {
         "2",
         "s.a * 10 + s.b",
     ),
+    "other_value_for_none": (
+        "struct S {{ {0} const char *a; int b; }};",
+        'S(const char *a = "", int b = 0);',
+        "S::S(const char *a, int b) : a(a), b(b) {}",
+        "",
+        "s.a == 0",
+    ),
     "list_of_another_type": (
         "struct S {{ {0} const char *a; const char *b; }};",
         "S(); S(std::initializer_list<int>);",
@@ -329,6 +337,8 @@ _SAFE = {
     "class_member",
     "names_behind_a_prefix",
 }
+#: Clang records no value for a default argument ``B()``: the loss is reported.
+_UNPROVEN = {("base_value", "clang"), ("class_member", "clang")}
 
 
 @pytest.mark.integration
@@ -339,8 +349,6 @@ def test_the_values_keep_their_places(tmp_path: Path, case: str, backend: str) -
 
     if not shutil.which(backend):
         pytest.skip(f"{backend} not found")
-    if (case, backend) == ("class_member", "clang"):
-        pytest.skip("Clang records no value for the default argument P()")
     record, added, defined, values, read = _VALUES[case]
     client = (
         '#include "api.h"\nint main() { int n = 2; char c = 7; long long w = 2;'
@@ -387,7 +395,7 @@ def test_the_values_keep_their_places(tmp_path: Path, case: str, backend: str) -
         if change.kind is ChangeKind.INLINE_FUNCTION_REMOVED
         and change.symbol.startswith("S::{")
     }
-    assert bool(reported) is not same
+    assert bool(reported) is (not same or (case, backend) in _UNPROVEN)
 
 
 @pytest.mark.integration
