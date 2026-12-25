@@ -1,9 +1,9 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 489,
+    "total_kinds": 491,
     "backed": 361,
-    "unbacked": 128
+    "unbacked": 130
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -1727,6 +1727,8 @@
     "template_param_list_changed",
     "tls_constant_initialization_lost",
     "toolchain_version_changed",
+    "type_access_changed",
+    "type_access_widened",
     "unclassified_surface_change",
     "virtual_method_added",
     "wheel_closure_dependency_violation",

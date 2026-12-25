@@ -217,7 +217,8 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         "using_declaration_removed",
         _A,
         impact="A public header no longer makes a name reachable through a "
-        "using-declaration or using-directive: a base-class member (an "
+        "using-declaration, a using-directive, an inline namespace or, for a "
+        "C-linkage declaration, the namespace it stood in: a base-class member (an "
         "inherited constructor, a member of a non-public base, or an overload "
         "the derived class otherwise hides) or an entity of another "
         "namespace. The entity and its symbol still exist, so existing "

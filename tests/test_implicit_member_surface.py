@@ -326,3 +326,14 @@ def test_a_record_without_a_scope_may_be_its_namespaced_homonym() -> None:
         _snap("1", [("_a_t", "")], ["f"]), _snap("2", [("_a_t", "ns")], ["f"])
     )
     assert {c.symbol for c in result.changes} & _implicit_keys([("_a_t", "ns")])
+
+
+@pytest.mark.parametrize("scopes", [("a", "b"), ("a", "a::d"), ("a::v1", "a::v2")])
+def test_a_record_moved_between_two_scopes_leaves_no_implicit_members(
+    scopes: tuple[str, str],
+) -> None:
+    """Two recorded scopes are two records, though the leaf is the same."""
+    old, new = ([("_a_t", scope)] for scope in scopes)
+    result = compare(_snap("1", old, ["f"]), _snap("2", new, ["f"]))
+    symbols = {c.symbol for c in result.changes}
+    assert not symbols & (_implicit_keys(old) | _implicit_keys(new))

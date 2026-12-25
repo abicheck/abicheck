@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (489 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (491 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -1766,6 +1766,14 @@ A template no longer accepts every template argument list it did: a parameter wa
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
+### type_access_changed
+
+A nested class, enumeration or typedef became protected or private. The type and every symbol that mentions it are unchanged, so existing binaries keep working, but source that names it from outside the class no longer compiles.
+
+- **Maintainer:** Restore the access level, or offer a public accessor for the same data.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### type_became_abstract
 
 A class/struct gained a pure virtual function (directly or via an inherited one newly left unimplemented), making it abstract. Source that directly instantiates the type (`Foo obj;`, `new Foo()`) no longer compiles. Not recorded in DWARF/the binary, so detected only in header (castxml) mode.
@@ -1811,7 +1819,7 @@ A public template that was never instantiated into a binary symbol was removed f
 
 ### using_declaration_removed
 
-A public header no longer makes a name reachable through a using-declaration or using-directive: a base-class member (an inherited constructor, a member of a non-public base, or an overload the derived class otherwise hides) or an entity of another namespace. The entity and its symbol still exist, so existing binaries keep working; source that spells the removed name no longer compiles, or resolves to another overload. A using-declaration whose name ordinary lookup still finds is not reported.
+A public header no longer makes a name reachable through a using-declaration, a using-directive, an inline namespace or, for a C-linkage declaration, the namespace it stood in: a base-class member (an inherited constructor, a member of a non-public base, or an overload the derived class otherwise hides) or an entity of another namespace. The entity and its symbol still exist, so existing binaries keep working; source that spells the removed name no longer compiles, or resolves to another overload. A using-declaration whose name ordinary lookup still finds is not reported.
 
 - **Maintainer:** Restore the using-declaration, or announce which qualified name consumers should use.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
@@ -3833,6 +3841,13 @@ Flags that can affect the ABI (packing, enumeration size, default char sign and 
 - **Maintainer:** Compare the compiler flags of the two builds, and restore any ABI-affecting one that changed by accident.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case103](examples/case103_toolchain_flag_drift.md) ([safe redesign](examples/case103_toolchain_flag_drift.md#safe-redesign))
+
+### type_access_widened
+
+A nested class, enumeration or typedef became more accessible (e.g. private→public); this only grants new source-level access.
+
+- **Maintainer:** Mention the change in the release notes; nothing has to be fixed.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### type_added
 

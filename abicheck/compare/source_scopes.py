@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Report the scoped names a caller can no longer write for a kept entity.
+
+The entity stays declared and keeps its symbol, so no declaration detector
+sees it: a nested type that became private or protected, a C-linkage function
+that left its namespace, and a namespace that is no longer inline.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
+
+from ..detector_registry import registry
+from ..diff_helpers import make_change
+from ..model import source_name_table as keys
+from ..model.change_catalog.kinds import ChangeKind
+from ..model.source_contract_evidence import public_reachability
+from ..model.source_name_table import family_rows
+from .scope_lookup import ScopeLookup, scope_lookup
+
+if TYPE_CHECKING:
+    from ..model import AbiSnapshot
+    from ..model.change import Change
+
+_RANK = {"public": 0, "protected": 1, "private": 2}
+_LISTED = 5
+
+
+def _type_access(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
+    before = family_rows(old.table, keys.NONPUBLIC_TYPE)
+    after = family_rows(new.table, keys.NONPUBLIC_TYPE)
+    for name in sorted(before.keys() | after.keys()):
+        # A type only one side has is an addition or a removal.
+        plain_old, plain_new = old.transparent(name), new.transparent(name)
+        if (name not in before and not old.names_type(plain_old)) or (
+            name not in after and not new.names_type(plain_new)
+        ):
+            continue
+        was, now = before.get(name, "public"), after.get(name, "public")
+        if was == now:
+            continue
+        kind = (
+            ChangeKind.TYPE_ACCESS_CHANGED
+            if _RANK[now] > _RANK[was]
+            else ChangeKind.TYPE_ACCESS_WIDENED
+        )
+        yield make_change(
+            kind,
+            symbol=name,
+            name=name,
+            old=was,
+            new=now,
+            old_value=was,
+            new_value=now,
+            **public_reachability(True),
+        )
+
+
+def _c_linkage_names(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
+    before, after = _names_by_symbol(old), _names_by_symbol(new)
+    for symbol in sorted(before.keys() | after.keys()):
+        was = before.get(symbol) or _global_name(old, symbol)
+        now = after.get(symbol) or _global_name(new, symbol)
+        if not now:
+            continue  # the entity itself is gone: another detector's finding
+        kept = _joined(now)
+        for name in was - now:
+            if new.reached(new.transparent(name)):
+                continue
+            yield make_change(
+                ChangeKind.USING_DECLARATION_REMOVED,
+                symbol=name,
+                name=name,
+                description=(
+                    f"C-linkage declaration {name} can no longer be named: "
+                    f"{symbol} is now declared as {kept}"
+                ),
+                old_value=name,
+                new_value=kept,
+                **public_reachability(True),
+            )
+
+
+def _joined(names: set[str]) -> str:
+    return ", ".join(sorted(names))
+
+
+def _names_by_symbol(side: ScopeLookup) -> dict[str, set[str]]:
+    names: dict[str, set[str]] = {}
+    for name, symbol in family_rows(side.table, keys.C_LINKAGE_NAME).items():
+        names.setdefault(symbol, set()).add(name)
+    return names
+
+
+def _global_name(side: ScopeLookup, symbol: str) -> set[str]:
+    declared = any(
+        entity.is_extern_c and entity.mangled == symbol
+        for entity in side.functions.get(symbol, ())
+    ) or any(entity.mangled == symbol for entity in side.variables.get(symbol, ()))
+    return {symbol} if declared else set()
+
+
+def _inline_namespaces(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
+    """A namespace that stopped being inline while it keeps its members."""
+    after = family_rows(new.table, keys.INLINE_NAMESPACE)
+    for namespace in sorted(family_rows(old.table, keys.INLINE_NAMESPACE)):
+        if namespace in after:
+            continue
+        outer = old.transparent(namespace.rpartition("::")[0])
+        kept = new.transparent(namespace)
+        lost = sorted(
+            leaf
+            for leaf in new.members(kept)
+            if (written := f"{outer}::{leaf}" if outer else leaf)
+            and old.declares(written)
+            and not new.reached(written)
+        )
+        if not lost:
+            continue
+        listed = ", ".join(
+            f"{outer}::{leaf}" if outer else leaf for leaf in lost[:_LISTED]
+        )
+        if len(lost) > _LISTED:
+            listed += f" and {len(lost) - _LISTED} more"
+        yield make_change(
+            ChangeKind.USING_DECLARATION_REMOVED,
+            symbol=namespace,
+            name=namespace,
+            description=(
+                f"Namespace {namespace} is no longer inline, so its names can no "
+                f"longer be spelled without it: {listed}"
+            ),
+            old_value=f"inline namespace {namespace}",
+            new_value=f"namespace {namespace}",
+            **public_reachability(True),
+        )
+
+
+@registry.detector("source_scopes")
+def diff_source_scopes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    if old.cxx_source_names == new.cxx_source_names:
+        return []
+    before, after = scope_lookup(old), scope_lookup(new)
+    if before is None or after is None:
+        return []
+    return [
+        *_type_access(before, after),
+        *sorted(_c_linkage_names(before, after), key=lambda change: change.symbol),
+        *_inline_namespaces(before, after),
+    ]

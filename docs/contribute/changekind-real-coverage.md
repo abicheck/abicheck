@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **489**
-- Kinds with at least one real source: **487**
+- Total kinds: **491**
+- Kinds with at least one real source: **489**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 405
+- Kinds per source: catalog 162, field_shapes 11, integration 408
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 199 | 0 |
-| L1 | 97 | 0 |
-| L2 | 137 | 2 |
+| L1 | 100 | 0 |
+| L2 | 136 | 2 |
 | L3 | 22 | 0 |
 | L4 | 14 | 0 |
 | L5 | 20 | 0 |
@@ -257,11 +257,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `calling_convention_changed` | BREAKING | 4 | 0 | 6 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
 | `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 1 |
+| `enum_became_scoped` | API_BREAK | 0 | 0 | 2 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
+| `enum_lost_scoped` | RISK | 0 | 0 | 1 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
 | `enum_member_removed` | BREAKING | 1 | 0 | 2 |
 | `enum_member_renamed` | API_BREAK | 1 | 0 | 0 |
 | `enum_member_value_changed` | BREAKING | 2 | 0 | 1 |
+| `enum_underlying_signedness_changed` | API_BREAK | 0 | 0 | 1 |
 | `enum_underlying_size_changed` | BREAKING | 1 | 1 | 0 |
 | `experimental_graduated` | COMPATIBLE | 1 | 0 | 0 |
 | `experimental_removed_without_replacement` | API_BREAK | 1 | 0 | 0 |
@@ -278,7 +281,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
 | `func_params_changed` | BREAKING | 5 | 1 | 30 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
-| `func_return_changed` | BREAKING | 5 | 0 | 15 |
+| `func_return_changed` | BREAKING | 5 | 0 | 16 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
@@ -368,11 +371,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `default_argument_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `default_template_arg_changed` | BREAKING | 2 | 0 | 0 |
 | `deleted_overload_added` | API_BREAK | 0 | 0 | 2 |
-| `enum_became_scoped` | API_BREAK | 0 | 0 | 2 |
 | `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
 | `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
-| `enum_lost_scoped` | RISK | 0 | 0 | 1 |
-| `enum_underlying_signedness_changed` | API_BREAK | 0 | 0 | 1 |
 | `exported_not_public` | RISK | 2 | 0 | 12 |
 | `field_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `field_became_mutable` | COMPATIBLE | 0 | 0 | 1 |
@@ -465,6 +465,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `template_param_default_changed` | API_BREAK | 4 | 0 | 3 |
 | `template_param_list_changed` | API_BREAK | 0 | 0 | 0 |
 | `tls_constant_initialization_lost` | BREAKING | 0 | 0 | 1 |
+| `type_access_changed` | API_BREAK | 0 | 0 | 1 |
+| `type_access_widened` | COMPATIBLE | 0 | 0 | 1 |
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |
 | `type_became_final` | API_BREAK | 1 | 0 | 0 |
 | `type_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
@@ -523,7 +525,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `inline_function_removed` | API_BREAK | 1 | 0 | 2 |
 | `odr_source_conflict` | RISK | 0 | 0 | 1 |
 | `odr_type_variant` | API_BREAK | 1 | 0 | 0 |
-| `public_macro_removed` | API_BREAK | 1 | 0 | 0 |
+| `public_macro_removed` | API_BREAK | 1 | 0 | 1 |
 | `public_typedef_removed` | API_BREAK | 1 | 0 | 0 |
 | `source_binary_provenance_mismatch` | RISK | 0 | 0 | 1 |
 | `source_fact_coverage_incomplete` | RISK | 0 | 0 | 4 |

@@ -284,6 +284,8 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "method_access_widened": "L2",
     "unclassified_surface_change": "L0",
     "field_access_widened": "L2",
+    "type_access_changed": "L2",
+    "type_access_widened": "L2",
     "enum_last_member_value_changed": "L1",
     "type_alignment_changed": "L1",
     "soname_changed": "L0",

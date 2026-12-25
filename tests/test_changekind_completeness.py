@@ -55,6 +55,9 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.UNCLASSIFIED_SURFACE_CHANGE,
     # tests/test_access_widened_kinds.py
     ChangeKind.FIELD_ACCESS_WIDENED,
+    # tests/unit/compare/test_source_scopes.py
+    ChangeKind.TYPE_ACCESS_CHANGED,
+    ChangeKind.TYPE_ACCESS_WIDENED,
     ChangeKind.METHOD_ACCESS_WIDENED,
     # tests/test_runtime_requirements.py
     ChangeKind.SANITIZER_RUNTIME_REQUIRED,

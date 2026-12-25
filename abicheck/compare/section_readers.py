@@ -259,6 +259,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "deduction_guides": frozenset(["debug"]),
     "array_cookie": frozenset(["declarations", "types"]),
     "source_names": frozenset(["binary", "debug", "declarations", "types"]),
+    "source_scopes": frozenset(["debug", "declarations", "types"]),
     "module_reexports": frozenset(["debug"]),
     "template_inner_types": frozenset(
         ["binary", "declarations", "layout", "provenance", "types"]

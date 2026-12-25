@@ -360,6 +360,8 @@ def class_pattern_changes(
         if name not in after:
             if old_record is None and not (
                 any(o in before and o not in after for o in _enclosing(name))
+                # Still there: type_access_changed reports it.
+                or keys.NONPUBLIC_TYPE + name in new.table
                 or survives(name)
             ):
                 yield _finding(

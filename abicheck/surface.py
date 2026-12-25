@@ -119,12 +119,12 @@ NEVER_FILTER_KIND_NAMES: frozenset[str] = frozenset(
         # placing export-table-only symbols in ``all_symbols``, every other
         # finding about such a symbol is demoted as ``not-exported`` -- so
         # without this exemption the one finding explaining why they were
-        # demoted would be demoted with them, leaving the leak reported
-        # nowhere at all. Same shape as the leak kinds above: its subject is
-        # by construction outside the declared public surface, which is the
-        # thing it exists to say.
+        # demoted would be demoted with them. Same shape as the leak kinds
+        # above: its subject is by construction outside the public surface.
         "exported_not_public",
         # Recorded only for PUBLIC_HEADER declarations, by a source name.
+        "type_access_changed",
+        "type_access_widened",
         "constant_changed",
         "constant_removed",
         "constant_added",

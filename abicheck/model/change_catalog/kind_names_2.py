@@ -660,6 +660,8 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ),
     ("USING_DECLARATION_REMOVED", "using_declaration_removed", None),
     ("MODULE_EXPORT_REMOVED", "module_export_removed", None),
+    ("TYPE_ACCESS_CHANGED", "type_access_changed", None),
+    ("TYPE_ACCESS_WIDENED", "type_access_widened", None),
     ("NAMESPACE_ALIAS_CHANGED", "namespace_alias_changed", None),
     ("BASE_MEMBER_HIDDEN", "base_member_hidden", None),
     ("DELETED_OVERLOAD_ADDED", "deleted_overload_added", None),

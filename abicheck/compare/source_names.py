@@ -8,7 +8,6 @@ did not model the table (``None``) proves nothing, so nothing is reported.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -29,6 +28,11 @@ from .template_class_patterns import (
     pattern_bases,
 )
 from .template_heads import template_head_changes
+from .template_signature import (
+    TemplateSignature as Signature,
+    accepts_every_call,
+    decode_signatures,
+)
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -346,25 +350,6 @@ def _attributes(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
-Signature = tuple[str, tuple[str, ...], str]
-
-
-def _signatures(value: str) -> list[Signature]:
-    return [(str(r), tuple(map(str, p)), str(q)) for r, p, q in json.loads(value)]
-
-
-def _accepts(old: Signature, new: Signature) -> bool:
-    """Whether every call of *old* is still a call of *new*: the same types,
-    with only defaulted parameters or a wider qualifier added."""
-    if old[0] != new[0] or old[2] not in ("", new[2]) or len(new[1]) < len(old[1]):
-        return False
-    return all(
-        after.removesuffix("=") == before.removesuffix("=")
-        and (after.endswith("=") or not before.endswith("="))
-        for before, after in zip(old[1], new[1], strict=False)
-    ) and all(extra.endswith("=") for extra in new[1][len(old[1]) :])
-
-
 def _signature_text(name: str, signature: Signature) -> str:
     result, params, qualifiers = signature
     text = f"{name}({', '.join(p.removesuffix('=') for p in params)})"
@@ -372,8 +357,8 @@ def _signature_text(name: str, signature: Signature) -> str:
 
 
 def _template_function(name: str, before: str, after: str | None) -> Change | None:
-    old_set, new_set = _signatures(before), _signatures(after or "[]")
-    lost = [s for s in old_set if not any(_accepts(s, n) for n in new_set)]
+    old_set, new_set = decode_signatures(before), decode_signatures(after or "[]")
+    lost = [s for s in old_set if not any(accepts_every_call(s, n) for n in new_set)]
     if not lost:
         return None
     gained = [n for n in new_set if n not in old_set]
@@ -493,7 +478,7 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
     yield from class_pattern_changes(
         before, after, lambda name: _still_named(name, new)
     )
-    yield from template_head_changes(old.table, new.table, _accepts)
+    yield from template_head_changes(old.table, new.table, accepts_every_call)
     old_classes, new_classes = (
         side.rows(keys.TEMPLATE_CLASS).keys() for side in (old, new)
     )
