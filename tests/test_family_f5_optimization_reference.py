@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _family_f5_coverage import COVERAGE, B, D, F, H, L, R
 from _family_f5_support import (
     VOLATILE_FIELDS,
     DiskCacheSpy,

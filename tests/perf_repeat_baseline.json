@@ -153,6 +153,8 @@
     "abicheck/compare/undefined_records.py(_defined)": 28,
     "abicheck/compare/undefined_records.py(with_undecided_alignments)": 28,
     "abicheck/compare/undefined_records.py(without_one_sided_definitions)": 14,
+    "abicheck/compare/uninstantiated_records.py(measured_types)": 14,
+    "abicheck/compare/uninstantiated_records.py(uninstantiated)": 238,
     "abicheck/deadline.py(_registration_window_depth)": 13,
     "abicheck/deadline.py(remaining)": 13,
     "abicheck/demangle.py(_is_itanium_mangled)": 10703,

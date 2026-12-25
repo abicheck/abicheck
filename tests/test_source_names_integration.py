@@ -49,6 +49,13 @@ CASES = {
         "int c(int &v) { static_assert(noexcept(take(v))); return take(v); }",
         None,
     ),
+    # ``Box<float>`` and ``Box<float, 1>`` are one type.
+    "default_argument_written_in_a_result": Case(
+        "template <class T, int N = 1> struct Box { T v[N]; };\nBox<float> get(int k);",
+        "template <class T, int N = 1> struct Box { T v[N]; };\nBox<float, 1> get(int k);",
+        "float c() { Box<float> b = get(1); return b.v[0]; }",
+        None,
+    ),
     # -- using-declarations
     "using_unhides_overload": Case(
         _P + "struct D : P { using P::g; int g(const char *); };",

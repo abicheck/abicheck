@@ -57,8 +57,7 @@ from .compare.naming_conventions import (
 )
 from .compare.overload_rerouting import rerouted_overload_sets
 from .compare.template_pattern_arity import (
-    collect_arity_observations,
-    comparable_min_arities,
+    detect_mandatory_template_param_added,
 )
 from .compare.template_pattern_rows import defer_to_pattern_rows
 from .compare.template_surface import (
@@ -859,63 +858,6 @@ def detect_overload_set_rerouted(
                 public_reachable=True,
                 reachability_state=ReachabilityState.PROVEN_REACHABLE,
                 reachability_kind="direct_public_symbol",
-            )
-        )
-
-    return changes
-
-
-# ---------------------------------------------------------------------------
-# MANDATORY_TEMPLATE_PARAM_ADDED
-# ---------------------------------------------------------------------------
-
-
-def detect_mandatory_template_param_added(
-    old: AbiSnapshot,
-    new: AbiSnapshot,
-) -> list[Change]:
-    """Report templates whose number of mandatory parameters grew.
-
-    Two kinds of evidence, compared only like with like
-    (``compare.template_pattern_arity.comparable_min_arities``): a template
-    pattern's count of parameters without a default, when the backend records
-    defaults, and the smallest argument count among a stem's instantiations.
-    Pattern evidence wins when both sides have it (a rising instantiation
-    minimum can also mean the smallest instantiation was dropped); a stem
-    with no shared evidence kind reports nothing. Keys are qualified names.
-    """
-    reconciled_old, reconciled_new = reconciled_public_functions(old, new)
-    old_obs = collect_arity_observations(old, reconciled_old)
-    new_obs = collect_arity_observations(new, reconciled_new)
-
-    changes: list[Change] = []
-    for stem in sorted(set(old_obs.arities) & set(new_obs.arities)):
-        # Pattern vs pattern, instantiation vs instantiation -- never mixed.
-        mins = comparable_min_arities(old_obs, new_obs, stem)
-        if mins is None or mins[1] <= mins[0]:
-            continue
-        old_min, new_min = mins
-        # ADR-044 D1 / ADR-084: public only with header/source evidence.
-        subject_is_public = old_obs.is_public.has(stem) or new_obs.is_public.has(stem)
-        # A stem seen only as a class (function) template is a type (function)
-        # finding; one both contributed to falls back to the kind's entity.
-        contributing = old_obs.sources.get(stem, set()) | new_obs.sources.get(
-            stem, set()
-        )
-        entity_discriminator = (
-            next(iter(contributing)) if len(contributing) == 1 else None
-        )
-        changes.append(
-            make_change(
-                ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,
-                symbol=stem,
-                name=stem,
-                entity_discriminator=entity_discriminator,
-                old=str(old_min),
-                **public_reachability(subject_is_public),
-                new=str(new_min),
-                old_value=f"min_arity={old_min}",
-                new_value=f"min_arity={new_min}",
             )
         )
 

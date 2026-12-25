@@ -1,16 +1,20 @@
-"""Typedef respellings a stale Itanium mangled name vouches for.
+"""Respellings an unchanged Itanium mangled name vouches for.
 
 A parameter respelled from a typedef to the canonical type it names (or back)
 under an unchanged ``_Z`` key is the same type: the mangled name encodes the
 canonical type, so header spellings alone must not report it as
-``FUNC_PARAMS_CHANGED`` (catalog case95). Owned here so
-``function_signature`` keeps one responsibility.
+``FUNC_PARAMS_CHANGED`` (catalog case95). The same holds for a template
+specialization written with or without its default arguments
+(``accessor<float>`` and ``accessor<float, 1>``) and for an alias inside a
+template argument.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Any
 
+from ..model.encoded_type_match import BUILTIN_TYPE_NAMES, SpellingMatch, spelling_match
 from ..model.execution_cache import memoized
 from ..model.name_heuristics import (
     LazyFactInput,
@@ -18,28 +22,10 @@ from ..model.name_heuristics import (
     StructuralFact,
     register_name_heuristic,
 )
+from .qualified_name_normalization import strip_inline_abi_namespaces
 
-_BUILTIN_TYPE_NAMES = frozenset(
-    {
-        "void",
-        "bool",
-        "char",
-        "wchar_t",
-        "char8_t",
-        "char16_t",
-        "char32_t",
-        "short",
-        "int",
-        "long",
-        "signed",
-        "unsigned",
-        "float",
-        "double",
-        "__int128",
-        "_Bool",
-        "auto",
-    }
-)
+if TYPE_CHECKING:
+    from ..model.declarations import Function
 
 
 def _core_leaf(spelling: str) -> str | None:
@@ -57,7 +43,7 @@ def typedef_like(spelling: str) -> bool:
     candidate -- rather than a builtin, once cv and declarator sigils are
     stripped."""
     leaf = _core_leaf(spelling)
-    return leaf is not None and leaf.isidentifier() and leaf not in _BUILTIN_TYPE_NAMES
+    return leaf is not None and leaf.isidentifier() and leaf not in BUILTIN_TYPE_NAMES
 
 
 def _respells(typedef_side: str, encoded: str) -> bool:
@@ -67,19 +53,6 @@ def _respells(typedef_side: str, encoded: str) -> bool:
     return typedef_like(typedef_side) and _core_leaf(typedef_side) != _core_leaf(
         encoded
     )
-
-
-def _omits_defaults(short: str, encoded: str) -> bool:
-    """Whether *short* is *encoded* without its last template arguments.
-
-    A header may leave out arguments that have a default ([temp.arg]/4)."""
-    if not short.endswith(">") or not encoded.endswith(">"):
-        return False
-    written = short[:-1].rstrip()
-    rest = encoded[len(written) : -1].lstrip()
-    if not encoded.startswith(written) or not rest.startswith(","):
-        return False
-    return written.count("<") - written.count(">") == 1
 
 
 def _mangled_param_types(mangled: str) -> tuple[str, ...] | None:
@@ -99,18 +72,6 @@ def _encoded_form(spelling: str) -> str:
     return (demangled_params(f"f({spelling})") or ("",))[0]
 
 
-@memoized(maxsize=4096)
-def _one_type(encoded: str, old: str, new: str) -> bool:
-    """Whether one spelling is the *encoded* type and the other another name
-    of it."""
-    forms = _encoded_form(old), _encoded_form(new)
-    return any(
-        full == encoded
-        and (_respells(other, encoded) or _omits_defaults(form, encoded))
-        for full, other, form in ((forms[0], new, forms[1]), (forms[1], old, forms[0]))
-    )
-
-
 def respelled_typedef_positions(
     mangled: str, o_types: tuple[str, ...], n_types: tuple[str, ...]
 ) -> frozenset[int]:
@@ -124,17 +85,66 @@ def respelled_typedef_positions(
     it names: ``size_type n`` -> ``std::size_t n`` (catalog case95), which
     header spellings alone would otherwise report as FUNC_PARAMS_CHANGED, a
     BREAKING calling-convention claim for a change the binary does not even
-    contain. Only positions the mangled name itself vouches for are
+    contain. A template specialization is read against the encoded one
+    (:mod:`abicheck.model.encoded_type_match`): one side must name the encoded template and
+    neither side may contradict an argument, a qualifier or a pointer level. Only positions the mangled name itself vouches for are
     excused; ``extern "C"`` names encode no parameters and excuse nothing.
     """
     encoded = _mangled_param_types(mangled)
     if encoded is None or not (len(encoded) == len(o_types) == len(n_types)):
         return frozenset()
-    return frozenset(
-        i
-        for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types))
-        if a != b and _one_type(enc, a, b)
-    )
+    explained = set()
+    for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types)):
+        if _encoded_form(a) == enc and _respells(b, enc):
+            explained.add(i)
+        elif _encoded_form(b) == enc and _respells(a, enc):
+            explained.add(i)
+        elif "<" in enc:
+            matches = {spelling_match(a, enc), spelling_match(b, enc)}
+            if None not in matches and matches != {SpellingMatch.ALIAS}:
+                explained.add(i)
+    return frozenset(explained)
+
+
+def elided_default_templates(
+    old: Iterable[Function], new: Iterable[Function]
+) -> frozenset[tuple[str, ...]]:
+    """The class templates that one parameter spells with different argument
+    counts under the same mangled name, as scopes without inline namespaces.
+
+    Both spellings then name one specialization, so the arguments that only
+    one of them writes were defaults on the other side. That explains a larger
+    argument count of an instantiation. It says nothing about a template's own
+    parameter list, where the default can be gone.
+    """
+    after = {f.mangled: f for f in new}
+    found = set()
+    for before in old:
+        peer = after.get(before.mangled)
+        if peer is None or len(peer.params) != len(before.params):
+            continue
+        pairs = [
+            (i, p.type, q.type)
+            for i, (p, q) in enumerate(zip(before.params, peer.params))
+            if p.type != q.type and "<" in p.type and "<" in q.type
+        ]
+        if not pairs:
+            continue
+        encoded = _mangled_param_types(before.mangled)
+        if encoded is None or len(encoded) != len(before.params):
+            continue
+        for i, a, b in pairs:
+            matches = {spelling_match(a, encoded[i]), spelling_match(b, encoded[i])}
+            if not matches & {None, SpellingMatch.ALIAS}:
+                stem = encoded[i].partition("<")[0].split()[-1]
+                found.add(strip_inline_abi_namespaces(stem))
+    return frozenset(found)
+
+
+@memoized(maxsize=4096)
+def template_like(spelling: str) -> bool:
+    """Whether *spelling* names a template specialization or a user type."""
+    return "<" in spelling or typedef_like(spelling)
 
 
 def _positions_vouched(fact_input: Any) -> bool:
@@ -144,23 +154,30 @@ def _positions_vouched(fact_input: Any) -> bool:
 
 #: Name nominates (a parameter spelled as a user type name), structure
 #: decides (the unchanged Itanium key encodes the other side's type at that
-#: position). Lowering only: it can withdraw a FUNC_PARAMS_CHANGED, never
+#: position). Lowering only: it can withdraw a parameter change, never
 #: raise one.
 TYPEDEF_RESPELLING = register_name_heuristic(
     "typedef_respelling",
     owner=__name__,
     effect=NameHeuristicEffect.LOWER_CONFIDENCE,
-    lowers_from=("FUNC_PARAMS_CHANGED",),
+    lowers_from=("FUNC_PARAMS_CHANGED", "TEMPLATE_PARAM_TYPE_CHANGED"),
     description=(
-        "a parameter respelled between a typedef-like name and the canonical "
-        "type its unchanged Itanium mangled name encodes is the same type"
+        "a parameter respelled between a typedef-like name or a template "
+        "specialization and the type its unchanged Itanium mangled name "
+        "encodes is the same type"
     ),
-    matcher=typedef_like,
+    matcher=template_like,
     confirmed_by=StructuralFact(
         "compare.typedef_respelling.encoded_by_mangled_name", _positions_vouched
     ),
-    helpers=(_core_leaf, _respells, _omits_defaults, respelled_typedef_positions),
-    vocabularies=("_BUILTIN_TYPE_NAMES",),
+    helpers=(
+        _core_leaf,
+        _respells,
+        typedef_like,
+        spelling_match,
+        respelled_typedef_positions,
+    ),
+    vocabularies=("BUILTIN_TYPE_NAMES",),
 )
 
 

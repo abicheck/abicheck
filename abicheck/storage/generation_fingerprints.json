@@ -480,9 +480,9 @@
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
       "abicheck/buildsource/source_replay_shared.py": "695ad69596ebb3f5d268bd80c7e4de7a2c6929d0f088955f967a5a70e849d3cd",
       "abicheck/buildsource/sycl_source_inputs.py": "2373f3dd2445823b1d17c230cf48698e714566cce9ede253bcaec505c00a8bcd",
-      "abicheck/buildsource/template_class_origin.py": "29c4d8511dff9be7ee58072f1f7526cd6a298f64c9bb60e0271892226a39f508",
-      "abicheck/buildsource/template_graph.py": "57c5248820c2ade147850c9cb92a281087213b6d3b7420620ecbbdeef6a26756",
-      "abicheck/buildsource/template_graph_fold.py": "630006aa35ad1a6dc2e3797b662e857aee790e94acee759331478993f5ffad03",
+      "abicheck/buildsource/template_class_origin.py": "deba7f604c96de104f6fc7958780b4fb3c60e6bb52295982fb8fb162f3cd1641",
+      "abicheck/buildsource/template_graph.py": "50e27bfb7747deb9d00e8baf00bba1b1e406247d7d12f53f3e790d37d89d115d",
+      "abicheck/buildsource/template_graph_fold.py": "02b1dd5ebf80226dd8a8aba13b7bfef10ef09dfef146fc14ef64a797909715b5",
       "abicheck/buildsource/template_graph_value_decls.py": "d50b5cd979744d4ecb4ae2ad859faf99689d6af50d0e0d0a24d867f99a83931c",
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
@@ -493,6 +493,6 @@
     "fingerprint": "aeb81c6d9d183d4bb45125d64d46c45c3154ea662f5054e182ee98c9a179e77f",
     "generation": 26,
     "pending_release": true,
-    "reason": "Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets. Redact the home directory only where a path names it. A class fingerprint hashes the class as written: members the compiler adds because one translation unit uses the class no longer enter it. CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory. A CMake build directory's File API reply names the target of each replayed source and its public headers. Clang source replay records the file and body of a function with internal linkage, and the linker reports two different ones under one identity."
+    "reason": "the template graph records each defined class template that has a specialization, with its minimum argument count"
   }
 }

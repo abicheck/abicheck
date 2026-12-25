@@ -55,7 +55,9 @@ Elsewhere a name's meaning depends on a scope that the spelling does not state.
 A complete type behind a pointer or array keeps its break when it is respelled
 through a typedef, because no frontend records the attributes of a typedef.
 
-It never raises a verdict. A slot without a fact on either side (a pointer, a
+It never raises a verdict. A C++ retype to or from an enumeration keeps the
+ABI and still breaks clients' source, so that finding stays an API break
+(:mod:`abicheck.compare.enum_conversion`). A slot without a fact on either side (a pointer, a
 struct, a pre-v69 document, a producer that did not record one) keeps its
 break, as before. A replacement whose old and new symbol differ is not
 reclassified here: the old symbol is gone, which is a break whatever the
@@ -76,6 +78,7 @@ from ..model.fact import replace_with_fact_sync
 from ..model.snapshot import AbiSnapshot
 from .c_fixed_array_spelling import equivalent_c_complex_arrays
 from .cxx_type_identity import FILE_SCOPE, UNSCOPED, Scope
+from .enum_conversion import enum_conversion_verdict
 from .fact_comparison import compare_facts
 from .parameter_facts import (
     ParameterView,
@@ -556,6 +559,7 @@ def refine_abi_equivalent_retypes(
             result.append(
                 replace_with_fact_sync(
                     change,
+                    effective_verdict=enum_conversion_verdict(change, old, new),
                     symbol=symbol,
                     qualified_name=qualified,
                     field_name=field,
