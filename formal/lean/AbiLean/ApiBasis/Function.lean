@@ -274,9 +274,18 @@ def choose (fs : List Fn) (scope : List String) (name : String) (args : List Arg
 
 def usable (f : Fn) : Bool := f.placement ≠ .deleted && f.access = .pub
 
+/-- Whether a client can use a result of type `r` where it writes `to`. `T &&`
+binds the returned object itself, which keeps its `const` only when it is of
+class type ([expr.type]). -/
 def convertible (r to : Ty) : Bool :=
   match to with
   | .void => true
+  | .rref t =>
+    match r with
+    | .const u => u = t && match u with | .named _ => false | _ => true
+    | .ref _ => false
+    | .rref u => u = t
+    | u => u = t
   | _ =>
     let value : Ty := match r with
       | .ref t | .rref t => t.param

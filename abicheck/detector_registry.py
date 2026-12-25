@@ -63,6 +63,7 @@ from .compare.covariant_return import (
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
+from .compare.result_const import grade_result_const
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
 from .compare.source_only_retarget import grade_source_only_retargets
 from .compare.template_pattern_rows import defer_to_pattern_rows
@@ -127,6 +128,7 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.public_macro_constants",
     "abicheck.compare.concept_constraints",
     "abicheck.compare.type_identity_changes",
+    "abicheck.compare.result_const_changes",
     "abicheck.compare.value_passing",
     "abicheck.compare.deduction_guides",
     "abicheck.compare.source_names",
@@ -252,6 +254,7 @@ class DetectorRegistry:
         "abicheck.compare.castxml_source_contracts",
         "abicheck.compare.public_macro_constants",
         "abicheck.compare.type_identity_changes",
+        "abicheck.compare.result_const_changes",
         "abicheck.compare.value_passing",
         "abicheck.compare.concept_constraints",
         "abicheck.compare.deduction_guides",
@@ -394,6 +397,7 @@ class DetectorRegistry:
         # A retype no call and no stored value can notice is a source break
         # (compare/source_only_retarget.py).
         changes = grade_source_only_retargets(changes, old, new)
+        changes = grade_result_const(changes, old, new)
         refine_same_address_returns(changes, old, new)
         record_preserved_calls(changes, old, new)
         return changes, results

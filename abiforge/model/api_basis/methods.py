@@ -50,6 +50,9 @@ def _edit(
     )
 
 
+#: A class that a member function returns by value.
+_OBJECT = "struct MeVal {{ int v; }}; {}"
+
 _OWNER = {
     "get": "MeGet",
     "put": "MePut",
@@ -63,6 +66,7 @@ _OWNER = {
     "template": "MeTmp",
     "private": "MePriv",
     "reference": "MeRef",
+    "object": "MeObj",
 }
 
 FIXTURES: dict[str, Fixture] = {
@@ -109,6 +113,12 @@ FIXTURES: dict[str, Fixture] = {
         "const int &MeCalc::at(int v) { static int out; return out = seed + v; }",
         "MeRef o; r += o.at(3);",
         "MeRef",
+    ),
+    "object": Fixture(
+        "method",
+        _OBJECT.format(_cls("MeVal make(int v);", "MeObj")),
+        "MeObj o; MeVal &&made = o.make(3); r += made.v;",
+        "MeVal MeObj::make(int v) { MeVal out = {seed + v}; return out; }",
     ),
     "inline": _one(
         "int twice(int v) { return 2 * v + seed; }",
@@ -371,6 +381,19 @@ EDITS: tuple[ApiEdit, ...] = (
         "const int *at(int v);",
         "const int *MeCalc::at(int v) { static int out; out = seed + v; return &out; }",
         "FUNC_RETURN_CHANGED",
+    ),
+    ApiEdit(
+        "method_return_object_const",
+        ("method/return_cv_ref_change",),
+        "object",
+        "keeps",
+        "rejects",
+        "const on a returned class is in neither the symbol nor the call; the "
+        "client's MeVal && cannot bind a const object ([dcl.init.ref])",
+        header=_OBJECT.format(_cls("const MeVal make(int v);", "MeObj")),
+        source="const MeVal MeObj::make(int v) "
+        "{ MeVal out = {seed + v}; return out; }",
+        kinds=("FUNC_RETURN_CHANGED",),
     ),
     _edit(
         "method_const_added",

@@ -297,6 +297,13 @@ and exception-handler behavior with identical export names.
 
 `false-clean` — one backend misses a retyped pointee, or grades a retyped result as a source break, when the alias keeps its spelling.
 
+#### A template member's result that loses its own `const` is not reported (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** `template<class T> struct K { const T make(); };` with the `const` removed compiles for every old use, but a client that overloads `pick(T &&)` beside `pick(const T &)` chooses the first after a rebuild. An ordinary function is reported as a risk (`compare/result_const.py`). A template's member is compared as source text by `compare/source_names.py`, whose `_accepts` takes the removed `const` for a wider declaration. Closing the gap needs a risk finding there. A `const` that a template member's result gains is reported.
+<!-- canary: tests/test_result_const.py::test_canary_a_template_member_that_loses_const -->
+
+`false-clean` — a template member's result that loses its own `const` gives no finding.
+
 #### A castxml base whose bare leaf two records share is not resolved by the leak walk (2026-11-05)
 
 **Status (2026-11-05): OPEN, narrow.** castxml writes a base class as its bare leaf (`Base`) and, unlike a field or signature slot, records no `type_identities_fact` for it. When two records share that leaf (`lib::detail::Base` and `other::Base`) and C++ name lookup from the derived class's scope does not find the one meant (the base lives in a sibling namespace), the leak walk (`model/type_spelling_resolve.py`) keeps the spelling unresolved rather than guess, so a layout change to that internal base reports no `internal_type_leaks_via_public_api`. The clang backend writes the base as the header did and is unaffected. Closing it needs castxml base identities in the snapshot. `tests/test_detector_frontend_spelling.py` pins the resolved shapes.

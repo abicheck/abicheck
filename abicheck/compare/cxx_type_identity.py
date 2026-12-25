@@ -225,6 +225,8 @@ class CxxTypeNames(CTypeNames):
             key.startswith((USING, USING_DIRECTIVE)) for key in rows
         )
         self._scope = FILE_SCOPE
+        #: Whether the slot's scope can declare aliases that are not recorded.
+        self._nameless = False
         self._entity: str | None = None
         self._abi: AbiFundamental | None = None
         #: The arguments of the alias template that is being read.
@@ -236,8 +238,7 @@ class CxxTypeNames(CTypeNames):
         self.slots: Computed[Slot, CType | None] = Computed(self._slot)
 
     def _slot(self, slot: Slot) -> CType | None:
-        if not self._scoped_aliases and slot.scope not in UNSCOPED:
-            return None
+        self._nameless = not self._scoped_aliases and slot.scope not in UNSCOPED
         self._scope = slot.scope
         if slot.scope.owner in self._templates:
             self._scope = Scope(slot.scope.owner, in_template=True)
@@ -278,6 +279,8 @@ class CxxTypeNames(CTypeNames):
         self._entity, self._abi = kept
 
     def named(self, name: str, open_names: tuple[str, ...]) -> CType:
+        if self._nameless:
+            raise Unproven
         # Names in template arguments and parameter lists do not denote the
         # slot's own entity.
         entity, abi = self._entity, self._abi

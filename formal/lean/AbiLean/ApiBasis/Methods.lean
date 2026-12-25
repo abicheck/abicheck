@@ -99,6 +99,10 @@ def edits : List Edit := [
   one "return_cv_ref_change" "method_return_reference_to_pointer"
     { m "MeRef" "at" [.int] 10 with ret := .ref (.const .int) }
     [{ m "MeRef" "at" [.int] 10 with ret := .ptr (.const .int) }] [call "MeRef" "at" [int]],
+  one "return_cv_ref_change" "method_return_object_const"
+    { m "MeObj" "make" [.int] 10 with ret := .named "MeVal" }
+    [{ m "MeObj" "make" [.int] 10 with ret := .const (.named "MeVal") }]
+    [.call ["MeObj"] "make" [int] (some {}) (resultTo := .rref (.named "MeVal"))],
   one "const_added" "method_const_added" get [{ get with constQual := true }] useGet,
   one "const_removed" "method_const_removed" { get with constQual := true } [get]
     [call "MeCalc" "get" [int] { isConst := true }],
@@ -179,6 +183,11 @@ theorem return_reference_pointer_keeps (t u : Ty) (plain : f.isTemplate = false)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at is
     rcases is with h | h | h <;> simp [h, Ty.slot, was])
 
+/-- And `const` on the result itself, which a rebuilt client can notice. -/
+theorem return_const_keeps (plain : f.isTemplate = false) :
+    bound f { f with ret := .const f.ret } = .keeps :=
+  return_same_class_keeps f placed _ plain rfl
+
 /-- `static` added or removed breaks: the name stays, the object pointer moves
 every argument. -/
 theorem static_change_breaks : bound f { f with member := !f.member } = .breaks :=
@@ -237,6 +246,13 @@ theorem unplaced_breaks (p : Placement) (gone : p ≠ .library) :
   withdrawn_definition_breaks f _ gone
 
 /-! ## What a client can use -/
+
+/-- A returned class that became `const` no longer binds to `T &&`; a returned
+scalar has no `const` to lose. -/
+theorem const_object_does_not_bind (n : String) :
+    convertible (.named n) (.rref (.named n)) = true ∧
+      convertible (.const (.named n)) (.rref (.named n)) = false ∧
+      convertible (.const .int) (.rref .int) = true := by simp [convertible]
 
 /-- No use that compiles chooses a function that is not public, so neither
 adding nor removing one changes what a client imports by its own calls. -/

@@ -591,6 +591,17 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "from_headers": _FROM_HEADERS,
         },
     ),
+    "result_const": DetectorInputs(
+        tolerates={
+            "cxx_source_names": _REEXPORTS,
+            "cxx_template_defaults": _TEMPLATE_DEFAULTS,
+            "declarations.types": _LOOKUP,
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "from_headers": _FROM_HEADERS,
+        },
+    ),
     "concept_constraints": DetectorInputs(
         requires=frozenset({"cxx_concept_constraints"})
     ),

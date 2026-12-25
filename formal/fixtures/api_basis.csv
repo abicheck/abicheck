@@ -21,6 +21,7 @@ method/default_argument_changed,method_default_changed,keeps,differs
 method/return_retyped,method_return_retyped,breaks,accepts
 method/return_cv_ref_change,method_return_to_reference,breaks,accepts
 method/return_cv_ref_change,method_return_reference_to_pointer,keeps,rejects
+method/return_cv_ref_change,method_return_object_const,keeps,rejects
 method/const_added,method_const_added,breaks,accepts
 method/const_removed,method_const_removed,breaks,rejects
 method/ref_qualifier_change,method_ref_qualified,breaks,accepts
