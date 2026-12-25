@@ -21,7 +21,7 @@ from abicheck.model.header_only_definition import (
 )
 from abicheck.model.member_kind import MemberKind
 
-CONTEXT = {"@producer": "clang", "@header": "api.h", "@environment": "same"}
+CONTEXT = {"@producer": "clang", "@header": "api.h", "@format": "2"}
 
 
 def _function(mangled, *, exported, type_="int", **fields):
@@ -185,6 +185,6 @@ def test_a_macro_and_an_enumerator_of_one_name_are_one_constant():
     assert _forms([removed], old, _constants(macros={})) == kept
     assert _forms([removed], old, _constants(macros={"LIM": "?"})) == kept
     assert _forms([removed], old, _constants()) == kept
-    other = {**CONTEXT, "@environment": "other"}
+    other = {**CONTEXT, "@producer": "other"}
     incomparable = _constants(macros={"LIM": "5"}, context=other)
     assert _forms([removed], old, incomparable) == kept
