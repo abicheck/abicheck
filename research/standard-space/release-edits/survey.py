@@ -54,6 +54,8 @@ def headers(tree: Path, lib: dict) -> dict[str, Path]:
         for pattern in lib["globs"]:
             for p in sorted(root.glob(pattern)):
                 rel = str(p.relative_to(root))
+                if "*" in pattern.split("/")[0]:  # include/NAME-9.1/...: one name
+                    rel = re.sub(r"^([^/]*?)-\d+(\.\d+)*/", r"\1/", rel)
                 if p.is_file() and not re.search(
                     r"(^|/)(detail|details|impl|internal|private|test|tests)/", rel
                 ):
