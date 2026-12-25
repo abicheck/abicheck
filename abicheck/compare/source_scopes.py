@@ -122,12 +122,15 @@ def _inline_namespaces(
             if old.declares(written := f"{outer}::{leaf}" if outer else leaf)
         ]
         lost = [name for name in names if not new.reached(name)]
-        other = [name for name in names if versions and versions.differs(name)]
-        moved = [
-            name
-            for name in names
-            if name not in other and versions and versions.has_other_layout(name)
-        ]
+        other: list[str] = []
+        moved: list[str] = []
+        for name in names:
+            if versions is None:
+                break
+            if versions.differs(name):
+                other.append(name)
+            elif versions.has_other_layout(name):
+                moved.append(name)
         told = [
             text + _listing(which)
             for text, which in (
@@ -194,7 +197,7 @@ def _replaced_versions(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
 
 
 def _moved_into_class(
-    old: ScopeLookup, new: ScopeLookup, entities: Iterable[RecordType | EnumType]
+    new: ScopeLookup, entities: Iterable[RecordType | EnumType]
 ) -> Iterator[Change]:
     """Global types that a class now declares: ``S`` is ``K::S`` only.
 
@@ -255,7 +258,7 @@ def diff_source_scopes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     moved = (
         []
         if "c" in (old.language_profile, new.language_profile)
-        else _moved_into_class(before, after, (*declared.types, *declared.enums))
+        else _moved_into_class(after, (*declared.types, *declared.enums))
     )
     return [
         *_type_access(before, after),

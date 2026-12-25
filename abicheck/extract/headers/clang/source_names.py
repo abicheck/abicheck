@@ -17,7 +17,6 @@ from ....model.source_name_table import CONSTRUCTOR, Member
 from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
 from .ast_inner import ast_inner
-from .attributes import _function_qualifiers
 from .concept_constraints import _type_param_names, _without_auto_constraints
 from .context import (
     has_explicit_asm_label,
@@ -34,6 +33,7 @@ from .special_members import special_members
 from .template_default_entries import positional_spelling
 from .template_rows import TemplateRows
 from .template_shape import aggregate_facts, template_head
+from .written_parameters import parameter_list
 from .written_types import resolved_text
 
 __all__ = [
@@ -123,25 +123,6 @@ def _client_compiles(node: dict[str, Any], *, in_class: bool) -> bool:
         isinstance(child, dict) and child.get("kind") in _LIBRARY_COPY
         for child in ast_inner(node)
     )
-
-
-def _parameter_list(
-    node: dict[str, Any], levels: tuple[tuple[str, ...], ...]
-) -> tuple[list[str], str]:
-    """A function's parameter types, and its list as a row spells it, with the
-    member qualifiers: ``(int, char) const``."""
-    parameters = [
-        positional_spelling(resolved_text(c.get("type") or {}), levels)
-        for c in ast_inner(node)
-        if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
-    ]
-    qualifiers = _function_qualifiers(_type_text(node))
-    suffix = "".join(
-        f" {word}"
-        for word in qualifiers.replace("&&", " && ").split()
-        if word in {"const", "volatile", "&", "&&"}
-    )
-    return parameters, f"({', '.join(parameters)}){suffix}"
 
 
 def _base_name(spelled: str) -> str:
@@ -314,7 +295,7 @@ class _Collector:
                     access = str(child.get("access") or access)
                 elif kind in _FUNCTIONS and not child.get("isImplicit"):
                     name = CONSTRUCTOR if kind == "CXXConstructorDecl" else name
-                    _, params = _parameter_list(child, ())
+                    _, params = parameter_list(child, ())
                     symbol = undecorated_symbol(child) or ""
                     target = ("function", owner, name, params, symbol, access)
                     self._ids[str(child.get("id"))] = target
@@ -509,7 +490,7 @@ class _Collector:
         name = CONSTRUCTOR if constructor else str(node.get("name") or "")
         if not name:
             return
-        parameters, params = _parameter_list(node, levels)
+        parameters, params = parameter_list(node, levels)
         suffix = params.removeprefix(f"({', '.join(parameters)})")
         self._remember(
             {**declaration, "mangledName": undecorated_symbol(node)},

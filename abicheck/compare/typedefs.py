@@ -274,8 +274,7 @@ def diff_typedefs(
     hash-seed-dependent pairing) are closed by the occurrence-level
     bookkeeping ``compare.constants.diff_constants`` documents in full.
     A wholly new alias is ``TYPEDEF_ADDED`` (``compare.typedef_additions``).
-    Presence of a *dependency_aliases* name is not compared
-    (``compare.dependency_presence``).
+    *dependency_aliases* skip presence (``compare.dependency_presence``).
     """
     changes: list[Change] = []
     old_aliases = _aliases(old_index)
@@ -298,8 +297,7 @@ def diff_typedefs(
         qualified_suffix = f" ({alias})" if alias != bare_alias else ""
         new_ids = new_aliases.get(alias)
         if new_ids is None and (suppress_removed or alias in dependency_aliases):
-            # RD2-5: no phantom removal from a stripped new side, nor for a
-            # dependency's alias the library only stopped using.
+            # Not a removal: a stripped side, or a dependency's alias unused now.
             continue
         if new_ids is None:
             if TYPEDEF_VERSION_STAMP.confirmed(alias, (alias, new_alias_keys)):

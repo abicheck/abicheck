@@ -134,7 +134,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 169: plus the array bounds, pointer declarators, tags and qualifiers that
     # reserved_space, same_representation_retype and alias_alignment read from
     # the written type of a field or an alias.
-    "spelling": 169,
+    # 207: plus an enumeration slot's type name and constant, and the readers of
+    # `a::S`, `a::S<...>` and pointer spellings that follow a moved name, expand
+    # an alias or a template default, and find a private member's uses.
+    "spelling": 207,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -166,7 +169,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # a global function or variable from a scoped or template one.
     # 79: plus the Itanium class-metadata prefixes that base_change_layout
     # (`_ZTI`) and type_impact (`_ZTV`, `_ZTT`, `_ZTI`, `_ZTS`) read.
-    "grammar": 79,
+    # 83: a C++-mangled export tells a C++ interface (compare/enum_conversion),
+    # and an unnamed type, a C++ symbol and template arguments in a symbol.
+    "grammar": 83,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -184,7 +189,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # and function_evaluation, the `decl://` node id and special-member
     # components implicit_member_offers reads, and the ` = 0` a template
     # pattern row ends a pure virtual function with.
-    "own_format": 62,
+    # 89: plus the keys and values of the debug-info slot table and of the
+    # source-name rows that moved names and template patterns are read from.
+    "own_format": 89,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

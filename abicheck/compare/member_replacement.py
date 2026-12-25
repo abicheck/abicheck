@@ -13,11 +13,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from functools import cached_property
 from typing import TYPE_CHECKING
 
 from ..diff_cxx_rules import itanium_scope_components_with_template_positions
 from ..model import AccessLevel, resolved_fact_value, source_name_table as keys
+from ..model.execution_cache import memoized_property
 from ..model.name_decoration.itanium_structors import sibling_spellings
 from ..model.resolved_constants import resolved_constant_values
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
@@ -75,7 +75,7 @@ class _Side:
             for name in family_rows(self._table, family)
         }
 
-    @cached_property
+    @memoized_property
     def _deleted(self) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}
         for signature, value in family_rows(self._table, keys.DELETED).items():
@@ -84,7 +84,7 @@ class _Side:
             found.setdefault(self.scopes.transparent(name), []).append(parameters)
         return found
 
-    @cached_property
+    @memoized_property
     def _enumerators(self) -> dict[str, tuple[str, str, bool]]:
         """Unscoped enumerator -> ``(enumeration, value, usable)``."""
         return {
@@ -149,7 +149,7 @@ class _Side:
             and spelled in function.mangled
         ]
 
-    @cached_property
+    @memoized_property
     def _encoded_members(self) -> dict[str, list[tuple[list[str], Function]]]:
         """Name -> members of a class template's instance, with its scopes."""
         found: dict[str, list[tuple[list[str], Function]]] = {}
@@ -159,7 +159,7 @@ class _Side:
                 found.setdefault(place[0][-1], []).append((place[0][:-2], function))
         return found
 
-    @cached_property
+    @memoized_property
     def _instances(self) -> dict[str, list[str]]:
         """Class template -> its instances among the recorded classes."""
         found: dict[str, list[str]] = {}
@@ -286,7 +286,7 @@ class MemberReplacement:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._snapshots = old, new
 
-    @cached_property
+    @memoized_property
     def _sides(self) -> tuple[_Side, _Side, NameEquivalence] | None:
         old, new = self._snapshots
         before, after = scope_lookup(old), scope_lookup(new)
