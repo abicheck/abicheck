@@ -262,15 +262,8 @@ def test_a_break_that_the_spelling_hides(name: str, tmp_path: Path) -> None:
         assert Verdict.BREAKING not in verdicts.values(), verdicts
 
 
-#: Shapes of which one frontend prints a slot without its scope or its type.
+#: Shapes that clang prints without the type the name resolves to.
 _HIDDEN = {
-    "pointer to an alias in two namespaces": Pair(
-        _TWO + "struct K { p::T *at(); };",
-        _TWO + "struct K { q::T *at(); };",
-        "p::T *K::at() { static p::T t = 5; return &t; }",
-        "q::T *K::at() { static q::T t = 5; return &t; }",
-        "*K().at()",
-    ),
     "result through a using-declaration": _result(
         f"{_TWO}using p::T;\n", "T", "T", f"{_TWO}using q::T;\n"
     ),
@@ -291,3 +284,25 @@ def test_a_type_that_one_backend_does_not_print(name: str, tmp_path: Path) -> No
     if not verdicts:
         pytest.skip("needs a header backend and its compiler")
     assert set(verdicts.values()) == {Verdict.BREAKING}, verdicts
+
+
+_POINTER = Pair(
+    _TWO + "struct K { p::T *at(); };",
+    _TWO + "struct K { q::T *at(); };",
+    "p::T *K::at() { static p::T t = 5; return &t; }",
+    "q::T *K::at() { static q::T t = 5; return &t; }",
+    "*K().at()",
+)
+
+
+@pytest.mark.known_gap_canary
+def test_canary_a_pointer_to_an_alias_that_castxml_prints_without_its_scope(
+    tmp_path: Path,
+) -> None:
+    before, after = _run(tmp_path, _POINTER)
+    assert before != after
+    verdicts = _verdicts(tmp_path)
+    if "castxml" not in verdicts:
+        pytest.skip("needs castxml and its compiler")
+    assert verdicts.pop("castxml") is not Verdict.BREAKING
+    assert set(verdicts.values()) <= {Verdict.BREAKING}

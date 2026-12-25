@@ -61,10 +61,10 @@ still open on the main page. See `tests/test_template_use_variants_integration.p
   (`TYPEDEF_ATTRIBUTES` rows) and compared by `compare/typedef_attributes.py`: a
   stricter alignment that an exported slot names is a break. See
   `tests/test_typedef_attributes_integration.py`, which runs the old client.
-- An alias that keeps its spelling and means another type is seen by both backends:
-  CastXML states the fundamental type behind a pointer, and a result that Clang does
-  not resolve is looked up through the using-declarations, using-directives and
-  namespace aliases of its scope. See `tests/test_one_spelling_two_types.py`.
+- A result whose alias keeps its spelling and means another type, which Clang does
+  not resolve, is looked up through the using-declarations, using-directives and
+  namespace aliases of its scope. The pointer CastXML prints without a scope is
+  still open on the main page. See `tests/test_one_spelling_two_types.py`.
 - A snapshot with headers compared at `--depth binary` keeps the DWARF typedefs its
   signatures name. See `tests/test_binary_depth_typedefs_integration.py`.
 
