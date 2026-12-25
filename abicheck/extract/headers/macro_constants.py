@@ -242,9 +242,6 @@ def observe(text: str, *headers: Path) -> str | None:
     entries: dict[str, str] = {}
     for name, (tail, path, is_system) in live.items():
         public = _NAME.fullmatch(name)
-        if is_system and path not in own:
-            system[name] = tail
-            continue
         if public:
             if path not in texts:
                 texts[path] = _Header(path)
@@ -252,6 +249,8 @@ def observe(text: str, *headers: Path) -> str | None:
             entries[name] = texts[path].entry(name, tail)
         if public and path in own:
             table[name] = entries.pop(name)
+        elif is_system:
+            system[name] = tail
         else:
             prefix = INCLUDED_MACRO_PREFIX if public else RESERVED_MACRO_PREFIX
             included[name] = prefix, _context_value(tail)
@@ -263,7 +262,8 @@ def observe(text: str, *headers: Path) -> str | None:
     dropped: list[str] = []
     if len(included) > _MAX_INCLUDED:
         dropped.append(json.dumps(included, sort_keys=True))
-        included, entries = {}, {}
+        entries = {n: e for n, e in entries.items() if n not in included}
+        included = {}
     context = _reached(included | {n: ("", v) for n, v in table.items()}, system)
     if len(context) > _MAX_INCLUDED:
         dropped.append(json.dumps(context, sort_keys=True))
@@ -315,10 +315,12 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
     if public.isdisjoint(paths):
         return None
     # A parsed header the caller does not call public is only included by one, and
-    # an included header that the caller calls public has a contract of its own.
+    # an included header that the caller calls public has a contract of its own,
+    # also under ``/usr/include``.
     for name, path in origins.items():
         if path in public and name in entries:
-            del table[INCLUDED_MACRO_PREFIX + name]
+            for prefix in (INCLUDED_MACRO_PREFIX, SYSTEM_MACRO_PREFIX):
+                table.pop(prefix + name, None)
             table[name] = entries[name]
         elif path not in public and name in table:
             value = table.pop(name)

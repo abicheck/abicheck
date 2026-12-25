@@ -303,7 +303,7 @@
       "abicheck/extract/headers/gcc/named_specializations.py": "dfb2101b6ab1ce984255fd1bd75117b7c757e33511738fb378d0a8a2af9676b1",
       "abicheck/extract/headers/gcc/projection.py": "c34020757983e6545040f0a2a6b0406da3d9433c094a2842ad68f86bf24e7a14",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
-      "abicheck/extract/headers/macro_constants.py": "ccb9e8c3b96b4e0cb289d2394a6e407902fa995a29b00cf36432a661a093f134",
+      "abicheck/extract/headers/macro_constants.py": "92d2e3ec6e0ab3f879dbd294d8258f08f8162bdd19cd373c48a99e8fd79d031e",
       "abicheck/extract/headers/manifest.py": "c9c39dca21e05d551496e13cae4796ef0fdc0b6ebab7f730d517d5ffb0ea704b",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
@@ -400,7 +400,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "a3a7c74c60d3854163ab81dd3a682628a61fc363bf260ec860158f2353212f74",
+    "fingerprint": "dabd566ed0d4520fd202dbf12bdcd5876728fb10ad976d26c0c327c0b80a9d9b",
     "generation": 150,
     "pending_release": true,
     "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Keep the members of an unnamed aggregate that carries an attribute in clang. Source-name rows for inline namespaces, friend classes and more contract attributes, on both backends and for C; CastXML drops implicit members of private nested classes. Inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code. The Clang backend finds a result's typedef in the base classes. The header graph records the bodies of inline functions, and public macros carry their definitions. Record friend function templates and the friends of class templates, the layout of a class in an inline namespace beside its namesake, the members CastXML hides of a private class that a public member hands out, attributes behind the macros of sys/cdefs.h, and the heads, layouts, instances and specializations of templates; conditional explicit specifiers of member templates and partial specializations. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates. Rows for private classes a member hands out, noexcept in template heads, equality bounds, sizeof as a constant and the parameters that auto invents. Rows for nodiscard types and typedef attributes, the fundamental type an alias names behind a pointer, and the DWARF typedefs of the stored signatures. Preserve ordinary qualified aliases and resolve proven unary transforms in CastXML."
