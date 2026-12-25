@@ -293,10 +293,14 @@ CONCURRENCY_BUG_CLASSES: tuple[BugClass, ...] = (
             "hold, or wait for, something another dump of the request shares. "
             "Whichever library takes the CastXML run and whichever takes the "
             "header-graph slot, every dump finishes; and every such wait ends "
-            "with the request's deadline."
+            "with the request's deadline. Processes that share a header set "
+            "take its AST's lock before its projection's, never after."
         ),
         fixed_by=(2427,),
-        seed_tests=("tests/test_ast_handoff.py",),
+        seed_tests=(
+            "tests/test_ast_handoff.py",
+            "tests/test_family_f5_derived_ast_sharing.py",
+        ),
         public_surfaces=("cli",),
         axes={"dumps": ("2", "3", "5"), "castxml_owner": ("each",)},
     ),

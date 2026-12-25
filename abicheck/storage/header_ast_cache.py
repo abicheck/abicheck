@@ -21,7 +21,11 @@ from .acyclic_json import gc_paused
 from .ast_cache_location import AST_DISK_CACHE, ast_cache_entry_path
 from .ast_size_observer import mark_ast_intake, report_ast_size
 from .cross_process_lock import produce_ast_once_across_processes
-from .derived_ast import carries_superseded_ast, offer_derived_ast_source
+from .derived_ast import (
+    carries_superseded_ast,
+    offer_before_acquiring,
+    offer_derived_ast_source,
+)
 from .json_compact import open_cached_entry
 
 log = logging.getLogger(__name__)
@@ -596,16 +600,12 @@ def run_ast_acquisition_offering_entry(
         result = run_ast_acquisition(backend, key, _tracked, None, witness)
         if ran or not carries_superseded_ast(result):
             break
-        # Served another consumer's derived answer: its `derived_ast_scope`
-        # took a projection instead of the tree, and the table keeps that
-        # answer so the key's other derived consumers (every release member's
-        # header-graph attach) still share one acquisition. It is not a tree.
-        # A derived consumer of our own takes its form from the entry; any
-        # other consumer (the castxml vector join) drops the answer and
-        # acquires the tree in its place.
+        # Another consumer's derived answer, not a tree: the table keeps it for
+        # the key's other derived consumers. One of our own takes its form from
+        # the entry; any other drops the answer and acquires the tree.
         path = entry_path(result) if callable(entry_path) else entry_path
         if path.is_file():
-            own = offer_derived_ast_source(path, is_cache_entry=True)
+            own = offer_before_acquiring(path)
             if own is not None:
                 return cast("_T", (own, *cast("tuple[Any, ...]", result)[1:]))
         # Served from the table, so a scope is open.

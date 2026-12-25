@@ -422,3 +422,23 @@ A local run of the unit suite without the Action tests keeps 1960-2068 of its
 **What this gives up.** The same as Phase 9, now for unit tests over 2 s too:
 the push to `main` runs all of them, and the slow ones run nightly. A slowdown
 that shows only at size 500 is no longer gated.
+
+## Phase 11 — the campaign jobs take turns
+
+**Goal.** Less load from all pull requests together, not only from one run. The
+last thousand runs before this phase used 4501 runner-minutes on pull requests.
+Of these, `Compatibility assurance` took 478 and `formal (Lean / TLA+)` 466, and
+three integration shards that hung until their limit 377.
+
+- A pull request runs the jobs of `formal-lean.yml` and
+  `compatibility-assurance.yml` whose own files it changes, and one more in turn
+  by its number (`tests/pr_job_turns.py`). A change under `formal/` or
+  `research/standard-space/`, or to the workflow itself, runs them all.
+- `compatibility-assurance.yml` cancels the run of a superseded push, as every
+  other pull-request workflow does.
+- Its test files run in the unit and integration jobs of the same pull request,
+  so there it no longer repeats them. Its certificates job did nothing else.
+- The integration tests of a pull request stop after 45 minutes instead of 120.
+
+**What this gives up.** A campaign failure can surface in a later pull request,
+in the daily run of `Compatibility assurance` or in the weekly formal run.

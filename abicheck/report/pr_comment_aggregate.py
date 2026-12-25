@@ -588,13 +588,8 @@ def build_aggregate_model(
         fold.summaries, inexact_reason=summary_inexact_reason
     )
     if summary_inexact_reason and folded_summary.rows:
-        folded_summary = ChangeSummary(
-            rows=folded_summary.rows,
-            unit=folded_summary.unit,
-            exact=False,
-            inexact_reason=summary_inexact_reason,
-            counted=folded_summary.counted,
-            fell_back_to_registry=folded_summary.fell_back_to_registry,
+        folded_summary = replace(
+            folded_summary, exact=False, inexact_reason=summary_inexact_reason
         )
 
     return CommentModel(

@@ -13,7 +13,7 @@ from abiforge.checkers.kind_catalog import kind_names
 from abiforge.model.array_address import ADDRESS
 from abiforge.model.c_abi_l2_inventory import OBLIGATIONS
 from abiforge.model.linux_coverage_map import obligations
-from abiforge.model.operation_inventory import OPERATIONS, PROBES, RELATED
+from abiforge.model.operation_inventory import OPERATIONS, PROBES, RELATED, STEPS
 from abiforge.run.c_abi_l2 import FAMILIES
 from abiforge.run.operation_inventory import inventory
 
@@ -73,8 +73,14 @@ def test_detector_loss_changes_only_checker_associations(monkeypatch):
     mapped = checker["candidate_operations"]
     unclassified = set(checker["unclassified"])
     assert not checker["missing_kinds"]
-    assert not unclassified & mapped.keys()
-    assert unclassified | mapped.keys() == set(kind_names())
+    groups = ("breaking_kinds_without_rule", "breaking_kinds_of_other_profiles")
+    classified = {k for g in groups for kinds in checker[g].values() for k in kinds}
+    for rules in checker["steps"].values():
+        for kinds in rules.values():
+            classified |= {*kinds["breaking"], *kinds["other"]}
+    assert mapped.keys() <= classified
+    assert not unclassified & classified
+    assert unclassified | classified == set(kind_names())
     assert set(mapped["CALLING_CONVENTION_CHANGED"]) == {
         "argument-transport",
         "return-transport",
@@ -100,4 +106,12 @@ def test_bad_crosswalk_fails_closed(monkeypatch, field, values):
     op = OPERATIONS[ADDRESS.operation]
     monkeypatch.setitem(OPERATIONS, ADDRESS.operation, replace(op, **{field: values}))
     with pytest.raises(ValueError, match="unknown or repeated reference"):
+        inventory()
+
+
+@pytest.mark.parametrize("rules", [("S3",), ("S3", "D3", "L1"), ("S3", "D9")])
+def test_steps_that_do_not_partition_the_rules_fail_closed(monkeypatch, rules):
+    step = STEPS["load-image"]
+    monkeypatch.setitem(STEPS, "load-image", replace(step, rules=rules))
+    with pytest.raises(ValueError, match="do not partition"):
         inventory()

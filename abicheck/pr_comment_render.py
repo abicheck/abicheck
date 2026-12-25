@@ -47,6 +47,7 @@ from .pr_comment_base import (
     _component_key,
     _component_tag,
     escape_cell,
+    escape_prose,
 )
 from .pr_comment_sections import (
     _BODY_BUDGET,
@@ -183,13 +184,15 @@ def _flat_row(f: Finding) -> str:
     would misrepresent entries that carry no remediation at all.
     """
     loc = f" · `{escape_cell(f.location)}`" if f.location else ""
-    cell = (escape_cell(f.detail) + loc) if f.detail else escape_cell(f.location or "—")
+    cell = (
+        (escape_prose(f.detail) + loc) if f.detail else escape_prose(f.location or "—")
+    )
     if f.mangled:
         cell += f"<br>linker: `{escape_cell(f.mangled)}`"
     if f.impact:
-        cell += f"<br>**Impact:** {escape_cell(f.impact)}"
+        cell += f"<br>**Impact:** {escape_prose(f.impact)}"
     if f.remediation:
-        cell += f"<br>**Fix:** {escape_cell(f.remediation)}"
+        cell += f"<br>**Fix:** {escape_prose(f.remediation)}"
     return f"| `{escape_cell(f.kind)}` | `{escape_cell(f.symbol)}`{_component_tag(f)} | {cell} |"
 
 
@@ -383,7 +386,7 @@ def _safe_section(
         for f in shown:
             out.append(
                 f"| `{escape_cell(f.kind)}` | `{escape_cell(f.symbol)}`{_component_tag(f)} | "
-                f"{escape_cell(f.detail)} |"
+                f"{escape_prose(f.detail)} |"
             )
         if len(findings) > len(shown):
             out.append(_omitted_row(len(findings) - len(shown), report_url))
