@@ -15,8 +15,11 @@ arrive are paired per type, and ``{1}`` is encoded with ``struct.pack``.
 from __future__ import annotations
 
 import itertools
+import shutil
 import struct
+import subprocess
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -32,6 +35,7 @@ from abicheck.model import (
     Visibility,
 )
 from abicheck.model.entities import EmbeddedAggregate, EmbeddedAggregateMember
+from abiforge.checkers.abicheck import snapshot
 
 _FORMAT = {"int": "<i", "float": "<f", "double": "<d", "long": "<q"}
 
@@ -195,3 +199,60 @@ def test_a_bitfield_of_another_width_is_no_rename() -> None:
     kinds = {c.kind for c in compare(old, new).changes}
     assert ChangeKind.UNION_FIELD_REMOVED in kinds
     assert ChangeKind.FIELD_RENAMED not in kinds
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ("clang", "castxml"))
+@pytest.mark.parametrize("place", ("named", "embedded", "anonymous"))
+def test_a_client_initializes_another_member(
+    tmp_path: Path, backend: str, place: str
+) -> None:
+    """The oracle is what ``{1}`` compiled against each header stores."""
+    if any(shutil.which(tool) is None for tool in ("gcc", backend)):
+        pytest.skip(f"requires gcc and {backend}")
+    header, client = {
+        "named": ("union V {{ {} }};", "union V v = {1};"),
+        "embedded": ("struct V {{ union {{ {} }} u; }};", "struct V v = {{1}};"),
+        "anonymous": ("struct V {{ union {{ {} }}; }};", "struct V v = {{1}};"),
+    }[place]
+    snapshots, stored = [], []
+    for side, members in (
+        ("1", "int i; float f;"),
+        ("2", "float f; int i;"),
+        ("3", "int i; unsigned f;"),
+    ):
+        root = tmp_path / side
+        root.mkdir()
+        api = root / "v.h"
+        tag = "union" if place == "named" else "struct"
+        api.write_text(f"{header.format(members)}\nint use(const {tag} V *v);\n")
+        (root / "v.c").write_text(
+            f'#include "v.h"\nint use(const {tag} V *v) {{ return v != 0; }}\n'
+        )
+        (root / "c.c").write_text(
+            f'#include <stdio.h>\n#include "v.h"\nint main(void) {{ {client}'
+            " return !fwrite(&v, sizeof v, 1, stdout); }\n"
+        )
+        lib = root / "libv.so"
+        for args in (
+            ["-shared", "-fPIC", "-o", str(lib), "v.c"],
+            ["-o", "client", "c.c"],
+        ):
+            subprocess.run(["gcc", *args], cwd=root, check=True)
+        stored.append(
+            subprocess.run(
+                [str(root / "client")], check=True, capture_output=True
+            ).stdout
+        )
+        snapshots.append(
+            snapshot(
+                lib, [api], version=side, is_cxx=False, backend=backend, gcc_options=""
+            )
+        )
+    assert stored[0] != stored[1] and stored[0] == stored[2]
+    swapped = compare(snapshots[0], snapshots[1])
+    assert [c.kind for c in swapped.changes] == [ChangeKind.UNION_FIRST_MEMBER_CHANGED]
+    kept = compare(snapshots[0], snapshots[2])
+    assert ChangeKind.UNION_FIRST_MEMBER_CHANGED.value not in {
+        c.kind.value for c in kept.changes
+    }
