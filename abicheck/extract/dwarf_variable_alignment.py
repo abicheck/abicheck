@@ -178,9 +178,13 @@ def _packs(gcc_options: str | None, tokens: Iterable[str]) -> bool:
     ``-fno-pack-struct`` takes back the bare option only: GCC and Clang keep
     the limit an earlier ``-fpack-struct=N`` set.
     """
+    try:
+        written = split_gcc_options(gcc_options or "")
+    except ValueError:  # malformed --gcc-options must not abort the dump
+        written = []
     spelled = [
         option
-        for option in (*split_gcc_options(gcc_options or ""), *tokens)
+        for option in (*written, *tokens)
         if option.startswith(("-fpack-struct", "-fno-pack-struct"))
     ]
     if any(option.startswith("-fpack-struct=") for option in spelled):
@@ -189,11 +193,16 @@ def _packs(gcc_options: str | None, tokens: Iterable[str]) -> bool:
 
 
 def build_packing_scoped(reader: _F) -> _F:
-    """Tell the DWARF readers under *reader* whether its options pack records."""
+    """Tell the DWARF readers under *reader* whether its options pack records.
+
+    The options are *reader*'s own keywords, or those of its ``compile`` context.
+    """
 
     @functools.wraps(reader)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        options = kwargs.get("gcc_options"), kwargs.get("gcc_option_tokens") or ()
+        context = kwargs.get("compile")
+        own = kwargs if context is None else vars(context)
+        options = own.get("gcc_options"), own.get("gcc_option_tokens") or ()
         token = _BUILD_PACKS.set(_packs(*options))
         try:
             return reader(*args, **kwargs)
