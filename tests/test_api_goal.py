@@ -16,7 +16,7 @@ import pytest
 from abiforge import goal
 from abiforge.model.api_basis import FAMILIES
 from abiforge.model.config import Toolchain, default_config
-from abiforge.model.edit_names import edited_names
+from abiforge.model.edit_names import edited_names, mentioned_names
 from abiforge.operators import OP_BY_NAME
 
 GCC = Toolchain("gcc", 13, "gcc", "g++")
@@ -191,12 +191,39 @@ def test_a_client_of_something_else_is_named(
         # An addition: its class, or its neighbours.
         ("struct S { int a; };", "struct S { int a; int m(); };", {"S"}),
         ("int f();", "int f(); int g();", {"f"}),
+        # What a neighbour's body names is no neighbour.
+        (
+            "int f(int v) { return v; }",
+            "int f(int v) { return v; } int g(int v);",
+            {"f"},
+        ),
         ("", "int g();", set()),
         ("int f(); /* one */", "int f(); /* two */", {"f"}),
     ],
 )
 def test_the_names_of_an_edit(old: str, new: str, names: set[str]) -> None:
     assert edited_names([(old, new)]) == names
+
+
+@pytest.mark.parametrize(
+    ("client", "mentions"),
+    [
+        # A variable of the client shares its name with a member of the library.
+        ("int main() { int r = 0; return r; }", False),
+        ("int main() { Calc r; }", False),
+        ("int main() { const char *r = text(); }", False),
+        ("void cb(int r) { use(r + 1); }", False),
+        ("int main() { int r = calc.r(); }", True),
+        ("int main() { int r = calc->r; }", True),
+        ("int main() { auto r = &Calc::r; }", True),
+        ("int main() { return 2 * r; }", True),
+        ("int main() { return r(1); }", True),
+    ],
+)
+def test_a_variable_of_the_client_mentions_no_member(
+    client: str, mentions: bool
+) -> None:
+    assert ("r" in mentioned_names(client)) == mentions
 
 
 def _survey(name: str) -> list[dict[str, str]]:

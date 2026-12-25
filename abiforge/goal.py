@@ -31,7 +31,7 @@ from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.config import Config
 from abiforge.model.edit_model import all_model_classes
 from abiforge.model.edit_model_api import FAMILIES
-from abiforge.model.edit_names import edited_names, identifiers
+from abiforge.model.edit_names import edited_names, mentioned_names
 from abiforge.model.expect import VERDICT_RANK
 from abiforge.model.seeds import SEEDS, Seed
 from abiforge.operators import OP_BY_NAME, EditOp
@@ -140,7 +140,7 @@ def unused(op: EditOp) -> str:
     # A name the header does not change is one the source does.
     names = edited_names(sides[0]) or edited_names(sides[1])
     clients = CONSUMERS[seed.name].values()
-    if not names or any(names & identifiers(text) for text in clients):
+    if not names or any(names & mentioned_names(text) for text in clients):
         return ""
     return f"no client names any of {', '.join(sorted(names))}"
 

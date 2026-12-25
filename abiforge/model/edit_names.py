@@ -18,7 +18,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-__all__ = ["edited_names", "identifiers"]
+__all__ = ["edited_names", "identifiers", "mentioned_names"]
 
 _COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 _TOKEN = re.compile(r'"[^"]*"|[A-Za-z_]\w*|\d[\w.]*|&&|::|\S')
@@ -50,6 +50,42 @@ def _is_name(token: str) -> bool:
 
 def identifiers(text: str) -> frozenset[str]:
     return frozenset(filter(_is_name, _tokens(text)))
+
+
+def mentioned_names(client: str) -> frozenset[str]:
+    """The names *client* takes from elsewhere. A variable of its own is no
+    mention of a member with the same name, unless that is accessed too."""
+    tokens = _tokens(client)
+    own: set[str] = set()
+    accessed: set[str] = set()
+    for i, token in enumerate(tokens):
+        if not _is_name(token):
+            continue
+        before = tokens[i - 1] if i else ""
+        after = tokens[i + 1] if i + 1 < len(tokens) else ""
+        if before in (".", "::") or tokens[max(i - 2, 0) : i] == ["-", ">"]:
+            accessed.add(token)
+        elif after in ("=", ";", "[", "{", ",", ")", "(") and _is_typed(tokens, i):
+            own.add(token)
+    return identifiers(client) - (own - accessed)
+
+
+#: Types, and what follows one before the name it declares.
+_TYPES = frozenset("bool char short int long signed unsigned float double auto".split())
+
+
+def _is_typed(tokens: Sequence[str], i: int) -> bool:
+    """``T name`` or ``T *name`` starts at the front of a statement or
+    parameter; elsewhere ``a * name`` is a product."""
+    j = i - 1
+    while j >= 0 and tokens[j] in ("*", "&", "&&", "const"):
+        j -= 1
+    if j < 0 or not (_is_name(tokens[j]) or tokens[j] in _TYPES):
+        return False
+    if j == i - 1:
+        return True
+    front = tokens[j - 1] if j else ";"
+    return tokens[j] in _TYPES or front in (";", "{", "}", "(", ",", "const")
 
 
 def _declared(tokens: Sequence[str]) -> frozenset[str]:
@@ -131,7 +167,7 @@ def _statements(tokens: list[str]) -> Iterator[_Statement]:
 def _names(old: str, new: str) -> frozenset[str]:
     before, after = _tokens(old), _tokens(new)
     statements = list(_statements(before))
-    known = _declared(before)
+    known = frozenset(name for s in statements for name in s.names)
     out: set[str] = set()
     for tag, i, j, p, q in SequenceMatcher(
         None, before, after, autojunk=False
