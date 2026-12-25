@@ -6,9 +6,9 @@
       "abicheck/dumper.py": "c06de0fea282e380479e9ec8620188fa2612dcf95ec1a11e7150845668ddae2b",
       "abicheck/dumper_clang.py": "ca47a0cab5601704c1d14f60ff934378826f596bc23d94762229ade4c99d8fd6",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
-      "abicheck/dwarf_metadata.py": "138cafcfffac2fa6f3fc4b36dfda795f9cbc281b6475c82a898e270cac19ee2b",
+      "abicheck/dwarf_metadata.py": "fcd29a15ade9cc0219900b1f2e5723a0baef075c52e82916cf71befcabf4c55b",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "602c445b8a5da7cd6621f6dd19c7d315a7e63d218b3a31e54a2f9cba137f1dc0",
+      "abicheck/dwarf_snapshot.py": "c0a5843880998041dd2ba5d12b29502a71e81e5254ee2566dc6149dae0f7b5c3",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
       "abicheck/dwarf_utils.py": "873597615939fee4551004ea6f40e7fa59d9a1ab0d3995547fbe1489faca779a",
@@ -390,10 +390,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "ebc2a2bbe1e1b573270b1e8dc2ffd3e9d1f0e31233a156b1f7b67bdee8f63d88",
+    "fingerprint": "b6aac7a58d93ce599ce649cf44b119db8a70e72ecff0183ee516f7659c4929c9",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares"
   },
   "resolver": {
     "files": {

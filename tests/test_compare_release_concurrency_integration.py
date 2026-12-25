@@ -321,7 +321,6 @@ class TestConcurrentReleaseWorkflow:
 
         # An operator budget turns the AST-costed admission gate off, so a
         # small runner cannot serialize the 2/4-worker runs this compares.
-        monkeypatch.setenv("ABICHECK_RELEASE_JOB_MEM_GIB", "1")
         # Level-1 member cap (`process_resources.python_parallelism`) would
         # otherwise hold a GIL build at 2 members whatever the resolver says.
         monkeypatch.setenv("ABICHECK_MEMBER_JOBS", "4")
@@ -405,7 +404,7 @@ class TestInstrumentedParallelReleaseMatchesStored:
         # The census hook is a worker-*thread* hazard; a forked member child
         # is single-threaded and its `censuses` appends would not reach here.
         monkeypatch.setenv("ABICHECK_MEMBER_PROCESSES", "0")
-        monkeypatch.setenv("ABICHECK_RELEASE_JOB_MEM_GIB", "1")
+        monkeypatch.setenv("ABICHECK_RELEASE_JOB_MEM_GIB", "0.25")
         # Level-1 member cap (`process_resources.python_parallelism`) would
         # otherwise hold a GIL build at 2 members whatever the resolver says.
         monkeypatch.setenv("ABICHECK_MEMBER_JOBS", "4")
@@ -673,6 +672,22 @@ class TestFanOutExceptionBoundaryInSitu:
         assert "const dense&" in str(failed["error"])
 
 
+#: Runs the CLI and records how many members each process fan-out was given.
+_COUNT_FORKED_MEMBERS = """
+import sys
+import abicheck.workflows.release_jobs as jobs
+import abicheck.workflows.release_member_processes as rmp
+from abicheck.cli import main
+jobs.release_jobs_mem_cap = lambda *_a, **_k: None  # not this host's free memory
+real, log = rmp.compare_members_in_processes, open(sys.argv.pop(1), "w")
+def spy(*args, **kwargs):
+    print(len(args[0]), file=log, flush=True)
+    return real(*args, **kwargs)
+rmp.compare_members_in_processes = spy
+main()
+"""
+
+
 @pytest.mark.integration
 class TestProcessFanOutMatchesThreads:
     """The forked-process member fan-out (GIL builds) renders the same bytes
@@ -684,39 +699,34 @@ class TestProcessFanOutMatchesThreads:
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        import abicheck.workflows.release_member_processes as rmp  # noqa: PLC0415
-        from abicheck.workflows import side_isolation  # noqa: PLC0415
-        from tests.test_compare_release import _invoke_combined  # noqa: PLC0415
-
         old_dir, new_dir, headers = release
-        monkeypatch.setenv("ABICHECK_RELEASE_JOB_MEM_GIB", "1")
+        monkeypatch.setenv("ABICHECK_RELEASE_JOB_MEM_GIB", "0.25")
         monkeypatch.setenv("ABICHECK_MEMBER_JOBS", "4")
-        # A test runner may hold helper threads; the children here run only
-        # abicheck code, so fork regardless to exercise the path.
-        monkeypatch.setattr(side_isolation, "fork_is_safe", lambda: True)
-        real = rmp.compare_members_in_processes
-        forked: list[int] = []
-
-        def spy(*args, **kwargs):  # type: ignore[no-untyped-def]
-            forked.append(len(args[0]))
-            return real(*args, **kwargs)
-
-        monkeypatch.setattr(rmp, "compare_members_in_processes", spy)
         rendered = {}
         for mode in ("1", "0"):
             monkeypatch.setenv("ABICHECK_MEMBER_PROCESSES", mode)
             # Cold each time: a warm snapshot cache would let the second
             # configuration skip the extraction the first one ran.
             monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / f"cache{mode}"))
-            forked.clear()
-            out = {f: tmp_path / f"{mode}.{f}" for f in ("json", "md")}
-            code, combined = _invoke_combined(
-                "compare", str(old_dir), str(new_dir),
-                "-H", str(headers / "common.h"),
-                "-o", f"json={out['json']}", "-o", f"markdown={out['md']}",
+            out = {f: tmp_path / f"{mode}.{f}" for f in ("json", "md", "forked")}
+            # A process of its own: this one may hold threads that earlier
+            # tests started, and a child forked beside them can wait forever
+            # on a lock one of them held.
+            done = subprocess.run(
+                [
+                    sys.executable, "-c", _COUNT_FORKED_MEMBERS, str(out["forked"]),
+                    "compare", str(old_dir), str(new_dir),
+                    "-H", str(headers / "common.h"),
+                    "-o", f"json={out['json']}", "-o", f"markdown={out['md']}",
+                ],
+                capture_output=True, text=True, timeout=600,
             )  # fmt: skip
-            assert forked == ([len(_MEMBERS)] if mode == "1" else []), mode
+            combined = done.stdout + done.stderr
+            forked = out["forked"].read_text().split()
+            assert forked == ([str(len(_MEMBERS))] if mode == "1" else []), combined
             assert "Error comparing" not in combined, combined
-            rendered[mode] = (code, out["json"].read_text(), out["md"].read_text())
+            rendered[mode] = (
+                done.returncode, out["json"].read_text(), out["md"].read_text(),
+            )  # fmt: skip
         assert rendered["1"][0] == 4
         assert rendered["1"] == rendered["0"]

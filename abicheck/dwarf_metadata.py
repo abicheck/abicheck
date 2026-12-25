@@ -522,8 +522,10 @@ def _process_enum_named(
         return
 
     byte_size = _attr_int(die, "DW_AT_byte_size")
-    if byte_size == 0 or "DW_AT_declaration" in die.attributes:
-        return  # its enumerators are in the definition, or nowhere
+    if byte_size == 0:
+        return
+    if "DW_AT_declaration" in die.attributes and name in meta.enums:
+        return  # an opaque declaration adds nothing to what is known
 
     enum = EnumInfo(name=name, underlying_byte_size=byte_size)
 
@@ -535,7 +537,7 @@ def _process_enum_named(
             if member_name:
                 enum.members[member_name] = member_val
 
-    if name not in meta.enums:
+    if name not in meta.enums or (enum.members and not meta.enums[name].members):
         meta.enums[name] = enum
     else:
         _record_odr_conflict(meta.enum_odr_conflicts, meta.enums[name], enum)

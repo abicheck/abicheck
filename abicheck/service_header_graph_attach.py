@@ -438,10 +438,8 @@ def _acquire_header_graph_ast(
     # when the clang acquisition raises. An empty artifact reads as "no
     # cache, nothing to store", which is exactly right for both.
     derived_projection = DerivedAstArtifact()
-    # Set when the projection below was *streamed* from an AST document, not
-    # read from a sidecar: the one case that still owes a cache write. `derived_projection.used` cannot say which
-    # of the two happened, and storing unconditionally would rewrite an
-    # identical sidecar on every warm run.
+    # Set when the projection was *streamed* from an AST document, not read from
+    # a sidecar: only then is a cache write owed (`used` does not say which).
     streamed_paths: list[Path] = []
     projection_locked: list[bool] = []
     handoff = current_ast_handoff()  # shares clang's AST with the dump
@@ -612,6 +610,8 @@ def _acquire_header_graph_ast(
             )
             ast_root, _resolved_kind, resolved_force_cpp = _dump_ast()
             if handoff is not None and derived_projection.value is DEFERRED:
+                # This dump can wait for one whose graph waits for the slot.
+                memo_scope.close()
                 handoff.hand_over(derived_projection, store_tree_projection)
                 ast_root, _resolved_kind, resolved_force_cpp = _dump_ast()
     except (SnapshotError, ValidationError) as exc:

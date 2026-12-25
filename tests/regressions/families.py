@@ -758,6 +758,7 @@ _F5 = tuple(
         "concurrency.gc_census_beside_live_thread",
         "concurrency.forked_child_unbounded_reap",
         "concurrency.caller_local_answer_published_to_shared_acquisition",
+        "concurrency.lock_held_across_a_wait_for_its_waiter",
         "serialization.pure_projection_mutates_its_own_input",
         "serialization.whole_document_materialised_to_write_it",
         "cache.hit_identity_follows_the_requested_path",
@@ -889,6 +890,7 @@ _F14 = (
     "extraction.dwarf_out_of_line_definition_dropped",
     "extraction.dwarf_lane_drops_a_recorded_fact",
     "extraction.portable_fact_read_on_one_architecture",
+    "extraction.declared_entity_dropped_with_its_definition",
     "compare.declaration_order_read_as_vtable_order",
     "extraction.variable_alignment_misread_as_declared",
 )

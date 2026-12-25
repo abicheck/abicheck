@@ -118,9 +118,17 @@ class ConsumerSet:
 
 
 def build_consumers(
-    seed: Seed, consumer: ResolvedConsumer, old: Built, out_dir: Path
+    seed: Seed,
+    consumer: ResolvedConsumer,
+    old: Built,
+    out_dir: Path,
+    library_year: int,
 ) -> ConsumerSet:
-    """Compile each shape against the old header and link it to the old library."""
+    """Compile each shape against the old header and link it to the old library.
+
+    *library_year* is the standard the library was built under: a client newer
+    than its library cannot use what the library's own standard left out.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     exes: dict[str, Path] = {}
     baseline: dict[str, RunResult] = {}
@@ -131,6 +139,7 @@ def build_consumers(
         cmd = compile_cmd(consumer.toolchain, consumer.std, consumer.flags, debug=False)
         cmd += [
             "-w",
+            f"-DEDIT_LIBRARY_STD={library_year}",
             "-I",
             str(old.dir),
             "-o",
@@ -366,7 +375,11 @@ class ExecutionOracle:
                 self._consumers[ckey]
                 if ckey in self._consumers
                 else build_consumers(
-                    seed, consumer, old, base / f"consumers-{consumer.id}"
+                    seed,
+                    consumer,
+                    old,
+                    base / f"consumers-{consumer.id}",
+                    config.std.year,
                 )
             )
             probe = (

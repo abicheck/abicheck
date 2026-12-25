@@ -100,6 +100,20 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="extraction.declared_entity_dropped_with_its_definition",
+        invariant=(
+            "An entity that debug information only declares is present with its "
+            "contents unknown. An enum whose definition left the binary read as "
+            "a removed type; a definition, wherever it stands, still wins."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_dwarf_opaque_enum.py",),
+        axes={
+            "units": ("defined", "declared", "declared then defined", "both"),
+            "compiler": ("gcc", "clang"),
+        },
+    ),
+    BugClass(
         id="abiforge.absent_attribute_read_as_absent_entity",
         invariant=(
             "An attribute that a member does not state is a value of that member, "

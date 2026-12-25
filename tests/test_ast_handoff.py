@@ -170,3 +170,30 @@ def test_the_dump_does_not_depend_on_the_size_the_graph_streams_from(
         )
         dumps.append(json.loads(out.read_text(), object_hook=_without_time))
     assert dumps[0] == dumps[1]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("name", sorted(_HEADERS))
+def test_release_sides_of_one_header_tree_do_not_wait_for_each_other(
+    name: str, tmp_path: Path
+) -> None:
+    """The castxml pass both sides share waits for one side's graph. That graph
+    must not wait for the other's, which waits for a dump that needs the pass."""
+    if not all(map(shutil.which, ("castxml", "clang++", "g++"))):
+        pytest.skip("needs castxml, clang++ and g++")
+    header, library = _library(tmp_path, name)
+    for side in ("old", "new"):
+        (tmp_path / side).mkdir()
+        for member in ("libone.so", "libtwo.so"):
+            shutil.copy(library, tmp_path / side / member)
+    for processes in ("0", "1"):
+        env = {
+            **os.environ,
+            "XDG_CACHE_HOME": str(tmp_path / f"cache-{processes}"),
+            "ABICHECK_MEMBER_PROCESSES": processes,
+            "ABICHECK_SIDE_PROCESSES": "0",
+        }
+        sides = [str(tmp_path / side) for side in ("old", "new")]
+        cmd = [*abicheck_command(), "compare", *sides, "-H", str(header)]
+        done = subprocess.run(cmd, env=env, timeout=120, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
