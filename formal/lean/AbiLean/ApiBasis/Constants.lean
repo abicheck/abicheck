@@ -53,8 +53,22 @@ private def threshold (v : Value) : Release :=
   { macros := [⟨"CN_THRESHOLD", none, .lit v⟩], functions := [⟨"cn_level", 0, fun _ => -1⟩] }
 
 private def release (minor : Int) : Release :=
-  { macros := [⟨"CN_VERSION_MINOR", none, num minor⟩]
+  { macros := [⟨"CN_VERSION_MAJOR", none, num 2⟩, ⟨"CN_VERSION_MINOR", none, num minor⟩,
+      ⟨"CN_VERSION_PATCH", none, num 0⟩]
     functions := [⟨"cn_minor", 0, fun _ => 9⟩] }
+
+private def format (version : Int) : Release :=
+  { macros := [⟨"CN_CONFIG_VERSION", none, num version⟩]
+    functions := [⟨"cn_load", 1, fun vs => nth vs 0 * 10⟩] }
+
+private def span (body : Expr) : Release := { macros := [⟨"CN_SPAN", none, body⟩] }
+private def eightAndFour : Expr := .op .add (num 8) (num 4)
+/-- `CN_SPAN * 2`. -/
+private def useSpan : List Use := [.value (.op .mul (.name "CN_SPAN") (num 2))]
+
+private def stride (step : Int) : Release :=
+  { macros := [⟨"_CN_STEP", none, num step⟩,
+      ⟨"CN_STRIDE", none, .op .mul (.name "_CN_STEP") (num 2)⟩] }
 
 private def scaleBy (k : Int) : Macro :=
   ⟨"CN_SCALE", some ["v"], .op .mul (.name "v") (num k)⟩
@@ -78,6 +92,10 @@ def macroEdits : List TextEdit := [
     [.value (.call "cn_grow" [.name "CN_RATIO"])],
   text "header_constant/macro_value_changed" "macro_release_bumped" (release 4) (release 5)
     [.value (.op .atLeast (.call "cn_minor" []) (.name "CN_VERSION_MINOR"))],
+  text "header_constant/macro_value_changed" "macro_format_version_raised" (format 1) (format 2)
+    [.value (.call "cn_load" [.name "CN_CONFIG_VERSION"])],
+  text "header_constant/macro_value_changed" "macro_changed_through_reserved" (stride 4) (stride 5)
+    [.value (.name "CN_STRIDE")],
   text "header_constant/macro_value_changed" "header_constant_changed"
     { constants := [⟨"EDIT_LIMIT", .int 16, true⟩] }
     { constants := [⟨"EDIT_LIMIT", .int 32, true⟩] } [.value (.name "EDIT_LIMIT")],
@@ -90,6 +108,8 @@ def macroEdits : List TextEdit := [
     [.value (.op .less (.call "cn_level" []) (.name "CN_THRESHOLD"))],
   capacityEdit "macro_respelled" "macro_written_as_expression"
     (capacity [items (.op .mul (num 4) (num 4))]),
+  text "header_constant/macro_respelled" "macro_lost_parentheses" (span eightAndFour)
+    (span (.bare eightAndFour)) useSpan,
   capacityEdit "macro_became_constant" "macro_became_enumerator"
     (capacity [] [⟨"CN_MAX_ITEMS", .int 16, true⟩]),
   scaleEdit "function_macro_added" "function_macro_added_beside"
@@ -235,6 +255,14 @@ def rows : List Row := edits.map TextEdit.row
 
 /-- Every old source compiles, links and runs against the old release. -/
 theorem old_side_valid : edits.all TextEdit.wellFormed = true := by decide +kernel
+
+/-- A replacement list loses its parentheses: the client's 24 becomes the 16 of
+`8 + 4 * 2`. A client that writes nothing beside the name sees no change. -/
+theorem parentheses_are_part_of_a_macro :
+    results (span eightAndFour) useSpan = [some (.value (.int 24))] ∧
+      results (span (.bare eightAndFour)) useSpan = [some (.value (.int 16))] ∧
+      results (span (.bare eightAndFour)) [.value (.name "CN_SPAN")] =
+        results (span eightAndFour) [.value (.name "CN_SPAN")] := by decide +kernel
 
 /-! ## Header text is in no symbol, for every release and client -/
 

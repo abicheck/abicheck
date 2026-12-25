@@ -36,7 +36,8 @@ from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
 from abicheck.model.entities import EnumMember, EnumType
 from abicheck.model.fact import Fact
-from abicheck.model.macro_definitions import MacroTable, encode, evaluate
+from abicheck.model.macro_constants import evaluate
+from abicheck.model.macro_definitions import MacroTable, encode
 from abicheck.model.public_macro_values import ALL_NAMES, NAMES_KEY
 from abicheck.serialization import load_snapshot, save_snapshot
 from abicheck.workflows.dump.native import run_dump
@@ -96,7 +97,10 @@ def _headers() -> tuple[str, str]:
     for side in (0, 1):
         lines = [
             "#pragma once",
-            f"#define LIB_VERSION {side}",
+            "#define LIB_VERSION_MAJOR 1",
+            f"#define LIB_VERSION_MINOR {side}",
+            "#define LIB_VERSION_PATCH 0",
+            "#define LIB_VERSION (LIB_VERSION_MAJOR * 100 + LIB_VERSION_MINOR)",
             "#define BASE 3",
             "#define TWICE(v) ((v) * 2)",
         ]
@@ -175,7 +179,7 @@ def test_every_form_agrees_with_a_compiled_client(tmp_path: Path, backend: str) 
             # The value moved, or only the type did.
             moved = old.split(maxsplit=1)[1] != new.split(maxsplit=1)[1]
             assert kind is (VALUE if moved else EXPANSION), case
-    assert found == {"LIB_VERSION": ChangeKind.PUBLIC_MACRO_VERSION_CHANGED}
+    assert found == {"LIB_VERSION": VERSION, "LIB_VERSION_MINOR": VERSION}
 
 
 @pytest.mark.parametrize(
@@ -187,7 +191,7 @@ def test_every_form_agrees_with_a_compiled_client(tmp_path: Path, backend: str) 
         ("-1 < 1L", False, ("int", 1)),
         ("-7 / 2", False, ("int", -3)),
         ("-7 % 2", False, ("int", -1)),
-        ("(uint8_t)-1", False, ("unsigned 8-bit", 255)),
+        ("(uint8_t)-1", False, ("unsigned char", 255)),
         ("(uint8_t)-1 + 0", False, ("int", 255)),
         ("(size_t)-1", False, ("unsigned long", 2**64 - 1)),
         ("'a'", True, ("char", 97)),
@@ -271,8 +275,9 @@ def _found(old: AbiSnapshot, new: AbiSnapshot) -> list[tuple[ChangeKind, str]]:
         (" __attribute__((visibility", " __attribute__((x)) y", EXPANSION),
         (" f", " g", EXPANSION),
         ("(x) #x", "(x) (x)", EXPANSION),
-        (" open", "(p) open64(p)", EXPANSION),
-        ("(p) open64(p)", " open", EXPANSION),
+        # Nothing says that `open` is a function a use of N calls.
+        (" open", "(p) open64(p)", VALUE),
+        ("(p) open64(p)", " open", VALUE),
         ("(a, ...) f(a)", "(...) f(1)", EXPANSION),
         ("(a, ...) f(a)", "(a) f(a)", VALUE),
         ("(a) f(a)", "(a, b, ...) f(a)", VALUE),
@@ -288,9 +293,11 @@ def test_two_definitions(before: str, after: str, kind: ChangeKind | None) -> No
     ("name", "kind"),
     [
         ("LIB_VERSION", VERSION),
-        ("LIB_VERSION_MAJOR", VERSION),
+        ("LIB_VERSION_STRING", VERSION),
         ("LIB_VER_NUM", VERSION),
-        ("ZLIB_VERNUM", VERSION),
+        ("LIB_VERNUM", VERSION),
+        ("LIB_CONFIG_VERSION", VALUE),
+        ("TLS_VERSION", VALUE),
         ("LIB_ABI_VERSION", VALUE),
         ("LIB_API_VERSION_MAJOR", VALUE),
         ("LIB_PROTOCOL_VERSION", VALUE),
@@ -300,8 +307,58 @@ def test_two_definitions(before: str, after: str, kind: ChangeKind | None) -> No
     ],
 )
 def test_a_release_number_is_no_contract(name: str, kind: ChangeKind) -> None:
+    release = {f"LIB_VERSION_{part}": " 1" for part in ("MAJOR", "MINOR", "PATCH")}
+    later = {**release, "LIB_VERSION_PATCH": " 2"}
     for old, new in ((" 1", " 2"), (' "1.0"', ' "1.1"')):
-        assert _found(_snapshot({name: old}), _snapshot({name: new})) == [(kind, name)]
+        before, after = {name: old}, {name: new}
+        # The name alone lowers nothing.
+        assert _found(_snapshot(before), _snapshot(after)) == [(VALUE, name)]
+        # Nor does it beside a release that is the same, or an earlier one.
+        assert _found(
+            _snapshot({**release, **before}), _snapshot({**release, **after})
+        ) == [(VALUE, name)]
+        assert (VALUE, name) in _found(
+            _snapshot({**later, **before}), _snapshot({**release, **after})
+        )
+        assert dict(
+            (n, k)
+            for k, n in _found(
+                _snapshot({**release, **before}), _snapshot({**later, **after})
+            )
+        ) == {name: kind, "LIB_VERSION_PATCH": VERSION}
+
+
+def test_a_dotted_string_states_the_release_of_its_stem() -> None:
+    old = {"ZLIB_VERSION": ' "1.2.13"', "ZLIB_VERNUM": " 0x12d0", "Z_BEST": " 9"}
+    new = {"ZLIB_VERSION": ' "1.3.1"', "ZLIB_VERNUM": " 0x1310", "Z_BEST": " 8"}
+    assert _found(_snapshot(old), _snapshot(new)) == [
+        (VERSION, "ZLIB_VERNUM"),
+        (VERSION, "ZLIB_VERSION"),
+        (VALUE, "Z_BEST"),
+    ]
+
+
+def test_a_macro_that_only_reads_the_release_follows_it() -> None:
+    def side(minor: int, factor: int) -> AbiSnapshot:
+        return _snapshot(
+            {
+                "L_VERSION_MAJOR": " 1",
+                "L_VERSION_MINOR": f" {minor}",
+                "L_VERSION_MICRO": " 0",
+                "L_AT_LEAST": f"(m) (L_VERSION_MINOR * {factor} >= (m))",
+                "L_LIMIT": f" (4 * {factor})",
+            }
+        )
+
+    assert _found(side(1, 1), side(2, 1)) == [
+        (VERSION, "L_AT_LEAST"),
+        (VERSION, "L_VERSION_MINOR"),
+    ]
+    assert _found(side(1, 1), side(2, 3)) == [
+        (EXPANSION, "L_AT_LEAST"),
+        (VALUE, "L_LIMIT"),
+        (VERSION, "L_VERSION_MINOR"),
+    ]
 
 
 def test_a_declaration_that_takes_the_name_over_is_not_a_removal() -> None:
@@ -326,7 +383,12 @@ def test_the_verdict_follows_what_the_definitions_prove() -> None:
         ({"A": " 1"}, {"A": " 2"}, Verdict.API_BREAK),
         ({"A": "(x) x"}, {"A": "(x) -x"}, Verdict.COMPATIBLE_WITH_RISK),
         ({}, {"A": " 1"}, Verdict.COMPATIBLE),
-        ({"L_VERSION": " 1"}, {"L_VERSION": " 2"}, Verdict.COMPATIBLE),
+        (
+            {"L_VERSION": ' "1.0.0"'},
+            {"L_VERSION": ' "1.0.1"'},
+            Verdict.COMPATIBLE,
+        ),
+        ({"L_VERSION": " 1"}, {"L_VERSION": " 2"}, Verdict.API_BREAK),
         ({"A": " 4"}, {"A": " (2 + 2)"}, Verdict.NO_CHANGE),
     ):
         assert compare(_snapshot(old), _snapshot(new)).verdict is verdict, (old, new)
@@ -366,7 +428,7 @@ def test_the_source_replay_reads_an_edit_as_the_header_does(
 def test_one_finding_for_a_macro_that_became_a_declaration(kind: ChangeKind) -> None:
     """The header tier knows the value and the arguments; the replay does not."""
     (replay,) = diff_source_abi(
-        _surface({"N": " 1", "M": " 1"}), _surface({"M": " 1"}), {"N"}
+        _surface({"N": " 1", "M": " 1"}), _surface({"M": " 1"}), ({}, {"N": ()})
     )
     assert replay.kind is EXPANSION
     replay.evidence_category = SOURCE_REPLAY_EVIDENCE

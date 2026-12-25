@@ -37,6 +37,9 @@ inductive Expr where
   | op (o : Op) (l r : Expr)
   /-- A local variable of an inline body: `auto x = e; return body;`. -/
   | local (x : String) (e body : Expr)
+  /-- A replacement list with no parentheses around it. Behind an operator of
+  the client its own operators bind by precedence. -/
+  | bare (e : Expr)
 
 /-! ## The preprocessor -/
 
@@ -62,6 +65,27 @@ def subst : Nat → Env → Expr → Expr
     | .op o l r => .op o (subst n env l) (subst n env r)
     | .local x v b =>
       .local x (subst n env v) (subst n (env.filter fun e => e.1 ≠ x) b)
+    | .bare b => .bare (subst n env b)
+
+/-- C11 6.5.5 to 6.5.8: the larger binds tighter. -/
+def Op.binds : Op → Nat
+  | .mul => 4
+  | .add => 3
+  | .shl => 2
+  | .less | .atLeast => 1
+
+/-- `l o r` where `r` may be written without parentheses. -/
+def joinRight (o : Op) (l r : Expr) : Expr :=
+  match r with
+  | .bare (.op p a b) => if p.binds ≤ o.binds then .op p (.op o l a) b else .op o l r
+  | _ => .op o l r
+
+/-- 6.10.3p9 replaces tokens: `8 + 4` before `* 2` is `8 + (4 * 2)`. -/
+def join (o : Op) (l r : Expr) : Expr :=
+  match l with
+  | .bare (.op p a b) =>
+    if p.binds < o.binds then .op p a (joinRight o b r) else joinRight o l r
+  | _ => joinRight o l r
 
 /-- All results, or `none` when one is missing. -/
 def every {α : Type} : List (Option α) → Option (List α)
@@ -79,9 +103,10 @@ def expand (ms : List Macro) : Nat → List String → Expr → Option Expr
   | 0, _, _ => none
   | n + 1, hidden, e => match e with
     | .lit v => some (.lit v)
-    | .op o l r => do some (.op o (← expand ms n hidden l) (← expand ms n hidden r))
+    | .op o l r => do some (join o (← expand ms n hidden l) (← expand ms n hidden r))
     | .local x v b =>
       do some (.local x (← expand ms n hidden v) (← expand ms n hidden b))
+    | .bare b => do some (.bare (← expand ms n hidden b))
     | .name x => match macroNamed ms hidden x with
       -- 6.10.3p10: a function-like macro's name alone is not an invocation.
       | some { params := none, body, .. } => expand ms n (x :: hidden) body
@@ -233,6 +258,7 @@ def compile (r : Release) (constant : Bool) : Nat → Expr → Option (Value × 
   | 0, _ => none
   | n + 1, e => match e with
     | .lit v => some (v, [])
+    | .bare b => compile r constant n b
     | .name x => do
       let c ← r.constants.find? fun c => c.name = x
       if c.isPublic then some (c.value, []) else none

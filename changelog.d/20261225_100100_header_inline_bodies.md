@@ -7,6 +7,8 @@
   (`COMPATIBLE_WITH_RISK`) with CastXML and Clang. A renamed parameter, local or
   member, a type written through another alias, and an `assert` that only moved
   to another line are no change. When the body also gained a call or a read of
-  library data, the finding for that dependency is the only one. Function
+  library data, the finding for that dependency is the only one. A public
+  body is also reported when a private helper, constructor, destructor, constant,
+  enumerator or variable it is compiled with changed. Public function
   template bodies still need source replay. Create new snapshots on both sides
   to use this.

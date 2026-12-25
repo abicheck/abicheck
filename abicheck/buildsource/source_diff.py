@@ -30,10 +30,9 @@ binary break.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection
 from dataclasses import replace
 
-from ..compare.source_macro_diff import changed_macros, removed_macros
+from ..compare.source_macro_diff import Declared, changed_macros, removed_macros
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .concept_diff import diff_concepts as _diff_concepts
@@ -311,11 +310,11 @@ def _revision_mismatch_coverage(old: SourceAbiSurface, new: SourceAbiSurface) ->
 
 
 def diff_source_abi(
-    old: SourceAbiSurface, new: SourceAbiSurface, declared: Collection[str] = ()
+    old: SourceAbiSurface, new: SourceAbiSurface, declared: Declared = ({}, {})
 ) -> list[Change]:
     """Return source-replay findings for the old→new source-surface transition.
 
-    *declared* names what the header tier saw declared in the new headers.
+    *declared* names what the header tier saw declared in the headers of each side.
 
     The result is an ordinary list of :class:`Change` objects ready to fold into
     a ``DiffResult`` and run through the existing verdict/policy pipeline.
@@ -528,12 +527,12 @@ def _diff_macros(
     old: SourceAbiSurface,
     new: SourceAbiSurface,
     compat: FactCompatibility,
-    declared: Collection[str],
+    declared: Declared,
 ) -> list[Change]:
     """Compare public macro replacements and invocation forms on comparable surfaces."""
     found = []
     if compat.structured_content_comparable:
-        found = changed_macros(old, new)
+        found = changed_macros(old, new, declared)
     # A removal needs comparable surfaces and affirmative new-side facts.
     # Missing extraction on the replacement cannot establish disappearance.
     if (

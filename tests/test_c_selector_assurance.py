@@ -208,7 +208,6 @@ _ENUM = _GUARDED.replace("{}", "enum {{ PX_A = 1 }};\n{}")
 _DEFAULT = "#ifndef PX_A\n#define PX_A {}\n#endif\n"
 _OPAQUE = "struct px; typedef struct qx qx; int px_set(struct px *p, qx *q);\n"
 _VALUE = ChangeKind.PUBLIC_MACRO_VALUE_CHANGED
-_EXPANSION = ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED
 #: name -> (old headers, new headers, the expected note's prefix or finding)
 _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | ChangeKind | None]] = {
     "guard": ({"api.h": _GUARDED.format("")},) * 2 + (None,),
@@ -242,7 +241,8 @@ _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | ChangeKind | None]
     "expression_over_typedef": (
         {"api.h": _GUARDED.format("typedef int PX_T;\n")},
         {"api.h": _GUARDED.format("typedef int PX_T;\n#define PX_T (1 << 2)\n")},
-        _EXPANSION,
+        # `PX_T x;` is no declaration any more.
+        _VALUE,
     ),
     "enumerator_named_as_macro": (
         {"api.h": _ENUM.format("")},

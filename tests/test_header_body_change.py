@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import platform
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -24,12 +25,15 @@ from abicheck.model.graph_facts import CONF_HIGH, GraphNode
 from abicheck.model.source_graph import SourceGraphSummary
 from abicheck.model.source_graph_coverage import (
     HEADER_BODY_HASH_ATTR,
+    changed_header_bodies,
+    joined_header_bodies,
     same_header_body,
 )
 
 _BODY = ChangeKind.INLINE_BODY_CHANGED
 
-#: name -> (old header, new header, client expression)
+#: name -> (old header, new header, client expression). What stands before a form
+#: feed is in a header the public one includes.
 _EDITS: dict[str, tuple[str, str, str]] = {
     "literal": (
         "inline int f(int v) { return v * 2; }",
@@ -98,7 +102,83 @@ _EDITS: dict[str, tuple[str, str, str]] = {
         "inline int f(int v) { return 9 + v; }",
         "f(n)",
     ),
+    "private_helper": (
+        "namespace detail { inline int h(int v) { return v + 1; } }\\finline int f(int v) { return detail::h(v); }",
+        "namespace detail { inline int h(int v) { return v + 2; } }\\finline int f(int v) { return detail::h(v); }",
+        "f(n)",
+    ),
+    "private_helper_renamed_local": (
+        "namespace detail { inline int h(int v) { int a = v; return a * 3; } }\\finline int f(int v) { return detail::h(v); }",
+        "namespace detail { inline int h(int v) { int b = v; return b * 3; } }\\finline int f(int v) { return detail::h(v); }",
+        "f(n)",
+    ),
+    "private_template": (
+        "namespace detail { template <class T> T h(T v) { return v + 1; } }\\finline int f(int v) { return detail::h(v); }",
+        "namespace detail { template <class T> T h(T v) { return v + 2; } }\\finline int f(int v) { return detail::h(v); }",
+        "f(n)",
+    ),
+    "private_constructor": (
+        "namespace detail { struct H { int x; H(int v) : x(v + 1) {} }; }\\finline int f(int v) { detail::H h(v); return h.x; }",
+        "namespace detail { struct H { int x; H(int v) : x(v + 2) {} }; }\\finline int f(int v) { detail::H h(v); return h.x; }",
+        "f(n)",
+    ),
+    "private_destructor": (
+        "int g(int); namespace detail { struct H { ~H() { g(1); } }; }\\finline int f(int v) { detail::H h; return v; }",
+        "int g(int); namespace detail { struct H { ~H() { g(2); } }; }\\finline int f(int v) { detail::H h; return v; }",
+        "f(n)",
+    ),
+    "constructor_two_calls_away": (
+        "namespace detail { struct I { int x; I(int v) : x(v + 1) {} }; struct H { I i; H(int v) : i(v) {} }; inline int g(int v) { H h(v); return h.i.x; } }\\finline int f(int v) { return detail::g(v); }",
+        "namespace detail { struct I { int x; I(int v) : x(v + 2) {} }; struct H { I i; H(int v) : i(v) {} }; inline int g(int v) { H h(v); return h.i.x; } }\\finline int f(int v) { return detail::g(v); }",
+        "f(n)",
+    ),
+    "private_variable": (
+        "namespace detail { static int start = 1; }\\finline int f(int v) { return v + detail::start; }",
+        "namespace detail { static int start = 2; }\\finline int f(int v) { return v + detail::start; }",
+        "f(n)",
+    ),
+    "unused_private_helper": (
+        "namespace detail { inline int u(int v) { return v + 1; } inline int h(int v) { return v + 7; } }\\finline int f(int v) { return detail::h(v); }",
+        "namespace detail { inline int u(int v) { return v + 2; } inline int h(int v) { return v + 7; } }\\finline int f(int v) { return detail::h(v); }",
+        "f(n)",
+    ),
+    "private_constant": (
+        "class S { static constexpr int K = 2; public: int get(int v) const { return v * K; } };",
+        "class S { static constexpr int K = 3; public: int get(int v) const { return v * K; } };",
+        "S().get(n)",
+    ),
+    "private_enumerator": (
+        "class S { enum { Z = 4, K }; public: int get(int v) const { return v * K; } };",
+        "class S { enum { Z = 5, K }; public: int get(int v) const { return v * K; } };",
+        "S().get(n)",
+    ),
+    "unread_private_constant": (
+        "class S { static constexpr int K = 2, U = 1; public: int get(int v) const { return v * K; } };",
+        "class S { static constexpr int K = 2, U = 9; public: int get(int v) const { return v * K; } };",
+        "S().get(n)",
+    ),
+    "static_overload": (
+        "static inline int f(int v) { return v + 1; } "
+        "static inline int f(double) { return 9; }",
+        "static inline int f(int v) { return v + 2; } "
+        "static inline int f(double) { return 9; }",
+        "f(n)",
+    ),
+    "static_overload_added": (
+        "namespace z {} static inline int f(int v) { return v + 1; }",
+        "namespace z {} static inline int f(int v) { return v + 1; } "
+        "static inline int f(double) { return 9; }",
+        "f(n)",
+    ),
 }
+
+
+def _write(root: Path, text: str) -> None:
+    detail, _, body = text.rpartition("\f")
+    root.mkdir()
+    (root / "detail.h").write_text(f"#pragma once\n{detail}\n")
+    include = '#include "detail.h"\n' if detail else ""
+    (root / "api.h").write_text(f"#pragma once\n{include}{body}\nint api(void);\n")
 
 
 def _assembly(root: Path, use: str) -> str:
@@ -110,7 +190,8 @@ def _assembly(root: Path, use: str) -> str:
         capture_output=True,
         check=True,
     ).stdout
-    return text
+    # The number of a label counts the functions before it.
+    return re.sub(r"\.LF([BE])\d+", r".LF\1", text)
 
 
 def _report(tmp_path: Path, backend: str, old: str, new: str) -> tuple[str, set[str]]:
@@ -121,8 +202,7 @@ def _report(tmp_path: Path, backend: str, old: str, new: str) -> tuple[str, set[
     headers: list[object] = []
     for side, body in (("old", old), ("new", new)):
         root = tmp_path / side
-        root.mkdir()
-        (root / "api.h").write_text(f"#pragma once\n{body}\nint api(void);\n")
+        _write(root, body)
         subprocess.run(
             ["g++", "-g0", "-s", "-shared", "-fPIC", "-xc++", "-"]
             + ["-o", root / "libapi.so"],
@@ -147,12 +227,29 @@ def _report(tmp_path: Path, backend: str, old: str, new: str) -> tuple[str, set[
 def test_a_finding_needs_another_compiled_body(
     tmp_path: Path, backend: str, name: str
 ) -> None:
-    old, new, use = (part.replace("\\n", "\n") for part in _EDITS[name])
+    old, new, use = (
+        part.replace("\\n", "\n").replace("\\f", "\f") for part in _EDITS[name]
+    )
     verdict, kinds = _report(tmp_path, backend, old, new)
     changed = _assembly(tmp_path / "old", use) != _assembly(tmp_path / "new", use)
     assert (_BODY.value in kinds) is changed, kinds
     if changed:
         assert verdict == "COMPATIBLE_WITH_RISK"
+
+
+@pytest.mark.integration
+@pytest.mark.known_gap_canary
+@pytest.mark.skipif(platform.system() != "Linux", reason="stripped ELF")
+def test_the_constructor_of_a_private_template_is_not_compared(tmp_path: Path) -> None:
+    old, new = (
+        "namespace detail { template <class T> struct H { T x; "
+        f"H(T v) : x(v + {n}) {{}} }}; }}\f"
+        "inline int f(int v) { detail::H<int> h(v); return h.x; }"
+        for n in (1, 2)
+    )
+    verdict, _ = _report(tmp_path, "clang", old, new)
+    assert _assembly(tmp_path / "old", "f(n)") != _assembly(tmp_path / "new", "f(n)")
+    assert verdict == "NO_CHANGE"
 
 
 @pytest.mark.integration
@@ -195,13 +292,18 @@ def _unit(*nodes: dict[str, object]) -> dict[str, object]:
         _function("f", "1", loc={"file": "/usr/include/c++/13/vector"}),
         _function("f", "1", isImplicit=True),
         _function("f", "1", explicitlyDefaulted="default"),
-        {"kind": "FunctionTemplateDecl", "inner": [_function("f", "1")]},
     ],
 )
 def test_a_body_nobody_wrote_here_is_seen_and_not_compared(
     node: dict[str, object],
 ) -> None:
     assert collect_function_bodies(_unit(node)) == {"_Z1fv": ""}
+
+
+def test_a_template_body_is_marked_as_a_helper() -> None:
+    template = {"kind": "FunctionTemplateDecl", "inner": [_function("f", "1")]}
+    plain = collect_function_bodies(_unit(_function("f", "1")))
+    assert collect_function_bodies(_unit(template)) == {"_Z1fv": f"~{plain['_Z1fv']}"}
 
 
 def test_a_body_written_twice_keeps_its_fingerprint() -> None:
@@ -216,6 +318,13 @@ def test_a_body_written_twice_keeps_its_fingerprint() -> None:
 def test_two_fingerprints_match_on_either_part() -> None:
     assert same_header_body("a:b", "a:c") and same_header_body("a:b", "d:b")
     assert not same_header_body("a:b", "b:a")
+
+
+def test_of_several_functions_the_shared_ones_are_compared() -> None:
+    before = joined_header_bodies({"_ZL1fi": "a:b", "_ZL1fd": "c:d"})
+    after = joined_header_bodies({"_ZL1fi": "x:y", "_ZL1fc": "e:f", "_ZL1fd": "c:z"})
+    assert changed_header_bodies(before, after) == ["_ZL1fi"]
+    assert same_header_body(before, joined_header_bodies({"_ZL1fc": "e:f"}))
 
 
 def _graph(print_: str, visibility: str = "public_header") -> SourceGraphSummary:

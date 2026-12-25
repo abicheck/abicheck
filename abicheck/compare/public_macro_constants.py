@@ -5,12 +5,15 @@ A macro has no symbol: a built client has its expansion compiled in, and only a
 rebuilt one meets the new definition. So no finding here is a binary break. What
 each one says follows from what the two definitions prove:
 
-* a name that is gone, takes other arguments, or is another constant is a source
-  break (``PUBLIC_MACRO_REMOVED``, ``PUBLIC_MACRO_VALUE_CHANGED``);
+* a name that is gone, takes other arguments, is another constant, or replaces a
+  declared name by text no use of it can hold is a source break
+  (``PUBLIC_MACRO_REMOVED``, ``PUBLIC_MACRO_VALUE_CHANGED``);
 * an expansion that differs with no proof of what a use then gives is a risk
   (``PUBLIC_MACRO_EXPANSION_CHANGED``);
-* two spellings of one constant, and specifiers a declaration carries
-  (``API_EXPORT``), are no change of the macro.
+* the release number of the library is another one in every release
+  (``PUBLIC_MACRO_VERSION_CHANGED``);
+* two spellings of one constant, and specifiers that change nothing a client
+  declares with them (``API_EXPORT``), are no change of the macro.
 """
 
 from __future__ import annotations
@@ -20,11 +23,8 @@ from typing import TYPE_CHECKING
 from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.macro_definitions import (
-    Definition,
-    MacroTable,
-    evaluate,
-)
+from ..model.macro_constants import evaluate
+from ..model.macro_definitions import MacroTable
 from ..model.public_macro_values import (
     ALL_NAMES,
     CONTEXT_KEYS,
@@ -33,12 +33,20 @@ from ..model.public_macro_values import (
     SELF_VALUE,
     UNMODELLED_VALUE,
 )
-from ..model.surface_facts import is_header_declared
 from .macro_definition_change import (
+    MacroComparison,
     expansion_changed,
-    macro_definition_change,
+    macro_became_declaration,
+    macro_change,
     macro_removed,
     value_changed,
+)
+from .macro_hidden_names import (
+    ClientNames,
+    client_names,
+    enumerators,
+    member_names,
+    replaced_declaration,
 )
 
 if TYPE_CHECKING:
@@ -67,20 +75,11 @@ def _is_cxx(snapshot: AbiSnapshot) -> bool:
     return snapshot.language_profile != "c"
 
 
-def _enumerators(snapshot: AbiSnapshot) -> dict[str, str]:
-    return {
-        member.name: str(member.value)
-        for enum in snapshot.declarations.enums
-        if enum.is_scoped is not True and "::" not in (enum.qualified_name or "")
-        for member in enum.members
-    }
-
-
 def selector_values(snapshot: AbiSnapshot) -> dict[str, str]:
     """What an unscoped C name reads as in a client: its enumeration constant,
     unless a macro replaces it. ``#define NAME NAME`` replaces nothing. A macro
     that is an integer constant expression reads as its value."""
-    values = _enumerators(snapshot)
+    values = enumerators(snapshot)
     entries = snapshot.public_macro_constants or {}
     table = MacroTable(entries)
     for name, value in entries.items():
@@ -105,22 +104,21 @@ def _is_integer(value: str) -> bool:
 def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Macros of the old header, read from the two inventories alone.
 
-    A name another declaration of the new header takes over is compared by
-    :func:`diff_public_macro_declarations`, which needs that declaration."""
+    A name another declaration of the new header takes over, or that stands for
+    a function on one side, is compared by :func:`diff_public_macro_declarations`,
+    which needs that declaration."""
     if not _comparable(old, new)[0]:
         return []
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     if not has_all_names(old, new):
         return _plain_integer_changes(left, right)
-    before, after = MacroTable(left), MacroTable(right)
-    changes = []
-    for name in sorted(left.keys() & right.keys()):
-        a, b = before.get(name), after.get(name)
-        if name.isidentifier() and a is not None and b is not None:
-            change = macro_definition_change(name, before, after, _is_cxx(old))
-            if change is not None:
-                changes.append(change)
-    return changes
+    macros = MacroComparison(MacroTable(left), MacroTable(right), cxx=_is_cxx(old))
+    return [
+        change
+        for name in macros.names()
+        if not macros.needs_declaration(name)
+        and (change := macro_change(macros, name)) is not None
+    ]
 
 
 def _plain_integer_changes(left: dict[str, str], right: dict[str, str]) -> list[Change]:
@@ -177,64 +175,75 @@ def _both_macros(left: dict[str, str], right: dict[str, str], name: str) -> bool
     "public_macro_declarations", requires_support=_comparable, support_is_trigger=True
 )
 def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Macro names only one header defines, next to the declarations a client
-    writes the same way. Needs inventories that hold every name."""
+    """Macros whose uses a declaration decides: a name only one header defines,
+    next to what the other one declares, and a name that stands for a function.
+    Needs inventories that hold every name."""
     if not _comparable(old, new)[0] or not has_all_names(old, new):
         return []
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     before, after = MacroTable(left), MacroTable(right)
     old_values, new_values = selector_values(old), selector_values(new)
-    constants = {**new.declarations.constants, **_enumerators(new)}
-    functions: dict[str, set[int]] = {}
-    for f in new.declarations.functions:
-        if is_header_declared(f):
-            functions.setdefault(f.name, set()).add(len(f.params))
-    changes = []
-    for name in sorted(left.keys() - right.keys()):
+    known, declared, cxx = client_names(old), client_names(new), _is_cxx(old)
+    macros = MacroComparison(
+        before, after, cxx=cxx, old_calls=known.calls, new_calls=declared.calls
+    )
+    changes = [
+        change
+        for name in macros.names()
+        if macros.needs_declaration(name) and (change := macro_change(macros, name))
+    ]
+    for name in sorted(before.public_names() - right.keys()):
         d = before.get(name)
-        if name.isidentifier() and d is not None:
-            changes.append(
-                _became_constant(name, d, old_values[name], constants)
-                or _became_function(name, d, functions.get(name, set()))
-                or macro_removed(name, d.spelling())
-            )
-    declared = declared_names(old)
-    for name in sorted(right.keys() - left.keys()):
-        d = after.get(name)
-        if not name.isidentifier() or d is None:
-            continue
-        shown = d.spelling()
-        if name in old_values and _is_integer(new_values[name]):
-            continue  # An enumerator's value: the detector above.
-        if name in declared or name in old_values:
-            what = (
-                f"New public macro {name!r} replaces the declaration of that name. "
-                "Rebuilt code gets the macro; built code keeps the declaration."
-            )
-            changes.append(expansion_changed(name, "", shown, what))
-            continue
+        if d is None or after.context(name) is not None:
+            continue  # It moved into a header this one includes.
         changes.append(
-            Change(
+            _became_constant(name, before, old_values[name], declared, cxx)
+            or _became_other(name, before, declared, cxx)
+            or macro_removed(name, d.spelling())
+        )
+    added = sorted(after.public_names() - left.keys())
+    members = member_names(old) if added else frozenset()
+    for name in added:
+        d = after.get(name)
+        if d is None or before.context(name) is not None:
+            continue
+        if name in old_values and _is_integer(new_values[name]):
+            if new_values[name] != old_values[name]:
+                continue  # An enumerator's value: the detector above.
+            if not (cxx and name in members):
+                continue
+        changes.append(
+            replaced_declaration(name, after, known, members, cxx)
+            or Change(
                 kind=ChangeKind.PUBLIC_MACRO_ADDED,
                 symbol=name,
                 description=f"New public macro {name!r}.",
                 old_value="",
-                new_value=shown,
+                new_value=d.spelling(),
             )
         )
     return changes
 
 
 def _became_constant(
-    name: str, d: Definition, before: str, constants: dict[str, str]
+    name: str, table: MacroTable, before: str, declared: ClientNames, cxx: bool
 ) -> Change | None:
     """The finding for a macro whose uses now read a declared constant."""
-    after = constants.get(name)
-    if d.params is not None or after is None:
+    d, after = table.get(name), declared.constants.get(name)
+    if d is None or d.params is not None or after is None:
         return None
-    if _is_integer(before) and _is_integer(after) and before != after:
+    old = evaluate(table.expansion(name), cxx=cxx)
+    new = evaluate(MacroTable({name: f"={after}"}).expansion(name), cxx=cxx)
+    if old is not None and new is not None and old.value != new.value:
         what = (
-            f"Public macro {name!r} became a constant of value {after}, not {before}."
+            f"Public macro {name!r} became a constant of value {after}, "
+            f"not {old.spelling()}."
+        )
+        return value_changed(name, before, after, what)
+    if old is not None and not cxx and name not in declared.enumerators:
+        what = (
+            f"Public macro {name!r} became a const object. In C that is no constant "
+            "expression: an array bound or a case label with it does not compile."
         )
         return value_changed(name, before, after, what)
     what = (
@@ -244,32 +253,25 @@ def _became_constant(
     return expansion_changed(name, d.spelling(), after, what)
 
 
-def _became_function(name: str, d: Definition, arities: set[int]) -> Change | None:
-    """The finding for a macro whose calls now go to a declared function."""
-    if d.fixed not in arities if d.params is not None else not d.names_one:
+def _became_other(
+    name: str, table: MacroTable, declared: ClientNames, cxx: bool
+) -> Change | None:
+    """The finding for a macro whose uses now name a function, an object or a
+    type."""
+    d = table.get(name)
+    counts = declared.calls.get(name)
+    if d is None or counts is None:
         return None
-    if not arities:
+    if d.params is None:
+        if evaluate(table.expansion(name), cxx=cxx) is not None or (
+            counts and not d.names
+        ):
+            return None  # Neither is a constant expression, nor read as one.
+        return macro_became_declaration(name, d.spelling())
+    if d.fixed not in counts:
         return None
     what = (
         f"Public macro {name!r} became a function. Its arguments convert to "
         "the parameter types, and a call is no longer an expansion."
     )
     return expansion_changed(name, d.spelling(), "function", what)
-
-
-def declared_names(snapshot: AbiSnapshot) -> set[str]:
-    """Names a client of the header writes, which a macro would replace.
-
-    An enumerator is not one: :func:`selector_values` covers it."""
-    names = {f.name for f in snapshot.declarations.functions if is_header_declared(f)}
-    names |= {v.name for v in snapshot.declarations.variables if is_header_declared(v)}
-    names.update(record.name for record in snapshot.declarations.types)
-    names.update(enum.name for enum in snapshot.declarations.enums)
-    names.update(snapshot.declarations.typedefs)
-    return {name for name in names if name.isidentifier()}
-
-
-def client_names(snapshot: AbiSnapshot) -> set[str]:
-    """Every unqualified name the headers declare, constants included."""
-    constants = {**snapshot.declarations.constants, **_enumerators(snapshot)}
-    return declared_names(snapshot).union(constants)
