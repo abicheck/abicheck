@@ -61,9 +61,6 @@ REGISTRY = {
     ),
     "BASE_MEMBER_HIDDEN": Target("cxx_names", "overload_hides_base_member", "NmHd::g"),
     "DELETED_OVERLOAD_ADDED": Target("cxx_names", "deleted_overload_added", "g"),
-    "ENUM_UNDERLYING_SIGNEDNESS_CHANGED": Target(
-        "cxx_names", "scoped_enum_became_unsigned", "NmSg"
-    ),
     "STACK_CANARY_REMOVED": Target(
         "c_elf", "stack_protector_dropped", "__stack_chk_fail"
     ),

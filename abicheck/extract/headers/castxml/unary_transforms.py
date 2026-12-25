@@ -10,6 +10,7 @@ from xml.etree.ElementTree import Element
 from ....model.qualified_name_split import iter_top_level_chars, skip_template_arguments
 from ....name_classification import strip_anonymous_type_location
 from ..clang.ast_inner import ast_inner
+from .context import CastxmlParserContext
 
 _LEADING_CV = re.compile(r"^(?:(?:const|volatile)\s+)+")
 _TRAILING_CV = re.compile(r"(?:\b(?:const|volatile)\b\s*)+$")
@@ -63,6 +64,24 @@ def dependent_cv_aliases(node: dict[str, Any]) -> list[tuple[str, int]]:
 
 def dependent_cv_key(primary: str, name: str, line: int | str) -> str:
     return f"unary-primary:{primary}::{name}:{line}"
+
+
+def resolves_unary_alias(ctx: CastxmlParserContext, type_id: str) -> bool:
+    """Whether an alias chain reaches a transform resolved by the Clang join."""
+    if not ctx.vector_spellings:
+        return False
+    for _ in range(20):
+        node = ctx.resolve(type_id)
+        if node is None:
+            return False
+        if node.tag not in {"Typedef", "ElaboratedType", "CvQualifiedType"}:
+            return (
+                node.tag == "Unimplemented"
+                and node.get("type_class") == "UnaryTransform"
+                and type_id in ctx.vector_spellings
+            )
+        type_id = node.get("type", "")
+    return False
 
 
 def recover_dependent_cv(

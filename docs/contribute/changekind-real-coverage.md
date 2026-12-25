@@ -372,7 +372,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
 | `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 1 |
-| `enum_underlying_signedness_changed` | API_BREAK | 0 | 0 | 1 |
+| `enum_underlying_signedness_changed` | BREAKING | 0 | 0 | 1 |
 | `exported_not_public` | RISK | 2 | 0 | 13 |
 | `field_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `field_became_mutable` | COMPATIBLE | 0 | 0 | 1 |
