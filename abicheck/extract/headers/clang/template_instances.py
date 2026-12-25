@@ -34,7 +34,7 @@ _CALLABLES = frozenset(
     }
 )
 #: What follows the declarator of ``template <> int f(int) = delete;``.
-_DELETED = re.compile(r"(?:\s|/\*.*?\*/|//[^\n]*\n)*=\s*delete\b", re.DOTALL)
+_DELETED = re.compile(r"(?:\s|/\*(?:[^*]|\*(?!/))*\*/|//[^\n]*\n)*=\s*delete\b")
 _DELETED_WITHIN = 200
 
 
