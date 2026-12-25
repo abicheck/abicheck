@@ -153,6 +153,66 @@ private def definitions : List Witness := [
 
 end Classes
 
+/-! ## Members of class type: what the compiler writes for the class around them -/
+
+section Parts
+
+private def own (r : Role) (name : String) (ps : List Ty) : Member :=
+  { role := r, fn := { scope := ["Part"], name, params := ps, ret := .void, member := true } }
+private def make : Member := own .ctor "Part" []
+private def copy : Member := own .ctor "Part" [.ref (.const (.named "Part"))]
+private def move : Member := own .ctor "Part" [.rref (.named "Part")]
+private def assignPart : Member := own .assign "operator=" [.ref (.const (.named "Part"))]
+private def quietDtor : Member :=
+  let d := own .dtor "~Part" []
+  { d with fn := { d.fn with isNoexcept := true } }
+private def placed (p : Placement) (m : Member) : Member := { m with fn := { m.fn with placement := p } }
+private def byCompiler (m : Member) : Member := { placed .client m with origin := .defaulted }
+
+/-- `struct Part { … }; struct Box { Part p; int a; … }; int take(Box);` -/
+private def boxed (part : List Member) (box : List Member := []) : Header :=
+  { classes := [{ name := "Part", members := part, fields := [{ ty := .int }] },
+      { name := "Box", members := box, fields := [{ ty := .int }], parts := ["Part"] }]
+    free := [{ name := "take", params := [.named "Box"] }] }
+
+private def boxes (name : String) (old new : Header) (uses : List Expr) : Witness :=
+  let e : ClassEdit := ⟨"", name, old, new, uses⟩
+  ⟨name, e.row.old, e.row.rebuilt, e.wellFormed⟩
+
+private def boxDtor : Member :=
+  byCompiler { role := .dtor
+               fn := { scope := ["Box"], name := "~Box", ret := .void, member := true } }
+private def cored (core : List Member) : Header :=
+  { classes := [{ name := "Core", members := core, fields := [{ ty := .int }] },
+      { name := "Part", parts := ["Core"] }, { name := "Box", parts := ["Part"] }]
+    free := [{ name := "take", params := [.named "Box"] }] }
+private def coreDtor : Member :=
+  { role := .dtor, fn := { scope := ["Core"], name := "~Core", ret := .void, member := true
+                           isNoexcept := true } }
+
+private def boxVar : Expr := .var "Box" .direct []
+private def aBox (lvalue : Bool) : Arg := { ty := .named "Box", lvalue }
+
+private def parts : List Witness := [
+  boxes "aggregate_part_constructor_became_inline" (boxed [make]) (boxed [placed .client make])
+    [.var "Box" .copyList []],
+  boxes "aggregate_part_constructor_became_explicit" (boxed [make])
+    (boxed [{ make with fn := { make.fn with isExplicit := true } }]) [.var "Box" .copyList []],
+  boxes "assigned_part_operator_became_inline" (boxed [assignPart])
+    (boxed [placed .client assignPart]) [boxVar, .assign "Box" (aBox true)],
+  boxes "moved_part_deletes_its_move" (boxed [make, copy]) (boxed [make, copy, placed .deleted move])
+    [boxVar, .var "Box" .direct [aBox false]],
+  boxes "part_destructor_became_throwing" (boxed [quietDtor])
+    (boxed [{ quietDtor with fn := { quietDtor.fn with isNoexcept := false } }])
+    [.noexceptOf "Box" []],
+  boxes "copied_part_gained_move" (boxed [byCompiler make, byCompiler copy] [boxDtor])
+    (boxed [byCompiler make, byCompiler copy, placed .client move] [boxDtor])
+    [boxVar, .call "take" [aBox true]],
+  boxes "innermost_part_gained_destructor" (cored []) (cored [coreDtor])
+    [boxVar, .call "take" [aBox true]]]
+
+end Parts
+
 /-! ## Calls of functions: overloads, conversions, versions -/
 
 section Functions
@@ -282,7 +342,7 @@ private def templates : List Witness := [
 end TemplateCalls
 
 def all : List Witness :=
-  padding ++ copied ++ virtualBases ++ definitions ++ overloads ++ members ++ conversions ++ versions ++ templates
+  padding ++ copied ++ virtualBases ++ definitions ++ parts ++ overloads ++ members ++ conversions ++ versions ++ templates
 
 /-- Every old side is a client that builds, links and runs. -/
 theorem old_sides_valid : all.all (·.valid) = true := by decide +kernel

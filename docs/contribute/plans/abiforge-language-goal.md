@@ -42,7 +42,7 @@ The classes come from the rules of the languages and of the Itanium C++ ABI, not
 
 A row counts only when its client names a declaration that the edit changes: `abiforge/goal.py` reads those names from the changed text. A client of something else keeps and is accepted whatever the edit does.
 
-One row shows one instance of a rule, and a model can compute it for the wrong reason. The witnesses are about 50 other declaration pairs of the same rules: which base lends its tail padding, which vtables a derived class copies, which overload a call picks. gcc and clang must show what Lean computes for each (`python -m abiforge.run.api_witnesses`).
+One row shows one instance of a rule, and a model can compute it for the wrong reason. The witnesses are about 80 other declaration pairs of the same rules: which base lends its tail padding, which vtables a derived class copies, which overload a call picks. gcc and clang must show what Lean computes for each (`python -m abiforge.run.api_witnesses`).
 
 `tests/test_api_goal.py` is a ratchet. It lists the classes still open per track, and a class that leaves the list cannot return. The weekly `api-goal` job of `formal-lean.yml` measures the whole matrix again.
 

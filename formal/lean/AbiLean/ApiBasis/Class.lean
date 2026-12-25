@@ -49,6 +49,10 @@ structure Class where
   fields : List Field := []
   /-- Fields of class type, whose special members the implicit ones call. -/
   parts : List String := []
+  /-- The move operations written by the compiler that a part does not allow:
+  [over.match.funcs]/8 leaves them out of every choice. `Header.expanded` finds
+  them. -/
+  immovable : List Role := []
   deriving DecidableEq, Repr
 
 /-- One release: its classes and free functions. -/
@@ -65,8 +69,8 @@ structure Header where
 def Member.expand (as : Typedefs) (m : Member) : Member :=
   { m with fn := m.fn.expand as, list := m.list.map (Ty.expand as) }
 
-/-- The header as a compiler reads it: every typedef replaced by its target. -/
-def Header.expanded (h : Header) : Header :=
+/-- The header with every typedef replaced by its target. -/
+def Header.spelled (h : Header) : Header :=
   { h with
     free := h.free.map (·.expand h.typedefs)
     classes := h.classes.map fun c =>
@@ -113,7 +117,11 @@ def Class.added (c : Class) : List Member :=
     [c.implicit .ctor c.name c.moved, c.implicit .assign "operator=" c.moved] else []) ++
   (if c.dtorDeclared then [] else [c.implicit .dtor ("~" ++ c.name) []])
 
-def Class.all (c : Class) : List Member := c.members ++ c.added
+/-- A move written by the compiler that a part does not allow. -/
+def Class.lacks (c : Class) (m : Member) : Bool :=
+  m.origin ≠ .user && m.fn.params = c.moved && m.role ∈ c.immovable
+
+def Class.all (c : Class) : List Member := (c.members ++ c.added).filter (!c.lacks ·)
 def Class.of (c : Class) (r : Role) : List Member := c.all.filter (·.role = r)
 
 /-- The members the rule for passing by value reads. -/
@@ -132,15 +140,72 @@ def Header.find (h : Header) (name : String) : Option Class :=
 
 def Header.partsOf (h : Header) (c : Class) : List Class := c.parts.filterMap h.find
 
+/-! ## Choosing one -/
+
+/-- The one candidate whose conversions beat every other's, if there is one. -/
+def best {α : Type} [DecidableEq α] (cs : List (List Ics × α)) : Option α :=
+  (unique (fun c d => wins c.1 d.1) cs).map (·.2)
+
+def bestMember (o : Option Object) (args : List Arg) (ms : List Member) : Option Member :=
+  best (ms.filterMap fun m => (viable o args m.fn).map (·, m))
+
+/-- `T x(args)`, `T x = arg`, `T x{args}`, `T x = {args}`. -/
+inductive Init where
+  | direct | copy | list | copyList
+  deriving DecidableEq, Repr
+
+def takesList (args : List Arg) (m : Member) : Bool :=
+  match m.list with
+  | some t => args.all fun a => (conversion a t).isSome
+  | none => false
+
+/-- [over.match.ctor], [over.match.list]: copy-initialization considers no
+explicit constructor, copy-list-initialization may not choose one, and list
+initialization tries `std::initializer_list` constructors first. -/
+def chooseCtor (c : Class) (form : Init) (args : List Arg) : Option Member :=
+  let ctors := c.of .ctor
+  match form with
+  | .direct => bestMember (some {}) args ctors
+  | .copy => bestMember (some {}) args (ctors.filter (!·.fn.isExplicit))
+  | .list | .copyList =>
+    let picked := match ctors.filter (takesList args) with
+      | [] => bestMember (some {}) args ctors
+      | [m] => some m
+      | _ => none
+    picked.filter fun m => form = .list || !m.fn.isExplicit
+
+/-- What a copy or move the compiler writes hands to the same operation of a
+part, whatever object it was itself given: a copy reads its source as `const`. -/
+def partArgs (c p : Class) (m : Member) : List Arg :=
+  if m.origin = .user then []
+  else if m.fn.params = c.moved then [p.object false]
+  else if m.fn.params = c.copied then [{ ty := .const (.named p.name), lvalue := true }]
+  else []
+
+/-- The member of a part that a member written by the compiler calls. -/
+def counterpart (c p : Class) (m : Member) : Option Member :=
+  if m.role = .dtor then (p.of .dtor).head? else chooseCtor p .direct (partArgs c p m)
+
+/-- A constructor or destructor written by the compiler is deleted when a part
+has none to call ([class.copy.ctor]/10). The number bounds how deep parts nest. -/
+def Header.deletes (h : Header) : Nat → Class → Member → Bool
+  | 0, _, _ => true
+  | n + 1, c, m => m.fn.placement = .deleted ||
+      m.origin ≠ .user && (h.partsOf c).any fun p =>
+        (counterpart c p m).all fun k => !usable k.fn || h.deletes n p k
+
+def Header.nontrivialMember (h : Header) : Nat → Class → Member → Bool
+  | 0, _, _ => false
+  | n + 1, c, m => !h.deletes (n + 1) c m &&
+      (m.userProvided || (h.partsOf c).any fun p =>
+        (counterpart c p m).any (h.nontrivialMember n p))
+
 /-- Itanium 3.1.1, "non-trivial for the purposes of calls": a non-trivial copy
-constructor, move constructor or destructor, of the class or of a part, or no
-usable copy and move constructor at all. The number bounds how deep parts nest. -/
-def nontrivial (h : Header) : Nat → Class → Bool
-  | 0, _ => false
-  | n + 1, c =>
-    c.callMembers.any (·.userProvided) ||
-      (c.callMembers.filter (·.role = .ctor)).all (·.fn.placement = .deleted) ||
-      (h.partsOf c).any (nontrivial h n)
+constructor, move constructor or destructor that is not deleted, or no usable
+copy and move constructor at all. -/
+def nontrivial (h : Header) (n : Nat) (c : Class) : Bool :=
+  c.callMembers.any (h.nontrivialMember n c) ||
+    (c.callMembers.filter (·.role = .ctor)).all (h.deletes n c)
 
 /-! ## Symbols and contracts -/
 
@@ -154,6 +219,8 @@ inductive Pass where
   | slot (s : Ty.Slot)
   /-- The address of a temporary the caller makes. -/
   | address
+  /-- A copy on the stack. -/
+  | stack
   deriving DecidableEq, Repr
 
 structure CallContract where
@@ -166,30 +233,47 @@ structure CallContract where
 
 abbrev Import := (Sym × Entry) × CallContract
 
-/-- How deep parts nest in the headers here. -/
-def depth : Nat := 2
+/-- Parts nest no deeper than there are classes. -/
+def Header.depth (h : Header) : Nat := h.classes.length + 1
+
+/-- AMD64 psABI 3.2.3: a part that is non-trivial itself has class MEMORY, and
+the object around it with it. -/
+def Header.holdsNontrivial (h : Header) : Nat → Class → Bool
+  | 0, _ => false
+  | n + 1, c => (h.partsOf c).any fun p => nontrivial h h.depth p || h.holdsNontrivial n p
 
 def pass (h : Header) (t : Ty) : Pass :=
   match t.param with
   | .named n =>
     match h.find n with
-    | some c => if nontrivial h depth c then .address else .slot (.record n)
+    | some c =>
+      if nontrivial h h.depth c then .address
+      else if h.holdsNontrivial h.depth c then .stack else .slot (.record n)
     | none => .slot (.record n)
   | t => .slot t.slot
+
+/-- What does not come back in registers is written where the caller says. -/
+def passBack (h : Header) (t : Ty) : Pass :=
+  match pass h t with
+  | .stack => .address
+  | p => p
 
 /-- Itanium 2.7: `new T[n]` stores `n` when `delete[]` needs it, for a
 destructor to run or for a sized deallocation function of the class. -/
 def cookie (h : Header) (c : Class) : Bool :=
-  (c.of .dtor).any (·.userProvided) ||
-    c.members.any (fun m => m.fn.name = "operator delete[]" && m.fn.params.length = 2) ||
-    (h.partsOf c).any fun p => (p.of .dtor).any (·.userProvided)
+  c.members.any (fun m => m.fn.name = "operator delete[]" && m.fn.params.length = 2) ||
+    runsDtor h.depth c
+where
+  runsDtor : Nat → Class → Bool
+    | 0, _ => false
+    | n + 1, c => (c.of .dtor).any (·.userProvided) || (h.partsOf c).any (runsDtor n)
 
 def pointee (h : Header) : Ty → Option Class
   | .ptr (.named n) => h.find n
   | _ => none
 
 def Fn.callContract (h : Header) (f : Fn) : CallContract :=
-  { thisPassed := f.member, params := f.params.map (pass h), result := pass h f.ret
+  { thisPassed := f.member, params := f.params.map (pass h), result := passBack h f.ret
     cookie := f.name ∈ h.arrays && ((pointee h f.ret).map (cookie h)).getD false }
 
 def Member.entries (m : Member) : List Entry :=
@@ -225,56 +309,41 @@ def callFn (h : Header) (e : Entry) (given : Nat) (f : Fn) : Option Step :=
            imports := if f.placement = .library then [fnImport h e f] else [] }
   else none
 
-/-- The one candidate whose conversions beat every other's, if there is one. -/
-def best {α : Type} [DecidableEq α] (cs : List (List Ics × α)) : Option α :=
-  (unique (fun c d => wins c.1 d.1) cs).map (·.2)
+/-- [dcl.init.list]/3.2: one object of the class itself is copied, not taken for
+the first field. -/
+def Class.copies (c : Class) (args : List Arg) : Bool :=
+  args.length = 1 && args.all (·.ty.param = .named c.name)
 
-def bestMember (o : Option Object) (args : List Arg) (ms : List Member) : Option Member :=
-  best (ms.filterMap fun m => (viable o args m.fn).map (·, m))
+/-- So `{t}` means what `t` does. -/
+def Init.ofCopy : Init → Init
+  | .list => .direct
+  | .copyList => .copy
+  | f => f
 
-/-- `T x(args)`, `T x = arg`, `T x{args}`, `T x = {args}`. -/
-inductive Init where
-  | direct | copy | list | copyList
-  deriving DecidableEq, Repr
-
-def takesList (args : List Arg) (m : Member) : Bool :=
-  match m.list with
-  | some t => args.all fun a => (conversion a t).isSome
-  | none => false
-
-/-- [over.match.ctor], [over.match.list]: copy-initialization considers no
-explicit constructor, copy-list-initialization may not choose one, and list
-initialization tries `std::initializer_list` constructors first. -/
-def chooseCtor (c : Class) (form : Init) (args : List Arg) : Option Member :=
-  let ctors := c.of .ctor
-  match form with
-  | .direct => bestMember (some {}) args ctors
-  | .copy => bestMember (some {}) args (ctors.filter (!·.fn.isExplicit))
-  | .list | .copyList =>
-    let picked := match ctors.filter (takesList args) with
-      | [] => bestMember (some {}) args ctors
-      | [m] => some m
-      | _ => none
-    picked.filter fun m => form = .list || !m.fn.isExplicit
-
-/-- What an emitted constructor hands to the constructor of a part: the part
-of the copied object, or nothing. -/
-def partArgs (c p : Class) (m : Member) (args : List Arg) : List Arg :=
-  if m.origin = .user then []
-  else (args.head?.filter (·.ty = .named c.name)).toList.map fun a => p.object a.lvalue
+/-- Whether the arguments initialize the fields, with no constructor chosen:
+from a list, and since C++20 also from `(args)` when no constructor is viable
+([dcl.init.general]/16.6.2.2). -/
+def Class.fieldwise (c : Class) (cxx20 : Bool) (form : Init) (args : List Arg) : Bool :=
+  c.aggregate cxx20 && !c.copies args &&
+    (form = .list || form = .copyList || cxx20 && form = .direct && args ≠ [] &&
+      (c.of .ctor).all fun m => (viable (some {}) args m.fn).isNone)
 
 /-- Initialize an object of `c` through entry `e`. A constructor the client
 emits initializes the parts itself. -/
 def init (h : Header) (e : Entry) : Nat → Class → Init → List Arg → Option Step
   | 0, _, _, _ => none
   | n + 1, c, form, args =>
-    if (form = .list || form = .copyList) && c.aggregate h.cxx20 then
+    if c.fieldwise h.cxx20 form args then
+      -- [dcl.init.aggr]/5: a part without an initializer is initialized from `{}`.
       if args.length ≤ c.fields.length &&
-          ((args.zip c.fields).all fun (a, f) => (conversion a f.ty).isSome) then some {} else none
-    else (chooseCtor c form args).bind fun m =>
+          ((args.zip c.fields).all fun (a, f) => (conversion a f.ty).isSome) then
+        steps ((h.partsOf c).map fun p =>
+          init h .complete n p (if form = .direct then .direct else .copyList) [])
+      else none
+    else (chooseCtor c (if c.copies args then form.ofCopy else form) args).bind fun m =>
       steps (callFn h e args.length m.fn ::
         if m.fn.placement = .library then [] else
-          (h.partsOf c).map fun p => init h .complete n p .direct (partArgs c p m args))
+          (h.partsOf c).map fun p => init h .complete n p .direct (partArgs c p m))
 
 /-- Destroy an object; a destructor the client emits destroys the parts. -/
 def destroy (h : Header) (e : Entry) : Nat → Class → Option Step
@@ -283,12 +352,45 @@ def destroy (h : Header) (e : Entry) : Nat → Class → Option Step
     steps (callFn h e 0 m.fn ::
       if m.fn.placement = .library then [] else (h.partsOf c).map (destroy h .complete n))
 
+/-- Assign `a` to an object of `c`; an assignment the client emits assigns the
+parts. -/
+def assign (h : Header) : Nat → Class → Arg → Option Step
+  | 0, _, _ => none
+  | n + 1, c, a => (bestMember (some {}) [a] (c.of .assign)).bind fun m =>
+    steps (callFn h .plain 1 m.fn ::
+      (h.partsOf c).flatMap fun p => (partArgs c p m).map (assign h n p))
+
+/-- Whether a part prevents the move `r` that the compiler writes for `c`. -/
+def Header.blocks (h : Header) (c : Class) (r : Role) : Bool :=
+  (h.partsOf c).any fun p =>
+    if r = .assign then (assign h h.depth p (p.object false)).isNone
+    else (init h .complete h.depth p .direct [p.object false]).isNone ||
+      (destroy h .complete h.depth p).isNone
+
+/-- The header as a compiler reads it. A class follows from its parts, so one
+round for each class settles all of them. -/
+def Header.expanded (h : Header) : Header :=
+  h.classes.foldl (fun g _ => { g with
+    classes := g.classes.map fun c => { c with immovable := [.ctor, .assign].filter (g.blocks c) } })
+    h.spelled
+
+/-- [except.spec]/7: a member the compiler writes may throw when one it calls
+for a part may, and so may a destructor that says nothing. -/
+def Header.nothrow (h : Header) : Nat → Class → Member → Bool
+  | 0, _, _ => false
+  | n + 1, c, m =>
+    (m.origin ≠ .user || m.fn.isNoexcept) &&
+      ((m.origin = .user && m.role ≠ .dtor) || (h.partsOf c).all fun p =>
+        if m.role = .dtor then (p.of .dtor).head?.any fun d => h.nothrow n p d
+        else
+          (chooseCtor p .direct (partArgs c p m)).any fun k => h.nothrow n p k)
+
 /-- A by-value argument of class type is a new object, destroyed after the call. -/
 def makeArg (h : Header) (a : Arg) (t : Ty) : Option Step :=
   match t with
   | .named n =>
     match h.find n with
-    | some c => steps [init h .complete depth c .copy [a], destroy h .complete depth c]
+    | some c => steps [init h .complete h.depth c .copy [a], destroy h .complete h.depth c]
     | none => some {}
   | _ => some {}
 
@@ -350,15 +452,14 @@ def chooseConversion (c : Class) (to : Ty) (cast : Bool) : Option Member :=
 
 def eval (h : Header) : Expr → Option Step
   | .var n form args => (h.find n).bind fun c =>
-    steps [init h .complete depth c form args, destroy h .complete depth c]
+    steps [init h .complete h.depth c form args, destroy h .complete h.depth c]
   | .derived n args => (h.find n).bind fun c =>
-    steps [init h .base depth c .direct args, destroy h .base depth c]
+    steps [init h .base h.depth c .direct args, destroy h .base h.depth c]
   | .call n args => (freeNamed h n args).bind (callWith h args)
   | .method n f args o => (h.find n).bind fun c =>
     (bestMember (some o) args ((c.of .method).filter (·.fn.name = f))).bind fun m =>
       callWith h args m.fn
-  | .assign n a => (h.find n).bind fun c =>
-    (bestMember (some {}) [a] (c.of .assign)).bind fun m => callFn h .plain 1 m.fn
+  | .assign n a => (h.find n).bind fun c => assign h h.depth c a
   | .convert n to cast => (h.find n).bind fun c =>
     (chooseConversion c to cast).bind fun m => callFn h (.cv m.fn.ret) 0 m.fn
   | .operate op n rest o => (h.find n).bind fun c =>
@@ -369,18 +470,22 @@ def eval (h : Header) : Expr → Option Step
         (best (operators h "operator<=>" c o rest)).bind (callOperator h c o rest)
       else none
     | cs => (best cs).bind (callOperator h c o rest)
-  | .noexceptOf n args => (h.find n).bind fun c =>
-    (chooseCtor c .direct args).bind fun ctor => (c.of .dtor).head?.bind fun dtor =>
-      if usable ctor.fn && usable dtor.fn then
-        some { value := if ctor.fn.isNoexcept && dtor.fn.isNoexcept then 1 else 0 }
+  | .noexceptOf n args => (h.find n).bind fun c => (c.of .dtor).head?.bind fun dtor =>
+    let made := if c.fieldwise h.cxx20 .direct args then
+        (h.partsOf c).foldr (fun p r => (chooseCtor p .direct []).bind fun k =>
+          r.map (h.nothrow h.depth p k && ·)) (some true)
+      else (chooseCtor c .direct args).filter (usable ·.fn) |>.map (h.nothrow h.depth c)
+    made.bind fun quiet =>
+      if usable dtor.fn then
+        some { value := if quiet && h.nothrow h.depth c dtor then 1 else 0 }
       else none
   | .noexceptEnd n => (h.find n).bind fun c => (c.of .dtor).head?.bind fun dtor =>
-    if usable dtor.fn then some { value := if dtor.fn.isNoexcept then 1 else 0 } else none
+    if usable dtor.fn then some { value := if h.nothrow h.depth c dtor then 1 else 0 } else none
   | .heap n args => (h.find n).bind fun c =>
-    steps [allocator h c "operator new", init h .complete depth c .direct args,
-      destroy h .complete depth c, allocator h c "operator delete"]
+    steps [allocator h c "operator new", init h .complete h.depth c .direct args,
+      destroy h .complete h.depth c, allocator h c "operator delete"]
   | .freeArray n args => (freeNamed h n args).bind fun f => (pointee h f.ret).bind fun c =>
-    steps [callWith h args f, destroy h .complete depth c, allocator h c "operator delete[]"]
+    steps [callWith h args f, destroy h .complete h.depth c, allocator h c "operator delete[]"]
 
 /-! ## One edit -/
 

@@ -593,11 +593,95 @@ _TEMPLATES = (
     ),
 )
 
+# --- what the compiler writes for a class around a member of class type ---
+
+
+def _box(
+    name: str,
+    part: str,
+    definitions: str,
+    client: str,
+    *pairs: tuple[str, str],
+    box: str = "",
+) -> Witness:
+    """``Box`` holds a ``Part``, whose members one of *pairs* edits."""
+    return _edit(
+        name,
+        f"struct Part {{ int v; {part} }};\nstruct Box {{ int a; Part p; {box} }};\n"
+        "int take(Box b);",
+        f"{definitions}\nint take(Box b) {{ return b.a + b.p.v; }}",
+        client,
+        *pairs,
+    )
+
+
+_PARTS = (
+    _box(
+        "aggregate_part_constructor_became_inline",
+        "Part();",
+        "Part::Part() : v(2) {}",
+        "Box b = {}; r = b.p.v;",
+        ("Part();", "Part() : v(2) {}"),
+        ("Part::Part() : v(2) {}", ""),
+    ),
+    _box(
+        "aggregate_part_constructor_became_explicit",
+        "Part();",
+        "Part::Part() : v(2) {}",
+        "Box b = {}; r = b.p.v;",
+        ("Part();", "explicit Part();"),
+    ),
+    _box(
+        "assigned_part_operator_became_inline",
+        "Part &operator=(const Part &o);",
+        "Part &Part::operator=(const Part &o) { v = o.v; return *this; }",
+        "Box b, c; b.a = 1; b.p.v = 2; c = b; r = c.p.v;",
+        (
+            "operator=(const Part &o);",
+            "operator=(const Part &o) { v = o.v; return *this; }",
+        ),
+        ("Part &Part::operator=(const Part &o) { v = o.v; return *this; }", ""),
+    ),
+    _box(
+        "moved_part_deletes_its_move",
+        "Part(); Part(const Part &o);",
+        "Part::Part() : v(2) {}\nPart::Part(const Part &o) : v(o.v) {}",
+        "Box b; Box c(static_cast<Box &&>(b)); r = c.p.v;",
+        ("Part(const Part &o);", "Part(const Part &o); Part(Part &&) = delete;"),
+    ),
+    _box(
+        "part_destructor_became_throwing",
+        "~Part();",
+        "Part::~Part() {}",
+        "r = noexcept(Box());",
+        ("~Part();", "~Part() noexcept(false);"),
+        ("Part::~Part() {}", "Part::~Part() noexcept(false) {}"),
+    ),
+    _box(
+        "copied_part_gained_move",
+        "Part() = default; Part(const Part &) = default;",
+        "",
+        "Box b; b.a = 1; b.p.v = 2; r = take(b);",
+        ("Part(const Part &)", "Part(Part &&o) : v(o.v) {} Part(const Part &)"),
+        box="~Box() = default;",
+    ),
+    _edit(
+        "innermost_part_gained_destructor",
+        "struct Core { int v; };\nstruct Part { Core c; };\nstruct Box { Part p; };\n"
+        "int take(Box b);",
+        "int take(Box b) { return b.p.c.v; }",
+        "Box b; b.p.c.v = 2; r = take(b);",
+        ("struct Core { int v; }", "struct Core { int v; ~Core(); }"),
+        add=("", "\nCore::~Core() {}"),
+    ),
+)
+
 WITNESSES: tuple[Witness, ...] = (
     *_PADDING,
     *_TABLES,
     *_VIRTUAL_BASES,
     *_DEFINITIONS,
+    *_PARTS,
     *_OVERLOADS,
     *_MEMBERS,
     *_CONVERSIONS,
