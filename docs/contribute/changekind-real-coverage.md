@@ -276,7 +276,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
 | `func_params_changed` | BREAKING | 5 | 1 | 31 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
-| `func_return_changed` | BREAKING | 5 | 0 | 16 |
+| `func_return_changed` | BREAKING | 5 | 0 | 17 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
@@ -372,7 +372,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
 | `enum_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 1 |
-| `enum_underlying_signedness_changed` | API_BREAK | 0 | 0 | 1 |
+| `enum_underlying_signedness_changed` | BREAKING | 0 | 0 | 1 |
 | `exported_not_public` | RISK | 2 | 0 | 13 |
 | `field_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `field_became_mutable` | COMPATIBLE | 0 | 0 | 1 |

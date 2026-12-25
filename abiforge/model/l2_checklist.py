@@ -46,6 +46,9 @@ REGISTRY = {
     "ENUM_MEMBER_REMOVED": Target(
         "c_core", "enum_replace_member_with_aliases", "color::BLUE"
     ),
+    "ENUM_UNDERLYING_SIGNEDNESS_CHANGED": Target(
+        "cxx_names", "scoped_enum_became_unsigned", "NmSg"
+    ),
     "ENUM_MEMBER_VALUE_CHANGED": Target("c_core", "enum_change_value", "color::BLUE"),
     "FIELD_BITFIELD_CHANGED": Target("c_elf", "field_became_bitfield", "flags"),
     "FUNC_CV_CHANGED": Target("cxx_classes", "method_const_drop", "_ZNK5Shape4areaEv"),

@@ -15,6 +15,7 @@ from abicheck.extract.headers.castxml.type_resolution import (
     type_name,
     underlying_type_name,
 )
+from abicheck.extract.headers.castxml.unary_transforms import resolves_unary_alias
 
 
 @pytest.mark.parametrize("type_id", ["", "does-not-exist"])
@@ -65,9 +66,13 @@ def test_named_and_anonymous_member_records_keep_their_spelling() -> None:
     assert (type_name(parser._ctx, "r1"), type_name(parser._ctx, "r2")) == ("Foo", "")
 
 
-@pytest.mark.parametrize("target", ["h", "elaborated-h"])
+@pytest.mark.parametrize(
+    ("target", "underlying"),
+    [("h", "const int* volatile"), ("elaborated-h", "volatile Handle")],
+)
 def test_qualified_pointer_alias_preserves_declaration_and_pointee_cv(
     target: str,
+    underlying: str,
 ) -> None:
     root = Element("GCC_XML")
     root.extend(
@@ -83,5 +88,40 @@ def test_qualified_pointer_alias_preserves_declaration_and_pointee_cv(
     parser = _CastxmlParser(root, set(), set())
     ctx = parser._ctx
     ctx.build_id_map()
-    assert underlying_type_name(ctx, "vh") == "const int* volatile"
+    assert underlying_type_name(ctx, "vh") == underlying
     assert type_name(ctx, "vh") == "volatile Handle"
+
+
+def test_elaborated_alias_uses_only_a_resolved_unary_transform() -> None:
+    root = Element("CastXML")
+    root.extend(
+        [
+            Element("Unimplemented", id="u", type_class="UnaryTransform"),
+            Element("Typedef", id="a", name="type", type="u"),
+            Element("ElaboratedType", id="e", type="a", qualifier="Trait<E>::"),
+            Element("CvQualifiedType", id="cv", type="e", const="1"),
+        ]
+    )
+    ctx = _CastxmlParser(root, set(), set())._ctx
+    ctx.build_id_map()
+    assert underlying_type_name(ctx, "e") == "type"
+    ctx.vector_spellings["u"] = "short"
+    assert underlying_type_name(ctx, "e") == "short"
+    assert underlying_type_name(ctx, "cv") == "const short"
+
+
+@pytest.mark.parametrize("target", ["missing", "cycle", "unjoined", "other"])
+def test_unary_alias_requires_matching_join_evidence(target: str) -> None:
+    root = Element("CastXML")
+    root.extend(
+        [
+            Element("Typedef", id="alias", name="Alias", type=target),
+            Element("ElaboratedType", id="cycle", type="alias"),
+            Element("Unimplemented", id="unjoined", type_class="UnaryTransform"),
+            Element("Unimplemented", id="other", type_class="DependentName"),
+        ]
+    )
+    ctx = _CastxmlParser(root, set(), set())._ctx
+    ctx.build_id_map()
+    ctx.vector_spellings["other"] = "int"
+    assert not resolves_unary_alias(ctx, "alias")
