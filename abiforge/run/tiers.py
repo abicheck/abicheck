@@ -133,9 +133,12 @@ SOURCES_CONFIG: dict[str, object] = {"sources": True, "header_backend": "clang"}
 
 
 def _source_evidence_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
-    """One PR row per source-evidence operator (``cxx_src``) and per
+    """One PR row per source-evidence operator (on its own seed) and per
     source-tree operator (``cxx_tree``), alternating the producer family."""
-    ops = [(op, "cxx_src") for op in SOURCE_EVIDENCE_OPERATORS]
+    ops = [
+        (op, next(seed.name for seed in SEED_BY_NAME.values() if op.applies_to(seed)))
+        for op in SOURCE_EVIDENCE_OPERATORS
+    ]
     ops += [(op, "cxx_tree") for op in SOURCE_TREE_OPERATORS]
     return tuple(
         (op.name, seed, ("gcc", "clang")[i % 2], dict(SOURCES_CONFIG))
@@ -252,8 +255,6 @@ CXX_L2_PR = tuple(
         ("override_added", "clang"),
         ("constructor_defaulted_parameter_added", "gcc"),
         ("constructor_existing_parameter_defaulted", "clang"),
-        ("callback_overload_accepts_empty_initializer", "gcc"),
-        ("callback_overload_accepts_empty_initializer", "clang"),
         ("pure_virtual_appended_to_abstract_base", "gcc"),
         ("field_moved_to_new_polymorphic_base", "gcc"),
         ("callback_field_signature_changed", "gcc"),
@@ -261,6 +262,15 @@ CXX_L2_PR = tuple(
         ("partial_specialization_member_default_changed", "gcc"),
     )
 ) + (
+    *(
+        (
+            "callback_overload_accepts_empty_initializer",
+            "cxx_callback",
+            family,
+            {"evidence": STRIPPED_HEADERS},
+        )
+        for family in ("gcc", "clang")
+    ),
     (
         "typedef_unary_transform_retargeted",
         "cxx_more",
