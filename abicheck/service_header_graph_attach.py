@@ -375,11 +375,7 @@ def _acquire_header_graph_ast(
     # `json.loads`. `ValueError` covers `json.JSONDecodeError`, and `OSError`
     # the file going away between the offer and the read.
     #
-    # Hardening every walker against every malformed shape is deliberately
-    # *not* the fix: it would touch the hottest code in the extractor to
-    # defend against input clang never produces, and would mask real shape
-    # bugs. Containing it where both paths converge keeps one rule in one
-    # place.
+    # Not hardened in every walker: that would mask real shape bugs.
     # Below this document size, the whole-tree parse is simply cheaper and
     # costs nothing worth avoiding, so the stream declines and the caller
     # parses normally.
@@ -491,6 +487,10 @@ def _acquire_header_graph_ast(
         streamed_paths.append(ast_path)
         return projection
 
+    def _unlock() -> None:
+        projection_locked.clear()
+        projection_lock.close()
+
     ast_failure: str | None = None
     projection_from_groups: HeaderGraphAstProjection | None = None
     # Libraries sharing a header tree and flags share a failed parse's
@@ -579,7 +579,7 @@ def _acquire_header_graph_ast(
         with (
             suppress_streaming_prune(),
             memory_trace.phase("dump.header_graph.clang_ast"),
-            derived_ast_scope(_projection_for) as derived_projection,
+            derived_ast_scope(_projection_for, _unlock) as derived_projection,
         ):
             _dump_ast = partial(
                 clang_header_dump,

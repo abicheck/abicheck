@@ -48,7 +48,7 @@ scope -- a run inside one may receive no AST at all.
 from __future__ import annotations
 
 import contextvars
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,6 +68,8 @@ class DerivedAstArtifact:
     value: Any = None
     used: bool = False
     cache_path: Path | None = None
+    #: Gives up whatever the consumer locked to take its derived form.
+    release: Callable[[], None] | None = None
 
 
 _derived_ast_slot: contextvars.ContextVar[tuple[DerivedAstArtifact, Any] | None] = (
@@ -81,7 +83,9 @@ _AST_SUPERSEDED = object()
 
 
 @contextmanager
-def derived_ast_scope(loader: Any) -> Iterator[DerivedAstArtifact]:
+def derived_ast_scope(
+    loader: Any, release: Callable[[], None] | None = None
+) -> Iterator[DerivedAstArtifact]:
     """Let the *final* consumer of an AST substitute a cheap derived form.
 
     Inside this scope, :func:`load_cached_ast` offers *loader* the AST cache
@@ -96,7 +100,7 @@ def derived_ast_scope(loader: Any) -> Iterator[DerivedAstArtifact]:
     Only a consumer that genuinely needs nothing else from the AST may open
     one: a run inside this scope may receive no AST at all.
     """
-    slot = DerivedAstArtifact()
+    slot = DerivedAstArtifact(release=release)
     token = _derived_ast_slot.set((slot, loader))
     try:
         yield slot
@@ -156,6 +160,21 @@ def offer_derived_ast_source(
     holder.value = value
     holder.used = True
     return _AST_SUPERSEDED
+
+
+def offer_before_acquiring(path: Path) -> Any | None:
+    """Offer the entry at *path* to a consumer that must acquire the tree if it
+    declines.
+
+    The acquisition takes the AST's cross-process lock, and every other process
+    takes a derived form's lock while it holds that one. A consumer that kept
+    its own here would wait for a process that waits for it.
+    """
+    taken = offer_derived_ast_source(path, is_cache_entry=True)
+    derived = _derived_ast_slot.get()
+    if taken is None and derived is not None and derived[0].release is not None:
+        derived[0].release()
+    return taken
 
 
 def carries_superseded_ast(result: Any) -> bool:

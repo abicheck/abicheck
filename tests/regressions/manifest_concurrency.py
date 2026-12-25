@@ -295,7 +295,7 @@ CONCURRENCY_BUG_CLASSES: tuple[BugClass, ...] = (
             "header-graph slot, every dump finishes; and every such wait ends "
             "with the request's deadline."
         ),
-        fixed_by=(2427,),
+        fixed_by=(2427, 2422),
         seed_tests=("tests/test_ast_handoff.py",),
         public_surfaces=("cli",),
         axes={"dumps": ("2", "3", "5"), "castxml_owner": ("each",)},

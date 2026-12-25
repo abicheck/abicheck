@@ -394,7 +394,7 @@
     "fingerprint": "6f95da98889753014ba4b93c50ea46ca452683788504b89b8adb45cf205c7e73",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers Later: each function's wide-vector place, Apple recorded flags, Clang line-table switches and unnamed declaration files. A producer that is not text is no producer. A header graph tells its dump to stop waiting before it waits for another graph."
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers Later: each function's wide-vector place, Apple recorded flags, Clang line-table switches and unnamed declaration files. A producer that is not text is no producer. A header graph tells its dump to stop waiting before it waits for another graph. A process gives up a projection's lock before it waits for the AST's."
   },
   "resolver": {
     "files": {
