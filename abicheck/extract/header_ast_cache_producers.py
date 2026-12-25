@@ -58,6 +58,8 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     # declarations are kept.
     "abicheck.extract.headers.castxml.preprocessed_text",
     "abicheck.extract.headers.macro_constants",
+    "abicheck.extract.headers.macro_expansion",
+    "abicheck.extract.headers.c_constant_expression",
     # The keys and markers of the macro table that document carries.
     "abicheck.model.public_macro_values",
     # Decides which declarations spell a calling convention (the splice's

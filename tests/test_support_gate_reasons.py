@@ -44,7 +44,8 @@ _FORMATS: dict[str, Callable[[], dict[str, object]]] = {
         "public_macro_constants": {
             "@header": "api.h",
             "@producer": "clang",
-            "@environment": "env",
+            "@format": "2",
+            "@external": "",
         }
     },
     "castxml_contracts": lambda: {"castxml_source_contracts": {}},

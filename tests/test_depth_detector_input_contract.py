@@ -94,7 +94,8 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     snap.public_macro_constants = {
         "@header": "api.h",
         "@producer": "clang",
-        "@environment": "env",
+        "@format": "2",
+        "@external": "",
         "LIMIT": "4",
     }
     snap.castxml_source_contracts = {"explicit C::C(int)": "explicit(false)"}
