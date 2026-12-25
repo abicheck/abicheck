@@ -18,9 +18,6 @@ names (`template_default_values.py`). What remains is compared as text, so an
 equal respelling reads `API_BREAK`:
 
 - A constant of class type: `constexpr Pair p{4};` and `constexpr Pair p{2 * 2};`.
-- An alias inside a compound type default: `class T = I *` with `using I = int`
-  and `class T = int *`. Only an alias that is the whole default is resolved,
-  because clang's JSON carries a desugared spelling only there.
 - A dependent default other than the standard `_t` and `_v` shorthands: a
   project's own `my_enable_t<...>` and the member it names.
 - A default *argument* (`p = 0` and `p = nullptr`). This one is graded
@@ -33,5 +30,8 @@ Two facts are not read, so a change of them is not reported as one change:
 - The macro inventory names upper-case macros with an integer literal up to
   32767. A constant that becomes any other macro still reads as removed.
 
+An alias inside a compound type default (`class T = I *`) is read from clang's
+type tree (`extract/headers/clang/written_types.py`).
+
 **The fix.** Evaluate class-type constants member by member through the same
-probe, and spell a compound type from clang's type tree instead of its text.
+probe.

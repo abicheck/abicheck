@@ -8,7 +8,7 @@ did not model the table (``None``) proves nothing, so nothing is reported.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -22,6 +22,7 @@ from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .aggregate_loss import aggregate_losses
 from .function_evaluation import evaluation_changes
 from .overload_ambiguity import callable_key
+from .pattern_types import PatternTypes
 from .special_members import lost_special_members
 from .template_class_patterns import (
     PatternSide,
@@ -58,6 +59,10 @@ class _Side:
     implicit_members: bool
     #: Names ``using std::X;`` declares; ``None`` when the side did not model them.
     std_reexports: frozenset[str] | None = None
+
+    @property
+    def aliases(self) -> PatternTypes:
+        return PatternTypes(self.typedefs, self.types.keys(), self.table)
 
     def rows(self, family: str) -> dict[str, str]:
         return family_rows(self.table, family)
@@ -357,12 +362,18 @@ def _signature_text(name: str, signature: Signature) -> str:
     return " ".join(filter(None, (result, text, qualifiers)))
 
 
-def _template_function(name: str, before: str, after: str | None) -> Change | None:
+def _template_function(
+    name: str, before: str, after: str | None, same: Callable[[str, str], bool]
+) -> Change | None:
     old_set, new_set = decode_signatures(before), decode_signatures(after or "[]")
-    lost = [s for s in old_set if not any(accepts_every_call(s, n) for n in new_set)]
+    lost = [
+        s for s in old_set if not any(accepts_every_call(s, n, same) for n in new_set)
+    ]
     if not lost:
         return None
-    gained = [n for n in new_set if n not in old_set]
+    gained = [
+        n for n in new_set if not any(accepts_every_call(s, n, same) for s in old_set)
+    ] or [n for n in new_set if n not in old_set]
     display = (
         name.replace(f"::{CONSTRUCTOR}", f"::{name.split('::')[-2]}")
         if (name.endswith(CONSTRUCTOR))
@@ -476,12 +487,20 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
     if any(keys.TEMPLATES_MODELLED not in side.table for side in (old, new)):
         return
     before, after = (
-        PatternSide(side.table, side.types, side.declares) for side in (old, new)
+        PatternSide(side.table, side.types, side.declares, side.aliases, side.exports)
+        for side in (old, new)
     )
+
+    def same_in(scope: str) -> Callable[[str, str], bool]:
+        return lambda was, now: old.aliases.same(was, new.aliases, now, scope)
+
     yield from class_pattern_changes(
         before, after, lambda name: _still_named(name, new)
     )
-    yield from template_head_changes(old.table, new.table, accepts_every_call)
+    same = same_in("")
+    yield from template_head_changes(
+        old.table, new.table, lambda was, now: accepts_every_call(was, now, same)
+    )
     old_classes, new_classes = (
         side.rows(keys.TEMPLATE_CLASS).keys() for side in (old, new)
     )
@@ -499,13 +518,16 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
             )
         ):
             continue
-        change = _template_function(name, value, functions.get(name))
+        change = _template_function(name, value, functions.get(name), same_in(owner))
         if change is not None:
             yield change
     aliases = new.rows(keys.TEMPLATE_ALIAS)
     for name, target in sorted(old.rows(keys.TEMPLATE_ALIAS).items()):
         current = aliases.get(name)
-        if current == target or name.rpartition("::")[0] in gone:
+        owner = name.rpartition("::")[0]
+        if owner in gone:
+            continue
+        if current is not None and same_in(owner)(target, current):
             continue
         if current is None:
             if new.declares(name) or _inherited(name, keys.TEMPLATE_ALIAS, new):

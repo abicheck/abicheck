@@ -1,21 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The value of a non-type template default, whatever expression states it.
+"""The value of a template's constant, whatever expression states it.
 
 ``N = 8``, ``N = 4 * 2`` and ``N = K`` give a caller one argument. Clang writes
 the default as an unevaluated expression, so it is folded here: only integer
-arithmetic whose every step stays inside a 32-bit ``int``, where neither
-wrap-around nor the target's type widths can matter. Anything else has no value
-here and keeps its spelling.
+arithmetic whose every step stays inside a 32-bit ``int``, or 64 bits of a
+``long long``, where neither wrap-around nor the target's type widths can
+matter. Anything else has no value here and keeps its spelling. A static data
+member and an enumerator of a class template are unevaluated in the same way
+and are folded by the same rules; a ``double`` is folded too, because IEEE
+arithmetic gives one answer everywhere.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import math
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from .ast_inner import ast_inner
 
-__all__ = ["bind_default_constants", "folded_default"]
+__all__ = [
+    "bind_default_constants",
+    "bind_references",
+    "folded_constant",
+    "folded_default",
+    "folded_integer",
+]
 
 Node = dict[str, Any]
 
@@ -54,6 +64,8 @@ _CONTEXTS = frozenset(
     }
 )
 _LIMIT = 1 << 31
+#: The types no target makes narrower than 64 bits.
+_WIDE = {"long long": 1 << 63, "unsigned long long": 1 << 64}
 
 
 def _children(node: Node) -> list[Node]:
@@ -69,22 +81,49 @@ def _type_name(node: Node) -> str:
 
 
 def bind_default_constants(root: Node, values: dict[str, Any]) -> None:
-    """Give each constant a non-type default names its evaluated value."""
-    if not values:
-        return
+    """Give each constant that a non-type default, or a constant of a class
+    template, names its evaluated value."""
     declared: dict[str, int] = {}
     references: list[Node] = []
     for path, node in _declarations(root, ()):
-        if node.get("kind") == "VarDecl":
+        if path and node.get("kind") == "EnumDecl":
+            _bind(list(_references(node)), declared)
+            declared.update(_enumerators(node))
+        elif path:
             value = values.get(path)
             if type(value) is int:
                 declared[str(node.get("id"))] = value
         else:
             references.extend(_references(node))
+    _bind(references, declared)
+
+
+def _enumerators(enumeration: Node) -> Iterator[tuple[str, int]]:
+    """``(declaration id, value)`` of each enumerator up to one without a value."""
+    value = -1
+    for constant in _children(enumeration):
+        if constant.get("kind") != "EnumConstantDecl":
+            continue
+        written = [c for c in _children(constant) if "Attr" not in str(c.get("kind"))]
+        current = _fold(written[0]) if written else value + 1
+        if current is None:
+            return
+        value = current
+        yield str(constant.get("id")), value
+
+
+def _bind(references: list[Node], values: Mapping[str, int]) -> None:
     for reference in references:
         target = reference["referencedDecl"]
-        if (value := declared.get(str(target.get("id")))) is not None:
+        if (value := values.get(str(target.get("id")))) is not None:
             target[_VALUE_KEY] = value
+
+
+def bind_references(expression: Node, values: Mapping[str, int]) -> None:
+    """Give each declaration *expression* names its value from *values*, keyed
+    by declaration id."""
+    if values:
+        _bind(list(_references(expression)), values)
 
 
 def _declarations(node: Node, scope: tuple[str, ...]) -> Iterator[tuple[str, Node]]:
@@ -95,6 +134,8 @@ def _declarations(node: Node, scope: tuple[str, ...]) -> Iterator[tuple[str, Nod
         inner = (*scope, str(name)) if name else scope
         if kind == "VarDecl":
             yield "::".join(inner), child
+        elif kind == "EnumDecl":
+            yield "::".join((*scope, str(name or "enum"))), child
         elif kind in _CONTEXTS:
             yield from _declarations(child, inner)
         elif kind in _TEMPLATES:
@@ -103,6 +144,16 @@ def _declarations(node: Node, scope: tuple[str, ...]) -> Iterator[tuple[str, Nod
                     yield "", part
                 elif part.get("kind") == "CXXRecordDecl":
                     yield from _declarations(part, inner)
+                    yield from _pattern_constants(part)
+
+
+def _pattern_constants(record: Node) -> Iterator[tuple[str, Node]]:
+    """The static members and enumerations whose initializers may name one."""
+    for child in _children(record):
+        if child.get("kind") in ("VarDecl", "EnumDecl"):
+            yield "", child
+        elif child.get("kind") == "CXXRecordDecl":
+            yield from _pattern_constants(child)
 
 
 def _references(node: Node) -> Iterator[Node]:
@@ -126,6 +177,51 @@ def folded_default(expression: Node, parameter: Node) -> str | None:
     return str(value)
 
 
+def folded_integer(expression: Node) -> int | None:
+    """The value of an integral constant expression, or ``None``."""
+    return _fold(expression)
+
+
+def folded_constant(expression: Node, declaration: Node) -> str | None:
+    """The canonical text of the value *declaration* is initialized with."""
+    if _type_name(declaration) != "double":
+        return folded_default(expression, declaration)
+    value = _fold_double(expression)
+    return None if value is None or not math.isfinite(value) else repr(value)
+
+
+def _fold_double(node: Node) -> float | None:
+    kind, operands = node.get("kind"), _children(node)
+    if kind == "FloatingLiteral" and _type_name(node) == "double":
+        try:
+            return float(str(node.get("value")))
+        except ValueError:
+            return None
+    if len(operands) == 1:
+        if kind == "ImplicitCastExpr" and node.get("castKind") == "IntegralToFloating":
+            integer = _fold(operands[0])
+            return None if integer is None else float(integer)
+        operand = _fold_double(operands[0])
+        if kind in _WRAPPERS or operand is None:
+            return operand
+        if kind == "UnaryOperator" and node.get("opcode") in ("+", "-"):
+            return -operand if node.get("opcode") == "-" else operand
+        return None
+    if (
+        kind != "BinaryOperator"
+        or len(operands) != 2
+        or _type_name(node) != "double"
+        or (left := _fold_double(operands[0])) is None
+        or (right := _fold_double(operands[1])) is None
+    ):
+        return None
+    opcode = node.get("opcode")
+    if opcode == "/":
+        return left / right if right else None
+    results = {"+": left + right, "-": left - right, "*": left * right}
+    return results.get(str(opcode))
+
+
 def _representable(value: int, declared: str) -> bool:
     if declared == "bool":
         return True
@@ -139,7 +235,8 @@ def _representable(value: int, declared: str) -> bool:
 def _bounded(value: int, declared: str) -> int | None:
     if declared not in _SIGNED | _UNSIGNED | {"bool"}:
         return None
-    if not -_LIMIT <= value < _LIMIT or (declared in _UNSIGNED and value < 0):
+    limit = _WIDE.get(declared, _LIMIT)
+    if not -limit <= value < limit or (declared in _UNSIGNED and value < 0):
         return None
     return value
 
@@ -199,7 +296,7 @@ def _binary(opcode: str, left: int, right: int) -> int | None:
             return None
         return left // right if opcode == "/" else left % right
     if opcode in ("<<", ">>"):
-        if left < 0 or not 0 <= right < 32:
+        if left < 0 or not 0 <= right < 64:
             return None
         return left << right if opcode == "<<" else left >> right
     results = {

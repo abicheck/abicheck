@@ -123,7 +123,6 @@ from .extract.headers.clang.expr import (  # noqa: F401  (some re-exported for t
 )
 from .extract.headers.clang.friend_template_grants import friend_template_grant_reader
 from .extract.headers.clang.function_template_defaults import (
-    FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
     function_template_default_index,
 )
 from .extract.headers.clang.instantiated_bases import attach_instantiated_bases
@@ -152,6 +151,9 @@ from .extract.headers.clang.qualifiers import (  # noqa: F401  (compatibility re
 from .extract.headers.clang.redeclarations import RedeclarationIdentity
 from .extract.headers.clang.return_type import (
     return_type as _return_type,  # noqa: F401  (compatibility re-export)
+)
+from .extract.headers.clang.template_decl_walk import (
+    FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
 )
 from .extract.headers.clang.template_param_indexes import (
     TemplateParamIndexes,

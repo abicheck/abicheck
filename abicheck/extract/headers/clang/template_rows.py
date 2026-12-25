@@ -22,12 +22,13 @@ from .template_default_entries import positional_spelling
 from .template_shape import (
     Levels,
     SpecializationReader,
+    class_fields,
     class_member_facts,
     explicit_constructor,
     merged_head,
-    spelled_type,
     template_head,
 )
+from .written_types import resolved_text
 
 __all__ = ["TemplateRows"]
 
@@ -108,16 +109,9 @@ class TemplateRows:
         self, record: dict[str, Any], qualified: str, file: str, levels: Levels
     ) -> None:
         """The layout and member rows of one class pattern."""
-        fields = [
-            [
-                str(child.get("name") or ""),
-                positional_spelling(spelled_type(child), levels),
-            ]
-            for child in ast_inner(record)
-            if isinstance(child, dict) and child.get("kind") == "FieldDecl"
-        ]
+        fields = class_fields(record, levels)
         bases = [
-            positional_spelling(spelled_type(base), levels)
+            positional_spelling(resolved_text(base.get("type") or {}), levels)
             for base in record.get("bases") or ()
             if isinstance(base, dict)
         ]

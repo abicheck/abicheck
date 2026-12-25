@@ -4,7 +4,8 @@
 An inline function, an internal-linkage object, and a constant whose
 initializer the header states are emitted in each consumer's own object file.
 With no export in the library, no built client binds to the library for them,
-so a change of one can break a rebuild only. An ``extern`` declaration that
+so a change of one can break a rebuild only. The same holds for a template
+instance the library does not export. An ``extern`` declaration that
 the library merely fails to export is not such a definition: a client refers
 to a symbol the library owes, and the caller must keep its binary grading.
 """
@@ -14,7 +15,10 @@ from __future__ import annotations
 from .availability import FactStatus
 from .declarations import Function, Variable
 from .identity import InlineNamespace, Namespace, Record
-from .mangled_name import itanium_scope_components
+from .mangled_name import (
+    itanium_name_carries_template_arguments,
+    itanium_scope_components,
+)
 from .member_kind import MemberKind
 from .owner_recovery import is_mangled_identity
 from .snapshot import AbiSnapshot
@@ -47,11 +51,21 @@ def is_internal_free_function(fn: Function) -> bool:
     )
 
 
+def is_template_instance(mangled: str) -> bool:
+    """Whether *mangled* is an instantiation: a caller compiles its own copy
+    from the header, or some library exports one."""
+    return bool(itanium_name_carries_template_arguments(mangled))
+
+
 def is_header_only_function(fn: Function | None) -> bool:
     """A non-virtual function each consumer compiles, and nothing exports."""
     return (
         fn is not None
-        and (fn.is_inline or is_internal_free_function(fn))
+        and (
+            fn.is_inline
+            or is_internal_free_function(fn)
+            or is_template_instance(fn.mangled)
+        )
         and not fn.is_virtual
         and is_header_declared(fn)
         and is_export_confirmed_absent(fn)
@@ -85,7 +99,7 @@ def is_header_only_variable(var: Variable | None, snapshot: AbiSnapshot) -> bool
         or qualified_source_name(var) in snapshot.declarations.constants
     ):
         return True
-    return is_internal_variable(var)
+    return is_internal_variable(var) or is_template_instance(var.mangled)
 
 
 def qualified_source_name(decl: Function | Variable) -> str:

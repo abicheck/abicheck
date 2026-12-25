@@ -3,10 +3,17 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from abicheck.compare.template_pattern_rows import defer_to_pattern_rows
-from abicheck.model import AbiSnapshot, source_name_table as keys
+from abicheck.model import (
+    AbiSnapshot,
+    RecordType,
+    TypeField,
+    source_name_table as keys,
+)
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.identity import EntityId, EntityKind, Namespace, Record
@@ -66,11 +73,51 @@ def test_the_rows_answer_for_a_pattern(kind, symbol, entity, row, reported) -> N
 
 
 @pytest.mark.parametrize("kind", [K.TYPE_FIELD_TYPE_CHANGED, K.TYPE_BASE_CHANGED])
-def test_a_layout_finding_goes_only_when_the_layout_is_the_same(kind) -> None:  # type: ignore[no-untyped-def]
+def test_a_layout_finding_is_the_rows_when_both_sides_have_one(kind) -> None:  # type: ignore[no-untyped-def]
     row = "template-class n::Box"
     change = finding(kind, "n::Box", EntityId((NS,), EntityKind.TYPE, "Box"))
+    own = finding(kind, "n::Box", None)
     assert defer_to_pattern_rows([change], rows("a", row), rows("a", row)) == []
-    assert defer_to_pattern_rows([change], rows("a", row), rows("b", row)) == [change]
+    changed = rows("a", row), rows("b", row)
+    assert defer_to_pattern_rows([change, own], *changed) == [own]
+    # An instance is laid out on its own.
+    instance = finding(kind, "Box<int>", EntityId((NS,), EntityKind.TYPE, "Box<int>"))
+    assert defer_to_pattern_rows([instance], *changed) == [instance]
+
+
+@pytest.mark.parametrize(
+    ("kind", "entity", "leaf"),
+    [
+        (K.FUNC_STATIC_CHANGED, EntityKind.FUNCTION, "cap"),
+        (K.VAR_TYPE_CHANGED, EntityKind.VARIABLE, "cnt"),
+        (K.ENUM_MEMBER_VALUE_CHANGED, EntityKind.ENUM, "E"),
+        (K.ABI_EQUIVALENT_TYPE_CHANGED, EntityKind.VARIABLE, "cnt"),
+    ],
+)
+def test_a_member_finding_is_the_rows_unless_a_specialization_owns_it(
+    kind: ChangeKind, entity: EntityKind, leaf: str
+) -> None:
+    table = rows("{}", "template-members n::Box")
+    pattern = finding(kind, leaf, EntityId((NS, Record("Box")), entity, leaf))
+    assert defer_to_pattern_rows([pattern], table, table) == []
+    own = finding(kind, leaf, EntityId((NS, Record("Box<int>")), entity, leaf))
+    plain = finding(kind, leaf, EntityId((NS, Record("Other")), entity, leaf))
+    assert defer_to_pattern_rows([own, plain], table, table) == [own, plain]
+
+
+def test_one_member_change_is_stated_once_by_the_exported_instance() -> None:
+    table = rows("[[], []]", "template-class n::Box")
+    row = finding(K.FUNC_STATIC_CHANGED, "n::Box::cap()", None)
+    other = finding(K.FUNC_STATIC_CHANGED, "n::Box::len()", None)
+    instance = finding(
+        K.FUNC_STATIC_CHANGED,
+        "_ZN1n3BoxIiE3capEv",
+        EntityId((), EntityKind.FUNCTION, "", ("mangled", "_ZN1n3BoxIiE3capEv")),
+    )
+    assert defer_to_pattern_rows([row, other, instance], table, table) == [
+        other,
+        instance,
+    ]
 
 
 def test_a_destructor_follows_its_class_and_an_overload_set_its_constructor() -> None:
@@ -80,8 +127,12 @@ def test_a_destructor_follows_its_class_and_an_overload_set_its_constructor() ->
     row = "template-function n::Box::{ctor}"
     rerouted = finding(K.OVERLOAD_SET_REROUTED, "n::Box", None)
     assert defer_to_pattern_rows([rerouted], rows("a", row), rows("a", row)) == []
-    assert defer_to_pattern_rows([rerouted], rows("a", row), rows("b", row)) == [
-        rerouted
+    # Different rows with no finding: every old overload still has its successor.
+    assert defer_to_pattern_rows([rerouted], rows("a", row), rows("b", row)) == []
+    lost = finding(K.HEADER_ONLY_FUNCTION_PARAMS_CHANGED, "n::Box::Box", None)
+    assert defer_to_pattern_rows([rerouted, lost], rows("a", row), rows("b", row)) == [
+        rerouted,
+        lost,
     ]
 
 
@@ -99,3 +150,47 @@ def test_everything_else_is_kept() -> None:
     missing = AbiSnapshot(library="l", version="1")
     assert defer_to_pattern_rows([pattern], unmodelled, unmodelled) == [pattern]
     assert defer_to_pattern_rows([pattern], missing, same) == [pattern]
+
+
+@pytest.mark.parametrize(
+    ("template", "members", "one"),
+    [
+        ("Box", ["a", "b"], True),
+        ("Box", ["a", "c"], False),
+        ("Crate", ["a", "b"], False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("written", "row"),
+    [
+        ("std::enable_if_t<T::f>", "typename enable_if<T::f, void>::type"),
+        ("Buffer<T, non-type-parameter-0-1>", "Buffer<T, Count>"),
+        ("T *", "T *"),
+        ("T> requires Callable<T", "T"),
+    ],
+)
+def test_a_specialization_under_two_spellings_is_one_finding(
+    written: str, row: str, template: str, members: list[str], one: bool
+) -> None:
+    name = f"Box<type-parameter-0-0, {written}>"
+    key = f"template-class n::{template}<type-parameter-0-0, {row}>"
+    record = finding(K.TYPE_FIELD_REMOVED, name, EntityId((NS,), EntityKind.TYPE, name))
+    pattern = finding(K.TYPE_FIELD_REMOVED, key.partition(" ")[2], None)
+
+    def side(fields: list[str]) -> AbiSnapshot:
+        shape = [[], [[field, "int"] for field in fields]]
+        snapshot = rows(json.dumps(shape), key)
+        recorded = ["a", "b"][: len(fields)]
+        snapshot.declarations.types = [
+            RecordType(
+                name=name,
+                qualified_name=f"n::{name}",
+                kind="struct",
+                fields=[TypeField(name=field, type="int") for field in recorded],
+            )
+        ]
+        return snapshot
+
+    kept = defer_to_pattern_rows([record, pattern], side(members), side(["a"]))
+    same_name = template == "Box" and written == row
+    assert kept == ([record] if one or same_name else [record, pattern])

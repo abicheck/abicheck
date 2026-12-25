@@ -50,9 +50,6 @@ if TYPE_CHECKING:
     from .finding_disposition.run_state import PipelineContext
 
 
-_FUNCTION_CHANGE_KINDS = frozenset({ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_ADDED})
-
-
 #: A template-id spelling: an optional leading ``::`` (global scope), a possibly
 #: qualified name, and the ``<`` that opens its arguments. The lookbehind keeps
 #: a match from starting in the middle of a longer qualified name.
@@ -65,13 +62,14 @@ def _templates_named_by_reported_functions(
     """Qualified class-template keys spelled in the signature of a reported
     function.
 
-    A removed or added function whose parameter or return type names
-    ``Box<...>`` already reports the break (shape C), so the header-level
-    finding for ``Box`` would be a second count of it. The spelling is resolved
+    A removed function whose parameter or return type names ``Box<...>``
+    already reports the break (shape C), so the header-level finding for
+    ``Box`` would be a second count of it. An added function reports none, and
+    the template's own members say nothing about who spells it. The spelling is resolved
     the way C++ resolves it, from the function's own enclosing scope outward,
     so ``b::take(Box<char>)`` names ``b::Box`` and not ``a::Box``.
     """
-    reported = {c.symbol for c in changes if c.kind in _FUNCTION_CHANGE_KINDS}
+    reported = {c.symbol for c in changes if c.kind is ChangeKind.FUNC_REMOVED}
     if not reported:
         return set()
     keys = (
@@ -93,7 +91,7 @@ def _templates_named_by_reported_functions(
             for text in spellings:
                 for match in _SPELLED_TEMPLATE_ID.finditer(text):
                     resolved = _resolve_spelled_name(match, scope, keys)
-                    if resolved is not None:
+                    if resolved is not None and resolved != "::".join(scope):
                         named.add(resolved)
     return named
 

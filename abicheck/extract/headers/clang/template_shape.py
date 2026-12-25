@@ -19,8 +19,15 @@ from .attributes import _function_qualifiers
 from .context import node_file
 from .explicit_specifier import explicit_specifier_fact
 from .expr import _canonical_expr, _init_expr, _unwrap_expr
+from .return_type import return_type
 from .source_spans import source_span_reader
 from .template_default_entries import _EXPLICIT_INSTANTIATION, positional_spelling
+from .template_default_values import (
+    bind_references,
+    folded_constant,
+    folded_integer,
+)
+from .written_types import resolved_text, unnamed_member_text
 
 Levels = tuple[tuple[str, ...], ...]
 
@@ -113,7 +120,7 @@ def merged_head(
 
 def _parameters(node: dict[str, Any], levels: Levels) -> str:
     listed = ", ".join(
-        positional_spelling(spelled_type(c), levels)
+        positional_spelling(resolved_text(c.get("type") or {}), levels)
         for c in ast_inner(node)
         if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
     )
@@ -125,12 +132,21 @@ def _parameters(node: dict[str, Any], levels: Levels) -> str:
     return f"({listed}) {qualifiers}".rstrip()
 
 
-def _expression(node: dict[str, Any], levels: Levels) -> str:
-    """The value of a literal, or a fingerprint that a template parameter's own
+def _expression(
+    node: dict[str, Any], levels: Levels, declaration: dict[str, Any] | None = None
+) -> str:
+    """The value of a constant, or a fingerprint that a template parameter's own
     name does not enter."""
+    folded: object = (
+        folded_integer(node)
+        if declaration is None
+        else folded_constant(node, declaration)
+    )
+    if folded is not None:
+        return str(folded)
     for candidate in (node, _unwrap_expr(node)):
-        if candidate.get("value") is not None:
-            return str(candidate["value"])
+        if (value := candidate.get("value")) is not None:
+            return str(value).lower() if isinstance(value, bool) else str(value)
     text = positional_spelling(
         json.dumps(_canonical_expr(node), sort_keys=True), levels
     )
@@ -154,20 +170,38 @@ def _is_override(node: dict[str, Any]) -> bool:
     )
 
 
-def _enum_values(node: dict[str, Any], levels: Levels) -> dict[str, str]:
+def _enum_values(
+    node: dict[str, Any], levels: Levels, known: dict[str, int]
+) -> dict[str, str]:
+    """The value of each enumerator; a number also enters *known* by its id."""
     values: dict[str, str] = {}
     base, offset = "0", 0
     for constant in ast_inner(node):
         if not isinstance(constant, dict) or constant.get("kind") != "EnumConstantDecl":
             continue
         if (written := _init_expr(constant)) is not None:
+            bind_references(written, known)
             base, offset = _expression(written, levels), 0
-        number = re.fullmatch(r"-?\d+", base)
-        values[str(constant.get("name"))] = (
-            str(int(base) + offset) if number else f"{base}+{offset}"
-        )
+        text = f"{base}+{offset}"
+        if re.fullmatch(r"-?\d+", base):
+            known[str(constant.get("id"))] = int(base) + offset
+            text = str(int(base) + offset)
+        values[str(constant.get("name"))] = text
         offset += 1
     return values
+
+
+def _static_member(
+    member: dict[str, Any], levels: Levels, known: dict[str, int]
+) -> list[str]:
+    """``[type, value]``; the value only of a constant."""
+    written, value = _init_expr(member), ""
+    if written is not None and "const" in spelled_type(member).split():
+        bind_references(written, known)
+        value = _expression(written, levels, member)
+        if re.fullmatch(r"-?\d+", value):
+            known[str(member.get("id"))] = int(value)
+    return [positional_spelling(resolved_text(member.get("type") or {}), levels), value]
 
 
 def explicit_constructor(node: dict[str, Any], file: str) -> bool | None:
@@ -187,7 +221,8 @@ def class_member_facts(
     explicit: dict[str, bool] = {}
     variables: dict[str, list[str]] = {}
     enums: dict[str, dict[str, str]] = {}
-    friends: list[str] = []
+    known: dict[str, int] = {}
+    friends: dict[str, str] = {}
     final = False
     access = "private" if record.get("tagUsed") == "class" else "public"
     for member in ast_inner(record):
@@ -199,11 +234,11 @@ def class_member_facts(
         elif kind == "FinalAttr":
             final = True
         elif kind == "FriendDecl":
-            friends.extend(
-                f"{f.get('name')}{_parameters(f, levels)}"
-                for f in ast_inner(member)
-                if isinstance(f, dict) and f.get("kind") == "FunctionDecl"
-            )
+            for friend in ast_inner(member):
+                if isinstance(friend, dict) and friend.get("kind") == "FunctionDecl":
+                    text = f"{friend.get('name')}{_parameters(friend, levels)}"
+                    result = str((friend.get("type") or {}).get("qualType") or "")
+                    friends[text] = positional_spelling(return_type(result), levels)
         if member.get("isImplicit"):
             continue
         parameters = _parameters(member, levels)
@@ -219,14 +254,9 @@ def class_member_facts(
             if stated is not None:
                 explicit[parameters] = stated
         elif kind == "VarDecl" and name:
-            written = _init_expr(member)
-            constant = "const" in spelled_type(member).split()
-            variables[name] = [
-                positional_spelling(_resolved_type(member), levels),
-                _expression(written, levels) if constant and written else "",
-            ]
+            variables[name] = _static_member(member, levels, known)
         elif kind == "EnumDecl":
-            enums.setdefault(name, {}).update(_enum_values(member, levels))
+            enums.setdefault(name, {}).update(_enum_values(member, levels, known))
     facts = {
         "abstract": (record.get("definitionData") or {}).get("isAbstract") is True,
         "align": _alignment(record, levels),
@@ -237,8 +267,36 @@ def class_member_facts(
         "variables": variables,
         "enums": enums,
         "friends": sorted(friends),
+        "friend_returns": friends,
     }
     return {key: value for key, value in facts.items() if value}
+
+
+def class_fields(record: dict[str, Any], levels: Levels) -> list[list[str]]:
+    """``[name, type]`` of each data member; a type without a name is spelled
+    by its own members, not by its place in the file."""
+    fields, unnamed = [], ""
+    for child in ast_inner(record):
+        if not isinstance(child, dict):
+            continue
+        kind = child.get("kind")
+        if kind in {"CXXRecordDecl", "EnumDecl"} and not child.get("name"):
+            unnamed = _unnamed_shape(child, levels)
+        elif kind == "FieldDecl":
+            declared = child.get("type") or {}
+            text = spelled_type(child)
+            if (shaped := unnamed_member_text(text, unnamed)) == text:
+                shaped = positional_spelling(resolved_text(declared), levels)
+            fields.append([str(child.get("name") or ""), shaped])
+    return fields
+
+
+def _unnamed_shape(node: dict[str, Any], levels: Levels) -> str:
+    if node.get("kind") == "EnumDecl":
+        values = _enum_values(node, levels, {})
+        return "{" + ", ".join(f"{k} = {v}" for k, v in values.items()) + "}"
+    members = "; ".join(f"{t} {n}".rstrip() for n, t in class_fields(node, levels))
+    return "{" + members + "}"
 
 
 def aggregate_facts(record: dict[str, Any]) -> dict[str, Any] | None:

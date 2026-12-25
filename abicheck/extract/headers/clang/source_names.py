@@ -33,6 +33,7 @@ from .special_members import special_members
 from .template_default_entries import positional_spelling
 from .template_rows import TemplateRows
 from .template_shape import aggregate_facts, template_head
+from .written_types import resolved_text
 
 __all__ = [
     "NO_SOURCE_NAMES",
@@ -419,7 +420,7 @@ class _Collector:
         if not name:
             return
         parameters = [
-            positional_spelling(_type_text(c), levels)
+            positional_spelling(resolved_text(c.get("type") or {}), levels)
             for c in ast_inner(node)
             if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
         ]
@@ -508,7 +509,8 @@ class _Collector:
         levels: tuple[tuple[str, ...], ...],
     ) -> None:
         if access == "public" and node.get("kind") != "EnumDecl":
-            spelled = positional_spelling(_type_text(node), levels)
+            named = resolved_text(node.get("type") or {}, node)
+            spelled = positional_spelling(named, levels)
             self._add(keys.TEMPLATE_ALIAS + qualified, spelled, file)
 
     def _variable_specialization(

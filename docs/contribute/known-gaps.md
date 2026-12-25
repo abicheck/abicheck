@@ -605,7 +605,7 @@ extraction profile, compared on both sides.
 <!-- no-canary: needs headers installed under a real system prefix; tests do not write there -->
 #### Some equal header values are still compared by their spelling (2026-12-25)
 
-**Status (2026-12-25): OPEN.** Integral constants and whole template defaults are compared by value. A class-type constant, an alias inside a compound type default, and a project's own dependent alias are compared as text.
+**Status (2026-12-25): OPEN.** Integral constants and whole template defaults are compared by value. A class-type constant and a project's own dependent alias are compared as text.
 `false-positive` — an equal respelling of one of these reads `API_BREAK`. [Full write-up](known-gaps/some-equal-header-values-are-compared-by-spelling.md)
 <!-- canary: tests/test_known_gap_canaries_header_values.py::test_equal_values_that_are_compared_as_text -->
 

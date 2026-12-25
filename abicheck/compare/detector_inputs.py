@@ -626,6 +626,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _LOOKUP,
             "from_headers": _FROM_HEADERS,
             "resolved_slot_types": _RESOLVED_SLOTS,
+            "cxx_template_defaults": (
+                "without both tables a template-id keeps the text its declaration "
+                "has, as before a changed default was written out"
+            ),
         },
     ),
     "concept_constraints": DetectorInputs(
