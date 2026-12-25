@@ -48,14 +48,14 @@ from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING
 
-from abicheck.compare.overload_signature import format_overload_key, overload_keys
+from abicheck.compare.overload_signature import format_overload_key
 
 from .compare import instantiation_replacement as ir
 from .compare.naming_conventions import (
     _INTERNAL_TEMPLATE_NAMESPACES as _INTERNAL_TEMPLATE_NAMESPACES,
     INTERNAL_TEMPLATE_LEAK,
 )
-from .compare.overload_set_key import function_overload_set_key
+from .compare.overload_rerouting import rerouted_overload_sets
 from .compare.template_pattern_arity import (
     collect_arity_observations,
     comparable_min_arities,
@@ -842,42 +842,16 @@ def detect_overload_set_rerouted(
     overload (silent re-routing).
     """
 
-    def _by_stem(snap: AbiSnapshot, funcs: list[Function]) -> dict[str, list[Function]]:
-        name_of = qualified_name_lookup(snap)
-        out: dict[str, list[Function]] = defaultdict(list)
-        for f in funcs:
-            out[function_overload_set_key(f, name_of(f))].append(f)
-        return out
-
-    old_by_stem, new_by_stem = (
-        _by_stem(snap, funcs)
-        for snap, funcs in zip(
-            (old, new), reconciled_public_functions(old, new), strict=True
-        )
-    )
-
     changes: list[Change] = []
-    for stem in sorted(set(old_by_stem) & set(new_by_stem)):
-        # Export-table stubs carry no params: key them on their mangling.
-        old_sigs, new_sigs = overload_keys(old_by_stem[stem], new_by_stem[stem])
-        removed = old_sigs - new_sigs
-        added = new_sigs - old_sigs
-        if not (removed and added):
-            continue
-        # Re-routing needs a real overload set: two or more overloads on some
-        # side. 1->1 is a signature change (FUNC_PARAMS_CHANGED) and C has no
-        # overloading. Count Function entries so cv/ref-only overloads, which
-        # share a parameter-type tuple, are not under-counted.
-        if len(old_by_stem[stem]) < 2 and len(new_by_stem[stem]) < 2:
-            continue
+    for found in rerouted_overload_sets(old, new):
         changes.append(
             make_change(
                 ChangeKind.OVERLOAD_SET_REROUTED,
-                symbol=stem,
-                name=stem,
-                detail=f"{len(removed)} overload(s) removed and {len(added)} added in the same revision",
-                old_value=str(sorted(format_overload_key(k) for k in old_sigs)),
-                new_value=str(sorted(format_overload_key(k) for k in new_sigs)),
+                symbol=found.stem,
+                name=found.stem,
+                detail=f"{found.removed} overload(s) removed and {found.added} added in the same revision",
+                old_value=str(sorted(format_overload_key(k) for k in found.old)),
+                new_value=str(sorted(format_overload_key(k) for k in found.new)),
                 # ADR-044 D1 (Codex review): _by_stem above filters to
                 # Visibility.PUBLIC, so this finding's mere existence already
                 # proves its subject is public — same reliable-signal tagging as

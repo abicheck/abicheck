@@ -19,6 +19,8 @@ from ..model import AbiSnapshot, Function
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from .aggregate_initialization import lost_aggregate_initialization
+from .constructor_replacement import pair_constructor_replacements
 from .edge_query import export_table_covered
 from .header_overloads import lost_header_overloads
 from .instantiation_replacement import pair_instantiation_replacements
@@ -59,10 +61,14 @@ def finish_function_changes(
     """The functions detector's closing pass: pair provable parameter
     replacements, then grade removals whose export survives."""
     changes.extend(lost_header_overloads(old, new, changes, functions))
+    changes.extend(lost_aggregate_initialization(old, new))
     # Grade first: a removal whose export survives is not a replaced
     # instantiation, and pairing skips it.
     graded = grade_declaration_removed_export_kept(
-        pair_parameter_replacements(changes, old, new), new
+        pair_constructor_replacements(
+            pair_parameter_replacements(changes, old, new), old, new
+        ),
+        new,
     )
     return pair_instantiation_replacements(
         graded,

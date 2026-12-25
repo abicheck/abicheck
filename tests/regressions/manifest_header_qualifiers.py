@@ -86,11 +86,23 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "them, not from how the header spells them."
         ),
         fixed_by=(2408,),
-        seed_tests=("tests/test_cxx_abi_rules_integration.py",),
+        seed_tests=(
+            "tests/test_cxx_abi_rules_integration.py",
+            "tests/test_trivial_copy_use.py",
+            "tests/test_aggregate_initialization.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang", "hybrid"),
-            "operation": ("default", "copy", "move", "destroy", "delete[]"),
+            "operation": (
+                "default",
+                "copy",
+                "move",
+                "assign",
+                "aggregate",
+                "destroy",
+                "delete[]",
+            ),
             "oracle": ("client compile", "allocation size", "old client run"),
         },
     ),

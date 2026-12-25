@@ -33,6 +33,7 @@ from .compare.flexible_array import (
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
 from .compare.method_qualifiers import diff_method_qualifiers
+from .compare.operator_operands import operators_of_other_types
 from .compare.public_surface import (
     reconciled_function_surfaces,
 )
@@ -253,12 +254,9 @@ def _overload_group_key(f: Function) -> str:
     ``itanium_qualified_name``), so it is stable across dumpers and platforms: a
     castxml/header snapshot records ``Function.name`` without namespace/class
     scope, so grouping on ``name`` alone would both collapse unrelated
-    declarations like ``A::size`` and ``B::size`` into one group *and* hide a
-    genuine ``A::size`` overload behind an unrelated ``B::size``. When the symbol
-    is not a recognised C++ mangled name, fall back to the *full mangled name*
-    rather than the bare leaf — distinct symbols then land in distinct groups, so
-    an unparseable form can never manufacture a false overload (at worst a
-    genuine overload goes unreported).
+    ``A::size`` and ``B::size`` *and* hide a genuine ``A::size`` overload behind
+    ``B::size``. For any other symbol the key is the *full mangled name*: an
+    unparseable form can never manufacture a false overload.
     """
     return itanium_qualified_name(f.mangled) or f.mangled
 
@@ -277,9 +275,7 @@ def _diff_overload_additions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
     (remove+add of the same name) does not masquerade as an overload addition,
     and an unrelated same-leaf declaration in a different scope does not either.
 
-    Grouping is on the scope-qualified key, not the bare display name, so the
-    uniqueness test is per scope: ``A::size`` stays distinct from ``B::size``
-    even when the dumper recorded both as the leaf ``size``.
+    Grouping is on the scope-qualified key, so the uniqueness test is per scope.
     """
     old_map, new_map = reconciled_function_surfaces(old, new)
 
@@ -309,6 +305,10 @@ def _diff_overload_additions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
             continue  # original declaration gone → a replacement/rename, not an addition
         if not (new_mangleds - {original.mangled}):
             continue  # nothing genuinely new
+        if operators_of_other_types(
+            original, (f for f in news if f.mangled != original.mangled), old
+        ):
+            continue  # another class's operator joins no set an old use chose from
         changes.append(
             make_change(
                 ChangeKind.OVERLOAD_ADDED,
