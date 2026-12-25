@@ -353,6 +353,8 @@ jobs:
           diff -u ../fixtures/api_witnesses.csv "$RUNNER_TEMP/api_witnesses.csv"
           lake env lean --run ApiVariantsExport.lean > "$RUNNER_TEMP/api_variants.csv"
           diff -u ../fixtures/api_variants.csv "$RUNNER_TEMP/api_variants.csv"
+          lake env lean --run ApiPairsExport.lean > "$RUNNER_TEMP/api_pairs.csv"
+          diff -u ../fixtures/api_pairs.csv "$RUNNER_TEMP/api_pairs.csv"
 
       - name: No sorry, admit or axiom in the Lean sources
         run: |
@@ -1308,11 +1310,21 @@ jobs:
         run: |
           python -m abiforge.run.api_goal measure "$RUNNER_TEMP/api-goal.json" \
             --shard "$SHARD/4" --jobs 4
+      - name: Two edits at once, the heaviest pairs
+        # The checked-in receipt holds every planned pair; this run is the
+        # heaviest 2000, and every edit alone, held to it and to Lean.
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m abiforge.run.api_pairs measure --alone --top 2000 --verify \
+            --shard "$SHARD/4" --jobs 4 --out "$RUNNER_TEMP/api-pairs.csv"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() }}
         with:
           name: api-goal-${{ matrix.shard }}
-          path: ${{ runner.temp }}/api-goal.json
+          path: |
+            ${{ runner.temp }}/api-goal.json
+            ${{ runner.temp }}/api-pairs.csv
           if-no-files-found: warn
 
   api-variants:

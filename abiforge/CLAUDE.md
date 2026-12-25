@@ -179,6 +179,22 @@ standard. After a change of the schedule or of those Lean files:
 - `(cd formal/lean && lake env lean --run ApiVariantsExport.lean /tmp/schedule.csv > ../fixtures/api_variants.csv)`
 - `python -m abiforge.run.api_variants measure ROWS.jsonl --only <class> --jobs 4`, then `receipts ROWS.jsonl`
 
+### Two edits in one release
+
+`model/edit_pairs.py` derives which two classes can interact; `pairs.py` joins
+the tracks; `tests/test_api_pairs.py` holds them. The edits are changes of one
+release held as data (`model/pairs/`), so any two compose. To add one:
+
+1. Write it in `model/pairs/edits_*.py` and, at the same place of the list, in
+   `formal/lean/AbiLean/ApiBasis/Pairs/Edits.lean`. When the client does not use
+   what it changes, add a line to `USES` (`base.py`) and to `lines`
+   (`Pairs/Stage.lean`). A changed client or base makes every receipt row stale.
+2. Say in `model/pairs/shows.py` what a report of it must name.
+3. `(cd formal/lean && lake env lean --run ApiPairsExport.lean > ../fixtures/api_pairs.csv)`
+4. `python -m abiforge.run.api_pairs measure --alone --stale --verify --jobs 4`
+
+`python -m abiforge.run.api_pairs report` prints the shares and the open pairs.
+
 ## Comparing tools
 
 `python -m abiforge.run.competitors OUT --select pilot` builds each selected

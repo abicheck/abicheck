@@ -87,9 +87,49 @@ python -m abiforge.run.api_variants measure rows.jsonl --jobs 4
 python -m abiforge.run.api_variants receipts rows.jsonl
 ```
 
+## Two edits in one release
+
+A release makes several edits, and one can hide, cancel or be merged with another. The pairs of classes are measured on the same three tracks (`abiforge/pairs.py`):
+
+```bash
+python -m abiforge.run.api_pairs report
+```
+
+**Which pairs.** `abiforge/model/edit_pairs.py` says which client expressions an edit of each class can change: a member's type changes every call that passes the record by value, a new overload every call of that name. Two classes *interact* when one expression depends on both. An edit that only adds a declaration interacts with the edits that take away what it could stand in for. The relation knows no operator. The survey checks it: every pair of edits a library made on one declaration must interact, unless one of them only adds or changes nothing a client can see.
+
+**The other pairs** need no cell. `AbiLean/ApiBasis/Composition.lean` proves the law for every kind of declaration and every client: when each use depends on at most one of two edits, the outcome is the worse of the two single ones.
+
+**The pairs that interact** are made from one release held as data (`abiforge/model/pairs/`), whose records, enums, typedefs, macros, functions, classes and templates are written with each other. An edit is a change of that data, so any two compose. `AbiLean/ApiBasis/Pairs/` states the same release and computes the outcome of each pair (`formal/fixtures/api_pairs.csv`). A cell stands for a pair of classes only when its two edits meet in the declarations (`meeting.py`).
+
+A pair passes when, with each header backend,
+
+* gcc and clang show the outcomes Lean computed, for a client built against the old release and for its source compiled again;
+* the report names each of the two edits (`shows.py` says what it must name, from the edit);
+* the verdict is no milder than the clients show, and no milder than that of one edit alone unless the clients show that the other undoes it. Nor is it stricter than both.
+
+The weight of a pair is the number of surveyed libraries whose last release step made both edits (`research/standard-space/release-edits/together.csv`).
+
+Reached so far:
+
+| Track | Pairs of classes (of 30,250 that can interact) | Of these, seen together in a release (of 7,464) | Share by weight |
+|---|---:|---:|---:|
+| Generator, Lean | 13,601 | 5,934 | 85.7 % |
+| Checker | 4,663 | 4,639 | 79.2 % |
+
+The checker's row rests on 4,652 pair cells and 310 single edits, each measured with both header backends; none fails.
+
+This goal is **not** complete. What is open:
+
+* 1,530 pairs seen in a release have no cell, because the release holds no declaration on which both edits meet. The heaviest was seen in 12 libraries; together they are 14.3 % of the weight.
+* 1,295 pairs seen in a release have a cell that was not measured. Each was seen in one library; together they are 6.5 % of the weight.
+* 22,762 pairs were never seen together. 15,119 have no cell and 7,643 have one that was not measured.
+* Most rows were measured before the detector fixes merged last. All single edits and a sample of 385 pairs were measured again after them, and passed. The weekly CI step repeats the 2,000 heaviest pairs.
+
+`tests/test_api_pairs.py` holds these shares as a floor.
+
 ## What 100 % means, and what it does not
 
-* One representative edit per class is generated and judged, in one record or function of moderate size. Other types, scopes and standards are the variants above. Combinations of edits are not enumerated here. The closed fragments of `formal/` do that for small records, enums and signatures.
+* One representative edit per class is generated and judged, in one record or function of moderate size. Other types, scopes and standards are the variants above. Combinations of edits are enumerated only as [above](#two-edits-in-one-release). The closed fragments of `formal/` do that for small records, enums and signatures.
 * The Lean model holds for the declarations it can express: x86-64 System V and the Itanium C++ ABI, with the argument forms clients use. Overload resolution is modelled for exact, qualification, reference, promotion and arithmetic conversions, not for user-defined conversion sequences or partial ordering of arbitrary templates.
 * Where the compilers differ the model says nothing. gcc exports the complete-object destructor of a class whose virtual destructor became inline, and clang does not.
 * A break by rule that this platform hides (an `int` result read as `long`) passes as *non-observable* only when `HIDDEN` in `abiforge/goal.py` lists the edit with what hides it. The list is empty.

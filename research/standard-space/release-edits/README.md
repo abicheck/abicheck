@@ -14,6 +14,8 @@ Only headers present and parsed on both sides are compared, at most 60 per libra
 | [`patterns.csv`](patterns.csv) | how common each kind of declaration is |
 | [`labels.csv`](labels.csv) | the edit classes (`abiforge.model.edit_model`) each label belongs to, or the reason it has none |
 | [`classes.csv`](classes.csv) | libraries and occurrences per edit class: the weights of the [API goal](../../../docs/contribute/plans/abiforge-language-goal.md) |
+| [`together.csv`](together.csv) | the edit classes of each library's step and how often it made each: which two occur in one release |
+| [`same_declaration.csv`](same_declaration.csv) | the pairs of classes some library made on one declaration |
 
 ## Result
 
@@ -38,5 +40,8 @@ python survey.py scan OLD NEW scan0.json --packages packages.txt --shard 0/4
 Run the other shards the same way, then:
 
 ```bash
-python survey.py diff scan?.json --edits edits.csv --patterns patterns.csv --labels labels.csv --classes classes.csv
+python survey.py diff scan?.json --edits edits.csv --patterns patterns.csv --labels labels.csv --classes classes.csv \
+    --together together.csv --same same_declaration.csv
 ```
+
+`together.csv` and `same_declaration.csv` were written on 2026-12-25 from the packages of that day. Security updates since the first scan changed five libraries of 62 slightly, so their counts can differ from `classes.csv` by one or two; one new label (`method, return_top_level_cv`) has no row in `labels.csv` and is left out.

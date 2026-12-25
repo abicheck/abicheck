@@ -131,6 +131,18 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "func_final_specifier": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
     ),
+    "replaced_declarations": frozenset(
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "graph",
+            "layout",
+            "provenance",
+            "semantic_ir",
+            "types",
+        ]
+    ),
     "func_return_pointee_qualifier": frozenset(
         [
             "binary",
