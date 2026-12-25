@@ -62,9 +62,7 @@ from abicheck.workflows.dump.cache import api as dump_cache_api
 from tests._abicheck_subprocess import abicheck_command
 
 # ── coverage table: every inventoried site -> the cell that bypasses it ─────
-# A value naming a cell is a *checked* claim: that cell asserts the site's
-# bypass was actually called during its reference run. ``UNCOVERED: ...``
-# records why no cell reaches the site today.
+# A cell name is *checked*: its reference run called the site's bypass. ``UNCOVERED: ...`` says why no cell does.
 
 R, B, H = "release.memo", "binary.memo", "headers.memo"
 D = "same_content.memo"  # Stored copies that require snapshot_content_digest.
@@ -114,6 +112,8 @@ COVERAGE: dict[str, str] = {
     "abicheck.buildsource.source_extractors.clang::memoized::_clang_compiler_version": "UNCOVERED: L4 clang source extractor tool probe; build-source path only",
     "abicheck.buildsource.toolchain_probe::memoized::_clang_accepts_target": "UNCOVERED: clang cross-target probe; needs clang and a --target build",
     "abicheck.buildsource.type_graph_names::memoized::_base_type_name": _NEEDS_L5,
+    "abicheck.compare.typedef_respelling::memoized::_one_type": "UNCOVERED: a pure comparison of two type spellings with the type a mangled name encodes; no cell varies it within one process. Pinned by tests/test_method_edit_siblings.py (alias and default-argument rows)",
+    "abicheck.compare.cxx_type_identity::memoized::scope_of": "UNCOVERED: a pure read of one mangled name's scope; no cell varies it within one process. Pinned by tests/test_cxx_type_respelling.py (scope table)",
     "abicheck.compare.overload_ambiguity::memoized::_callable_key": H,
     "abicheck.compare.template_pattern_arity::memoized::count_top_level_template_args": "UNCOVERED: a pure count over one name string (no snapshot or environment input); the cells' fixtures carry no template instantiation. Its answers are pinned by tests/test_diff_templates_fn_type_arity.py",
     "abicheck.compare.parameter_facts::memoized::_pointee_qualifier_delta": H,

@@ -60,7 +60,6 @@ def typedef_like(spelling: str) -> bool:
     return leaf is not None and leaf.isidentifier() and leaf not in _BUILTIN_TYPE_NAMES
 
 
-@memoized(maxsize=4096)
 def _respells(typedef_side: str, encoded: str) -> bool:
     """Whether *typedef_side* can be another name for *encoded*: a user type
     name that is not the encoded type's own name (``Cfg`` for an encoded
@@ -70,7 +69,6 @@ def _respells(typedef_side: str, encoded: str) -> bool:
     )
 
 
-@memoized(maxsize=4096)
 def _omits_defaults(short: str, encoded: str) -> bool:
     """Whether *short* is *encoded* without its last template arguments.
 
@@ -94,7 +92,6 @@ def _mangled_param_types(mangled: str) -> tuple[str, ...] | None:
     return demangled_params(text) if text else None
 
 
-@memoized(maxsize=4096)
 def _encoded_form(spelling: str) -> str:
     """*spelling* in the comparison form ``demangled_params`` yields."""
     from ..model.special_member_identity import demangled_params
@@ -103,6 +100,17 @@ def _encoded_form(spelling: str) -> str:
 
 
 @memoized(maxsize=4096)
+def _one_type(encoded: str, old: str, new: str) -> bool:
+    """Whether one spelling is the *encoded* type and the other another name
+    of it."""
+    forms = _encoded_form(old), _encoded_form(new)
+    return any(
+        full == encoded
+        and (_respells(other, encoded) or _omits_defaults(form, encoded))
+        for full, other, form in ((forms[0], new, forms[1]), (forms[1], old, forms[0]))
+    )
+
+
 def respelled_typedef_positions(
     mangled: str, o_types: tuple[str, ...], n_types: tuple[str, ...]
 ) -> frozenset[int]:
@@ -122,15 +130,11 @@ def respelled_typedef_positions(
     encoded = _mangled_param_types(mangled)
     if encoded is None or not (len(encoded) == len(o_types) == len(n_types)):
         return frozenset()
-    explained = set()
-    for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types)):
-        if a == b:
-            continue
-        old_form, new_form = _encoded_form(a), _encoded_form(b)
-        for full, other, form in ((old_form, b, new_form), (new_form, a, old_form)):
-            if full == enc and (_respells(other, enc) or _omits_defaults(form, enc)):
-                explained.add(i)
-    return frozenset(explained)
+    return frozenset(
+        i
+        for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types))
+        if a != b and _one_type(enc, a, b)
+    )
 
 
 def _positions_vouched(fact_input: Any) -> bool:

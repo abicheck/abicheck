@@ -14,7 +14,6 @@
     "abicheck/compare/call_interface.py(_convention)": 191,
     "abicheck/compare/call_interface.py(_unknown)": 93,
     "abicheck/compare/conflicting_debug_records.py(_names)": 2,
-    "abicheck/compare/covariant_return.py(_tokens)": 2,
     "abicheck/compare/cxx_type_identity.py(_leaf)": 4,
     "abicheck/compare/cxx_type_identity.py(_parent)": 4,
     "abicheck/compare/cxx_type_identity.py(_template_base)": 4,
@@ -368,5 +367,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 239073
+  "total": 239071
 }
