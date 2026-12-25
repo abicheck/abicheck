@@ -80,6 +80,7 @@ from .compare.public_surface import (
     reconciled_variable_surfaces,
     should_filter_transitive_runtime_symbols,
 )
+from .compare.reexported_names import removed_names
 from .compare.template_instance_absence import TemplateInstanceAbsence, measured_types
 from .compare.type_map_pair import TypeMap, type_map_key
 from .compare.value_parameter_convention import call_boundary_changes
@@ -923,9 +924,8 @@ def _diff_symbol_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """
     old_map, new_map = reconciled_function_surfaces(old, new)
 
-    removed = set(old_map.keys()) - set(new_map.keys())
+    removed = removed_names(old_map, new_map, new)
     added = set(new_map.keys()) - set(old_map.keys())
-
     if not removed or not added:
         return []
 

@@ -41,13 +41,14 @@ from .compare.record_layout import (
     record_layout_changes,
     record_layout_index,
 )
+from .compare.reexported_names import reexported_names
 from .compare.stripped_sides import removals_are_unconfirmed
 from .compare.template_instance_absence import (
     TemplateInstanceAbsence,
     became_opaque,
     unmeasured_pair_changes,
 )
-from .compare.type_map_pair import comparable_template_patterns
+from .compare.type_map_pair import comparable_template_patterns, type_map_key
 from .compare.typedefs import (
     diff_typedefs,
     is_version_stamped_typedef as is_version_stamped_typedef,
@@ -136,22 +137,21 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     excl = _exclude_stdlib_namespaces(old, new)
     directly_referenced = _directly_referenced(old, new)
     od, nd = old.declarations, new.declarations
+    moved = reexported_names(new)
     compare_patterns = comparable_template_patterns(old, new)
-    old_map = _build_type_map(
-        t
-        for t in od.types
-        if (compare_patterns or not t.is_template_pattern)
-        and _is_abi_surface_type(
-            t, exclude_stdlib=excl, directly_referenced=directly_referenced
+    old_map, new_map = (
+        _build_type_map(
+            (
+                t
+                for t in types
+                if (compare_patterns or not t.is_template_pattern)
+                and _is_abi_surface_type(
+                    t, exclude_stdlib=excl, directly_referenced=directly_referenced
+                )
+            ),
+            reexported,
         )
-    )
-    new_map = _build_type_map(
-        t
-        for t in nd.types
-        if (compare_patterns or not t.is_template_pattern)
-        and _is_abi_surface_type(
-            t, exclude_stdlib=excl, directly_referenced=directly_referenced
-        )
+        for types, reexported in ((od.types, None), (nd.types, moved))
     )
     # No phantom TYPE_REMOVED: RD2-5 (stripped new side), and a specialization the new header only stopped instantiating (compare/template_instance_absence).
     unconfirmed = removal_unconfirmed(new, removals_are_unconfirmed(old, new))
@@ -176,16 +176,10 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     matched_new_ids: set[int] = set()
     for t_old in old_map.values():
         t_new = _lookup_matched_type(old_map, new_map, t_old)
-        # Emitted Change objects (symbol=/description=) and fact-provenance
-        # lookups use the bare declaration name, not the qualified matching
-        # key (diff_helpers.type_map_key) that lookup_matched_type/build_type_map
-        # use internally. Keeping emitted symbols bare preserves the identity
-        # every other consumer already keys on: dumper_hybrid's per-fact
-        # provenance dict (type_fact_key/field_fact_key, Codex review PR #608)
-        # and finding_dedup._dedup_cross_kind's DWARF<->AST redundancy
-        # correlation (FIX-F), which bridges a namespaced type's bare-vs-
-        # qualified spelling via the separate ``qualified_name`` field rather
-        # than requiring ``symbol`` itself to be qualified.
+        # Findings and fact-provenance lookups use the bare declaration name,
+        # not the qualified matching key: dumper_hybrid's per-fact provenance
+        # dict and finding_dedup's DWARF<->AST correlation key on it, the latter
+        # bridging a type's two spellings through ``qualified_name``.
         name = t_old.name
         if t_new is None:
             if unconfirmed(t_old) or absence.specialization_vanished(t_old):
@@ -199,7 +193,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
             continue
-        matched_new_ids.add(id(t_new))
+        if type_map_key(t_old) not in moved:  # a moved type is a new name as well
+            matched_new_ids.add(id(t_new))
         if (unmeasured := unmeasured_pair_changes(old, new, t_old, t_new)) is not None:
             changes.extend(unmeasured)
             continue
@@ -848,11 +843,16 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     excl = _exclude_stdlib_namespaces(old, new)
     old_map, new_map = (
         _build_type_map(
-            enum
-            for enum in enums
-            if not _is_non_abi_surface_type(enum.name, exclude_stdlib_namespaces=excl)
+            [
+                e
+                for e in enums
+                if not _is_non_abi_surface_type(e.name, exclude_stdlib_namespaces=excl)
+            ],
+            names,
         )
-        for enums in comparable_enum_declarations(old, new)
+        for enums, names in zip(
+            comparable_enum_declarations(old, new), (None, reexported_names(new))
+        )
     )
     suppress_removed = removals_are_unconfirmed(old, new)
     argument_paths = None

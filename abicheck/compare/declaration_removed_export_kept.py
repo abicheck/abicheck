@@ -23,6 +23,7 @@ from .edge_query import export_table_covered
 from .header_overloads import lost_header_overloads
 from .instantiation_replacement import pair_instantiation_replacements
 from .parameter_replacement import pair_parameter_replacements
+from .reexported_names import drop_moved_inline_removals
 
 __all__ = ["finish_function_changes", "grade_declaration_removed_export_kept"]
 
@@ -58,6 +59,7 @@ def finish_function_changes(
 ) -> list[Change]:
     """The functions detector's closing pass: pair provable parameter
     replacements, then grade removals whose export survives."""
+    changes = drop_moved_inline_removals(changes, old, new)
     changes.extend(lost_header_overloads(old, new, changes, functions))
     # Grade first: a removal whose export survives is not a replaced
     # instantiation, and pairing skips it.

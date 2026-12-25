@@ -58,11 +58,15 @@ HEADER_QUALIFIER_BUG_CLASSES = (
         invariant=(
             "A name, template or attribute that only a header states is compared "
             "as written. A finding is reported exactly when a client that used "
-            "the old declaration stops compiling; a renamed template parameter "
-            "or an equivalent spelling is no change."
+            "the old declaration stops compiling or compiles to another "
+            "result; a renamed template parameter, an equivalent spelling or a "
+            "new home the old name still finds is no change."
         ),
         fixed_by=(2408,),
-        seed_tests=("tests/test_source_names_integration.py",),
+        seed_tests=(
+            "tests/test_source_names_integration.py",
+            "tests/test_api_names_integration.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang"),
@@ -74,6 +78,10 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "class, function, variable and alias template",
                 "lambda call operator",
                 "attribute",
+                "friend",
+                "inline namespace",
+                "nested class",
+                "member initializer",
             ),
         },
     ),

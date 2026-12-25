@@ -73,6 +73,10 @@ _LOOKUP = (
     "clears them it also erases the signatures they enrich (elf_only_mode), "
     "so nothing is compared against the emptied tables"
 )
+_REEXPORTS = (
+    "names a scope re-exports, so a type that kept its old name is compared "
+    "and not read as removed; at binary the types it would pair are cleared too"
+)
 _GRAPH = (
     "TemplateInstanceAbsence: the L2 declaration-node role survives below "
     "source as header_declaration_ids (H2a); the L5 instantiation origins "
@@ -126,6 +130,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
@@ -186,6 +191,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "symbol_renames": DetectorInputs(
         tolerates={
+            "cxx_source_names": _REEXPORTS,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.enums": _LOOKUP,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
         },
@@ -323,7 +331,12 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             ),
         },
     ),
-    "inline_namespace": _NONE,
+    "inline_namespace": DetectorInputs(
+        tolerates={
+            "cxx_source_names": "names the inline namespaces; without it two "
+            "versioned symbols have to agree",
+        },
+    ),
     "vtable_identity": _NONE,
     "abi_surface": _NONE,
     "dwarf": DetectorInputs(
@@ -363,6 +376,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "type_kind_changes": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -371,6 +385,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "reserved_fields": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -383,6 +398,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "field_qualifiers": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -391,6 +407,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "field_default_initializer": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -400,6 +417,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "field_deprecated": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -408,6 +426,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "type_deprecated": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -419,6 +438,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "field_renames": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -427,6 +447,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "class_template_defined": _TEMPLATE_DEFINED,
             "class_template_min_args": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
@@ -446,6 +467,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "enums": DetectorInputs(
         requires=frozenset(["declarations.enums"]),
         tolerates={
+            "cxx_source_names": _REEXPORTS,
+            "declarations.typedefs_qualified": _LOOKUP,
             "build_source": "optional graph evidence for public inline enum arguments",
             "canonical_ir": _CANONICAL,
             "declarations.typedefs": _LOOKUP,
@@ -521,6 +544,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "type_identities": DetectorInputs(
         tolerates={
+            "cxx_source_names": _REEXPORTS,
             "declarations.types": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
@@ -540,6 +564,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
             "std_reexports": "only leaves the names std_reexport_removed reports to it",
+            "declarations.enums": _LOOKUP,
         },
     ),
     "module_reexports": DetectorInputs(

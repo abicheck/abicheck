@@ -368,3 +368,13 @@ def access_level(el: Element) -> AccessLevel:
     if raw == "private":
         return AccessLevel.PRIVATE
     return AccessLevel.PUBLIC
+
+
+def in_private_class(ctx: CastxmlParserContext, el: Element) -> bool:
+    """Whether *el* is a member of a class only another class's members name."""
+    owner = ctx.id_map.get(el.get("context", ""))
+    while owner is not None and owner.tag in ("Class", "Struct", "Union"):
+        if access_level(owner) is AccessLevel.PRIVATE:
+            return True
+        owner = ctx.id_map.get(owner.get("context", ""))
+    return False

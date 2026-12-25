@@ -507,6 +507,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "source_names": frozenset(
             {
                 "base_member_hidden",
+                "class_template_friend_removed",
                 "deleted_overload_added",
                 "func_contract_attribute_added",
                 "func_contract_attribute_removed",
@@ -515,6 +516,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "inline_function_removed",
                 "module_export_removed",
                 "namespace_alias_changed",
+                "overload_added",
                 "tls_constant_initialization_lost",
                 "type_base_changed",
                 "type_field_added",

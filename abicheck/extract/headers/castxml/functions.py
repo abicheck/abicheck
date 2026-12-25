@@ -62,6 +62,7 @@ from .location import (
     decl_is_system_dependency,
     deprecation_marker as _deprecation_marker,
     enclosing_class_qualified_name,
+    in_private_class,
     is_builtin_element,
     qualified_name,
     source_line_has_explicit,
@@ -420,7 +421,11 @@ def parse_function_element(
     # builtin (``__builtin_memcpy``) clang declares implicitly where an
     # implicit copy of an array member uses it, located at that record in the
     # user's header. No user wrote it and no library owes an export for it.
-    if el.tag == "Function" and el.get("artificial") == "1":
+    # Nor is a member the compiler made for a private nested class: no caller
+    # can name that class, and the member would read as public API.
+    if el.get("artificial") == "1" and (
+        el.tag == "Function" or in_private_class(ctx, el)
+    ):
         return None
     # castxml's own XML `mangled` attribute is always the pure, undecorated
     # Itanium spelling even under an explicit Darwin `--target=` (unlike

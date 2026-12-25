@@ -41,9 +41,6 @@ __all__ = [
 #: ``(row key, value, declaring header)``.
 SourceNameEntry = tuple[str, str, str]
 
-#: The rows of headers that spell none of these constructs.
-NO_SOURCE_NAMES: list[SourceNameEntry] = [(keys.TEMPLATES_MODELLED, "", "")]
-
 _METHODS = {"CXXMethodDecl", "CXXConversionDecl"}
 _FUNCTIONS = {"FunctionDecl", "CXXConstructorDecl", *_METHODS}
 _RECORDS = {"CXXRecordDecl"}
@@ -66,7 +63,22 @@ _ATTRIBUTES = {
     "CXX11NoReturnAttr": "noreturn",
     "PureAttr": "pure",
     "ConstAttr": "const",
+    "C11NoReturnAttr": "noreturn",
+    "FormatAttr": "format",
+    "FormatArgAttr": "format_arg",
+    "RestrictAttr": "malloc",
+    "AllocSizeAttr": "alloc_size",
+    "AllocAlignAttr": "alloc_align",
+    "AssumeAlignedAttr": "assume_aligned",
+    "ReturnsTwiceAttr": "returns_twice",
+    "SentinelAttr": "sentinel",
 }
+_MARKERS: list[SourceNameEntry] = [
+    (keys.TEMPLATES_MODELLED, "", ""),
+    (keys.SCOPES_MODELLED, ",".join(sorted(set(_ATTRIBUTES.values()))), ""),
+]
+#: The rows of headers that spell none of these constructs.
+NO_SOURCE_NAMES = _MARKERS
 
 _NAMESPACES = frozenset({"NamespaceDecl", "NamespaceAliasDecl", "UsingDirectiveDecl"})
 _TEMPLATES = frozenset(
@@ -108,10 +120,13 @@ class _Collector:
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
-        self.entries.append((keys.TEMPLATES_MODELLED, "", ""))
+        #: ``(class, befriended class as spelled or declared, file)``.
+        self._friends: list[tuple[str, str, str]] = []
+        self.entries.extend(_MARKERS)
         self._walk(root, (), "", "public", "namespace", ())
         self._resolve_usings()
         self._class_rows()
+        self._friend_rows()
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
         for name, (values, file) in self._variables.items():
@@ -197,6 +212,12 @@ class _Collector:
         if kind in _FUNCTIONS:
             self._function(node, scope, file, access, mode, levels, node)
             return off
+        if kind == "FriendDecl":
+            befriended = node.get("type") or {}
+            spelled = befriended.get("desugaredQualType") or befriended.get("qualType")
+            if spelled and mode == "record" and not levels:
+                self._friends.append((owner, str(spelled), file))
+            return off
         if kind in _TYPES:
             self._remember(node, "type", owner, name, "", access)
             if levels and mode == "record":
@@ -236,6 +257,8 @@ class _Collector:
             if not name:
                 return scope, "off", levels
             self._namespaces[str(node.get("id"))] = qualified
+            if node.get("isInline"):
+                self._add(keys.INLINE_NAMESPACE + qualified, "", file)
             return (*scope, name), "namespace", levels
         if kind == "NamespaceAliasDecl":
             target = self._namespace(node.get("aliasedNamespace") or {})
@@ -618,17 +641,34 @@ class _Collector:
                 exposed = {
                     (m[0], m[1], m[2], m[3], m[4]) for m in record.using.get(name, ())
                 }
-                every = {params for _, params, _, _ in own}
                 hidden = {
                     member
                     for member in self._reachable(name, record)
                     if member[:5] not in exposed
-                    and not (member[0] == "function" and member[3] in every)
                 }
                 if hidden:
                     self._add(
                         keys.HIDDEN + key, keys.encode_members(hidden), record.file
                     )
+
+    def _friend_rows(self) -> None:
+        declared = {
+            f"{owner}::{name}" if owner else name
+            for kind, owner, name, *_ in self._ids.values()
+            if kind == "type"
+        }
+        for owner, spelled, file in self._friends:
+            name = spelled.split(" ", 1)[-1].lstrip(":")
+            # A member class has its owner's access already.
+            if not name.startswith(f"{owner}::"):
+                state = (
+                    "defined"
+                    if name in self._classes
+                    else ""
+                    if name in declared
+                    else keys.FRIEND_ONLY
+                )
+                self._add(f"{keys.FRIEND_CLASS}{owner} {name}", state, file)
 
     def _link_bases(self) -> None:
         """Replace each base spelling with the class it names from its scope."""

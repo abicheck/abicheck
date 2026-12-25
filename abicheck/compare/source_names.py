@@ -10,85 +10,21 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
-from ..diff_helpers import make_change
 from ..model import castxml_source_contract as native_keys, source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
+from .scope_names import finding, inline_namespaces_lost, withdrawn_friends
+from .source_name_side import SourceNameSide
 from .special_members import lost_special_members
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
     from ..model.change import Change
-    from ..model.declarations import Function, Variable
-    from ..model.entities import RecordType
-
-
-@dataclass(frozen=True)
-class _Side:
-    """One snapshot's table with the declarations it is read against."""
-
-    table: Mapping[str, str]
-    functions: Mapping[str, Function]
-    types: Mapping[str, RecordType]
-    variables: list[Variable]
-    typedefs: Mapping[str, str]
-    callables: Mapping[str, bool]
-    exports: frozenset[str]
-    contracts: Mapping[str, str]
-    #: Whether the backend recorded implicit members as functions.
-    implicit_members: bool
-    #: Names ``using std::X;`` declares; ``None`` when the side did not model them.
-    std_reexports: frozenset[str] | None = None
-
-    def rows(self, family: str) -> dict[str, str]:
-        return family_rows(self.table, family)
-
-    def declares(self, name: str) -> bool:
-        """Whether the headers declare *name* as an entity of its own."""
-        return name in self.types or name in self.typedefs or name in self.callables
-
-    def derives(self, derived: str, base: str) -> bool:
-        """Whether *derived* reaches *base* through its base-class records."""
-        leaf, seen, pending = base.rsplit("::", 1)[-1], set(), [derived]
-        while pending:
-            name = pending.pop()
-            if name in seen:
-                continue
-            seen.add(name)
-            record = self.types.get(name)
-            if record is None:
-                scope = derived.rpartition("::")[0]
-                record = self.types.get(f"{scope}::{name}" if scope else name)
-            if record is None:
-                continue
-            facts = (record.bases_fact, record.virtual_bases_fact)
-            for spelled in [b for f in facts if f is not None for b in f.value or ()]:
-                bare = spelled.partition("<")[0]
-                if bare.rsplit("::", 1)[-1] == leaf:
-                    return True
-                pending.append(spelled)
-        return False
-
-
-def _finding(
-    kind: ChangeKind, symbol: str, description: str, old: str | None, new: str | None
-) -> Change:
-    return make_change(
-        kind,
-        symbol=symbol,
-        name=symbol,
-        description=description,
-        old_value=old,
-        new_value=new,
-        **public_reachability(True),
-    )
 
 
 def _spelled(member: Member) -> str:
@@ -101,7 +37,7 @@ def _listed(members: list[Member]) -> str:
     return ", ".join(_spelled(m) for m in members)
 
 
-def _survives(member: Member, new: _Side) -> bool:
+def _survives(member: Member, new: SourceNameSide) -> bool:
     """Whether the member itself is still declared (its own removal or
     signature change is another detector's finding)."""
     kind, owner, name, _, symbol, _ = member
@@ -110,7 +46,7 @@ def _survives(member: Member, new: _Side) -> bool:
     return not owner or kind == "variable" or owner in new.types or kind == "type"
 
 
-def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
+def _class_using_losses(name: str, value: str, new: SourceNameSide) -> list[Member]:
     """The members *name*'s using-declaration exposed that lookup no longer
     finds through the class."""
     owner, _, leaf = name.rpartition("::")
@@ -138,7 +74,32 @@ def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
     return lost
 
 
-def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
+def _gained_overloads(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
+    """Functions a new using-declaration adds to a name that already had its
+    own declaration: a call can now select one of them."""
+    before = old.rows(keys.USING)
+    for name, value in sorted(new.rows(keys.USING).items()):
+        if not (old.callables.get(name) and new.callables.get(name)):
+            continue
+        known = {m[:4] for m in keys.decode_members(before.get(name))}
+        own = keys.decode_strings(old.table.get(keys.OWN + name))
+        gained = [
+            m
+            for m in sorted(keys.decode_members(value))
+            if m[0] == "function" and m[:4] not in known and m[3] not in own
+        ]
+        if gained:
+            yield finding(
+                ChangeKind.OVERLOAD_ADDED,
+                name,
+                f"{name} gained the overloads {_listed(gained)} through a "
+                "using-declaration: a call can select one of them",
+                None,
+                _listed(gained),
+            )
+
+
+def _using_declarations(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     after = new.rows(keys.USING)
     for name, value in sorted(old.rows(keys.USING).items()):
         owner, _, leaf = name.rpartition("::")
@@ -165,7 +126,7 @@ def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
         symbol = (
             f"{owner}::{owner.rsplit('::', 1)[-1]}" if leaf == CONSTRUCTOR else name
         )
-        yield _finding(
+        yield finding(
             ChangeKind.USING_DECLARATION_REMOVED,
             symbol,
             f"{symbol} no longer names {_listed(lost)}: the using-declaration "
@@ -176,7 +137,7 @@ def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
     directives = new.rows(keys.USING_DIRECTIVE)
     for row in sorted(old.rows(keys.USING_DIRECTIVE).keys() - directives.keys()):
         scope, _, target = row.partition(" ")
-        yield _finding(
+        yield finding(
             ChangeKind.USING_DECLARATION_REMOVED,
             scope,
             f"Names of {target} can no longer be spelled through {scope}: its "
@@ -186,7 +147,7 @@ def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
         )
 
 
-def _module_exports(old: _Side, new: _Side) -> Iterator[Change]:
+def _module_exports(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     """Names an importer could use that the module no longer exports.
 
     A name the interface no longer declares at all is another detector's
@@ -199,7 +160,7 @@ def _module_exports(old: _Side, new: _Side) -> Iterator[Change]:
         current, still = keys.module_export_state(after[name])
         if still and current == module:
             continue
-        yield _finding(
+        yield finding(
             ChangeKind.MODULE_EXPORT_REMOVED,
             name,
             f"Module {module} no longer exports {name}"
@@ -209,7 +170,7 @@ def _module_exports(old: _Side, new: _Side) -> Iterator[Change]:
         )
 
 
-def _namespace_aliases(old: _Side, new: _Side) -> Iterator[Change]:
+def _namespace_aliases(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     after = new.rows(keys.NAMESPACE_ALIAS)
     for alias, target in sorted(old.rows(keys.NAMESPACE_ALIAS).items()):
         current = after.get(alias)
@@ -222,7 +183,7 @@ def _namespace_aliases(old: _Side, new: _Side) -> Iterator[Change]:
             for name in names
         ):
             continue  # a real namespace took the alias's name
-        yield _finding(
+        yield finding(
             ChangeKind.NAMESPACE_ALIAS_CHANGED,
             alias,
             f"Namespace alias {alias} "
@@ -232,7 +193,7 @@ def _namespace_aliases(old: _Side, new: _Side) -> Iterator[Change]:
         )
 
 
-def _hidden_members(old: _Side, new: _Side) -> Iterator[Change]:
+def _hidden_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     before = old.rows(keys.HIDDEN)
     for name, value in sorted(new.rows(keys.HIDDEN).items()):
         owner = name.rpartition("::")[0]
@@ -240,19 +201,27 @@ def _hidden_members(old: _Side, new: _Side) -> Iterator[Change]:
             continue
         if keys.USING + name in old.table and keys.USING + name not in new.table:
             continue  # reported as the removed using-declaration
+        if keys.SCOPES_MODELLED not in old.table and keys.OWN + name in old.table:
+            continue  # that table left out the members hidden like for like
         known = {m[:4] for m in keys.decode_members(before.get(name))}
         own = keys.decode_strings(old.table.get(keys.OWN + name))
-        lost = [
-            m
-            for m in sorted(keys.decode_members(value))
-            if m[0] == "function"
-            and m[:4] not in known
-            and m[3] not in own
-            and m[4] in old.functions
-            and old.derives(owner, m[1])
-        ]
+        offered = keys.decode_strings(new.table.get(keys.OWN + name))
+        lost, replaced = [], []
+        for m in sorted(keys.decode_members(value)):
+            if (
+                m[0] != "function"
+                or m[:4] in known
+                or m[3] in own
+                or m[4] not in old.functions
+                or not old.derives(owner, m[1])
+            ):
+                continue
+            if m[3] not in offered:
+                lost.append(m)
+            elif not old.functions[m[4]].is_virtual:
+                replaced.append(m)
         if lost:
-            yield _finding(
+            yield finding(
                 ChangeKind.BASE_MEMBER_HIDDEN,
                 name,
                 f"{name} now hides {_listed(lost)}: a call that resolved to the "
@@ -260,9 +229,29 @@ def _hidden_members(old: _Side, new: _Side) -> Iterator[Change]:
                 _listed(lost),
                 None,
             )
+        elif replaced:
+            yield _replaced_members(name, replaced)
 
 
-def _deleted_overloads(old: _Side, new: _Side) -> Iterator[Change]:
+def _replaced_members(name: str, replaced: list[Member]) -> Change:
+    change = finding(
+        ChangeKind.BASE_MEMBER_HIDDEN,
+        name,
+        f"{name} now hides {_listed(replaced)} with the same parameters: a "
+        "recompiled caller runs the derived function, an existing one the base's",
+        _listed(replaced),
+        name,
+    )
+    change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
+    change.modulation_rule = "base_member_hidden.same_parameters"
+    change.modulation_reason = (
+        "Every call still compiles and every existing caller still links; only "
+        "which of the two functions runs depends on the caller's build."
+    )
+    return change
+
+
+def _deleted_overloads(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     before = old.rows(keys.DELETED)
     for signature, value in sorted(new.rows(keys.DELETED).items()):
         name, _, symbol = value.partition("\n")
@@ -271,7 +260,7 @@ def _deleted_overloads(old: _Side, new: _Side) -> Iterator[Change]:
             continue
         if not old.callables.get(name):
             continue
-        yield _finding(
+        yield finding(
             ChangeKind.DELETED_OVERLOAD_ADDED,
             signature.replace(f"::{CONSTRUCTOR}", ""),
             f"Deleted overload {signature} was added to {name}: a call that "
@@ -286,11 +275,11 @@ def _tls_wrapper(symbol: str) -> str:
     return f"_ZTH{encoded}"
 
 
-def _thread_locals(old: _Side, new: _Side) -> Iterator[Change]:
+def _thread_locals(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     after = new.rows(keys.PLAIN_TLS)
     for symbol in sorted(old.rows(keys.CONSTINIT_TLS).keys() & after.keys()):
         if _tls_wrapper(symbol) in new.exports:
-            yield _finding(
+            yield finding(
                 ChangeKind.TLS_CONSTANT_INITIALIZATION_LOST,
                 symbol,
                 f"thread_local {symbol} lost constinit and now needs the dynamic "
@@ -301,36 +290,34 @@ def _thread_locals(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
-def _attributes(old: _Side, new: _Side) -> Iterator[Change]:
+def _attributes(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     before, after = old.rows(keys.ATTRIBUTES), new.rows(keys.ATTRIBUTES)
+    comparable = keys.attribute_vocabulary(old.table) & keys.attribute_vocabulary(
+        new.table
+    )
     for symbol in sorted(before.keys() | after.keys()):
         f_old, f_new = old.functions.get(symbol), new.functions.get(symbol)
         if f_old is None or f_new is None:
             continue
         # What the function records already carry is compared from them.
-        carried = {
-            *(f_old.contract_attributes or ()),
-            *(f_new.contract_attributes or ()),
+        compared = comparable - {
+            attribute.partition("(")[0]
+            for function in (f_old, f_new)
+            for attribute in function.contract_attributes or ()
         }
-        tokens_old = set(filter(None, before.get(symbol, "").split(","))) - carried
-        tokens_new = set(filter(None, after.get(symbol, "").split(","))) - carried
+        was, now = (
+            compared.intersection(rows.get(symbol, "").split(","))
+            for rows in (before, after)
+        )
         for kind, tokens, verb in (
-            (
-                ChangeKind.FUNC_CONTRACT_ATTRIBUTE_ADDED,
-                tokens_new - tokens_old,
-                "gained",
-            ),
-            (
-                ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED,
-                tokens_old - tokens_new,
-                "lost",
-            ),
+            (ChangeKind.FUNC_CONTRACT_ATTRIBUTE_ADDED, now - was, "gained"),
+            (ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED, was - now, "lost"),
         ):
             if not tokens:
                 continue
             text = ", ".join(sorted(tokens))
             gained = verb == "gained"
-            yield _finding(
+            yield finding(
                 kind,
                 symbol,
                 f"{f_new.name} {verb} contract attribute(s): {text}",
@@ -377,7 +364,7 @@ def _template_function(name: str, before: str, after: str | None) -> Change | No
     )
     was = "; ".join(_signature_text(display, s) for s in lost)
     if not gained:
-        return _finding(
+        return finding(
             ChangeKind.INLINE_FUNCTION_REMOVED,
             display,
             f"Template function {was} was removed",
@@ -388,7 +375,7 @@ def _template_function(name: str, before: str, after: str | None) -> Change | No
     if {s[1:] for s in lost} <= {n[1:] for n in gained}:
         # Every call still matches; only what it returns differs. The pattern
         # has no symbol of its own, so a client meets this when it compiles.
-        change = _finding(
+        change = finding(
             ChangeKind.FUNC_RETURN_CHANGED,
             display,
             f"Template function return type changed: {was} -> {now}",
@@ -402,7 +389,7 @@ def _template_function(name: str, before: str, after: str | None) -> Change | No
             "instantiation is compared by its own symbol."
         )
         return change
-    return _finding(
+    return finding(
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         display,
         f"Template function signature changed: {was} -> {now}",
@@ -416,7 +403,7 @@ def _pattern(value: str) -> tuple[list[str], list[list[str]]]:
     return bases, fields
 
 
-def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
+def _template_layouts(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     """Pattern layouts no compared record shows: neither side holds an
     instantiation (or the pattern itself), so no layout finding exists."""
     seen = {
@@ -430,7 +417,7 @@ def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
         if name in seen or value == after.get(name):
             continue
         if name not in after:
-            yield _finding(
+            yield finding(
                 ChangeKind.TYPE_REMOVED,
                 name,
                 f"Class template {name} was removed",
@@ -443,7 +430,7 @@ def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
             _pattern(after[name]),
         )
         if old_bases != new_bases:
-            yield _finding(
+            yield finding(
                 ChangeKind.TYPE_BASE_CHANGED,
                 name,
                 f"Base classes of class template {name} changed",
@@ -462,7 +449,7 @@ def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
             if before_types != after_types
             else ChangeKind.TYPE_FIELD_OFFSET_CHANGED
         )
-        yield _finding(
+        yield finding(
             kind,
             name,
             f"Data members of class template {name} changed, so every "
@@ -472,7 +459,7 @@ def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
         )
 
 
-def _inherited(name: str, family: str, new: _Side) -> bool:
+def _inherited(name: str, family: str, new: SourceNameSide) -> bool:
     """Whether a class template's member moved to one of its bases."""
     owner, _, leaf = name.rpartition("::")
     raw = new.table.get(keys.TEMPLATE_CLASS + owner)
@@ -492,20 +479,20 @@ def _inherited(name: str, family: str, new: _Side) -> bool:
     return False
 
 
-def _selected_patterns(side: _Side, name: str) -> dict[str, str]:
+def _selected_patterns(side: SourceNameSide, name: str) -> dict[str, str]:
     """CastXML's own record of the pattern each instance of *name* selects."""
     contracts = side.contracts
     prefix = f"{native_keys.SPECIALIZATION_PATTERN}{name}<"
     return {k: v for k, v in contracts.items() if k.startswith(prefix)}
 
 
-def _reported_natively(old: _Side, new: _Side, name: str) -> bool:
+def _reported_natively(old: SourceNameSide, new: SourceNameSide, name: str) -> bool:
     """Whether ``castxml_source_contracts`` already reports a changed pattern."""
     before, after = (_selected_patterns(side, name) for side in (old, new))
     return any(before[key] != after[key] for key in before.keys() & after.keys())
 
 
-def _variable_templates(old: _Side, new: _Side) -> Iterator[Change]:
+def _variable_templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     """The written specializations of a variable template both sides declare."""
     before, after = (side.rows(keys.TEMPLATE_VARIABLE) for side in (old, new))
     for name in sorted(before.keys() | after.keys()):
@@ -517,7 +504,7 @@ def _variable_templates(old: _Side, new: _Side) -> Iterator[Change]:
         for arguments in sorted(was.keys() | now.keys()):
             if was.get(arguments) == now.get(arguments):
                 continue
-            yield _finding(
+            yield finding(
                 ChangeKind.VARIABLE_TEMPLATE_PATTERN_CHANGED,
                 f"{name}<{arguments}>",
                 f"Specialization of variable template {name} for <{arguments}> changed",
@@ -526,7 +513,7 @@ def _variable_templates(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
-def _templates(old: _Side, new: _Side) -> Iterator[Change]:
+def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     if any(keys.TEMPLATES_MODELLED not in side.table for side in (old, new)):
         return
     yield from _template_layouts(old, new)
@@ -558,7 +545,7 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
         if current is None:
             if new.declares(name) or _inherited(name, keys.TEMPLATE_ALIAS, new):
                 continue
-            yield _finding(
+            yield finding(
                 ChangeKind.TYPEDEF_REMOVED,
                 name,
                 f"Alias {name} was removed",
@@ -566,7 +553,7 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
                 None,
             )
         else:
-            yield _finding(
+            yield finding(
                 ChangeKind.TYPEDEF_BASE_CHANGED,
                 name,
                 f"Alias {name} changed its target: {target} -> {current}",
@@ -575,7 +562,7 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
-def _special_members(old: _Side, new: _Side) -> Iterator[Change]:
+def _special_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     if old.implicit_members or new.implicit_members:
         return iter(())
     return lost_special_members(
@@ -583,19 +570,32 @@ def _special_members(old: _Side, new: _Side) -> Iterator[Change]:
     )
 
 
-def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> _Side:
+def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> SourceNameSide:
     callables: dict[str, bool] = {}
     for function in snapshot.declarations.functions:
         if (name := callable_key(function)) is not None:
             callables[name] = callables.get(name, False) or not function.is_deleted
     elf = snapshot.elf
-    return _Side(
+    types = {
+        t.qualified_name or t.name: t for t in snapshot.declarations.types if t.name
+    }
+    return SourceNameSide(
         table=table,
         functions=snapshot.function_map,
-        types={
-            t.qualified_name or t.name: t for t in snapshot.declarations.types if t.name
-        },
+        types=types,
         variables=snapshot.declarations.variables,
+        declared=frozenset(
+            {
+                *callables,
+                *types,
+                *snapshot.declarations.typedefs_qualified,
+                *(v.name for v in snapshot.declarations.variables),
+                *(e.qualified_name or e.name for e in snapshot.declarations.enums),
+                *family_rows(table, keys.TEMPLATE_CLASS),
+                *family_rows(table, keys.TEMPLATE_FUNCTION),
+                *family_rows(table, keys.TEMPLATE_ALIAS),
+            }
+        ),
         typedefs=snapshot.declarations.typedefs_qualified,
         callables=callables,
         exports=frozenset(s.name for s in elf.symbols) if elf else frozenset(),
@@ -621,6 +621,9 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     return [
         *_module_exports(before, after),
         *_using_declarations(before, after),
+        *_gained_overloads(before, after),
+        *inline_namespaces_lost(before, after),
+        *withdrawn_friends(before, after),
         *_namespace_aliases(before, after),
         *_hidden_members(before, after),
         *_deleted_overloads(before, after),

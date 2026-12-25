@@ -55,6 +55,19 @@ SPECIAL_MEMBERS = "special-members "
 MODULE_EXPORT = "module-export "
 #: Present when the template families above were collected.
 TEMPLATES_MODELLED = "templates-modelled"
+#: ``<qualified namespace>`` declared ``inline``: its parent offers its names.
+INLINE_NAMESPACE = "inline-namespace "
+#: ``<class> <befriended class>`` -> ``defined`` when the headers define the
+#: befriended class, :data:`FRIEND_ONLY` when nothing else declares it, else
+#: ``""``.
+FRIEND_CLASS = "friend-class "
+#: A name only friend declarations mention: ordinary lookup does not find it.
+FRIEND_ONLY = "friend-only"
+#: Present when the two families above, same-parameter :data:`HIDDEN` members
+#: and the attribute vocabulary in its value were collected.
+SCOPES_MODELLED = "scopes-modelled"
+#: The :data:`ATTRIBUTES` tokens of a table without :data:`SCOPES_MODELLED`.
+FIRST_ATTRIBUTES = frozenset({"warn_unused_result", "noreturn", "pure", "const"})
 
 #: The leaf a constructor is recorded under.
 CONSTRUCTOR = "{ctor}"
@@ -89,6 +102,20 @@ def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
         for key, value in table.items()
         if key.startswith(family)
     }
+
+
+def attribute_vocabulary(table: Mapping[str, str]) -> frozenset[str]:
+    """The contract attributes *table* would record on a function."""
+    listed = table.get(SCOPES_MODELLED)
+    return FIRST_ATTRIBUTES if listed is None else frozenset(listed.split(","))
+
+
+def friend_only_classes(table: Mapping[str, str]) -> frozenset[str]:
+    """The classes no declaration but a friend's names, so no caller sees them."""
+    rows = family_rows(table, FRIEND_CLASS).items()
+    return frozenset(
+        row.partition(" ")[2] for row, state in rows if state == FRIEND_ONLY
+    )
 
 
 def module_export_value(module: str, exported: bool) -> str:

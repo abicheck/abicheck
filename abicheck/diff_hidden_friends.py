@@ -29,8 +29,8 @@ from .compare.function_signature import (
     FunctionSignature,
     FunctionSignatureIndex,
     function_signature_index,
-    hidden_friend_changes,
 )
+from .compare.hidden_friend import hidden_friend_changes
 from .diff_helpers import make_change
 from .model import Function
 from .model.change import Change

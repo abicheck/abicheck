@@ -267,6 +267,8 @@ def _emit_version_bumps(
             continue
         if max(new_versions) <= max(old_versions):
             continue
+        if {q for q, *_ in old_list} <= {q for q, *_ in new_list}:
+            continue  # added beside the old version, which callers still have
         old_q = old_list[0][0]
         new_q = new_list[0][0]
         # `_collect_versioned_entries` marks a function entry reliably

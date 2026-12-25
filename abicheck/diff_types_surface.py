@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import re
 
+from .compare.reexported_names import reexported_names
 from .compare.type_map_pair import TypeMap
 from .model import (
     AbiSnapshot,
@@ -129,12 +130,15 @@ def surface_type_maps(
 
     def side(snap: AbiSnapshot) -> TypeMap[RecordType]:
         return build_type_map(
-            t
-            for t in snap.declarations.types
-            if not (records_only and t.is_union)
-            and _is_abi_surface_type(
-                t, exclude_stdlib=excl, directly_referenced=directly_referenced
-            )
+            (
+                t
+                for t in snap.declarations.types
+                if not (records_only and t.is_union)
+                and _is_abi_surface_type(
+                    t, exclude_stdlib=excl, directly_referenced=directly_referenced
+                )
+            ),
+            reexported_names(snap),
         )
 
     return side(old), side(new)
