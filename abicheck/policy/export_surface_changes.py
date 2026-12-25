@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from ..compare.export_owner_resolution import unexported_private_placeholders
 from ..model import ScopeOrigin
 from ..model.change import Change
+from ..model.evidence_status import ReachabilityState
 from ..model.export_index import (
     all_export_names,
     build_raw_export_index_from_elf,
@@ -110,6 +111,19 @@ def headerless_local_binding(
     ):
         return True
     return False
+
+
+def read_in_public_header(change: Change) -> bool:
+    """Whether the detector read this declaration in a public header.
+
+    A template pattern has no export and no record a public signature
+    reaches, so the closure cannot place it; the detector that compared the
+    header declarations already did (``public_reachability``).
+    """
+    return (
+        change.reachability_kind == "direct_public_symbol"
+        and change.reachability_state is ReachabilityState.PROVEN_REACHABLE
+    )
 
 
 def public_rtti_access_loss(change: Change, surface: PublicSurface) -> bool:

@@ -561,6 +561,9 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.OVERLOAD_ADDED,
     ChangeKind.VIRTUAL_METHOD_ADDED,
     ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,
+    # Template heads and lost aggregates: tests/test_template_contract_integration.py
+    ChangeKind.TEMPLATE_PARAM_LIST_CHANGED,
+    ChangeKind.AGGREGATE_INITIALIZATION_LOST,
     ChangeKind.UNSPECIFIED_RETURN_NOW_NAMED,
     # Build-config / probe-harness patterns — exercised in tests/test_diff_build_config.py
     ChangeKind.API_DEPENDS_ON_CONSUMER_ENV,

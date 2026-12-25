@@ -46,6 +46,20 @@ TEMPLATE_CLASS = "template-class "
 #: ``<qualified name>`` of a variable template -> JSON ``{arguments: value}``
 #: of its partial and explicit specializations.
 TEMPLATE_VARIABLE = "template-variable "
+#: ``<family> <qualified name>`` of a class, function, alias or variable
+#: template -> JSON of its template parameters (``extract/headers/clang/
+#: template_shape.template_head``); a function's value is a list of
+#: ``[signature row, head, explicit]``, one per overload.
+TEMPLATE_HEAD = "template-head "
+#: ``<class template>`` -> JSON object of the class-level and member facts
+#: :data:`TEMPLATE_CLASS` leaves out (``template_shape.class_member_facts``).
+TEMPLATE_MEMBERS = "template-members "
+#: ``<class template><arguments>`` of a written explicit specialization.
+TEMPLATE_SPECIALIZATION = "template-specialization "
+#: ``<class>`` -> JSON: ``{"members": [name, ...]}`` of an aggregate, or
+#: ``{"constructors": true}`` of a class that a declared or inherited
+#: constructor keeps from being one.
+AGGREGATE = "aggregate "
 #: ``<class>`` -> JSON ``{operation: "declared" | "implicit" | "unknown"}`` of
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
@@ -55,6 +69,8 @@ SPECIAL_MEMBERS = "special-members "
 MODULE_EXPORT = "module-export "
 #: Present when the template families above were collected.
 TEMPLATES_MODELLED = "templates-modelled"
+#: Its value in a table that also holds the template heads and member facts.
+HEADS_MODELLED = "heads"
 
 #: The leaf a constructor is recorded under.
 CONSTRUCTOR = "{ctor}"

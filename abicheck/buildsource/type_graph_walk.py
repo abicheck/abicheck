@@ -65,6 +65,7 @@ from .type_graph_names import (
     _is_excluded_type,
     _resolve_nested_type_names,
 )
+from .type_graph_template_params import _PARAMETRIZED_DECL_KINDS, without_parameters
 
 
 def _emit_type_edges(
@@ -151,9 +152,7 @@ def _walk_children(
     :func:`_var_decl_ident` for a variable) rather than inventing a name for
     the enum itself, since it has no public identity of its own to name.
 
-    A thin wrapper over :func:`_walk_child_sequence` for the ordinary
-    whole-tree walk, which always starts a fresh anonymous-tag group at each
-    parent and has no use for the trailing state it returns.
+    Wraps :func:`_walk_child_sequence` for the ordinary whole-tree walk.
     """
     _walk_child_sequence(node.get("inner", []) or [], scope, enclosing_func, edges, idx)
 
@@ -702,11 +701,13 @@ def _walk_types(
         _walk_children(node, [*scope, name], enclosing_func, edges, idx)
         return
 
-    if kind in _TEMPLATE_DECL_KINDS:
-        # Not a `return` — the templated entity itself is a child of this
-        # wrapper node, and it still needs the ordinary walk (a class
-        # template's record body, a function template's signature/body).
-        _emit_template_parameter_edges(node, scope, edges, idx)
+    if kind in _PARAMETRIZED_DECL_KINDS:
+        first = len(edges)
+        if kind in _TEMPLATE_DECL_KINDS:
+            _emit_template_parameter_edges(node, scope, edges, idx)
+        _walk_children(node, scope, enclosing_func, edges, idx)
+        edges[first:] = without_parameters(node, edges[first:])
+        return
 
     if kind == "EnumDecl" and name:
         _emit_enum_underlying_edge(node, scope, name, edges, idx)
@@ -731,8 +732,7 @@ def _walk_types(
         # not re-emitting its type edge) silently dropped any
         # DECL_REFERENCES_DECL edge for a private constant read only in a
         # default argument (Codex review). ParmVarDecl isn't a case this
-        # walk special-cases, so recursing into it just walks its children
-        # with the enclosing function scope — the same as every other node.
+        # walk special-cases, so recursing into it just walks its children.
         _walk_children(node, scope, ident or enclosing_func, edges, idx)
         return
 

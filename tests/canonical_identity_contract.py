@@ -352,6 +352,8 @@ UNVERIFIED = frozenset(
         "macho_reexport_changed",
         "macos_deployment_target_raised",
         "mandatory_template_param_added",
+        "aggregate_initialization_lost",
+        "template_param_list_changed",
         "method_access_changed",
         "method_access_widened",
         "musllinux_glibc_dependency_detected",

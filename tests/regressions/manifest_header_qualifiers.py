@@ -62,7 +62,11 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "or an equivalent spelling is no change."
         ),
         fixed_by=(2408,),
-        seed_tests=("tests/test_source_names_integration.py",),
+        seed_tests=(
+            "tests/test_source_names_integration.py",
+            "tests/test_template_contract_integration.py",
+            "tests/unit/compare/test_template_heads.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang"),

@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (487 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (489 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -1240,6 +1240,14 @@ An initializer naming multiple aggregate members in their old declaration order 
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
+### aggregate_initialization_lost
+
+A class that was an aggregate gained a constructor. Source that initializes its members with braces (`T t{1, 2}`) or by name (`T t{.a = 1}`) no longer compiles, unless a constructor takes the same list.
+
+- **Maintainer:** Keep the class an aggregate and offer the new way to build it as a factory function.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### base_class_access_narrowed
 
 A base-class specifier became more restrictive (public -> protected/private or protected -> private). Code that converts a derived pointer or reference to the base, or uses the base's members through the derived type, no longer compiles. When a public base becomes nonpublic, an existing binary can also lose a successful dynamic cross-cast or stop matching a base-class exception handler, even with identical exported names. Headers or DWARF state the access.
@@ -1749,6 +1757,14 @@ A default template argument changed in the header, for example `template <class 
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case223](examples/case223_header_only_template_default_changed.md) ([safe redesign](examples/case223_header_only_template_default_changed.md#safe-redesign)), [case225](examples/case225_header_only_template_default_removed.md) ([safe redesign](examples/case225_header_only_template_default_removed.md#safe-redesign)), [case227](examples/case227_nested_namespace_template_default_changed.md) ([safe redesign](examples/case227_nested_namespace_template_default_changed.md#safe-redesign)), [case228](examples/case228_nontype_template_param_default_changed.md) ([safe redesign](examples/case228_nontype_template_param_default_changed.md#safe-redesign))
+
+### template_param_list_changed
+
+A template no longer accepts every template argument list it did: a parameter was removed, changed its kind or type, or a condition such as `enable_if` was added. Source that wrote or deduced such a list no longer compiles.
+
+- **Maintainer:** Keep the old template parameters and add only defaulted ones or a pack after them, or publish the new form under a new name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### type_became_abstract
 

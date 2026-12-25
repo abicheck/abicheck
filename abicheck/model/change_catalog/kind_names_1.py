@@ -412,6 +412,8 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "class-template parameter default spelling changed (header-only, no exported instantiation) → API_BREAK",
     ),
     ("FIELD_RENAMED", "field_renamed", "same offset+type, different name"),
+    ("AGGREGATE_INITIALIZATION_LOST", "aggregate_initialization_lost", None),
+    ("TEMPLATE_PARAM_LIST_CHANGED", "template_param_list_changed", None),
     ("AGGREGATE_DESIGNATOR_ORDER_CHANGED", "aggregate_designator_order_changed", None),
     ("PARAM_RENAMED", "param_renamed", "parameter name changed"),
     ("FIELD_BECAME_CONST", "field_became_const", "Field qualifier changes"),

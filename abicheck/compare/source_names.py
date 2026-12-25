@@ -20,8 +20,15 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
+from .aggregate_loss import aggregate_losses
 from .overload_ambiguity import callable_key
 from .special_members import lost_special_members
+from .template_class_patterns import (
+    PatternSide,
+    class_pattern_changes,
+    pattern_bases,
+)
+from .template_heads import template_head_changes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -411,67 +418,6 @@ def _template_function(name: str, before: str, after: str | None) -> Change | No
     )
 
 
-def _pattern(value: str) -> tuple[list[str], list[list[str]]]:
-    bases, fields = json.loads(value)
-    return bases, fields
-
-
-def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
-    """Pattern layouts no compared record shows: neither side holds an
-    instantiation (or the pattern itself), so no layout finding exists."""
-    seen = {
-        (record.qualified_name or record.name).partition("<")[0]
-        for side in (old, new)
-        for record in side.types.values()
-        if "<" in (record.qualified_name or record.name) or record.is_template_pattern
-    }
-    after = new.rows(keys.TEMPLATE_CLASS)
-    for name, value in sorted(old.rows(keys.TEMPLATE_CLASS).items()):
-        if name in seen or value == after.get(name):
-            continue
-        if name not in after:
-            yield _finding(
-                ChangeKind.TYPE_REMOVED,
-                name,
-                f"Class template {name} was removed",
-                name,
-                None,
-            )
-            continue
-        (old_bases, old_fields), (new_bases, new_fields) = (
-            _pattern(value),
-            _pattern(after[name]),
-        )
-        if old_bases != new_bases:
-            yield _finding(
-                ChangeKind.TYPE_BASE_CHANGED,
-                name,
-                f"Base classes of class template {name} changed",
-                ", ".join(old_bases) or None,
-                ", ".join(new_bases) or None,
-            )
-        if old_fields == new_fields:
-            continue
-        before_types, after_types = dict(old_fields), dict(new_fields)
-        kind = (
-            ChangeKind.TYPE_FIELD_REMOVED
-            if before_types.keys() - after_types.keys()
-            else ChangeKind.TYPE_FIELD_ADDED
-            if after_types.keys() - before_types.keys()
-            else ChangeKind.TYPE_FIELD_TYPE_CHANGED
-            if before_types != after_types
-            else ChangeKind.TYPE_FIELD_OFFSET_CHANGED
-        )
-        yield _finding(
-            kind,
-            name,
-            f"Data members of class template {name} changed, so every "
-            "specialization a caller instantiates has a new layout",
-            "; ".join(f"{t} {f}" for f, t in old_fields),
-            "; ".join(f"{t} {f}" for f, t in new_fields),
-        )
-
-
 def _inherited(name: str, family: str, new: _Side) -> bool:
     """Whether a class template's member moved to one of its bases."""
     owner, _, leaf = name.rpartition("::")
@@ -479,7 +425,7 @@ def _inherited(name: str, family: str, new: _Side) -> bool:
     if raw is None or leaf == CONSTRUCTOR:
         return False
     scope = owner.rpartition("::")[0]
-    for spelled in _pattern(raw)[0]:
+    for spelled in pattern_bases(raw):
         base = spelled.partition("<")[0]
         for candidate in {base, f"{scope}::{base}" if scope else base}:
             member = f"{candidate}::{leaf}"
@@ -526,10 +472,28 @@ def _variable_templates(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
+def _still_named(name: str, new: _Side) -> bool:
+    """Whether a class template's name has another declaration."""
+    return (
+        name in new.typedefs
+        or name in new.callables
+        or keys.TEMPLATE_ALIAS + name in new.table
+        or keys.USING + name in new.table
+        or _inherited(name, keys.TEMPLATE_CLASS, new)
+        or _inherited(name, keys.TEMPLATE_ALIAS, new)
+    )
+
+
 def _templates(old: _Side, new: _Side) -> Iterator[Change]:
     if any(keys.TEMPLATES_MODELLED not in side.table for side in (old, new)):
         return
-    yield from _template_layouts(old, new)
+    before, after = (
+        PatternSide(side.table, side.types, side.declares) for side in (old, new)
+    )
+    yield from class_pattern_changes(
+        before, after, lambda name: _still_named(name, new)
+    )
+    yield from template_head_changes(old.table, new.table, _accepts)
     old_classes, new_classes = (
         side.rows(keys.TEMPLATE_CLASS).keys() for side in (old, new)
     )
@@ -629,4 +593,5 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_templates(before, after),
         *_variable_templates(before, after),
         *_special_members(before, after),
+        *aggregate_losses(before.table, after.table),
     ]

@@ -30,6 +30,8 @@ from .module_exports import module_export_rows
 from .return_type import return_type
 from .special_members import special_members
 from .template_default_entries import positional_spelling
+from .template_rows import TemplateRows
+from .template_shape import aggregate_facts, template_head
 
 __all__ = [
     "NO_SOURCE_NAMES",
@@ -42,11 +44,17 @@ __all__ = [
 SourceNameEntry = tuple[str, str, str]
 
 #: The rows of headers that spell none of these constructs.
-NO_SOURCE_NAMES: list[SourceNameEntry] = [(keys.TEMPLATES_MODELLED, "", "")]
+NO_SOURCE_NAMES: list[SourceNameEntry] = [
+    (keys.TEMPLATES_MODELLED, keys.HEADS_MODELLED, "")
+]
 
 _METHODS = {"CXXMethodDecl", "CXXConversionDecl"}
 _FUNCTIONS = {"FunctionDecl", "CXXConstructorDecl", *_METHODS}
 _RECORDS = {"CXXRecordDecl"}
+_CLASS_SPECIALIZATIONS = {
+    "ClassTemplatePartialSpecializationDecl",
+    "ClassTemplateSpecializationDecl",
+}
 _VARIABLE_SPECIALIZATIONS = {
     "VarTemplatePartialSpecializationDecl",
     "VarTemplateSpecializationDecl",
@@ -108,10 +116,12 @@ class _Collector:
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
-        self.entries.append((keys.TEMPLATES_MODELLED, "", ""))
+        self._templates = TemplateRows(self._add)
+        self.entries.append((keys.TEMPLATES_MODELLED, keys.HEADS_MODELLED, ""))
         self._walk(root, (), "", "public", "namespace", ())
         self._resolve_usings()
         self._class_rows()
+        self._templates.flush()
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
         for name, (values, file) in self._variables.items():
@@ -179,6 +189,14 @@ class _Collector:
         qualified = "::".join((*scope, name))
         if kind in _NAMESPACES:
             return self._namespace_row(node, kind, name, scope, file, levels)
+        if kind == "VarTemplateDecl":
+            if access == "public":
+                self._templates.head("variable", qualified, children, levels, file)
+            return off
+        if kind in _CLASS_SPECIALIZATIONS:
+            if access == "public" and node.get("completeDefinition"):
+                self._templates.specialization(node, scope, file, levels)
+            return off
         if kind in _VARIABLE_SPECIALIZATIONS:
             self._variable_specialization(node, children, qualified, file, levels)
             return off
@@ -193,6 +211,8 @@ class _Collector:
         if kind in _RECORDS:
             if not self._class_declaration(node, name, scope, file, access, levels):
                 return off
+            if levels:  # a class nested in a class template
+                self._templates.shape(node, qualified, file, levels)
             return (*scope, name), "record", levels
         if kind in _FUNCTIONS:
             self._function(node, scope, file, access, mode, levels, node)
@@ -261,6 +281,7 @@ class _Collector:
     ) -> None:
         """A class, function or alias template's written pattern."""
         inner = (_type_param_names(children), *levels)
+        head = template_head(children, inner)
         pattern = next(
             (c for c in children if isinstance(c, dict) and c.get("kind") in _PATTERNS),
             None,
@@ -268,12 +289,13 @@ class _Collector:
         if pattern is None:
             return
         if kind == "FunctionTemplateDecl":
-            self._function(
-                pattern, scope, file, access, mode, inner, node, template=True
-            )
+            self._function(pattern, scope, file, access, mode, inner, node, head=head)
             return
         qualified = "::".join((*scope, name))
         self._remember(node, "type", "::".join(scope), name, "", access)
+        if access == "public":
+            family = "class" if kind == "ClassTemplateDecl" else "alias"
+            self._templates.head(family, qualified, children, levels, file)
         if kind == "ClassTemplateDecl":
             self._record(pattern, qualified, file)
             self._class_template(pattern, qualified, scope, name, file, access, inner)
@@ -302,6 +324,8 @@ class _Collector:
             self._special[qualified] = offered
             value = json.dumps(offered, sort_keys=True)
             self._add(keys.SPECIAL_MEMBERS + qualified, value, file)
+            if (aggregate := aggregate_facts(node)) is not None:
+                self._add(keys.AGGREGATE + qualified, json.dumps(aggregate), file)
         return True
 
     def _namespace(self, reference: dict[str, Any]) -> str:
@@ -334,27 +358,14 @@ class _Collector:
         if access != "public" or not pattern.get("completeDefinition"):
             return
         running = "private" if pattern.get("tagUsed") == "class" else "public"
-        fields: list[list[str]] = []
         here = file
         for child in ast_inner(pattern):
             if not isinstance(child, dict):
                 continue
             if child.get("kind") == "AccessSpecDecl":
                 running = str(child.get("access") or running)
-            if child.get("kind") == "FieldDecl":
-                fields.append(
-                    [
-                        str(child.get("name") or ""),
-                        positional_spelling(_type_text(child), levels),
-                    ]
-                )
             here = self._walk(child, (*scope, name), here, running, "record", levels)
-        bases = [
-            positional_spelling(_type_text(base), levels)
-            for base in pattern.get("bases") or ()
-            if isinstance(base, dict)
-        ]
-        self._add(keys.TEMPLATE_CLASS + qualified, json.dumps([bases, fields]), file)
+        self._templates.shape(pattern, qualified, file, levels)
 
     def _remember(
         self,
@@ -382,7 +393,7 @@ class _Collector:
         levels: tuple[tuple[str, ...], ...],
         declaration: dict[str, Any],
         *,
-        template: bool = False,
+        head: list[dict[str, Any]] | None = None,
     ) -> None:
         if node.get("isImplicit"):
             return
@@ -442,7 +453,7 @@ class _Collector:
         if symbol and not levels and not has_explicit_asm_label(node):
             if tokens:
                 self._add(keys.ATTRIBUTES + symbol, ",".join(sorted(tokens)), file)
-        if levels and (template or mode == "record"):
+        if levels and (head is not None or mode == "record"):
             spelled = _without_auto_constraints(_type_text(node))
             result = "" if constructor else return_type(spelled)
             defaulted = [
@@ -461,6 +472,8 @@ class _Collector:
             rows, _ = self._functions.setdefault(qualified, ([], file))
             if row not in rows:
                 rows.append(row)
+            if head is not None:
+                self._templates.function(node, qualified, row, head, file)
 
     def _alias(
         self,

@@ -67,6 +67,7 @@ from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
 from ..using_enum import EnumUsingRows, enum_using_rows
 from .abi_fundamental import probe_target_triple
+from .aggregate_rows import castxml_aggregate_rows
 from .callable_alias_suffixes import (
     CallableAliasEvidence,
     callable_alias_candidates,
@@ -91,7 +92,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v113"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -562,8 +563,9 @@ def join_clang_semantics(
         # no template: the table is known and empty, not unread. Without this
         # a template added to or removed from a header with none on the other
         # side compared against an unknown table and read as no change.
+        names = [*NO_SOURCE_NAMES, *castxml_aggregate_rows(root, local_ids)]
         return _with_semantics(
-            root, None, mention_files, None, [], None, source_names=NO_SOURCE_NAMES
+            root, None, mention_files, None, [], None, source_names=names
         )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)

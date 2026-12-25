@@ -79,6 +79,7 @@ from .policy.export_surface_changes import (
     headerless_local_binding,
     keep_method_removal,
     public_rtti_access_loss,
+    read_in_public_header,
 )
 from .policy.inline_reach_exports import inline_reach_scope_notes
 from .policy.public_surface_index import PublicSurface as PublicSurface
@@ -123,10 +124,7 @@ NEVER_FILTER_KIND_NAMES: frozenset[str] = frozenset(
         # by construction outside the declared public surface, which is the
         # thing it exists to say.
         "exported_not_public",
-        # Constants and C++20 constraints: the ``symbol`` names neither an
-        # export nor a reachable type (an uninstantiated template has none),
-        # and both are recorded only when declared in a PUBLIC_HEADER, so they
-        # are public by construction (clang/concept_constraints.py, constants).
+        # Recorded only for PUBLIC_HEADER declarations, by a source name.
         "constant_changed",
         "constant_removed",
         "constant_added",
@@ -556,8 +554,10 @@ def classify_change_surface(
         return True, None
     if surf_old.private_name_changed(surf_new, change):
         return False, REASON_PRIVATE_INTERNAL_UNREACHABLE
-    if public_rtti_access_loss(change, surf_old) or headerless_local_binding(
-        change, surf_old, surf_new
+    if (
+        read_in_public_header(change)
+        or public_rtti_access_loss(change, surf_old)
+        or headerless_local_binding(change, surf_old, surf_new)
     ):
         return True, None
     if _is_undeclared_export_existence_change(change, surf_old, surf_new):

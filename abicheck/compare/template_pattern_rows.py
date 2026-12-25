@@ -12,6 +12,7 @@ comparison made about the same pattern is therefore
 * dropped when both sides have a row, which ``compare/source_names`` then
   judged: it reported the change, or found every old call still valid (a
   parameter added with a default);
+* dropped when the rows report the same class change under its qualified name;
 * dropped when ``compare/source_names`` reports the pattern as gone: one
   change, one finding, graded by a declaration no binary exports.
 
@@ -42,7 +43,15 @@ _CHANGED = frozenset(
 _RESPELLED_ONLY = frozenset({ChangeKind.FUNC_ADDED, ChangeKind.OVERLOAD_SET_REROUTED})
 _ALIASES = frozenset({ChangeKind.TYPEDEF_BASE_CHANGED, ChangeKind.TYPEDEF_REMOVED})
 _LAYOUTS = frozenset({ChangeKind.TYPE_FIELD_TYPE_CHANGED, ChangeKind.TYPE_BASE_CHANGED})
-_KINDS = _CHANGED | _RESPELLED_ONLY | _ALIASES | _LAYOUTS
+#: Also reported by the rows for a class nested in a pattern; the row finding
+#: carries the qualified name.
+_CLASSES = _LAYOUTS | {
+    ChangeKind.TYPE_REMOVED,
+    ChangeKind.TYPE_FIELD_ADDED,
+    ChangeKind.TYPE_FIELD_REMOVED,
+    ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
+}
+_KINDS = _CLASSES | _CHANGED | _RESPELLED_ONLY | _ALIASES
 
 
 def _scope(entity: EntityId) -> list[str]:
@@ -64,7 +73,7 @@ def _row_key(change: Change) -> str | None:
     scope = _scope(entity)
     if change.kind in _ALIASES:
         return keys.TEMPLATE_ALIAS + "::".join((*scope, entity.leaf_name))
-    if change.kind in _LAYOUTS:
+    if change.kind in _CLASSES:
         return keys.TEMPLATE_CLASS + "::".join((*scope, entity.leaf_name))
     # A pattern's record is keyed by its bare name; a mangled one is concrete.
     if entity.extra[:1] != ("sig",) or change.symbol != entity.leaf_name:
@@ -103,9 +112,17 @@ def defer_to_pattern_rows(
         for change in changes
         if change.entity_id is None and change.kind in _CHANGED | _ALIASES
     }
+    own_rows = {
+        (change.kind, change.symbol)
+        for change in changes
+        if change.entity_id is None and change.kind in _CLASSES
+    }
     kept = []
     for change in changes:
         row = _row_key(change) if change.kind in _KINDS else None
+        if row is not None and change.entity_id is not None:
+            if (change.kind, _symbol(row)) in own_rows:
+                continue
         if row is not None and row in before:
             if before[row] == after.get(row):
                 continue

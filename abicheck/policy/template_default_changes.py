@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from ..compare.template_default_evidence import DefaultEvidence
 from ..compare.template_default_table import (
     detect_class_template_inventory_changes,
     detect_template_default_table_changes,
@@ -150,11 +151,16 @@ def detect_template_default_changes(
     default_template_findings = detect_default_template_arg_changed(old, new)
     covered_symbols = {c.symbol for c in default_template_findings}
     old_name_of = qualified_name_lookup(old)
-    instantiation_stems = {
-        callable_name(old_name_of(fn))
+    stems = {
+        fn.mangled: callable_name(old_name_of(fn))
         for fn in old.declarations.functions
         if fn.mangled in covered_symbols
     }
+    default_template_findings = DefaultEvidence(old, new).supported(
+        default_template_findings, stems
+    )
+    reported = {c.symbol for c in default_template_findings}
+    instantiation_stems = {stem for name, stem in stems.items() if name in reported}
     reported_templates = _templates_named_by_reported_functions(old, new, changes)
     header_findings, suppressed = detect_template_param_default_changed(
         old,
