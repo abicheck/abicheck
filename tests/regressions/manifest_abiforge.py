@@ -91,6 +91,7 @@ ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
             # Every lane against the same old-client run.
             "tests/test_reach_layout_lanes.py",
             "tests/test_pure_virtual_surface.py",
+            "tests/test_used_by_reaches_types.py",
         ),
         axes={
             "lane": ("binary", "dwarf", "gcc headers"),
