@@ -791,3 +791,35 @@ def test_a_missing_member_is_not_a_member_without_a_width(closed: bool) -> None:
         "field_bitfield_changed", "R::a", "", "bits=None", "bits=8", "BREAKING"
     )
     assert _status(evidence, claim) != ["independently_checked"]
+
+
+@pytest.mark.parametrize("renamed", [True, False])
+@pytest.mark.parametrize("new", [("signed:8",), ("signed:32",)])
+def test_a_renamed_export_is_not_refuted_by_equal_parameter_sizes(
+    renamed: bool, new: tuple[str, ...]
+) -> None:
+    """``f(char)`` and ``f(signed char)`` read alike, but the symbol changed."""
+    closed = frozenset({"*function.name", "*symbol.binding"})
+    symbols = ("_Z1fc", "_Z1fa" if renamed else "_Z1fc")
+    evidence = tuple(
+        Evidence(
+            side,
+            "dwarf",
+            X86,
+            {
+                Key(symbol, "function.name"): "f",
+                Key(symbol, "function.params"): params,
+                Key(symbol, "symbol.binding"): "global",
+            },
+            closed,
+        )
+        for side, symbol, params in zip(
+            ("old", "new"), symbols, (("signed:8",), new), strict=True
+        )
+    )
+    claim = Claim(
+        "func_params_changed", "_Z1fc", "", "(char)", "(signed char)", "BREAKING"
+    )
+    equal = "insufficient_evidence" if renamed else "contradicted"
+    expected = equal if new == ("signed:8",) else "independently_checked"
+    assert _status(evidence, claim) == [expected]

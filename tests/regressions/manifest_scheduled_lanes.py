@@ -84,12 +84,29 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=("tests/test_abiforge_claim_verifier.py",),
     ),
     BugClass(
+        id="extraction.portable_fact_read_on_one_architecture",
+        invariant=(
+            "A fact that the ELF gABI defines the same way for every machine is "
+            "read on every machine. Shared storage of exported data was read "
+            "only on 64-bit x86, so a split alias in a 32-bit library was "
+            "called COMPATIBLE."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_elf_object_alias_storage.py",),
+        axes={
+            "machine": ("x86_64", "x32", "i386", "arm", "aarch64", "ppc64", "s390"),
+            "byte_order": ("little", "big"),
+            "osabi": ("sysv", "linux", "other"),
+        },
+    ),
+    BugClass(
         id="abiforge.absent_attribute_read_as_absent_entity",
         invariant=(
             "An attribute that a member does not state is a value of that member, "
             "not a missing member. A plain field that becomes a bit-field changed "
             "its width, and the verifier refused that true report as "
-            "'present on one side only'."
+            "'present on one side only'. Nor does an equal measurement refute a "
+            "parameter change whose export was renamed."
         ),
         fixed_by=(2426,),
         seed_tests=("tests/test_abiforge_claim_verifier.py",),

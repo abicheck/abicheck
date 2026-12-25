@@ -888,6 +888,7 @@ _F14 = (
     "extraction.dwarf_array_bound_erased",
     "extraction.dwarf_out_of_line_definition_dropped",
     "extraction.dwarf_lane_drops_a_recorded_fact",
+    "extraction.portable_fact_read_on_one_architecture",
     "compare.declaration_order_read_as_vtable_order",
     "extraction.variable_alignment_misread_as_declared",
 )

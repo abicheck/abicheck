@@ -92,7 +92,7 @@
       "abicheck/extract/elf_data_initializer.py": "bdfc8704e158a5d3f7c0581d44b4f4460e3d94a8bc27034cd4018106add80567",
       "abicheck/extract/elf_loader_view.py": "9672ea7e9e93d9650c435ab1fbd9f8e8bd0bce14a5abddcc3efdb48a23c473c4",
       "abicheck/extract/elf_notes.py": "25ccf019332d620f847414e3b56149ef52e0d8f5d088b3d34a03a897a3940ecf",
-      "abicheck/extract/elf_public_symbols.py": "f31979a4705eb3b10bc6f4af6a0df7e2a3a0c3005bb03e1c2839544ac69afa9d",
+      "abicheck/extract/elf_public_symbols.py": "bcf3eb9605761a5e2e011a474c2ad03ff23ece7dc34220d462ef57c02a044069",
       "abicheck/extract/elf_pure_virtual_slots.py": "e41491d1f42851934b62d518fbbe49c6ad5c60a42475eb510b889b9c1bcae15f",
       "abicheck/extract/elf_rdi_load.py": "b90cfacc8913a6ca55344d733d6c5432fba93385b95543b3f65162c6a8c0ee74",
       "abicheck/extract/elf_rtti_access.py": "fd55979d6699644e28b2c8255f8295614abfec5341c2324d0bad77cd407af656",
@@ -390,10 +390,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "ebcf7a4f187773419581b0da6727a8b45c769987ae72c5e57a553f8640b2d98e",
+    "fingerprint": "ebc2a2bbe1e1b573270b1e8dc2ffd3e9d1f0e31233a156b1f7b67bdee8f63d88",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture"
   },
   "resolver": {
     "files": {

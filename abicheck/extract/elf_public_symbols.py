@@ -49,13 +49,12 @@ def parse_dynsym_entries(
     Split from :func:`_parse_dynsym` only so the buffering wraps the whole
     walk in one ``with`` block; the classification logic is unchanged.
     """
-    observe_storage = (
-        dynamic
-        and meta.machine == "EM_X86_64"
-        and meta.elf_class == 64
-        and meta.ei_data == "LSB"
-        and meta.osabi in {"ELFOSABI_SYSV", "ELFOSABI_GNU", "ELFOSABI_LINUX"}
-    )
+    # Section, value and size mean the same for data on every architecture.
+    observe_storage = dynamic and meta.osabi in {
+        "ELFOSABI_SYSV",
+        "ELFOSABI_GNU",
+        "ELFOSABI_LINUX",
+    }
     storage: dict[tuple[SymbolType, int, int], list[int]] = {}
     for sym in symbols_of(section):
         binding_str = sym.entry.st_info.bind

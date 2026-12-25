@@ -309,6 +309,13 @@ class _Verifier:
                 if gone:
                     return "contradicted", "present on one side only, not changed"
                 return "insufficient_evidence", "fact missing on a side"
+            if (
+                old == new
+                and rule.aspect == "function.params"
+                and after.entity != key.entity
+            ):
+                # The export was renamed; ``char`` and ``signed char`` read alike.
+                return "insufficient_evidence", "types share a representation"
             if old == new and rule.aspect == "record.vtable" and _nameless(old):
                 return "insufficient_evidence", "slots share a name"
             if old == new:
