@@ -63,7 +63,8 @@ class AstHandoff:
         return (DEFERRED if self._deferred else None,)
 
     def stored(self) -> None:
-        """The graph's clang has finished, or never will: stop waiting for it."""
+        """Stop waiting for the graph's clang: it has finished, or never will,
+        or it is about to wait for another graph, whose dump can wait for ours."""
         self._stored.set()
 
     def hand_over(

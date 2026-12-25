@@ -287,6 +287,20 @@ CONCURRENCY_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="concurrency.wait_cycle_across_shared_slots",
+        invariant=(
+            "Two threads of one dump that wait for each other must not also "
+            "hold, or wait for, something another dump of the request shares. "
+            "Whichever library takes the CastXML run and whichever takes the "
+            "header-graph slot, every dump finishes; and every such wait ends "
+            "with the request's deadline."
+        ),
+        fixed_by=(2427,),
+        seed_tests=("tests/test_ast_handoff.py",),
+        public_surfaces=("cli",),
+        axes={"dumps": ("2", "3", "5"), "castxml_owner": ("each",)},
+    ),
+    BugClass(
         id="storage.package_gc_or_lock_breaks_a_live_package",
         invariant=(
             "Collecting a ProjectSnapshot package's superseded refs and "
