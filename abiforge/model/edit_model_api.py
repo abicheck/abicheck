@@ -323,7 +323,6 @@ CXX_ONLY: frozenset[str] = frozenset(
 FAMILIES: dict[str, tuple[str, ...]] = {
     "methods": ("method",),
     "special": ("special_member", "operator_function"),
-    "virtual": ("class_virtual", "inheritance"),
     "constants": ("header_constant", "variable", "static_member", "inline_function"),
     "ctypes": (
         "callback",
@@ -331,7 +330,11 @@ FAMILIES: dict[str, tuple[str, ...]] = {
         "anonymous_member",
         "forward_declaration",
         "typedef",
+    ),
+    "layout": (
         "struct",
+        "inheritance",
+        "class_virtual",
         "enum",
         "enum_fixed_underlying",
         "enum_class",
