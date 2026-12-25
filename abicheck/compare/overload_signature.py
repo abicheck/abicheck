@@ -119,15 +119,6 @@ def member_keys(members: Iterable[Function]) -> dict[int, OverloadKey]:
     return {ident: key(f) for ident, f in distinct.items()}
 
 
-def overload_keys(
-    old_group: Iterable[Function], new_group: Iterable[Function]
-) -> tuple[set[OverloadKey], set[OverloadKey]]:
-    """Both sides' overload keys for one stem."""
-    old_list, new_list = list(old_group), list(new_group)
-    keys = member_keys([*old_list, *new_list])
-    return {keys[id(f)] for f in old_list}, {keys[id(f)] for f in new_list}
-
-
 def format_overload_key(key: OverloadKey) -> str:
     params, is_const, is_volatile, ref_qual = key
     sig = "(" + ", ".join(params) + ")"

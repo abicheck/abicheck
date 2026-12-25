@@ -415,8 +415,8 @@ def read(tmp_path: Path, case: Case) -> tuple[str, dict[str, tuple[str, set[str]
     return _outcome(tmp_path, case), answers
 
 
-def judge(tmp_path: Path, case: Case) -> None:
-    """Measures *case* and holds both header backends to the outcome."""
+def misjudged(tmp_path: Path, case: Case) -> list[str]:
+    """Measures *case*; each header backend that answers outside the outcome."""
     outcome, answers = read(tmp_path, case)
     allowed = set(ALLOWED[outcome])
     warning = case.kind.endswith("attribute_removed") and any(
@@ -424,12 +424,13 @@ def judge(tmp_path: Path, case: Case) -> None:
     )
     if case.kind in RISKY and not warning:
         allowed.add("COMPATIBLE_WITH_RISK")
-    for backend, (verdict, kinds) in answers.items():
-        where = f"{backend}: {outcome}, {verdict} {sorted(kinds)}"
-        assert verdict in allowed, where
-        assert not case.kind or case.kind in kinds, where
+    return [
+        f"{backend}: {outcome}, {verdict} {sorted(kinds)}"
+        for backend, (verdict, kinds) in answers.items()
+        if verdict not in allowed or (case.kind and case.kind not in kinds)
+    ]
 
 
 @pytest.mark.parametrize("name", CASES)
 def test_the_verdict_matches_the_measured_client(tmp_path: Path, name: str) -> None:
-    judge(tmp_path, CASES[name])
+    assert misjudged(tmp_path, CASES[name]) == []

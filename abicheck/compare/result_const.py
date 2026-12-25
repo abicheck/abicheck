@@ -110,6 +110,8 @@ def grade_result_const(
 ) -> list[Change]:
     """Grade the finding of the spelling comparison, which reports the change
     as a break where an alias hides that the class is the same."""
+    if not any(change.kind is ChangeKind.FUNC_RETURN_CHANGED for change in changes):
+        return changes
     if not (old.from_headers and new.from_headers):
         return changes
     types = SlotTypes(old, new)

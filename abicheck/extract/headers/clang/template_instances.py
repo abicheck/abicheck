@@ -44,7 +44,7 @@ def _children(node: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _defines(node: dict[str, Any]) -> bool:
     if node.get("kind") == "CXXRecordDecl":
-        return bool(node.get("completeDefinition"))
+        return node.get("completeDefinition") is True
     if node.get("kind") == "VarDecl":
         if node.get("storageClass") == "static":  # the declaration in its class
             return bool(node.get("inline") or node.get("constexpr"))
@@ -59,7 +59,7 @@ def _defines(node: dict[str, Any]) -> bool:
 def _is_member_class(node: dict[str, Any]) -> bool:
     return (
         node.get("kind") == "CXXRecordDecl"
-        and bool(node.get("name"))
+        and isinstance(node.get("name"), str)
         and not node.get("isImplicit")
     )
 

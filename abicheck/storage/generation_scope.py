@@ -182,6 +182,10 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
         "compares the types two snapshots recorded for one alias spelling; "
         "derives no snapshot fact or graph"
     ),
+    "abicheck/compare/specialization_aliases.py": (
+        "compares the recorded member aliases of written specializations; "
+        "derives no snapshot fact or graph"
+    ),
     "abicheck/compare/elf_storage_aliases.py": (
         "compares recorded ELF object-alias groups; derives no snapshot fact or graph"
     ),

@@ -139,19 +139,6 @@ def _template_base(name: str) -> str:
     return name
 
 
-def _tokens(text: str) -> list[str]:
-    found: list[str] = []
-    position = 0
-    text = text.rstrip()
-    while position < len(text):
-        match = _TOKEN.match(text, position)
-        if match is None:
-            raise Unproven
-        found.append(match[1])
-        position = match.end()
-    return found
-
-
 #: A qualified name, and whether an alias declares it.
 Declared = tuple[str, bool]
 
@@ -183,7 +170,7 @@ class Slot(NamedTuple):
 class CxxTypeNames(CTypeNames):
     """One C++ snapshot's type names, with a memo per slot."""
 
-    tokenize = staticmethod(_tokens)
+    TOKEN = _TOKEN
 
     def __init__(self, snapshot: AbiSnapshot) -> None:
         super().__init__(snapshot)

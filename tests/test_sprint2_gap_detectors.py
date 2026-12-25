@@ -156,8 +156,9 @@ class TestVarLostConst:
 
 class TestTypeBecameOpaque:
     def test_complete_to_opaque_breaks_only_the_source(self):
-        old = _snap(types=[_type("Ctx", is_opaque=False)])
-        new = _snap(types=[_type("Ctx", is_opaque=True)])
+        old = _snap(types=[_type("Ctx", is_opaque=False, source_header="a.h")])
+        new = _snap(types=[_type("Ctx", is_opaque=True, source_header="a.h")])
+        old.from_headers = new.from_headers = True
         result = compare(old, new)
         assert ChangeKind.TYPE_BECAME_OPAQUE in _kinds(result)
         assert result.verdict == Verdict.API_BREAK
@@ -283,12 +284,16 @@ class TestFuncDeletedEdgeCases:
 class TestOpaqueSizeBitsNone:
     def test_opaque_type_no_size_bits(self):
         """Real castxml forward-decls have size_bits=None — must not crash."""
-        old = _snap(types=[RecordType(name="Ctx", kind="struct", size_bits=64)])
-        new = _snap(
-            types=[
-                RecordType(name="Ctx", kind="struct", size_bits=None, is_opaque=True)
-            ]
+        full = RecordType(name="Ctx", kind="struct", size_bits=64, source_header="a.h")
+        hidden = RecordType(
+            name="Ctx",
+            kind="struct",
+            size_bits=None,
+            is_opaque=True,
+            source_header="a.h",
         )
+        old, new = _snap(types=[full]), _snap(types=[hidden])
+        old.from_headers = new.from_headers = True
         result = compare(old, new)
         assert ChangeKind.TYPE_BECAME_OPAQUE in _kinds(result)
         assert result.verdict == Verdict.API_BREAK

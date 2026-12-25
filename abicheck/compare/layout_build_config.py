@@ -38,15 +38,13 @@ merely assumed.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import EnumType, RecordType
-from ..model.execution_cache import memoized
+from ..model.execution_cache import memoized_property
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
 from .member_moves import member_moves
@@ -123,16 +121,17 @@ def short_enum_width(values: list[int]) -> int:
     return 8
 
 
-#: The members of the new record that keep bytes the old one had.
-_KeptBytes = Callable[[RecordType, RecordType], frozenset[str]]
-
-
-def _kept_bytes(old: AbiSnapshot, new: AbiSnapshot) -> _KeptBytes:
-    """:func:`~.member_moves.member_moves` over the two snapshots, whose layout
+class _KeptBytes:
+    """The members of the new record that keep bytes the old one had:
+    :func:`~.member_moves.member_moves` over two snapshots, whose layout
     indexes are built only when a record needs them."""
 
-    @memoized(maxsize=1)
-    def indexes() -> tuple[RecordLayoutIndex, RecordLayoutIndex]:
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
+        self._sides = old, new
+        self._types = MemberTypes(old, new)
+
+    @memoized_property
+    def _indexes(self) -> tuple[RecordLayoutIndex, RecordLayoutIndex]:
         before, after = (
             record_layout_index(
                 side.canonical_ir,
@@ -140,12 +139,12 @@ def _kept_bytes(old: AbiSnapshot, new: AbiSnapshot) -> _KeptBytes:
                 side.elf,
                 side.declarations.functions,
             )
-            for side in (old, new)
+            for side in self._sides
         )
         return before, after
 
-    types = MemberTypes(old, new)
-    return lambda before, after: member_moves(before, after, *indexes(), types).new
+    def __call__(self, before: RecordType, after: RecordType) -> frozenset[str]:
+        return member_moves(before, after, *self._indexes, self._types).new
 
 
 def _record_change(
@@ -209,7 +208,7 @@ def build_config_sensitive_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[C
     if not layout_config_unverified(old, new):
         return []
     changes = pointer_layout_risks(old, new)
-    kept_bytes = _kept_bytes(old, new)
+    kept_bytes = _KeptBytes(old, new)
     old_recs = {r.qualified_name or r.name: r for r in old.declarations.types}
     for new_rec in new.declarations.types:
         key = new_rec.qualified_name or new_rec.name

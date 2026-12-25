@@ -36,6 +36,7 @@ def _enum(name: str, members: dict[str, int], underlying: str, scoped: bool | No
         members=[EnumMember(n, v) for n, v in members.items()],
         underlying_type=underlying,
         is_scoped=scoped,
+        source_header="api.h",
     )
 
 
@@ -95,6 +96,7 @@ def _record(kind: str, size: int | None) -> RecordType:
         fields=[] if size is None else [TypeField("a", "int", 0)],
         is_opaque=size is None,
         is_union=kind == "union",
+        source_header="api.h",
     )
 
 
@@ -118,6 +120,17 @@ def test_hiding_or_showing_a_record_is_not_a_binary_break(kind, size) -> None:
     shown = compare(hidden, full, pattern_verdicts=True)
     assert ChangeKind.OPAQUE_INVARIANT_BROKEN in {c.kind for c in shown.changes}
     assert shown.verdict == Verdict.COMPATIBLE_WITH_RISK
+
+
+def test_debug_information_alone_does_not_show_what_the_header_declares() -> None:
+    use = [_taking("Ctx *", 1)]
+    full, hidden = (
+        _snap(types=[_record("struct", size)], functions=use, from_headers=False)
+        for size in (64, None)
+    )
+    result = compare(full, hidden)
+    assert ChangeKind.TYPE_BECAME_OPAQUE in {c.kind for c in result.changes}
+    assert result.verdict == Verdict.COMPATIBLE_WITH_RISK
 
 
 def test_a_signature_that_starts_passing_the_record_by_value_still_breaks() -> None:

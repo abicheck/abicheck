@@ -20,7 +20,6 @@
     "abicheck/compare/cxx_type_identity.py(_leaf)": 4,
     "abicheck/compare/cxx_type_identity.py(_parent)": 4,
     "abicheck/compare/cxx_type_identity.py(_template_base)": 4,
-    "abicheck/compare/cxx_type_identity.py(_tokens)": 26,
     "abicheck/compare/debug_function_surface.py(is_stripped_symbols_only)": 28,
     "abicheck/compare/debug_layout_view.py(_layout_channel)": 140,
     "abicheck/compare/debug_layout_view.py(debug_layout_view)": 140,
@@ -145,8 +144,10 @@
     "abicheck/compare/typedef_type_identity.py(CTypeNames.restore)": 14,
     "abicheck/compare/typedef_type_identity.py(CTypeNames.spend)": 28,
     "abicheck/compare/typedef_type_identity.py(CTypeNames.start)": 14,
+    "abicheck/compare/typedef_type_identity.py(CTypeNames.tokenize)": 26,
     "abicheck/compare/typedef_type_identity.py(TypeNameParser._qualifiers)": 40,
     "abicheck/compare/typedef_type_identity.py(_plain_aliases)": 12,
+    "abicheck/compare/typedef_type_identity.py(_tokens)": 26,
     "abicheck/compare/typedef_type_identity.py(expansion)": 50,
     "abicheck/compare/undefined_records.py(_defined)": 28,
     "abicheck/compare/undefined_records.py(with_undecided_alignments)": 28,
@@ -378,5 +379,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 249001
+  "total": 249027
 }

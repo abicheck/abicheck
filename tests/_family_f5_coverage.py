@@ -20,6 +20,9 @@ COVERAGE: dict[str, str] = {
             "test_member_type_proof.py": [
                 "member_types::memoized_property::_Side._by_leaf"
             ],
+            "test_member_moves.py": [
+                "layout_build_config::memoized_property::_KeptBytes._indexes"
+            ],
             "test_operator_operands.py": [
                 f"operator_operands::memoized_property::_Side.{n}"
                 for n in (
@@ -44,6 +47,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.instantiation_replacement::memoized::_name_key": "UNCOVERED: a pure parse of one mangled name's name encoding, counted once per symbol by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
     "abicheck.compare.instantiation_replacement::memoized::instantiation_signature": "UNCOVERED: a pure parse of one mangled name, the same symbol read by pairing and by diff_templates; no cell pairs a changed instantiation. Pinned by tests/test_instantiation_replacement.py (hand-written Itanium oracle)",
     "abicheck.compare.overload_set_key::memoized::overload_set_key": "UNCOVERED: a pure spelling key of one qualified name; no cell reroutes an overload set. Pinned by tests/test_overload_set_key.py (hand-written scope table and spelling permutations)",
+    "abicheck.compare.constructor_replacement::memoized::_class_constructed_by": "UNCOVERED: a pure parse of one linker name; no cell replaces a constructor. Pinned by tests/test_constructor_pairing.py (compiled constructors of plain, nested and template classes)",
     "abicheck.storage.json_strings::memoized::parse_document.shared": "UNCOVERED: H5 CLI cells use balanced; low-memory string pooling has generated stdlib-JSON equivalence, mutable-ownership and reference-bypass guards in tests/test_performance_boundaries.py",
     # ---- memoized functions ----
     "abicheck.storage.code_identity::memoized::abicheck_code_fingerprint": B,
@@ -78,7 +82,6 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.typedef_respelling::memoized::_one_type": "UNCOVERED: a pure comparison of two type spellings with the type a mangled name encodes; no cell varies it within one process. Pinned by tests/test_method_edit_siblings.py (alias and default-argument rows)",
     "abicheck.compare.cxx_type_identity::memoized::scope_of": "UNCOVERED: a pure read of one mangled name's scope; no cell varies it within one process. Pinned by tests/test_cxx_type_respelling.py (scope table)",
     "abicheck.compare.callable_keys::memoized::_callable_key": H,
-    "abicheck.compare.layout_build_config::memoized::_kept_bytes.indexes": "UNCOVERED: two layout indexes of one comparison, built once inside the detector call that owns them; the memo dies with the call. Pinned by tests/test_member_moves.py",
     "abicheck.compare.template_pattern_arity::memoized::count_top_level_template_args": "UNCOVERED: a pure count over one name string (no snapshot or environment input); the cells' fixtures carry no template instantiation. Its answers are pinned by tests/test_diff_templates_fn_type_arity.py",
     "abicheck.compare.parameter_facts::memoized::_pointee_qualifier_delta": H,
     "abicheck.workflows.evaluation_identities::memoized::builtin_policy_identity": R,

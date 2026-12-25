@@ -684,28 +684,6 @@ class TestEnumLastMemberValueChanged:
         assert ChangeKind.ENUM_LAST_MEMBER_VALUE_CHANGED in _kinds(r)
 
 
-# ── type_became_opaque ───────────────────────────────────────────────────
-
-
-class TestTypeBecameOpaque:
-    """Complete type became forward-declaration only."""
-
-    def test_type_became_opaque(self):
-        t_old = RecordType(
-            name="Handle",
-            kind="struct",
-            size_bits=64,
-            fields=[TypeField("ptr", "void *", 0)],
-            is_opaque=False,
-        )
-        t_new = RecordType(
-            name="Handle", kind="struct", size_bits=None, fields=[], is_opaque=True
-        )
-        r = compare(_snap(types=[t_old]), _snap(types=[t_new]))
-        assert ChangeKind.TYPE_BECAME_OPAQUE in _kinds(r)
-        assert r.verdict == Verdict.API_BREAK
-
-
 # ── type_alignment_changed (2 refs) ──────────────────────────────────────
 
 

@@ -1235,7 +1235,7 @@
     },
     {
       "path": "tests/test_diff_types_deep.py",
-      "baseline_lines": 1942,
+      "baseline_lines": 1920,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

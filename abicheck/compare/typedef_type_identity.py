@@ -113,12 +113,12 @@ class Unproven(Exception):
     """The spelling is outside the grammar, or a name is not resolved."""
 
 
-def _tokens(text: str) -> list[str]:
+def _tokens(text: str, token: re.Pattern[str]) -> list[str]:
     found: list[str] = []
     position = 0
     text = text.rstrip()
     while position < len(text):
-        match = _TOKEN.match(text, position)
+        match = token.match(text, position)
         if match is None:
             raise Unproven
         found.append(match[1])
@@ -214,7 +214,12 @@ def _plain_aliases(snapshot: AbiSnapshot) -> frozenset[str]:
 class CTypeNames:
     """One snapshot's typedef and tag names, with a memo per spelling."""
 
-    tokenize = staticmethod(_tokens)
+    #: What one token is; the first group holds it.
+    TOKEN = _TOKEN
+
+    @classmethod
+    def tokenize(cls, text: str) -> list[str]:
+        return _tokens(text, cls.TOKEN)
 
     @classmethod
     def pair(cls, old: AbiSnapshot, new: AbiSnapshot) -> tuple[CTypeNames, CTypeNames]:

@@ -17,7 +17,7 @@ import pytest
 from tests.test_api_names_integration import (
     Case,
     Side,
-    judge,
+    misjudged,
     pytestmark,  # noqa: F401 -- the same toolchain gate
     read,
 )
@@ -309,7 +309,7 @@ CASES: dict[str, Case] = {
 
 @pytest.mark.parametrize("name", CASES)
 def test_the_verdict_matches_the_measured_client(tmp_path: Path, name: str) -> None:
-    judge(tmp_path, CASES[name])
+    assert misjudged(tmp_path, CASES[name]) == []
 
 
 #: Edits whose answer is not the measured one yet: the case, its outcome and
