@@ -16,6 +16,11 @@ with it. A pointer does not say whether it leads to one object or to the first
 of many: ``void drop(T *)`` may be ``delete[]``, and so may a client do with a
 ``T *`` member.
 
+Both reach every class that holds the record, as a base or as a member: it is
+copied and destroyed with it. A class derived from the record may also place
+its own members in the record's tail padding, and stops or starts to do so
+when the record is no longer plain data; only a measured layout shows that.
+
 ``TRIVIALLY_COPYABLE_LOST`` stays a break unless the headers of both sides
 show that no such crossing exists. What remains then is a source risk: a
 client that copies the class with ``memcpy`` or asserts the trait.
@@ -24,7 +29,7 @@ client that copies the class with ``memcpy`` or asserts the trait.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING
 
 from ..model.change_catalog.registry import Verdict
@@ -32,6 +37,7 @@ from ..model.fundamental_type import is_fundamental_type_spelling
 from ..model.mangled_name import itanium_scope_components
 from .aggregate_initialization import stands_alone
 from .constructor_replacement import constructed_class, copies_or_moves
+from .hidden_definition import hidden_definition_compared
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Fact, Function, RecordType, TypeField
@@ -59,8 +65,14 @@ def grade_trivially_copyable_lost(
     # The old record is trivially copyable: whatever constructor could copy it
     # into a call is trivial, stated or not.
     was = records[0].trivial_for_calls is not False
-    pairs = tuple(zip(records, sides, strict=True))
-    if was is not now and any(_value_crosses(r, side) for r, side in pairs):
+    holders = _paired_holders(records[0], sides)
+    if any(not _layout_measured(pair, sides) for pair in holders) or (
+        was is not now
+        and any(
+            _crosses(_value_crosses, pair, sides)
+            for pair in (records, *filter(_calls_may_change, holders))
+        )
+    ):
         return change
     if _trivially_destroyed(records[1], sides[1]):
         reason = (
@@ -68,7 +80,13 @@ def grade_trivially_copyable_lost(
             if was is now
             else "no declared function takes or returns it by value"
         )
-    elif any(_pointer_crosses(r, side) for r, side in pairs):
+    elif any(
+        _crosses(_pointer_crosses, pair, sides)
+        for pair in (
+            records,
+            *(h for h in holders if not _provides_destructor(h[0], sides[0])),
+        )
+    ):
         return change
     else:
         reason = (
@@ -83,6 +101,89 @@ def grade_trivially_copyable_lost(
         "that copies it with memcpy or requires std::is_trivially_copyable is affected."
     )
     return change
+
+
+def _crosses(
+    crosses: Callable[[RecordType, AbiSnapshot], bool],
+    pair: tuple[RecordType, RecordType],
+    sides: tuple[AbiSnapshot, AbiSnapshot],
+) -> bool:
+    return any(crosses(r, side) for r, side in zip(pair, sides, strict=True))
+
+
+def _calls_may_change(holder: tuple[RecordType, RecordType]) -> bool:
+    """Whether a class that holds the record may be passed another way now."""
+    return (
+        holder[0].trivial_for_calls is not False
+        and holder[1].trivial_for_calls is not True
+    )
+
+
+def _layout_measured(
+    holder: tuple[RecordType, RecordType], sides: tuple[AbiSnapshot, AbiSnapshot]
+) -> bool:
+    """Whether the layout detectors compare the class: they report a member
+    that moved into, or out of, the tail padding of what it holds."""
+    return all(r.size_bits is not None for r in holder) or hidden_definition_compared(
+        *sides, holder[0]
+    )
+
+
+def _provides_destructor(record: RecordType, side: AbiSnapshot) -> bool:
+    """Whether the destructor of *record* is known not to be trivial whatever
+    the class holds. An inline one may be ``= default``."""
+    owner = record.qualified_name or record.name
+    return any(
+        _destroyed_class(f) == owner
+        and f.is_compiler_generated is not True
+        and (f.is_virtual or not f.is_inline)
+        for f in side.declarations.functions
+    )
+
+
+def _paired_holders(
+    record: RecordType, sides: tuple[AbiSnapshot, AbiSnapshot]
+) -> list[tuple[RecordType, RecordType]]:
+    """The classes both sides define whose objects contain a *record* in the
+    old release, directly or through another class."""
+    new = {r.qualified_name or r.name: r for r in sides[1].declarations.types}
+    old = sides[0]
+    by_word: dict[str, list[RecordType]] = {}
+    for candidate in old.declarations.types:
+        for text in _contained(candidate):
+            for word in set(_WORD.findall(text)):
+                by_word.setdefault(word.rpartition("::")[2], []).append(candidate)
+    found = {record.qualified_name or record.name: record}
+    pending = [record]
+    while pending:
+        part = pending.pop()
+        uses = _Uses(part, old)
+        for leaf in {part.name.partition("<")[0].rpartition("::")[2], *uses.aliases}:
+            for holder in by_word.get(leaf, ()):
+                name = holder.qualified_name or holder.name
+                if name not in found and any(
+                    uses.holds(text) for text in _contained(holder)
+                ):
+                    found[name] = holder
+                    pending.append(holder)
+    return [
+        (holder, new[name])
+        for name, holder in found.items()
+        if holder is not record and name in new
+    ]
+
+
+def _contained(record: RecordType) -> Iterator[str]:
+    """The spelling of every base and by-value member of class type."""
+    for bases in (record.bases_fact, record.virtual_bases_fact):
+        if bases is not None:
+            yield from bases.value or ()
+    for member in record.fields:
+        if _class_spelling(member) is not None:
+            yield member.type
+            fact = member.type_identities_fact
+            if fact is not None and fact.is_present:
+                yield from fact.value or ()
 
 
 def _destroyed_class(function: Function) -> str | None:
@@ -226,6 +327,16 @@ class _Uses:
                 and any(word in self._aliases for word in _WORD.findall(target))
                 and alias != self.identity
             }
+
+    @property
+    def aliases(self) -> frozenset[str]:
+        """The unqualified typedef names that lead to the record."""
+        return frozenset(alias.rpartition("::")[2] for alias in self._aliases)
+
+    def holds(self, text: str) -> bool:
+        """Whether an object of the type *text* contains the record. CastXML
+        writes a base class by its bare name."""
+        return self.identity == text or None in self.declarators(text)
 
     def declarators(self, text: str) -> list[str | None]:
         """What follows each use in *text*: ``*``, ``&``, or ``None``: a value."""

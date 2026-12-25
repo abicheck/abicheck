@@ -206,6 +206,34 @@ def test_a_callback_field_or_typedef_crosses() -> None:
     assert _graded(_side(typedefs_qualified=by_address), True, False) is not None
 
 
+def test_a_class_that_holds_it_is_passed_and_destroyed_with_it() -> None:
+    def holder(name: str, held: str, **facts: object) -> RecordType:
+        facts.setdefault("size_bits", 32)
+        return RecordType(name, "struct", fields=[TypeField("m", held)], **facts)
+
+    def of(spelling: str, depth: int = 0) -> Function:
+        return _taking(spelling, depth, (spelling.strip(" *"),))
+
+    value, pointer = of("H"), of("H *", 1)
+    for held in ("T", "T[2]", "n::Alias", "Mid"):
+        types = [holder("H", held), holder("Mid", "T")]
+        declared = {"types": types, "typedefs_qualified": {"n::Alias": "T"}}
+        assert _graded(_side(value, **declared), True, False) is None, held
+        side = _side(pointer, _DESTRUCTOR, **declared)
+        assert _graded(side, True, False) is None, held
+        assert _graded(_side(pointer, **declared), True, False) is not None, held
+    # It was no trivial copy before, or was counted before.
+    known = [holder("H", "T", trivial_for_calls=False)]
+    assert _graded(_side(value, types=known), True, False) is not None
+    own = Function(name="~H", mangled="_ZN1HD1Ev", return_type="void")
+    counted = _side(pointer, _DESTRUCTOR, own, types=[holder("H", "T")])
+    assert _graded(counted, True, False) is not None
+    # Only a measured layout says that nothing moved into its tail padding.
+    unmeasured = _side(types=[holder("H", "T", size_bits=None)])
+    assert _graded(unmeasured, True, True) is None
+    assert _graded(_side(types=[holder("H", "T *")]), True, True) is not None
+
+
 def test_missing_evidence_keeps_the_break() -> None:
     function = _taking("const T &")
     assert _graded(_side(function), True, None) is None
@@ -349,3 +377,87 @@ def test_the_grade_agrees_with_a_running_old_client(
     assert lost == breaks
     assert breaks["freed"] is breaks["held"] is breaks["filled"] is lost["freed"]
     assert breaks["freed"] is (edit == "destructor")
+
+
+#: case -> (the edited class, its new member, that member's body, the class
+#: that holds it and its use, the library's body, the client's output)
+_HOLDERS = {
+    "derived_array": (
+        "struct T {{ {} int n; }};",
+        "~T();",
+        "T::~T() {}",
+        "struct H : T { H(); H(const H &); }; void drop(H *p);",
+        "H::H() {} H::H(const H &) {} void drop(H *p) { delete[] p; }",
+        "H *p = new H[3]; drop(p); return 4;",
+    ),
+    "member_array": (
+        "struct T {{ {} int n; }};",
+        "~T();",
+        "T::~T() {}",
+        "struct H { T t[2]; H(); H(const H &); }; void drop(H *p);",
+        "H::H() {} H::H(const H &) {} void drop(H *p) { delete[] p; }",
+        "H *p = new H[3]; drop(p); return 4;",
+    ),
+    "returned": (
+        "struct T {{ T() = default; {} int n; }};",
+        "T(const T &);",
+        "T::T(const T &o) : n(o.n) {}",
+        "struct H { T t; H &operator=(const H &); }; H make(int n);",
+        "H &H::operator=(const H &) { return *this; }"
+        " H make(int n) { H h; h.t.n = n; return h; }",
+        "return make(4).t.n;",
+    ),
+    "tail_padding": (
+        "struct T {{ {} int n; char c; }};",
+        "T &operator=(const T &);",
+        "T &T::operator=(const T &o) { n = o.n; return *this; }",
+        "struct H : T { char d; }; int get(const H *h);",
+        "int get(const H *h) { return h->d; }",
+        "H h; h.n = 1; h.c = 2; h.d = 4; return get(&h);",
+    ),
+}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("case", sorted(_HOLDERS))
+def test_a_client_broken_through_a_holder_is_reported(
+    tmp_path: Path, case: str, backend: str
+) -> None:
+    from abicheck.dumper import dump
+
+    if not shutil.which(backend):
+        pytest.skip(f"{backend} not found")
+    record, member, body, holder, library, client = _HOLDERS[case]
+    sides = []
+    for side, added, extra in (("old", "", ""), ("new", member, body)):
+        root = tmp_path / side
+        root.mkdir()
+        header = root / "api.h"
+        header.write_text(f"{record.format(added)}\n{holder}\n")
+        (root / "api.cpp").write_text(f'#include "api.h"\n{extra}\n{library}\n')
+        command = ["g++", "-shared", "-fPIC", "-o", "liba.so", "api.cpp"]
+        subprocess.run(command, cwd=root, check=True)
+        sides.append(
+            dump(
+                root / "liba.so",
+                headers=[header],
+                public_headers=[header],
+                version=side,
+                header_backend=backend,
+            )
+        )
+    old = tmp_path / "old"
+    (old / "app.cpp").write_text(f'#include "api.h"\nint main() {{ {client} }}\n')
+    command = ["g++", "-o", "app", "app.cpp", "-L.", "-la"]
+    subprocess.run(command, cwd=old, check=True)
+    codes = [
+        subprocess.run(
+            [str(old / "app")],
+            env={"LD_LIBRARY_PATH": str(tmp_path / side)},
+            capture_output=True,
+        ).returncode
+        for side in ("old", "new")
+    ]
+    assert codes[0] == 4 != codes[1]
+    assert compare(*sides).verdict is Verdict.BREAKING
