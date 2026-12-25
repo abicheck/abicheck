@@ -207,6 +207,10 @@ def test_member_dumps_bind_one_observation_per_producer() -> None:
         _target_triple = "x86_64-linux-gnu"
         _is_cxx = True
         _no_binary_evidence = False
+        builtin_abi = None
+        # The walk of an AST that declares nothing beside the function below.
+        _functions = _variables = _records = ()
+        _explicit_specializations = _typedefs = ()
 
         def __init__(self, exports: set[str]) -> None:
             attach_observation_source(
