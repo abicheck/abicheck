@@ -878,6 +878,8 @@ _F21 = (
     # A const object's changed initializer read as nothing on the binary lane,
     # while the same edit under headers reads as VAR_VALUE_CHANGED.
     "extraction.binary_only_const_initializer_not_read",
+    # long -> unsigned long read as equivalent, int -> unsigned as a break.
+    "classification.type_property_ignored_beyond_a_size",
     # Supplying sources raised an unchanged fact's verdict (2026-12-05).
     "evidence.richer_tier_raises_an_unchanged_fact",
     "classification.lane_missing_a_fact_another_lane_carries",

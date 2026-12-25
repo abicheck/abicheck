@@ -1813,7 +1813,7 @@ A variable's access level narrowed (e.g. public→private); source code that pre
 
 ### abi_equivalent_type_changed
 
-A parameter, return, field or variable was retyped between two types the compiler passes, stores and returns identically (same size, alignment and register class: long -> long long on LP64, char -> signed char, an enum -> its unsigned underlying integer, __int128 -> unsigned __int128, a float vector -> a double of the same size). The compiled ABI is unchanged, so an existing binary keeps working. The declared type is different, though: a source that overloads on it, a template instantiated over it, or a function pointer of the old type can see the difference, so the change is recorded as a source-level risk.
+A parameter, return, field or variable was retyped between two types the compiler passes, stores and returns identically (same size, alignment and register class: long -> long long on LP64, char -> signed char, an enum -> its unsigned underlying integer). The compiled ABI is unchanged, so an existing binary keeps working. The declared type is different, though: a source that overloads on it, a template instantiated over it, or a function pointer of the old type can see the difference, so the change is recorded as a source-level risk.
 
 - **Maintainer:** Check consumers for uses that depended on the exact old type, such as pointers to the function, templates and overloads.
 - **Consumer:** Consumers should check how they use it.
