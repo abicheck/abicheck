@@ -88,6 +88,24 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 
 `false-clean` — the finding is there, and its grade does not say that the old program fails.
 
+### Parser inputs: corrupt input reads as empty or escapes as an untyped exception
+
+Found by the parser fuzz oracle in `tests/test_parser_fuzz_oracle.py`
+(`tests/_parser_fuzz_oracle.py` holds the oracle: a corrupted input must raise
+an allowed type, record an explicit `partial`/`failed` export read (or, for a
+debug-info reader, a debug-info read failure), or read as non-empty; a truncated input must lose no fact without such a record; and no
+parse may raise another type or run past its time budget). Each entry below is
+one way the oracle fails. How strict the tests are: a fuzz test for a parser
+with an entry here is marked xfail only when *every* violation it finds matches
+that entry's message pattern (`KnownGap.pattern` in the test module); any other
+violation fails the test, and a run that finds none passes. The fast lane uses
+a fixed Hypothesis seed and may or may not reach a gap; the `slow` lane
+reaches each one. The canary named under each entry asserts the gapped answer
+deterministically and fails when the gap closes.
+
+The PE, Mach-O, DWARF and storage-v2 entries were closed on 2026-11-13 (see
+the archive); the CLI-level matrix over the same inputs is
+`tests/test_corrupt_input_matrix.py`.
 
 #### A corrupted DWARF attribute that still decodes reads as its new value (2026-11-13)
 **Status (2026-12-24): NARROWED.** A unit whose entries end before the unit does, and a reference that names no entry of its own unit, now refuse the dump (`extract/debug_section_presence.py`, `extract/dwarf_refs.py`). What is left has no trace in the file: one byte of an abbreviation or of a value changed into another valid one, such as a different `DW_AT_byte_size`, is read as written. DWARF carries no checksum. `extract/dwarf_decl_file.py` also drops a declaration file whose line program is unreadable, with nothing recorded.
