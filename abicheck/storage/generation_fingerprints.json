@@ -197,7 +197,7 @@
       "abicheck/extract/headers/clang/c_union_transport_probe.py": "2db7ae911b31658f62c7725c1079e57980578956999422580415d069265a936b",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
-      "abicheck/extract/headers/clang/concept_constraints.py": "f96876d599928ce813a71a0faa9d2c0acaea8ca9f860ed41ce97dd77894f232d",
+      "abicheck/extract/headers/clang/concept_constraints.py": "568461da691454fd94641132081d54f6166977fcd5e81de796ca352f43fa9f49",
       "abicheck/extract/headers/clang/concrete_template_arguments.py": "89f5624083cf1335d5cf684837524c8186a1bf94d2f9a5bcbe9399354a32d6e5",
       "abicheck/extract/headers/clang/conditional_explicit.py": "9ba56a12678530cddd007ccd241bd09ea04adf322583ed05a00d19b3f52deb2a",
       "abicheck/extract/headers/clang/constraint_capture.py": "ec1a486faf54be24a7f8b5b4eb1f01347651dc4d17576ccb9701b3cf85a8db48",
@@ -262,9 +262,9 @@
       "abicheck/extract/headers/clang/return_type.py": "3dbca95b069f249c9a9f8c396743cf55586798268f257693838b19817be7b5fd",
       "abicheck/extract/headers/clang/scalar_member_aliases.py": "2bb037efc18c8a46c8bb016777acb9433a2f43b0d8fd58e3399f5227339879de",
       "abicheck/extract/headers/clang/scope.py": "e86abf15c5f025fc466df0de049271ff325fd83b569ca363ca8dddcff6551dbc",
-      "abicheck/extract/headers/clang/source_names.py": "a871ef1ad27060a31166d039210a5be0adf6cfb0c69f7c4145e06d6c2ae63e0d",
+      "abicheck/extract/headers/clang/source_names.py": "81498b45cd173f72f02cff65a0088158181672a8e4821dd8830ddf161373e4a6",
       "abicheck/extract/headers/clang/source_spans.py": "7a40b08411a26babd0eca83c6325a3631df7bac84cd76c0ab9f0f5690abd08e7",
-      "abicheck/extract/headers/clang/special_members.py": "b74ca10918896dd4b5ae5b883b37cd490cc8fdffb34054cc922f0938a0923575",
+      "abicheck/extract/headers/clang/special_members.py": "f3da617036410e4d11bc2a6aa36bec15d5b2ad5ce64bcf4c02a1467ff99cc1d3",
       "abicheck/extract/headers/clang/specialization_arguments.py": "328f52d4f3d09b5040fa846853b7fad0e69730ca85348461b91abb6763fc2f32",
       "abicheck/extract/headers/clang/static_assertions.py": "a3763a09fdcb5eee095be837a39b1b15df4fc8d2ebcd410e4b6eb44c5ba2cd84",
       "abicheck/extract/headers/clang/streaming.py": "21db95a9e99e3dd51bef00492f9b4eb046d0d3e9d32f3b511391dfdf704dbfff",
@@ -274,6 +274,7 @@
       "abicheck/extract/headers/clang/template_default_entries.py": "67ec23919c5a0682335801ea1e6bc09f92621ca251dda465b4aa7d8d05059427",
       "abicheck/extract/headers/clang/template_default_spelling.py": "aee49f3bf9bf4a96a3cc062c8b56b5cb5033f29fe9f8b92c11f5421043ae14bd",
       "abicheck/extract/headers/clang/template_param_indexes.py": "ecf235a368c854601f5c618eb78ebfd28448e95e091d355aba1b5631d31de1a9",
+      "abicheck/extract/headers/clang/template_rows.py": "84e31de4f089f1c7cc70f069d555e2f135ecbdd971d59803cc6d381a2e1519d8",
       "abicheck/extract/headers/clang/templates.py": "8277ab5af4aca2caf3fd36091f20acad2999a73557443a2cb2a6951afce72cad",
       "abicheck/extract/headers/clang/type_identity.py": "ea746c77c1fe13ae00cc0918f45250d16ac2f585bf8a2d9cf06eaaf8ceef67ab",
       "abicheck/extract/headers/clang/typedefs.py": "d0cb000f6ec90b3bdcbc12c8527b1e24116207411cf17cf13aa06315b21f0daf",
@@ -390,10 +391,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "d9411610ec21333ede199c0eb7f8a8daa2a92bbb11fb696c4c6b378f3a73d975",
+    "fingerprint": "5550735670bd7df85bcaaad8a0ca0304ed2cc4db4fe9e4fe981d4a6b717ae78a",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and keep the members of an unnamed aggregate that carries an attribute in clang"
+    "reason": "The clang backend keeps an implicit default constructor in the special-member row after the header calls it"
   },
   "resolver": {
     "files": {
