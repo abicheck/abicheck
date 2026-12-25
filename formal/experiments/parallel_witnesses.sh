@@ -30,9 +30,16 @@ python() {
     return 0
   fi
   while (( $(jobs -rp | wc -l) >= witness_slots )); do
-    wait -n || true
+    # macOS ships bash 3.2, which has no `wait -n`.
+    wait -n 2>/dev/null || sleep 0.05
   done
-  { command python "$@" || printf 'python %s\n' "$*" >> "$witness_failures"; } &
+  # bash 3.2 leaves the shell at a failed `command` under `set -e`, even before
+  # `||`, and the failure would go unreported.
+  {
+    set +e
+    command python "$@"
+    (( $? == 0 )) || printf 'python %s\n' "$*" >> "$witness_failures"
+  } &
 }
 
 finish_witnesses() {

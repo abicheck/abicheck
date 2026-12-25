@@ -136,9 +136,12 @@ def test_map_probes(backend, probe, tmp_path):
 def test_map_reader_accepts_new_ids_and_rejects_duplicates(tmp_path):
     path = tmp_path / "map.md"
     row = "| L5×C10 | Compare a new operation | Keep one input fixed |"
-    path.write_text("| Candidate | Operation | Control |\n|---|---|---|\n" + row + "\n")
+    path.write_text(
+        "| Candidate | Operation | Control |\n|---|---|---|\n" + row + "\n",
+        encoding="utf-8",
+    )
     assert list(obligations(path)) == ["L5×C10"]
-    path.write_text(path.read_text() + row + "\n")
+    path.write_text(path.read_text(encoding="utf-8") + row + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate"):
         obligations(path)
 
