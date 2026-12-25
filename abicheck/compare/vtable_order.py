@@ -4,23 +4,20 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Mapping
 
 from ..model import Function, RecordType, resolved_fact_value
+from ..model.name_decoration.itanium_structors import names_destructor
 from .base_class_diff import primary_bases
 
 __all__ = ["only_declaration_order_differs"]
-
-#: A destructor in a vtable list: GCC's ``...D4Ev``, clang's ``~Name``.
-_DESTRUCTOR_ENTRY = re.compile(r"D[0-9]Ev$|^~")
 
 
 def _inherits_destructor_slot(name: str, types: Mapping[str, RecordType]) -> bool:
     """Whether a primary base of *name* lists a virtual destructor."""
     return any(
-        _DESTRUCTOR_ENTRY.search(entry)
+        names_destructor(entry)
         for base in primary_bases(name, types)
         for entry in resolved_fact_value(types[base].vtable_fact, [])
     )
@@ -52,7 +49,7 @@ def only_declaration_order_differs(
             if old_slot != new_slot:
                 return False
         elif not (
-            _DESTRUCTOR_ENTRY.search(entry)
+            names_destructor(entry)
             and _inherits_destructor_slot(name, old_types)
             and _inherits_destructor_slot(name, new_types)
         ):

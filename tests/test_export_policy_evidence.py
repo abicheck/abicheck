@@ -22,6 +22,7 @@ from abicheck.buildsource.build_evidence import (
 from abicheck.buildsource.evidence_report import resolve_side_pack
 from abicheck.buildsource.pack import BuildSourcePack
 from abicheck.buildsource.pack_io import write
+from abicheck.buildsource.target_scope import attribute_pack
 from abicheck.checker_policy import Verdict
 from abicheck.model import AbiSnapshot
 from abicheck.model.change import Change
@@ -146,3 +147,18 @@ def test_marking_leaves_the_snapshot_evidence_it_borrows_alone(tmp_path) -> None
     assert side is not None and side.build_evidence is not None
     assert side.build_evidence.library_targets == ["x"]
     assert embedded.build_evidence.to_dict() == before
+
+
+def test_evidence_that_already_names_its_target_is_not_judged_again() -> None:
+    pack = BuildSourcePack.empty("mem")
+    pack.build_evidence = BuildEvidence(
+        targets=[
+            Target(id=i, name=i, kind=TargetKind.SHARED_LIBRARY, outputs=["libx.so"])
+            for i in ("a", "b")
+        ],
+        library_targets=["a"],
+    )
+    snap = AbiSnapshot(library="libx.so", version="1", elf=ElfMetadata())
+    assert attribute_pack(pack, snap) is pack
+    assert pack.build_evidence.library_targets == ["a"]
+    assert attribute_pack(None, snap) is None

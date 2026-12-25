@@ -18,7 +18,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 - Total kinds: **487**
 - Kinds with at least one real source: **487**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 161, field_shapes 11, integration 404
+- Kinds per source: catalog 162, field_shapes 11, integration 404
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -322,7 +322,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_kind_changed` | BREAKING | 1 | 0 | 0 |
 | `type_removed` | API_BREAK | 5 | 1 | 4 |
 | `type_size_changed` | BREAKING | 19 | 1 | 17 |
-| `type_vtable_changed` | BREAKING | 3 | 0 | 4 |
+| `type_vtable_changed` | BREAKING | 3 | 0 | 5 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 13 |
 | `typedef_removed` | API_BREAK | 2 | 0 | 3 |
@@ -430,7 +430,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `private_header_leak` | RISK | 3 | 0 | 1 |
 | `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 1 |
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
-| `public_macro_value_changed` | API_BREAK | 0 | 0 | 3 |
+| `public_macro_value_changed` | API_BREAK | 1 | 0 | 3 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
 | `public_surface_grew` | COMPATIBLE | 0 | 0 | 1 |
 | `public_surface_shrank` | COMPATIBLE | 0 | 0 | 1 |

@@ -186,14 +186,16 @@ def parameters_and_variadic(
     longest one is the declaration's. *memo* keeps what a DIE lists, so an
     origin several instances share has its children walked once.
     """
-    memo = {} if memo is None else memo
     params: list[Any] = []
     variadic = False
     linked = "DW_AT_abstract_origin" in die.attributes
     for source in link_chain(die, CU) if linked else (die,):
-        if source.offset not in memo:
-            memo[source.offset] = _listed_parameters(source, CU)
-        listed, takes_more = memo[source.offset]
+        if memo is None:
+            listed, takes_more = _listed_parameters(source, CU)
+        else:
+            if source.offset not in memo:
+                memo[source.offset] = _listed_parameters(source, CU)
+            listed, takes_more = memo[source.offset]
         variadic = variadic or takes_more
         if len(listed) > len(params):
             params = listed
@@ -518,11 +520,7 @@ class MemberScopes:
     def __init__(self) -> None:
         self._by_offset: dict[int, _Scope] = {}
         self._pending: list[tuple[Any, ...]] = []
-        self._parameters: ParameterMemo = {}
-
-    def parameters(self, die: Any, CU: Any) -> tuple[list[Any], bool]:
-        """:func:`parameters_and_variadic`, each DIE read once per unit."""
-        return parameters_and_variadic(die, CU, self._parameters)
+        self.parameter_memo: ParameterMemo = {}
 
     def remember(
         self, decl: Any, scope: str, scope_path: tuple[Any, ...], default_access: Any

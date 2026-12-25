@@ -21,10 +21,11 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+from abicheck.checker import compare
 from abicheck.cli import main
 from abicheck.compare.base_class_diff import primary_bases
 from abicheck.compare.vtable_order import only_declaration_order_differs
-from abicheck.model import Fact, Function, RecordType
+from abicheck.model import AbiSnapshot, Fact, Function, RecordType
 from abicheck.model.entities import DirectBase
 
 _BASES = """
@@ -173,6 +174,27 @@ def test_a_reorder_is_judged_by_the_slots(before, after, inherited, same, dtor) 
     assert not only_declaration_order_differs(
         "c::D", old, [*new, "c"], *funcs, types, types
     )
+
+
+@pytest.mark.parametrize("inherited", [True, False])
+def test_the_comparison_reports_only_a_reorder_that_can_move_a_slot(inherited) -> None:
+    def side(order: list[str]) -> AbiSnapshot:
+        base = _record("a::V")
+        if inherited:
+            base.vtable_fact = Fact.present(["_ZN1a1VD4Ev"])
+        derived = _record("c::D", "a::V")
+        derived.vtable_fact = Fact.present(order)
+        return AbiSnapshot(
+            library="libx.so",
+            version="1",
+            types=[derived, base],
+            functions=[*_slots({"_ZN1c1D1fEv": 2, "_ZN1c1D1gEv": 3}).values()],
+        )
+
+    order = ["_ZN1c1D1fEv", "_ZN1c1D1gEv", DTOR]
+    result = compare(side(order), side([DTOR, *order[:2]]))
+    kinds = {c.kind.value for c in result.changes}
+    assert ("type_vtable_changed" in kinds) is not inherited
 
 
 @pytest.mark.integration
