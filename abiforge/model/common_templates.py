@@ -8,7 +8,7 @@ here is a source break.
 
 from __future__ import annotations
 
-from abiforge.model.common_edits import Form, Step
+from abiforge.model.common_edits import ENUMERATOR_VALUE_VERDICT, Form, Step
 
 #: What a report may not say when only the arguments of a use change.
 TEMPLATE_KEPT = (
@@ -412,7 +412,7 @@ def _pattern_steps() -> list[Step]:
         body = new or old
         verdict = {
             "constant_changed": ("COMPATIBLE_WITH_RISK", "API_BREAK"),
-            "enumerator_changed": ("COMPATIBLE_WITH_RISK", "API_BREAK"),
+            "enumerator_changed": ENUMERATOR_VALUE_VERDICT,
             # Clients of one process may exchange the object without the library.
             "nested_struct_lost_member": ("API_BREAK", "BREAKING"),
             "fields_reordered": ("COMPATIBLE_WITH_RISK", "BREAKING"),

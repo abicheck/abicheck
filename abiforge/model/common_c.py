@@ -8,7 +8,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from abiforge.model.common_edits import Form, Seed, Step, pair
+from abiforge.model.common_edits import (
+    ENUMERATOR_VALUE_VERDICT,
+    Form,
+    Seed,
+    Step,
+    pair,
+)
 from abiforge.model.common_more import (
     accessor_steps,
     callback_member_steps,
@@ -687,6 +693,7 @@ def _constant_steps() -> list[Step]:
                 sibling=f"c_constant_{old_form}_to_macro"
                 if old_form != "macro"
                 else "c_constant_macro_to_enumerator",
+                verdict=ENUMERATOR_VALUE_VERDICT if old_form == "enumerator" else None,
                 constructs=("header_constant",),
                 fixture=f"c_constant_{old_form}",
                 point={"from": old_form, "to": "other_value"},

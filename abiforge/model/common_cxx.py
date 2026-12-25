@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from abiforge.model.common_edits import Form, Seed, Step, pair
+from abiforge.model.common_edits import (
+    ENUMERATOR_VALUE_VERDICT,
+    Form,
+    Seed,
+    Step,
+    pair,
+)
 from abiforge.model.common_members import member_steps
 from abiforge.model.common_more import included_fixtures, included_steps
 from abiforge.model.common_names import same_leaf_alias_steps
@@ -724,6 +730,8 @@ def _access_steps() -> list[Step]:
                     sibling=sibling,
                     verdict=("NO_CHANGE", "API_BREAK")
                     if name == "inline_method_const" and label == "public"
+                    else ENUMERATOR_VALUE_VERDICT
+                    if name == "nested_enum_renumbered" and label == "public"
                     else None,
                     constructs=("class",),
                     point={"member": name, "access": label},
@@ -1075,9 +1083,10 @@ def _constant_steps() -> list[Step]:
                 "the form changes and the value with it",
                 kinds=(
                     "CONSTANT_CHANGED CONSTANT_REMOVED TYPE_REMOVED VAR_REMOVED "
-                    "ENUM_MEMBER_REMOVED",
+                    "ENUM_MEMBER_REMOVED ENUM_MEMBER_VALUE_CHANGED",
                 ),
                 sibling=f"cxx_member_constant_{name}",
+                verdict=ENUMERATOR_VALUE_VERDICT if a is enum else None,
                 constructs=("header_constant",),
                 fixture=f"cxx_member_constant_{name}",
             ),

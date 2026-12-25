@@ -113,6 +113,12 @@ class Step:
         return self.breaks == "none"
 
 
+#: An enumerator that changes its value. The oracle's library never reads the
+#: enum, so its old programs run; a header cannot show that, and an old program
+#: that hands a library its old number breaks. The catalog grades that BREAKING.
+ENUMERATOR_VALUE_VERDICT = ("API_BREAK", "BREAKING")
+
+
 def pair(
     forward: Step, reverse_name: str, *, breaks: str, why: str, **changes: object
 ) -> tuple[Step, Step]:
