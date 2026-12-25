@@ -1,20 +1,18 @@
 {
  "variable/cv_change": {
-  "digest": "e0431c4ba6e77ba4",
+  "digest": "b6cf628c7fbc815f",
   "instances": 40,
   "measured": [
    "variable/cv_change,ushort,-,template_argument,namespace,using,c++11",
-   "variable/cv_change,bool,-,callback_parameter,global,direct,c17",
    "variable/cv_change,double,-,pointee,inline_namespace,typedef,c++26",
    "variable/cv_change,array,-,plain,global,direct,c23"
   ],
   "open": {}
  },
  "variable/retyped_same_size": {
-  "digest": "ae2a59c7398ff665",
+  "digest": "c7a9c452764bdb72",
   "instances": 41,
   "measured": [
-   "variable/retyped_same_size,uchar,bool,plain,global,macro,c17",
    "variable/retyped_same_size,ullong,llong,plain,global,macro,c11",
    "variable/retyped_same_size,bool,uchar,pointee,global,direct,c17",
    "variable/retyped_same_size,double,long,referent,inline_namespace,typedef,c++26",
@@ -51,10 +49,9 @@
   "open": {}
  },
  "variable/variable_added": {
-  "digest": "5091ee31d76157eb",
+  "digest": "51d1a397486f8d19",
   "instances": 49,
   "measured": [
-   "variable/variable_added,bool,-,pointee,global,direct,c17",
    "variable/variable_added,ldouble,-,template_argument,extern_c,using,c++17",
    "variable/variable_added,int128,-,plain,global,macro,c11",
    "variable/variable_added,uint128,-,callback_parameter,global,direct,c17"
@@ -62,25 +59,23 @@
   "open": {}
  },
  "variable/variable_removed": {
-  "digest": "c06d5c7ee4789beb",
+  "digest": "24a929dc51723c07",
   "instances": 49,
   "measured": [
    "variable/variable_removed,char,-,pointee,global,typedef,c11",
    "variable/variable_removed,ushort,-,referent,namespace,using,c++11",
    "variable/variable_removed,int,-,template_argument,inline_namespace,typedef,c++14",
    "variable/variable_removed,ulong,-,referent,inline_namespace,direct,c++26",
-   "variable/variable_removed,bool,-,pointee,global,direct,c17",
    "variable/variable_removed,handle,-,callback_parameter,global,typedef,c11"
   ],
   "open": {}
  },
  "variable/variable_renamed": {
-  "digest": "660bdb2396db09aa",
+  "digest": "4469507e3a2762f9",
   "instances": 52,
   "measured": [
    "variable/variable_renamed,short,-,callback_parameter,global,direct,c23",
    "variable/variable_renamed,ullong,-,plain,global,macro,c11",
-   "variable/variable_renamed,bool,-,pointee,global,direct,c17",
    "variable/variable_renamed,char8,-,referent,namespace,using,c++20",
    "variable/variable_renamed,enum_fixed,-,template_argument,inline_namespace,elaborated,c++14",
    "variable/variable_renamed,fnptr,-,pointee,global,typedef,c17",
@@ -90,11 +85,10 @@
   "open": {}
  },
  "variable/visibility_change": {
-  "digest": "cf4194bd8281c0c2",
+  "digest": "5c0f9a988a3de00b",
   "instances": 49,
   "measured": [
    "variable/visibility_change,ushort,-,referent,namespace,using,c++11",
-   "variable/visibility_change,bool,-,pointee,global,direct,c17",
    "variable/visibility_change,ptr_const,-,template_argument,inline_namespace,macro,c++26",
    "variable/visibility_change,point,-,pointee,global,direct,c17",
    "variable/visibility_change,instance,-,referent,extern_c,elaborated,c++20"

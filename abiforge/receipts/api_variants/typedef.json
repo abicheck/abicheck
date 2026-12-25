@@ -1,28 +1,26 @@
 {
  "typedef/respelled": {
-  "digest": "a036eb50db741946",
+  "digest": "2c92e122a1b6ed32",
   "instances": 49,
   "measured": [
    "typedef/respelled,uint,-,pointee,global,typedef,c++17",
-   "typedef/respelled,bool,-,pointee,extern_c,using,c++26",
    "typedef/respelled,vector,-,pointee,class,using,c++20",
    "typedef/respelled,ptr_void,-,referent,class,using,c++20"
   ],
   "open": {}
  },
  "typedef/retarget_pointee": {
-  "digest": "ab914086af19d120",
+  "digest": "1760b1eff6576c5d",
   "instances": 43,
   "measured": [
    "typedef/retarget_pointee,ushort,uint,-,namespace,using,c++11",
    "typedef/retarget_pointee,long,int128,-,class_template,using,c++23",
-   "typedef/retarget_pointee,bool,int,-,global,typedef,c17",
    "typedef/retarget_pointee,nontrivial,small,-,extern_c,using,c++11"
   ],
   "open": {}
  },
  "typedef/retarget_same_size": {
-  "digest": "a018e1641e5ba505",
+  "digest": "77ae8e6980a71928",
   "instances": 355,
   "measured": [
    "typedef/retarget_same_size,-,typedef_slot_became_unsigned,-,namespace,-,c++17",
@@ -31,28 +29,10 @@
    "typedef/retarget_same_size,-,typedef_slot_became_unsigned,-,inline_namespace,-,c++20",
    "typedef/retarget_same_size,schar,uchar,template_argument,inline_namespace,using,c++14",
    "typedef/retarget_same_size,schar,uchar,callback_parameter,class_template,using,c++23",
-   "typedef/retarget_same_size,uchar,bool,referent,class,using,c++17",
-   "typedef/retarget_same_size,uchar,bool,callback_parameter,global,typedef,c11",
-   "typedef/retarget_same_size,uchar,bool,plain,global,typedef,c17",
-   "typedef/retarget_same_size,uchar,bool,pointee,global,typedef,c23",
-   "typedef/retarget_same_size,uchar,bool,template_argument,class_template,using,c++11",
-   "typedef/retarget_same_size,uchar,bool,callback_parameter,namespace,using,c++14",
-   "typedef/retarget_same_size,uchar,bool,referent,inline_namespace,using,c++20",
-   "typedef/retarget_same_size,uchar,bool,template_argument,global,using,c++23",
-   "typedef/retarget_same_size,uchar,bool,pointee,extern_c,using,c++26",
    "typedef/retarget_same_size,uint,int,template_argument,extern_c,using,c++11",
    "typedef/retarget_same_size,long,double,pointee,namespace,using,c++26",
    "typedef/retarget_same_size,ulong,long,template_argument,class_template,using,c++20",
    "typedef/retarget_same_size,llong,double,template_argument,namespace,typedef,c++23",
-   "typedef/retarget_same_size,bool,uchar,callback_parameter,class,using,c++17",
-   "typedef/retarget_same_size,bool,uchar,plain,global,typedef,c11",
-   "typedef/retarget_same_size,bool,uchar,pointee,global,typedef,c17",
-   "typedef/retarget_same_size,bool,uchar,callback_parameter,global,typedef,c23",
-   "typedef/retarget_same_size,bool,uchar,referent,class_template,using,c++11",
-   "typedef/retarget_same_size,bool,uchar,template_argument,extern_c,using,c++14",
-   "typedef/retarget_same_size,bool,uchar,plain,namespace,using,c++20",
-   "typedef/retarget_same_size,bool,uchar,pointee,inline_namespace,typedef,c++23",
-   "typedef/retarget_same_size,bool,uchar,referent,class,using,c++26",
    "typedef/retarget_same_size,wchar,float,callback_parameter,global,typedef,c11",
    "typedef/retarget_same_size,wchar,float,referent,extern_c,using,c++11",
    "typedef/retarget_same_size,char16,ushort,plain,global,typedef,c23",
@@ -91,7 +71,7 @@
   }
  },
  "typedef/retarget_size_change": {
-  "digest": "e0478b919862b6e1",
+  "digest": "be14c4363ec57d87",
   "instances": 289,
   "measured": [
    "typedef/retarget_size_change,-,typedef_len_widened,-,global,-,c++11",
@@ -110,15 +90,8 @@
    "typedef/retarget_size_change,ulong,uint128,template_argument,class_template,using,c++20",
    "typedef/retarget_size_change,llong,int128,plain,global,typedef,c17",
    "typedef/retarget_size_change,llong,int128,referent,class,using,c++11",
-   "typedef/retarget_size_change,bool,int,callback_parameter,class,using,c++17",
-   "typedef/retarget_size_change,bool,int,plain,global,typedef,c11",
    "typedef/retarget_size_change,bool,int,pointee,global,typedef,c17",
-   "typedef/retarget_size_change,bool,int,callback_parameter,global,typedef,c23",
    "typedef/retarget_size_change,bool,int,referent,class_template,using,c++11",
-   "typedef/retarget_size_change,bool,int,template_argument,extern_c,using,c++14",
-   "typedef/retarget_size_change,bool,int,plain,namespace,using,c++20",
-   "typedef/retarget_size_change,bool,int,pointee,inline_namespace,typedef,c++23",
-   "typedef/retarget_size_change,bool,int,referent,class,using,c++26",
    "typedef/retarget_size_change,wchar,long,template_argument,class_template,typedef,c++17",
    "typedef/retarget_size_change,wchar,long,referent,extern_c,using,c++11",
    "typedef/retarget_size_change,char8,char32,referent,global,using,c++20",
@@ -139,10 +112,12 @@
    "typedef/retarget_size_change,union,small,template_argument,extern_c,using,c++23",
    "typedef/retarget_size_change,union,small,callback_parameter,namespace,typedef,c++26"
   ],
-  "open": {}
+  "open": {
+   "typedef/retarget_size_change,bool,int,referent,class_template,using,c++11": "gcc: Lean breaks/differs, measured breaks/accepts"
+  }
  },
  "typedef/typedef_added": {
-  "digest": "f369052583f0e431",
+  "digest": "7f372dd659800446",
   "instances": 373,
   "measured": [
    "typedef/typedef_added,char,-,plain,global,typedef,c11",
@@ -156,15 +131,9 @@
    "typedef/typedef_added,long,-,plain,class_template,typedef,c++23",
    "typedef/typedef_added,ullong,-,template_argument,class_template,using,c++14",
    "typedef/typedef_added,ullong,-,pointee,extern_c,using,c++20",
-   "typedef/typedef_added,bool,-,callback_parameter,class,using,c++17",
-   "typedef/typedef_added,bool,-,plain,global,typedef,c11",
    "typedef/typedef_added,bool,-,pointee,global,typedef,c17",
-   "typedef/typedef_added,bool,-,callback_parameter,global,typedef,c23",
-   "typedef/typedef_added,bool,-,referent,class_template,using,c++11",
-   "typedef/typedef_added,bool,-,template_argument,extern_c,using,c++14",
    "typedef/typedef_added,bool,-,plain,namespace,using,c++20",
    "typedef/typedef_added,bool,-,pointee,inline_namespace,typedef,c++23",
-   "typedef/typedef_added,bool,-,referent,class,using,c++26",
    "typedef/typedef_added,float,-,template_argument,class_template,typedef,c++17",
    "typedef/typedef_added,float,-,callback_parameter,global,typedef,c11",
    "typedef/typedef_added,float,-,callback_parameter,inline_namespace,using,c++20",
@@ -194,7 +163,7 @@
   "open": {}
  },
  "typedef/typedef_removed": {
-  "digest": "41223ed752f9ca73",
+  "digest": "7e7d5091a9f41df8",
   "instances": 364,
   "measured": [
    "typedef/typedef_removed,-,typedef_count_dropped,-,global,-,c++23",
@@ -214,15 +183,7 @@
    "typedef/typedef_removed,llong,-,callback_parameter,global,using,c++26",
    "typedef/typedef_removed,ullong,-,plain,class,typedef,c++17",
    "typedef/typedef_removed,ullong,-,plain,global,typedef,c23",
-   "typedef/typedef_removed,bool,-,callback_parameter,class,using,c++17",
-   "typedef/typedef_removed,bool,-,plain,global,typedef,c11",
-   "typedef/typedef_removed,bool,-,pointee,global,typedef,c17",
-   "typedef/typedef_removed,bool,-,callback_parameter,global,typedef,c23",
    "typedef/typedef_removed,bool,-,referent,class_template,using,c++11",
-   "typedef/typedef_removed,bool,-,template_argument,extern_c,using,c++14",
-   "typedef/typedef_removed,bool,-,plain,namespace,using,c++20",
-   "typedef/typedef_removed,bool,-,pointee,inline_namespace,typedef,c++23",
-   "typedef/typedef_removed,bool,-,referent,class,using,c++26",
    "typedef/typedef_removed,wchar,-,pointee,global,typedef,c23",
    "typedef/typedef_removed,wchar,-,template_argument,namespace,using,c++14",
    "typedef/typedef_removed,float,-,callback_parameter,inline_namespace,using,c++20",
@@ -244,13 +205,12 @@
   "open": {}
  },
  "typedef/typedef_renamed": {
-  "digest": "2364e627e611a3f6",
+  "digest": "57e6fcdff11e0bd2",
   "instances": 52,
   "measured": [
    "typedef/typedef_renamed,-,typedef_count_renamed,-,global,-,c++17",
    "typedef/typedef_renamed,char,-,pointee,global,typedef,c11",
    "typedef/typedef_renamed,short,-,plain,global,typedef,c23",
-   "typedef/typedef_renamed,bool,-,pointee,global,typedef,c17",
    "typedef/typedef_renamed,char8,-,referent,inline_namespace,using,c++20",
    "typedef/typedef_renamed,enum_fixed,-,template_argument,class_template,using,c++14",
    "typedef/typedef_renamed,point,-,plain,global,typedef,c17"

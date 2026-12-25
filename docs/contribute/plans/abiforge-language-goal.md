@@ -72,11 +72,11 @@ Reached on 2026-12-25, weighted by the survey, out of 18,411 scheduled instances
 |---|---:|---:|
 | Generator | 88.4 % | 14,666 |
 | Lean | 88.4 % | 14,666 |
-| Checker, with gcc and clang as the oracle | 10.7 % | 1,800 pass, 3 open, of 1,803 measured |
+| Checker, with gcc and clang as the oracle | 9.4 % | 1,521 pass, 4 open, of 1,525 measured |
 
-The checker share is low because the measurement was stopped early, not because instances fail: 1,803 instances of 271 classes were measured, most of them a random sample taken before the last merges and fixes, and every instance with a `bool` operand after them. The other 12,863 written instances have no measurement. The sample stands for those only as an estimate.
+The checker share is low because the measurement was stopped early, not because instances fail: 1,525 instances of 270 classes were measured, most of them a random sample taken before the last merge and the last fixes. The other 13,141 written instances have no measurement. The sample stands for those only as an estimate.
 
-* The three open instances have a stated reason in `CAUSES` of `abiforge/variant_goal.py`. One is a checker defect in two instances: a member that turns from an enumeration into the integer type of its representation is graded differently by the two backends. In the third the Lean model and gcc disagree.
+* The four open instances have a stated reason in `CAUSES` of `abiforge/variant_goal.py`. One is a checker defect in two instances: a member that turns from an enumeration into the integer type of its representation is graded differently by the two backends. In the other two the Lean model and gcc disagree.
 * 97 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight, with what was not measured. The heaviest groups are base classes, virtual functions, templates, bit-fields and anonymous members with an operand of another type.
 * `tests/test_api_variants.py` holds the schedule, the table and the three shares, which may only rise.
 

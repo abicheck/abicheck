@@ -8,13 +8,12 @@
   "open": {}
  },
  "inline_function/inline_added": {
-  "digest": "4d6231da42e8d051",
+  "digest": "7aca7f43ab7153e9",
   "instances": 49,
   "measured": [
    "inline_function/inline_added,char,-,pointee,global,typedef,c11",
    "inline_function/inline_added,short,-,callback_parameter,global,direct,c23",
    "inline_function/inline_added,ulong,-,referent,inline_namespace,direct,c++26",
-   "inline_function/inline_added,bool,-,pointee,global,direct,c17",
    "inline_function/inline_added,char16,-,template_argument,inline_namespace,using,c++11",
    "inline_function/inline_added,char32,-,plain,extern_c,macro,c++14",
    "inline_function/inline_added,enum,-,referent,namespace,elaborated,c++11",
@@ -51,13 +50,12 @@
   "open": {}
  },
  "inline_function/inline_removed": {
-  "digest": "167d45c401d36bba",
+  "digest": "d964cad83867f63b",
   "instances": 49,
   "measured": [
    "inline_function/inline_removed,schar,-,plain,global,direct,c++17",
    "inline_function/inline_removed,ushort,-,referent,namespace,using,c++11",
    "inline_function/inline_removed,long,-,template_argument,namespace,macro,c++23",
-   "inline_function/inline_removed,bool,-,pointee,global,direct,c17",
    "inline_function/inline_removed,char16,-,template_argument,inline_namespace,using,c++11",
    "inline_function/inline_removed,char32,-,plain,extern_c,macro,c++14",
    "inline_function/inline_removed,vector,-,pointee,global,typedef,c23",
@@ -70,11 +68,10 @@
   "open": {}
  },
  "inline_function/inline_signature_changed": {
-  "digest": "786dce26cb528fb7",
+  "digest": "92f2d05aa6a7c8c4",
   "instances": 49,
   "measured": [
    "inline_function/inline_signature_changed,uint,ulong,pointee,extern_c,using,c++20",
-   "inline_function/inline_signature_changed,bool,int,pointee,global,direct,c17",
    "inline_function/inline_signature_changed,char8,char32,referent,namespace,using,c++20",
    "inline_function/inline_signature_changed,uint128,ulong,callback_parameter,global,direct,c17",
    "inline_function/inline_signature_changed,ptr_void,ptr,pointee,extern_c,direct,c++17",

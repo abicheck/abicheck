@@ -1,10 +1,9 @@
 {
  "union/union_added": {
-  "digest": "267c24debdaa85dc",
+  "digest": "c0aec8b615185f03",
   "instances": 48,
   "measured": [
    "union/union_added,schar,-,object,global,direct,c++17",
-   "union/union_added,bool,-,result,global,direct,c17",
    "union/union_added,char8,-,element,inline_namespace,using,c++20",
    "union/union_added,fnptr,-,result,global,typedef,c17",
    "union/union_added,memfn,-,element,extern_c,using,c++14",
@@ -14,11 +13,10 @@
   "open": {}
  },
  "union/union_member_added_absorbed": {
-  "digest": "935331ae0d496207",
+  "digest": "59c6b9fc301a9a5e",
   "instances": 27,
   "measured": [
    "union/union_member_added_absorbed,-,union_alternative_added,-,global,-,c++23",
-   "union/union_member_added_absorbed,bool,-,element,class_template,macro,c++23",
    "union/union_member_added_absorbed,instance,-,result,namespace,using,c++26"
   ],
   "open": {}
@@ -32,11 +30,10 @@
   "open": {}
  },
  "union/union_member_removed_absorbed": {
-  "digest": "f2287dc7d5ce3c6b",
+  "digest": "2ae74fd9befea47c",
   "instances": 27,
   "measured": [
-   "union/union_member_removed_absorbed,short,-,parameter,global,direct,c23",
-   "union/union_member_removed_absorbed,bool,-,element,class_template,macro,c++23"
+   "union/union_member_removed_absorbed,short,-,parameter,global,direct,c23"
   ],
   "open": {}
  },
@@ -51,10 +48,9 @@
   "open": {}
  },
  "union/union_member_renamed": {
-  "digest": "c4ca642f6e404b10",
+  "digest": "f43314e68de3045f",
   "instances": 48,
   "measured": [
-   "union/union_member_renamed,bool,-,result,global,direct,c17",
    "union/union_member_renamed,char8,-,element,inline_namespace,using,c++20",
    "union/union_member_renamed,ldouble,-,object,inline_namespace,using,c++17"
   ],
@@ -76,24 +72,21 @@
   "open": {}
  },
  "union/union_member_resized": {
-  "digest": "c33523203acf9c2e",
+  "digest": "666505ccbbd4c9e5",
   "instances": 35,
   "measured": [
-   "union/union_member_resized,llong,int128,template_argument,namespace,typedef,c++17",
-   "union/union_member_resized,bool,int,result,global,direct,c17"
+   "union/union_member_resized,llong,int128,template_argument,namespace,typedef,c++17"
   ],
   "open": {}
  },
  "union/union_member_retyped_same_size": {
-  "digest": "701afb378aac9127",
+  "digest": "fed986a089690293",
   "instances": 46,
   "measured": [
    "union/union_member_retyped_same_size,-,union_alternative_float_to_unsigned,-,global,-,c++26",
    "union/union_member_retyped_same_size,schar,uchar,object,global,direct,c++17",
    "union/union_member_retyped_same_size,char,schar,element,global,typedef,c11",
-   "union/union_member_retyped_same_size,uchar,bool,member,global,macro,c17",
    "union/union_member_retyped_same_size,short,ushort,parameter,global,direct,c23",
-   "union/union_member_retyped_same_size,bool,uchar,result,global,direct,c17",
    "union/union_member_retyped_same_size,uint128,vector,member,global,direct,c17",
    "union/union_member_retyped_same_size,ptr_void,ptr,template_argument,class,typedef,c++17",
    "union/union_member_retyped_same_size,instance,int,object,class_template,elaborated,c++17"
@@ -101,11 +94,10 @@
   "open": {}
  },
  "union/union_opaque": {
-  "digest": "dadbafdf26740f81",
+  "digest": "1e6f1ca1305ecb58",
   "instances": 48,
   "measured": [
    "union/union_opaque,-,union_definition_withdrawn,-,global,-,c23",
-   "union/union_opaque,bool,-,result,global,direct,c17",
    "union/union_opaque,char16,-,result,class,using,c++11",
    "union/union_opaque,enum,-,parameter,class,elaborated,c++11",
    "union/union_opaque,ptr_void,-,object,class,typedef,c++17",
@@ -115,22 +107,20 @@
   "open": {}
  },
  "union/union_packing_change": {
-  "digest": "a4cd74862cc74039",
+  "digest": "a893dedd8433b40b",
   "instances": 48,
   "measured": [
    "union/union_packing_change,char,-,element,global,typedef,c11",
-   "union/union_packing_change,bool,-,result,global,direct,c17",
    "union/union_packing_change,small,-,template_argument,inline_namespace,elaborated,c++23",
    "union/union_packing_change,instance,-,member,extern_c,elaborated,c++11"
   ],
   "open": {}
  },
  "union/union_removed": {
-  "digest": "b24fac5a15ef00b5",
+  "digest": "8d2ac02b68f4a253",
   "instances": 48,
   "measured": [
    "union/union_removed,ullong,-,parameter,global,macro,c11",
-   "union/union_removed,bool,-,result,global,direct,c17",
    "union/union_removed,char16,-,member,class,using,c++11",
    "union/union_removed,int128,-,element,global,macro,c11",
    "union/union_removed,ptr_void,-,template_argument,class,typedef,c++17"

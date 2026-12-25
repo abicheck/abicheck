@@ -32,28 +32,25 @@
   "open": {}
  },
  "operator_function/member_operator_added": {
-  "digest": "f6cc45f70e533ba1",
+  "digest": "e1bba085719ac751",
   "instances": 49,
   "measured": [
-   "operator_function/member_operator_added,-,member_operator_added_beside,-,global,-,c++20",
-   "operator_function/member_operator_added,bool,-,template_argument,namespace,macro,c++26"
+   "operator_function/member_operator_added,-,member_operator_added_beside,-,global,-,c++20"
   ],
   "open": {}
  },
  "operator_function/member_operator_removed": {
-  "digest": "9bb7d1da334061e2",
+  "digest": "dddd83b84656f545",
   "instances": 49,
   "measured": [
-   "operator_function/member_operator_removed,-,member_operator_dropped,-,inline_namespace,-,c++17",
-   "operator_function/member_operator_removed,bool,-,template_argument,namespace,macro,c++26"
+   "operator_function/member_operator_removed,-,member_operator_dropped,-,inline_namespace,-,c++17"
   ],
   "open": {}
  },
  "operator_function/operator_added": {
-  "digest": "2c123df327129073",
+  "digest": "795bea80a1f6a129",
   "instances": 49,
   "measured": [
-   "operator_function/operator_added,bool,-,template_argument,inline_namespace,macro,c++26",
    "operator_function/operator_added,char16,-,callback_parameter,inline_namespace,using,c++11",
    "operator_function/operator_added,ptr,-,plain,namespace,using,c++11",
    "operator_function/operator_added,array,-,pointee,global,direct,c++17"
@@ -61,11 +58,10 @@
   "open": {}
  },
  "operator_function/operator_removed": {
-  "digest": "8702f52b9cb42ef0",
+  "digest": "c0e2f0e835d53b27",
   "instances": 49,
   "measured": [
    "operator_function/operator_removed,-,free_operator_dropped,-,global,-,c++11",
-   "operator_function/operator_removed,bool,-,template_argument,inline_namespace,macro,c++26",
    "operator_function/operator_removed,ptr_const,-,template_argument,inline_namespace,macro,c++14",
    "operator_function/operator_removed,small,-,referent,namespace,elaborated,c++11"
   ],

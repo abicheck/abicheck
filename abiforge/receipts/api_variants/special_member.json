@@ -65,12 +65,11 @@
   "open": {}
  },
  "special_member/ctor_became_inline": {
-  "digest": "6fe04ea6c7c9e280",
+  "digest": "f2a1fd840532d90a",
   "instances": 49,
   "measured": [
    "special_member/ctor_became_inline,ushort,-,callback_parameter,class_template,direct,c++23",
    "special_member/ctor_became_inline,long,-,template_argument,inline_namespace,macro,c++11",
-   "special_member/ctor_became_inline,bool,-,template_argument,namespace,macro,c++26",
    "special_member/ctor_became_inline,wchar,-,pointee,inline_namespace,direct,c++17",
    "special_member/ctor_became_inline,char8,-,referent,class,typedef,c++20",
    "special_member/ctor_became_inline,char32,-,plain,global,macro,c++14",
@@ -94,12 +93,11 @@
   "open": {}
  },
  "special_member/ctor_first_added": {
-  "digest": "4c4aaddd9f5129ef",
+  "digest": "ae59e78e32a1c1d2",
   "instances": 49,
   "measured": [
    "special_member/ctor_first_added,-,ctor_first_declared,-,inline_namespace,-,c++26",
    "special_member/ctor_first_added,short,-,template_argument,class,macro,c++20",
-   "special_member/ctor_first_added,bool,-,template_argument,namespace,macro,c++26",
    "special_member/ctor_first_added,char16,-,callback_parameter,class_template,using,c++11",
    "special_member/ctor_first_added,ptr,-,plain,global,using,c++11",
    "special_member/ctor_first_added,array,-,pointee,namespace,direct,c++17"
@@ -107,7 +105,7 @@
   "open": {}
  },
  "special_member/ctor_overload_added": {
-  "digest": "6512a2688a1ccb14",
+  "digest": "a352d6441f7a833f",
   "instances": 282,
   "measured": [
    "special_member/ctor_overload_added,-,ctor_overload_added_beside,-,namespace,-,c++14",
@@ -115,11 +113,6 @@
    "special_member/ctor_overload_added,ushort,-,template_argument,global,typedef,c++11",
    "special_member/ctor_overload_added,ushort,-,plain,class_template,macro,c++20",
    "special_member/ctor_overload_added,bool,-,callback_parameter,namespace,using,c++17",
-   "special_member/ctor_overload_added,bool,-,plain,inline_namespace,macro,c++11",
-   "special_member/ctor_overload_added,bool,-,pointee,class,direct,c++14",
-   "special_member/ctor_overload_added,bool,-,referent,class_template,typedef,c++20",
-   "special_member/ctor_overload_added,bool,-,template_argument,global,using,c++23",
-   "special_member/ctor_overload_added,bool,-,plain,namespace,macro,c++26",
    "special_member/ctor_overload_added,char32,-,plain,inline_namespace,macro,c++17",
    "special_member/ctor_overload_added,double,-,plain,class_template,macro,c++17",
    "special_member/ctor_overload_added,double,-,pointee,namespace,typedef,c++14",
@@ -144,14 +137,13 @@
   "open": {}
  },
  "special_member/ctor_param_added": {
-  "digest": "a7761749c47a0ff5",
+  "digest": "65872a6105a85318",
   "instances": 49,
   "measured": [
    "special_member/ctor_param_added,-,ctor_param_required,-,inline_namespace,-,c++17",
    "special_member/ctor_param_added,-,ctor_param_required,-,namespace,-,c++23",
    "special_member/ctor_param_added,schar,-,plain,global,direct,c++17",
    "special_member/ctor_param_added,ulong,-,referent,class,direct,c++14",
-   "special_member/ctor_param_added,bool,-,template_argument,namespace,macro,c++26",
    "special_member/ctor_param_added,wchar,-,pointee,inline_namespace,direct,c++17",
    "special_member/ctor_param_added,ldouble,-,template_argument,class,using,c++17",
    "special_member/ctor_param_added,int128,-,plain,class_template,macro,c++11",
@@ -176,13 +168,12 @@
   "open": {}
  },
  "special_member/ctor_param_retyped": {
-  "digest": "b8b69cb19c8272cb",
+  "digest": "4efba8d3d934200a",
   "instances": 49,
   "measured": [
    "special_member/ctor_param_retyped,schar,short,plain,global,direct,c++17",
    "special_member/ctor_param_retyped,ushort,uint,callback_parameter,class_template,direct,c++23",
    "special_member/ctor_param_retyped,long,int128,template_argument,inline_namespace,macro,c++11",
-   "special_member/ctor_param_retyped,bool,int,template_argument,namespace,macro,c++26",
    "special_member/ctor_param_retyped,ptr,ptr_long,plain,global,using,c++11",
    "special_member/ctor_param_retyped,ptr_const,ptr_const_long,template_argument,namespace,macro,c++14",
    "special_member/ctor_param_retyped,ptr_void,ptr,pointee,inline_namespace,direct,c++20",
@@ -193,12 +184,11 @@
   "open": {}
  },
  "special_member/ctor_removed": {
-  "digest": "0a4f64e11cb60cba",
+  "digest": "2fb19193ffc66620",
   "instances": 49,
   "measured": [
    "special_member/ctor_removed,ushort,-,callback_parameter,class_template,direct,c++23",
    "special_member/ctor_removed,long,-,template_argument,inline_namespace,macro,c++11",
-   "special_member/ctor_removed,bool,-,template_argument,namespace,macro,c++26",
    "special_member/ctor_removed,ptr_const,-,template_argument,namespace,macro,c++14",
    "special_member/ctor_removed,rref,-,callback_parameter,namespace,direct,c++11",
    "special_member/ctor_removed,big,-,callback_parameter,class_template,elaborated,c++20",
@@ -207,12 +197,11 @@
   "open": {}
  },
  "special_member/ctor_text_only": {
-  "digest": "2487a19ec916e924",
+  "digest": "5720ea2777faf4e3",
   "instances": 49,
   "measured": [
    "special_member/ctor_text_only,-,ctor_param_respelled,-,inline_namespace,-,c++26",
    "special_member/ctor_text_only,ushort,-,callback_parameter,class_template,direct,c++23",
-   "special_member/ctor_text_only,bool,-,template_argument,namespace,macro,c++26",
    "special_member/ctor_text_only,ptr_const,-,template_argument,namespace,macro,c++14",
    "special_member/ctor_text_only,ref_const,-,plain,global,using,c++17",
    "special_member/ctor_text_only,instance,-,referent,inline_namespace,using,c++17"
@@ -236,11 +225,10 @@
   "open": {}
  },
  "special_member/explicit_added": {
-  "digest": "f81f405580358b94",
+  "digest": "4bdfdae7604de1d9",
   "instances": 49,
   "measured": [
    "special_member/explicit_added,short,-,template_argument,class,macro,c++20",
-   "special_member/explicit_added,bool,-,template_argument,namespace,macro,c++26",
    "special_member/explicit_added,char16,-,callback_parameter,class_template,using,c++11",
    "special_member/explicit_added,ptr,-,plain,global,using,c++11",
    "special_member/explicit_added,array,-,pointee,namespace,direct,c++17"
@@ -248,11 +236,10 @@
   "open": {}
  },
  "special_member/explicit_removed": {
-  "digest": "8cc22673e1897c2c",
+  "digest": "22885fe8a3a6b9d7",
   "instances": 49,
   "measured": [
    "special_member/explicit_removed,ushort,-,callback_parameter,class_template,direct,c++23",
-   "special_member/explicit_removed,bool,-,template_argument,namespace,macro,c++26",
    "special_member/explicit_removed,char32,-,plain,global,macro,c++14",
    "special_member/explicit_removed,ptr_const,-,template_argument,namespace,macro,c++14",
    "special_member/explicit_removed,small,-,referent,inline_namespace,elaborated,c++11"
