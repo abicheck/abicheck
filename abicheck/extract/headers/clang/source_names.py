@@ -27,6 +27,7 @@ from .context import (
 )
 from .expr import _initializer_value
 from .module_exports import module_export_rows
+from .qualifiers import function_cv_ref_qualifiers
 from .return_type import return_type
 from .special_members import special_members
 from .template_default_entries import positional_spelling
@@ -125,12 +126,11 @@ def _parameters(
         for c in ast_inner(node)
         if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
     ]
-    qualifiers = _function_qualifiers(_type_text(node))
-    return parameters, "".join(
-        f" {word}"
-        for word in qualifiers.replace("&&", " && ").split()
-        if word in {"const", "volatile", "&", "&&"}
+    is_const, is_volatile, reference = function_cv_ref_qualifiers(
+        _function_qualifiers(_type_text(node))
     )
+    words = ("const" * is_const, "volatile" * is_volatile, reference)
+    return parameters, "".join(f" {word}" for word in words if word)
 
 
 class _Collector:

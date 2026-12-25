@@ -41,6 +41,14 @@ _P = "struct P { int g(int); };\n"
 _BOX = "template <class T> struct Box { %s T value; };\n"
 
 CASES = {
+    # The condition's ``&&`` and ``const`` are not the function's.
+    "template_noexcept_condition": Case(
+        "template <class T> T take(T &value) noexcept { return value; }",
+        "template <class T> T take(T &value)\n"
+        "noexcept(noexcept(static_cast<const T &&>(value))) { return value; }",
+        "int c(int &v) { static_assert(noexcept(take(v))); return take(v); }",
+        None,
+    ),
     # -- using-declarations
     "using_unhides_overload": Case(
         _P + "struct D : P { using P::g; int g(const char *); };",
