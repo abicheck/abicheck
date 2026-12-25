@@ -48,7 +48,19 @@ One row shows one instance of a rule, and a model can compute it for the wrong r
 
 ## Status
 
-In progress.
+Reached on 2026-12-25 for the classes of the model: 373 classes, 100 % on each track, 894 measured cells.
+
+| Family | Classes |
+|---|---:|
+| layout | 135 |
+| constants, macros and bodies | 46 |
+| C types | 43 |
+| names | 43 |
+| special members and operators | 38 |
+| functions and methods | 35 |
+| templates | 33 |
+
+The reviews of each family went past the representative edits and found siblings that are still graded wrongly. They are listed in [known gaps](../known-gaps.md), each with a canary test.
 
 ## What 100 % means, and what it does not
 
