@@ -351,6 +351,15 @@ and exception-handler behavior with identical export names.
 `hygiene` — A large header-depth bundle check is not proven to fit the 16 GB runner, and no Action emits a bundle-facts document. [Full write-up](known-gaps/a-kind-bundle-check-still-cannot-run-at-depth-headers-only-the.md)
 <!-- no-canary: residual is a missing runner-scale memory receipt and Action wiring; it is measured (scripts/bench_release_memory.py), not asserted -->
 
+#### What the comparison of public macros and header bodies does not see (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Macros are compared as the definitions one public header leaves active, by what they expand to. Not reported: a constant of the same value whose spelling a client makes a string or pastes (`16` to `(4 * 4)`), a definition in a branch the parse did not take, and a macro of an included header that no public macro names (an informational note lists it). A constructor or destructor of a private class template that a public body runs is not compared. A release stated by two numbers only is reported as a value change. [Full write-up](known-gaps/public-macros-and-header-bodies-not-compared.md)
+<!-- canary: tests/test_public_macro_clients.py::test_a_macro_edit_that_is_not_reported -->
+<!-- canary: tests/test_public_macro_clients.py::test_a_release_of_two_numbers_is_a_value_change -->
+<!-- canary: tests/test_header_body_change.py::test_the_constructor_of_a_private_template_is_not_compared -->
+
+`false-clean` — Such an edit reads `NO_CHANGE` while a client that depends on it does something else after a rebuild.
+
 #### Header-pass body coverage is one blanket unit, not per body (2026-10-11)
 
 **Status (updated 2026-10-14): PARTIAL, narrowed.** The header pass now marks each declaration whose body it parsed in full (`header_body` node attribute), and `PUBLIC_API_INTERNAL_DEPENDENCY_ADDED` judges call/reference edges per body seen on both sides. Still open: the edge-query coverage records (`pass_coverage_records`) still give a header pass the blanket `HEADER_INLINE_BODIES` unit, and `CALL_GRAPH_PUBLIC_ENTRY_REACHABILITY_CHANGED` still needs whole-project call coverage on both sides.  
