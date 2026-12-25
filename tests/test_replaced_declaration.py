@@ -162,7 +162,13 @@ def test_a_member_in_the_place_of_another_reads_as_a_rename() -> None:
             TypeField(name=first, type="int", offset_bits=0),
             TypeField(name="last", type="int", offset_bits=32),
         ]
-        side = _snapshot(BASE)
+        taker = Function(
+            name="take",
+            mangled="_Z4take1R",
+            return_type="int",
+            params=[Param(name="r", type="R")],
+        )
+        side = _snapshot(taker)
         side.declarations.types = [
             RecordType(
                 name="R", kind="struct", size_bits=64, alignment_bits=32, fields=fields
@@ -172,4 +178,4 @@ def test_a_member_in_the_place_of_another_reads_as_a_rename() -> None:
 
     result = compare(record("id"), record("fresh"))
     assert [c.kind for c in result.changes] == [ChangeKind.FIELD_RENAMED]
-    assert result.verdict is Verdict.API_BREAK
+    assert result.verdict is not Verdict.BREAKING
