@@ -183,7 +183,7 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
     # a global function or variable from a scoped or template one.
     # 78: a C++-mangled export tells a C++ interface (compare/enum_conversion).
-    "grammar": 89,
+    "grammar": 86,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved

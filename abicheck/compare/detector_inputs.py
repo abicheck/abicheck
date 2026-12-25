@@ -618,6 +618,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "castxml_source_contracts": DetectorInputs(
         requires=frozenset({"castxml_source_contracts"}),
         tolerates={
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "cxx_concept_constraints": "written constraints cover subjects missing a structural observation",
             "declarations.types": _LOOKUP,
         },
@@ -645,6 +647,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "result_const": DetectorInputs(
         tolerates={
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "declarations.types": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,

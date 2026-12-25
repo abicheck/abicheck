@@ -313,14 +313,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_alignment_changed` | BREAKING | 1 | 0 | 4 |
 | `type_base_changed` | BREAKING | 3 | 0 | 2 |
 | `type_became_abstract` | API_BREAK | 0 | 0 | 1 |
-| `type_became_opaque` | API_BREAK | 1 | 0 | 3 |
+| `type_became_opaque` | API_BREAK | 1 | 0 | 4 |
 | `type_field_added` | BREAKING | 2 | 0 | 1 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 26 |
 | `type_field_removed` | BREAKING | 0 | 0 | 4 |
 | `type_field_type_changed` | BREAKING | 3 | 0 | 13 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 1 |
-| `type_removed` | API_BREAK | 5 | 1 | 6 |
+| `type_removed` | API_BREAK | 5 | 1 | 8 |
 | `type_size_changed` | BREAKING | 19 | 1 | 18 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 5 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 1 |
@@ -414,7 +414,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `instantiation_missing_from_binary` | BREAKING | 1 | 0 | 1 |
 | `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 2 |
 | `internal_type_leaks_via_public_api` | BREAKING | 3 | 0 | 1 |
-| `mandatory_template_param_added` | API_BREAK | 0 | 0 | 2 |
+| `mandatory_template_param_added` | API_BREAK | 0 | 0 | 4 |
 | `method_access_changed` | API_BREAK | 1 | 0 | 3 |
 | `method_access_widened` | COMPATIBLE | 0 | 0 | 2 |
 | `module_declaration_visibility_changed` | RISK | 0 | 0 | 1 |
