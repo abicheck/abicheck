@@ -214,6 +214,21 @@ def test_a_compiler_crash_costs_one_construct_not_the_cell(
     assert result.unsupported == [crashing.name]
 
 
+def test_apple_clang_shares_the_silences_of_every_clang() -> None:
+    clang = [c for c in CONSTRUCTS if c.silence("clang99", ENCODING_BY_NAME["dwarf4"])]
+    assert clang
+    for construct in clang:
+        assert construct.silence("apple-clang17-aarch64", ENCODING_BY_NAME["dwarf4"])
+
+
+def test_apple_clang_builds_only_mach_o(tmp_path: Path) -> None:
+    apple = SimpleNamespace(id="apple-clang17", family="apple-clang", arch="aarch64")
+    for encoding in ENCODINGS:
+        if encoding.image != "macho":
+            result = dwarf_catalog.run_cell(apple, encoding, CONSTRUCTS[:1], tmp_path)
+            assert result.status == "not-applicable", encoding.name
+
+
 @pytest.mark.parametrize(
     ("said", "ids"),
     [

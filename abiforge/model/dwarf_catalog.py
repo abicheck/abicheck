@@ -106,7 +106,7 @@ class Construct:
 
     def silence(self, producer: str, encoding: Encoding) -> str:
         """Why *producer* under *encoding* cannot show the edit; empty: it can."""
-        family = re.match(r"[a-z]+", producer).group()  # type: ignore[union-attr]
+        family = re.match(r"(?:apple-)?([a-z]+)", producer)[1]  # type: ignore[index]
         for who, why in self.silent:
             only, _, scope = who.rpartition("/")
             if only and only not in (family, producer):
@@ -183,14 +183,14 @@ def _per_image() -> tuple[Encoding, ...]:
         (
             "dsym-arm64",
             "macho",
-            ("clang",),
+            ("clang", "apple-clang"),
             ("--target=arm64-apple-macos10.15",),
             (4, 5),
         ),
         (
             "dsym-x64",
             "macho",
-            ("clang",),
+            ("clang", "apple-clang"),
             ("--target=x86_64-apple-macos10.15",),
             (4, 5),
         ),

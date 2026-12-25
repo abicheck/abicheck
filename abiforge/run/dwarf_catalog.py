@@ -223,8 +223,9 @@ def supported(
     An attribute or a switch the target ignores leaves an edit that changes
     nothing.
     """
-    ignored = "ignored-attributes" if tc.family == "clang" else "attributes"
-    unused = ("-Werror=unused-command-line-argument",) if tc.family == "clang" else ()
+    clang = tc.family in ("clang", "apple-clang")
+    ignored = "ignored-attributes" if clang else "attributes"
+    unused = ("-Werror=unused-command-line-argument",) if clang else ()
     with TemporaryDirectory(prefix="dwarf-catalog-probe-") as tmp:
         work = Path(tmp)
         for side in ("old", "new"):
@@ -302,6 +303,13 @@ def _link_image(
             # GNU ld bases a DLL above 4 GiB, past clang's 32-bit DWARF offsets.
             command.append("-Wl,--image-base=0x10000000")
         _checked(command, work)
+        return
+    if tc.family == "apple-clang":
+        # The system's own linker and dsymutil, the ones a macOS build uses.
+        lookup = ("-undefined", "dynamic_lookup")
+        command = [tc.cxx, *encoding.target, "-dynamiclib", *lookup, *objects]
+        _checked([*command, "-o", LIBRARY], work)
+        _checked(["xcrun", "dsymutil", LIBRARY, "-o", f"{LIBRARY}.dSYM"], work)
         return
     linker = _tool(f"ld64.lld-{tc.version}", "ld64.lld-18", "ld64.lld")
     # Before LLVM 15 dsymutil drops the variables of DWARF 5 units.
