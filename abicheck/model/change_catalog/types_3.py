@@ -48,6 +48,11 @@ _CS = ContractSubject
 _OBS_B_ELF = observable(
     ("B",), condition=ObservabilityCondition(platform=frozenset({Platform.ELF}))
 )
+_OBS_ENUM_SCOPE = observable(
+    ("B", "H"),
+    ("B", "D"),
+    rationale="the header declares `enum class` and DWARF carries it as DW_AT_enum_class",
+)
 _OBS_H = observable(
     ("B", "H"), rationale="declaration-only fact: visible in the public header"
 )
@@ -163,7 +168,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_ENUM_SCOPE,),
     ),
     _E(
         "enum_deprecated_added",
@@ -210,7 +215,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_ENUM_SCOPE,),
     ),
     _E(
         "enum_member_added",

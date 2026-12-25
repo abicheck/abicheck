@@ -196,26 +196,50 @@ _SIGNED = {
 }
 
 
-@pytest.mark.parametrize(("old", "new"), list(itertools.permutations(_SIGNED, 2)))
-def test_signedness_is_reported_at_an_equal_size(old: str, new: str) -> None:
-    def kinds(scoped: bool) -> list[str]:
-        sides = [_snap("1", old), _snap("2", new)]
-        for side in sides:
-            side.elf = ElfMetadata()
-            side.declarations.enums[0].is_scoped = scoped
-        return [
-            c.kind.value
-            for c in compare(*sides).changes
-            if c.kind.value == "enum_underlying_signedness_changed"
-        ]
+def _sign_kinds(old: str, new: str, scoped: bool | None, **sides) -> list[str]:
+    snaps = [_snap("1", old), _snap("2", new)]
+    for snap in snaps:
+        snap.elf = ElfMetadata()
+        snap.declarations.enums[0].is_scoped = scoped
+        snap.from_headers = sides.get("from_headers", True)
+    snaps[1].declarations.enums[0].members += sides.get("added", [])
+    return [
+        c.kind.value
+        for c in compare(*snaps).changes
+        if c.kind.value == "enum_underlying_signedness_changed"
+    ]
 
-    sizes = [underlying_byte_size(s, ElfMetadata().pointer_size) for s in (old, new)]
-    expected = sizes[0] == sizes[1] and _SIGNED[old] != _SIGNED[new]
-    assert kinds(scoped=True) == (
-        ["enum_underlying_signedness_changed"] if expected else []
-    )
-    # An unscoped enum's type may come from its enumerators.
-    assert kinds(scoped=False) == []
+
+def _sign_moved(old: str, new: str) -> bool:
+    sizes = {underlying_byte_size(s, ElfMetadata().pointer_size) for s in (old, new)}
+    return len(sizes) == 1 and _SIGNED[old] != _SIGNED[new]
+
+
+@pytest.mark.parametrize("scoped", [True, False])
+@pytest.mark.parametrize(("old", "new"), list(itertools.permutations(_SIGNED, 2)))
+def test_signedness_is_reported_at_an_equal_size(
+    old: str, new: str, scoped: bool
+) -> None:
+    """Scoped or not: with the enumerators unchanged, only an explicit
+    ``enum E : type`` can move the sign."""
+    expected = ["enum_underlying_signedness_changed"] if _sign_moved(old, new) else []
+    assert _sign_kinds(old, new, scoped) == expected
+
+
+def test_a_sign_that_moved_with_the_enumerators_is_theirs() -> None:
+    """``enum E { A }`` that gains ``B = -1`` turns signed on its own."""
+    added = [EnumMember("B", -1)]
+    assert _sign_kinds("unsigned int", "int", False, added=added) == []
+    # A scoped enum's type never follows its enumerators.
+    assert _sign_kinds("unsigned int", "int", True, added=added) != []
+
+
+@pytest.mark.parametrize(("scoped", "reported"), [(True, 1), (False, 1), (None, 0)])
+def test_without_headers_a_known_scope_vouches_for_the_type(scoped, reported) -> None:
+    """DWARF records the scope only for an enum whose type it names; without
+    that the type may be the ``int`` default."""
+    found = _sign_kinds("int", "unsigned int", scoped, from_headers=False)
+    assert len(found) == reported
 
 
 def test_the_sign_of_plain_char_is_the_targets() -> None:

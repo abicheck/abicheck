@@ -47,6 +47,11 @@ _OBS_B_ELF = observable(
 _OBS_H = observable(
     ("B", "H"), rationale="declaration-only fact: visible in the public header"
 )
+_OBS_H_OR_D = observable(
+    ("B", "H"),
+    ("B", "D"),
+    rationale="the header declares the enum's underlying type and DWARF names it as DW_AT_type",
+)
 _OBS_BH_TLS = observable(
     ("B", "H"),
     condition=ObservabilityCondition(platform=frozenset({Platform.ELF})),
@@ -293,7 +298,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_H_OR_D,),
     ),
     _E(
         "tls_constant_initialization_lost",
