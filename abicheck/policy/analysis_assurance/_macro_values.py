@@ -11,8 +11,6 @@ from __future__ import annotations
 
 from ...compare.public_macro_constants import (
     declared_names,
-    environment_differs,
-    incomparable_context,
     selector_values,
     unverified_macros,
 )
@@ -21,6 +19,8 @@ from ...model.public_macro_values import (
     HEADER_KEY,
     PRODUCER_KEY,
     SELF_VALUE,
+    environment_differs,
+    incomparable_context,
     is_integer_value,
 )
 from ...model.snapshot import AbiSnapshot

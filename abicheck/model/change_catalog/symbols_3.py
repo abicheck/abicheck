@@ -541,6 +541,18 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         relations=KindRelations(variant_of="var_added"),
     ),
     _E(
+        "symbol_rebound",
+        _B,
+        impact="A symbol that stays exported is the linker name of a different "
+        "declaration now (its `asm` label changed). A caller built against the "
+        "old header asks for one function or object and reaches the other.",
+        description_template="Symbol {symbol} was the linker name of {old} and is the linker name of {new} now",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_DH,),
+    ),
+    _E(
         "func_removed_elf_only",
         _B,
         impact="Exported function symbol removed from the binary; old binaries that link or dlsym() it can fail even without header evidence.",

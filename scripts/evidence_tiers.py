@@ -634,6 +634,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "dynamic_loading_flags_changed": "L0",
     "exported_object_alignment_reduced": "L0",
     "exported_object_alias_changed": "L0",
+    "symbol_rebound": "L1",
     "elf_init_fini_changed": "L0",
     "allocator_replacement_added": "L0",
     "allocator_replacement_removed": "L0",

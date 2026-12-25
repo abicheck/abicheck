@@ -235,11 +235,13 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
         "func_contract_attribute_added",
         _R,
         impact="The function gained a semantic contract attribute (nonnull, "
-        "noreturn, format, alloc_size, malloc, returns_nonnull, "
+        "noreturn, format, alloc_size, malloc, returns_nonnull, const, pure, "
         "warn_unused_result, sentinel, ...). The compiler now optimizes "
         "callers and the callee under the new contract — e.g. a NULL "
         "argument that used to be handled becomes undefined behaviour, "
-        "or code after a call is deleted as unreachable.",
+        "or code after a call is deleted as unreachable. One that gained "
+        "`unavailable` or `error` is a source break instead: built callers "
+        "keep working, but a caller no longer compiles.",
         description_template="Contract attribute added to {name}: {detail}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
@@ -252,7 +254,10 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
         impact="The function lost a semantic contract attribute callers may "
         "rely on (e.g. returns_nonnull dropped means callers that "
         "skipped NULL checks are now wrong; noreturn dropped means the "
-        "function can return into code compiled as unreachable).",
+        "function can return into code compiled as unreachable; const or "
+        "pure dropped means a caller may reuse an earlier result). A "
+        "function that only lost `unavailable` can be called again, which "
+        "is compatible.",
         description_template="Contract attribute removed from {name}: {detail}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,

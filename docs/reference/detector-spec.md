@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (493 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -392,6 +392,7 @@ One row per `ChangeKind` (493 total). Columns fuse the verdict partition (`check
 | `symbol_elf_visibility_changed` | quality | `COMPATIBLE` | `warning` | L0 | `symbol_elf_visibility_changed` | — |
 | `symbol_leaked_from_dependency_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `symbol_leaked_from_dependency_changed` | — |
 | `symbol_moved_version_node` | breaking | `BREAKING` | `error` | L0 | `symbol_moved_version_node` | — |
+| `symbol_rebound` | breaking | `BREAKING` | `error` | L1 | `symbol_rebound` | — |
 | `symbol_renamed_batch` | breaking | `BREAKING` | `error` | L0 | `symbol_renamed_batch` | — |
 | `symbol_size_changed` | breaking | `BREAKING` | `error` | L0 | `symbol_size_changed` | [case127](examples/case127_data_object_size_changed.md) |
 | `symbol_size_changed_const_object` | breaking | `BREAKING` | `error` | L0 | `symbol_size_changed_const_object` | — |

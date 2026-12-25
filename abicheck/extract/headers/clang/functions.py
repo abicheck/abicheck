@@ -75,7 +75,7 @@ from .qualifiers import (
     clang_param_is_va_list as _clang_param_is_va_list,
     function_cv_ref_qualifiers,
 )
-from .redeclarations import RedeclarationIdentity
+from .redeclarations import RedeclarationIdentity, fold_contract_attributes
 from .restrict_spelling import without_top_level_restrict
 from .return_type import (
     C_TYPEOF_RETURN_KEY,
@@ -450,46 +450,24 @@ def parse_functions(
         # already-computed value, rather than a second, independently-
         # recomputed opinion (ADR-063 Phase 2).
         #
-        # `raw_mangled == name` stays UNGATED (holds on every platform for
-        # a plain-C declaration with no leading-underscore stripping
-        # involved). The Darwin-gated `symbol_candidates` de-prefixing is
-        # a SEPARATE fallback (Codex review, ADR-063 Phase 6, multiple
-        # rounds, fresh evidence each time): a genuinely plain-C
-        # compilation unit has no `LinkageSpecDecl`, so `entry.extern_c`
-        # never becomes True for it, and on Mach-O clang's `mangledName`
-        # carries Darwin's leading underscore that castxml's "pure"
-        # convention never does. Gated on Darwin specifically -- off
-        # Darwin, `raw_mangled == "_" + name` is exactly what a real,
-        # distinct `asm("_foo")` label looks like, not decoration -- and
-        # on `not entry.scope` specifically -- a NAMESPACED Darwin C++
-        # declaration is never plain C regardless of platform, so this
-        # also preserves a genuine asm-label's own distinct identity
-        # (`entity_id_for_function`'s `is_extern_c` branch always
-        # resolves `scope=()`, discarding it otherwise). ALSO gated on
-        # NOT (`has_asm_label` AND `is_cxx`) (Codex review, fresh evidence,
-        # two rounds): a single-underscore explicit `asm("_foo")` label is
-        # exactly as `symbol_candidates`-matchable as genuine extern-C
-        # decoration, and in C++ mode it still reached this `is_extern_c`
-        # branch even though the mangled name itself stays preserved,
-        # diverging from castxml's own mangled-name identity for the same
-        # declaration. But C has no mangling to override in the first
-        # place -- a plain-C `asm(...)` label is routine (glibc/POSIX-style
-        # symbol versioning), not evidence of a deliberate identity
-        # override, so an unconditional gate wrongly forced a genuinely
-        # plain-C declaration down the C++/mangled-identity path, breaking
-        # self-comparison of an unchanged plain-C header (a spurious
-        # FUNC_LANGUAGE_LINKAGE_CHANGED). `is_cxx` -- `dumper.
-        # clang_header_dump`'s own `resolved_force_cpp`, the mode that
-        # ACTUALLY produced this AST -- is the disambiguator: only in C++
-        # mode does an asm label's spelling carry that implication.
+        # In C every function has C linkage, whatever linker name an
+        # `asm("...")` label gives it. In C++ `raw_mangled == name` states it
+        # on every platform. The Darwin-gated de-prefixing is a separate
+        # fallback: off Darwin `"_" + name` is what a distinct `asm("_foo")`
+        # label looks like, a namespaced declaration (`entry.scope`) is never
+        # plain C, and a C++ asm label is an identity of its own.
         has_asm_label = _has_explicit_asm_label(node)
-        is_extern_c = entry.extern_c or _is_c_linkage_mangling(
-            raw_mangled,
-            name,
-            target_triple,
-            unscoped=not entry.scope,
-            has_asm_label=has_asm_label,
-            is_cxx=is_cxx,
+        is_extern_c = (
+            entry.extern_c
+            or not is_cxx
+            or _is_c_linkage_mangling(
+                raw_mangled,
+                name,
+                target_triple,
+                unscoped=not entry.scope,
+                has_asm_label=has_asm_label,
+                is_cxx=is_cxx,
+            )
         )
         # [dcl.link]/4: a record member never has C linkage, even inside an
         # `extern "C"` block or with an asm label (castxml agrees).
@@ -565,7 +543,7 @@ def parse_functions(
         is_const, is_volatile, ref_qualifier = function_cv_ref_qualifiers(quals)
         noexcept = clang_noexcept_value(node, quals)
         is_variadic = bool(node.get("variadic"))
-        lookup = export_lookup(str(node.get("mangledName", "")), name)
+        lookup = export_lookup(str(node.get("mangledName", "")), name, has_asm_label)
         bound = bind_export(lookup, exports)
         vis, surface_facts = bound.visibility, bound.surface_facts("clang")
         defaulted_deleted = record_defaulted_deletion(
@@ -791,4 +769,4 @@ def parse_functions(
         )
         if export_lookups is not None:
             export_lookups[id(fn)] = lookup
-    return fold_inline_across_redeclarations(funcs)
+    return fold_contract_attributes(fold_inline_across_redeclarations(funcs))

@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 from ..diff_helpers import _normalize_type_name, make_change
 from ..diff_types_surface import RESERVED_FIELD
 from ..model import cv_qualifiers_only_differ
+from ..model.c_array_declarators import with_incomplete_bound
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .enum_members import enum_renames
@@ -350,11 +351,11 @@ def _existing_field_changes(
         # it is not a binary layout break (ISSUE-30/35/65: libuv
         # ``uv_cpu_info_s::model`` const-pointer churn). A genuine size
         # change is still reported via ``type_size_changed`` below.
-        type_name_changed = _normalize_type_name(
-            old_f.type_name
-        ) != _normalize_type_name(new_f.type_name) and not cv_qualifiers_only_differ(
-            old_f.type_name, new_f.type_name
-        )
+        old_type = with_incomplete_bound(old_f.type_name)
+        new_type = with_incomplete_bound(new_f.type_name)
+        type_name_changed = _normalize_type_name(old_type) != _normalize_type_name(
+            new_type
+        ) and not cv_qualifiers_only_differ(old_type, new_type)
         # Fires only when both sizes are known and differ: an unknown size
         # (None) is never a change, and a real 0 -> N is one.
         type_size_changed = (

@@ -63,6 +63,7 @@ from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
 from .compare.retained_names import refine_retained_names
+from .compare.retained_versions import grade_retained_versions
 from .compare.same_type_slots import drop_same_type_respellings
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
 from .compare.template_pattern_rows import defer_to_pattern_rows
@@ -129,6 +130,7 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.type_identity_changes",
     "abicheck.compare.value_passing",
     "abicheck.compare.deduction_guides",
+    "abicheck.compare.linkage_names",
     "abicheck.compare.source_names",
     "abicheck.compare.source_scopes",
     "abicheck.compare.module_reexports",
@@ -252,6 +254,7 @@ class DetectorRegistry:
         "abicheck.compare.value_passing",
         "abicheck.compare.concept_constraints",
         "abicheck.compare.deduction_guides",
+        "abicheck.compare.linkage_names",
         "abicheck.compare.source_names",
         "abicheck.compare.source_scopes",
         "abicheck.compare.module_reexports",
@@ -404,6 +407,7 @@ class DetectorRegistry:
         changes = refine_covariant_returns(changes, old, new)
         # A header-only removal whose old name still reaches the same entity.
         changes = refine_retained_names(changes, old, new)
+        changes = grade_retained_versions(changes, old, new)
         record_preserved_calls(changes, old, new)
         return changes
 
