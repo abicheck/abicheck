@@ -374,6 +374,8 @@ _CLASS_EDITS = (
         "keeps/accepts",
         f"nodiscard on a class is in no symbol: {_WERROR}",
         ("struct NaStatus", "struct [[nodiscard]] NaStatus"),
+        kinds="FUNC_CONTRACT_ATTRIBUTE_ADDED",
+        verdict_max=_RISK,
         since=201703,
     ),
     _edit(
