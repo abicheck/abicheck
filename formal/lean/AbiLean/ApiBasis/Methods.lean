@@ -19,6 +19,8 @@ private def call (c n : String) (args : List Arg) (o : Object := {}) : Use :=
   .call [c] n args (some o)
 
 private def get := m "MeCalc" "get" [.int] 10
+/-- `Num get(Num v);` -/
+private def written := { m "MeCalc" "get" [.named "Num"] 10 with ret := .named "Num" }
 private def put := { m "MeCalc" "put" [.int, .int] 20 with defaults := [5] }
 private def mix := m "MeCalc" "mix" [.int] 30
 private def mixText := m "MeCalc" "mix" [.ptr (.const .char)] 40
@@ -62,8 +64,11 @@ def edits : List Edit := [
   one "method_renamed" "method_renamed_plain" get [{ get with name := "fetch" }] useGet,
   one "nonpublic_method_added" "method_private_added" get
     [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }] useGet,
+  one "nonpublic_method_added" "method_private_overload_added" get
+    [get, { m "MeCalc" "get" [.double] 1 with access := .priv }]
+    [call "MeCalc" "get" [{ ty := .double }]],
   { cls := "method/nonpublic_method_removed", edit := "method_private_dropped"
-    old := [get, { m "MePriv" "hidden" [] 1 with access := .priv }], new := [get]
+    old := [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }], new := [get]
     uses := useGet },
   one "overload_added" "method_overload_added" get
     [get, m "MeCalc" "get" [.int, .int] 11] useGet,
@@ -97,6 +102,10 @@ def edits : List Edit := [
   one "return_cv_ref_change" "method_return_reference_to_pointer"
     { m "MeRef" "at" [.int] 10 with ret := .ref (.const .int) }
     [{ m "MeRef" "at" [.int] 10 with ret := .ptr (.const .int) }] [call "MeRef" "at" [int]],
+  one "return_cv_ref_change" "method_return_object_const"
+    { m "MeObj" "make" [.int] 10 with ret := .named "MeVal" }
+    [{ m "MeObj" "make" [.int] 10 with ret := .const (.named "MeVal") }]
+    [.call ["MeObj"] "make" [int] (some {}) (resultTo := .rref (.named "MeVal"))],
   one "const_added" "method_const_added" get [{ get with constQual := true }] useGet,
   one "const_removed" "method_const_removed" { get with constQual := true } [get]
     [call "MeCalc" "get" [int] { isConst := true }],
@@ -119,7 +128,7 @@ def edits : List Edit := [
     [{ tmpl with isTemplate := false, placement := .library }] [call "MeTmp" "same" [int]]
     [call "MeTmp" "same" [int]],
   one "deleted" "method_deleted" get [{ get with placement := .deleted }] useGet,
-  one "declaration_text_only" "method_type_respelled" get [get] useGet,
+  one "declaration_text_only" "method_type_respelled" get [written.read [("Num", .int)]] useGet,
   one "constexpr_change" "method_constexpr_removed" { inl with isConstexpr := true } [inl]
     [.call ["MeInl"] "twice" [int] (some {}) (constant := true)]
 ]
@@ -128,6 +137,11 @@ def rows : List Row := edits.map Edit.row
 
 /-- Every old source compiles, links and runs against the old release. -/
 theorem old_side_valid : edits.all Edit.wellFormed = true := by decide +kernel
+
+/-- The same text beside an alias of another type is another declaration. -/
+theorem respelling_needs_the_alias :
+    oldClient (imports [get] useGet) (exports [written.read [("Num", .long)]]) = .breaks := by
+  decide +kernel
 
 /-! ## Edits of a member function, for every declaration
 
@@ -172,6 +186,11 @@ theorem return_reference_pointer_keeps (t u : Ty) (plain : f.isTemplate = false)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at is
     rcases is with h | h | h <;> simp [h, Ty.slot, was])
 
+/-- And `const` on the result itself, which a rebuilt client can notice. -/
+theorem return_const_keeps (plain : f.isTemplate = false) :
+    bound f { f with ret := .const f.ret } = .keeps :=
+  return_same_class_keeps f placed _ plain rfl
+
 /-- `static` added or removed breaks: the name stays, the object pointer moves
 every argument. -/
 theorem static_change_breaks : bound f { f with member := !f.member } = .breaks :=
@@ -185,7 +204,23 @@ theorem parameter_const_keeps (t : Ty) (rest : List Ty) (h : t.param = t)
   have := parameter_const_not_mangled f t rest h
   rw [this]; cases f; simp_all [Fn.sym]
 
+/-- A parameter written through an alias of its own type keeps old clients,
+whatever else the header declares. -/
+theorem respelled_parameter_keeps (aliases : List (String × Ty)) (n : String) (t : Ty)
+    (ps : f.params = [t]) (is : aliases.lookup n = some t) :
+    bound f { f with params := [Ty.named n].map (Ty.read aliases) } = .keeps := by
+  refine same_symbol_and_contract_keeps f _ placed ?_ rfl
+  simp [Fn.sym, ps, Ty.read, is]
+
 end
+
+/-- A parameter whose alias now names another type breaks old clients, although the
+header's text did not change. -/
+theorem retargeted_alias_breaks (before after : List (String × Ty)) (n : String) (t u : Ty)
+    (ps : f.params = [Ty.named n].map (Ty.read before)) (was : before.lookup n = some t)
+    (is : after.lookup n = some u) (ne : u.param ≠ t.param) :
+    bound f { f with params := [Ty.named n].map (Ty.read after) } = .breaks :=
+  other_symbol_breaks f _ (by simp [Fn.sym, ps, Ty.read, was, is, ne])
 
 /-- Adding, removing or retyping a parameter breaks, a defaulted one too. -/
 theorem parameter_change_breaks (ps : List Ty) (d : List Int)
@@ -215,6 +250,13 @@ theorem unplaced_breaks (p : Placement) (gone : p ≠ .library) :
 
 /-! ## What a client can use -/
 
+/-- A returned class that became `const` no longer binds to `T &&`; a returned
+scalar has no `const` to lose. -/
+theorem const_object_does_not_bind (n : String) :
+    convertible (.named n) (.rref (.named n)) = true ∧
+      convertible (.const (.named n)) (.rref (.named n)) = false ∧
+      convertible (.const .int) (.rref .int) = true := by simp [convertible]
+
 /-- No use that compiles chooses a function that is not public, so neither
 adding nor removing one changes what a client imports by its own calls. -/
 theorem used_is_public (fs : List Fn) (u : Use) (g : Fn) (v : Int)
@@ -225,6 +267,12 @@ theorem used_is_public (fs : List Fn) (u : Use) (g : Fn) (v : Int)
   by_cases ok : usable g = true
   · simp [usable] at ok; exact ⟨ok.2, ok.1⟩
   · simp [ok] at compiles
+
+/-- A hidden overload rejects every call that it wins: access is checked after
+the choice, so the public overload is not tried again ([class.access]/6). -/
+theorem hidden_choice_rejects (fs : List Fn) (u : Use) (g : Fn)
+    (picks : chosen fs u = some g) (hidden : g.access ≠ .pub) : evaluate fs u = .none := by
+  simp [evaluate, picks, usable, hidden]
 
 /-- For every client that carries its own copies, whatever the library now
 exports: an inline function or template that leaves the header keeps it. -/
@@ -246,15 +294,15 @@ theorem lost_template_rejects (e : Edit) (u : Use) (used : u ∈ e.explicit)
 
 /-- Two different functions with the same conversion ranks: neither is better
 unless one of them alone is a template. Defaults do not enter. -/
-theorem equal_ranks_tie (ranks : List Nat) (f g : Fn) (same : f.isTemplate = g.isTemplate) :
-    better (ranks, f) (ranks, g) = false := by
-  cases h : g.isTemplate <;> simp [better, same, h]
+theorem equal_ranks_tie (ranks : List Conversion) (f g : Fn)
+    (same : f.isTemplate = g.isTemplate) : better (ranks, f) (ranks, g) = false := by
+  cases h : g.isTemplate <;> simp [better, betterRanks_irrefl, same, h]
 
 /-- A call is ill-formed when a new overload ties with the old one: the added
 parameters all have defaults and the others convert alike. For every pair of
 declarations and every call with arguments. -/
 theorem tied_overload_rejects (f g : Fn) (args : List Arg) (o : Option Object)
-    (ranks : List Nat) (c : Bool) (to : Ty) (ne : f ≠ g)
+    (ranks : List Conversion) (c : Bool) (to : Ty) (ne : f ≠ g)
     (same : f.isTemplate = g.isTemplate) (scope : g.scope = f.scope) (name : g.name = f.name)
     (old : viable o args f = some ranks) (new : viable o args g = some ranks) :
     evaluate [f, g] (.call f.scope f.name args o c to) = .none := by
@@ -301,7 +349,7 @@ theorem const_object_rejects (fs : List Fn) (s : List String) (n : String)
     (plain : ∀ g ∈ fs, g.member = true ∧ g.constQual = false) :
     evaluate fs (.call s n args (some o) c to) = .none :=
   nothing_viable_rejects fs s n args (some o) c to fun g hg _ _ => by
-    simp [viable, objectRank, is, (plain g hg).1, (plain g hg).2]
+    simp [viable, objectConversion, is, (plain g hg).1, (plain g hg).2]
 
 /-- A constant expression calls only `constexpr` functions ([expr.const]). -/
 theorem constant_needs_constexpr (fs : List Fn) (s : List String) (n : String)

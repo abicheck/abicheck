@@ -213,8 +213,8 @@ def callFn (h : Header) (e : Entry) (given : Nat) (f : Fn) : Option Step :=
   else none
 
 /-- The one candidate whose conversions beat every other's, if there is one. -/
-def best {α : Type} [DecidableEq α] (cs : List (List Nat × α)) : Option α :=
-  match cs.filter fun c => cs.all fun d => c = d || (noWorse c.1 d.1 && c.1 ≠ d.1) with
+def best {α : Type} [DecidableEq α] (cs : List (List Conversion × α)) : Option α :=
+  match cs.filter fun c => cs.all fun d => c = d || betterRanks c.1 d.1 with
   | [c] => some c.2
   | _ => none
 
@@ -287,7 +287,7 @@ def callWith (h : Header) (args : List Arg) (f : Fn) : Option Step :=
 /-- The operator functions of an expression: members of the first operand's
 class and free functions, ranked operand by operand ([over.match.oper]). -/
 def operators (h : Header) (name : String) (first : Class) (o : Object) (rest : List Arg) :
-    List (List Nat × Fn) :=
+    List (List Conversion × Fn) :=
   (first.of .method).filterMap (fun m =>
     if m.fn.name = name then (viable (some o) rest m.fn).map (·, m.fn) else none) ++
   h.free.filterMap fun f =>
@@ -334,7 +334,7 @@ def freeNamed (h : Header) (name : String) (args : List Arg) : Option Fn :=
 def chooseConversion (c : Class) (to : Ty) (cast : Bool) : Option Member :=
   best (((c.of .convert).filter fun m => cast || !m.fn.isExplicit).filterMap fun m =>
     let r := rank { ty := m.fn.ret } to
-    if 0 < r then some ([r], m) else none)
+    if 0 < r then some ([{ rank := r, binding := binding to }], m) else none)
 
 def eval (h : Header) : Expr → Option Step
   | .var n form args => (h.find n).bind fun c =>

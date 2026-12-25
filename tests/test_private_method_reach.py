@@ -31,7 +31,40 @@ pytestmark = [
 #: old release and a constant in the new one.
 CASES = {
     "no body": ("", "", ""),
-    "declared friend": ("friend int peek(K &k);", "", ""),
+    "declared friend": ("friend int peek(K &k);", "int peek(K &k);", "peek(k);"),
+    "friend function of the consumer": ("friend int hook(K &k);", "", "hook(k);"),
+    "friend class of the consumer": ("friend struct Plugin;", "", "Plugin::f(k);"),
+    "friend class template": (
+        "template <class T> friend struct Access;",
+        "",
+        "Access<int>::f(k);",
+    ),
+    "friend specialization": (
+        "friend struct Hash<K>;",
+        "",
+        "Hash<K>::f(k);",
+    ),
+    "specialized member template": (
+        "template <class T> int run(T n) { return 0; }",
+        "",
+        "k.run(1);",
+    ),
+    "using-declaration in a friend": (
+        "friend struct D;",
+        "struct D : K { USING };",
+        "D d; d.g(1);",
+    ),
+    "default template argument": (
+        "template <int (*F)(int) = POINTER> static int run() { return F(1); }",
+        "",
+        "K::run();",
+    ),
+    "body in an internal namespace": (
+        "friend struct detail::Access;",
+        "namespace detail { struct Access { static int f(K &k) "
+        "{ return k.CALL; } }; }\n#define USE(k) detail::Access::f(k)",
+        "USE(k);",
+    ),
     "body that calls neither": ("int id(int n) const { return n; }", "", "k.id(1);"),
     "virtual body": ("virtual int id(int n) { return n; }", "", "k.id(1);"),
     "unevaluated": ("int size() { return sizeof(CALL); }", "", "k.size();"),
@@ -79,12 +112,31 @@ CASES = {
     ),
 }
 
+#: What a consumer can define itself: a friend that the library only declares, or
+#: a specialization.
+CONSUMER = {
+    "friend function of the consumer": "int hook(K &k) { return k.g(1); }",
+    "friend class of the consumer": (
+        "struct Plugin { static int f(K &k) { return k.g(1) + K::h(1); } };"
+    ),
+    "friend class template": (
+        "template <> struct Access<int> { static int f(K &k) { return k.g(1); } };"
+    ),
+    "friend specialization": (
+        "template <> struct Hash<K> { static int f(K &k) { return k.g(1); } };"
+    ),
+    "specialized member template": (
+        "template <> int K::run<int>(int n) { return g(n); }"
+    ),
+}
+_FORWARD = "class K;\ntemplate <class T> struct Hash;\ntemplate <class T> struct Access;\nnamespace detail { struct Access; }\n"
+
 
 def _header(case: str, side: int) -> str:
     member, after, _ = CASES[case]
     private = "int g(int); static int h(int);" if side == 0 else ""
     text = (
-        f"#pragma once\nclass K {{ {private}\npublic: {member}\n"
+        f"#pragma once\n{_FORWARD}class K {{ {private}\npublic: {member}\n"
         f"static int one(); int last; }};\n{after}\n"
     )
     call = ("g(1)", "one()")[side]
@@ -92,6 +144,8 @@ def _header(case: str, side: int) -> str:
         text.replace("CALL", call)
         .replace("STATIC", ("h(2)", "3")[side])
         .replace("ADDR", ("&K::g", "0")[side])
+        .replace("USING", ("using K::g;", "")[side])
+        .replace("POINTER", ("&K::h", "nullptr")[side])
     )
 
 
@@ -99,6 +153,8 @@ def _source(case: str, side: int) -> str:
     text = '#include "api.h"\nint K::one() { return 1; }\n'
     if side == 0:
         text += "int K::g(int n) { return n; }\nint K::h(int n) { return n; }\n"
+    if case == "declared friend":
+        text += f"int peek(K &k) {{ return {('k.g(1)', '1')[side]}; }}\n"
     if "int id(int n = " in CASES[case][0]:
         text += "int K::id(int n) { return n; }\n"
     return text
@@ -130,7 +186,7 @@ def built(
     _run(
         ["g++", "-std=c++17", "-O0", "-xc++", "-", f"-I{sides[0]}", f"-L{sides[0]}"]
         + ["-lx", "-Wl,-z,now", "-o", root / "client"],
-        f'#include "api.h"\nint main() {{ K k; {use} return k.one() - 1; }}\n',
+        f'#include "api.h"\n{CONSUMER.get(case, "")}\nint main() {{ K k; {use} return k.one() - 1; }}\n',
     )
     codes = [
         subprocess.run(

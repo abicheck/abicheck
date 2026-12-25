@@ -47,7 +47,15 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "abi_surface": frozenset(["binary"]),
     "abi_tag": frozenset(["binary", "declarations"]),
     "access_levels": frozenset(
-        ["binary", "declarations", "layout", "provenance", "semantic_ir", "types"]
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "layout",
+            "provenance",
+            "semantic_ir",
+            "types",
+        ]
     ),
     "advanced_dwarf": frozenset(["binary", "debug"]),
     "anon_fields": frozenset(["binary", "provenance", "types"]),
@@ -93,7 +101,15 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "fingerprint_renames": frozenset(["binary", "provenance"]),
     "function_presence": frozenset(["binary", "declarations"]),
     "func_deprecated": frozenset(
-        ["binary", "declarations", "layout", "provenance", "semantic_ir", "types"]
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "layout",
+            "provenance",
+            "semantic_ir",
+            "types",
+        ]
     ),
     "func_override_specifier": frozenset(
         [
@@ -267,6 +283,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
     "array_cookie": frozenset(["declarations", "types"]),
+    "result_const": frozenset(
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
+    ),
     "source_names": frozenset(["binary", "debug", "declarations", "types"]),
     "module_reexports": frozenset(["debug"]),
     "template_inner_types": frozenset(

@@ -522,13 +522,14 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "reserved_fields": frozenset({"used_reserved_field"}),
+        "result_const": frozenset({"func_return_changed"}),
         "runtime_needed_unresolved": frozenset({"runtime_needed_unresolved"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
         "source_names": frozenset(
             {
                 "base_member_hidden",
-                "class_template_specialization_changed",
                 "class_template_friend_removed",
+                "class_template_specialization_changed",
                 "deleted_overload_added",
                 "field_access_changed",
                 "func_added",

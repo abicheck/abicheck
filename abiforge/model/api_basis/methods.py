@@ -50,6 +50,9 @@ def _edit(
     )
 
 
+#: A class that a member function returns by value.
+_OBJECT = "struct MeVal {{ int v; }}; {}"
+
 _OWNER = {
     "get": "MeGet",
     "put": "MePut",
@@ -63,10 +66,13 @@ _OWNER = {
     "template": "MeTmp",
     "private": "MePriv",
     "reference": "MeRef",
+    "object": "MeObj",
+    "convert": "MeConv",
 }
 
 FIXTURES: dict[str, Fixture] = {
     "get": _get("MeGet"),
+    "convert": _one(_GET, _GET_BODY, "MeConv o; r += o.get(3.0);", "MeConv"),
     "put": _one(
         "int put(int v, int step = 5);",
         "int MeCalc::put(int v, int step) { return seed + v * step; }",
@@ -109,6 +115,12 @@ FIXTURES: dict[str, Fixture] = {
         "const int &MeCalc::at(int v) { static int out; return out = seed + v; }",
         "MeRef o; r += o.at(3);",
         "MeRef",
+    ),
+    "object": Fixture(
+        "method",
+        _OBJECT.format(_cls("MeVal make(int v);", "MeObj")),
+        "MeObj o; MeVal &&made = o.make(3); r += made.v;",
+        "MeVal MeObj::make(int v) { MeVal out = {seed + v}; return out; }",
     ),
     "inline": _one(
         "int twice(int v) { return 2 * v + seed; }",
@@ -183,6 +195,18 @@ EDITS: tuple[ApiEdit, ...] = (
         "private: int hidden(int v); int more(int v); };",
         source=FIXTURES["private"].source
         + "\nint MePriv::more(int v) { return v + 3; }",
+    ),
+    _edit(
+        "method_private_overload_added",
+        "nonpublic_method_added",
+        "convert",
+        "keeps",
+        "rejects",
+        "Overload resolution comes before access ([class.access]/6): get(3.0) "
+        "now names the private get(double)",
+        _GET + " private: int get(double v); public:",
+        _GET_BODY + "\nint MeCalc::get(double v) { return seed + (int)v; }",
+        kinds="FUNC_ADDED",
     ),
     ApiEdit(
         "method_private_dropped",
@@ -371,6 +395,18 @@ EDITS: tuple[ApiEdit, ...] = (
         "const int *at(int v);",
         "const int *MeCalc::at(int v) { static int out; out = seed + v; return &out; }",
         "FUNC_RETURN_CHANGED",
+    ),
+    ApiEdit(
+        "method_return_object_const",
+        ("method/return_cv_ref_change",),
+        "object",
+        "keeps",
+        "rejects",
+        "const on a returned class is in neither the symbol nor the call; the "
+        "client's MeVal && cannot bind a const object ([dcl.init.ref])",
+        header=_OBJECT.format(_cls("const MeVal make(int v);", "MeObj")),
+        source="const MeVal MeObj::make(int v) { MeVal out = {seed + v}; return out; }",
+        kinds=("FUNC_RETURN_CHANGED",),
     ),
     _edit(
         "method_const_added",

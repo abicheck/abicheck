@@ -14,11 +14,17 @@ from collections.abc import Iterable
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
-_COMMENT = re.compile(rb"//[^\n]*|/\*.*?\*/", re.DOTALL)
+#: A comment, or a literal that can hold the start of one.
+_COMMENT = re.compile(
+    rb"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'""", re.DOTALL
+)
 #: A parameter list with a body behind its qualifiers, member initializers or
-#: trailing return type. It also matches a statement or a macro; that only costs
-#: a parse.
-_BODY = re.compile(rb"\)[^;{}]*\{")
+#: trailing return type, or a macro that opens one. It also matches a statement;
+#: that only costs a parse.
+_BODY = re.compile(
+    rb"\)[^;{}]*(?:\{|<%)|^[ \t]*#[ \t]*define\b(?:\\\r?\n|[^\n])*?(?:\{|<%)",
+    re.MULTILINE,
+)
 _NAME = re.compile(r"[A-Za-z_]\w*")
 _CONSTANTS = frozenset({"true", "false", "nullptr", "NULL"})
 _NUMERIC_LITERAL_INIT = re.compile(
@@ -31,7 +37,14 @@ _VALUES = {"Argument": "default", "Field": "init", "Variable": "init"}
 def has_header_code(
     root: Element, headers: Iterable[Path], local_ids: set[str | None]
 ) -> bool:
-    """Whether the library's headers hold a body or a computed initializer."""
+    """Whether the library's headers hold a body or a computed initializer, or a
+    class with private member functions: the Clang join decides who can call them
+    (``private_access``)."""
+    if any(
+        element.get("access") == "private" and element.get("file") in local_ids
+        for element in root.iter("Method")
+    ):
+        return True
     for header in headers:
         try:
             text = Path(header).read_bytes()

@@ -159,6 +159,8 @@ or an edit of a class goes in `model/api_basis/<family>.py` and
 (`old_client`, `rebuilt`) from the language and ABI rules. Then regenerate:
 
 - `(cd formal/lean && lake env lean --run ApiBasisExport.lean > ../fixtures/api_basis.csv)`
+- `(cd formal/lean && lake env lean --run OverloadChoiceExport.lean > ../fixtures/overload_choice.csv)`
+  after a change of overload resolution in `ApiBasis/Function.lean`; `tests/test_api_basis_overload_choice.py` compiles those calls.
 - `python -m abiforge.run.api_goal measure abiforge/receipts/api_goal/<family>.json --family <family> --jobs 4`
 
 `python -m abiforge.run.api_goal report` prints the matrix and every gap. A

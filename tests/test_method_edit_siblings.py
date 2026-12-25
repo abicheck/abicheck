@@ -181,8 +181,17 @@ EDITS = {
         without="inline",
     ),
     "const scalar result": Edit(_GET, "const int @(int v) { return v + 1; }", "$@(3)"),
+    # A client with pick(R &&) beside pick(const R &) sees it (test_result_const).
     "const dropped from result": Edit(
-        "const R @(int v) { return R(); }", "R @(int v) { return R(); }", "$@(3).a"
+        "const R @(int v) { return R(); }",
+        "R @(int v) { return R(); }",
+        "$@(3).a",
+        risk=True,
+    ),
+    "const added to result": Edit(
+        "R @(int v) { return R(); }",
+        "const R @(int v) { return R(); }",
+        "static_cast<ns::R &&>($@(3)).a",
     ),
     "const behind result pointer": Edit(
         "char *@(int v) { return 0; }",

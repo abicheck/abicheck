@@ -178,6 +178,10 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
 #: Resolver-named modules that do not decide resolver semantics, each with the
 #: reason a reviewer can check against the file.
 RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
+    "abicheck/compare/alias_meaning.py": (
+        "compares the types two snapshots recorded for one alias spelling; "
+        "derives no snapshot fact or graph"
+    ),
     "abicheck/compare/elf_storage_aliases.py": (
         "compares recorded ELF object-alias groups; derives no snapshot fact or graph"
     ),

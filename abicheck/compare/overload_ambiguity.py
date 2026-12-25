@@ -40,10 +40,11 @@ type, or a reference to it, at every other position -- or that could win
 
 Default arguments give a second witness that needs no ``{}``. After
 ``f(int, int = 0)`` joins ``f(int)``, ``f(3)`` has two exact matches, and a
-default argument does not take part in the ranking ([over.match.best]). Every
-caller that passes those arguments stops compiling, so this one is an API
-break. It also covers an overload that both sides have and that gained the
-default.
+default argument or an ellipsis that no argument uses does not take part in the
+ranking ([over.match.best]). When every call that passes those arguments stops
+compiling, it is an API break; when only some do, or a type is not resolved, it
+is a risk (``overload_exact_match``). It also covers an overload that both sides
+have and that gained the default.
 """
 
 from __future__ import annotations
@@ -52,18 +53,18 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
-from ..diff_cxx_rules import itanium_qualified_name
 from ..diff_helpers import depth_aware_bare_name, make_change
 from ..model.availability import FactStatus
 from ..model.callback_noexcept import rvalue_std_function
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.execution_cache import memoized
 from ..model.snapshot_reliability import both_header_aware
-from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
+from .callable_keys import CTOR_LEAF, callable_key
+from .overload_exact_match import Tie, tie_of
 from .pattern_parameter_defaults import with_pattern_defaults
 from .public_surface import reconciled_function_surfaces
+from .slot_types import SlotTypes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, Param
@@ -86,28 +87,13 @@ _ARITHMETIC = frozenset(
     }
 )  # fmt: skip
 _CV = frozenset({"const", "volatile"})
-_CTOR_LEAF = "{ctor}"
 _MAX_TYPEDEF_HOPS = 8
-
-
-def callable_key(f: Function) -> str | None:
-    """Scope-qualified identity of *f*'s overload set (``ns::C::{ctor}`` for a
-    constructor, synthetic header-only keys included); ``None`` for a C name."""
-    return _callable_key(f.mangled)
-
-
-@memoized(maxsize=16384)
-def _callable_key(mangled: str) -> str | None:
-    owner = synthetic_ctor_owner(mangled)
-    if owner is not None:
-        return f"{owner}::{_CTOR_LEAF}"
-    return itanium_qualified_name(mangled)
 
 
 def _display(key: str) -> str:
     """*key* as a caller spells the callable (``ns::C`` for a constructor)."""
     scope, _, leaf = key.rpartition("::")
-    return scope if leaf == _CTOR_LEAF else key
+    return scope if leaf == CTOR_LEAF else key
 
 
 def _top_level(spelling: str) -> str:
@@ -249,23 +235,30 @@ def _passed(spelling: str, typedefs: Mapping[str, str]) -> str:
 
 
 def _default_witness(
-    old: Function, new: Function, typedefs: Mapping[str, str]
-) -> list[str] | None:
+    old: Function, new: Function, typedefs: Mapping[str, str], types: SlotTypes
+) -> tuple[list[str], Tie] | None:
     """The shortest call of *old* that matches *new* just as well, because the
-    parameters that *new* has in addition have defaults."""
+    parameters that *new* has in addition can be left out."""
     for f in (old, new):
         # A specialization of a function template loses against a function.
-        if f.is_variadic or f.is_deleted or "<" in depth_aware_bare_name(f.name or ""):
+        if f.is_deleted or "<" in depth_aware_bare_name(f.name or ""):
             return None
     count = max(_required(old), _required(new))
     if count > min(len(old.params), len(new.params)):
         return None
-    if not _same_object_shape(old, new):
+    # The object does not rank a static member function ([over.ics.rank]/2).
+    if old.is_static == new.is_static and not _same_object_shape(old, new):
         return None
-    pairs = list(zip(old.params[:count], new.params[:count], strict=True))
-    if any(_passed(a.type, typedefs) != _passed(b.type, typedefs) for a, b in pairs):
+    tie = tie_of(
+        old,
+        new,
+        count,
+        types,
+        lambda a, b: _passed(a.type, typedefs) == _passed(b.type, typedefs),
+    )
+    if tie is Tie.NEVER:
         return None
-    return [a.name or "_" for a, _ in pairs]
+    return [a.name or "_" for a in old.params[:count]], tie
 
 
 def _strip_reference(spelling: str) -> str:
@@ -394,6 +387,7 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
         for functions, side in zip(reconciled_function_surfaces(old, new), (old, new))
     )
     typedefs = {**old.declarations.typedefs, **new.declarations.typedefs}
+    types = SlotTypes(old, new)
     enums = frozenset(
         e.name for e in (*old.declarations.enums, *new.declarations.enums)
     )
@@ -420,7 +414,7 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
             if before and _required(symbols[0]) >= _required(before[0]):
                 continue  # no call is new to it
             change = _first_new_ambiguity(
-                key, symbols[0], kept, previous, members, typedefs, enums
+                key, symbols[0], kept, previous, members, typedefs, enums, types
             )
             if change is not None:
                 changes.append(change)
@@ -435,6 +429,7 @@ def _first_new_ambiguity(
     current: list[Function],
     typedefs: Mapping[str, str],
     enums: frozenset[str],
+    types: SlotTypes,
 ) -> Change | None:
     """The finding for the first kept overload *added* makes ambiguous with a
     call that was not already ambiguous among the old overloads and that no
@@ -442,8 +437,7 @@ def _first_new_ambiguity(
     for o in kept:
         if o.mangled == added.mangled:
             continue
-        args = _default_witness(o, added, typedefs)
-        always = args is not None
+        args, tie = _default_witness(o, added, typedefs, types) or (None, Tie.NEVER)
         if args is None and not any(f.mangled == added.mangled for f in previous):
             args = _witness_args(o, added, typedefs, enums)
         if args is None and len(previous) == 1 and len(current) == 2:
@@ -475,7 +469,7 @@ def _first_new_ambiguity(
             new=_signature(added),
             entity_id=added.entity_id,
         )
-        if always:
+        if tie is Tie.ALWAYS:
             change.effective_verdict = Verdict.API_BREAK
             change.modulation_rule = "overload_ambiguity.default_argument"
             change.modulation_reason = (
