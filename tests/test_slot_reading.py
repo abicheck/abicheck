@@ -143,7 +143,13 @@ def test_the_sign_of_plain_char_needs_agreeing_evidence(
         ("void *", True),
         ("struct S *", True),
         ("double", True),
-        # Compiler options: -mlong-double-64, -fshort-wchar.
+        ("union U *", True),
+        ("_Bool", True),
+        # Compiler options: -mlong-double-64, -fshort-wchar, -fshort-enums.
+        ("enum E *", False),
+        ("enum E", False),
+        # Nothing declares this name.
+        ("T *", False),
         ("long double", False),
         ("long double _Complex *", False),
         ("wchar_t", False),

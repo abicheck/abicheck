@@ -30,11 +30,6 @@ _SIGNS = {
     "signed": FundamentalEncoding.SIGNED,
     "unsigned": FundamentalEncoding.UNSIGNED,
 }
-#: Leaves that a compiler option gives another size, format or sign, so an equal
-#: name proves nothing. Only the sign of a plain ``char`` is looked up.
-_SET_BY_AN_OPTION = frozenset(
-    {"char", "double long", "_Complex double long", "? wchar_t"}
-)
 
 
 def plain_char_sign(snapshot: AbiSnapshot) -> FundamentalEncoding | None:
@@ -50,6 +45,10 @@ def plain_char_sign(snapshot: AbiSnapshot) -> FundamentalEncoding | None:
         elif debug.plain_char_encodings or char_sign_is_explicit(debug):
             return None  # Its units disagree, which is not the same as silence.
     return found.pop() if len(found) == 1 else None
+
+
+#: A leaf with no value, and the leaves whose layout the snapshot compares.
+_NO_VALUE_OF_ITS_OWN = frozenset({"void", "struct", "union"})
 
 
 def _scalar(name: str, char: FundamentalEncoding | None) -> AbiFundamental | None:
@@ -85,7 +84,9 @@ def reads_alike(
             return same(old[2], new[2])
         if old[0] == "alias":
             return old[2] == new[2] and same(old[3], new[3])
-        if old[2] == new[2] and old[2] not in _SET_BY_AN_OPTION:
+        # Options such as -mlong-double-64 and -fshort-enums give one name two
+        # sizes. Only a record proves itself: its own finding covers its layout.
+        if old[2] == new[2] and old[2].split()[0] in _NO_VALUE_OF_ITS_OWN:
             return True
         first, second = _scalar(old[2], before_char), _scalar(new[2], after_char)
         return (
