@@ -207,8 +207,8 @@ check parses the same rows.
 | `repo_scan` | Python only | Whole-tree AST/text gates; CI runs them once in `ai-readiness` |
 
 Mark a test needing an external tool with its marker. Pull requests run a
-sparse matrix of the `integration` and `slow` tests, and of its long lists a
-third chosen by PR number. Label a PR `ci:full` for every combination; to
+sparse matrix of the `integration` and `slow` tests, and a third, chosen by PR
+number, of the long lists and of every test over 2 s. Label a PR `ci:full` for every combination; to
 reproduce a PR's run see `tests/CLAUDE.md`, "Sparse matrix".
 
 ## Where to read next
