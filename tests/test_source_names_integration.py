@@ -292,9 +292,16 @@ CASES = {
     ),
     "template_default_argument": Case(
         "template <class T> int h(T);",
-        "template <class T> int h(T, int = 0);",
-        "int c() { return h(7); }",
+        "template <class T> int h(T = T());",
+        "int c() { int (*p)(int) = h<int>; return h(7) + p(7); }",
         None,
+    ),
+    # h(7) still compiles; the type of h<int> is another one.
+    "template_defaulted_parameter": Case(
+        "template <class T> int h(T);",
+        "template <class T> int h(T, int = 0);",
+        "int c() { int (*p)(int) = h<int>; return p(7); }",
+        "header_only_function_params_changed",
     ),
     "template_constructors_renamed": Case(
         "template <class T> struct Box { Box(); Box(const Box &); ~Box(); T value; };",
