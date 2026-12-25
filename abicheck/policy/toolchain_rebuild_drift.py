@@ -84,6 +84,7 @@ _EXPORT_PRESENCE_KINDS: frozenset[ChangeKind] = frozenset(
         ChangeKind.FUNC_VISIBILITY_CHANGED,
         ChangeKind.VAR_VISIBILITY_CHANGED,
         ChangeKind.SYMBOL_LEAKED_FROM_DEPENDENCY_CHANGED,
+        ChangeKind.EXPORTED_NOT_PUBLIC,
     }
 )
 

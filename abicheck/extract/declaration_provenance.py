@@ -52,6 +52,7 @@ from ..model.surface_facts import (
     public_header_contract_fact,
 )
 from .included_header_ownership import names_itself_private, parsed_include_closure
+from .installed_beside_public import withhold_system
 from .module_private_types import mark_module_private_types
 from .path_aliases import (
     absolutize_header_root,
@@ -682,7 +683,8 @@ def apply_provenance(
             compile_only_dir_segs=compile_only,
             include_closure=closure,
         )
-        typedef_origins = origins_by_typedef(decls, classify)
+        place = withhold_system(snapshot, classify, header_segs, _is_bare_system_dir)
+        typedef_origins = origins_by_typedef(decls, place)
         if typedef_origins is not None:
             snapshot.typedef_origins = typedef_origins
     if have_set:  # ADR-063 2026-10-01: raw-text index, every #if branch

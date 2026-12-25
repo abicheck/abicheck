@@ -42,6 +42,7 @@ from .model.castxml_spelling_artifacts import is_castxml_opaque_function_type
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import Confidence
 from .model.fundamental_type import FUNDAMENTAL_KEYWORDS, is_fundamental_type_spelling
+from .model.pointer_declarator import is_pointer_spelling as _is_pointer
 from .model.surface_facts import in_public_surface
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 from .policy.public_use_index import (
@@ -88,10 +89,6 @@ class IdiomTag:
 
 
 _FUNC_PTR_RE = re.compile(r"\(\s*\*\s*\)|\(\s*\*[^)]*\)\s*\(")
-
-
-def _is_pointer(type_str: str) -> bool:
-    return "*" in type_str
 
 
 _STDINT_RE = re.compile(

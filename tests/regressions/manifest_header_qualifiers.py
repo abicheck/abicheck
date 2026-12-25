@@ -97,12 +97,38 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "them, not from how the header spells them."
         ),
         fixed_by=(2408,),
-        seed_tests=("tests/test_cxx_abi_rules_integration.py",),
+        seed_tests=(
+            "tests/test_cxx_abi_rules_integration.py",
+            "tests/test_implicit_member_offers.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang", "hybrid"),
             "operation": ("default", "copy", "move", "destroy", "delete[]"),
             "oracle": ("client compile", "allocation size", "old client run"),
+            "edit": ("spelling", "first use", "inline namespace", "other member"),
+        },
+    ),
+    BugClass(
+        id="scoping.dependency_usage_read_as_declaration",
+        invariant=(
+            "A snapshot keeps a dependency's type, typedef or instantiation "
+            "while the library uses it, so its presence and completeness are "
+            "usage facts. A dependency name one side does not use was not "
+            "removed or added, and one it only names was not measured. The "
+            "same edit on a name the library declares keeps its finding."
+        ),
+        # The issue the presence rule for a system class template began with.
+        fixed_by=(1661,),
+        seed_tests=(
+            "tests/test_dependency_presence.py",
+            "tests/test_dependency_presence_integration.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("castxml", "clang"),
+            "entity": ("record", "enum", "typedef", "specialization", "export"),
+            "origin": ("system", "public", "private", "generated", "unknown"),
         },
     ),
 )

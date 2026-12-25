@@ -683,15 +683,21 @@ A GCC 14 MinGW cross-build confirmed that a client linked to the old DLL's expor
 
 #### type_base_changed declines on incomplete bases facts but still fires on a PRESENT-but-empty capture gap
 
-**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** The vtable half is fixed. compare/base_class_diff.py:36-71 diff_bases now gates bases_fact/virtual_bases_fact through compare_facts and declines when a side is NOT_COLLECTED/FAILED/PARTIAL. A PRESENT-but-empty capture gap can still fabricate type_base_changed, as the entry describes.  
+**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** The vtable half is fixed. compare/base_class_diff.py:36-71 diff_bases now gates bases_fact/virtual_bases_fact through compare_facts and declines when a side is NOT_COLLECTED/FAILED/PARTIAL. A PRESENT-but-empty capture gap can still fabricate type_base_changed, as the entry describes. The one shape a header scan produced is closed (2026-12-25): CastXML records a system class-template specialization the header only names as opaque with an empty base list, and `compare/template_instance_absence.py` no longer compares it with the complete one.  
 `false-positive` — `type_base_changed` now declines on NOT_COLLECTED/FAILED/PARTIAL bases facts, but a PRESENT-but-empty capture gap still fabricates the finding. [Full write-up](known-gaps/type-base-changed-declines-on-incomplete-bases-facts-but-still.md)
-<!-- no-canary: needs a PRESENT-but-empty bases capture that no current extractor produces; only a hand-built snapshot shows it -->
+<!-- no-canary: needs a PRESENT-but-empty bases capture of a complete record, which no current extractor produces; only a hand-built snapshot shows it -->
 
 #### Type reachability (direct vs. transitive stdlib references) — computed and wired into `diff_types.py`'s RecordType-based detectors; enum/typedef paths remain unwired
 
-**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** type_reachability.py is wired into the RecordType detectors (diff_types_surface.py and others), but the diff_types.py:1113-1118 enum paths still call _is_non_abi_surface_type(e.name) directly, as the entry says.  
+**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** type_reachability.py is wired into the RecordType detectors (diff_types_surface.py and others), but the enum paths of diff_types.py still call _is_non_abi_surface_type(e.name) directly, as the entry says. Presence no longer depends on it (2026-12-25): `compare/dependency_presence.py` keeps a record, enum or typedef a system header declares out of the added and removed findings.  
 `false-positive` — Direct-vs-transitive stdlib reachability is wired into the `RecordType` detectors only; enum and typedef paths still use the bare-name non-ABI-surface check. [Full write-up](known-gaps/type-reachability-direct-vs-transitive-stdlib-references.md)
 <!-- no-canary: internal code path (enum detectors call the name heuristic directly); no reduced input shows a different answer -->
+
+#### A system typedef only one DWARF side mentions still reads as removed or added (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** Whether the library uses `uint32_t` is not whether it declares it, so the header lanes no longer report such a typedef when its last use goes (`compare/dependency_presence.py`, from the origin the front end records). A DWARF-only snapshot records no declaring header for a typedef, and the name alone does not prove who declares it, so the finding stays, as RISK. Closing it needs `DW_AT_decl_file` read for typedefs and mapped to a header origin.  
+`false-positive` — `size_t n` respelled to `unsigned long n` adds a `typedef_removed` risk finding under DWARF alone; the exit code is 0.
+<!-- no-canary: reported as RISK by design while the origin is unread; nothing gates on it -->
 
 #### Closure-parameterized non-ctor functions still churn (func_params_changed) on lambda line shifts; '?' ctor param unexplained
 

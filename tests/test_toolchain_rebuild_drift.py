@@ -60,6 +60,7 @@ _EXPORT_KINDS = (
     ChangeKind.VAR_REMOVED_ELF_ONLY,
     ChangeKind.FUNC_VISIBILITY_CHANGED,
     ChangeKind.SYMBOL_LEAKED_FROM_DEPENDENCY_CHANGED,
+    ChangeKind.EXPORTED_NOT_PUBLIC,
 )
 
 _BINDINGS = (SymbolBinding.GLOBAL, SymbolBinding.WEAK, SymbolBinding.UNIQUE, None)

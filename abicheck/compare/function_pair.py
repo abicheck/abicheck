@@ -29,6 +29,7 @@ from .function_signature import (
     function_signature_index,
 )
 from .i386_transport import i386_transport_change
+from .implicit_member_surface import is_same_implicit_transfer
 from .vector_calling_convention import vector_calling_convention_change
 
 if TYPE_CHECKING:
@@ -176,6 +177,8 @@ def compare_function_pair(
         )
     old = signatures[0].signature_for(f_old)
     new = signatures[1].signature_for(f_new)
+    if is_same_implicit_transfer(mangled, f_old, f_new):
+        new = replace(new, param_types=old.param_types, param_kinds=old.param_kinds)
     if snapshots is not None:
         old, new = _contextual_gcc_calling_abi(mangled, old, new, snapshots)
         if snapshots[0].from_headers or snapshots[1].from_headers:

@@ -292,6 +292,59 @@ _MEMBERS = {
         "struct Q { int v; ~Q() = delete; };\nstruct S { Q q; };",
         "void c(S *s) { s->~S(); }",
     ),
+    # A spelled member goes and the implicit one takes its place.
+    "spelled_destructor_dropped": Members(
+        "struct S { int v; ~S() {} };", "struct S { int v; };", "void c() { S a; }"
+    ),
+    "spelled_members_dropped": Members(
+        _PART + "struct S { Part p; S() {} S(const S &o) : p(o.p) {} ~S() {} };",
+        _PART + "struct S { Part p; };",
+        "void c() { S a; S b(a); }",
+        _PART_BODY + _COPY_BODY,
+    ),
+    "defaulted_constructor_dropped": Members(
+        _PART + "struct S { Part p; S() = default; };",
+        _PART + "struct S { Part p; };",
+        "void c() { S a; }",
+        _PART_BODY + _COPY_BODY,
+    ),
+    "spelled_constructor_dropped_from_reference_holder": Members(
+        "int g(); struct S { static int z; int &v; S() : v(z) {} };",
+        "int g(); struct S { static int z; int &v; };",
+        "void c() { S a; }",
+        "int S::z = 0;",
+    ),
+    "spelled_copy_dropped_beside_unique_part": Members(
+        _PART.replace("Part(const Part &);", "Part(const Part &) = delete;")
+        + "struct S { Part p; S(); S(const S &) : p() {} };",
+        _PART.replace("Part(const Part &);", "Part(const Part &) = delete;")
+        + "struct S { Part p; S(); };",
+        _COPY,
+        _PART_BODY + "S::S() {}\n",
+    ),
+    # The header starts to use what it always had.
+    "constructor_used_by_the_header": Members(
+        "struct S { int v; };",
+        "struct S { int v; };\ninline int first() { S s = S(); return s.v; }",
+        "void c() { S a; }",
+    ),
+    "destructor_used_by_the_header": Members(
+        _PART + "struct S { Part p; };\ninline void drop(S *s) { delete s; }",
+        _PART + "struct S { Part p; };\nvoid drop(S *s);",
+        "void c(S *s) { s->~S(); }",
+        _PART_BODY + _COPY_BODY,
+    ),
+    "move_restored": Members(
+        _PART + "struct S { ~S() {} Part p; };",
+        _PART + "struct S { Part p; };",
+        _MOVE,
+        _PART_BODY + _COPY_BODY,
+    ),
+    "class_entered_inline_namespace": Members(
+        "namespace m { struct S { int v; }; }",
+        "namespace m { inline namespace v1 { struct S { int v; }; } }",
+        "void c(m::S &a, m::S &b) { m::S x(a); a = b; }",
+    ),
 }
 
 

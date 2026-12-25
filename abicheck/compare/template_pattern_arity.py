@@ -33,7 +33,9 @@ from abicheck.compare.template_surface import qualified_name_lookup, strip_templ
 from abicheck.model.availability import FactStatus
 from abicheck.model.execution_cache import memoized
 from abicheck.model.source_contract_evidence import ContractEvidenceByName
+from abicheck.model.stdlib_surface import stdlib_namespaces_excluded
 from abicheck.model.vocabulary import ScopeOrigin
+from abicheck.name_classification import STDLIB_TYPE_NAMESPACE_PREFIXES
 
 if TYPE_CHECKING:
     from abicheck.model import AbiSnapshot, Function, RecordType
@@ -127,6 +129,7 @@ def collect_arity_observations(
 ) -> ArityObservations:
     """Every template arity *snap* witnesses, keyed by qualified template stem."""
     obs = ArityObservations(heads_known=heads_modelled(snap))
+    exclude_stdlib = stdlib_namespaces_excluded(snap, snap)
     name_of, hdr = qualified_name_lookup(snap), bool(snap.from_headers)
     for f in funcs:
         qname = name_of(f)
@@ -134,6 +137,8 @@ def collect_arity_observations(
         if arity is None:
             continue
         stem = strip_template_args(qname)
+        if exclude_stdlib and stem.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES):
+            continue
         obs.add(stem, ArityEvidence.INSTANTIATION, arity, "function")
         # ADR-084: an export-only function proves no public contract.
         obs.is_public.add(stem, f, header_parsed=hdr)
@@ -154,6 +159,10 @@ def collect_arity_observations(
         if arity is None:
             continue
         stem = strip_template_args(ident)
+        if t.origin is ScopeOrigin.SYSTEM_HEADER or (
+            exclude_stdlib and stem.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
+        ):
+            continue  # a dependency's template is not this library's to change
         obs.add(stem, kind, arity, "type")
         if t.origin == ScopeOrigin.PUBLIC_HEADER:
             obs.is_public.confirm(stem)
@@ -167,9 +176,11 @@ def comparable_min_arities(
     sides recorded, or ``None`` when the sides share none (unknown, not a break).
 
     A pattern's mandatory count is preferred: a growing instantiation minimum
-    can also mean only that the library stopped exporting its smallest use, or
-    that a use site wrote one more argument (``map<K, V, greater<K>>``). So it is
-    not read at all when both sides recorded their template heads (*heads_known*).
+    can also mean only that the library stopped exporting its smallest use. When
+    the old side already had an instantiation with the new minimum's arity,
+    that is what happened (a variadic ``tuple<int>`` beside ``tuple<int, int>``),
+    so the counts show no added parameter. It is not read at all when both
+    sides recorded their template heads (*heads_known*).
     """
     old_kinds, new_kinds = old.arities.get(stem, {}), new.arities.get(stem, {})
     for kind in (
@@ -180,5 +191,8 @@ def comparable_min_arities(
         if old.heads_known and new.heads_known and kind is ArityEvidence.INSTANTIATION:
             break
         if old_kinds.get(kind) and new_kinds.get(kind):
-            return min(old_kinds[kind]), min(new_kinds[kind])
+            new_min = min(new_kinds[kind])
+            if kind is ArityEvidence.INSTANTIATION and new_min in old_kinds[kind]:
+                return None
+            return min(old_kinds[kind]), new_min
     return None
