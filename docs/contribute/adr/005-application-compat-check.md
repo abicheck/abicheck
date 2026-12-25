@@ -283,7 +283,7 @@ Same as `compare`: 0 (COMPATIBLE), 2 (API_BREAK), 4 (BREAKING).
 - Weak mode works without the old library
 
 ### Negative
-- Symbol-level filtering may miss indirect type usage not captured by `affected_symbols`
+- Symbol-level filtering reads `affected_symbols`, which follows fields, bases, virtual bases, typedef targets, member functions and public variables. A finding without it names a type no exported symbol reaches
 - Requires app to be linked (can't check against header-only usage)
 - Additional CLI command adds surface area
 
