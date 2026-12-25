@@ -167,6 +167,8 @@ _ENUM_ALL = {
     "enum_added",
     "enum_removed",
     "became_opaque",
+    # Respelled: `: int` for a scoped enum, a tag for an unnamed one.
+    "declaration_text_only",
 }
 # An unfixed enum has no opaque declaration; a fixed underlying type (always
 # so for a scoped enum) cannot be outgrown.
@@ -192,6 +194,8 @@ EXPECTED_VARIABLE = {
     "variable_renamed",
     "export_declaration_mismatch",
     "became_inline",
+    # Repeated or respelled: the same object under the same symbol.
+    "declaration_text_only",
 }
 EXPECTED_TYPEDEF = {
     "retarget_size_change",

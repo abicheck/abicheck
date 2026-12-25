@@ -16,6 +16,7 @@ from __future__ import annotations
 import pytest
 from hypothesis import HealthCheck, assume, given, settings, strategies as st
 
+from abiforge.model.opkit import EditOp
 from abiforge.model.seeds import SEEDS, Seed
 from abiforge.operators import OP_BY_NAME, applicable
 from tests.test_abiforge_properties import PAIRS
@@ -46,6 +47,14 @@ def test_edit_ignores_roles_it_does_not_declare(data: st.DataObject) -> None:
     assert op.edit(perturbed) == op.edit(original), (op.name, seed.name, role)
 
 
+def _reads(op: EditOp, seed: Seed) -> set[str]:
+    """The roles *op* depends on. A gate role it leaves alone only admits it."""
+    roles = set(op.roles)
+    if seed.gate_role not in op.edit(dict(seed.roles)):
+        roles.discard(seed.gate_role or "")
+    return roles
+
+
 @settings(
     derandomize=True,
     max_examples=300,
@@ -60,7 +69,7 @@ def test_independent_edits_commute(data: st.DataObject) -> None:
         op for op in applicable(seed) if op.rebuild is None and op.new_evidence is None
     ]
     first = data.draw(st.sampled_from(candidates), label="first")
-    others = [op for op in candidates if not set(op.roles) & set(first.roles)]
+    others = [op for op in candidates if not _reads(op, seed) & _reads(first, seed)]
     assume(others)
     second = data.draw(st.sampled_from(others), label="second")
     roles = dict(seed.roles)

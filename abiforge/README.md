@@ -39,6 +39,7 @@ abiforge/
 ├── run/          # build, snapshot via a checker, run consumers, reconcile,
 │                 #   tiers (PR / nightly / weekly), pair reports
 ├── checkers/     # adapters for the checkers under test (abicheck today)
+├── COMMON_EDITS.md  # the edits maintainers make most, and what generates each
 ├── coverage.py   # coverage of the space and of a checker's finding kinds
 ├── coverage_ledger.json  # the ratchet: declared and verified coverage
 └── known.py      # known checker mismatches (strict xfails with their reason)

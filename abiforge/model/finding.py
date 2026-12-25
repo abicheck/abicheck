@@ -123,6 +123,10 @@ class EntityClaim:
     # A removed function can be folded into a rename by the ELF heuristic.
     # Allow this alternative only for the specified old -> new export pair.
     rename_to: str | None = None
+    # A function the finding must list as affected (``affected_symbols``, by
+    # source name or as part of the mangled one): a consumer check that asks
+    # only about that function reads the finding through this list.
+    affects: str | None = None
 
     def violation(
         self, findings: tuple[Finding, ...], impact_of: dict[str, str]
@@ -145,10 +149,15 @@ class EntityClaim:
                     )
                 )
                 and (self.relevance is None or f.contract_relevance == self.relevance)
+                and (
+                    self.affects is None
+                    or any(self.affects in s for s in f.affected_symbols)
+                )
                 for f in on
             ):
                 return None
             at = f" as {self.relevance}" if self.relevance else ""
+            at += f", affecting {self.affects}" if self.affects else ""
             return (
                 f"missing claim on {self.entity.label}: none of "
                 f"{sorted(self.kinds)} attributed to it{at}"
