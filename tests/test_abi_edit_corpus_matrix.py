@@ -34,6 +34,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abiforge.checkers.operation_mapping import unexplained_failures
 from abiforge.coverage import COVERAGE_DIR_ENV, make_record, ran_consumers, write_record
 from abiforge.known import KNOWN, known_mismatch
 from abiforge.model.config import (
@@ -989,6 +990,11 @@ def _check_cell(cell: Cell, ctx: CellContext, tier: str) -> None:
             f"abiforge.known entry and its known-gaps row.\n{result.describe()}"
         )
         pytest.xfail(f"{known.cls}: {known.reason}")
+    signals = result.exec_truth.signals if result.exec_truth else ()
+    assert not (stray := unexplained_failures(result.kinds, signals)), (
+        f"the client failed at a step no reported kind declares: {stray}\n"
+        f"{result.describe()}"
+    )
     if result.cls in PASSING_CLASSES:
         return
     report = result.describe()

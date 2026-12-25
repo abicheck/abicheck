@@ -39,9 +39,10 @@ comment's own ad-hoc grouping could not:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..model.change_catalog.registry import ChangeEntity, ChangeOperation
+from ..model.evidence_boundary import file_location
 from .change_operation import (
     entity_for_change,
     entity_for_kind,
@@ -149,6 +150,10 @@ class ChangeSummary:
     exact: bool = True
     #: Why the counts are not exact, when ``exact`` is ``False``.
     inexact_reason: str = ""
+    #: Findings left out of the rows because another library of the same
+    #: release already reports that declaration's change (a header several
+    #: libraries share). Disclosed by the renderer, never dropped silently.
+    repeated: int = 0
     #: Findings counted, i.e. the sum of every row's total.
     counted: int = 0
     #: Fields the producing report did not carry, forcing a by-kind
@@ -297,8 +302,82 @@ def fold_change_summaries(
         rows=tuple(rows),
         exact=exact,
         inexact_reason="" if exact else (inexact_reason or carried_reason),
+        repeated=sum(summary.repeated for summary in summaries),
         counted=counted,
         fell_back_to_registry=fallbacks,
+    )
+
+
+def fold_shared_declarations(
+    summary: ChangeSummary, report: Mapping[str, object]
+) -> ChangeSummary:
+    """*summary* of a release with each shared declaration counted once.
+
+    A header several libraries are compared against makes each of them report
+    the same declaration's change. ``change_counts`` counts every one, as its
+    documented unit (findings per member) requires; a table of what changed
+    needs the declaration. Two findings are the same declaration's when they
+    agree on entity, operation, symbol and source position, in *different*
+    libraries. A library's own two findings about one function stay two.
+
+    Read from each member's complete ``surface_changes``. An (entity,
+    operation) group is folded only when those entries account for exactly
+    the findings every member counted in it. Otherwise (a hygiene finding the
+    counts leave out, an older document) the group keeps its plain sum.
+    """
+    per_key: dict[tuple[str, str], dict[tuple[str, str], list[int]]] = {}
+    unaccounted: set[tuple[str, str]] = set()
+    for lib in _finding_dicts(report.get("libraries")):
+        counts = change_summary_from_counts(lib.get(CHANGE_COUNTS_KEY))
+        surface = lib.get("surface_changes")
+        if counts is None:
+            continue
+        own: dict[tuple[str, str], dict[tuple[str, str], int]] = {}
+        listed: dict[tuple[str, str], int] = {}
+        for name in ("additions", "removals", "modifications"):
+            rows = surface.get(name) if isinstance(surface, Mapping) else None
+            for entry in _finding_dicts(rows):
+                group = (_entity_of(entry)[0] or "", _operation_of(entry))
+                listed[group] = listed.get(group, 0) + 1
+                position = file_location(str(entry.get("source_location") or ""))
+                if position is not None:
+                    key = (str(entry.get("symbol") or ""), position)
+                    found = own.setdefault(group, {})
+                    found[key] = found.get(key, 0) + 1
+        counted = {
+            (row.entity, op): getattr(row, op)
+            for row in counts.rows
+            for op in _OPERATIONS
+        }
+        unaccounted.update(
+            group
+            for group in counted.keys() | listed.keys()
+            if counted.get(group, 0) != listed.get(group, 0)
+        )
+        for group, keys in own.items():
+            for key, n in keys.items():
+                per_key.setdefault(group, {}).setdefault(key, []).append(n)
+    repeats = {
+        group: sum(sum(ns) - max(ns) for ns in keys.values())
+        for group, keys in per_key.items()
+        if group not in unaccounted
+    }
+    folded = sum(repeats.values())
+    if not folded:
+        return summary
+    return replace(
+        summary,
+        rows=tuple(
+            replace(
+                row,
+                removed=row.removed - repeats.get((row.entity, "removed"), 0),
+                modified=row.modified - repeats.get((row.entity, "modified"), 0),
+                added=row.added - repeats.get((row.entity, "added"), 0),
+            )
+            for row in summary.rows
+        ),
+        repeated=folded,
+        counted=summary.counted - folded,
     )
 
 
@@ -428,7 +507,9 @@ def release_change_summary(report: Mapping[str, object]) -> ChangeSummary | None
     """
     authoritative = change_summary_from_counts(report.get(CHANGE_COUNTS_KEY))
     if authoritative is not None:
-        return authoritative if authoritative.rows else None
+        if not authoritative.rows:
+            return None
+        return fold_shared_declarations(authoritative, report)
     sampled: list[Mapping[str, object]] = []
     for lib in _finding_dicts(report.get("libraries")):
         sampled.extend(_finding_dicts(lib.get("findings")))
