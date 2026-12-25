@@ -2164,9 +2164,9 @@
     },
     {
       "kind": "opaque_invariant_broken",
-      "category": "breaking",
-      "default_verdict": "BREAKING",
-      "severity": "error",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
       "min_evidence": "L2",
       "doc_slug": "opaque_invariant_broken",
       "examples": ""
@@ -3775,9 +3775,9 @@
     },
     {
       "kind": "type_became_opaque",
-      "category": "breaking",
-      "default_verdict": "BREAKING",
-      "severity": "error",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
       "min_evidence": "L1",
       "doc_slug": "type_became_opaque",
       "examples": "case28_typedef_opaque"

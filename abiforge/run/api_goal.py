@@ -171,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         fresh = {r["edit"] for r in rows}
         kept = [r for r in json.loads(args.out.read_text()) if r["edit"] not in fresh]
         rows = sorted(rows + kept, key=lambda r: (r["edit"], r["backend"]))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(rows, indent=1, sort_keys=True) + "\n")
     bad = [r for r in rows if not goal.agrees(r)]
     print(f"{len(rows)} cells, {len(bad)} not passing", file=sys.stderr)

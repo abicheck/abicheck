@@ -313,7 +313,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_alignment_changed` | BREAKING | 1 | 0 | 2 |
 | `type_base_changed` | BREAKING | 3 | 0 | 2 |
 | `type_became_abstract` | API_BREAK | 0 | 0 | 1 |
-| `type_became_opaque` | BREAKING | 1 | 0 | 1 |
+| `type_became_opaque` | API_BREAK | 1 | 0 | 2 |
 | `type_field_added` | BREAKING | 2 | 0 | 1 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 26 |
@@ -417,7 +417,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `module_reexport_added` | RISK | 0 | 0 | 2 |
 | `module_reexport_removed` | RISK | 0 | 0 | 3 |
 | `namespace_alias_changed` | API_BREAK | 0 | 0 | 2 |
-| `opaque_invariant_broken` | BREAKING | 0 | 0 | 1 |
+| `opaque_invariant_broken` | RISK | 0 | 0 | 1 |
 | `overload_ambiguity_introduced` | RISK | 1 | 0 | 0 |
 | `param_became_va_list` | COMPATIBLE | 0 | 0 | 1 |
 | `param_default_value_added` | COMPATIBLE | 1 | 0 | 0 |

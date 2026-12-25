@@ -722,7 +722,8 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
     conflicts = {("std_string", "packed"), ("std_string", "short_enums")}
     # Edits C has no spelling for (written out, not read from the model):
     # overloads, default arguments, exception specifications and language
-    # linkage; scoped enums; inline variables; alias-declarations.
+    # linkage; scoped enums; inline variables; alias-declarations; constexpr
+    # functions (C23 has constexpr objects only).
     cxx_only_edits = {
         ("function", "default_argument_changed"),
         ("function", "exception_spec_change"),
@@ -732,6 +733,7 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
         ("enum_fixed_underlying", "scoped_change"),
         ("variable", "became_inline"),
         ("typedef", "respelled"),
+        ("inline_function", "constexpr_added"),
     }
     total = 0
     for p in space.all_points():

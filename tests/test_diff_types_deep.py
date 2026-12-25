@@ -703,7 +703,7 @@ class TestTypeBecameOpaque:
         )
         r = compare(_snap(types=[t_old]), _snap(types=[t_new]))
         assert ChangeKind.TYPE_BECAME_OPAQUE in _kinds(r)
-        assert r.verdict == Verdict.BREAKING
+        assert r.verdict == Verdict.API_BREAK
 
 
 # ── type_alignment_changed (2 refs) ──────────────────────────────────────

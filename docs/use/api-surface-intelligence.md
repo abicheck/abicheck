@@ -86,12 +86,13 @@ enable or disable it):
 | PIMPL pointee-only | A change to the hidden impl pointee is demoted (`pimpl-impl-hidden`). | The wrapper's own layout must be byte-identical across both snapshots; a change to the wrapper stays breaking. |
 | Anti-pattern raise | A finding on an STL-by-value / non-virtual-dtor surface is annotated with elevated risk. | Pure annotation — it can never hide a finding. |
 
-And it **raises** new breaks when a guarantee callers relied on is lost:
+And it **raises** a finding when a guarantee is lost:
 
 - `opaque_invariant_broken` — a type that was opaque/PIMPL now exposes its
   layout (its definition became visible, or it is now passed by value). Emitted
-  **instead** of any silent demotion.
-- `handle_type_changed` — an opaque handle typedef's underlying token type
+  **instead** of any silent demotion. A risk: no existing caller knows the
+  layout, but the next change to it will be a break.
+- `handle_type_changed` — a break: an opaque handle typedef's underlying token type
   changed observably.
 
 ### Auditability

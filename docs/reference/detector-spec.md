@@ -246,7 +246,7 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `numpy_target_floor_raised` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `numpy_target_floor_raised` | — |
 | `odr_source_conflict` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `odr_source_conflict` | — |
 | `odr_type_variant` | api_break | `API_BREAK` | `warning` | L4 | `odr_type_variant` | [case149](examples/case149_xcheck_odr_variant.md) |
-| `opaque_invariant_broken` | breaking | `BREAKING` | `error` | L2 | `opaque_invariant_broken` | — |
+| `opaque_invariant_broken` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `opaque_invariant_broken` | — |
 | `os_deployment_floor_raised` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `os_deployment_floor_raised` | — |
 | `overload_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `overload_added` | [case169](examples/case169_overload_added.md) |
 | `overload_ambiguity_introduced` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `overload_ambiguity_introduced` | [case111](examples/case111_enumerable_thread_specific_lambda_ambiguity.md) |
@@ -425,7 +425,7 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `type_base_changed` | breaking | `BREAKING` | `error` | L1 | `type_base_changed` | [case188](examples/case188_public_class_private_base_class.md), [case37](examples/case37_base_class.md), [case72](examples/case72_covariant_return_changed.md) |
 | `type_became_abstract` | api_break | `API_BREAK` | `warning` | L1 | `type_became_abstract` | — |
 | `type_became_final` | api_break | `API_BREAK` | `warning` | L2 | `type_became_final` | [case125](examples/case125_class_became_final.md) |
-| `type_became_opaque` | breaking | `BREAKING` | `error` | L1 | `type_became_opaque` | [case28](examples/case28_typedef_opaque.md) |
+| `type_became_opaque` | api_break | `API_BREAK` | `warning` | L1 | `type_became_opaque` | [case28](examples/case28_typedef_opaque.md) |
 | `type_deprecated_added` | quality | `COMPATIBLE` | `warning` | L2 | `type_deprecated_added` | — |
 | `type_deprecated_removed` | quality | `COMPATIBLE` | `warning` | L2 | `type_deprecated_removed` | — |
 | `type_field_added` | breaking | `BREAKING` | `error` | L1 | `type_field_added` | [case43](examples/case43_base_class_member_added.md), [case77](examples/case77_detail_templated_base_changed.md) |

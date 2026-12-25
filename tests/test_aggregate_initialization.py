@@ -108,3 +108,32 @@ def test_the_finding_follows_the_compiler(tmp_path: Path, backend: str) -> None:
     }
     assert {"Default", "OneDefaulted", "Private"} <= rejected
     assert reported == rejected
+
+
+@pytest.mark.integration
+@pytest.mark.known_gap_canary
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_an_inline_default_constructor_is_not_reported(
+    tmp_path: Path, backend: str
+) -> None:
+    """The gap: ``S() {}`` and ``S() = default`` look the same in a snapshot."""
+    from abicheck.dumper import dump
+
+    if not shutil.which(backend):
+        pytest.skip(f"{backend} not found")
+    old = _write(tmp_path / "old", [_OLD.format(name) for name in _ADDED])
+    new = _write(
+        tmp_path / "new",
+        [f"struct {name} {{ {name}() {{}} int a; int b; }};" for name in _ADDED],
+    )
+    assert _compiles(tmp_path / "old", "Default", " = {1, 2}")
+    assert not _compiles(tmp_path / "new", "Default", " = {1, 2}")
+    result = compare(
+        *(
+            dump(
+                so, headers=[h], public_headers=[h], version="1", header_backend=backend
+            )
+            for so, h in (old, new)
+        )
+    )
+    assert result.verdict in {Verdict.NO_CHANGE, Verdict.COMPATIBLE}

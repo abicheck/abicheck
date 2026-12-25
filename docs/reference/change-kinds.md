@@ -96,7 +96,7 @@ These changes are immediately incompatible with existing compiled binaries.
 | `type_base_changed` | Base class list changed (class added, removed, or reordered). This-pointer offsets for all bases that follow the change are invalidated. |
 | `type_vtable_changed` | Virtual table layout changed. All virtual dispatch through this class or its derivatives will call wrong functions. |
 | `type_removed` | A type used in the public API was completely removed. Any caller referencing the type gets a link-time undefined symbol error. |
-| `type_became_opaque` | A previously complete type became a forward declaration only. Callers that used the full definition (stack allocation, field access) now fail to compile or link. |
+| `type_became_opaque` | The public header no longer defines the type, only declares it (a record, a union, or an enum with a fixed underlying type). Code that creates one, reads a member or names an enumerator no longer compiles: a source break. A built consumer keeps the size, offsets and values it compiled in. |
 | `type_kind_changed` | The kind of a type changed (e.g., `struct` → `union` or `union` → `class`). The entire memory layout model changes — catastrophic ABI break. |
 
 ### Base Class Changes
@@ -273,7 +273,7 @@ These breaks are recognised from the declaration *graph* (idioms), not a single 
 
 | Kind | Description |
 |------|-------------|
-| `opaque_invariant_broken` | A type that was opaque (definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. Callers can now `sizeof`/embed it, so its size and fields have joined the ABI and any later change to them is a hard break. The pattern-verdict pass emits this **instead** of silently demoting an opaque-layout change once opaqueness is lost. |
+| `opaque_invariant_broken` | A type that was opaque (definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. No existing consumer breaks, since each holds a pointer and knows neither size nor members: a risk, not a break. New consumers can `sizeof`/embed it, so its size and fields have joined the ABI and any later change to them is a hard break. A signature that starts to pass the type by value is reported on the function. The pattern-verdict pass emits this **instead** of silently demoting an opaque-layout change once opaqueness is lost. |
 | `handle_type_changed` | An opaque handle typedef (a `void*` token or a pointer to a forward-declared struct) changed its underlying token type in a way callers can observe. Code that stored or compared the old handle representation now operates on an incompatible token. |
 
 ## Source API Breaks (`API_BREAK`)

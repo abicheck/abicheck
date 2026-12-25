@@ -585,14 +585,6 @@ The binary's NumPy C-API target crosses the NumPy 1.x/2.x ABI boundary (NumPy 2.
 - **Consumer:** Consumers should check their target systems.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
-### opaque_invariant_broken
-
-A type that was opaque (its definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. Callers that relied on never seeing the layout can now `sizeof`/embed it, so the type's size and fields have joined the ABI and any later change to them is a hard break.
-
-- **Maintainer:** Hide the definition again, or commit to this layout as public ABI from now on.
-- **Consumer:** Consumers must rebuild against the new version.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
-
 ### param_pointer_level_changed
 
 A parameter's pointer indirection depth changed (e.g. T* → T** or the reverse); the value passed for that argument is interpreted differently by callee and caller, so a caller compiled against the old signature passes the wrong kind of value — silent misinterpretation or a crash.
@@ -964,15 +956,6 @@ Base class layout change shifts derived member offsets and vtable pointers; this
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case188](examples/case188_public_class_private_base_class.md) ([safe redesign](examples/case188_public_class_private_base_class.md#safe-redesign)), [case37](examples/case37_base_class.md) ([safe redesign](examples/case37_base_class.md#safe-redesign)), [case72](examples/case72_covariant_return_changed.md) ([safe redesign](examples/case72_covariant_return_changed.md#safe-redesign))
-
-### type_became_opaque
-
-Type became forward-declaration only; old code using sizeof or accessing fields fails.
-
-- **Maintainer:** Keep the full definition public until the next major version, and provide create, destroy and accessor functions first.
-- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
-- **Examples:** [case28](examples/case28_typedef_opaque.md) ([safe redesign](examples/case28_typedef_opaque.md#safe-redesign))
 
 ### type_field_added
 
@@ -1767,6 +1750,15 @@ A class/struct gained the `final` specifier. Any consumer that derives from it (
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case125](examples/case125_class_became_final.md) ([safe redesign](examples/case125_class_became_final.md#safe-redesign))
 
+### type_became_opaque
+
+The public header no longer defines the type, only declares it. Code that creates one, reads a member or names an enumerator does not compile any more. A built consumer keeps what it compiled in: hiding a definition changes no size, offset or value. A layout the library changed at the same time is reported on its own where debug information shows it.
+
+- **Maintainer:** Keep the full definition public until the next major version, and provide create, destroy and accessor functions first.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
+- **Examples:** [case28](examples/case28_typedef_opaque.md) ([safe redesign](examples/case28_typedef_opaque.md#safe-redesign))
+
 ### type_removed
 
 Source that names the type no longer compiles. A type has no symbol of its own: if functions or objects that used it went away, those are reported as removals in their own right (and carry the binary verdict); the type's disappearance alone is a source break.
@@ -2506,6 +2498,14 @@ The same type name resolves to different definitions across translation units (O
 - **Maintainer:** Keep one definition of the type for all translation units and build configurations.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
+
+### opaque_invariant_broken
+
+A type whose definition the header hid is now defined there, or a public function passes it by value. No existing consumer breaks: each holds a pointer and knows neither size nor members. A new consumer can now embed the type or read its members, so its next layout change will be an ABI break.
+
+- **Maintainer:** Hide the definition again, or commit to this layout as public ABI from now on.
+- **Consumer:** Consumers must rebuild against the new version.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### os_deployment_floor_raised
 

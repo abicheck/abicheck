@@ -656,12 +656,11 @@
  "enum_class_became_opaque|cxx_more": {
   "any_of": [],
   "expected": [
-   "ENUM_MEMBER_REMOVED",
-   "SONAME_BUMP_RECOMMENDED"
+   "TYPE_BECAME_OPAQUE"
   ],
   "observable": true,
-  "verdict_max": null,
-  "verdict_min": "BREAKING"
+  "verdict_max": "API_BREAK",
+  "verdict_min": "API_BREAK"
  },
  "enum_class_change_value|cxx_classes": {
   "any_of": [],
@@ -1236,12 +1235,11 @@
  "fixed_enum_became_opaque|cxx_more": {
   "any_of": [],
   "expected": [
-   "ENUM_MEMBER_REMOVED",
-   "SONAME_BUMP_RECOMMENDED"
+   "TYPE_BECAME_OPAQUE"
   ],
   "observable": true,
-  "verdict_max": null,
-  "verdict_min": "BREAKING"
+  "verdict_max": "API_BREAK",
+  "verdict_min": "API_BREAK"
  },
  "fixed_enum_became_scoped|cxx_more": {
   "any_of": [],
@@ -2288,7 +2286,7 @@
    "OPAQUE_INVARIANT_BROKEN"
   ],
   "observable": true,
-  "verdict_max": null,
+  "verdict_max": "COMPATIBLE_WITH_RISK",
   "verdict_min": "COMPATIBLE"
  },
  "overload_added|cxx_more": {
@@ -2711,7 +2709,7 @@
    "TYPE_BECAME_OPAQUE"
   ],
   "observable": true,
-  "verdict_max": null,
+  "verdict_max": "API_BREAK",
   "verdict_min": "API_BREAK"
  },
  "record_became_packed|c_elf": {
