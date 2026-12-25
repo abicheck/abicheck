@@ -15,7 +15,24 @@ from ....model.resolved_type import Unresolved
 from .ast_inner import ast_inner
 from .type_alignment import attribute_alignments
 
-__all__ = ["layout_attributes"]
+__all__ = ["INERT_ATTRIBUTES", "layout_attributes"]
+
+#: Attributes that leave a type and its layout as they are. A region such as
+#: ``#pragma GCC visibility push(default)`` puts one on every class in it.
+INERT_ATTRIBUTES = frozenset(
+    {
+        "AnnotateAttr",
+        "AvailabilityAttr",
+        "DeprecatedAttr",
+        "NoDebugAttr",
+        "PreferredNameAttr",
+        "TypeVisibilityAttr",
+        "UnavailableAttr",
+        "UnusedAttr",
+        "VisibilityAttr",
+        "WarnUnusedResultAttr",
+    }
+)
 
 #: The least alignment (bytes) a type has on every supported target. Asking for
 #: no more than that changes nothing.
@@ -37,7 +54,7 @@ def layout_attributes(node: dict[str, Any], held: str = "") -> str:
         if isinstance(child, dict) and str(child.get("kind", "")).endswith("Attr")
     }
     stated = attribute_alignments(node)
-    if kinds - {"PackedAttr", "AlignedAttr"} or None in stated:
+    if kinds - {"PackedAttr", "AlignedAttr"} - INERT_ATTRIBUTES or None in stated:
         raise Unresolved
     element = held.partition("[")[0].strip()
     said = []

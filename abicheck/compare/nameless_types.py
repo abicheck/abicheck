@@ -13,9 +13,10 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 
-from ..diff_helpers import DECLARATOR_RE
+from ..diff_helpers import DECLARATOR_RE, make_change
 from ..model.aggregate_spelling import parse_aggregate
 from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import (
     EnumType,
     RecordType,
@@ -23,9 +24,11 @@ from ..model.entities import (
 from ..model.identity import EntityId
 from ..model.snapshot import AbiSnapshot
 from ..model.specialization_spelling import split_top_level
+from ..model.undefined_records import undefined_records
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import same_shape, shape_changes
 from .nameless_spelling import (
+    QUALIFIER,
     declarator_of,
     is_nameless,
     same_unread_type,
@@ -64,10 +67,14 @@ class AliasOwnedTags:
 
     def same_declaration(self, alias: str, was: str | None, now: str | None) -> bool:
         """Whether *alias*'s two targets differ only in how the tag is written."""
-        if was is None or now is None or DECLARATOR_RE.search(was + now):
+        if was is None or now is None:
             return False
-        old_tag = alias if is_nameless(was) else tag_of(was)
-        new_tag = alias if is_nameless(now) else tag_of(now)
+        old_tag = alias if is_nameless(was) else _tag_behind(was)
+        new_tag = alias if is_nameless(now) else _tag_behind(now)
+        if DECLARATOR_RE.search(was + now) and (
+            is_nameless(was) or is_nameless(now) or not _another_tag(was, now)
+        ):
+            return False  # A pointer or an array is no tag's own name.
         old_table, new_table = self._declared()
         before, after = old_table.get(old_tag), new_table.get(new_tag)
         if before is None or after is None:
@@ -86,6 +93,31 @@ class AliasOwnedTags:
                 return self._old.from_headers and self._new.from_headers
             return _same_record(before, after, old_tag, new_tag)
         return False
+
+    def opaque_tag_renamed(self, was: str, now: str) -> bool:
+        """Whether debug information only declares the tag either side names, and
+        each side knows one of them: no record says that the types differ."""
+        old_tag, new_tag = _tag_behind(was), _tag_behind(now)
+        sides = (self._old, old_tag, new_tag), (self._new, new_tag, old_tag)
+        return (
+            not (is_nameless(was) or is_nameless(now))
+            and _another_tag(was, now)
+            and "<" not in was + now
+            and all(
+                own in _leaves(undefined_records(side))
+                and other not in _leaves(undefined_records(side))
+                and other not in table
+                for (side, own, other), table in zip(
+                    sides, self._declared(), strict=True
+                )
+            )
+        )
+
+    def same_handle(self, alias: str, was: str, now: str) -> bool:
+        """Whether the token *alias* names is one type under a new tag."""
+        return self.same_declaration(alias, was, now) or self.opaque_tag_renamed(
+            was, now
+        )
 
     def renamed_under_alias(self, gone: RecordType | EnumType) -> bool:
         """Whether *gone*, named only by its typedef, now has a tag of its own."""
@@ -109,6 +141,38 @@ class AliasOwnedTags:
         return self._tables
 
 
+def alias_changes(
+    changes: Iterable[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """*changes* to the aliases, with each new target read as what it declares."""
+    tags = AliasOwnedTags(old, new)
+    found: list[Change] = []
+    for change in changes:
+        was, now = change.old_value or "", change.new_value or ""
+        if change.kind is not ChangeKind.TYPEDEF_BASE_CHANGED:
+            found.append(change)
+        elif tags.same_declaration(change.symbol, change.old_value, change.new_value):
+            continue
+        elif tags.opaque_tag_renamed(was, now):
+            found.append(
+                make_change(
+                    ChangeKind.TYPE_REMOVED,
+                    symbol=_tag_behind(was),
+                    description=f"Type removed: {_tag_behind(was)}; {change.symbol}"
+                    f" now names {_tag_behind(now)}, and neither is defined in the debug"
+                    " information",
+                )
+            )
+        else:
+            held = alias_target_changes(change.symbol, was, now, change.entity_id)
+            found += [change] if held is None else held
+    return found
+
+
+def _leaves(names: Iterable[str]) -> set[str]:
+    return {last_name(name) for name in names}
+
+
 def _alias_target(typedefs: Mapping[str, str], alias: str) -> str | None:
     found = {v for k, v in typedefs.items() if k.rsplit("::", 1)[-1] == alias}
     return found.pop() if len(found) == 1 else None
@@ -122,6 +186,26 @@ def last_name(qualified: str) -> str:
 
 def tag_of(spelling: str) -> str:
     return last_name(canonicalize_type_name(spelling))
+
+
+def _tag_behind(spelling: str) -> str:
+    """The tag *spelling* names, whatever qualifies or points to it."""
+    return tag_of(QUALIFIER.sub("", DECLARATOR_RE.sub("", spelling)))
+
+
+def _another_tag(was: str, now: str) -> bool:
+    """Whether the tag is all that differs: ``A **`` and ``B **``."""
+    old_tag, new_tag = _tag_behind(was), _tag_behind(now)
+    return (
+        old_tag != new_tag
+        and old_tag.isidentifier()
+        and new_tag.isidentifier()
+        and _with_tag(was, old_tag, new_tag) == canonicalize_type_name(now)
+    )
+
+
+def _with_tag(spelling: str, tag: str, other: str) -> str:
+    return re.sub(rf"\b{re.escape(tag)}\b", other, canonicalize_type_name(spelling))
 
 
 def _same_enum(before: EnumType, after: EnumType) -> bool:
@@ -158,7 +242,6 @@ def _same_record(
         return False
     old_shapes = before.embedded_aggregates or {}
     new_shapes = after.embedded_aggregates or {}
-    own = re.compile(rf"\b{re.escape(old_tag)}\b")
     for was, now in zip(before.fields, after.fields, strict=True):
         if (
             was.name != now.name
@@ -177,8 +260,7 @@ def _same_record(
             old_shape is not None
             or new_shape is not None
             or is_nameless(was.type)
-            or own.sub(new_tag, canonicalize_type_name(was.type))
-            != canonicalize_type_name(now.type)
+            or _with_tag(was.type, old_tag, new_tag) != canonicalize_type_name(now.type)
         ):
             return False
     return True

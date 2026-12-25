@@ -21,6 +21,7 @@ from ....model.resolved_type import (
     ALIGNMENT_SLOT,
     FIELD_SLOT,
     RETURN_SLOT,
+    TAG_SLOT,
     TYPEDEF_SLOT,
     VARIABLE_SLOT,
     RType,
@@ -41,13 +42,20 @@ from .calling_convention import native_calling_convention
 from .context import FUNCTION_TAGS, CastxmlParserContext
 from .location import decl_is_system_dependency, is_builtin_element, qualified_name
 from .type_resolution import _array_bound, record_spelling
-from .typedef_attributes import stated_alignment
+from .typedef_attributes import NO_TAG, UNREAD, stated_alignment
+from .typedef_named_tags import UNTAGGED
 from .unnamed_records import record_field_elements
 
 __all__ = ["resolved_slot_types"]
 
 _POINTERS = {"PointerType": "*", "ReferenceType": "&", "RValueReferenceType": "&&"}
 _RECORDS = ("Struct", "Class", "Union")
+_TAGS = {
+    "Struct": "struct",
+    "Class": "class",
+    "Union": "union",
+    "Enumeration": "enum",
+}
 _MAX_DEPTH = 40
 #: A name Clang makes from a source position.
 _PLACE = re.compile(r"\((?:unnamed|lambda|anonymous (?!namespace\)))")
@@ -252,6 +260,26 @@ def _slots(ctx: CastxmlParserContext, resolver: _Resolver) -> Iterator[tuple[str
             yield slot_key(TYPEDEF_SLOT, qualified_name(ctx, el)), el.get("type", "")
 
 
+def _own_tag(ctx: CastxmlParserContext, alias: Any) -> str | None:
+    """``struct T`` or ``struct``: see ``TAG_SLOT``. ``None`` for another type."""
+    target = ctx.resolve(alias.get("type", ""))
+    while target is not None and target.tag in ("ElaboratedType", "CvQualifiedType"):
+        target = ctx.resolve(target.get("type", ""))
+    if target is None or target.tag not in _TAGS:
+        return None
+    name = "" if target.get(UNTAGGED) else target.get("name") or ""
+    if target.tag == "Enumeration" and name:
+        if ctx.typedef_attributes is None:
+            return None  # only the source shows it
+        mark = ctx.typedef_attributes.get(target.get("id", ""))
+        if mark == UNREAD:
+            return None
+        name = "" if mark == NO_TAG else name
+    if name not in ("", alias.get("name")):
+        return None
+    return f"{_TAGS[target.tag]} {name}".rstrip()
+
+
 def resolved_slot_types(ctx: CastxmlParserContext) -> dict[str, str]:
     """The table ``AbiSnapshot.resolved_slot_types`` stores."""
     resolver = _Resolver(ctx)
@@ -264,6 +292,11 @@ def resolved_slot_types(ctx: CastxmlParserContext) -> dict[str, str]:
         key, bits = slot_key(ALIGNMENT_SLOT, qualified_name(ctx, el)), str(aligned * 8)
         if table.setdefault(key, bits) != bits:
             conflicts.add(key)
+    for el in ctx.typedef_els:
+        if el.get("name") and not _foreign(ctx, el) and (tag := _own_tag(ctx, el)):
+            key = slot_key(TAG_SLOT, qualified_name(ctx, el))
+            if table.setdefault(key, tag) != tag:
+                conflicts.add(key)
     for key, type_id in _slots(ctx, resolver):
         try:
             rtype = resolver.type_of(type_id)

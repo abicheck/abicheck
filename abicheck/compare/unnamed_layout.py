@@ -13,6 +13,7 @@ answer, so that a change of content is always told by one of them.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from functools import partial
 
@@ -33,10 +34,13 @@ __all__ = [
     "member_content",
     "member_texts",
     "tells_a_break",
+    "type_at",
 ]
 
 #: A text cut at the records it writes out: literal parts and :class:`_Record`.
 _Parts = tuple["str | _Record", ...]
+#: What stands before a member's type: its bit offset and its width, if stated.
+_PLACE = re.compile(r"^\d*:(?:\d+:)?")
 
 
 class _Record:
@@ -137,6 +141,26 @@ def member_texts(text: str | None) -> dict[str, str]:
     """What *text* says of each member of the record it writes out."""
     record = _first_record(text)
     return {} if record is None else {name: _text(h) for name, h in record.members}
+
+
+def type_at(text: str | None, path: str) -> str | None:
+    """The type of the member at *path* (``u.m``) of the record *text* writes
+    out, without its place. An anonymous member is not a step of the path."""
+    record = _first_record(text)
+    if record is None:
+        return None
+    name, _, rest = path.partition(".")
+    for member, held in record.members:
+        spelled = _text(held)
+        if not member:
+            found = type_at(spelled, path)
+        elif member == name:
+            found = type_at(spelled, rest) if rest else _PLACE.sub("", spelled)
+        else:
+            continue
+        if found is not None:
+            return found
+    return None
 
 
 def has_natural_layout(text: str | None, record: RecordType) -> bool:

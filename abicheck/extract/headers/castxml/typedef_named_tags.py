@@ -13,6 +13,8 @@ from collections.abc import Iterable, Mapping
 from xml.etree.ElementTree import Element
 
 _RECORDS = ("Struct", "Class", "Union")
+#: Marks a record whose ``name`` is a typedef's, not a tag of its own.
+UNTAGGED = "abicheck-untagged"
 _NAMED_AFTER_CLASS = ("Constructor", "Destructor")
 
 
@@ -48,6 +50,7 @@ def name_typedef_owned_records(
             and target.get("context") == typedef.get("context")
         ):
             target.set("name", name)
+            target.set(UNTAGGED, "1")
             named.add(target.get("id", ""))
     if not named:
         return

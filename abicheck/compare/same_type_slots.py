@@ -46,6 +46,7 @@ from .unnamed_layout import (
     canonical_record_text,
     keeps_member_layout,
     tells_a_break,
+    type_at,
 )
 
 __all__ = [
@@ -222,6 +223,24 @@ class ResolvedSlots:
             and _extra_words(written_old) == _extra_words(written_new)
         )
 
+    def same_inside(
+        self, owner: str, path: str, written_old: str, written_new: str
+    ) -> bool:
+        """:meth:`same` for the member at *path* of an unnamed record, which only
+        a field of the record *owner*, or the alias *owner*, has as its type."""
+        field, _, rest = path.partition(".")
+        key = slot_key(FIELD_SLOT, owner, field)
+        if not self.known(key):
+            key, rest = slot_key(TYPEDEF_SLOT, owner), path
+        if not rest or not self.known(key):
+            return False
+        before = type_at(self.old[key], rest)
+        return (
+            before is not None
+            and before == type_at(self.new[key], rest)
+            and _extra_words(written_old) == _extra_words(written_new)
+        )
+
     def same_alias(self, name: str, written_old: str, written_new: str) -> bool:
         """:meth:`same` for an alias, which a finding may name without its scope.
         Then every alias of that bare name has to agree."""
@@ -365,7 +384,11 @@ def _respelled(change: Change, slots: ResolvedSlots) -> bool:
     if not field:
         return False
     key = slot_key(FIELD_SLOT, owner, field)
-    return slots.same(key, before, after) or slots.same_open_array(key)
+    return (
+        slots.same(key, before, after)
+        or slots.same_open_array(key)
+        or slots.same_inside(owner, field, before, after)
+    )
 
 
 def same_alias_target(name: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:

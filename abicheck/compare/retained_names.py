@@ -23,6 +23,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.mangled_name import itanium_scope_components, msvc_scope_components
 from ..model.owner_recovery import is_mangled_identity
+from ..model.resolved_type import is_tag_text
 from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
 from ..model.surface_facts import is_binary_exported, is_export_confirmed_absent
 from ..model.synthetic_key import synthetic_ctor_owner
@@ -440,6 +441,8 @@ class _Retained:
         return by_kind[change.kind](change)
 
     def _type(self, change: Change) -> str | None:
+        if is_tag_text(change.old_value):
+            return None  # ``enum T``: the alias left behind takes no ``enum``.
         named = self._types.get(change.entity_id) if change.entity_id else None
         return self._sides.type_target(named or change.qualified_name or change.symbol)
 

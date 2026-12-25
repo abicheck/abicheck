@@ -30,7 +30,7 @@ from __future__ import annotations
 import collections
 import dataclasses
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1276,15 +1276,12 @@ class _DwarfSnapshotBuilder:
             if child.tag != "DW_TAG_member":
                 continue  # e.g. a nested type declaration, not a data member
             for inner in self._process_field(child, CU):
-                flattened.append(
-                    replace(
-                        inner,
-                        offset_bits=_add_bit_offsets(
-                            inner.offset_bits, outer_offset_bits
-                        ),
-                        access=outer_access,
-                    )
+                # The same object: the facts noted of it are joined by identity.
+                inner.offset_bits = _add_bit_offsets(
+                    inner.offset_bits, outer_offset_bits
                 )
+                inner.access = outer_access
+                flattened.append(inner)
         return flattened
 
     def _resolve_base_name_and_key(

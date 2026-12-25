@@ -53,7 +53,57 @@ ROWS = {
     "tag_removed": (
         "typedef union T@ { int a; float b; } T@; int f@(T@ *);",
         "typedef union { int a; float b; } T@; int f@(T@ *);",
-        SAME, "c c++",
+        SOURCE, "c c++",  # ``union T@ v;`` no longer compiles: see TAG_ROWS
+    ),
+    "struct_tag_removed": (
+        "typedef struct T@ { int a; int b; } T@; T@ f@(T@);",
+        "typedef struct { int a; int b; } T@; T@ f@(T@);",
+        SOURCE, "c c++",
+    ),
+    "enum_tag_removed": (
+        "typedef enum T@ { P@, Q@ } T@; int f@(T@ *);",
+        "typedef enum\n{ P@, Q@ }\nT@; int f@(T@ *);",
+        SOURCE, "c c++",
+    ),
+    "tag_removed_behind_another_name": (
+        "typedef struct A@ { int a; int b; } T@; int f@(T@ *);",
+        "typedef struct { int a; int b; } T@; int f@(T@ *);",
+        SOURCE, "c",
+    ),
+    "tag_removed_and_reordered": (
+        "typedef struct T@ { int a; int b; } T@; int f@(T@ *);",
+        "typedef struct { int b; int a; } T@; int f@(T@ *);",
+        BREAK, "c c++",
+    ),
+    # A tag nothing defines: a client may still have declared it.
+    "opaque_tag_renamed": (
+        "typedef struct A@ T@; int f@(T@ *);",
+        "typedef struct B@ T@; int f@(T@ *);",
+        SOURCE, "c",
+    ),
+    "opaque_handle_tag_renamed": (
+        "typedef struct A@ *T@; int f@(T@);",
+        "typedef struct B@ *T@; int f@(T@);",
+        SOURCE, "c",
+    ),
+    "opaque_alias_moved_to_another_type": (
+        "typedef struct A@ T@; struct S@ { struct A@ *a; struct B@ *b; T@ *t; };"
+        " int f@(struct S@ *);",
+        "typedef struct B@ T@; struct S@ { struct A@ *a; struct B@ *b; T@ *t; };"
+        " int f@(struct S@ *);",
+        BREAK, "c",
+    ),
+    "opaque_handle_moved_to_another_type": (
+        "typedef struct A@ *T@; struct S@ { struct A@ *a; struct B@ *b; T@ t; };"
+        " int f@(struct S@ *);",
+        "typedef struct B@ *T@; struct S@ { struct A@ *a; struct B@ *b; T@ t; };"
+        " int f@(struct S@ *);",
+        BREAK, "c",
+    ),
+    "handle_tag_renamed_and_reordered": (
+        "typedef struct A@ { int a; int b; } *T@; int f@(T@);",
+        "typedef struct B@ { int b; int a; } *T@; int f@(T@);",
+        BREAK, "c",
     ),
     "tag_added_and_reordered": (
         "typedef struct { int a; int b; } T@; int f@(T@ *);",
@@ -96,6 +146,16 @@ ROWS = {
         "typedef struct { int a; int b; } *T@; int f@(T@);",
         "typedef struct { int b; int a; } *T@; int f@(T@);",
         BREAK, "c",
+    ),
+    "pointer_alias_member_renamed": (
+        "typedef struct { int a; int b; } *T@; int f@(T@);",
+        "typedef struct { int a; int c; } *T@; int f@(T@);",
+        SOURCE, "c",
+    ),
+    "pointer_alias_member_respelled": (
+        "typedef int I@; typedef struct { int a; int b; } *T@; int f@(T@);",
+        "typedef int I@; typedef struct { int a; I@ b; } *T@; int f@(T@);",
+        SAME, "c",
     ),
     "enum_pointer_alias_unchanged": (
         "typedef enum { P@, Q@ } *T@; int f@(T@);",
@@ -159,6 +219,24 @@ ROWS = {
         BREAK, "c",
     ),
     "empty_record_filled": _in_record("struct { } *m;", "struct { int a; } *m;", BREAK, "c"),
+    # Another word for the type of a member, and the same words for another type.
+    **{
+        f"{where}_{edit}": (
+            f"typedef int I@; {S.format(text.format('int'))}",
+            f"typedef {now} I@; {S.format(text.format('I@'))}",
+            effect, "c c++",
+        )
+        for where, text in {
+            "anonymous_struct": "struct {{ int a; {} b; }};",
+            "anonymous_union": "union {{ struct {{ int a; {} b; }} m; int k; }};",
+            "named_union": "union {{ struct {{ int a; {} b; }} m; int k; }} u;",
+            "named_struct": "struct {{ int a; {} b; }} m;",
+            "nested_struct": "struct {{ struct {{ int a; {} b; }} n; }} m;",
+            "array": "struct {{ int a; {} b; }} m[3];",
+            "pointer": "struct {{ int a; {} b; }} *m;",
+        }.items()
+        for edit, now, effect in (("respelled", "int", SAME), ("retyped", "float", BREAK))
+    },
     # What moves the members without another declaration of any of them.
     "padding_widened": _in_record(
         "struct { int a : 3; int : 5; int b : 4; } m;",
@@ -246,12 +324,18 @@ CONSTANT_ROWS = {
 }  # fmt: skip
 
 
-def _library(folder: Path, texts: list[str], lang: str, headers: bool) -> InputSpec:
+def _library(
+    folder: Path, texts: list[str], lang: str, headers: bool, region: bool = False
+) -> InputSpec:
     folder.mkdir()
     header = folder / "api.h"
-    header.write_text(
-        "\n".join(t.replace("@", str(i)) for i, t in enumerate(texts)) + "\n"
-    )
+    declared_text = "\n".join(t.replace("@", str(i)) for i, t in enumerate(texts))
+    if region:
+        declared_text = (
+            f"#pragma GCC visibility push(default)\n{declared_text}\n"
+            "#pragma GCC visibility pop"
+        )
+    header.write_text(declared_text + "\n")
     source = folder / ("api.c" if lang == "c" else "api.cpp")
     # Defines every ``f`` from its own declaration, whatever it takes.
     bodies = []
@@ -276,13 +360,17 @@ def _library(folder: Path, texts: list[str], lang: str, headers: bool) -> InputS
 
 
 def _effects(
-    folder: Path, rows: dict[str, tuple[str, str, str, str]], lang: str, lane: str
+    folder: Path,
+    rows: dict[str, tuple[str, str, str, str]],
+    lang: str,
+    lane: str,
+    region: bool = False,
 ) -> dict[str, str]:
     """Each row's strongest reported effect."""
     names = [name for name, row in rows.items() if lang in row[3].split()]
     headers = lane != "debug"
     old, new = (
-        _library(folder / side, [rows[n][at] for n in names], lang, headers)
+        _library(folder / side, [rows[n][at] for n in names], lang, headers, region)
         for at, side in enumerate(("old", "new"))
     )
     request = CompareRequest(old, new, lang=lang, frontend=lane if headers else "auto")
@@ -310,6 +398,42 @@ def test_the_edit_decides_and_not_how_the_type_is_spelled(tmp_path, lang, lane):
         # Without headers a source-only effect is a risk, not a break.
         expected = {n: BREAK if e == BREAK else SAME for n, e in expected.items()}
     assert _effects(tmp_path, ROWS, lang, lane) == expected
+
+
+@pytest.mark.parametrize("lang", ["c", "c++"])
+def test_a_visibility_region_moves_no_member(tmp_path, lang):
+    """Clang prints the region on every class in it."""
+    expected = {n: row[2] for n, row in ROWS.items() if lang in row[3].split()}
+    assert _effects(tmp_path, ROWS, lang, "clang", region=True) == expected
+
+
+@pytest.mark.parametrize("lang", ["c", "c++"])
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+@pytest.mark.parametrize(
+    ("row", "word"),
+    [
+        ("tag_removed", "union"),
+        ("struct_tag_removed", "struct"),
+        ("enum_tag_removed", "enum"),
+        ("tag_added", "struct"),
+        ("enum_tag_added", "enum"),
+    ],
+)
+def test_the_compilers_say_who_loses_a_tag(tmp_path, lang, compiler, row, word):
+    """The rows' expectation, from a client that says ``struct T``."""
+    accepted = []
+    for text in ROWS[row][:2]:
+        client = tmp_path / "client.c"
+        client.write_text(
+            text.replace("@", "0")
+            + f"\nint g(void) {{ {word} T0 v; return sizeof v; }}\n"
+        )
+        run = subprocess.run(
+            [compiler, "-x", lang, "-w", "-fsyntax-only", str(client)],
+            capture_output=True,
+        )
+        accepted.append(run.returncode == 0)
+    assert accepted == ([True, False] if "removed" in row else [False, True])
 
 
 @pytest.mark.parametrize("lang", ["c", "c++"])

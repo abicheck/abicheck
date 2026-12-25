@@ -19,6 +19,7 @@ from ..model.resolved_type import (
     ALIGNMENT_SLOT,
     FIELD_SLOT,
     RETURN_SLOT,
+    TAG_SLOT,
     TYPEDEF_SLOT,
     VARIABLE_SLOT,
     RType,
@@ -53,6 +54,7 @@ _RECORDS = {
     "DW_TAG_class_type": "class",
     "DW_TAG_union_type": "union",
 }
+_TAGS = {**_RECORDS, "DW_TAG_enumeration_type": "enum"}
 _TEMPLATE_PARAMETERS = frozenset(
     {"DW_TAG_template_type_param", "DW_TAG_template_value_param"}
 )
@@ -83,6 +85,8 @@ class SlotTypes:
         self._typedefs: dict[str, str | None] = {}
         #: Alias -> the bytes its attribute aligns to, 0 when units disagree.
         self._alignments: dict[str, int] = {}
+        #: Alias -> the tag of the type it is another name for.
+        self._tags: dict[str, str | None] = {}
         #: Offset of an unnamed record -> its members, spelled with marks.
         self._shapes: dict[int, str] = {}
         #: A record named without the template arguments it has.
@@ -107,6 +111,13 @@ class SlotTypes:
             self._alignments[qualified] = 0
         if self._typedefs.setdefault(qualified, text) != text:
             self._typedefs[qualified] = None
+        target = resolve_type_die(die, cu)
+        if target is not None and target.tag in _TAGS:
+            name = _text(target, "DW_AT_name")
+            if name in ("", qualified.rpartition("::")[2]):
+                tag = f"{_TAGS[target.tag]} {name}".rstrip()
+                if self._tags.setdefault(qualified, tag) != tag:
+                    self._tags[qualified] = None
 
     def text(self, die: Any, cu: Any) -> str | None:
         """The type *die*'s ``DW_AT_type`` gives, for a row of :meth:`table`."""
@@ -302,6 +313,7 @@ class SlotTypes:
                 owner = record.qualified_name or record.name
                 add(slot_key(FIELD_SLOT, owner, field.name), field)
         rows += [(slot_key(TYPEDEF_SLOT, k), v) for k, v in self._typedefs.items()]
+        rows += [(slot_key(TAG_SLOT, k), v) for k, v in self._tags.items()]
         table: dict[str, str] = {}
         dropped: set[str] = set()
         for key, text in rows:

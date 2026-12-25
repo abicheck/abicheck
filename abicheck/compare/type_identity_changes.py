@@ -25,6 +25,7 @@ from ..model import AbiSnapshot, Fact
 from ..model.aggregate_spelling import parse_aggregate
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarations import Function
 from ..model.entities import EmbeddedAggregate, RecordType
 from ..model.qualified_name_split import skip_template_arguments
 from ..model.resolved_type import (
@@ -43,8 +44,12 @@ from ..model.specialization_spelling import (
 )
 from ..name_classification import canonicalize_type_name
 from .alias_alignment import alias_alignment_changes
+from .alias_tags import alias_tag_changes
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
-from .implicit_member_surface import is_same_implicit_transfer
+from .implicit_member_surface import (
+    is_same_implicit_transfer,
+    is_unexported_implicit_member,
+)
 from .named_inline_members import respelled_members
 from .parameter_spellings import enum_parameter_spellings
 from .public_surface import (
@@ -130,6 +135,7 @@ def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_field_changes(old, new, slots),
         *_unnamed_target_changes(old, new, slots),
         *alias_alignment_changes(old, new),
+        *alias_tag_changes(old, new),
     ]
 
 
@@ -182,6 +188,21 @@ def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
     )
 
 
+def _transfers_an_unnamed_record(
+    symbol: str, before: Function, after: Function, slots: ResolvedSlots
+) -> bool:
+    """Whether *symbol* is the implicit copy or move of a class without a name.
+
+    Its own type spells the members of that class, and the field, variable or
+    alias that declares the class reports what became of them."""
+    key = slot_key(parameter_slot(0), symbol)
+    return all(
+        is_unexported_implicit_member(function)
+        and is_record(table.get(key, "").rstrip("&").removesuffix(" const"))
+        for function, table in ((before, slots.old), (after, slots.new))
+    )
+
+
 def _function_changes(
     old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
 ) -> Iterator[Change]:
@@ -189,6 +210,8 @@ def _function_changes(
     for symbol, before, after in iter_matched_function_pairs(
         *reconciled_function_surfaces(old, new)
     ):
+        if _transfers_an_unnamed_record(symbol, before, after, slots):
+            continue
         entity_id = before.entity_id or after.entity_id
         returned = identity_change(
             before.return_type,

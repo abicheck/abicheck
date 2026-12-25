@@ -18,6 +18,7 @@ from ....model.resolved_type import (
     ALIGNMENT_SLOT,
     FIELD_SLOT,
     RETURN_SLOT,
+    TAG_SLOT,
     TYPEDEF_SLOT,
     VARIABLE_SLOT,
     RType,
@@ -36,28 +37,14 @@ from ....model.resolved_type import (
 )
 from ..convention_macros import stored_convention_macros
 from .ast_inner import ast_inner, stated_flag
-from .member_layout import layout_attributes
+from .member_layout import INERT_ATTRIBUTES, layout_attributes
 from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
+from .typedef_tags import own_tag
 from .var_alignment import alias_alignment_bits
 
 __all__ = ["resolved_slot_types"]
 
-#: Attributes of an alias that leave the aliased type unchanged.
-_INERT_ATTRIBUTES = frozenset(
-    {
-        "AnnotateAttr",
-        "AvailabilityAttr",
-        "DeprecatedAttr",
-        "NoDebugAttr",
-        "PreferredNameAttr",
-        "TypeVisibilityAttr",
-        "UnavailableAttr",
-        "UnusedAttr",
-        "VisibilityAttr",
-        "WarnUnusedResultAttr",
-    }
-)
 _POINTERS = {
     "PointerType": "*",
     "LValueReferenceType": "&",
@@ -204,7 +191,7 @@ class _Resolver(NameLookup):
                 raise Unresolved
             return known
         self._aliases[key] = None
-        if _attributes(entity.node) - _INERT_ATTRIBUTES:
+        if _attributes(entity.node) - INERT_ATTRIBUTES:
             raise Unresolved  # more than another name for its target
         children = _type_children(entity.node)
         if len(children) != 1:
@@ -555,7 +542,7 @@ class _Resolver(NameLookup):
             raise Unresolved
         for child in ast_inner(found.node):
             if isinstance(child, dict) and child.get("kind") == "TypeAliasDecl":
-                if _attributes(child) - _INERT_ATTRIBUTES:
+                if _attributes(child) - INERT_ATTRIBUTES:
                     break
                 names = {
                     str(p.get("name")): value
@@ -601,7 +588,7 @@ class _Resolver(NameLookup):
 
 def _enum_shape(node: dict[str, Any]) -> str:
     """An unnamed enum by its size: another enumerator leaves the type alone."""
-    if _attributes(node):
+    if _attributes(node) - INERT_ATTRIBUTES:
         raise Unresolved
     fixed = node.get("fixedUnderlyingType")
     if isinstance(fixed, dict):
@@ -772,10 +759,11 @@ def resolved_slot_types(
         entity = scopes.by_id.get(str(entry.node.get("id")))
         if entity is None or entry.in_template or foreign(entry.file):
             continue
-        key = slot_key(
-            TYPEDEF_SLOT, "::".join((*entry.scope, str(entry.node.get("name"))))
-        )
-        aligned = alias_alignment_bits(entry.node, _INERT_ATTRIBUTES)
+        name = "::".join((*entry.scope, str(entry.node.get("name"))))
+        if tag := own_tag(entry.node, scopes.by_id):
+            table.setdefault(slot_key(TAG_SLOT, name), tag)
+        key = slot_key(TYPEDEF_SLOT, name)
+        aligned = alias_alignment_bits(entry.node, INERT_ATTRIBUTES)
         if aligned is not None:
             conflicts.add(key)
             key, text = key.replace(TYPEDEF_SLOT, ALIGNMENT_SLOT, 1), str(aligned)
