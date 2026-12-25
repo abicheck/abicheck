@@ -52,6 +52,7 @@ from operator import getitem, itemgetter
 from typing import TYPE_CHECKING, NamedTuple
 
 from abiforge.model import edit_model as _model
+from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import CONSTRUCTS as API_NAME_CONSTRUCTS
 from abiforge.model.binary_facts_seed import CONSTRUCTS as BINARY_FACT_CONSTRUCTS
 from abiforge.model.config import (
@@ -222,6 +223,15 @@ CONSTRUCTS: tuple[Construct, ...] = (
     Construct("abi_tag", _CXX),
     Construct("hidden_friend", _CXX),
     Construct("using_declaration", _CXX),
+    # The members, callback types and names of ``edit_model_api``.
+    Construct("method", _CXX),
+    Construct("special_member", _CXX),
+    Construct("operator_function", _CXX),
+    Construct("static_member", _CXX),
+    Construct("callback", _BOTH),
+    Construct("anonymous_member", _BOTH),
+    Construct("forward_declaration", _BOTH),
+    Construct("attribute", _BOTH),
 )
 CONSTRUCT_BY_NAME: dict[str, Construct] = {c.name: c for c in CONSTRUCTS}
 
@@ -380,6 +390,12 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "bt": "struct",
     "sm": "function",
     **BINARY_FACT_CONSTRUCTS,
+    # The API basis seeds (abiforge.model.api_basis)
+    **{
+        family.role(name): fixture.construct
+        for family in API_FAMILIES
+        for name, fixture in family.fixtures.items()
+    },
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",
     "src.inl": "inline_function",
@@ -400,6 +416,7 @@ ROLE_CONSTRUCT: dict[str, str] = {
 # Roles that only admit an operator to a seed (``Seed.gate_role``).
 GATE_ROLES = frozenset(
     {
+        *(family.gate for family in API_FAMILIES),
         "alt.gate",
         "xa.gate",
         "src.gate",

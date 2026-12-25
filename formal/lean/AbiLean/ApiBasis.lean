@@ -1,0 +1,21 @@
+import AbiLean.ApiBasis.Methods
+import AbiLean.ApiBasis.Special
+import AbiLean.ApiBasis.Constants
+import AbiLean.ApiBasis.CTypes
+import AbiLean.ApiBasis.Templates
+import AbiLean.ApiBasis.Names
+import AbiLean.ApiBasis.Layout
+
+/-! Every computed row, in family order. -/
+namespace AbiLean.ApiBasis
+
+def rows : List Row :=
+  Methods.rows ++
+  Special.rows ++
+  Constants.rows ++
+  CTypes.rows ++
+  Templates.rows ++
+  Names.rows ++
+  Layout.rows
+
+end AbiLean.ApiBasis

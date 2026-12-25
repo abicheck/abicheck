@@ -159,6 +159,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"INLINE_NAMESPACE_VERSION_BUMPED"}),
         # A source-namespace fact: abicheck reads it from declarations (DWARF
         # or headers), never from a bare export table (in_source_declaration_index).
+        edit_classes=("inline_namespace/inline_namespace_bumped",),
     ),
     _op(
         "experimental_api_graduated",
@@ -382,6 +383,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="API_BREAK",
         verdict_max="API_BREAK",
         **_HEADERS,
+        edit_classes=("using_declaration/using_removed",),
     ),
     _op(
         "unnamed_type_api_added",
@@ -412,6 +414,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max=None,
         **_HEADERS,
+        edit_classes=("inline_function/inline_body_refactored",),
     ),
     _op(
         "cpu_dispatch_variants_dropped",

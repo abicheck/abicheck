@@ -18,6 +18,7 @@ C shapes are C89 and also compile as C++ (the C++ seed has the same core).
 
 from __future__ import annotations
 
+from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import CLIENTS as NAME_CLIENTS
 from abiforge.model.binary_facts_seed import CLIENTS as BINARY_FACT_CLIENTS
 from abiforge.model.fragments import LAYOUT_FIXTURES, consumer_text
@@ -496,4 +497,6 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_lifetime": {"destruction": _LIFETIME_DESTRUCTION},
     "cxx_names": dict(NAME_CLIENTS),
     **BINARY_FACT_CLIENTS,
+    # One program per family, one output line per fixture.
+    **{family.seed: {"uses": family.client} for family in API_FAMILIES},
 }

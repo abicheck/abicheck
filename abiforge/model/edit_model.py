@@ -9,7 +9,8 @@ uncovered gap in the report and the ledger
 (``abiforge.model.space.edit_classes_without_operator``), never a class that is
 left out. ``tests/test_edit_corpus_edit_axis.py`` checks both directions.
 
-The model splits ten constructs:
+This module splits ten constructs (``edit_model_api`` splits the member
+functions, macros, callbacks and names a header is mostly made of):
 
 ``struct`` (record layout)
     A member edit is described by *operation* x *position* x *effect*:
@@ -79,6 +80,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
+
+from abiforge.model import edit_model_api as _api
 
 
 @dataclass(frozen=True)
@@ -552,7 +555,15 @@ EDIT_MODEL: dict[str, tuple[EditClass, ...]] = {
     "enum_class": _enum_edits("enum_class"),
     "variable": VARIABLE_EDIT_CLASSES,
     "typedef": TYPEDEF_EDIT_CLASSES,
-    "template": TEMPLATE_EDIT_CLASSES,
+    "template": TEMPLATE_EDIT_CLASSES
+    + tuple(EditClass("template", n, d) for n, d in _api.TEMPLATE_MORE),
+    **{
+        con: tuple(
+            EditClass(con, n, d, _CXX_ONLY if f"{con}/{n}" in _api.CXX_ONLY else None)
+            for n, d in split
+        )
+        for con, split in _api.SPLITS.items()
+    },
 }
 
 

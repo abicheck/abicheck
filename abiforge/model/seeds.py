@@ -18,6 +18,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import (
     HEADER as NM_HEADER,
     ROLES as NM_ROLES,
@@ -2038,6 +2039,21 @@ BTF_SEED = _fact_seed("c_btf", BTF_GATE, BTF_ROLES)
 SPIRV_SEED = _fact_seed("c_sycl_mod", SPIRV_GATE, SPIRV_ROLES)
 
 
+# Declaration edits of a public header (``abiforge.model.api_basis``;
+# ``abiforge.operators.api_basis``), one gated seed per family.
+API_BASIS_SEEDS: tuple[Seed, ...] = tuple(
+    Seed(
+        f.seed,
+        f.lang,
+        f.header_template,
+        f.source_template,
+        f.roles,
+        gate_role=f.gate,
+    )
+    for f in API_FAMILIES
+)
+
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -2061,5 +2077,6 @@ SEEDS: tuple[Seed, ...] = (
     FACTS_SEED,
     BTF_SEED,
     SPIRV_SEED,
+    *API_BASIS_SEEDS,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}
