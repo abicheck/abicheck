@@ -82,7 +82,10 @@ Purpose and claims: `README.md`.
   declaration; a seed with a `gate_role` (`c_elf_alt`, `cxx_alt`) takes only
   operators naming that role. `extra_files` adds further files to the tree: a
   header the public header includes but the dump is not given (a private
-  header) or another translation unit compiled into the library.
+  header) or another translation unit compiled into the library. A role that
+  needs an expensive standard header (`<functional>`, `<string>`) goes on a
+  dedicated gated seed such as `cxx_callback`: every cell of a seed parses all
+  of its includes.
 - **Configs** (`model/config.py`): a `Config` is one library build (standard,
   producer, flags, evidence and, for `headers`, `stripped` (the `{B,H}` primary
   configuration: no DWARF, so no `.debug_*` section) and the header backend: castxml,
