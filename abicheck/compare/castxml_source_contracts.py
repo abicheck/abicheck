@@ -11,11 +11,13 @@ from ..detector_registry import registry
 from ..model import castxml_source_contract as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.concept_constraint import (
     NATIVE_TEXT_CONSTRAINTS,
     constraint_declaration_name,
     normalize_written_constraint_key,
     split_table_key,
+    written_bound_implies,
 )
 from .concept_constraints import diff_concept_constraint_tables
 
@@ -126,6 +128,35 @@ def _specializations(
     return changes
 
 
+def _only_loosened(prior: str, current: str) -> bool:
+    """Whether the constructor is explicit for no argument it was not before."""
+    if prior in ("explicit", "explicit(true)"):
+        return True
+    if current in ("implicit", "explicit(false)"):
+        return True
+    return written_bound_implies(
+        current.removeprefix("explicit(").removesuffix(")"),
+        prior.removeprefix("explicit(").removesuffix(")"),
+    )
+
+
+def _explicit_change(name: str, prior: str, current: str) -> Change:
+    change = Change(
+        kind=ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
+        symbol=name,
+        description=f"Conditional explicit specifier changed: {name}",
+        old_value=prior,
+        new_value=current,
+    )
+    if _only_loosened(prior, current):
+        change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
+        change.modulation_rule = "explicit_condition.only_loosened"
+        change.modulation_reason = (
+            "Every implicit conversion the old condition allowed is still allowed."
+        )
+    return change
+
+
 def _has_source_contracts(
     old: AbiSnapshot, new: AbiSnapshot
 ) -> tuple[bool, str | None]:
@@ -172,16 +203,19 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
             subject="Variable template initializer",
         )
     )
+    old_rows, new_rows = old_families[keys.EXPLICIT], new_families[keys.EXPLICIT]
+    changes.extend(
+        _explicit_change(name, old_rows[name], new_rows[name])
+        for name in sorted(old_rows.keys() & new_rows.keys())
+        if old_rows[name] != new_rows[name]
+        # The declaration's own flag reports `explicit` that came or went whole.
+        and any(map(keys.is_conditional_explicit, (old_rows[name], new_rows[name])))
+    )
     for prefix, kind, description in (
         (
             keys.MODULE_MEMBER,
             ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED,
             "Direct module visibility changed",
-        ),
-        (
-            keys.EXPLICIT,
-            ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
-            "Conditional explicit specifier changed",
         ),
         (
             keys.RECEIVER,
@@ -198,11 +232,6 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
         for name in sorted(old_rows.keys() & new_rows.keys()):
             prior, current = old_rows[name], new_rows[name]
             if prior == current:
-                continue
-            if prefix == keys.EXPLICIT and not any(
-                keys.is_conditional_explicit(expression)
-                for expression in (prior, current)
-            ):
                 continue
             changes.append(
                 Change(

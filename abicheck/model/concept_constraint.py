@@ -57,6 +57,7 @@ __all__ = [
     "normalize_written_constraint_key",
     "ref_atom_body",
     "split_table_key",
+    "written_bound_implies",
 ]
 
 CONJUNCTIVE_PREFIX = "conj:"
@@ -215,6 +216,30 @@ def _implies(stated: str, wanted: str) -> bool:
     if constant == wanted_constant:
         return strict or not wanted_strict
     return (constant < wanted_constant) == (direction == "<")
+
+
+def written_bound_implies(stated: str, wanted: str) -> bool:
+    """Whether the written comparison *stated* implies *wanted*.
+
+    Only ``sizeof``/``alignof`` of one template parameter, named by its
+    position, against a decimal constant is read. Any other operand is a name
+    that can mean another type in each version, and implies nothing.
+    """
+
+    def atom(text: str) -> str:
+        match = re.fullmatch(
+            r"((?:sizeof|alignof)\s*\(type-param(?:-\d+)+\))\s*([<>]=?)\s*(\d+)",
+            text.strip(),
+        )
+        if match is None:
+            return ""
+        operand, opcode, constant = match.groups()
+        return encode_bound_atom(
+            "written", constraint_digest(operand), opcode, int(constant)
+        )
+
+    ours, theirs = atom(stated), atom(wanted)
+    return bool(ours and theirs) and _implies(ours, theirs)
 
 
 def dependent_atom_base(atom: str) -> str | None:

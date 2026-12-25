@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import json
 import platform
+import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -73,12 +75,160 @@ def test_uninstantiated_conversion(tmp_path: Path, backend: str) -> None:
         snapshots[side] = load_snapshot(path)
 
     result = compare(snapshots["old"], snapshots["new"])
-    assert result.verdict == Verdict.COMPATIBLE_WITH_RISK
+    # The client above compiled against the old header alone.
+    assert result.verdict == Verdict.API_BREAK
     changes = result.changes
     assert [(c.kind, c.symbol) for c in changes] == [
         (ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED, "api::Box::Box(type-param-0)")
     ]
     assert not compare(snapshots["old"], snapshots["control"]).changes
+
+
+_ARGUMENTS = ("char", "short", "int", "long", "long double")
+
+
+def _implicit_conversions(condition: str, wide: str = "int") -> set[str]:
+    """The argument types g++ lets convert to ``Box`` implicitly."""
+    asks = " ".join(f'ask<{t}>("{t}");' for t in _ARGUMENTS)
+    program = f"""
+        #include <cstdio>
+        #include <type_traits>
+        using W = {wide};
+        template<class T> struct Box {{ explicit({condition}) Box(T) {{}} }};
+        template<class T> void ask(const char *name) {{
+          if (std::is_convertible_v<T, Box<T>>) std::puts(name);
+        }}
+        int main() {{ {asks} }}
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp) / "ask"
+        subprocess.run(
+            ["g++", "-std=c++20", "-x", "c++", "-", "-o", exe],
+            input=program,
+            text=True,
+            check=True,
+            timeout=30,
+        )
+        run = subprocess.run([exe], capture_output=True, text=True, check=True)
+    return set(run.stdout.splitlines())
+
+
+def _condition_change(old: str, new: str) -> Verdict:
+    before, after = (
+        AbiSnapshot(
+            library="libbox.so",
+            version=version,
+            from_headers=True,
+            castxml_source_contracts={
+                "clang:conditional-explicit-only": "1",
+                # As both frontends store it: the parameter by its position.
+                "clang:explicit Box::Box(type-param-0)": "explicit("
+                + re.sub(r"\bT\b", "type-param-0", condition)
+                + ")",
+            },
+        )
+        for version, condition in (("1", old), ("2", new))
+    )
+    result = compare(before, after)
+    assert [c.kind for c in result.changes] == [
+        ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED
+    ]
+    return result.verdict
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("g++") is None, reason="Requires GCC C++20")
+@pytest.mark.parametrize(
+    ("old", "new", "proven"),
+    [
+        ("sizeof(T)>4", "sizeof(T)>2", False),
+        ("sizeof(T)>=4", "sizeof(T)>=2", False),
+        ("sizeof(T)>4", "sizeof(T)>=4", False),
+        ("sizeof(T)<4", "sizeof(T)<8", False),
+        ("sizeof(T)>2", "sizeof(T)<=2", False),
+        ("sizeof(T)>2", "!(sizeof(T)>2)", False),
+        ("sizeof(T)>4", "alignof(T)>2", False),
+        ("sizeof(T)>2&&alignof(T)>4", "sizeof(T)>2", False),
+        # Looser only by arithmetic the comparison does not do: not proven.
+        ("sizeof(T)>2", "sizeof(T)>2+2", False),
+        ("sizeof(T)>2", "sizeof(T)>4", True),
+        ("sizeof(T)>=4", "sizeof(T)>4", True),
+        ("sizeof(T)<8", "sizeof(T)<=4", True),
+        ("alignof(T)>1", "alignof(T)>=8", True),
+    ],
+)
+def test_only_a_proven_looser_condition_is_no_source_break(
+    old: str, new: str, proven: bool
+) -> None:
+    lost = _implicit_conversions(old) - _implicit_conversions(new)
+    verdict = _condition_change(old, new)
+    assert verdict == (Verdict.COMPATIBLE_WITH_RISK if proven else Verdict.API_BREAK), (
+        lost
+    )
+    if lost:
+        assert verdict == Verdict.API_BREAK
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("g++") is None, reason="Requires GCC C++20")
+def test_a_looser_bound_on_a_retargeted_alias_proves_nothing() -> None:
+    old, new = "sizeof(W)>4", "sizeof(W)>6"
+    assert _implicit_conversions(old, "int") == set(_ARGUMENTS)
+    assert _implicit_conversions(new, "long") == set()
+    assert _condition_change(old, new) == Verdict.API_BREAK
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "verdict"),
+    [
+        (
+            "explicit",
+            "explicit(sizeof(type-param-0) > 4)",
+            Verdict.COMPATIBLE_WITH_RISK,
+        ),
+        (
+            "explicit(sizeof(type-param-0) > 4)",
+            "implicit",
+            Verdict.COMPATIBLE_WITH_RISK,
+        ),
+        (
+            "explicit(sizeof(type-param-0) > 2)",
+            "explicit(sizeof(type-param-0) > 4)",
+            Verdict.COMPATIBLE_WITH_RISK,
+        ),
+        ("implicit", "explicit(sizeof(type-param-0) > 4)", Verdict.API_BREAK),
+        ("explicit(sizeof(type-param-0) > 4)", "explicit", Verdict.API_BREAK),
+        (
+            "explicit(is_wide<type-param-0>)",
+            "explicit(is_large<type-param-0>)",
+            Verdict.API_BREAK,
+        ),
+        # One name, two types: `W` can be int in one version and long in the
+        # next, and `type-param-0` is another argument than `type-param-1`.
+        ("explicit(sizeof(W) > 4)", "explicit(sizeof(W) > 6)", Verdict.API_BREAK),
+        (
+            "explicit(sizeof(type-param-0) > 4)",
+            "explicit(sizeof(type-param-1) > 8)",
+            Verdict.API_BREAK,
+        ),
+        (
+            "explicit(sizeof(type-param-0::type) > 4)",
+            "explicit(sizeof(type-param-0::type) > 8)",
+            Verdict.API_BREAK,
+        ),
+    ],
+)
+def test_native_conditions(old: str, new: str, verdict: Verdict) -> None:
+    """``explicit`` for every argument, and for none, are the two ends."""
+    before, after = (
+        AbiSnapshot(
+            library="libbox.so",
+            version=value,
+            castxml_source_contracts={"explicit Box::Box(type-param-0)": value},
+        )
+        for value in (old, new)
+    )
+    assert compare(before, after).verdict == verdict
 
 
 @pytest.mark.integration

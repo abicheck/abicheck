@@ -134,6 +134,9 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CONCEPT_TIGHTENED: (
         "header constraint tables (compare/concept_constraints) or L4 source replay"
     ),
+    ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED: (
+        "written constructor conditions (compare/castxml_source_contracts)"
+    ),
     ChangeKind.CONCEPT_REMOVED: "public header concept tables (compare/concept_constraints)",
     ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED: (
         "header template parameter lists (compare/template_declarations)"

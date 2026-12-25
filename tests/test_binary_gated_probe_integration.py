@@ -280,6 +280,14 @@ PROBES: dict[str, Probe] = {
         "int f(int x) { return x; }",
         rich="sources",
     ),
+    "ctor_explicit_condition_changed": _inline(
+        "template <class T> struct Box { explicit(sizeof(T) > 4) Box(T) {} };\n"
+        "int anchor();",
+        "template <class T> struct Box { explicit(sizeof(T) > 2) Box(T) {} };\n"
+        "int anchor();",
+        "int anchor() { return 1; }",
+        header_flags=("--set", "compile.std=c++20"),
+    ),
     "concept_tightened": _inline(
         "template <class T> concept Small = requires(T t) { t + t; };\n"
         "template <Small T> T id(T x) { return x; }\nint f(int);",

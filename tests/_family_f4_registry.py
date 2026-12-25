@@ -173,6 +173,9 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # The stored `explicit(<condition>)` row of a constructor.
+    "abicheck.compare.castxml_source_contracts::_only_loosened::affix.removeprefix:'explicit('": "own_format",
+    "abicheck.compare.castxml_source_contracts::_only_loosened::affix.removesuffix:')'": "own_format",
     # Special members, source-name rows and the `operator delete[]` encoding.
     "abicheck.compare.array_cookie::<module>::re:'_ZN.+daE(?P<parameters>.+)'": "grammar",
     "abicheck.compare.implicit_member_surface::<module>::re:'<.*>'": "spelling",
