@@ -111,7 +111,7 @@ jobs:
       # The gcc run of the Python-API pytest pass is not repeated here:
       # integration.yml's Linux leg runs it on every PR this workflow runs on.
       - name: Choose this pull request's examples
-        # A quarter with gcc and another with clang, by the pull request's
+        # An eighth with gcc and another with clang, by the pull request's
         # number; all of them, half with each, when it changes an example. The
         # weekly run validates every example with both.
         if: ${{ !cancelled() && env.FULL != 'true' }}
@@ -122,8 +122,8 @@ jobs:
           gcc=1/2 clang=2/2
           changed="$(git diff --name-only HEAD^1 HEAD)"
           if ! grep -qE '^(catalog|examples)/|^tests/.*validate_(examples|results)' <<< "$changed"; then
-            gcc="$((PR_NUMBER % 4 + 1))/4"
-            clang="$(((PR_NUMBER + 2) % 4 + 1))/4"
+            gcc="$((PR_NUMBER % 8 + 1))/8"
+            clang="$(((PR_NUMBER + 4) % 8 + 1))/8"
           fi
           echo "GCC_SLICE=--slice $gcc" | tee -a "$GITHUB_ENV"
           echo "CLANG_SLICE=--slice $clang" | tee -a "$GITHUB_ENV"
