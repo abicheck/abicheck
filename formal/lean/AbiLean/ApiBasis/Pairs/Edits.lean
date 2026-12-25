@@ -421,7 +421,8 @@ def edits : List Edit := [
   ⟨"function_template_removed", dropName "pc_min", ""⟩,
   ⟨"function_template_added", addName "pc_fresh_abs", ""⟩,
   ⟨"function_template_overloaded", addName "pc_max of three", ""⟩,
-  ⟨"function_template_signature", dropName "pc_max", ""⟩,
+  ⟨"function_template_signature", fun r =>
+    if r.names.contains "pc_max of three" then none else dropName "pc_max" r, ""⟩,
   ⟨"partial_removed", onBox ({ · with pointers := false }), ""⟩,
   ⟨"partial_added", addName "PcBox<T, 7>", ""⟩,
   ⟨"alias_changed", onBox ({ · with wide := 5 }), ""⟩,

@@ -285,6 +285,12 @@ current emitter, which is unchanged.
 `false-clean` — a gcc-backend dump reports a gained export or a lost `inline` as a plain addition.
 <!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_keeps_an_unexported_declaration_public -->
 
+#### A member removed and another of its type put in its place reads as a rename (2026-12-25)
+
+**Status (2026-12-25): OPEN — the two are the same header text.** A release that drops `int id` and puts an unrelated `int fresh` at the same offset is reported as `FIELD_RENAMED` (`API_BREAK`): both names are in the finding, and the source does not compile, but an old program still runs only when the library kept the member's meaning. A binary and its headers do not say whether it did. When the types differ, the pair reads as a removed and changed member and is `BREAKING`. The generated pairs of edits (`abiforge/model/pairs`) insert members of another type for this reason.
+`false-clean` — a binary break of a program built before reads as a source break.
+<!-- canary: tests/test_replaced_declaration.py::test_a_member_in_the_place_of_another_reads_as_a_rename -->
+
 #### An inline default constructor that ends aggregate initialization is not reported (2026-12-25)
 
 **Status (2026-12-25): OPEN.** `struct S { int a; int b; };` gains `S() {}`, and `S s = {1, 2};` stops compiling. The comparison reports a compatible change. In C++11 to C++17, `S() = default;` keeps the class an aggregate, and no snapshot field says which of the two an inline constructor is. The Clang AST has it (`explicitlyDefaulted`), CastXML's output does not, so a fix needs an extracted fact with an unknown value for CastXML. Every other first constructor is reported. Owner: `abicheck/compare/aggregate_initialization.py`.

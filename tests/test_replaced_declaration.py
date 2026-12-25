@@ -14,9 +14,17 @@ from __future__ import annotations
 
 import pytest
 
+from abicheck.checker import Verdict, compare
 from abicheck.compare.replaced_declaration import replaced_declarations
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol
-from abicheck.model import AbiSnapshot, AccessLevel, Function, Param
+from abicheck.model import (
+    AbiSnapshot,
+    AccessLevel,
+    Function,
+    Param,
+    RecordType,
+    TypeField,
+)
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fact import replace_with_fact_sync
 
@@ -142,3 +150,26 @@ def test_without_headers_no_pair_is_claimed() -> None:
     old, bare = _snapshot(BASE), _snapshot(new)
     bare.from_headers = False
     assert _kinds(old, bare) == []
+
+
+@pytest.mark.known_gap_canary
+def test_a_member_in_the_place_of_another_reads_as_a_rename() -> None:
+    """``int id`` goes and an unrelated ``int fresh`` takes its bytes: a break for
+    a program built before, which the headers cannot tell from a rename."""
+
+    def record(first: str) -> AbiSnapshot:
+        fields = [
+            TypeField(name=first, type="int", offset_bits=0),
+            TypeField(name="last", type="int", offset_bits=32),
+        ]
+        side = _snapshot(BASE)
+        side.declarations.types = [
+            RecordType(
+                name="R", kind="struct", size_bits=64, alignment_bits=32, fields=fields
+            )
+        ]
+        return side
+
+    result = compare(record("id"), record("fresh"))
+    assert [c.kind for c in result.changes] == [ChangeKind.FIELD_RENAMED]
+    assert result.verdict is Verdict.API_BREAK

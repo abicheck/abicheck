@@ -270,6 +270,15 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
+    "replaced_declarations": DetectorInputs(
+        tolerates={
+            "cxx_source_names": "names the inline namespaces a caller does not "
+            "write; without them a function that moved into one is not paired",
+            "canonical_ir": _CANONICAL,
+            "declarations.types": _LOOKUP,
+            "from_headers": _FROM_HEADERS,
+        },
+    ),
     "var_deprecated": DetectorInputs(
         tolerates={
             "declarations.typedefs": _LOOKUP,

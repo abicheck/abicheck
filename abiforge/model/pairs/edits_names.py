@@ -12,6 +12,7 @@ from abiforge.model.pairs.changes import (
     replace_entry,
     set_function,
     set_text,
+    without,
 )
 from abiforge.model.pairs.release import (
     Function,
@@ -203,7 +204,11 @@ NAMES: tuple[Edit, ...] = (  # -- macros, constants, inline functions and object
     Edit(
         "function_template_signature",
         ("template/function_template_signature_changed",),
-        set_text("max", "(T a, T b)", "(T a, T b, T c)"),
+        # The overload of three is that function already.
+        all_of(
+            without("texts", "max3"),
+            set_text("max", "(T a, T b)", "(T a, T b, T c)"),
+        ),
     ),
     Edit(
         "partial_removed",

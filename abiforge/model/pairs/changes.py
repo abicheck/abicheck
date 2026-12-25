@@ -97,6 +97,16 @@ def replace_entry(table: str, name: str, value: object) -> Change:
     return change
 
 
+def without(table: str, name: str) -> Change:
+    """Nothing, in a release that has no *name*."""
+
+    def change(r: Release) -> None:
+        if name in getattr(r, table):
+            raise Gone(f"a free name {name}")
+
+    return change
+
+
 def all_of(*changes: Change) -> Change:
     def change(r: Release) -> None:
         for c in changes:
