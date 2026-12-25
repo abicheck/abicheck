@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import NamedTuple
 
 #: ``<scope>::<name>`` -> JSON list of the :func:`encode_member` targets.
@@ -164,6 +164,23 @@ def attribute_vocabulary(table: Mapping[str, str]) -> frozenset[str]:
     """The contract attributes *table* would record on a function."""
     listed = table.get(SCOPES_MODELLED)
     return FIRST_ATTRIBUTES if listed is None else frozenset(listed.split(","))
+
+
+def without_inline_namespaces(inline: Iterable[str]) -> Callable[[str], str]:
+    """Reads the names in a text as a caller may write them, without the
+    components of the *inline* namespaces."""
+    spaces = sorted(inline, key=len, reverse=True)
+    if not spaces:
+        return lambda text: text
+
+    def outer(match: re.Match[str]) -> str:
+        space = match[1]
+        while space in spaces:
+            space = space.rpartition("::")[0]
+        return f"{space}::" if space else ""
+
+    pattern = re.compile(rf"(?<!\w)(?<!\w::)({'|'.join(map(re.escape, spaces))})::")
+    return lambda text: pattern.sub(outer, text)
 
 
 def friend_only_classes(table: Mapping[str, str]) -> frozenset[str]:

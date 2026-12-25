@@ -23,9 +23,11 @@ from .aggregate_initialization import lost_aggregate_initialization
 from .constructor_replacement import pair_constructor_replacements
 from .edge_query import export_table_covered
 from .header_overloads import lost_header_overloads
+from .hidden_friend import finish_friend_changes
 from .instantiation_replacement import pair_instantiation_replacements
 from .parameter_replacement import pair_parameter_replacements
 from .reexported_names import drop_moved_inline_removals
+from .short_names import drop_renamed_slots
 
 __all__ = ["finish_function_changes", "grade_declaration_removed_export_kept"]
 
@@ -61,7 +63,11 @@ def finish_function_changes(
 ) -> list[Change]:
     """The functions detector's closing pass: pair provable parameter
     replacements, then grade removals whose export survives."""
-    changes = drop_moved_inline_removals(changes, old, new)
+    changes = finish_friend_changes(
+        drop_renamed_slots(drop_moved_inline_removals(changes, old, new), old, new),
+        old,
+        new,
+    )
     changes.extend(lost_header_overloads(old, new, changes, functions))
     changes.extend(lost_aggregate_initialization(old, new))
     # Grade first: a removal whose export survives is not a replaced

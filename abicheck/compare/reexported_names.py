@@ -6,32 +6,45 @@ name) leaves every use of ``old_ns::S`` compiling, now naming ``new_ns::S``.
 The class is then compared with its new self instead of read as removed. Only
 what a caller compiles itself is kept this way: an exported member's symbol
 spells the new scope, and an existing caller still misses the old one.
+
+A removal is dropped only where the two declarations are proved alike
+(``declaration_equality``). A function that came back deleted, without a
+default argument or with another result did not keep its callers.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING
 
+from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.surface_facts import is_binary_exported
+from .declaration_equality import (
+    renamer,
+    same_class_rows,
+    same_function,
+    same_record,
+)
 
 if TYPE_CHECKING:
-    from ..model import AbiSnapshot, Function
+    from ..model import AbiSnapshot, EnumType, Function, RecordType
     from ..model.change import Change
 
 __all__ = [
     "drop_moved_inline_removals",
+    "enumerators_offered",
+    "moved_unchanged",
     "reexported_names",
     "removed_names",
+    "type_removed",
 ]
 
 
 def reexported_names(snap: AbiSnapshot) -> dict[str, str]:
     """``{name: the type it names}`` for each class or enumeration *snap*
-    offers under a name of another scope."""
+    offers under a name of another scope, the member types of one included."""
     declared = {
         *(t.qualified_name or t.name for t in snap.declarations.types),
         *(e.qualified_name or e.name for e in snap.declarations.enums),
@@ -55,7 +68,64 @@ def reexported_names(snap: AbiSnapshot) -> dict[str, str]:
         }
         if len(targets) == 1 and (target := targets.pop()) in declared:
             named[name] = target
+    if named:
+        named |= {
+            f"{alias}::{member}": f"{target}::{member}"
+            for alias, target in named.items()
+            for name in declared
+            if name.startswith(prefix := f"{target}::")
+            and (member := name[len(prefix) :])
+        }
     return {alias: target for alias, target in named.items() if alias not in declared}
+
+
+def type_removed(type_: RecordType | EnumType, what: str = "Type") -> Change:
+    return make_change(
+        ChangeKind.TYPE_REMOVED,
+        symbol=type_.name,
+        description=f"{what} removed: {type_.name}",
+        entity_id=type_.entity_id,
+    )
+
+
+def moved_unchanged(
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    before: RecordType,
+    after: RecordType,
+    names: Mapping[str, str],
+) -> bool:
+    """Whether a moved class kept what no detector compares under its new
+    name: who may name its members, and which operations it offers."""
+    spell_old, spell_new = renamer(names), renamer({})
+    return same_record(
+        before, after, spell_old, spell_new, measured=True
+    ) and same_class_rows(
+        old,
+        new,
+        before.qualified_name or before.name,
+        after.qualified_name or after.name,
+        spell_old,
+        spell_new,
+    )
+
+
+def enumerators_offered(
+    new: AbiSnapshot, before: EnumType, after: EnumType, names: Mapping[str, str]
+) -> bool:
+    """Whether the scope a moved enumeration left still offers the enumerators
+    it put there: a using-declaration of the type brings none of them."""
+    if before.is_scoped or (after.is_scoped and before.is_scoped is None):
+        return True
+    scope = (before.qualified_name or before.name).rpartition("::")[0]
+    if scope in names:
+        return True  # it moved with the class that holds it
+    offered = (new.enum_using_bindings or {}).get(scope) or {}
+    target = after.qualified_name or after.name
+    return all(
+        offered.get(member.name, "").endswith(f"{target}::{member.name}")
+        for member in before.members
+    )
 
 
 def _reexported_functions(snap: AbiSnapshot) -> dict[str, str]:
@@ -74,38 +144,41 @@ def _reexported_functions(snap: AbiSnapshot) -> dict[str, str]:
     return named
 
 
-def _moved(
-    removed: Collection[str],
-    old_functions: Mapping[str, Function],
-    new: AbiSnapshot,
-) -> set[str]:
+def _moved(removed: Collection[str], old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
     """The *removed* functions no library exported that the new headers still
-    declare, once every re-exported name is read as what it names."""
+    declare alike, once every re-exported name is read as what it names."""
     names = {**_reexported_functions(new), **reexported_names(new)}
-    candidates = [
-        symbol
+    inline = keys.family_rows(new.cxx_source_names or {}, keys.INLINE_NAMESPACE)
+    candidates = {
+        symbol: function
         for symbol in removed
-        if (function := old_functions.get(symbol)) is not None
+        if (function := old.function_map.get(symbol)) is not None
         and not is_binary_exported(function)
-    ]
-    if not names or not candidates:
+    }
+    if not (names or inline) or not candidates:
         return set()
     from ..demangle import demangle_batch
 
-    added = [
-        symbol
-        for function in new.declarations.functions
-        if (symbol := function.mangled) not in old_functions
-    ]
-    spelled = demangle_batch([s for s in (*candidates, *added) if s.startswith("_Z")])
-    pattern = re.compile(
-        "|".join(rf"{re.escape(n)}\b" for n in sorted(names, key=len, reverse=True))
+    spelled = demangle_batch(
+        [s for s in (*candidates, *new.function_map) if s.startswith("_Z")]
     )
-    declared = {spelled.get(symbol, symbol) for symbol in added}
+    # A name written before an inline namespace took its declaration in is
+    # still the one a caller writes.
+    spell_old, spell_new = renamer(names), keys.without_inline_namespaces(inline)
+    tables = old.cxx_source_names, new.cxx_source_names
+
+    def written(symbol: str) -> str:
+        # A key abicheck made for a constructor spells its class after a marker.
+        return spelled.get(symbol, symbol).replace("__abicheck_ctor__", "::")
+
+    declared: dict[str, list[Function]] = {}
+    for symbol, function in new.function_map.items():
+        declared.setdefault(spell_new(written(symbol)), []).append(function)
     return {
         symbol
-        for symbol in candidates
-        if pattern.sub(lambda m: names[m[0]], spelled.get(symbol, symbol)) in declared
+        for symbol, function in candidates.items()
+        if len(found := declared.get(spell_old(written(symbol)), [])) == 1
+        and same_function(function, found[0], tables, spell_old, spell_new)
     }
 
 
@@ -118,7 +191,7 @@ def drop_moved_inline_removals(
         for change in changes
         if change.kind is ChangeKind.INLINE_FUNCTION_REMOVED
     }
-    moved = _moved(inline, old.function_map, new) if inline else set()
+    moved = _moved(inline, old, new) if inline else set()
     return [
         change
         for change in changes
@@ -128,8 +201,11 @@ def drop_moved_inline_removals(
 
 
 def removed_names(
-    old_map: Mapping[str, Function], new_map: Mapping[str, Function], new: AbiSnapshot
+    old_map: Mapping[str, Function],
+    new_map: Mapping[str, Function],
+    old: AbiSnapshot,
+    new: AbiSnapshot,
 ) -> set[str]:
     """The keys of *old_map* no function of *new_map* stands for."""
     removed = set(old_map) - set(new_map)
-    return removed - _moved(removed, old_map, new) if removed else removed
+    return removed - _moved(removed, old, new) if removed else removed

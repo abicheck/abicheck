@@ -404,7 +404,7 @@ _CPP_JOIN_TEXT = re.compile(
 #: A contract attribute, or a macro named after one.
 _CONTRACT_ATTRIBUTE_TEXT = re.compile(
     rb"(?i:nodiscard|noreturn|warn_unused|returns_twice|assume_aligned|alloc_(?:size|align))"
-    rb"|(?i:_(?:printf|scanf|format|malloc|pure|const|sentinel)\b)|\b__wur\b"
+    rb"|(?i:_(?:printf|scanf|format|malloc|pure|const|sentinel)_*\b)|\b__wur\b"
     rb"|[(,]\s*_*(?:pure|const|format|format_arg|malloc|sentinel)_*\s*(?:\(|,|\)\s*\))"
 )
 

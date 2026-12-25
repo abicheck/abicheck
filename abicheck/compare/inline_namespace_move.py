@@ -10,12 +10,15 @@ only suggests it, so two symbols have to agree.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.source_name_table import INLINE_NAMESPACE, family_rows
+from ..model.source_name_table import (
+    INLINE_NAMESPACE,
+    family_rows,
+    without_inline_namespaces,
+)
 from .exported_by_mangled import exported_functions_by_mangled
 from .naming_conventions import INLINE_NAMESPACE_MOVE, _strip_inline_ns
 
@@ -24,15 +27,6 @@ if TYPE_CHECKING:
     from ..model.change import Change
 
 __all__ = ["inline_namespace_moves"]
-
-
-def _as_written(name: str, inline: Iterable[str]) -> str:
-    """*name* without the components of the *inline* namespaces."""
-    # The deepest first, while its own spelling still has its outer ones.
-    for namespace in sorted(inline, key=len, reverse=True):
-        parent = namespace.rpartition("::")[0]
-        name = name.replace(f"{namespace}::", f"{parent}::" if parent else "")
-    return name
 
 
 def inline_namespace_moves(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
@@ -52,6 +46,8 @@ def inline_namespace_moves(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     old_inline = family_rows(old.cxx_source_names or {}, INLINE_NAMESPACE)
     new_inline = family_rows(new.cxx_source_names or {}, INLINE_NAMESPACE)
+    old_written = without_inline_namespaces(old_inline)
+    new_written = without_inline_namespaces(new_inline)
     # Every removed symbol, versioned or not: a function can also move into
     # its first inline namespace.
     by_pattern: dict[str, str] = {}
@@ -60,12 +56,12 @@ def inline_namespace_moves(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         name = name_of(mangled, old_map[mangled].name)
         by_pattern.setdefault(_strip_inline_ns(name), mangled)
         full = spelled.get(mangled, name)
-        by_header.setdefault(_as_written(full, old_inline), mangled)
+        by_header.setdefault(old_written(full), mangled)
     suggested, proven = 0, 0
     for mangled in added:
         name = name_of(mangled, new_map[mangled].name)
         full = spelled.get(mangled, name)
-        if (old_inline or new_inline) and _as_written(full, new_inline) in by_header:
+        if (old_inline or new_inline) and new_written(full) in by_header:
             proven += 1
         old_mangled = by_pattern.get(_strip_inline_ns(name))
         if old_mangled is not None and INLINE_NAMESPACE_MOVE.confirmed(

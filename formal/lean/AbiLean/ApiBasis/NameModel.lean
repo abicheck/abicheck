@@ -103,10 +103,15 @@ def denotes (h : Header) : Nat → Scope → List Scope
 /-- Deeper than any chain of names in a row. -/
 def depth : Nat := 4
 
+/-- The class a written name denotes; a name that finds two is ambiguous. -/
 def classAt (h : Header) (written : Scope) : Option Cls :=
-  h.classes.find? fun c => (denotes h depth written).contains c.path
+  match h.classes.filter fun c => (denotes h depth written).contains c.path with
+  | [c] => some c
+  | _ => none
 
 def constructor : String := "{ctor}"
+
+def pathText (p : Scope) : String := "::".intercalate p
 
 /-- Member lookup ([class.member.lookup]): a class's own declarations and
 using-declarations of the name hide every base member. -/
@@ -142,14 +147,32 @@ def roundUp (n a : Nat) : Nat := (n + a - 1) / a * a
 
 def Layout.size (l : Layout) : Nat := roundUp l.used l.align
 
-def Layout.place (l : Layout) (name : String) (w : Nat) : Layout :=
-  let at_ := roundUp l.used w
-  { offsets := l.offsets ++ [(name, at_)], used := at_ + w, align := max l.align w }
+def Layout.place (l : Layout) (name : String) (size align : Nat) : Layout :=
+  let at_ := roundUp l.used align
+  { offsets := l.offsets ++ [(name, at_)], used := at_ + size, align := max l.align align }
+
+def hasConstructor (h : Header) (c : Cls) : Bool :=
+  h.decls.any fun d => d.fn.scope = c.path && d.fn.name = constructor
+
+/-- An aggregate of the C++03 rules: no constructor, no base, no member a
+caller cannot name. -/
+def isAggregate (h : Header) (c : Cls) : Bool :=
+  c.bases.isEmpty && c.fields.all (·.access = .pub) && !hasConstructor h c
+
+/-- The class a member holds, not one it points or refers to. -/
+def embedded : Ty → Option String
+  | .named n => some n
+  | .const t => embedded t
+  | _ => none
 
 /-- A POD for the purpose of layout (Itanium 1.1): only such a base keeps its
 tail padding to itself. -/
-def podForLayout (c : Cls) : Bool :=
-  c.bases.isEmpty && c.fields.all (·.access = .pub)
+def podForLayout (h : Header) : Nat → Cls → Bool
+  | 0, _ => false
+  | n + 1, c => isAggregate h c && c.fields.all fun f =>
+    match (embedded f.ty).bind fun t => h.classes.find? (pathText ·.path = t) with
+    | some k => podForLayout h n k
+    | none => match f.ty with | .ref _ | .rref _ => false | _ => true
 
 def Layout.addBase (l base : Layout) (pod : Bool) : Layout :=
   let at_ := roundUp l.used base.align
@@ -162,13 +185,14 @@ def layout (h : Header) : Nat → Cls → Layout
   | n + 1, c =>
     let bases := c.bases.foldl (init := ({} : Layout)) fun l b =>
       match h.classes.find? (·.path = b) with
-      | some k => l.addBase (layout h n k) (podForLayout k)
+      | some k => l.addBase (layout h n k) (podForLayout h depth k)
       | none => l
-    c.fields.foldl (fun l f => l.place f.name (width f.ty)) bases
+    c.fields.foldl (init := bases) fun l f =>
+      match (embedded f.ty).bind fun t => h.classes.find? (pathText ·.path = t) with
+      | some k => l.place f.name (layout h n k).size (layout h n k).align
+      | none => l.place f.name (width f.ty) (width f.ty)
 
 /-! ## Symbols and what a compiled call relies on -/
-
-def pathText (p : Scope) : String := "::".intercalate p
 
 def tagText (attrs : List Attr) : String :=
   String.join (attrs.map fun | .abiTag t => s!"[abi:{t}]" | _ => "")
@@ -179,9 +203,18 @@ def classOf : Ty → Option String
   | .ptr t | .ref t | .rref t | .const t => classOf t
   | _ => none
 
+def tagsAt (h : Header) (p : Scope) : List Attr :=
+  ((h.classes.find? (·.path = p)).elim [] (·.attrs)).filter fun
+    | .abiTag _ => true | _ => false
+
+/-- A path with the tags of every class it goes through. -/
+def mangledPath (h : Header) (outer : Scope) : Scope → Scope
+  | [] => []
+  | n :: rest => (n ++ tagText (tagsAt h (outer ++ [n]))) :: mangledPath h (outer ++ [n]) rest
+
 def mangledClass (h : Header) (n : String) : String :=
   match h.classes.find? fun c => pathText c.path = n with
-  | some c => n ++ tagText c.attrs
+  | some c => pathText (mangledPath h [] c.path)
   | none => n
 
 def mangled (h : Header) : Ty → Ty
@@ -192,18 +225,33 @@ def mangled (h : Header) : Ty → Ty
   | .const t => .const (mangled h t)
   | t => t
 
+/-- The tags of a class by its spelled path. -/
+def tagsOf (h : Header) (n : String) : List Attr :=
+  (h.classes.find? fun c => pathText c.path = n).elim [] fun c => tagsAt h c.path
+
+/-- The tags a function's own name holds: those written on it, and those of its
+result type that neither its class nor a parameter shows. -/
+def nameTags (h : Header) (d : Decl) : String :=
+  let shown := tagsAt h d.fn.scope ++ (d.fn.params.filterMap classOf).flatMap (tagsOf h)
+  tagText (d.attrs ++ ((classOf d.fn.ret).elim [] (tagsOf h)).filter fun t =>
+    !(shown ++ d.attrs).contains t)
+
 def symbol (h : Header) (d : Decl) : Sym :=
-  { d.fn.sym with params := d.fn.sym.params.map (mangled h) }
+  { d.fn.sym with
+    scope := mangledPath h [] d.fn.scope
+    name := d.fn.name ++ nameTags h d
+    params := d.fn.sym.params.map (mangled h) }
 
 structure Relied where
   call : Contract
-  /-- The records the two sides share: the object and the class parameters. -/
+  /-- The records the two sides share: the object, the class parameters and the
+  class returned. -/
   records : List (Layout × Nat)
   does : Behaviour
   deriving DecidableEq, Repr
 
 def relied (h : Header) (d : Decl) : Relied :=
-  let shared := (pathText d.fn.scope :: d.fn.params.filterMap classOf).filterMap fun n =>
+  let shared := (pathText d.fn.scope :: (d.fn.ret :: d.fn.params).filterMap classOf).filterMap fun n =>
     (h.classes.find? fun c => pathText c.path = n).map fun c =>
       let l := layout h depth c
       (l, l.size)
@@ -256,12 +304,25 @@ def pick (found : List Decl) (args : List Arg) (o : Option Object) : Option Decl
   | [c] => some c.2
   | _ => none
 
+/-- An associated namespace brings the ones it is inline in and the inline ones
+in it; a using-directive brings none ([basic.lookup.argdep]). -/
+def inlineSet (h : Header) : Nat → Scope → List Scope
+  | 0, s => [s]
+  | n + 1, s => s ::
+    ((if h.inlineNs.contains s then inlineSet h n s.dropLast else []) ++
+      (h.inlineNs.filter fun i => i.dropLast = s && i ≠ []).flatMap (inlineBelow n))
+where
+  inlineBelow : Nat → Scope → List Scope
+  | 0, s => [s]
+  | n + 1, s => s :: (h.inlineNs.filter fun i => i.dropLast = s && i ≠ []).flatMap (inlineBelow n)
+
 /-- Friends of an argument's class and functions of its namespace. -/
 def associated (h : Header) (name : String) (args : List Arg) : List Decl :=
   let owners := h.classes.filter fun c =>
     args.any fun a => classOf a.ty = some (pathText c.path)
   h.decls.filter fun d => d.fn.name = name && owners.any fun c =>
-    d.fn.scope = c.path.dropLast && (d.friendOf.isNone || d.friendOf = some c.path)
+    if d.friendOf.isSome then d.friendOf = some c.path
+    else (inlineSet h depth c.path.dropLast).contains d.fn.scope
 
 def at_ (h : Header) (written : Scope) : List Decl :=
   let paths := denotes h depth written
@@ -280,8 +341,16 @@ def chosen (h : Header) (mine : List Decl) : Use → Option Decl
       pick (members h depth k.path constructor) (args.map (given h)) (some {})
   | _ => none
 
-def isAbstract (h : Header) (c : Cls) : Bool :=
-  h.decls.any fun d => d.isPure && d.fn.scope = c.path
+/-- The pure functions of a class, a base's among them unless overridden. -/
+def pures (h : Header) : Nat → Scope → List Decl
+  | 0, _ => []
+  | n + 1, c =>
+    let own := h.decls.filter (·.fn.scope = c)
+    own.filter (·.isPure) ++ ((h.classes.find? (·.path = c)).elim [] (·.bases)).flatMap fun b =>
+      (pures h n b).filter fun p => !own.any fun d =>
+        d.fn.name = p.fn.name && d.fn.params = p.fn.params && d.fn.constQual = p.fn.constQual
+
+def isAbstract (h : Header) (c : Cls) : Bool := !(pures h depth c.path).isEmpty
 
 /-- An attribute states what the definition does not do. -/
 def violated (d : Decl) : Bool :=
@@ -325,7 +394,8 @@ def evaluateUse (h : Header) (mine : List Decl) (strict : Bool) (u : Use) : Opti
     if (classAt h c).any (isAbstract h) then none
     else (chosen h mine u).bind (called h strict args false)
   | .aggregate c known => (classAt h c).bind fun k =>
-    if isAbstract h k then none
+    if isAbstract h k || known > k.fields.length || hasConstructor h k ||
+      (known > 0 && !isAggregate h k) then none
     else some ((k.fields.drop known).foldl (fun sum f => sum + f.init.getD 0) 0)
   | .derive c => (classAt h c).bind fun k => if k.isFinal then none else some 0
   | .read c f => (fieldOf h c f).bind fun (_, x) => if x.access = .pub then some 0 else none
@@ -367,25 +437,68 @@ def NameEdit.wellFormed (e : NameEdit) : Bool :=
 
 /-! ## The rules, for every header -/
 
-/-- An attribute on a function is in neither its symbol nor what a compiled
-call relies on: adding or removing one keeps every old client. -/
-theorem attributes_not_mangled (h : Header) (d : Decl) (a : List Attr) :
-    symbol h { d with attrs := a } = symbol h d := rfl
+/-- Only an ABI tag reaches the symbol of the function it is written on. -/
+theorem attributes_not_mangled (h : Header) (d : Decl) (a : List Attr)
+    (tags : nameTags h { d with attrs := a } = nameTags h d) :
+    symbol h { d with attrs := a } = symbol h d := by simp [symbol, tags]
+theorem tag_mangled (h : Header) (d : Decl) (t : String)
+    (tags : nameTags h { d with attrs := [.abiTag t] } ≠ nameTags h d) :
+    symbol h { d with attrs := [.abiTag t] } ≠ symbol h d := by
+  intro eq
+  have := congrArg Sym.name eq
+  simp only [symbol] at this
+  exact tags (String.ext (by
+    have := congrArg String.data this
+    simpa [String.data_append] using this))
 theorem attributes_not_relied (h : Header) (d : Decl) (a : List Attr) :
     relied h { d with attrs := a } = relied h d := rfl
 
-/-- So whatever attributes a release adds to its functions or drops from them,
-it exports the same library, and every old client keeps running. -/
-theorem attribute_edits_keep_exports (h : Header) (a : Decl → List Attr) :
+/-- Names and tags are read from the classes alone. -/
+theorem mangledPath_classes (h h' : Header) (same : h'.classes = h.classes) :
+    ∀ p outer, mangledPath h' outer p = mangledPath h outer p := by
+  intro p; induction p <;> intro outer <;> simp_all [mangledPath, tagsAt]
+theorem mangled_classes (h h' : Header) (same : h'.classes = h.classes) :
+    ∀ t, mangled h' t = mangled h t := by
+  intro t
+  induction t <;> simp_all [mangled, mangledClass, mangledPath_classes h h' same]
+theorem nameTags_classes (h h' : Header) (same : h'.classes = h.classes) (d : Decl) :
+    nameTags h' d = nameTags h d := by
+  have tags : tagsOf h' = tagsOf h := by funext n; simp [tagsOf, tagsAt, same]
+  simp [nameTags, tags, tagsAt, same]
+theorem symbol_classes (h h' : Header) (same : h'.classes = h.classes) (d : Decl) :
+    symbol h' d = symbol h d := by
+  simp [symbol, funext (mangled_classes h h' same), nameTags_classes h h' same,
+    mangledPath_classes h h' same]
+
+/-- So whatever attributes other than ABI tags a release adds to its functions
+or drops from them, it exports the same library, and every old client keeps
+running. -/
+theorem attribute_edits_keep_exports (h : Header) (a : Decl → List Attr)
+    (tags : ∀ d ∈ h.decls, nameTags h { d with attrs := a d } = nameTags h d) :
     exportsOf { h with decls := h.decls.map fun d => { d with attrs := a d } } = exportsOf h := by
-  have names : ∀ t, mangled { h with decls := h.decls.map fun d => { d with attrs := a d } } t
-      = mangled h t := by
-    intro t; induction t <;> simp_all [mangled, mangledClass]
-  have place : ∀ n c, layout { h with decls := h.decls.map fun d => { d with attrs := a d } } n c
-      = layout h n c := by
-    intro n; induction n <;> intro c <;> simp_all [layout]
-  simp [exportsOf, List.filter_map, List.map_map, Function.comp_def, symbol, relied,
-    funext names, place]
+  let h' : Header := { h with decls := h.decls.map fun d => { d with attrs := a d } }
+  have ctor : ∀ c, hasConstructor h' c = hasConstructor h c := by
+    intro c; simp [h', hasConstructor, List.any_map, Function.comp_def]
+  have aggregate : ∀ c, isAggregate h' c = isAggregate h c := by simp [isAggregate, ctor]
+  have pod : ∀ n c, podForLayout h' n c = podForLayout h n c := by
+    intro n
+    induction n with
+    | zero => intro c; rfl
+    | succ n ih => intro c; simp only [podForLayout, aggregate, ih]
+  have place : ∀ n c, layout h' n c = layout h n c := by
+    intro n
+    induction n with
+    | zero => intro c; rfl
+    | succ n ih => intro c; simp only [layout, pod, ih]
+  have entry : ∀ d ∈ h.decls,
+      (symbol h' { d with attrs := a d }, relied h' { d with attrs := a d })
+        = (symbol h d, relied h d) := by
+    intro d hd
+    rw [symbol_classes h h' rfl, attributes_not_mangled h d (a d) (tags d hd)]
+    simp only [relied, place]
+  show exportsOf h' = exportsOf h
+  simp only [exportsOf, h', List.filter_map, List.map_map]
+  exact List.map_congr_left fun d hd => entry d (List.mem_filter.mp hd).1
 
 /-- A promise the definition keeps changes no result. -/
 theorem kept_promises_change_nothing (h : Header) (d : Decl) (a : List Attr)
@@ -409,22 +522,27 @@ theorem warning_rejects_iff_strict (h : Header) (d : Decl) (args : List Given)
     called h strict args dropped d = none ↔ strict = true := by
   cases strict <;> simp [called, use, w]
 
+/-- A path through untagged classes is mangled as declared. -/
+theorem mangledPath_untagged (h : Header) (plain : ∀ p, tagsAt h p = []) :
+    ∀ p outer, mangledPath h outer p = p := by
+  intro p; induction p <;> intro outer <;> simp_all [mangledPath, tagText, String.join]
+
 /-- Every component of the declared scope is mangled, an inline namespace too:
 declaring the function in another scope removes the old symbol. -/
-theorem scope_mangled (h h' : Header) (d : Decl) (s : Scope) (ne : s ≠ d.fn.scope) :
+theorem scope_mangled (h h' : Header) (d : Decl) (s : Scope) (ne : s ≠ d.fn.scope)
+    (plain : ∀ p, tagsAt h p = []) (plain' : ∀ p, tagsAt h' p = []) :
     symbol h' { d with fn := { d.fn with scope := s } } ≠ symbol h d := by
   intro eq
-  exact ne (congrArg Sym.scope eq)
+  have := congrArg Sym.scope eq
+  simp only [symbol, mangledPath_untagged _ plain, mangledPath_untagged _ plain'] at this
+  exact ne this
 
 /-- What the header says about names alone, mangles nothing. -/
 theorem names_not_mangled (h : Header) (d : Decl) (i : List Scope)
     (u ds a : List (Scope × Scope)) :
     symbol { h with inlineNs := i, usings := u, directives := ds, aliases := a } d
-      = symbol h d := by
-  have cls : ∀ t, mangled { h with inlineNs := i, usings := u, directives := ds, aliases := a } t
-      = mangled h t := by
-    intro t; induction t <;> simp_all [mangled, mangledClass]
-  simp [symbol, funext cls]
+      = symbol h d :=
+  symbol_classes h { h with inlineNs := i, usings := u, directives := ds, aliases := a } rfl d
 
 /-- `final` forbids the client's derived class, whatever else the class says. -/
 theorem final_rejects_derived (h : Header) (mine : List Decl) (strict : Bool) (w : Scope)
@@ -444,7 +562,7 @@ theorem abstract_rejects_object (h : Header) (mine : List Decl) (strict : Bool) 
 theorem qualifiers_do_not_place (l : Layout) (f : Field) (a : Access) (c v m : Bool)
     (i : Option Int) :
     let g := { f with access := a, isConst := c, isVolatile := v, isMutable := m, init := i }
-    l.place g.name (width g.ty) = l.place f.name (width f.ty) := rfl
+    l.place g.name (width g.ty) (width g.ty) = l.place f.name (width f.ty) (width f.ty) := rfl
 
 /-- Only a non-POD base gives its tail padding away, and only a base with some. -/
 theorem tail_padding_reused_iff (l base : Layout) (h : base.used ≤ base.size) :

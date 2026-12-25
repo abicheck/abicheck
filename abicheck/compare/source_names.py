@@ -12,14 +12,18 @@ import json
 from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING
 
+from ..demangle import demangle_batch
 from ..detector_registry import registry
 from ..model import castxml_source_contract as native_keys, source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
+from .declaration_equality import renamer, same_function
+from .diagnostic_attributes import grade_lost_attributes
 from .overload_ambiguity import callable_key
 from .pattern_member_types import PatternAliases, unqualified
-from .scope_names import finding, inline_namespaces_lost, withdrawn_friends
+from .scope_names import finding, narrowed_member_classes, withdrawn_friends
+from .short_names import short_name_changes
 from .source_name_side import SourceNameSide
 from .special_members import lost_special_members
 from .template_declarations import (
@@ -31,7 +35,7 @@ from .template_declarations import (
 )
 
 if TYPE_CHECKING:
-    from ..model import AbiSnapshot
+    from ..model import AbiSnapshot, Function
     from ..model.change import Change
 
 
@@ -83,18 +87,23 @@ def _class_using_losses(name: str, value: str, new: SourceNameSide) -> list[Memb
 
 
 def _gained_overloads(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
-    """Functions a new using-declaration adds to a name that already had its
-    own declaration: a call can now select one of them."""
+    """Functions a new using-declaration adds to a name that already found
+    others: a call can now select one of them."""
     before = old.rows(keys.USING)
     for name, value in sorted(new.rows(keys.USING).items()):
-        if not (old.callables.get(name) and new.callables.get(name)):
+        offered = old.callables.get(name) and new.callables.get(name)
+        if not (offered or name in before):
             continue
         known = {m[:4] for m in keys.decode_members(before.get(name))}
         own = keys.decode_strings(old.table.get(keys.OWN + name))
         gained = [
             m
             for m in sorted(keys.decode_members(value))
-            if m[0] == "function" and m[:4] not in known and m[3] not in own
+            if m[0] == "function"
+            and m[:4] not in known
+            and m[3] not in own
+            # Another overload of a function's own scope is reported there.
+            and (offered or m[1] not in {k[1] for k in known})
         ]
         if gained:
             yield finding(
@@ -214,7 +223,8 @@ def _hidden_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change
         known = {m[:4] for m in keys.decode_members(before.get(name))}
         own = keys.decode_strings(old.table.get(keys.OWN + name))
         offered = keys.decode_strings(new.table.get(keys.OWN + name))
-        lost, replaced = [], []
+        lost: list[Member] = []
+        replaced: list[Member] = []
         for m in sorted(keys.decode_members(value)):
             if (
                 m[0] != "function"
@@ -224,21 +234,45 @@ def _hidden_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change
                 or not old.derives(owner, m[1])
             ):
                 continue
+            base = old.functions[m[4]]
             if m[3] not in offered:
                 lost.append(m)
-            elif not old.functions[m[4]].is_virtual:
-                replaced.append(m)
+            elif not base.is_virtual:
+                served = _serves(name, base, old, new)
+                (replaced if served else lost).append(m)
         if lost:
             yield finding(
                 ChangeKind.BASE_MEMBER_HIDDEN,
                 name,
                 f"{name} now hides {_listed(lost)}: a call that resolved to the "
-                "base member no longer finds it",
+                "base member does not find it, or a function declared alike",
                 _listed(lost),
                 None,
             )
         elif replaced:
             yield _replaced_members(name, replaced)
+
+
+def _serves(
+    name: str, base: Function, old: SourceNameSide, new: SourceNameSide
+) -> bool:
+    """Whether the function *name* declares for itself takes every call that
+    reached *base*: one with another result, a deleted one or one without a
+    default argument does not."""
+    known = callable_key(base)
+    if known is None:
+        return False
+    candidates = [f for f in new.functions.values() if callable_key(f) == name]
+    spelled = demangle_batch([base.mangled, *(f.mangled for f in candidates)])
+    wanted = spelled.get(base.mangled, "").replace(f"{known}(", f"{name}(", 1)
+    plain = renamer({})
+    return any(
+        spelled.get(f.mangled) == wanted
+        and same_function(
+            base, f, (old.table, new.table), plain, plain, any_dispatch=True
+        )
+        for f in candidates
+    )
 
 
 def _replaced_members(name: str, replaced: list[Member]) -> Change:
@@ -325,13 +359,14 @@ def _attributes(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
                 continue
             text = ", ".join(sorted(tokens))
             gained = verb == "gained"
-            yield finding(
+            change = finding(
                 kind,
                 symbol,
                 f"{f_new.name} {verb} contract attribute(s): {text}",
                 None if gained else text,
                 text if gained else None,
             )
+            yield change if gained else grade_lost_attributes(change, tokens)
 
 
 Signature = tuple[str, tuple[str, ...], str]
@@ -726,8 +761,9 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_module_exports(before, after),
         *_using_declarations(before, after),
         *_gained_overloads(before, after),
-        *inline_namespaces_lost(before, after),
+        *short_name_changes(old, new),
         *withdrawn_friends(before, after),
+        *narrowed_member_classes(before, after),
         *_namespace_aliases(before, after),
         *_hidden_members(before, after),
         *_deleted_overloads(before, after),

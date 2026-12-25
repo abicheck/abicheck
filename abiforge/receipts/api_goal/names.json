@@ -1551,7 +1551,7 @@
   "seed": "c_api_names",
   "signals": "",
   "std": "c17",
-  "verdict": "COMPATIBLE_WITH_RISK"
+  "verdict": "COMPATIBLE"
  },
  {
   "backend": "clang",
@@ -1565,7 +1565,7 @@
   "seed": "c_api_names",
   "signals": "",
   "std": "c17",
-  "verdict": "COMPATIBLE_WITH_RISK"
+  "verdict": "COMPATIBLE"
  },
  {
   "backend": "castxml",

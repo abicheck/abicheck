@@ -718,11 +718,10 @@ _C_EDITS = (
         "attribute/nodiscard_removed",
         "fetch",
         "keeps/accepts",
-        "One warning fewer; a client that relied on the check to find dropped "
-        "results is the taxonomy's stated risk",
+        "The same calls compile to the same code with one warning fewer, "
+        "-Werror or not",
         "int nc_fetch(int v);",
         kinds="FUNC_CONTRACT_ATTRIBUTE_REMOVED",
-        verdict_max=_RISK,
     ),
     _edit(
         "format_check_gained",

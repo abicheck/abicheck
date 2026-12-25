@@ -62,6 +62,7 @@ from ..model.special_member_identity import dynamic_exception_types
 from ..model.type_indirection import unresolved_pair_verdict
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
+from .diagnostic_attributes import grade_lost_attributes
 from .function_signature_context import (
     FunctionSignature,
     contextual_signature,
@@ -626,13 +627,16 @@ def _check_contract_attributes_change(
         )
     if lost:
         changes.append(
-            make_change(
-                ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED,
-                symbol=mangled,
-                name=name,
-                detail=", ".join(lost),
-                old_value=", ".join(lost),
-                entity_id=entity_id,
+            grade_lost_attributes(
+                make_change(
+                    ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED,
+                    symbol=mangled,
+                    name=name,
+                    detail=", ".join(lost),
+                    old_value=", ".join(lost),
+                    entity_id=entity_id,
+                ),
+                lost,
             )
         )
     return changes

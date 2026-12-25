@@ -81,6 +81,12 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 `false-clean` — the class's size and vtable findings still make the verdict `BREAKING`, but no finding names the moved method. [Full write-up](known-gaps/a-virtual-s-moved-slot-is-not-reported-when-headers-are-given.md)
 <!-- canary: tests/test_vtable_inherited_destructor_slot.py::test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers -->
 
+#### Five edits of a C++ name are not graded as the caller meets them
+
+**Status (2026-12-25): OPEN.** A using-declaration that makes a call ambiguous and an inline function that lost its body without an export read `COMPATIBLE_WITH_RISK`; a default member initializer that keeps the class out of a caller's union reads `COMPATIBLE`; with clang, a private member class that a public member hands out and that can no longer be copied reads `COMPATIBLE`; a class that moved behind a using-directive or a namespace alias reads `API_BREAK`.
+`false-clean` — the finding is there, and its grade does not say that a rebuild can fail; the moved class is the opposite, a false break. [Full write-up](known-gaps/five-edits-of-a-cxx-name-are-not-graded-as-the-caller-meets-them.md)
+<!-- canary: tests/test_api_names_callers_integration.py::test_an_edit_of_a_name_that_is_graded_wrongly -->
+
 ### Parser inputs: corrupt input reads as empty or escapes as an untyped exception
 
 Found by the parser fuzz oracle in `tests/test_parser_fuzz_oracle.py`
