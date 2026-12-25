@@ -91,7 +91,7 @@ def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
 def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
     old_enums, new_enums = _enum_names(old), _enum_names(new)
     for symbol, before, after in iter_matched_function_pairs(
-        *reconciled_function_surfaces(old, new)
+        *reconciled_function_surfaces(old, new), (old, new)
     ):
         entity_id = before.entity_id or after.entity_id
         returned = identity_change(

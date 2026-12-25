@@ -50,6 +50,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .compare.template_instance_absence import uninstantiated
+from .compare.trivial_copy_use import grade_trivially_copyable_lost
 from .compare.type_map_pair import Side, TypeMapPair
 from .compare.vtable_evidence import castxml_operator_polymorphic_types
 from .detector_registry import registry
@@ -542,7 +543,10 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     name, old_rec, new_rec, vtable_facts_reliable=vtable_facts_reliable
                 )
             )
-        changes.extend(_check_trivially_copyable_lost(name, old_rec, new_rec))
+        changes.extend(
+            grade_trivially_copyable_lost(change, (old_rec, new_rec), (old, new))
+            for change in _check_trivially_copyable_lost(name, old_rec, new_rec)
+        )
         changes.extend(_check_standard_layout_lost(name, old_rec, new_rec))
         changes.extend(
             _check_tail_padding_reuse(name, old_rec, new_rec, old_idx, new_idx)

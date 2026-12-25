@@ -67,7 +67,9 @@ instead: a builtin, or one name the old release declares from the
 function's scope; any other spelling is no evidence and does not pair.
 
 A replacement the rule cannot prove stays the removal and addition it was.
-A pair it does prove is one finding, and the verdict does not change: the
+A constructor has no declared name to pair on; ``constructor_replacement``
+pairs it by its class.
+A pair this rule does prove is one finding, and the verdict does not change: the
 old symbol is gone, which was already BREAKING.
 """
 
@@ -129,7 +131,7 @@ def _return_types_disagree(old_fn: Function, new_fn: Function) -> bool:
     )
 
 
-def _declaring_header(fn: Function) -> str:
+def declaring_header(fn: Function) -> str:
     """Basename of the header *fn* is declared in (``""`` when unknown): the
     two sides are parsed from different trees, so only the name compares."""
     location = fn.source_location or ""
@@ -150,7 +152,7 @@ def _declaration_key(fn: Function, stem: str, from_headers: bool) -> Hashable:
         stem,
         tuple(p.type for p in fn.params),
         fn.return_type,
-        _declaring_header(fn),
+        declaring_header(fn),
     )
 
 
@@ -212,7 +214,7 @@ class _HeaderEvidence:
         )
 
 
-def _declared_types(snapshot: AbiSnapshot) -> frozenset[str]:
+def declared_types(snapshot: AbiSnapshot) -> frozenset[str]:
     """Every record, enum and typedef *snapshot* declares, by qualified and
     bare name."""
     names: set[str] = set()
@@ -245,7 +247,7 @@ def _spelling_known_to(spelling: str, stem: str, declared: frozenset[str]) -> bo
     )
 
 
-def _reaches_only_old_types(fn: Function, stem: str, declared: frozenset[str]) -> bool:
+def reaches_only_old_types(fn: Function, stem: str, declared: frozenset[str]) -> bool:
     """Whether every parameter of the new-side *fn* names only types the old
     release declares (or builtins): its resolved identities when the backend
     collected them (castxml), its spelling otherwise (the clang backend)."""
@@ -307,15 +309,15 @@ def _rewritten_signature_pairs(
             continue
         new_fn = candidates[0]
         if (
-            _declaring_header(old_fn) != _declaring_header(new_fn)
+            declaring_header(old_fn) != declaring_header(new_fn)
             or old_fn.return_type != new_fn.return_type
             # A kept written signature is tier one's question, never this one.
             or [p.type for p in old_fn.params] == [p.type for p in new_fn.params]
         ):
             continue
         if old_records is None:
-            old_records = _declared_types(old)
-        if _reaches_only_old_types(new_fn, stem, old_records):
+            old_records = declared_types(old)
+        if reaches_only_old_types(new_fn, stem, old_records):
             pairs[symbol] = new_fn.mangled
     return pairs
 
