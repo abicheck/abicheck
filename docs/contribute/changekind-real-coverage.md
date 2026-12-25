@@ -349,7 +349,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
-| `aggregate_initialization_lost` | API_BREAK | 0 | 0 | 1 |
+| `aggregate_initialization_lost` | API_BREAK | 0 | 0 | 2 |
 | `api_depends_on_consumer_env` | RISK | 0 | 0 | 1 |
 | `array_cookie_changed` | BREAKING | 0 | 0 | 1 |
 | `base_member_hidden` | API_BREAK | 0 | 0 | 2 |

@@ -205,6 +205,12 @@ COMMON_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
         {"evidence": STRIPPED_HEADERS, "header_backend": "clang"},
     ),
     ("cxx_std_member_type_narrowed", "cxx_common_std", "gcc", {"evidence": "dwarf"}),
+    (
+        "cxx_implementation_swapped_containers",
+        "cxx_common_body",
+        "gcc",
+        {"evidence": "dwarf"},
+    ),
 )
 
 #: The PR tier's guards for the binary facts of
