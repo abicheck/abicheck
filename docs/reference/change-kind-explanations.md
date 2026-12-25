@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (491 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (494 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -2684,6 +2684,14 @@ A public entry point still depends on the same entity in the L5 source graph, bu
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
 
+### public_macro_expansion_changed
+
+A public macro expands to other text, or a name moved between a macro and a declaration. Built consumers keep the old expansion. Rebuilt ones get the new one, which can compute, call or convert something else. The header alone does not show whether a given use is affected.
+
+- **Maintainer:** Compile a client that uses the macro against both headers and compare what it does; ask consumers to rebuild if the difference is meant.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### public_not_exported
 
 A public header declares an entity that promises an external symbol (an exported, non-inline, non-template, default-visibility function or variable) but the binary does not export it. Consumers that compile against the header get an undefined-symbol link error. Narrowly scoped to declarations with a real export obligation — inline/templated/constexpr/hidden-visibility decls are public source surface that legitimately emit no dynamic symbol and are excluded.
@@ -3652,6 +3660,20 @@ The two L5 source graphs do not both establish the role of a public entry's depe
 
 - **Maintainer:** Fix the side whose sources were not all read, or capture it again with this version, so dependency roles can be compared.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
+
+### public_macro_added
+
+A public header defines a new macro. Built consumers are unaffected. Source is affected only if it already uses the same name for something else.
+
+- **Maintainer:** Confirm that the new API is intentional and documented; once released it has to be kept.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### public_macro_version_changed
+
+A macro that states the library's own release number changed, as it does in every release. Built consumers keep the number they were compiled with.
+
+- **Maintainer:** Nothing to fix: a new release has a new version number.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### public_surface_grew
 

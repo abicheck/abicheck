@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 491,
+  "count": 494,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -2478,6 +2478,24 @@
       "examples": ""
     },
     {
+      "kind": "public_macro_added",
+      "category": "addition",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_macro_added",
+      "examples": ""
+    },
+    {
+      "kind": "public_macro_expansion_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_macro_expansion_changed",
+      "examples": ""
+    },
+    {
       "kind": "public_macro_removed",
       "category": "api_break",
       "default_verdict": "API_BREAK",
@@ -2494,6 +2512,15 @@
       "min_evidence": "L2",
       "doc_slug": "public_macro_value_changed",
       "examples": "case214_calling_convention_macro_redefined_after_use"
+    },
+    {
+      "kind": "public_macro_version_changed",
+      "category": "quality",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_macro_version_changed",
+      "examples": ""
     },
     {
       "kind": "public_not_exported",
