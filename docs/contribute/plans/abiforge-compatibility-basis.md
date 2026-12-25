@@ -162,10 +162,49 @@ The six pilot operations link to 20 of 61 Linux questions (52 P0 plus
 nine screening questions) and 12 of 193 C ABI families. The remaining
 41 questions and 181 families have no pilot link. Existing candidate
 campaigns and pending subcases remain visible. Removing a candidate
-leaves the independent denominator in place. The checker crosswalk
-links 14 names to candidate operations and preserves the unclassified
-remainder. These counts describe links only. The C ABI family inventory
-cannot answer the [C language coverage question](abiforge-c-language-basis.md).
+leaves the independent denominator in place. These counts describe links
+only. The C ABI family inventory cannot answer the
+[C language coverage question](abiforge-c-language-basis.md).
+
+The same command prints a step × rule × kind matrix. A step is one kind of
+contact between an already-built client and the library: loading the image,
+binding a name, accessing storage, transferring a call, following class tables,
+running a shared protocol, or using a compiled-in value. Each of the 40 local
+rules belongs to one step. Every kind with a `BREAKING` default names its steps
+in `abiforge/checkers/consumer_operations.py` and its rules in
+`abiforge/checkers/operation_mapping.py`. The test compares the two tables, so
+a wrong link in one of them shows up as a conflict. One person wrote both, so
+their agreement is a consistency check, not independent evidence.
+
+The execution oracle supplies the independent check. Every executed cell of
+the edit matrix asserts that a client which failed did so at a step declared by
+one of the reported breaking kinds (`unexplained_failures`). The oracle only
+separates a loader failure from a later one, so it can refute a declared step
+but cannot tell the later steps apart. A first run over the 480 runnable cells of the
+default configuration (GCC 13, `-O0`, headers) saw clients fail in 109. It
+found 10 cells that both tables had wrong: changed parameter types also change
+the C++ symbol name, so the old client fails at the lookup, not in the call.
+The pull-request tier then found one more: an object that stops sharing storage
+with its alias still binds, and the client reads a stale value. The remaining
+failures match the declared steps.
+
+The matrix leaves these places open:
+
+- Rules D3, E4 and R1 have only kinds with a non-breaking default.
+- The compiled-in value step has no rule. The psABI and Itanium documents do
+  not govern a constant copied into a client, so its four kinds
+  (`enum_member_removed`, `enum_member_value_changed`,
+  `serialization_tag_changed`, `var_lost_const`) rest on the checker alone.
+- Three more breaking kinds report no rule: `var_became_const`,
+  `type_became_opaque` and `opaque_invariant_broken`.
+- 29 breaking kinds belong to other architectures, platforms, Python wheels or
+  SYCL, which this inventory does not cover.
+
+That every break falls into one of the seven steps is a hypothesis. A breaking
+kind or an observed client failure that fits none of them refutes it. One
+observed failure has no breaking kind at all: after
+`enum_underlying_signedness_changed` (default `API_BREAK`) an already-built
+client passing -1 gets 255 back.
 
 ### L1 proof and compiler challenge
 

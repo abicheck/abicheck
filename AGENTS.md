@@ -271,6 +271,10 @@ Follow the pointer whose trigger matches your task:
    sentence of advice for the maintainer. Then run
    `python scripts/gen_detector_spec.py`
    (`tests/unit/policy/test_explanation.py`).
+8. For a `BREAKING` kind, add it to `abiforge/checkers/consumer_operations.py`
+   (every step at which an already-built consumer can fail) and to its ABI rule
+   in `abiforge/checkers/operation_mapping.py`
+   (`tests/test_consumer_operations.py`). If no step fits, define a new one.
 
 ## Conventions
 
