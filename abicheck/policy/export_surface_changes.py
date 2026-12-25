@@ -17,6 +17,7 @@ from ..model.export_read import ExportReadState
 from ..model.owner_recovery import itanium_class_metadata_owner, local_entity_prefix
 from ..model.vocabulary import AccessLevel
 from .public_surface_index import PublicSurface
+from .unused_private_members import unused_private_members
 
 #: Kinds that an *undeclared export* seeding must never demote.
 #:
@@ -138,6 +139,7 @@ def index_method_removals(
     snap: AbiSnapshot, surface: PublicSurface, functions: list[Function]
 ) -> None:
     """Index old-side evidence needed to judge deletion and removal."""
+    surface.unused_private = unused_private_members(snap)
     complete_elf_exports = False
     if snap.elf is not None:
         index = build_raw_export_index_from_elf(snap.elf)
