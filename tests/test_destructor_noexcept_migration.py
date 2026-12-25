@@ -87,8 +87,11 @@ def test_only_an_undeduced_false_destructor_becomes_unknown(
         "run": noexcept,
     }
     assert any("destructor noexcept" in n for n in loaded.load_notices) is stale
-    # Saving the migrated snapshot again keeps what the load established.
-    assert _states(_reloaded(loaded)) == _states(loaded)
+    # Saving the migrated snapshot again keeps what the load established, and
+    # says so again: a reader of the saved copy is told the same.
+    again = _reloaded(loaded)
+    assert _states(again) == _states(loaded)
+    assert again.load_notices == loaded.load_notices
 
 
 @pytest.mark.parametrize("producer", ["clang", "hybrid", "castxml"])

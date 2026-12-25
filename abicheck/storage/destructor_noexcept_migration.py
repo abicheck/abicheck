@@ -34,6 +34,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from .castxml_noexcept_migration import CASTXML_NOEXCEPT_GENERATION
 from .extension_fact_catalog import CXX_SOURCE_NAMES
 from .reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
 from .wire_extensions import WireExtensions
@@ -59,14 +60,22 @@ def _is_undeduced(entry: Any) -> bool:
 
 
 def migrate_destructor_noexcept(
-    document: dict[str, Any], carried: WireExtensions | None
+    document: dict[str, Any],
+    extractor_generation: int,
+    carried: WireExtensions | None,
 ) -> tuple[dict[str, Any], list[str]]:
     """*document* with the ``False`` destructor specifications of a reader
     that did not deduce them read as unknown; never mutated in place.
-    *carried* holds the extension facts the document was stored with."""
+    *carried* holds the extension facts the document was stored with. A
+    castxml document of a generation that recorded no specification at all is
+    :mod:`.castxml_noexcept_migration`'s, which covers its destructors too."""
     functions = document.get("functions")
+    producer = document.get("ast_producer")
     if (
-        document.get("ast_producer") not in _PRODUCERS
+        producer not in _PRODUCERS
+        or (
+            producer == "castxml" and extractor_generation < CASTXML_NOEXCEPT_GENERATION
+        )
         or not isinstance(functions, list)
         or _states_source_names(carried)
     ):

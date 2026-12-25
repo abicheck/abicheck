@@ -192,7 +192,9 @@ def _decode_snapshot(
     d, _fact_generations, _spellings_generation, _generation_notices = (
         migrate_and_describe(d)
     )
-    d, _destructor_notices = migrate_destructor_noexcept(d, carried)
+    d, _destructor_notices = migrate_destructor_noexcept(
+        d, _fact_generations[0], carried
+    )
     # Inspect schema version for future migration hooks.
     # Snapshots without schema_version are treated as v1 (pre-versioning format).
     # Currently only v1 and v2 exist and have the same on-disk layout, so no
