@@ -106,6 +106,7 @@ class TestDwarfLayoutTypesOrEmpty:
             types = expected
             functions = [Function("point", "point", "void", params=[Param("n", "int")])]
             variables = [Variable("offset", "offset", "int", alignment_bits=128)]
+            resolved_slot_types = {"param0\tpoint": "int"}
             declarations = property(lambda self: self)
 
         calls = []
@@ -129,7 +130,8 @@ class TestDwarfLayoutTypesOrEmpty:
         )
         assert result == (expected if is_clang else [])
         assert calls == [("libfoo.so", None)]
-        assert meta.function_signatures["point"].params[0].type_name == "int"
+        point = meta.function_signatures["point"]
+        assert point.params[0].type_name == point.params[0].resolved_type == "int"
         assert meta.variable_signatures["offset"].alignment_bits_fact == Fact.present(
             128
         )
@@ -148,6 +150,7 @@ class TestDwarfLayoutTypesOrEmpty:
             types = expected
             functions = ()
             variables = ()
+            resolved_slot_types = None
             declarations = property(lambda self: self)
 
         monkeypatch.setattr(
