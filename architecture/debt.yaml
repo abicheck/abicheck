@@ -465,7 +465,7 @@
     },
     {
       "path": "abicheck/diff_platform.py",
-      "baseline_lines": 1596,
+      "baseline_lines": 1534,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",

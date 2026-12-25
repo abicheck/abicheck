@@ -512,6 +512,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {
                 "base_member_hidden",
                 "class_template_specialization_changed",
+                "class_template_friend_removed",
                 "deleted_overload_added",
                 "func_added",
                 "func_contract_attribute_added",

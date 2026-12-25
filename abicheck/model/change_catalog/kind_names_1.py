@@ -429,7 +429,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     (
         "FIELD_DEFAULT_INITIALIZER_REMOVED",
         "field_default_initializer_removed",
-        "Default member initializer changes (header/castxml only). Gaining one is -- not tracked (matches PARAM_DEFAULT_VALUE_*'s convention: an added default -- is purely additive, never itself flagged). -- lost implicit init → uninitialized-read risk → COMPATIBLE_WITH_RISK",
+        "Default member initializer changes (header only). Gaining one is a value change from none. -- lost implicit init → uninitialized-read risk → COMPATIBLE_WITH_RISK",
     ),
     (
         "FIELD_DEFAULT_INITIALIZER_CHANGED",

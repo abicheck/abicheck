@@ -13,14 +13,13 @@ import json
 from collections.abc import Collection, Iterator, Mapping
 from typing import TYPE_CHECKING, Protocol
 
-from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.fundamental_type import holds_every_value
 from ..model.identity import Namespace, Record
-from ..model.source_contract_evidence import public_reachability
 from ..model.type_identifiers import type_identifiers
+from .scope_names import finding
 
 if TYPE_CHECKING:
     from ..model import Function
@@ -29,7 +28,6 @@ if TYPE_CHECKING:
 __all__ = [
     "TemplateSide",
     "body_changes",
-    "finding",
     "incomparable_classes",
     "parameter_changes",
     "specialization_changes",
@@ -61,21 +59,6 @@ class TemplateSide(Protocol):
     def rows(self, family: str) -> dict[str, str]: ...
 
     def declares(self, name: str) -> bool: ...
-
-
-def finding(
-    kind: ChangeKind, symbol: str, description: str, old: str | None, new: str | None
-) -> Change:
-    """A finding about a name only the headers state."""
-    return make_change(
-        kind,
-        symbol=symbol,
-        name=symbol,
-        description=description,
-        old_value=old,
-        new_value=new,
-        **public_reachability(True),
-    )
 
 
 def _bare(name: str) -> str:

@@ -1,5 +1,5 @@
 """Primitive-level property tests for the confirmed-public-header record
-seed's own load-bearing primitives, `surface._record_nested_in_known_record`
+seed's own load-bearing primitives, `nested_records.nested_in_known_record`
 and `surface._record_is_confirmed_public_seed`.
 
 Split out of `test_surface.py` purely to keep that file under the
@@ -30,10 +30,9 @@ from hypothesis import given, strategies as st
 from abicheck.checker_policy import ChangeKind
 from abicheck.model import AbiSnapshot, Function, RecordType, ScopeOrigin
 from abicheck.model.change import Change
+from abicheck.policy.nested_records import nested_in_known_record, record_identities_of
 from abicheck.policy.public_surface_closure import (
-    _record_exact_identities,
     _record_is_confirmed_public_seed,
-    _record_nested_in_known_record,
     resolve_public_surface,
 )
 from abicheck.surface import classify_change_surface
@@ -74,11 +73,11 @@ _IDENT = st.text(
 
 
 class TestRecordNestedInKnownRecordProperties:
-    """`_record_nested_in_known_record` looks at exactly the ONE immediate
+    """`nested_in_known_record` looks at exactly the ONE immediate
     enclosing scope (`qname.rsplit("::", 1)[0]`) -- these properties state
     that contract for arbitrary identifiers/nesting depth, not just one
     hand-picked `Outer::Secret` example. *record_identities* here is always
-    the exact-identity `set[str]` `_record_exact_identities` produces --
+    the exact-identity `set[str]` `record_identities_of` produces --
     never the ambiguous, alias-including `record_by_name` dict (see
     `TestExactIdentitiesRejectsAliasCollisions` below for why that
     distinction is itself load-bearing)."""
@@ -88,7 +87,7 @@ class TestRecordNestedInKnownRecordProperties:
         """No `"::"` at all means no enclosing scope to check -- true
         regardless of how large or unrelated `record_identities` is."""
         record_identities = {leaf}
-        assert _record_nested_in_known_record(leaf, record_identities) is False
+        assert nested_in_known_record(leaf, record_identities) is False
 
     @given(owner=_IDENT, leaf=_IDENT)
     def test_owner_registered_as_a_record_means_nested(
@@ -100,7 +99,7 @@ class TestRecordNestedInKnownRecordProperties:
         one `Outer`/`Secret` pair a hand-written example test hard-codes."""
         qname = f"{owner}::{leaf}"
         record_identities = {owner}
-        assert _record_nested_in_known_record(qname, record_identities) is True
+        assert nested_in_known_record(qname, record_identities) is True
 
     @given(owner=_IDENT, leaf=_IDENT)
     def test_unregistered_owner_means_not_nested(self, owner: str, leaf: str) -> None:
@@ -110,7 +109,7 @@ class TestRecordNestedInKnownRecordProperties:
         contains, as long as it excludes this exact owner spelling."""
         qname = f"{owner}::{leaf}"
         record_identities: set[str] = set()
-        assert _record_nested_in_known_record(qname, record_identities) is False
+        assert nested_in_known_record(qname, record_identities) is False
 
     @given(segments=st.lists(_IDENT, min_size=3, max_size=6))
     def test_only_the_immediate_parent_is_consulted(self, segments: list[str]) -> None:
@@ -125,10 +124,10 @@ class TestRecordNestedInKnownRecordProperties:
             "::".join(segments[:k]) for k in range(1, len(segments) - 1)
         }
         assert immediate_parent not in all_but_immediate
-        assert _record_nested_in_known_record(qname, all_but_immediate) is False
+        assert nested_in_known_record(qname, all_but_immediate) is False
         # Registering the immediate parent too now flips it to nested.
         all_but_immediate.add(immediate_parent)
-        assert _record_nested_in_known_record(qname, all_but_immediate) is True
+        assert nested_in_known_record(qname, all_but_immediate) is True
 
 
 class TestExactIdentitiesRejectsAliasCollisions:
@@ -139,10 +138,10 @@ class TestExactIdentitiesRejectsAliasCollisions:
     `api`, so an unqualified reference to `api::Mode` resolves during the
     reachability closure walk) -- but that same alias key is NOT evidence
     that `api` itself names a class. Passing `record_by_name` (rather than
-    `_record_exact_identities`'s output) into `_record_nested_in_known_record`
+    `record_identities_of`'s output) into `nested_in_known_record`
     let an unrelated record's own alias collide with a genuine namespace of
     the same spelling, wrongly excluding every real `api::*` public type as
-    "nested" and hiding its ABI break. `_record_exact_identities` must
+    "nested" and hiding its ABI break. `record_identities_of` must
     produce ONLY exact qualified identities (`rec.qualified_name or
     rec.name`), never a tail alias, so this collision cannot occur."""
 
@@ -153,11 +152,11 @@ class TestExactIdentitiesRejectsAliasCollisions:
         # own bare leaf happens to spell the SAME string as the namespace
         # `api` that `api::Thing` is genuinely declared in.
         unrelated = _rec("api", origin=ScopeOrigin.UNKNOWN, qualified_name="other::api")
-        record_identities = _record_exact_identities(_FakeSnapshot(types=[unrelated]))
+        record_identities = record_identities_of(_FakeSnapshot(types=[unrelated]))
         # The exact-identity set holds `other::api` -- never the bare `api`
         # alias that would have collided with the namespace-scoped type.
         assert record_identities == {"other::api"}
-        assert _record_nested_in_known_record("api::Thing", record_identities) is False
+        assert nested_in_known_record("api::Thing", record_identities) is False
 
     def test_a_record_truly_nested_in_a_same_named_owner_is_still_detected(
         self,
@@ -166,14 +165,14 @@ class TestExactIdentitiesRejectsAliasCollisions:
         # record's own exact identity (not merely an alias of some other
         # record), nesting is still correctly detected.
         owner = _rec("api", origin=ScopeOrigin.UNKNOWN, qualified_name="api")
-        record_identities = _record_exact_identities(_FakeSnapshot(types=[owner]))
+        record_identities = record_identities_of(_FakeSnapshot(types=[owner]))
         assert record_identities == {"api"}
-        assert _record_nested_in_known_record("api::Thing", record_identities) is True
+        assert nested_in_known_record("api::Thing", record_identities) is True
 
 
 class _FakeSnapshot:
     """Minimal stand-in exposing only the `.types` attribute
-    `_record_exact_identities` reads -- avoids constructing a full
+    `record_identities_of` reads -- avoids constructing a full
     `AbiSnapshot` for a test that only exercises one field."""
 
     def __init__(self, types: list[RecordType]) -> None:
@@ -228,7 +227,7 @@ class TestUnrelatedRecordAliasDoesNotHideANamespacedTypeEndToEnd:
 
 
 class TestRecordExactIdentitiesProperties:
-    """`_record_exact_identities` must produce exactly one identity per
+    """`record_identities_of` must produce exactly one identity per
     record -- `rec.qualified_name` when set (castxml/clang), else
     `rec.name` (DWARF, whose `.name` is already the fully-qualified
     spelling) -- and NEVER a trailing-segment alias, for arbitrary inputs."""
@@ -238,13 +237,13 @@ class TestRecordExactIdentitiesProperties:
         self, qualified_name: str, bare_name: str
     ) -> None:
         rec = _rec(bare_name, qualified_name=qualified_name)
-        identities = _record_exact_identities(_FakeSnapshot(types=[rec]))
+        identities = record_identities_of(_FakeSnapshot(types=[rec]))
         assert identities == {qualified_name}
 
     @given(bare_name=_IDENT)
     def test_bare_name_used_when_qualified_name_unset(self, bare_name: str) -> None:
         rec = _rec(bare_name, qualified_name=None)
-        identities = _record_exact_identities(_FakeSnapshot(types=[rec]))
+        identities = record_identities_of(_FakeSnapshot(types=[rec]))
         assert identities == {bare_name}
 
     @given(owner=_IDENT, leaf=_IDENT)
@@ -257,7 +256,7 @@ class TestRecordExactIdentitiesProperties:
         `_index_surface_types`'s own `record_by_name` index would add."""
         qname = f"{owner}::{leaf}"
         rec = _rec(qname, qualified_name=None)
-        identities = _record_exact_identities(_FakeSnapshot(types=[rec]))
+        identities = record_identities_of(_FakeSnapshot(types=[rec]))
         assert identities == {qname}
         assert leaf not in identities or leaf == qname
 

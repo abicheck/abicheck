@@ -57,8 +57,11 @@ from .model import (
 )
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.change_catalog.registry import Verdict
 from .model.identity import EntityId
+from .model.name_decoration.pe_x86 import is_cxx_mangled
 from .model.snapshot_reliability import both_header_aware, family_reliable
+from .model.vocabulary import AccessLevel
 
 
 @registry.detector("enum_renames")
@@ -252,6 +255,7 @@ def _diff_field_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if not (family_reliable(old, "header_cv") and family_reliable(new, "header_cv")):
         return []
     changes: list[Change] = []
+    cxx = _has_cxx_callers(old) and _has_cxx_callers(new)
     # One walk over records and unions: pointee cv behind any field, and the
     # by-value qualifier facts for record (non-union) fields only.
     old_map, new_map = surface_type_maps(old, new)
@@ -277,23 +281,47 @@ def _diff_field_qualifiers(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 changes.append(pointee)
             if t_old.is_union:
                 continue
-            changes.extend(
-                _check_field_qualifier_pair(
-                    name, fname, f_old, f_new, entity_id=entity_id
-                )
+            found = _check_field_qualifier_pair(
+                name, fname, f_old, f_new, entity_id=entity_id
             )
+            if cxx and f_old.access is not AccessLevel.PRIVATE:
+                _escalate_cxx_volatile(found)
+            changes.extend(found)
 
     return changes
 
 
+def _has_cxx_callers(snap: AbiSnapshot) -> bool:
+    """The dump was told so, or a function has a C++ name. A header read
+    without a language is parsed as C++ and proves nothing by that."""
+    if snap.language_profile is not None:
+        return snap.language_profile in ("cpp", "sycl")
+    return any(is_cxx_mangled(f.mangled) for f in snap.declarations.functions)
+
+
+def _escalate_cxx_volatile(changes: list[Change]) -> None:
+    """In C++ ``int *p = &s.f`` and ``int &r = s.f`` do not compile once ``f``
+    is volatile. C only requires a diagnostic, so there it stays a risk."""
+    for change in changes:
+        if change.kind is ChangeKind.FIELD_BECAME_VOLATILE:
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "field_became_volatile.cxx_binding"
+            change.modulation_reason = (
+                "C++ has no conversion that drops volatile, so a pointer or "
+                "reference to the field's old type no longer binds."
+            )
+
+
 @registry.detector("field_default_initializer")
 def _diff_field_default_initializer(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect a field's default member initializer being removed or changed.
+    """Detect a field's default member initializer being added, removed or changed.
 
     Header-tier only (like ``param_defaults``): ``TypeField.default`` is
     ``None`` both for "no initializer" and "not captured" — see its
-    docstring in model.py. Gaining an initializer is not tracked (matches
-    ``PARAM_DEFAULT_VALUE_*``'s convention).
+    docstring in model.py; ``default_fact`` tells the two apart. A gained
+    initializer is a value change: ``T t{};`` and an omitted aggregate
+    element read zero before and the initializer after, in every caller that
+    is recompiled and in no other.
 
     Gates per-field on :func:`diff_helpers.fact_same_producer_qualified`, in
     addition to ``both_header_aware`` up front (the producer check alone
@@ -352,7 +380,7 @@ def _diff_field_default_initializer(old: AbiSnapshot, new: AbiSnapshot) -> list[
 
         for fname, f_old in old_fields.items():
             f_new = new_fields.get(fname)
-            if f_new is None or f_old.default is None:
+            if f_new is None or f_old.default is f_new.default is None:
                 continue
             # 5B: availability is the status; the same-producer check below
             # stays, answering representation comparability, not availability.
@@ -420,7 +448,7 @@ def _diff_field_default_initializer(old: AbiSnapshot, new: AbiSnapshot) -> list[
                         symbol=name,
                         name=name,
                         detail=fname,
-                        old=f_old.default,
+                        old=f_old.default or "none",
                         new=f_new.default,
                         entity_id=t_old.entity_id or t_new.entity_id,
                     )

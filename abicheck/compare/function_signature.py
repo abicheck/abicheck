@@ -67,6 +67,7 @@ from .function_signature_context import (
     contextual_signature,
     return_spellings_differ,
 )
+from .hidden_friend import hidden_friend_changes
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
 from .parameter_spellings import paired_parameter_spellings
@@ -84,7 +85,6 @@ __all__ = [
     "FunctionSignatureIndex",
     "function_signature_changes",
     "function_signature_index",
-    "hidden_friend_changes",
     "signature_of",
 ]
 
@@ -701,50 +701,6 @@ def _check_vtable_index_change(
             entity_id=entity_id,
         )
     ]
-
-
-def hidden_friend_changes(
-    mangled: str,
-    name: str,
-    old: FunctionSignature,
-    new: FunctionSignature,
-    entity_id: EntityId | None,
-) -> list[Change]:
-    """Emit a change if the hidden-friend status transitioned.
-
-    Hidden-friend transitions: an in-class ``friend`` declaration was
-    added or removed across versions. Tri-state — skip when either
-    side's snapshot did not record the flag (e.g. DWARF-only path or
-    an older snapshot). Called both from the public-symbol pairing (a
-    friend with an out-of-line definition, i.e. a real exported symbol)
-    and from ``diff_inline_hidden_friends`` below for an inline-only
-    friend that keeps the same mangled key on both sides but is HIDDEN
-    on at least one — the public pairing never sees that case at all.
-
-    ``caused_by_type`` carries the befriending class's qualified name (the
-    side that is/was actually a hidden friend) so surface classification can
-    key demotion off the *owner's* header origin rather than unconditionally
-    retaining every hidden-friend finding (``surface.py``).
-    """
-    owner = new.hidden_friend_owner if new.is_hidden_friend else old.hidden_friend_owner
-    return bool_transition(
-        old.is_hidden_friend,
-        new.is_hidden_friend,
-        mangled,
-        skip_none=True,
-        added=(
-            ChangeKind.HIDDEN_FRIEND_ADDED,
-            f"Function became an in-class friend declaration: {name}",
-        ),
-        added_values=("non-friend", "hidden friend"),
-        removed=(
-            ChangeKind.HIDDEN_FRIEND_REMOVED,
-            f"Function is no longer an in-class friend declaration: {name}",
-        ),
-        removed_values=("hidden friend", "non-friend"),
-        caused_by_type=owner,
-        entity_id=entity_id,
-    )
 
 
 def function_signature_changes(

@@ -225,7 +225,10 @@ def test_a_thread_local_that_needs_a_dynamic_initializer(symbol: str) -> None:
 
 
 def test_contract_attributes() -> None:
-    table = [{"attributes _Z1f": "pure"}, {"attributes _Z1f": "nodiscard,noreturn"}]
+    table = [
+        {"attributes _Z1f": "pure"},
+        {"attributes _Z1f": "noreturn,warn_unused_result"},
+    ]
     functions = [fn("f", "_Z1f", contract_attributes=["noreturn"])]
     assert found(*(snap(t, functions=functions) for t in table)) == [
         ("func_contract_attribute_added", "_Z1f"),
