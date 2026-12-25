@@ -11,6 +11,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import EnumType
 from ..model.snapshot import AbiSnapshot
+from .hidden_definition import hidden_definition_compared, not_compared
 
 
 def removed_enumerator(old: EnumType, new: EnumType, member: str, value: int) -> Change:
@@ -25,25 +26,31 @@ def removed_enumerator(old: EnumType, new: EnumType, member: str, value: int) ->
 
 
 def enum_became_opaque(
-    old: EnumType, new: EnumType, new_snapshot: AbiSnapshot
-) -> Change | None:
+    old: EnumType, new: EnumType, sides: tuple[AbiSnapshot, AbiSnapshot]
+) -> list[Change]:
     """The header still declares the enum but lists none of its enumerators.
 
     That is ``enum class E : int;``: the definition moved out of the header.
     It says nothing about the values the library handles, so no enumerator is
-    reported as removed. Debug information holds the library's definition, so
-    there an empty list is a real one.
+    reported as removed, and a second finding says when nothing compared them.
+    Debug information holds the library's definition, so there an empty list is
+    a real one.
     """
-    if not old.members or new.members or not new_snapshot.from_headers:
-        return None
-    return make_change(
-        ChangeKind.TYPE_BECAME_OPAQUE,
-        symbol=old.name,
-        name=old.name,
-        old_value="complete",
-        new_value="opaque",
-        entity_id=old.entity_id or new.entity_id,
-    )
+    if not old.members or new.members or not sides[1].from_headers:
+        return []
+    changes = [
+        make_change(
+            ChangeKind.TYPE_BECAME_OPAQUE,
+            symbol=old.name,
+            name=old.name,
+            old_value="complete",
+            new_value="opaque",
+            entity_id=old.entity_id or new.entity_id,
+        )
+    ]
+    if not hidden_definition_compared(*sides, new):
+        changes.append(not_compared(old.name, old, new))
+    return changes
 
 
 def enum_renames(old: Mapping[str, int], new: Mapping[str, int]) -> dict[str, str]:

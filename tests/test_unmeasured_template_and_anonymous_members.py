@@ -154,7 +154,8 @@ def test_a_template_that_lost_its_definition_became_opaque(
     new = _cxx(f"{base}template<{_DECLARED[args]}> struct W;", args=args)
     kinds = _kinds(_pair(old, new), tmp_path)
     assert "type_became_opaque" in kinds
-    assert "layout_unverifiable" not in kinds
+    # The library may have changed the definition it no longer shows.
+    assert "layout_unverifiable" in kinds
 
 
 def test_specializations_named_on_both_sides_are_silent(tmp_path: Path) -> None:

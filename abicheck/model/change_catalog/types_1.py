@@ -189,7 +189,7 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "layout_unverifiable",
         _R,
-        impact="The size and offsets of a public type were not available on one side, for example because it has no debug information. A real layout change may have gone unnoticed.",
+        impact="The size and offsets of a public type, or the values of an enum, were not available on one side, for example because its header only declares the type and it has no debug information. A real change may have gone unnoticed.",
         description_template="'{name}' layout could not be verified: one side carries a layout descriptor but the other has no layout evidence (no size/offsets). A real layout change cannot be ruled out — rebuild with debug info (or supply headers) to confirm. Informational and non-escalating.",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,

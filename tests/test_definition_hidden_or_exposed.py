@@ -1,7 +1,8 @@
-"""A header that hides or shows a definition changes no built client.
+"""A header that hides or shows a definition changes no built client by itself.
 
 Hiding a record's or an enum's definition stops new source from compiling;
-showing one breaks nobody yet. The library's own types stay as they were. The
+showing one breaks nobody yet. The library may also change the type it hides,
+and unless debug information compares the two, the report must say so. The
 unit cases state that rule for siblings of the shapes it was found on. The
 integration case takes its answer from compiled programs: a client built
 against the old header runs on the new library, and is then compiled again.
@@ -9,6 +10,7 @@ against the old header runs on the new library, and is then compiled again.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -197,3 +199,88 @@ def test_verdict_follows_the_compiled_client(shape: str, tmp_path: Path) -> None
     assert outcome("hidden", "full", "holder.cpp") == (True, True)
     showing = compare(snaps["hidden"], snaps["full"], pattern_verdicts=True)
     assert showing.verdict not in (Verdict.BREAKING, Verdict.API_BREAK)
+
+
+#: ``name: (old definition, declaration, changed definition, what the client
+#: does with the type, how the library uses it)``
+_HIDDEN = {
+    "struct": (
+        "struct T { int a; int b; };",
+        "struct T;",
+        "struct T { int more; int a; int b; };",
+        "T t = {1, 5}; return use(&t);",
+        "return p->b;",
+    ),
+    "union": (
+        "union T { int a; unsigned char c[4]; };",
+        "union T;",
+        "union T { float a; unsigned char c[4]; };",
+        "T t; t.a = 5; return use(&t);",
+        "return (int)p->a;",
+    ),
+    "scoped": (
+        "enum class T : int { Off = 4, On };",
+        "enum class T : int;",
+        "enum class T : int { On, Off };",
+        "T t = T::On; return use(&t);",
+        "return *p == T::On ? 5 : 0;",
+    ),
+    "fixed": (
+        "enum T : short { Off = 4, On };",
+        "enum T : short;",
+        "enum T : short { On, Off };",
+        "T t = On; return use(&t);",
+        "return *p == On ? 5 : 0;",
+    ),
+}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("debug", [False, True])
+@pytest.mark.parametrize("changed", [False, True])
+@pytest.mark.parametrize("shape", sorted(_HIDDEN))
+def test_a_type_changed_while_it_was_hidden_is_never_called_safe(
+    shape: str, changed: bool, debug: bool, backend: str, tmp_path: Path
+) -> None:
+    from abicheck.dumper import dump
+
+    if not shutil.which(backend):
+        pytest.skip(f"{backend} not found")
+    old, declared, new, client, body = _HIDDEN[shape]
+    use = "int use(T *p);\n"
+    snaps = []
+    for side, header, definition in (
+        ("old", old, ""),
+        ("new", declared, new if changed else old),
+    ):
+        d = tmp_path / side
+        d.mkdir()
+        (d / "lib.h").write_text(f"{header}\n{use}")
+        (d / "lib.cpp").write_text(
+            f'#include "lib.h"\n{definition}\nint use(T *p) {{ {body} }}\n'
+        )
+        flags = ["-g"] if debug else []
+        assert _run(["g++", *flags, "-shared", "-fPIC", "lib.cpp", "-o", "lib.so"], d)
+        snaps.append(
+            dump(
+                d / "lib.so",
+                headers=[d / "lib.h"],
+                public_headers=[d / "lib.h"],
+                header_backend=backend,
+            )
+        )
+    a, b = tmp_path / "old", tmp_path / "new"
+    (a / "app.cpp").write_text(f'#include "lib.h"\nint main() {{ {client} }}\n')
+    assert _run(["g++", "app.cpp", "./lib.so", "-o", "app"], a)
+    answers = [subprocess.run([str(a / "app")], cwd=d).returncode for d in (a, b)]
+    assert answers[0] == 5
+    assert (answers[1] == 5) is not changed
+
+    result = compare(*snaps)
+    kinds = {c.kind for c in result.changes}
+    assert ChangeKind.TYPE_BECAME_OPAQUE in kinds
+    # Debug information decides; without it the report names what it cannot say.
+    assert (ChangeKind.LAYOUT_UNVERIFIABLE in kinds) is not debug
+    breaks = debug and changed
+    assert result.verdict is (Verdict.BREAKING if breaks else Verdict.API_BREAK)
