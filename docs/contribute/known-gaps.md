@@ -81,36 +81,13 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 `false-clean` — the class's size and vtable findings still make the verdict `BREAKING`, but no finding names the moved method. [Full write-up](known-gaps/a-virtual-s-moved-slot-is-not-reported-when-headers-are-given.md)
 <!-- canary: tests/test_vtable_inherited_destructor_slot.py::test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers -->
 
-#### Five edits of a C++ name are not graded as the caller meets them
+#### A changed deduced result of an `extern template` instance is graded as a changed body (2026-12-25)
 
-**Status (2026-12-25): OPEN.** A using-declaration that makes a call ambiguous and an inline function that lost its body without an export read `COMPATIBLE_WITH_RISK`; a default member initializer that keeps the class out of a caller's union reads `COMPATIBLE`; with clang, a private member class that a public member hands out and that can no longer be copied reads `COMPATIBLE`; a class that moved behind a using-directive or a namespace alias reads `API_BREAK`.
-`false-clean` — the finding is there, and its grade does not say that a rebuild can fail; the moved class is the opposite, a false break. [Full write-up](known-gaps/five-edits-of-a-cxx-name-are-not-graded-as-the-caller-meets-them.md)
-<!-- canary: tests/test_api_names_callers_integration.py::test_an_edit_of_a_name_that_is_graded_wrongly -->
+**Status (2026-12-25): OPEN, narrow.** `extern template struct A<int>;` stays, and the body of its member `auto get()` returns `double` where it returned `int`. An old client reads the wrong register. The finding is `template_body_changed`, a risk. Clang deduces the result of an instance only when something uses it, its symbol does not state it, and CastXML lists no such instance, so neither header reader has the two types. Closing it needs a probe that asks the compiler for the type of a call on each instance the headers declare `extern`. Owner: `extract/headers/clang/template_instances.py`.
+<!-- canary: tests/test_template_use_variants_integration.py::test_canary_a_deduced_result_of_an_extern_instance -->
 
-#### Seven edits of a template are not graded as the caller meets them
+`false-clean` — the finding is there, and its grade does not say that the old program fails.
 
-**Status (2026-12-25): OPEN.** A changed deduced result of an instance the headers declare `extern`, a bound that becomes an equality, and an `explicit` condition written through a macro read `COMPATIBLE_WITH_RISK`; with CastXML, a function template that loses `noexcept` reads `NO_CHANGE`. An abbreviated function template that becomes a pack, and `sizeof(int)` written `4` in a pattern, read `API_BREAK`, and no caller notices them.
-`false-clean` — the grade does not say that the old program or a rebuild fails; the last two are the opposite, false breaks. [Full write-up](known-gaps/template-edits-not-graded-as-the-caller-meets-them.md)
-<!-- canary: tests/test_template_use_variants_integration.py::test_canary_a_template_edit_graded_too_low_or_too_high -->
-
-### Parser inputs: corrupt input reads as empty or escapes as an untyped exception
-
-Found by the parser fuzz oracle in `tests/test_parser_fuzz_oracle.py`
-(`tests/_parser_fuzz_oracle.py` holds the oracle: a corrupted input must raise
-an allowed type, record an explicit `partial`/`failed` export read (or, for a
-debug-info reader, a debug-info read failure), or read as non-empty; a truncated input must lose no fact without such a record; and no
-parse may raise another type or run past its time budget). Each entry below is
-one way the oracle fails. How strict the tests are: a fuzz test for a parser
-with an entry here is marked xfail only when *every* violation it finds matches
-that entry's message pattern (`KnownGap.pattern` in the test module); any other
-violation fails the test, and a run that finds none passes. The fast lane uses
-a fixed Hypothesis seed and may or may not reach a gap; the `slow` lane
-reaches each one. The canary named under each entry asserts the gapped answer
-deterministically and fails when the gap closes.
-
-The PE, Mach-O, DWARF and storage-v2 entries were closed on 2026-11-13 (see
-the archive); the CLI-level matrix over the same inputs is
-`tests/test_corrupt_input_matrix.py`.
 
 #### A corrupted DWARF attribute that still decodes reads as its new value (2026-11-13)
 **Status (2026-12-24): NARROWED.** A unit whose entries end before the unit does, and a reference that names no entry of its own unit, now refuse the dump (`extract/debug_section_presence.py`, `extract/dwarf_refs.py`). What is left has no trace in the file: one byte of an abbreviation or of a value changed into another valid one, such as a different `DW_AT_byte_size`, is read as written. DWARF carries no checksum. `extract/dwarf_decl_file.py` also drops a declaration file whose line program is unreadable, with nothing recorded.

@@ -565,10 +565,9 @@ def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
 
 def _special_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     if old.implicit_members or new.implicit_members:
-        return iter(())
-    return lost_special_members(
-        *(side.rows(keys.SPECIAL_MEMBERS) for side in (old, new))
-    )
+        return
+    for family in (keys.SPECIAL_MEMBERS, keys.HANDED_OUT_MEMBERS):
+        yield from lost_special_members(*(side.rows(family) for side in (old, new)))
 
 
 def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> SourceNameSide:

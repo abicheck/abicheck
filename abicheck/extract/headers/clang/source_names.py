@@ -29,8 +29,12 @@ from .expr import _initializer_value
 from .module_exports import module_export_rows
 from .qualifiers import function_cv_ref_qualifiers
 from .return_type import return_type
-from .special_members import own_constructors, special_members
-from .template_default_entries import positional_spelling
+from .special_members import (
+    handed_out_classes,
+    own_constructors,
+    special_members,
+)
+from .template_default_entries import positional_spelling, with_invented_names
 from .template_instances import TemplateInstances
 from .template_layout import TemplateLayouts
 from .template_rows import (
@@ -121,11 +125,13 @@ def _parameters(
 ) -> tuple[list[str], str]:
     """The parameter types of a function, and its qualifiers with a space before
     each."""
-    parameters = [
-        positional_spelling(_type_text(c), levels)
+    written = [
+        _without_auto_constraints(_type_text(c))
         for c in ast_inner(node)
         if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
     ]
+    named = with_invented_names(written, levels[0]) if levels else written
+    parameters = [positional_spelling(text, levels) for text in named]
     is_const, is_volatile, reference = function_cv_ref_qualifiers(
         _function_qualifiers(_type_text(node))
     )
@@ -411,6 +417,13 @@ class _Collector:
             self._special[qualified] = offered
             value = json.dumps(offered, sort_keys=True)
             self._add(keys.SPECIAL_MEMBERS + qualified, value, file)
+            for member in handed_out_classes(node):
+                offered = special_members(member, self._special)
+                self._add(
+                    f"{keys.HANDED_OUT_MEMBERS}{qualified}::{member['name']}",
+                    json.dumps(offered, sort_keys=True),
+                    file,
+                )
             constructors = own_constructors(node)
             self._add(keys.OWN_CONSTRUCTORS + qualified, constructors, file)
         return True

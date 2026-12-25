@@ -69,7 +69,7 @@ CLASS_SPECIALIZATION = " {}"
 #: ``<function template, or member of a class template>`` -> JSON
 #: ``{parameters: [[template parameters, flags], ...]}`` of its overloads, the
 #: template parameters as in :data:`TEMPLATE_PARAMETERS`, the flags of
-#: ``constrained`` and ``static``.
+#: ``constrained``, ``static`` and ``noexcept`` (``noexcept?`` for a condition).
 TEMPLATE_HEAD = "template-head "
 #: ``<class template>`` -> JSON ``{arguments: digest}`` over everything that
 #: decides the layout of an instance of the primary definition (arguments ``""``)
@@ -97,6 +97,9 @@ TEMPLATE_VARIABLE = "template-variable "
 #: ``<class>`` -> JSON ``{operation: "declared" | "implicit" | "unknown"}`` of
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
+#: ``<private member class>`` -> the same as :data:`SPECIAL_MEMBERS`, where a member
+#: a caller may use, or a friend, gives it an object of the class.
+HANDED_OUT_MEMBERS = "handed-out-members "
 #: ``<class or class template>`` -> which of its constructors keep it from being an aggregate:
 #: ``provided`` (one the library writes the body of) or ``inherited``
 #: (``using B::B;``, from C++17 on). ``""`` when each is ``= default`` or

@@ -19,6 +19,7 @@ from ..model.macro_decorations import (
     only_decorates,
 )
 from ..model.macro_definitions import Definition, MacroTable, Meaning
+from .explicit_condition import explicit_conditions_kept
 from .release_number_macros import release_number_macros
 
 __all__ = [
@@ -219,6 +220,15 @@ def _by_meaning(
     settled = not (old.leaves or new.leaves)
     if settled and only_decorates(old.tokens) and only_decorates(new.tokens):
         return _by_decoration(name, old.tokens, new.tokens, shown)
+    if (kept := explicit_conditions_kept(old.tokens, new.tokens)) is not None:
+        what = (
+            f"Public macro {name!r} gives a constructor another explicit condition: "
+            f"{shown[0]} became {shown[1]}."
+        )
+        if kept:
+            return expansion_changed(name, *shown, what)
+        what += " An implicit conversion that compiled can be rejected."
+        return value_changed(name, *shown, what)
     if a.params is None and b.params is None:
         x, y = evaluate(old.tokens, cxx=cxx), evaluate(new.tokens, cxx=cxx)
         if x is not None and y is not None:

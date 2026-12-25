@@ -37,6 +37,7 @@ from .compare.fact_comparison import compare_facts
 from .compare.fact_gate import both_facts_present
 from .compare.field_pointee_qualifier import field_pointee_qualifier_change
 from .compare.member_types import MemberTypes
+from .compare.trivial_default_constructor import grade_first_initializer
 from .compare.type_map_pair import type_map_key
 from .detector_registry import registry
 from .diff_helpers import (
@@ -443,17 +444,18 @@ def _diff_field_default_initializer(old: AbiSnapshot, new: AbiSnapshot) -> list[
                 # is live here -- same producer, not merely known, required.
                 if not fact_same_producer_qualified(*fact_key_args):
                     continue
-                changes.append(
-                    make_change(
-                        ChangeKind.FIELD_DEFAULT_INITIALIZER_CHANGED,
-                        symbol=name,
-                        name=name,
-                        detail=fname,
-                        old=f_old.default or "none",
-                        new=f_new.default,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
+                change = make_change(
+                    ChangeKind.FIELD_DEFAULT_INITIALIZER_CHANGED,
+                    symbol=name,
+                    name=name,
+                    detail=fname,
+                    old=f_old.default or "none",
+                    new=f_new.default,
+                    entity_id=t_old.entity_id or t_new.entity_id,
                 )
+                if f_old.default is None:
+                    change = grade_first_initializer(change, t_old, old)
+                changes.append(change)
 
     return changes
 
