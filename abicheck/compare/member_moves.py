@@ -11,27 +11,36 @@ what an existing client reads or writes:
   ``union { int n; float w; }`` becomes ``union { int n; float w; } u``. The
   member is now spelled ``u.n``: a rename.
 
-Both answer only when every offset and size involved is known.
+Both answer only when every offset and size involved is known, and the second
+only when the moved member provably keeps its type (``member_types``). No
+producer records the offsets inside an unnamed struct, where an alignment
+attribute may move a member; they count as known when its members leave no
+room to be anywhere else.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from ..diff_helpers import make_change
 from ..diff_types_surface import RESERVED_FIELD
 from ..model import canonicalize_type_name
-from ..model.abi_fundamental import (
-    AbiFundamental,
-    Indirection,
-    RegisterClass,
-    register_class,
-)
+from ..model.abi_fundamental import Indirection, RegisterClass, register_class
 from ..model.c_array_declarators import fixed_array
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import RecordType, TypeField
+from .member_types import (
+    INTEGER_BITS,
+    Member,
+    MemberTypes,
+    SameType,
+    identities,
+    offsets_are_forced,
+    room_from,
+    type_abi,
+)
 from .record_layout import RecordLayoutIndex
 
 __all__ = ["NO_MOVES", "MemberMoves", "member_move_changes", "member_moves"]
@@ -56,6 +65,7 @@ def member_moves(
     after: RecordType,
     old_index: RecordLayoutIndex,
     new_index: RecordLayoutIndex,
+    types: MemberTypes,
 ) -> MemberMoves:
     """The moves between one matched pair of complete records."""
     if {f.name for f in before.fields} == {f.name for f in after.fields} and not any(
@@ -71,12 +81,16 @@ def member_moves(
         old_names.add(reserved)
         new_names.update(used, rest)
         reserved_uses.extend((reserved, member) for member in used)
-    for outer, inner, complete in _regrouped(before, after, new_index):
+    into = _Regrouping(before, after, new_index, types.old.bits, types.same)
+    for outer, inner, complete in into.moves():
         renames.extend((member, f"{outer}.{member}") for member in inner)
         old_names.update(inner)
         if complete:
             new_names.add(outer)
-    for outer, inner, complete in _regrouped(after, before, old_index):
+    out_of = _Regrouping(
+        after, before, old_index, types.new.bits, lambda new, old: types.same(old, new)
+    )
+    for outer, inner, complete in out_of.moves():
         if complete:
             renames.extend((f"{outer}.{member}", member) for member in inner)
             old_names.add(outer)
@@ -124,33 +138,6 @@ class _Slot:
     end: int
 
 
-#: The widths C and C++ fix, or every supported target agrees on.
-_FIXED_BITS = {
-    "char": 8,
-    "signed char": 8,
-    "unsigned char": 8,
-    "int8_t": 8,
-    "uint8_t": 8,
-    "short": 16,
-    "unsigned short": 16,
-    "int16_t": 16,
-    "uint16_t": 16,
-    "int": 32,
-    "unsigned int": 32,
-    "int32_t": 32,
-    "uint32_t": 32,
-    "long long": 64,
-    "unsigned long long": 64,
-    "int64_t": 64,
-    "uint64_t": 64,
-}
-
-
-def _fact(member: TypeField) -> AbiFundamental | None:
-    fact = member.type_abi_fact
-    return fact.value if fact is not None and fact.is_present else None
-
-
 def _integer_slots(
     record: RecordType, pointer_bits: int | None
 ) -> dict[str, _Slot | None]:
@@ -163,7 +150,7 @@ def _integer_slot(member: TypeField, pointer_bits: int | None) -> _Slot | None:
     if member.offset_bits is None:
         return None
     bits: int | None = None
-    fact = _fact(member)
+    fact = type_abi(member)
     if member.is_bitfield:
         bits = member.bitfield_bits
     elif fact is not None:
@@ -174,7 +161,7 @@ def _integer_slot(member: TypeField, pointer_bits: int | None) -> _Slot | None:
         width = (
             pointer_bits
             if "*" in element
-            else _FIXED_BITS.get(canonicalize_type_name(element))
+            else INTEGER_BITS.get(canonicalize_type_name(element))
         )
         bits = width * count if width is not None else None
     if not bits:
@@ -190,7 +177,7 @@ def _pointer_bits(records: Iterable[RecordType], *, lp64: bool) -> int | None:
         fact.size * 8
         for record in records
         for member in record.fields
-        if (fact := _fact(member)) is not None
+        if (fact := type_abi(member)) is not None
         and fact.indirection is Indirection.POINTER
     }
     return widths.pop() if len(widths) == 1 else None
@@ -251,86 +238,93 @@ def _reserved_uses(
 
 @dataclass(frozen=True)
 class _Inner:
-    name: str
-    type: str
-    bits: int | None
+    member: Member
     offset: int | None
 
 
-def _regrouped(
-    flat: RecordType, nested: RecordType, index: RecordLayoutIndex
-) -> list[tuple[str, list[str], bool]]:
-    """Members of *flat* that *nested* keeps at the same place inside one of
-    its own members: ``(that member, the moved members, whether it holds only
-    those)``."""
-    flat_names = {f.name for f in flat.fields}
-    nested_names = {f.name for f in nested.fields}
-    gone = {f.name: f for f in flat.fields if f.name not in nested_names}
-    if not gone:
-        return []
-    out = []
-    for outer in nested.fields:
-        if outer.name in flat_names or outer.offset_bits is None:
-            continue
-        inner = _inner_members(nested, outer, index)
-        moved = [m.name for m in inner if m.name in gone and _same(gone[m.name], m)]
-        if not moved:
-            continue
-        if any(m.offset is None for m in inner) and not _same_run(
-            flat, moved, inner, outer.offset_bits
-        ):
-            continue
-        out.append((outer.name, moved, len(moved) == len(inner)))
-        for member in moved:
-            del gone[member]
-    return out
+@dataclass(frozen=True)
+class _Regrouping:
+    """Members of *flat* that *nested* keeps inside one of its own members."""
 
+    flat: RecordType
+    nested: RecordType
+    index: RecordLayoutIndex
+    #: The size of a member of *flat*, and whether one of *flat* and one of
+    #: *nested* provably hold the same type.
+    bits: Callable[[Member], int | None]
+    same_type: SameType
 
-def _inner_members(
-    record: RecordType, outer: TypeField, index: RecordLayoutIndex
-) -> list[_Inner]:
-    start = outer.offset_bits
-    assert start is not None
-    shape = (record.embedded_aggregates or {}).get(outer.name)
-    if shape is not None:
-        return [
-            _Inner(
-                m.name,
-                m.type,
-                m.bitfield_bits,
-                # The producers record no offsets for an unnamed struct.
-                start if shape.kind == "union" or i == 0 else None,
+    def moves(self) -> list[tuple[str, list[str], bool]]:
+        """``(the member of nested, the members moved into it, whether it holds
+        only those)`` where each keeps its place."""
+        flat_names = {f.name for f in self.flat.fields}
+        nested_names = {f.name for f in self.nested.fields}
+        gone = {f.name: f for f in self.flat.fields if f.name not in nested_names}
+        if not gone:
+            return []
+        out = []
+        for outer in self.nested.fields:
+            if outer.name in flat_names or outer.offset_bits is None:
+                continue
+            inner = self._inner_members(outer, outer.offset_bits, list(gone.values()))
+            moved = [
+                i.member.name
+                for i in inner
+                if (was := gone.get(i.member.name)) is not None
+                and i.offset is not None
+                and i.offset == was.offset_bits
+                and self.same_type(was, i.member)
+            ]
+            if not moved:
+                continue
+            out.append((outer.name, moved, len(moved) == len(inner)))
+            for member in moved:
+                del gone[member]
+        return out
+
+    def _inner_members(
+        self, outer: TypeField, start: int, gone: list[TypeField]
+    ) -> list[_Inner]:
+        shape = (self.nested.embedded_aggregates or {}).get(outer.name)
+        if shape is not None:
+            offsets = (
+                [start] * len(shape.members)
+                if shape.kind == "union"
+                else self._forced_offsets(start, shape.members, gone)
             )
-            for i, m in enumerate(shape.members)
+            return [_Inner(m, o) for m, o in zip(shape.members, offsets, strict=True)]
+        named = _record_of(outer, self.index)
+        if named is None or named.is_opaque:
+            return []
+        return [
+            _Inner(f, None if f.offset_bits is None else start + f.offset_bits)
+            for f in named.fields
         ]
-    named = index.records_by_name.get(canonicalize_type_name(outer.type))
-    if named is None or named.is_opaque:
-        return []
-    return [
-        _Inner(f.name, f.type, f.bitfield_bits, start + f.offset_bits)
-        for f in named.fields
-        if f.offset_bits is not None
-    ]
+
+    def _forced_offsets(
+        self, start: int, members: Sequence[Member], gone: list[TypeField]
+    ) -> list[int | None]:
+        """Where the members of an unnamed struct at *start* must be. The first
+        one opens the struct; the others are certain only when all of them,
+        measured on the flat side, fill the room before the next member."""
+        flat = {f.name: f for f in gone}
+        sizes = [
+            self.bits(flat[m.name]) if m.name in flat else self.bits(m) for m in members
+        ]
+        offsets: list[int | None] = [start]
+        if not offsets_are_forced(sizes, room_from(start, self.nested)):
+            return offsets + [None] * (len(members) - 1)
+        for size in sizes[:-1]:
+            offsets.append((offsets[-1] or 0) + (size or 0))
+        return offsets
 
 
-def _same(flat: TypeField, inner: _Inner) -> bool:
-    return (
-        canonicalize_type_name(flat.type) == canonicalize_type_name(inner.type)
-        and flat.bitfield_bits == inner.bits
-        and (inner.offset is None or inner.offset == flat.offset_bits)
-    )
-
-
-def _same_run(
-    flat: RecordType, moved: list[str], inner: list[_Inner], start: int
-) -> bool:
-    """Whether *inner* is exactly a run of consecutive members of *flat* that
-    began where the nested struct begins, so each keeps its offset."""
-    names = [f.name for f in flat.fields]
-    if moved != [m.name for m in inner]:
-        return False
-    first = names.index(moved[0])
-    return (
-        names[first : first + len(moved)] == moved
-        and flat.fields[first].offset_bits == start
-    )
+def _record_of(member: TypeField, index: RecordLayoutIndex) -> RecordType | None:
+    """The record *member* holds by value."""
+    spelling = canonicalize_type_name(member.type)
+    if any(sign in spelling for sign in "*&[("):
+        return None
+    resolved = identities(member)
+    if resolved:
+        return index.records_by_name.get(resolved[0]) if len(resolved) == 1 else None
+    return index.records_by_name.get(spelling)

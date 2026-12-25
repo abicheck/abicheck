@@ -975,10 +975,10 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_type_evidence.py",
             "tests/test_contract_type_identities_integration.py",
             # Schema v69: a type slot's ABI fact, not its spelling, decides an
-            # ABI-identical retype (`long` against `long long`). The lane tests
-            # run the real castxml and clang backends through the CLI.
+            # ABI-identical retype (`long` against `long long`).
             "tests/test_abi_equivalent_retype.py",
             "tests/test_abi_retype_lanes.py",
+            "tests/test_member_type_proof.py",
             "tests/test_c_typedef_type_identity.py",
             "tests/test_c_typedef_attribute_clients.py",
             "tests/test_restrict_lanes.py",

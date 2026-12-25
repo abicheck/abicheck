@@ -42,6 +42,7 @@ from .compare.member_moves import (
     member_move_changes,
     member_moves,
 )
+from .compare.member_types import MemberTypes, SameType, same_spelling
 from .compare.method_qualifiers import diff_method_qualifiers
 from .compare.operator_operands import operators_of_other_types
 from .compare.public_surface import (
@@ -182,6 +183,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         record_layout_index(old.canonical_ir, od.types, old.elf, od.functions),
         record_layout_index(new.canonical_ir, nd.types, new.elf, nd.functions),
     )
+    member_types = MemberTypes(old, new)
 
     # A legacy bare-name alias can match a qualified key. Track the matching
     # object so the different keys cannot produce a spurious TYPE_ADDED.
@@ -238,6 +240,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 or not (old.from_headers or new.from_headers),
                 vtable_facts_reliable=vtable_facts_reliable,
                 layout_indexes=layout_indexes,
+                member_types=member_types,
             )
         )
 
@@ -345,6 +348,7 @@ def _diff_type_pair(
     castxml_backed: bool,
     vtable_facts_reliable: bool,
     layout_indexes: tuple[RecordLayoutIndex, RecordLayoutIndex],
+    member_types: MemberTypes,
 ) -> list[Change]:
     changes: list[Change] = []
 
@@ -353,11 +357,12 @@ def _diff_type_pair(
     if t_old.is_opaque and not t_new.is_opaque:
         return shown_member_changes(name, t_old, t_new)
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
-    changes.extend(embedded_aggregate_changes(name, t_old, t_new))
+    changes.extend(embedded_aggregate_changes(name, t_old, t_new, member_types))
     if not t_old.is_union:
-        moves = member_moves(t_old, t_new, *layout_indexes)
+        moves = member_moves(t_old, t_new, *layout_indexes, member_types)
         changes.extend(member_move_changes(name, t_old, t_new, moves))
-        changes.extend(_diff_type_fields(name, t_old, t_new, moves))
+        same_type = member_types.within(t_old, t_new)
+        changes.extend(_diff_type_fields(name, t_old, t_new, moves, same_type))
     changes.extend(_diff_type_bases(name, t_old, t_new))
     changes.extend(
         _diff_type_vtable(
@@ -570,6 +575,7 @@ def _diff_removed_field(
     reserved_matched_added: set[str],
     renamed_type_changed_added: set[str],
     *,
+    same_type: SameType = same_spelling,
     qualified_name: str | None = None,
     entity_id: EntityId | None = None,
 ) -> Change | None:
@@ -623,15 +629,8 @@ def _diff_removed_field(
             (
                 c
                 for c in candidates
-                if (
-                    canonicalize_type_name(f_old.type) == canonicalize_type_name(c.type)
-                    # A bit-field's width isn't captured by the type spelling
-                    # — require it to also match, or a real
-                    # FIELD_BITFIELD_CHANGED break gets masked as a rename
-                    # (caught in review).
-                    and f_old.is_bitfield == c.is_bitfield
-                    and f_old.bitfield_bits == c.bitfield_bits
-                )
+                # The proof reads a bit-field's width too (compare/member_types).
+                if f_old.is_bitfield == c.is_bitfield and same_type(f_old, c)
             ),
             None,
         )
@@ -646,7 +645,10 @@ def _diff_removed_field(
                 entity_id=entity_id,
             )
         f_new = candidates[0] if candidates else None
-        if f_new is not None and not cv_qualifiers_only_differ(f_old.type, f_new.type):
+        if f_new is not None and not (
+            canonicalize_type_name(f_old.type) == canonicalize_type_name(f_new.type)
+            or cv_qualifiers_only_differ(f_old.type, f_new.type)
+        ):
             renamed_type_changed_added.add(f_new.name)
             return make_change(
                 ChangeKind.TYPE_FIELD_TYPE_CHANGED,
@@ -704,7 +706,11 @@ def _added_field_changes(
 
 
 def _diff_type_fields(
-    name: str, t_old: RecordType, t_new: RecordType, moves: MemberMoves = NO_MOVES
+    name: str,
+    t_old: RecordType,
+    t_new: RecordType,
+    moves: MemberMoves = NO_MOVES,
+    same_type: SameType = same_spelling,
 ) -> list[Change]:
     """Diff the field lists of two record types, emitting field-level changes
     for the members *moves* does not already account for."""
@@ -742,6 +748,7 @@ def _diff_type_fields(
                     added_by_type,
                     reserved_matched_added,
                     renamed_type_changed_added,
+                    same_type=same_type,
                     qualified_name=qualified,
                     entity_id=entity_id,
                 )
@@ -1012,12 +1019,15 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         new, "header_cv"
     )
 
+    member_types = MemberTypes(old, new)
     for t_old in old_unions.values():
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
         if t_new is None or t_new.is_opaque:
             continue  # covered by TYPE_REMOVED or TYPE_BECAME_OPAQUE
         changes.extend(
-            union_member_changes(t_old, t_new, cv_facts_reliable=cv_facts_reliable)
+            union_member_changes(
+                t_old, t_new, member_types, cv_facts_reliable=cv_facts_reliable
+            )
         )
 
     return changes
