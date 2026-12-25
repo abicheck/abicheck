@@ -814,6 +814,54 @@ for backend in castxml clang; do
 done
 ```
 
+## Target: one contract per consumer step
+
+The end state for one profile (Linux x86-64, SysV and Itanium, frozen client)
+is a short list of contracts instead of a list of change kinds. A contract
+names the facts an old client takes from the old library at one step. It says
+that the client keeps working exactly when those facts are equal. A change
+kind then only names a finding for the reader, and its verdict follows from
+the contract. A language feature or a build option matters only through the
+facts that it changes.
+
+Each contract closes in four parts:
+
+1. **Statement and proof.** Lean states the client's reading of the slot and
+   proves which facts decide it, with no bound on sizes or widths.
+2. **One owner in abicheck.** One function answers the question. Every
+   carrier and evidence lane calls it, and exceptions by width, carrier or
+   spelling are removed.
+3. **A client that disagrees.** A frozen client runs against the new library.
+   The verdict has to equal the client's answer in every carrier.
+4. **A second reader.** A small checker outside abicheck repeats the
+   comparison from the facts of both sides, so a compatible answer does not
+   rest on one implementation.
+
+| Contract | Steps | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Integer slot (`ScalarSlot.lean`) | storage, call | proved | parameters, returns, fields, variables | `tests/test_scalar_slot_rule.py` | open |
+| Array address (`CompatibilityBasis.lean`) | storage | proved | open | pilot | open |
+| Record layout (`RecursiveLayout.lean`) | storage | proved for sequential records | open | bounded fragments | open |
+| Argument and return registers (`FuncFragment.lean`, `RetFragment.lean`) | call | proved for the closed fragments | `model/call_interface.py` | bounded fragments | open |
+| Name and version binding | load, bind | open | open | matrix | open |
+| Class tables | class tables | open | open | matrix | open |
+| Shared protocols | protocol | open | open | matrix | open |
+| Compiled-in values | compiled value | open | open | matrix | open |
+
+The integer slot shows why the order matters. `abi_equivalent` ignored the
+sign from 8 bytes up, because the register image is the same. The image is the
+same at 4 bytes too, where the sign change was a break. The proof has no width
+in it, and one stored value, -1, finds every sign change at every width. The
+client confirmed it from 1 to 16 bytes, so the threshold was a wrong verdict
+and not a special case. Array elements and pointees do not use this owner yet:
+`long[2]` to `long long[2]` is still a break while the same field without the
+array is not.
+
+Some premises stay assumptions in every contract: the ABI documents, the
+compilers that follow them, and the extraction of facts from artifacts. They
+are tested, not proved. Behavior behind an unchanged signature, source
+compatibility and evidence missing from the inputs are outside the target.
+
 ## Work queue and ownership
 
 Each ID is a separate branch brief. Use `feat/abiforge-<id>` with a lower-case
