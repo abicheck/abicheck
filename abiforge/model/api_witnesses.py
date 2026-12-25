@@ -12,7 +12,7 @@ exported to ``formal/fixtures/api_witnesses.csv``) and
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 __all__ = ["WITNESSES", "Witness"]
 
@@ -74,6 +74,20 @@ def _base(name: str, body: str, definition: str = "") -> Witness:
     )
 
 
+def _member(name: str, old: str, new: str, value: str) -> Witness:
+    """The same for an object the library hands out, *value* its new value."""
+    return _edit(
+        f"base_member_{name}",
+        "struct Base { long a; int b; };\n"
+        "struct Derived : Base { int c; };\nDerived *get();",
+        "static long place = 5;\nstatic Derived d = {{place, 1}, 7};\n"
+        "Derived *get() { return &d; }",
+        "r = get()->c;",
+        (old, new),
+        ("{{place, 1}, 7}", value),
+    )
+
+
 _PADDING = (
     _base("declares_destructor", "int b; ~Base();", "Base::~Base() {}"),
     _base("defaults_destructor", "int b; ~Base() = default;"),
@@ -95,6 +109,8 @@ _PADDING = (
     _base("member_became_private", "private: int b;"),
     _base("member_became_protected", "protected: int b;"),
     _base("declares_method", "int b; int sum();", "int Base::sum() { return b; }"),
+    _member("became_reference", "long a;", "long &a;", "{{place, 1}, 7}"),
+    _member("initialized", "int b;", "int b = 1;", "{{1}, 7}"),
 )
 
 # --- what a deriving client copies ------------------------------------------
@@ -169,11 +185,142 @@ _TABLES = (
     ),
 )
 
+# --- what is behind a virtual base -------------------------------------------
+
+
+def _virtual(
+    name: str, client: str, *pairs: tuple[str, str], bases: str = "virtual Base"
+) -> Witness:
+    """*client* reads an object of the library through its virtual base."""
+    return _edit(
+        f"virtual_base_{name}",
+        "struct Zone { int zone; };\nstruct Root { int root; };\n"
+        "struct Base : Root { int b; int c; };\n"
+        f"struct Job : {bases} {{ int a; Job(); }};\nJob *get();",
+        "Job::Job() { zones(this); root = 2; b = 3; c = 4; a = 5; }\n"
+        "Job *get() { return new Job(); }",
+        client,
+        *pairs,
+    )
+
+
+_ZONES = (
+    "static void zones(void *) {}\n",
+    "static void zones(Zone *z) { z->zone = 9; }\n",
+)
+
+
+def _zoned(w: Witness, new: int) -> Witness:
+    """Set the member of ``Zone`` in the releases that have it."""
+    return replace(w, source=(_ZONES[0] + w.source[0], _ZONES[new] + w.source[1]))
+
+
+_ROOT = (
+    "struct Root { virtual int f(int v); int root; };\n"
+    "struct Left : virtual Root { int left; };\n"
+    "struct Job : Left, virtual Root { int a; };\nJob *get();",
+    "int Root::f(int v) { return 3 * v; }\nJob *get() { return new Job(); }",
+)
+
+_VIRTUAL_BASES = (
+    _zoned(
+        _virtual("member_moved", "r = get()->b;", ("int b; int c;", "int c; int b;")),
+        0,
+    ),
+    _zoned(
+        _virtual(
+            "of_base_moved",
+            "Root *b = get(); r = b->root;",
+            ("Base : Root", "Base : Zone, Root"),
+        ),
+        1,
+    ),
+    _zoned(
+        _virtual(
+            "of_base_kept", "Root *b = get(); r = b->root;", ("int c;", "int c; int d;")
+        ),
+        0,
+    ),
+    _zoned(
+        _virtual(
+            "added_before",
+            "Base *b = get(); r = b->root;",
+            ("Job : virtual Base", "Job : virtual Zone, virtual Base"),
+        ),
+        1,
+    ),
+    _zoned(
+        _virtual(
+            "added_behind",
+            "Base *b = get(); r = b->root;",
+            ("Job : virtual Base", "Job : virtual Base, virtual Zone"),
+        ),
+        1,
+    ),
+    _edit(
+        "virtual_bases_swapped",
+        "struct Zone { int zone; };\nstruct Root { int root; };\n"
+        "struct Job : virtual Zone, virtual Root { int a; Job(); };\nint run(Job *j);",
+        "Job::Job() { zone = 9; root = 2; a = 5; }\n"
+        "int run(Job *j) { return j->zone + 10 * j->root; }",
+        "Mine m; m.root = 4; r = run(&m);",
+        ("virtual Zone, virtual Root", "virtual Root, virtual Zone"),
+        client_decl="struct Mine : Job {};",
+    ),
+    _edit(
+        "virtual_base_function_overridden",
+        *_ROOT,
+        "r = get()->f(1);",
+        ("int left;", "int f(int v) override; int left;"),
+        add=("", "\nint Left::f(int v) { return 3 * v; }"),
+    ),
+)
+
 # --- which definitions a client that only makes an object needs --------------
+
+
+def _hidden(name: str, header: str, source: str) -> Witness:
+    """``Root`` is no longer exported; the client only makes a ``Job``."""
+    return _edit(
+        f"{name}_hidden",
+        header,
+        source,
+        "Job j; j.a = 1; r = j.a;",
+        ("struct Root {", 'struct __attribute__((visibility("hidden"))) Root {'),
+    )
+
 
 _PLUG = "struct Plug { int a; int stop(int v); };"
 
 _DEFINITIONS = (
+    _edit(
+        "base_destructor_became_pure",
+        "struct Root { virtual int f(int v); virtual ~Root(); };\n"
+        "struct Job : Root { int a; };",
+        "int Root::f(int v) { return v; }\nRoot::~Root() {}",
+        "Job j; j.a = 1; r = j.a;",
+        ("virtual ~Root();", "virtual ~Root() = 0;"),
+    ),
+    _hidden(
+        "virtual_base_destructor",
+        "struct Root { int root; ~Root(); };\n"
+        "struct Part : virtual Root { int part; Part(); ~Part(); };\n"
+        "struct Job : Part { int a; };",
+        "Root::~Root() {}\nPart::Part() {}\nPart::~Part() {}",
+    ),
+    _hidden(
+        "unwound_base_destructor",
+        "struct Root { int root; ~Root(); };\nstruct Part { int part; Part(); };\n"
+        "struct Job : Root, Part { int a; ~Job(); };",
+        "Root::~Root() {}\nPart::Part() {}\nJob::~Job() {}",
+    ),
+    _hidden(
+        "grandparent_type_info",
+        "struct Root { virtual int f(int v); };\n"
+        "struct Part : Root { int part; Part(); virtual int f(int v) { return v; } };\n"
+        "struct Job : Part { int a; };",
+        "int Root::f(int v) { return v; }\nPart::Part() {}",
+    ),
     _edit(
         "called_class_hidden",
         _PLUG,
@@ -280,6 +427,31 @@ _OVERLOADS = (
     _overload(
         "converted_temporary_prefers_rvalue", "const long &", "long &&", "r = pick(1);"
     ),
+    _overload(
+        "lvalue_ignores_similar_rvalue_reference",
+        "const char *",
+        "const char *&&",
+        "char c = 0; char *p = &c; r = pick(p);",
+    ),
+    _overload("rvalue_prefers_nonconst", "const int &&", "int &&", "r = pick(1);"),
+)
+
+
+def _on_temporary(name: str, new: str) -> Witness:
+    """``pick(new) &&`` joins ``pick(int)``; the object is a temporary."""
+    return _edit(
+        f"member_{name}",
+        "struct Job { int pick(int v); };",
+        "int Job::pick(int) { return 1; }",
+        "r = Job().pick(1);",
+        ("int pick(int v);", f"int pick(int v); int pick({new}v) &&;"),
+        add=("", f"\nint Job::pick({new}) && {{ return 2; }}"),
+    )
+
+
+_MEMBERS = (
+    _on_temporary("rvalue_overload_converts", "long "),
+    _on_temporary("rvalue_overload_ties", "const int &"),
 )
 
 # --- which result or argument converts ---------------------------------------
@@ -392,6 +564,23 @@ _TEMPLATES = (
         ("g(T *v)", "g(const T *v)"),
     ),
     _edit(
+        "template_every_const_added",
+        "template <class T> int g(T **v) { return 2; }",
+        "",
+        "int v = 1; int *p = &v; r = g(&p);",
+        ("g(T **v)", "g(const T *const *v)"),
+    ),
+    _template(
+        "undeduced_parameter_is_ignored",
+        _G,
+        "template <class T, class U> int g(T v) { return 9; }",
+    ),
+    _template(
+        "defaulted_parameter_ties",
+        _G,
+        "template <class T, class U = int> int g(T v) { return 9; }",
+    ),
+    _edit(
         "template_partial_specializations_tie",
         "template <class T, class U> struct K { static const int v = 1; };\n"
         "template <class T> struct K<T *, int> { static const int v = 2; };",
@@ -407,8 +596,10 @@ _TEMPLATES = (
 WITNESSES: tuple[Witness, ...] = (
     *_PADDING,
     *_TABLES,
+    *_VIRTUAL_BASES,
     *_DEFINITIONS,
     *_OVERLOADS,
+    *_MEMBERS,
     *_CONVERSIONS,
     *_VERSIONS,
     *_TEMPLATES,

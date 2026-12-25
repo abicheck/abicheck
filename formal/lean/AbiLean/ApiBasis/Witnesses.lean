@@ -35,6 +35,10 @@ private def base (name : String) (methods : List Method) (nonPublic : List Strin
   classes ("base_" ++ name) (padded [])
     ((padded methods).map fun d => if d.name = "Base" then { d with nonPublic } else d)
     [.make "Derived", .field "Derived" "c"]
+/-- The same for an object the library hands out. -/
+private def member (name : String) (d : Decl → Decl) : Witness :=
+  classes ("base_member_" ++ name) (padded [])
+    ((padded []).map fun x => if x.name = "Base" then d x else x) [.field "Derived" "c"]
 
 private def assign : Method := { id := id assignName [.ref (.const (.named "Base"))] }
 private def moveAssign : Method := { id := id "=&&" [.rref (.named "Base")] }
@@ -51,7 +55,9 @@ private def padding : List Witness := [
   base "defaults_constructor" [defaulted ctor],
   base "member_became_private" [] ["b"],
   base "member_became_protected" [] ["b"],
-  base "declares_method" [fn "sum" []]]
+  base "declares_method" [fn "sum" []],
+  member "became_reference" fun d => { d with references := ["a"] },
+  member "initialized" fun d => { d with initialized := ["b"] }]
 
 private def work (part : List Method) : Program :=
   [cls "Part" [] ["part"] part, cls "Maker" [] [] [vdtor, vfn "make"],
@@ -75,6 +81,37 @@ private def copied : List Witness := [
     (deep [vdtor, vfn "paint"]) [id "load"],
   deriving' "second_bases_swapped" "C" (two ["M", "A", "B"]) (two ["M", "B", "A"]) [id "m"]]
 
+/-! A virtual base is found through the vtable, what is inside it is not. -/
+
+private def shared (inner : List String) (bases : List Base) : Program :=
+  [cls "Zone" [] ["zone"], cls "Root" [] ["root"], cls "Base" [pub "Root"] inner,
+   { cls "Job" bases ["a"] [ctor] with constructed := true }]
+private def viaTable (name : String) (old new : Program) (use : Class.Use) : Witness :=
+  classes ("virtual_base_" ++ name) old new [use]
+
+private def answers (own : List Method) : Program :=
+  [cls "Root" [] ["root"] [{ vfn "f" with value := 3 }], cls "Left" [virt "Root"] ["left"] own,
+   { cls "Job" [pub "Left", virt "Root"] ["a"] with constructed := true }]
+
+private def virtualBases : List Witness := [
+  viaTable "member_moved" (shared ["b", "c"] [virt "Base"]) (shared ["c", "b"] [virt "Base"])
+    (.field "Job" "b"),
+  viaTable "of_base_moved" (shared ["b"] [virt "Base"])
+    ((shared ["b"] [virt "Base"]).map fun d =>
+      if d.name = "Base" then { d with bases := [pub "Zone", pub "Root"] } else d)
+    (.upcast "Job" "Root"),
+  viaTable "of_base_kept" (shared ["b"] [virt "Base"]) (shared ["b", "c"] [virt "Base"])
+    (.upcast "Job" "Root"),
+  viaTable "added_before" (shared ["b"] [virt "Base"]) (shared ["b"] [virt "Zone", virt "Base"])
+    (.upcast "Job" "Base"),
+  viaTable "added_behind" (shared ["b"] [virt "Base"]) (shared ["b"] [virt "Base", virt "Zone"])
+    (.upcast "Job" "Base"),
+  deriving' "virtual_bases_swapped" "Job" (shared ["b"] [virt "Zone", virt "Root"])
+    (shared ["b"] [virt "Root", virt "Zone"]) [],
+  -- The name is hidden, not ambiguous: `Left` overrides the shared `Root::f`.
+  viaTable "function_overridden" (answers []) (answers [{ fn "f" with value := 3 }])
+    (.callVia "Job" (id "f"))]
+
 private def job (methods : List Method) : Program := [cls "Job" [] ["a"] methods]
 private def rooted (d : Method) : Program :=
   [cls "Root" [] [] [d], cls "Job" [pub "Root"] ["a"]]
@@ -82,7 +119,24 @@ private def roots (g : Method) : Program :=
   [cls "Root" [] [] [vfn "f", g], cls "Job" [pub "Root"] ["a"]]
 private def usesJob : List Class.Use := [.make "Job", .field "Job" "a"]
 
+/-- What code the compiler writes into the client needs beside the class. -/
+private def concealed (name cls : String) (p : Program) : Witness :=
+  classes (name ++ "_hidden") p (p.map fun d => if d.name = cls then { d with hidden := true } else d)
+    [.make "Job"]
+
 private def definitions : List Witness := [
+  classes "base_destructor_became_pure"
+    [cls "Root" [] [] [vfn "f", vdtor], cls "Job" [pub "Root"] ["a"]]
+    [cls "Root" [] [] [vfn "f", { vdtor with pure := true }], cls "Job" [pub "Root"] ["a"]] usesJob,
+  concealed "virtual_base_destructor" "Root"
+    [cls "Root" [] ["root"] [dtor], cls "Part" [virt "Root"] ["part"] [ctor, dtor],
+     cls "Job" [pub "Part"] ["a"]],
+  concealed "unwound_base_destructor" "Root"
+    [cls "Root" [] ["root"] [dtor], cls "Part" [] ["part"] [ctor],
+     cls "Job" [pub "Root", pub "Part"] ["a"] [dtor]],
+  concealed "grandparent_type_info" "Root"
+    [cls "Root" [] [] [vfn "f"], cls "Part" [pub "Root"] ["part"] [ctor, inlined (vfn "f")],
+     cls "Job" [pub "Part"] ["a"]],
   classes "called_class_hidden" [cls "Plug" [] ["a"] [fn "stop"]]
     [{ cls "Plug" [] ["a"] [fn "stop"] with hidden := true }]
     [.make "Plug", .callOn "Plug" (id "stop")],
@@ -132,7 +186,21 @@ private def overloads : List Witness := [
     (rvalue (.ptr .char)),
   overload "pointer_prefers_void_to_bool" .bool (.ptr .void) (rvalue (.ptr .int)),
   overload "converted_value_beside_reference" .long (constRef .long) (rvalue .int),
-  overload "converted_temporary_prefers_rvalue" (constRef .long) (.rref .long) (rvalue .int)]
+  overload "converted_temporary_prefers_rvalue" (constRef .long) (.rref .long) (rvalue .int),
+  overload "lvalue_ignores_similar_rvalue_reference" (.ptr (.const .char))
+    (.rref (.ptr (.const .char))) (lvalue (.ptr .char)),
+  overload "rvalue_prefers_nonconst" (.rref (.const .int)) (.rref .int) (rvalue .int)]
+
+private def onObject (p : Ty) (refQual : RefQual) (answer : Int) : Func :=
+  { decl := { scope := ["Job"], name := "pick", params := [p], member := true, refQual,
+              value := answer } }
+/-- `pick(new) &&` is declared beside `pick(old)`, and called on a temporary. -/
+private def onTemporary (name : String) (new : Ty) : Witness :=
+  functions ("member_" ++ name) [onObject .int .none 1] [onObject .int .none 1, onObject new .rvalue 2]
+    [.call ["Job"] "pick" [rvalue .int] (some { lvalue := false })]
+
+private def members : List Witness := [
+  onTemporary "rvalue_overload_converts" .long, onTemporary "rvalue_overload_ties" (constRef .int)]
 
 private def result (name : String) (old new to : Ty) : Witness :=
   functions ("result_" ++ name) [cxx "give" [] old] [cxx "give" [] new] [call "give" [] to]
@@ -202,6 +270,11 @@ private def templates : List Witness := [
   beside "pointer_beats_value" (g [T] 2) (g [.ptr T] 9) pointer,
   template "pointee_const_added" { functions := [g [.ptr T] 2] }
     { functions := [g [.ptr (.const T)] 2] } pointer,
+  template "every_const_added" { functions := [g [.ptr (.ptr T)] 2] }
+    { functions := [g [.ptr (.const (.ptr (.const T)))] 2] } [.call "g" [(.ptr (.ptr .int), 0)]],
+  beside "undeduced_parameter_is_ignored" (g [T] 2) { g [T] 9 with params := [{}, {}] },
+  beside "defaulted_parameter_ties" (g [T] 2)
+    { g [T] 9 with params := [{}, { default := some .int }] },
   template "partial_specializations_tie" (keyed [spec [.ptr T, .int] 2])
     (keyed [spec [.ptr T, .int] 2, spec [.ptr .int, T] 3])
     [.constant "K" [.ptr .int, .int] "v"]]
@@ -209,7 +282,7 @@ private def templates : List Witness := [
 end TemplateCalls
 
 def all : List Witness :=
-  padding ++ copied ++ definitions ++ overloads ++ conversions ++ versions ++ templates
+  padding ++ copied ++ virtualBases ++ definitions ++ overloads ++ members ++ conversions ++ versions ++ templates
 
 /-- Every old side is a client that builds, links and runs. -/
 theorem old_sides_valid : all.all (·.valid) = true := by decide +kernel

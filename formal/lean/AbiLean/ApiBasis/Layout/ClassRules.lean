@@ -146,16 +146,51 @@ theorem override_append (c : String) (ms : List Method) (m : Method) (s : Slot)
   | some x => rfl
   | none => simp only [List.find?, fresh, Option.none_or]
 
+/-- A class that declares its destructor, or has no virtual one to override,
+has no undeclared destructor that takes slots. -/
+theorem no_implicit_dtor (t : Table) (d : Decl)
+    (own : (d.declares dtorName).isSome = true ∨ ∀ b ∈ d.bases, ∀ i, t.find b.name = some i →
+      ∀ s ∈ i.allSlots, s.id.name ≠ dtorName) :
+    d.implicitDtor ((d.bases.filterMap fun b => (t.find b.name).map (b, ·)).flatMap
+      (·.2.allSlots)) = [] := by
+  unfold Decl.implicitDtor
+  rcases own with own | own
+  · cases h : d.declares dtorName with
+    | none => simp [h] at own
+    | some m => simp
+  · rw [if_neg]
+    simp only [Bool.and_eq_true, not_and]
+    intro _ h
+    obtain ⟨s, hs, e⟩ := List.any_eq_true.mp h
+    obtain ⟨x, hx, hs⟩ := List.mem_flatMap.mp hs
+    obtain ⟨b, hb, q⟩ := List.mem_filterMap.mp hx
+    cases g : t.find b.name with
+    | none => simp [g] at q
+    | some i =>
+      simp only [g, Option.map_some', Option.some.injEq] at q
+      subst q
+      exact own b hb i g s hs (by simpa using e)
+
 /-- **A virtual function declared last that overrides nothing takes a slot
-after every other one**: no old slot of the class changes. -/
+after every other one**: no old slot of the class changes. The class declares
+its destructor or no base has a virtual one: an implicit one comes last. -/
 theorem appended_method_appends_slots (t : Table) (d : Decl) (m : Method)
     (dynamic : d.methods.any (·.isVirtual) = true)
+    (own : (d.declares dtorName).isSome = true ∨ ∀ b ∈ d.bases, ∀ i, t.find b.name = some i →
+      ∀ s ∈ i.allSlots, s.id.name ≠ dtorName)
     (fresh : ∀ b ∈ d.bases, ∀ i, t.find b.name = some i →
       ∀ s ∈ i.slots, m.matches s.id = false) :
     ∃ more, (describe t { d with methods := d.methods ++ [m] }).slots =
       (describe t d).slots ++ more := by
+  have before := no_implicit_dtor t d own
+  have after := no_implicit_dtor t { d with methods := d.methods ++ [m] } (own.imp_left (by
+    intro h
+    simp only [Decl.declares, List.find?_append] at h ⊢
+    cases q : d.methods.find? (fun m => m.id.name = dtorName) with
+    | none => simp [q] at h
+    | some x => rfl))
   apply Exists.intro
-  · simp only [describe, List.any_append, dynamic, Bool.true_or, newSlots, List.flatMap_append,
+  · simp only [describe, before, after, List.append_nil, List.any_append, dynamic, Bool.true_or, newSlots, List.flatMap_append,
       ← List.append_assoc]
     refine congrArg (· ++ _) (congrArg (· ++ _) (List.map_congr_left ?_))
     intro s hs
@@ -204,7 +239,7 @@ theorem derived_class_breaks (o n : Program) (c : String) (overrides : List Id) 
 theorem primary_slots_in_shape {i j : Info}
     (ne : j.slots.map (·.id) ≠ i.slots.map (·.id)) : j.shape ≠ i.shape := by
   intro h
-  injection h with h _ _
+  injection h with h _ _ _
   exact ne h
 
 /-- and so is a virtual function a second base gained: its table is longer. -/
@@ -212,7 +247,7 @@ theorem secondary_slots_in_shape {i j : Info}
     (ne : j.secondary.map (·.slots.length) ≠ i.secondary.map (·.slots.length)) :
     j.shape ≠ i.shape := by
   intro h
-  injection h with _ h _
+  injection h with _ h _ _
   have := congrArg (List.map fun x : String × Nat × List Id => x.2.2.length) h
   simp only [List.map_map] at this
   apply ne

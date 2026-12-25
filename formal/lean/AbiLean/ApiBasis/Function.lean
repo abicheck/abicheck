@@ -151,8 +151,15 @@ def qualifies : (const : Bool) → List Bool → List Bool → Bool
 
 /-- How a parameter takes its argument. -/
 inductive Binding where
-  | value | lvalueRef (const : Bool) | rvalueRef
+  | value | lvalueRef (const : Bool) | rvalueRef (const : Bool)
+  /-- The object of a member function without a ref-qualifier, which takes an
+  lvalue and an rvalue alike ([over.ics.rank]/3.2.3). -/
+  | object (const : Bool)
   deriving DecidableEq, Repr
+
+def Binding.toConst : Binding → Bool
+  | value => false
+  | lvalueRef c | rvalueRef c | object c => c
 
 /-- An implicit conversion sequence, as far as [over.ics.rank] compares them. -/
 structure Ics where
@@ -160,6 +167,8 @@ structure Ics where
   the argument's own type and an added const are exact matches. -/
   tier : Nat
   binding : Binding := .value
+  /-- The type it ends in, or the one the reference refers to, without const. -/
+  to : Ty := .void
   /-- The const levels of the pointer it ends in. -/
   quals : List Bool := []
   pointerToBool : Bool := false
@@ -174,14 +183,18 @@ def Ty.promotesTo (a t : Ty) : Bool := (a = .bool || a = .char) && t = .int
 def standard (a t : Ty) : Option Ics :=
   let (l, b) := a.levels
   let (m, c) := t.levels
-  if b = c && qualifies true l m then some { tier := 3, quals := m }
+  if b = c && qualifies true l m then some { tier := 3, to := t, quals := m }
   else if a.arithmetic && t.arithmetic then
-    some { tier := if a.promotesTo t then 2 else 1 }
+    some { tier := if a.promotesTo t then 2 else 1, to := t }
   else match l, m with
-    | _ :: _, [] => if t = .bool then some { tier := 1, pointerToBool := true } else none
+    | _ :: _, [] => if t = .bool then some { tier := 1, to := t, pointerToBool := true } else none
     -- To `void *`, which may not drop the const of what is pointed to.
-    | x :: _, [y] => if c = .void && (y || !x) then some { tier := 1, quals := m } else none
+    | x :: _, [y] => if c = .void && (y || !x) then some { tier := 1, to := t, quals := m } else none
     | _, _ => none
+
+/-- [conv.qual]/2: the same type but for the const of any level. -/
+def Ty.similar (a t : Ty) : Bool :=
+  a.levels.1.length = t.levels.1.length && a.levels.2 = t.levels.2
 
 /-- [over.best.ics]: a parameter initialized with the argument. -/
 def conversion (a : Arg) : Ty → Option Ics
@@ -189,12 +202,13 @@ def conversion (a : Arg) : Ty → Option Ics
     (standard a.ty.param t).map fun s => { s with binding := .lvalueRef true }
   | .ref t =>
     if a.lvalue && a.ty = t then
-      some { tier := 3, binding := .lvalueRef false, quals := t.levels.1 }
+      some { tier := 3, binding := .lvalueRef false, to := t, quals := t.levels.1 }
     else none
   | .rref t =>
-    -- An lvalue binds only through a temporary of another type.
-    if a.lvalue && a.ty.param = t.param then none
-    else (standard a.ty.param t.param).map fun s => { s with binding := .rvalueRef }
+    -- An lvalue binds only through a temporary, of a type the parameter's is not
+    -- reference-related to ([dcl.init.ref]/5).
+    if a.lvalue && a.ty.param.similar t.param then none
+    else (standard a.ty.param t.param).map fun s => { s with binding := .rvalueRef (t ≠ t.param) }
   | t => standard a.ty.param t.param
 
 /-- [over.ics.rank]: `x` is the better sequence. An identity and a reference
@@ -206,9 +220,9 @@ def Ics.beats (x y : Ics) : Bool :=
   else if x.quals ≠ y.quals then
     x.quals.length = y.quals.length && (x.quals.zip y.quals).all fun (a, b) => !a || b
   else match x.binding, y.binding with
-    | .rvalueRef, .lvalueRef _ => true
-    | .lvalueRef false, .lvalueRef true => true
-    | _, _ => false
+    | .rvalueRef _, .lvalueRef _ => true
+    | .value, _ | _, .value | .lvalueRef _, .rvalueRef _ => false
+    | b, c => x.to = y.to && !b.toConst && c.toConst
 
 /-- The object a member call is made on. -/
 structure Object where
@@ -235,10 +249,11 @@ def objectConversion (o : Option Object) (f : Fn) : Option Ics :=
     else if o.isConst && !f.constQual then none
     else match f.refQual, o.lvalue with
       | .rvalue, true => none
-      | .rvalue, false => some { tier := 3, binding := .rvalueRef }
+      | .rvalue, false => some { tier := 3, binding := .rvalueRef f.constQual }
       | .lvalue, false =>
         if f.constQual then some { tier := 3, binding := .lvalueRef true } else none
-      | _, _ => some { tier := 3, binding := .lvalueRef f.constQual }
+      | .lvalue, true => some { tier := 3, binding := .lvalueRef f.constQual }
+      | .none, _ => some { tier := 3, binding := .object f.constQual }
 
 /-- The conversion sequences of a viable candidate, the object's first. -/
 def viable (o : Option Object) (args : List Arg) (f : Fn) : Option (List Ics) :=

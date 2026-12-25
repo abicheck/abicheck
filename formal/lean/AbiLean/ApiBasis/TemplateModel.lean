@@ -377,23 +377,38 @@ def FnT.arity (f : FnT) (n : Nat) : Bool :=
   if f.pack then f.takes.length ≤ n + 1
   else n ≤ f.takes.length && f.takes.length ≤ n + f.defaults.length
 
-/-- [temp.deduct.call]: match one parameter with an argument, and tell whether
-the argument's pointee gains a const on the way. A non-const reference does
-not bind a prvalue. -/
-def deduceOne (p a : Term) (s : Subst) : Option (Subst × Bool) :=
+/-- [temp.deduct.call]/4: match a pointer with one that a qualification
+conversion makes of it. Const may be added behind a pointer where every level
+before it is const (*outer*). -/
+def deduceQualified (outer : Bool) : Term → Term → Subst → Option Subst
+  | .ptr p, .ptr a, s =>
+    match unify p a s with
+    | some r => some r
+    | none => match p, a with
+      | .const p, .const a => deduceQualified outer p a s
+      | .const p, a => if outer then (unify p a s).or (deduceQualified outer p a s) else none
+      | p, a => deduceQualified false p a s
+  | _, _, _ => none
+
+/-- Whether each pointee is const, outermost first. -/
+def Term.consts : Term → List Bool
+  | .ptr (.const t) => true :: t.consts
+  | .ptr t => false :: t.consts
+  | _ => []
+
+/-- [temp.deduct.call]: match one parameter with an argument, and give the
+consts of the pointer it becomes. A non-const reference does not bind a
+prvalue. -/
+def deduceOne (p a : Term) (s : Subst) : Option (Subst × List Bool) :=
   match p with
   | .ref (.const t) => value t a s
   | .ref _ => none
   | .const t | t => value t a s
 where
-  value (t a : Term) (s : Subst) : Option (Subst × Bool) :=
-    match unify t a s with
-    | some r => some (r, false)
-    | none => match t, a with
-      | .ptr (.const t), .ptr a => (unify t a s).map (·, true)
-      | _, _ => none
+  value (t a : Term) (s : Subst) : Option (Subst × List Bool) :=
+    ((unify t a s).or (deduceQualified true t a s)).map fun r => (r, (apply r t).consts)
 
-def deduceAll : List Term → List Term → Subst → Option (Subst × List Bool)
+def deduceAll : List Term → List Term → Subst → Option (Subst × List (List Bool))
   | [], [], s => some (s, [])
   | p :: ps, a :: as, s => do
     let (s, q) ← deduceOne p a s
@@ -401,8 +416,17 @@ def deduceAll : List Term → List Term → Subst → Option (Subst × List Bool
     pure (s, q :: qs)
   | _, _, _ => none
 
-def FnT.deduce (f : FnT) (args : List Term) : Option (Subst × List Bool) :=
-  deduceAll ((f.patterns args.length).map (·.1)) args []
+/-- [temp.deduct.type]/4: a parameter no argument deduces takes its default,
+and one without a default fails. Parameters are in declaration order. -/
+def defaulted : List Param → Nat → Subst → Option Subst
+  | [], _, _ => some []
+  | p :: ps, i, s =>
+    ((s.get i).or (p.default.map (apply s))).bind fun t =>
+      (defaulted ps (i + 1) (if (s.get i).isSome then s else (i, t) :: s)).map ((i, t) :: ·)
+
+def FnT.deduce (f : FnT) (args : List Term) : Option (Subst × List (List Bool)) := do
+  let (s, q) ← deduceAll ((f.patterns args.length).map (·.1)) args []
+  if f.pack then pure (s, q) else pure (← defaulted f.params 0 s, q)
 
 def FnT.constraints (h : Header) (f : FnT) : List Atom :=
   f.atoms ++ f.concepts.flatMap fun c =>
@@ -422,10 +446,10 @@ def viable (args : List Term) (f : FnT) : Bool :=
 def candidates (name : String) (args : List Term) : List FnT :=
   (h.functions.filter fun f => f.name = name).filter (viable h args)
 
-/-- [over.ics.rank]: no argument gains a const in `f` that it does not in `g`. -/
+/-- [over.ics.rank]: no argument has a const in `f` that it has not in `g`. -/
 def FnT.converts (f g : FnT) (args : List Term) : Bool :=
   match f.deduce args, g.deduce args with
-  | some (_, a), some (_, b) => (a.zip b).all fun (x, y) => !x || y
+  | some (_, a), some (_, b) => (a.zip b).all fun (x, y) => (x.zip y).all fun (x, y) => !x || y
   | _, _ => false
 
 /-- [temp.func.order]: `g` accepts the parameters of `f`. A parameter that is
@@ -455,7 +479,7 @@ def pick (name : String) (args : List Term) : Option FnT :=
 of a variadic template is not modelled. -/
 def FnT.specialization (f : FnT) (types : List Term) : Option (List Term × Expr) := do
   let (s, _) ← f.deduce types
-  if f.pack then none else f.declared.find? fun d => d.1 = s.reverse.map (·.2)
+  if f.pack then none else f.declared.find? fun d => d.1 = s.map (·.2)
 
 def FnT.operands (f : FnT) (given : List Int) : List Int :=
   given ++ (f.defaults.drop (f.defaults.length + given.length - f.takes.length)).map

@@ -28,6 +28,8 @@ structure Interface (δ : Type) where
   provides : δ → Key → Option Answer
   /-- What the client source yields against the header; `none`: ill-formed. -/
   run : δ → Use → Option Result
+  /-- The declarations are ones the three functions above are right about. -/
+  admitted : δ → Bool := fun _ => true
 
 attribute [instance] Interface.decK Interface.decA Interface.decR
 
@@ -196,9 +198,10 @@ def row (e : Edit I) : Row :=
     old := I.old e.old e.new e.uses, rebuilt := I.new e.old e.new e.uses }
 
 /-- The client compiles against the old header, runs on the old library, and
-uses it: one without uses keeps and is accepted whatever the edit. -/
+uses it: one without uses keeps and is accepted whatever the edit. Both sides
+are declarations the model covers. -/
 def wellFormed (e : Edit I) : Bool :=
-  !e.uses.isEmpty && (e.uses.all fun u => (I.run e.old u).isSome) &&
+  I.admitted e.old && I.admitted e.new && !e.uses.isEmpty && (e.uses.all fun u => (I.run e.old u).isSome) &&
     e.uses.all fun u => (I.holds e.old u).all fun k => I.provides e.old k.1 = some k.2
 
 theorem old_side_runs (e : Edit I) (h : e.wellFormed = true) :
@@ -226,6 +229,7 @@ def Interface.named {δ : Type} (I : Interface δ) : Interface (List (String × 
     (I.holds d u.2).map fun k => ((u.1, k.1), k.2)).getD []
   provides := fun r k => (r.lookup k.1).bind fun d => I.provides d k.2
   run := fun r u => (r.lookup u.1).bind fun d => I.run d u.2
+  admitted := fun r => r.all fun d => I.admitted d.2
 
 theorem lookup_append {δ : Type} (r more : List (String × δ)) (n : String) (d : δ)
     (h : r.lookup n = some d) : (r ++ more).lookup n = some d := by
