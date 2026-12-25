@@ -36,7 +36,7 @@ _F = TypeVar("_F", bound="Function")
 
 __all__ = ["declared_node_ids", "drop_members_still_offered"]
 
-_ROW_NAME = {
+ROW_NAME = {
     ("ctor", "default"): "default",
     ("ctor", "copy"): "copy",
     ("ctor", "move"): "move",
@@ -85,7 +85,7 @@ def _still_offered(
     if any(owner not in side for side in rows):
         return False
     was, now = (
-        decode_mapping(side[owner]).get(_ROW_NAME[member, form]) for side in rows
+        decode_mapping(side[owner]).get(ROW_NAME[member, form]) for side in rows
     )
     if now == "unknown":
         # The class parts decide whether an implicit constructor is deleted. The

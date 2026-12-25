@@ -31,7 +31,13 @@ _TYPES = {
     "TypeAliasTemplateDecl",
 }
 _ALIASES = {"TypedefDecl", "TypeAliasDecl"}
-_NAMED = _TYPES | {"FunctionDecl", "FunctionTemplateDecl", "VarDecl", "VarTemplateDecl"}
+_NAMED = _TYPES | {
+    "ConceptDecl",
+    "FunctionDecl",
+    "FunctionTemplateDecl",
+    "VarDecl",
+    "VarTemplateDecl",
+}
 _METHODS = {
     "CXXMethodDecl",
     "CXXConversionDecl",
@@ -122,7 +128,15 @@ class _Scopes:
         #: instantiation decides.
         self._guarded: dict[str, str] = {}
         self._generic: set[str] = set()
+        #: Inline namespace -> the files that open it; namespace -> its types.
+        self._inline: dict[str, set[str]] = {}
+        self._types: dict[str, set[str]] = defaultdict(set)
         self._namespace(root, (), "", False)
+        for name, files in self._inline.items():
+            types = json.dumps(sorted(self._types.get(name, ())))
+            self.entries += (
+                (keys.INLINE_NAMESPACE + name, types, file) for file in files
+            )
         self._emit_offers()
         self._emit_c_names()
         self._emit_closed()
@@ -144,7 +158,7 @@ class _Scopes:
                 continue
             if kind == "NamespaceDecl":
                 if name and child.get("isInline"):
-                    self.entries.append((keys.INLINE_NAMESPACE + qualified, "", file))
+                    self._inline.setdefault(qualified, set()).add(file)
                 # An unnamed namespace offers its names to no other file.
                 if name:
                     file = self._namespace(child, (*scope, name), file, c_linkage)
@@ -154,6 +168,8 @@ class _Scopes:
                 self._offers.append(("::".join(scope), target, file))
             elif kind in _NAMED and name and not child.get("isImplicit"):
                 self._ids[str(child.get("id"))] = qualified
+                if kind in _TYPES:
+                    self._types["::".join(scope)].add(name)
                 if kind in _ALIASES and (target_id := _aliased(child)):
                     self._offers.append((qualified, "=" + target_id, file))
                 if c_linkage and kind in {"FunctionDecl", "VarDecl"}:

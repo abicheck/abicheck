@@ -589,6 +589,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "source_scopes": DetectorInputs(
         requires=frozenset({"cxx_source_names"}),
         tolerates={
+            "cxx_concept_constraints": _LOOKUP,
             "declarations.constants": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,

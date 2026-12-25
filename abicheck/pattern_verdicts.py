@@ -66,6 +66,7 @@ from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from .model.evidence_status import EvidenceTier, ReachabilityState
+from .model.source_name_table import TEMPLATE_ALIAS, family_rows
 from .policy.classification import Verdict
 from .policy.public_use_index import (
     PublicUseIndex,
@@ -162,6 +163,18 @@ class _TypeNameIndex:
 
     def short_name_count(self, short: str) -> int:
         return len(self.by_short.get(short, ()))
+
+
+def _is_alias_template(alias: str, snapshot: AbiSnapshot) -> bool:
+    """Whether every alias of the bare name *alias* is an alias template."""
+    leaf = alias.rpartition("::")[2]
+    named = {
+        name
+        for name in snapshot.declarations.typedefs_qualified
+        if name == alias or name.rpartition("::")[2] == leaf
+    }
+    templates = family_rows(snapshot.cxx_source_names or {}, TEMPLATE_ALIAS)
+    return bool(named) and named <= templates.keys()
 
 
 def _tags_for(
@@ -447,6 +460,8 @@ def _emit_lost_invariants(
             or alias not in new.declarations.typedefs
         ):
             continue
+        if _is_alias_template(alias, old) and _is_alias_template(alias, new):
+            continue  # A pattern spelled with its parameters: no token type.
         old_target = old.declarations.typedefs[alias].strip()
         new_target = new.declarations.typedefs[alias].strip()
         if canonicalize_literal_exception_suffix(

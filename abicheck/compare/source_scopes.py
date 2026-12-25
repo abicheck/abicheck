@@ -8,20 +8,24 @@ that left its namespace, and a namespace that is no longer inline.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.identity import InlineNamespace, Record
 from ..model.source_contract_evidence import public_reachability
-from ..model.source_name_table import family_rows
+from ..model.source_name_table import decode_strings, family_rows
+from ..model.unnamed_enums import ENUMERATOR_PREFIX
 from .scope_lookup import ScopeLookup, scope_lookup
+from .type_map_pair import type_map_key
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
     from ..model.change import Change
+    from ..model.entities import EnumType, RecordType
 
 _RANK = {"public": 0, "protected": 1, "private": 2}
 _LISTED = 5
@@ -118,11 +122,7 @@ def _inline_namespaces(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
         )
         if not lost:
             continue
-        listed = ", ".join(
-            f"{outer}::{leaf}" if outer else leaf for leaf in lost[:_LISTED]
-        )
-        if len(lost) > _LISTED:
-            listed += f" and {len(lost) - _LISTED} more"
+        listed = _listing([f"{outer}::{leaf}" if outer else leaf for leaf in lost])
         yield make_change(
             ChangeKind.USING_DECLARATION_REMOVED,
             symbol=namespace,
@@ -137,6 +137,85 @@ def _inline_namespaces(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
         )
 
 
+def _replaced_versions(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
+    """Types whose inline namespace another one replaced: ``a::S`` is still a
+    type, and ``a::v1::S`` names nothing."""
+    after = family_rows(new.table, keys.INLINE_NAMESPACE)
+    for namespace, types in sorted(
+        family_rows(old.table, keys.INLINE_NAMESPACE).items()
+    ):
+        if namespace in after:
+            continue
+        outer = old.transparent(namespace.rpartition("::")[0])
+        prefix = f"{outer}::" if outer else ""
+        # A type that is gone altogether is another detector's finding.
+        lost = [
+            f"{namespace}::{leaf}"
+            for leaf in sorted(decode_strings(types))
+            if (prefix + leaf in new.versioned or new.reached(prefix + leaf))
+            and not new.reached(f"{namespace}::{leaf}")
+        ]
+        if lost:
+            yield make_change(
+                ChangeKind.USING_DECLARATION_REMOVED,
+                symbol=namespace,
+                name=namespace,
+                description=(
+                    f"Inline namespace {namespace} no longer declares types that "
+                    f"are still found without it: {_listing(lost)}"
+                ),
+                old_value=f"inline namespace {namespace}",
+                new_value=None,
+                **public_reachability(True),
+            )
+
+
+def _moved_into_class(
+    old: ScopeLookup, new: ScopeLookup, entities: Iterable[RecordType | EnumType]
+) -> Iterator[Change]:
+    """Global types that a class now declares: ``S`` is ``K::S`` only.
+
+    The type comparison pairs the two, because C reads a nested tag at file
+    scope, so it finds no removal."""
+    for entity in entities:
+        name = entity.name
+        if (
+            entity.entity_id is None
+            or entity.entity_id.scope
+            or type_map_key(entity) != name
+            or name.startswith(ENUMERATOR_PREFIX)
+            or new.reached(name)
+        ):
+            continue
+        owners = [
+            found
+            for declared in (new.types, new.enums)
+            for found, records in declared.items()
+            if found.rpartition("::")[2] == name
+            and any(_in_class(record) for record in records)
+        ]
+        if len(owners) == 1:
+            yield make_change(
+                ChangeKind.TYPE_REMOVED,
+                symbol=name,
+                description=f"Type {name} can only be named {owners[0]} now",
+                entity_id=entity.entity_id,
+            )
+
+
+def _in_class(entity: RecordType | EnumType) -> bool:
+    scope = entity.entity_id.scope if entity.entity_id is not None else ()
+    return all(isinstance(s, (Record, InlineNamespace)) for s in scope) and any(
+        isinstance(s, Record) for s in scope
+    )
+
+
+def _listing(names: list[str]) -> str:
+    listed = ", ".join(names[:_LISTED])
+    more = len(names) - _LISTED
+    return f"{listed} and {more} more" if more > 0 else listed
+
+
 def _names_moved(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
     moved = old.cxx_source_names != new.cxx_source_names
     return moved, None if moved else "requires a changed source name table"
@@ -149,8 +228,16 @@ def diff_source_scopes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = scope_lookup(old), scope_lookup(new)
     if before is None or after is None:
         return []
+    declared = old.declarations
+    moved = (
+        []
+        if "c" in (old.language_profile, new.language_profile)
+        else _moved_into_class(before, after, (*declared.types, *declared.enums))
+    )
     return [
         *_type_access(before, after),
         *sorted(_c_linkage_names(before, after), key=lambda change: change.symbol),
         *_inline_namespaces(before, after),
+        *_replaced_versions(before, after),
+        *moved,
     ]
