@@ -239,9 +239,9 @@ def test_review_group_note_itemizes_groups_with_scope_and_transition() -> None:
     ]
     text = "\n".join(review_group_note(model))
     assert "1 gating; 2 retained total" in text
-    assert "libwidget: **Widget::resize** — signature changed" in text
+    assert "libwidget: **`Widget::resize`** — signature changed" in text
     # A group with no library carries no scope prefix.
-    assert "- **plain_fn** — signature changed" in text
+    assert "- **`plain_fn`** — signature changed" in text
 
 
 def test_review_group_note_prefers_result_counts_over_the_itemized_list() -> None:

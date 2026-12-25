@@ -1313,7 +1313,8 @@ leaving out findings the comparison did not introduce (`persistent`,
 `resolved` and `not_evaluated` hygiene findings); that is the same set the
 member's own single-pair PR comment counts. The
 top-level block adds the members' blocks and every `bundle_findings` and
-`matrix_findings` entry. The PR comment's "What changed" table reads it.
+`matrix_findings` entry. The PR comment's "What changed" table reads it, and
+counts a declaration that several members report from one shared header once.
 
 The single-pair HTML report gains a **Surface changes** section with the
 same additions/removals/modifications grouping as Markdown and the same

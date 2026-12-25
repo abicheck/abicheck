@@ -30,6 +30,7 @@ from .checker import (
 )
 from .model.change_catalog.kinds import ChangeKind
 from .model.contract_finding_relevance import is_evaluated
+from .model.evidence_boundary import file_location
 from .policy.classification import Verdict
 from .policy.evaluate import effective_kind_sets
 
@@ -292,7 +293,7 @@ def _format_annotation(
     ``consumers.required_symbols`` label has no backing ``Change``) -- only
     ``source_location`` is read, which both share.
     """
-    file, line = _parse_source_location(change.source_location)
+    file, line = _parse_source_location(file_location(change.source_location))
 
     props: list[str] = []
     if file:

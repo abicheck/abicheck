@@ -320,8 +320,10 @@ they decide only whether a comment is written.
 
 Beside the verdict headline and the breaking/needs-review/safe counts:
 
-* **Evidence** — the producer's own confidence, analysis depth and the
-  evidence sources it actually had. When the report states no confidence,
+* **Evidence** — the producer's own confidence, the analysis depth the run
+  reached (`binary`, `headers`, `build` or `source`) and the evidence sources
+  it actually had. A build or source layer collected only in part, or whose
+  extraction failed, is listed separately as incomplete. When the report states no confidence,
   none is shown; a confidence level is never invented.
 * **Limits on what was checked** — the comparison's own
   `coverage_warnings`, expanded by default.
@@ -332,7 +334,9 @@ Beside the verdict headline and the breaking/needs-review/safe counts:
   declarations and not unique symbols, and says so in its own header. The
   counts come from the complete finding list, before any display cap. For a
   directory/package comparison they are the release report's own
-  `change_counts` (release schema 2.7), so the table is exact; a report
+  `change_counts` (release schema 2.7), so the table is exact. When several
+  libraries report the same declaration from one shared header, it is counted
+  once and a line below the table states how many findings repeat it. A report
   older than 2.7 is summarized from its finding lists and labelled
   "Not exact totals".
 * **Findings** — per-symbol rows with the change kind, description, old and
