@@ -600,9 +600,9 @@ def run_ast_acquisition_offering_entry(
         result = run_ast_acquisition(backend, key, _tracked, None, witness)
         if ran or not carries_superseded_ast(result):
             break
-        # Another consumer's `derived_ast_scope` took a projection, not the
-        # tree; the table keeps it for the key's other derived consumers. Our
-        # own takes its form from the entry; any other acquires the tree.
+        # Another consumer's derived answer, not a tree: the table keeps it for
+        # the key's other derived consumers. One of our own takes its form from
+        # the entry; any other drops the answer and acquires the tree.
         path = entry_path(result) if callable(entry_path) else entry_path
         if path.is_file():
             own = offer_before_acquiring(path)

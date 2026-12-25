@@ -11,4 +11,3 @@
 - A function returning a structure from an s390x library is no longer reported as returning it in another register. s390x always returns a structure in memory.
 - The place of a wide vector is read only from the unit that defines the function. A caller rebuilt with another `-mavx` setting no longer reports a change in a library function it only declares.
 - A wide vector after other floating or vector parameters is placed by the registers those take, not by its position.
-- Comparing two directories no longer hangs when library processes share headers. Two processes could take the cache locks of one header AST in opposite orders and wait for each other until the run's deadline.

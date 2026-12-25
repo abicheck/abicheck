@@ -211,7 +211,6 @@ FAMILIES: dict[str, Family] = {
                 # Search-root input x kind of root no key may digest: such a
                 # dump runs uncached, so it equals the uncached reference.
                 "tests/test_cache_tree_bounds.py",
-                "tests/test_ast_handoff.py",
             ),
         ),
         Family(

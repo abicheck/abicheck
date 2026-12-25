@@ -48,8 +48,8 @@ scope -- a run inside one may receive no AST at all.
 from __future__ import annotations
 
 import contextvars
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -68,8 +68,8 @@ class DerivedAstArtifact:
     value: Any = None
     used: bool = False
     cache_path: Path | None = None
-    #: Gives up whatever the consumer locked to take its derived form.
-    release: Callable[[], None] | None = None
+    #: The lock on the derived form that the loader took and still holds.
+    lock: ExitStack | None = None
 
 
 _derived_ast_slot: contextvars.ContextVar[tuple[DerivedAstArtifact, Any] | None] = (
@@ -83,9 +83,7 @@ _AST_SUPERSEDED = object()
 
 
 @contextmanager
-def derived_ast_scope(
-    loader: Any, release: Callable[[], None] | None = None
-) -> Iterator[DerivedAstArtifact]:
+def derived_ast_scope(loader: Any) -> Iterator[DerivedAstArtifact]:
     """Let the *final* consumer of an AST substitute a cheap derived form.
 
     Inside this scope, :func:`load_cached_ast` offers *loader* the AST cache
@@ -100,7 +98,7 @@ def derived_ast_scope(
     Only a consumer that genuinely needs nothing else from the AST may open
     one: a run inside this scope may receive no AST at all.
     """
-    slot = DerivedAstArtifact(release=release)
+    slot = DerivedAstArtifact()
     token = _derived_ast_slot.set((slot, loader))
     try:
         yield slot
@@ -163,18 +161,22 @@ def offer_derived_ast_source(
 
 
 def offer_before_acquiring(path: Path) -> Any | None:
-    """Offer the entry at *path* to a consumer that must acquire the tree if it
-    declines.
+    """:func:`offer_derived_ast_source` for a cache entry whose AST the caller
+    acquires next when the consumer declines.
 
-    The acquisition takes the AST's cross-process lock, and every other process
-    takes a derived form's lock while it holds that one. A consumer that kept
-    its own here would wait for a process that waits for it.
+    The loader may have locked its derived form to look for it. The AST has a
+    lock of its own, and its holder offers the entry too, so it can wait for
+    the derived form. A declined offer therefore gives that lock back here: a
+    caller that kept it would wait for the holder that waits for it. The
+    acquisition offers the entry again, and the loader then locks its form
+    under the AST's lock, the one order every process takes the two in.
     """
-    taken = offer_derived_ast_source(path, is_cache_entry=True)
+    marker = offer_derived_ast_source(path, is_cache_entry=True)
     derived = _derived_ast_slot.get()
-    if taken is None and derived is not None and derived[0].release is not None:
-        derived[0].release()
-    return taken
+    if marker is None and derived is not None and derived[0].lock is not None:
+        derived[0].lock.close()
+        derived[0].lock = None
+    return marker
 
 
 def carries_superseded_ast(result: Any) -> bool:

@@ -305,7 +305,7 @@ def acquire_header_graph_ast(
     headers and compile context, never the snapshot it is later attached to.
 
     *projection_lock* holds the cross-process lock on the projection sidecar
-    from its first lookup until it is stored, so a forked sibling over the
+    from its lookup until it is stored, so a forked sibling over the
     same AST waits and reads the sidecar instead of re-streaming the AST.
     """
     with ExitStack() as lock:
@@ -375,7 +375,11 @@ def _acquire_header_graph_ast(
     # `json.loads`. `ValueError` covers `json.JSONDecodeError`, and `OSError`
     # the file going away between the offer and the read.
     #
-    # Not hardened in every walker: that would mask real shape bugs.
+    # Hardening every walker against every malformed shape is deliberately
+    # *not* the fix: it would touch the hottest code in the extractor to
+    # defend against input clang never produces, and would mask real shape
+    # bugs. Containing it where both paths converge keeps one rule in one
+    # place.
     # Below this document size, the whole-tree parse is simply cheaper and
     # costs nothing worth avoiding, so the stream declines and the caller
     # parses normally.
@@ -439,7 +443,6 @@ def _acquire_header_graph_ast(
     # of the two happened, and storing unconditionally would rewrite an
     # identical sidecar on every warm run.
     streamed_paths: list[Path] = []
-    projection_locked: list[bool] = []
     handoff = current_ast_handoff()  # shares clang's AST with the dump
 
     def _projection_for(
@@ -462,11 +465,12 @@ def _acquire_header_graph_ast(
         """
         if handoff is not None and (answer := handoff.first_offer(ast_path)):
             return load_cached_projection(ast_path) or answer[0]
-        if not projection_locked and ast_path == derived_projection.cache_path:
-            # The cache entry is offered first, cold or warm: lock its
-            # sidecar before reading it, held until it is stored
-            # (`storage.cross_process_lock`).
-            projection_locked.append(True)
+        if (
+            derived_projection.lock is None
+            and ast_path == derived_projection.cache_path
+        ):
+            # Lock the entry's sidecar before reading it, until it is stored.
+            derived_projection.lock = projection_lock
             projection_lock.enter_context(
                 single_flight(f"projection:{projection_sidecar_path(ast_path)}")
             )
@@ -486,10 +490,6 @@ def _acquire_header_graph_ast(
             return None
         streamed_paths.append(ast_path)
         return projection
-
-    def _unlock() -> None:
-        projection_locked.clear()
-        projection_lock.close()
 
     ast_failure: str | None = None
     projection_from_groups: HeaderGraphAstProjection | None = None
@@ -579,7 +579,7 @@ def _acquire_header_graph_ast(
         with (
             suppress_streaming_prune(),
             memory_trace.phase("dump.header_graph.clang_ast"),
-            derived_ast_scope(_projection_for, _unlock) as derived_projection,
+            derived_ast_scope(_projection_for) as derived_projection,
         ):
             _dump_ast = partial(
                 clang_header_dump,
