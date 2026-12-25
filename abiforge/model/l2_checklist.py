@@ -39,6 +39,7 @@ REGISTRY = {
     "CPO_KIND_CHANGED": Target(
         "cxx_more", "function_became_customization_object", "kc::kc_swap"
     ),
+    "OPAQUE_INVARIANT_BROKEN": Target("cxx_more", "opaque_record_defined", "KOC"),
     "DEFAULT_TEMPLATE_ARG_CHANGED": Target(
         "cxx_more", "exported_instantiation_default_changed", "_Z4kdtaIiiET0_T_"
     ),
@@ -265,12 +266,17 @@ def audited_kinds() -> frozenset[str]:
     return (in_scope() - sycl) | _ALTERNATIVES.keys()
 
 
+#: Not a break by default, kept for the client whose rebuild picks another
+#: overload once the type is complete (``client_controls.OPAQUE``).
+_CLIENT_WITNESSES = frozenset({"OPAQUE_INVARIANT_BROKEN"})
+
+
 def check_inventory(c: Config, cxx: Config) -> None:
     """Reject taxonomy drift in either direction, including a renamed kind."""
     live = {
         kind
         for kind in audited_kinds()
-        if default_verdict(kind) == "BREAKING"
+        if (default_verdict(kind) == "BREAKING" or kind in _CLIENT_WITNESSES)
         and observable_at(kind)
         and (kind_observable(kind, c) or kind_observable(kind, cxx))
     }

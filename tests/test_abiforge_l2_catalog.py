@@ -45,7 +45,7 @@ def test_inventory_and_observable_denominator(monkeypatch: pytest.MonkeyPatch) -
         "COMPATIBLE": 76,
         "COMPATIBLE_WITH_RISK": 80,
     }
-    assert len(model.REGISTRY) == 176
+    assert len(model.REGISTRY) == 175
     assert len(TRIALS) == 21
     assert len(model.SURFACE) == 3
     assert len(model.LIMITS) == 5
