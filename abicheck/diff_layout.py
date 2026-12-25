@@ -49,8 +49,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .compare.template_instance_absence import uninstantiated
 from .compare.type_map_pair import Side, TypeMapPair
+from .compare.uninstantiated_records import uninstantiated
 from .compare.vtable_evidence import castxml_operator_polymorphic_types
 from .detector_registry import registry
 from .diff_helpers import build_type_map, make_change
@@ -513,8 +513,8 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         old_rec = pairs.counterpart(Side.NEW, new_rec)
         if old_rec is None:
             continue  # added type — handled by the structural type diff
-        if (uninstantiated(old, old_rec) and not new_rec.is_opaque) or (
-            uninstantiated(new, new_rec) and not old_rec.is_opaque
+        if (uninstantiated(old, old_rec, new) and not new_rec.is_opaque) or (
+            uninstantiated(new, new_rec, old) and not old_rec.is_opaque
         ):
             changes.append(_layout_unverifiable(new_rec.name, old_rec, new_rec))
             continue

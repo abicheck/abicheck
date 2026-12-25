@@ -244,6 +244,82 @@ def test_every_declared_partial_specialization_is_listed() -> None:
     }
 
 
+@pytest.mark.parametrize("defined", [True, False])
+@pytest.mark.parametrize(
+    "specializations", [(), ("complete",), ("named",), ("complete", "named")]
+)
+def test_a_defined_template_with_a_specialization_is_listed(
+    defined: bool, specializations: tuple[str, ...]
+) -> None:
+    """The template may be only declared; then its specialization is opaque."""
+    children = [
+        {
+            **_instantiation(f"s{i}", _loc(40), f"T{i}"),
+            "completeDefinition": state == "complete",
+        }
+        for i, state in enumerate(specializations)
+    ]
+    template = _template(_loc(40), *children)
+    template["inner"][1]["completeDefinition"] = defined
+    # A partial specialization's body is not the primary template's.
+    ast = _tu(template, _partial(_loc(90), "type-parameter-0-0 *"))
+    graph = SourceGraphSummary()
+    augment_graph_with_templates(graph, parse_clang_ast_templates(ast))
+    marked = {n.id: n.attrs for n in graph.nodes if "min_args" in n.attrs}
+    listed = {"template_decl://ns::Box": {"defined": True, "min_args": 1}}
+    assert marked == (listed if defined and specializations else {})
+
+
+@pytest.mark.parametrize("bodies", [(False,), (True,), (False, True), (True, False)])
+def test_a_partial_specialization_with_a_body_is_defined(
+    bodies: tuple[bool, ...],
+) -> None:
+    partials = [
+        {**_partial(_loc(90 + i), "type-parameter-0-0 *"), "completeDefinition": body}
+        for i, body in enumerate(bodies)
+    ]
+    graph = SourceGraphSummary()
+    ast = _tu(_template(_loc(40)), *partials)
+    augment_graph_with_templates(graph, parse_clang_ast_templates(ast))
+    (node,) = (n for n in graph.nodes if "#" in n.id)
+    assert node.attrs == ({"defined": True} if any(bodies) else {})
+
+
+@pytest.mark.parametrize(
+    ("declarations", "least"),
+    [
+        (("..",), 2),
+        ((".=",), 1),
+        (("==",), 0),
+        ((".*",), 1),
+        # Each redeclaration may add defaults, in either order.
+        (("..", ".="), 1),
+        ((".=", ".."), 1),
+    ],
+)
+def test_the_arguments_a_use_must_write(
+    declarations: tuple[str, ...], least: int
+) -> None:
+    templates = []
+    for i, parameters in enumerate(declarations):
+        template = _template(_loc(40 + i), _instantiation("s", _loc(40), "int"))
+        template["inner"][:1] = [
+            {
+                "kind": "NonTypeTemplateParmDecl",
+                "defaultArg": {"kind": "TemplateArgument"} if p == "=" else None,
+                "isParameterPack": p == "*",
+            }
+            for p in parameters
+        ]
+        templates.append(template)
+    (pattern,) = (
+        t
+        for t in parse_clang_ast_templates(_tu(*templates))
+        if t.kind == "primary_pattern"
+    )
+    assert pattern.min_args == least
+
+
 @pytest.mark.parametrize(
     ("first", "second", "merged"),
     [
@@ -263,6 +339,34 @@ def test_translation_units_must_agree_on_the_origin(
 
     (result,) = merge_template_instantiations([[inst(first)], [inst(second)]])
     assert result.instantiated_from == merged
+
+
+def test_translation_units_add_definitions_and_defaults() -> None:
+    def pattern(defined: bool, least: int) -> TemplateInstantiation:
+        return TemplateInstantiation(
+            "primary_pattern", "Box", "Box<>", defined=defined, min_args=least
+        )
+
+    units = [pattern(True, 2), pattern(False, 1)]
+    for order in (units, units[::-1]):
+        (result,) = merge_template_instantiations([[unit] for unit in order])
+        assert (result.defined, result.min_args) == (True, 1)
+
+
+@pytest.mark.parametrize(
+    ("parent", "names"),
+    [("0xn", {"ns::n::Box"}), ("0xother", set()), (None, {"ns::Box"})],
+)
+def test_a_definition_outside_its_namespace_belongs_to_the_namespace(
+    parent: str | None, names: set[str]
+) -> None:
+    """``template <class T> struct n::Box {};`` at file scope."""
+    template = _template(_loc(40), _instantiation("s", _loc(40), "int"))
+    if parent:
+        template["parentDeclContextId"] = parent
+    namespace = {"kind": "NamespaceDecl", "name": "n", "id": "0xn", "inner": []}
+    found = parse_clang_ast_templates(_tu(namespace, template))
+    assert {t.template_qname for t in found if t.kind == "primary_pattern"} == names
 
 
 def test_fold_records_the_origin_and_every_partial_pattern() -> None:

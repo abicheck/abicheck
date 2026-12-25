@@ -427,6 +427,7 @@ def diff_typedefs(
                     ChangeKind.TYPEDEF_BASE_CHANGED,
                     symbol=bare_alias,
                     name=bare_alias,
+                    qualified_name=alias if "::" in alias else None,
                     old_value=old_type,
                     new_value=new_type,
                     entity_id=producer_entity_id(shared_id.entity_id),
@@ -493,6 +494,7 @@ def diff_typedefs(
                     ChangeKind.TYPEDEF_BASE_CHANGED,
                     symbol=bare_alias,
                     name=bare_alias,
+                    qualified_name=alias if "::" in alias else None,
                     old_value=old_type,
                     new_value=new_type,
                     entity_id=_residual_entity_id(old_id)
