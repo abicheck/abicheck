@@ -37,7 +37,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++20-O0]: error: no matching function for call to \u2018tl_pack(long long int)\u2019",
+  "signals": "source uses [gcc13-c++20-O0]: error: no matching function for call to \u2018tl_pack(long long int)\u2019; source uses [gcc13-c++20-O0+pic]: error: no matching function for call to \u2018tl_pack(long long int)\u2019",
   "std": "c++20",
   "verdict": "API_BREAK"
  },
@@ -51,7 +51,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++20-O0]: error: no matching function for call to 'tl_pack'",
+  "signals": "source uses [clang18-c++20-O0]: error: no matching function for call to 'tl_pack'; source uses [clang18-c++20-O0+nopic]: error: no matching function for call to 'tl_pack'",
   "std": "c++20",
   "verdict": "API_BREAK"
  },
@@ -65,7 +65,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++20-O0]: error: \u2018TlSized\u2019 was not declared in this scope",
+  "signals": "source uses [gcc13-c++20-O0]: error: \u2018TlSized\u2019 was not declared in this scope; source uses [gcc13-c++20-O0+pic]: error: \u2018TlSized\u2019 was not declared in this scope",
   "std": "c++20",
   "verdict": "API_BREAK"
  },
@@ -79,7 +79,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++20-O0]: error: use of undeclared identifier 'TlSized'",
+  "signals": "source uses [clang18-c++20-O0]: error: use of undeclared identifier 'TlSized'; source uses [clang18-c++20-O0+nopic]: error: use of undeclared identifier 'TlSized'",
   "std": "c++20",
   "verdict": "API_BREAK"
  },
@@ -149,7 +149,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8tl_derefPi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8tl_derefPi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8tl_derefPi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -163,7 +163,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8tl_derefPi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8tl_derefPi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8tl_derefPi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -177,7 +177,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018TlCell\u2019 was not declared in this scope",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018TlCell\u2019 was not declared in this scope; source uses [gcc13-c++17-O0+pic]: error: \u2018TlCell\u2019 was not declared in this scope",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -191,7 +191,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: no template named 'TlCell'",
+  "signals": "source uses [clang18-c++17-O0]: error: no template named 'TlCell'; source uses [clang18-c++17-O0+nopic]: error: no template named 'TlCell'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -205,7 +205,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: assignment of read-only location \u2018* c\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: assignment of read-only location \u2018* c\u2019; source uses [gcc13-c++17-O0+pic]: error: assignment of read-only location \u2018* c\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -219,7 +219,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: read-only variable is not assignable",
+  "signals": "source uses [clang18-c++17-O0]: error: read-only variable is not assignable; source uses [clang18-c++17-O0+nopic]: error: read-only variable is not assignable",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -233,7 +233,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6tl_inkPK5TlPenI5TlRedE); source uses [gcc13-c++17-O0]: error: \u2018TlRed\u2019 was not declared in this scope",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6tl_inkPK5TlPenI5TlRedE); source uses [gcc13-c++17-O0]: error: \u2018TlRed\u2019 was not declared in this scope; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z6tl_inkPK5TlPenI5TlRedE); source uses [gcc13-c++17-O0+pic]: error: \u2018T",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -247,7 +247,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6tl_inkPK5TlPenI5TlRedE); source uses [clang18-c++17-O0]: error: use of undeclared identifier 'TlRed'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6tl_inkPK5TlPenI5TlRedE); source uses [clang18-c++17-O0]: error: use of undeclared identifier 'TlRed'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z6tl_inkPK5TlPenI5TlRedE); source uses [clang18-c++17-O0+nopic]:",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -261,7 +261,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -275,7 +275,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -317,7 +317,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: output gauge=4 -> gauge=-232115232",
+  "signals": "run uses [gcc13-c++17-O0]: output gauge=4 -> gauge=447758784; run uses [gcc13-c++17-O0+pic]: output gauge=4 -> gauge=-2061933840",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -331,7 +331,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: output gauge=4 -> gauge=1588492008",
+  "signals": "run uses [clang18-c++17-O0]: output gauge=4 -> gauge=-1076698024; run uses [clang18-c++17-O0+nopic]: output gauge=4 -> gauge=-381333752",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -345,7 +345,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018struct TlStack<int>\u2019 has no member named \u2018empty\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018struct TlStack<int>\u2019 has no member named \u2018empty\u2019; source uses [gcc13-c++17-O0+pic]: error: \u2018struct TlStack<int>\u2019 has no member named \u2018empty\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -359,7 +359,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: no member named 'empty' in 'TlStack<int>'",
+  "signals": "source uses [clang18-c++17-O0]: error: no member named 'empty' in 'TlStack<int>'; source uses [clang18-c++17-O0+nopic]: error: no member named 'empty' in 'TlStack<int>'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -373,7 +373,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -387,7 +387,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z11tl_event_idPK7TlEventIcE)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -401,7 +401,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: wrong number of template arguments (1, should be 2)",
+  "signals": "source uses [gcc13-c++17-O0]: error: wrong number of template arguments (1, should be 2); source uses [gcc13-c++17-O0+pic]: error: wrong number of template arguments (1, should be 2)",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -415,7 +415,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: too few template arguments for class template 'TlStack'",
+  "signals": "source uses [clang18-c++17-O0]: error: too few template arguments for class template 'TlStack'; source uses [clang18-c++17-O0+nopic]: error: too few template arguments for class template 'TlStack'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -429,7 +429,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: wrong number of template arguments (2, should be 1)",
+  "signals": "source uses [gcc13-c++17-O0]: error: wrong number of template arguments (2, should be 1); source uses [gcc13-c++17-O0+pic]: error: wrong number of template arguments (2, should be 1)",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -443,7 +443,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: too many template arguments for class template 'TlChunk'",
+  "signals": "source uses [clang18-c++17-O0]: error: too many template arguments for class template 'TlChunk'; source uses [clang18-c++17-O0+nopic]: error: too many template arguments for class template 'TlChunk'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -457,7 +457,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: type/value mismatch at argument 1 in template parameter list for \u2018template<class T> struct TlGrid\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: type/value mismatch at argument 1 in template parameter list for \u2018template<class T> struct TlGrid\u2019; source uses [gcc13-c++17-O0+pic]: error: type/value mismatch at argument 1 in template parameter list for \u2018template<class T> struct TlGrid\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -471,7 +471,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: template argument for template type parameter must be a type",
+  "signals": "source uses [clang18-c++17-O0]: error: template argument for template type parameter must be a type; source uses [clang18-c++17-O0+nopic]: error: template argument for template type parameter must be a type",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -541,7 +541,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018TlStack\u2019 was not declared in this scope",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018TlStack\u2019 was not declared in this scope; source uses [gcc13-c++17-O0+pic]: error: \u2018TlStack\u2019 was not declared in this scope",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -555,7 +555,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: no template named 'TlStack'",
+  "signals": "source uses [clang18-c++17-O0]: error: no template named 'TlStack'; source uses [clang18-c++17-O0+nopic]: error: no template named 'TlStack'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -625,7 +625,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -639,7 +639,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -709,7 +709,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018tl_scale(int)\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018tl_scale(int)\u2019; source uses [gcc13-c++17-O0+pic]: error: no matching function for call to \u2018tl_scale(int)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -723,7 +723,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: no matching function for call to 'tl_scale'",
+  "signals": "source uses [clang18-c++17-O0]: error: no matching function for call to 'tl_scale'; source uses [clang18-c++17-O0+nopic]: error: no matching function for call to 'tl_scale'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -821,7 +821,7 @@
   "old_client": "breaks",
   "rebuilt": "differs",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tl_hashIiEiT_)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tl_hashIiEiT_); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z7tl_hashIiEiT_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -835,7 +835,7 @@
   "old_client": "breaks",
   "rebuilt": "differs",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tl_hashIiEiT_)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tl_hashIiEiT_); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z7tl_hashIiEiT_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -877,7 +877,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018tl_scale\u2019 was not declared in this scope",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018tl_scale\u2019 was not declared in this scope; source uses [gcc13-c++17-O0+pic]: error: \u2018tl_scale\u2019 was not declared in this scope",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -891,7 +891,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'tl_scale'",
+  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'tl_scale'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'tl_scale'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -961,7 +961,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -975,7 +975,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6TlBankIiE4takeEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1017,7 +1017,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018class TlSink\u2019 has no member named \u2018peek\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018class TlSink\u2019 has no member named \u2018peek\u2019; source uses [gcc13-c++17-O0+pic]: error: \u2018class TlSink\u2019 has no member named \u2018peek\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1031,7 +1031,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_templates",
-  "signals": "source uses [clang18-c++17-O0]: error: no member named 'peek' in 'TlSink'",
+  "signals": "source uses [clang18-c++17-O0]: error: no member named 'peek' in 'TlSink'; source uses [clang18-c++17-O0+nopic]: error: no member named 'peek' in 'TlSink'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1111,7 +1111,7 @@
   "detail": "",
   "digest": "b27e532b23f1a455",
   "edit": "tmpl_partial_specialization_added",
-  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW TYPE_ADDED",
+  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW",
   "old_client": "keeps",
   "rebuilt": "differs",
   "seed": "cxx_templates",
@@ -1129,7 +1129,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [gcc13-c++17-O0]: output store=8 -> store=1397004176",
+  "signals": "run uses [gcc13-c++17-O0]: output store=8 -> store=-1144471168; run uses [gcc13-c++17-O0+pic]: output store=8 -> store=1639041728",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1139,11 +1139,11 @@
   "detail": "",
   "digest": "15591be8283e67dc",
   "edit": "tmpl_partial_specialization_relayouts",
-  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW SONAME_BUMP_RECOMMENDED TYPE_ADDED TYPE_FIELD_ADDED_COMPATIBLE TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
+  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_GREW SONAME_BUMP_RECOMMENDED TYPE_FIELD_ADDED_COMPATIBLE TYPE_FIELD_OFFSET_CHANGED TYPE_SIZE_CHANGED",
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_templates",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1167,13 +1167,13 @@
   "detail": "",
   "digest": "620375749abea1b8",
   "edit": "tmpl_partial_specialization_removed",
-  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_SHRANK TYPE_REMOVED",
+  "kinds": "CLASS_TEMPLATE_SPECIALIZATION_CHANGED PUBLIC_SURFACE_SHRANK",
   "old_client": "keeps",
   "rebuilt": "differs",
   "seed": "cxx_templates",
   "signals": "",
   "std": "c++17",
-  "verdict": "API_BREAK"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "castxml",

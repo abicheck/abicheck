@@ -97,16 +97,18 @@ class AliasMeanings:
         ) != canonicalize_type_name(new.spelling):
             return None
         names = _names(old.spelling)
+        one, other = old.entity(), new.entity()
+        if one is not None and other is not None and _path(one) == _path(other):
+            return None  # an edit of the enum or record is reported on it
         before, after = old.value(), new.value()
         if before is not None and after is not None:
             if abi_equivalent(before, after):
                 return None
             types = _described(before), _described(after)
         else:
-            one, other = old.entity(), new.entity()
             if one is None or other is None or not self._one_producer:
                 return None
-            if _path(one) == _path(other) or self.renamed.alike(one, other):
+            if self.renamed.alike(one, other):
                 return None
             types = one, other
         if not names or self._reported(names):

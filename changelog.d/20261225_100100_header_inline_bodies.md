@@ -9,6 +9,6 @@
   to another line are no change. When the body also gained a call or a read of
   library data, the finding for that dependency is the only one. A public
   body is also reported when a private helper, constructor, destructor, constant,
-  enumerator or variable it is compiled with changed. Public function
-  template bodies still need source replay. Create new snapshots on both sides
+  enumerator or variable it is compiled with changed. The body
+  of a function template is `template_body_changed`. Create new snapshots on both sides
   to use this.

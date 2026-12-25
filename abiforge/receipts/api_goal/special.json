@@ -9,7 +9,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_names",
-  "signals": "run cookie [gcc13-c++17-O0]: output r=12 -> r=2",
+  "signals": "run cookie [gcc13-c++17-O0]: output r=12 -> r=2; run cookie [gcc13-c++17-O0+pic]: output r=12 -> r=2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -23,7 +23,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_names",
-  "signals": "run cookie [clang18-c++17-O0]: output r=12 -> r=2",
+  "signals": "run cookie [clang18-c++17-O0]: output r=12 -> r=2; run cookie [clang18-c++17-O0+nopic]: output r=12 -> r=2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -37,7 +37,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpCell& SpCell::operator=(const SpCell&)\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpCell& SpCell::operator=(const SpCell&)\u2019; source uses [gcc13-c++17-O0+pic]: error: use of deleted function \u2018SpCell& SpCell::operator=(const SpCell&)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -51,7 +51,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: overload resolution selected deleted operator '='",
+  "signals": "source uses [clang18-c++17-O0]: error: overload resolution selected deleted operator '='; source uses [clang18-c++17-O0+nopic]: error: overload resolution selected deleted operator '='",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -65,7 +65,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018SpName& SpName::operator=(const SpName&)\u2019 is private within this context",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018SpName& SpName::operator=(const SpName&)\u2019 is private within this context; source uses [gcc13-c++17-O0+pic]: error: \u2018SpName& SpName::operator=(const SpName&)\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -79,7 +79,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: 'operator=' is a private member of 'SpName'",
+  "signals": "source uses [clang18-c++17-O0]: error: 'operator=' is a private member of 'SpName'; source uses [clang18-c++17-O0+nopic]: error: 'operator=' is a private member of 'SpName'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -177,7 +177,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); source uses [gcc13-c++17-O0]: error: cannot convert \u2018SpMeter\u2019 to \u2018int\u2019 in initialization",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); source uses [gcc13-c++17-O0]: error: cannot convert \u2018SpMeter\u2019 to \u2018int\u2019 in initialization; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); source uses [gcc13-c++17-O0+pic]: error: canno",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -191,7 +191,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); source uses [clang18-c++17-O0]: error: no viable conversion from 'SpMeter' to 'int'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); source uses [clang18-c++17-O0]: error: no viable conversion from 'SpMeter' to 'int'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); source uses [clang18-c++17-O0+nopic]: error: ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -205,7 +205,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: cannot convert \u2018SpMeter\u2019 to \u2018int\u2019 in initialization",
+  "signals": "source uses [gcc13-c++17-O0]: error: cannot convert \u2018SpMeter\u2019 to \u2018int\u2019 in initialization; source uses [gcc13-c++17-O0+pic]: error: cannot convert \u2018SpMeter\u2019 to \u2018int\u2019 in initialization",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -219,7 +219,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: no viable conversion from 'SpMeter' to 'int'",
+  "signals": "source uses [clang18-c++17-O0]: error: no viable conversion from 'SpMeter' to 'int'; source uses [clang18-c++17-O0+nopic]: error: no viable conversion from 'SpMeter' to 'int'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -233,7 +233,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -247,7 +247,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZNK7SpMetercviEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -289,7 +289,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpNameC1ERKS_); source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpName::SpName(const SpName&)\u2019",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpNameC1ERKS_); source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpName::SpName(const SpName&)\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6SpNameC1ERKS_); source uses [gcc13-c++17-O0+pic]: error: u",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -303,7 +303,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpNameC1ERKS_); source uses [clang18-c++17-O0]: error: call to deleted constructor of 'SpName'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpNameC1ERKS_); source uses [clang18-c++17-O0]: error: call to deleted constructor of 'SpName'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6SpNameC1ERKS_); source uses [clang18-c++17-O0+nopic]: error: call ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -317,7 +317,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpLease::SpLease(const SpLease&)\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpLease::SpLease(const SpLease&)\u2019; source uses [gcc13-c++17-O0+pic]: error: use of deleted function \u2018SpLease::SpLease(const SpLease&)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -331,7 +331,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: call to deleted constructor of 'SpLease'",
+  "signals": "source uses [clang18-c++17-O0]: error: call to deleted constructor of 'SpLease'; source uses [clang18-c++17-O0+nopic]: error: call to deleted constructor of 'SpLease'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -345,7 +345,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -359,7 +359,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -373,7 +373,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpOpts::SpOpts()\u2019",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); source uses [gcc13-c++17-O0]: error: use of deleted function \u2018SpOpts::SpOpts()\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); source uses [gcc13-c++17-O0+pic]: error: use of deleted funct",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -387,7 +387,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); source uses [clang18-c++17-O0]: error: call to deleted constructor of 'SpOpts'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); source uses [clang18-c++17-O0]: error: call to deleted constructor of 'SpOpts'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); source uses [clang18-c++17-O0+nopic]: error: call to del",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -401,7 +401,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018SpConf::SpConf()\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018SpConf::SpConf()\u2019; source uses [gcc13-c++17-O0+pic]: error: no matching function for call to \u2018SpConf::SpConf()\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -415,7 +415,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpConf'",
+  "signals": "source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpConf'; source uses [clang18-c++17-O0+nopic]: error: no matching constructor for initialization of 'SpConf'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -429,7 +429,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -443,7 +443,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6SpOptsC1Ev)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -457,7 +457,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpConnC1EPKc); source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const char*\u2019 to \u2018int\u2019 [-fpermissive]",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpConnC1EPKc); source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const char*\u2019 to \u2018int\u2019 [-fpermissive]; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6SpConnC1EPKc); source uses [gcc13-c++17-O0+pic]: erro",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -471,7 +471,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpConnC1EPKc); source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpConn'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpConnC1EPKc); source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpConn'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6SpConnC1EPKc); source uses [clang18-c++17-O0+nopic]:",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -485,7 +485,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [gcc13-c++17-O0]: error: conversion from \u2018long int\u2019 to non-scalar type \u2018Gadget\u2019 requested",
+  "signals": "source classes [gcc13-c++17-O0]: error: conversion from \u2018long int\u2019 to non-scalar type \u2018Gadget\u2019 requested; source classes [gcc13-c++17-O0+pic]: error: conversion from \u2018long int\u2019 to non-scalar type \u2018Gadget\u2019 requested",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -499,7 +499,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [clang18-c++17-O0]: error: no viable conversion from 'long' to 'Gadget'",
+  "signals": "source classes [clang18-c++17-O0]: error: no viable conversion from 'long' to 'Gadget'; source classes [clang18-c++17-O0+nopic]: error: no viable conversion from 'long' to 'Gadget'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -541,7 +541,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: could not convert \u2018{2, 7}\u2019 from \u2018<brace-enclosed initializer list>\u2019 to \u2018SpSpan\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: could not convert \u2018{2, 7}\u2019 from \u2018<brace-enclosed initializer list>\u2019 to \u2018SpSpan\u2019; source uses [gcc13-c++17-O0+pic]: error: could not convert \u2018{2, 7}\u2019 from \u2018<brace-enclosed initializer list>\u2019 to \u2018SpSpan\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -555,7 +555,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpSpan'",
+  "signals": "source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpSpan'; source uses [clang18-c++17-O0+nopic]: error: no matching constructor for initialization of 'SpSpan'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -569,7 +569,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: could not convert \u2018{2, 7}\u2019 from \u2018<brace-enclosed initializer list>\u2019 to \u2018SpSpan\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: could not convert \u2018{2, 7}\u2019 from \u2018<brace-enclosed initializer list>\u2019 to \u2018SpSpan\u2019; source uses [gcc13-c++17-O0+pic]: error: could not convert \u2018{2, 7}\u2019 from \u2018<brace-enclosed initializer list>\u2019 to \u2018SpSpan\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -583,7 +583,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpSpan'",
+  "signals": "source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpSpan'; source uses [clang18-c++17-O0+nopic]: error: no matching constructor for initialization of 'SpSpan'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -625,7 +625,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018SpTimer::SpTimer(int)\u2019 is private within this context",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018SpTimer::SpTimer(int)\u2019 is private within this context; source uses [gcc13-c++17-O0+pic]: error: \u2018SpTimer::SpTimer(int)\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -639,7 +639,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: calling a private constructor of class 'SpTimer'",
+  "signals": "source uses [clang18-c++17-O0]: error: calling a private constructor of class 'SpTimer'; source uses [clang18-c++17-O0+nopic]: error: calling a private constructor of class 'SpTimer'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -653,7 +653,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -667,7 +667,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -793,7 +793,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -807,7 +807,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -849,7 +849,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018SpTimer::SpTimer(int)\u2019",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018SpTimer::SpTimer(int)\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); source uses [gcc13-c++17-O0+pic]: error: no m",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -863,7 +863,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpTimer'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); source uses [clang18-c++17-O0]: error: no matching constructor for initialization of 'SpTimer'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); source uses [clang18-c++17-O0+nopic]: ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -905,7 +905,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -919,7 +919,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN7SpTimerC1Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1017,7 +1017,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1031,7 +1031,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1045,7 +1045,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpFileD1Ev)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpFileD1Ev); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6SpFileD1Ev)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1059,7 +1059,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpFileD1Ev)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpFileD1Ev); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6SpFileD1Ev)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1073,7 +1073,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018SpFile::~SpFile()\u2019 is private within this context",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018SpFile::~SpFile()\u2019 is private within this context; source uses [gcc13-c++17-O0+pic]: error: \u2018SpFile::~SpFile()\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1087,7 +1087,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "source uses [clang18-c++17-O0]: error: variable of type 'SpFile' has private destructor",
+  "signals": "source uses [clang18-c++17-O0]: error: variable of type 'SpFile' has private destructor; source uses [clang18-c++17-O0+nopic]: error: variable of type 'SpFile' has private destructor",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1101,7 +1101,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source explicit [gcc13-c++20-O0]: error: conversion from \u2018int\u2019 to non-scalar type \u2018NmEx<int>\u2019 requested",
+  "signals": "source explicit [gcc13-c++20-O0]: error: conversion from \u2018int\u2019 to non-scalar type \u2018NmEx<int>\u2019 requested; source explicit [gcc13-c++20-O0+pic]: error: conversion from \u2018int\u2019 to non-scalar type \u2018NmEx<int>\u2019 requested",
   "std": "c++20",
   "verdict": "API_BREAK"
  },
@@ -1115,7 +1115,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source explicit [clang18-c++20-O0]: error: no viable conversion from 'int' to 'NmEx<int>'",
+  "signals": "source explicit [clang18-c++20-O0]: error: no viable conversion from 'int' to 'NmEx<int>'; source explicit [clang18-c++20-O0+nopic]: error: no viable conversion from 'int' to 'NmEx<int>'",
   "std": "c++20",
   "verdict": "API_BREAK"
  },
@@ -1157,7 +1157,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZmiRK5SpVecS1_); source uses [gcc13-c++17-O0]: error: no match for \u2018operator-\u2019 (operand types are \u2018SpVec\u2019 and \u2018SpVec\u2019)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZmiRK5SpVecS1_); source uses [gcc13-c++17-O0]: error: no match for \u2018operator-\u2019 (operand types are \u2018SpVec\u2019 and \u2018SpVec\u2019); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZmiRK5SpVecS1_); source uses [gcc13-c++17-O0+pic]: err",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1171,7 +1171,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZmiRK5SpVecS1_); source uses [clang18-c++17-O0]: error: invalid operands to binary expression ('SpVec' and 'SpVec')",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZmiRK5SpVecS1_); source uses [clang18-c++17-O0]: error: invalid operands to binary expression ('SpVec' and 'SpVec'); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZmiRK5SpVecS1_); source uses [clang18-c++17-O0+nopi",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1185,7 +1185,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZeqRK5SpKeyS1_)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZeqRK5SpKeyS1_); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZeqRK5SpKeyS1_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1199,7 +1199,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZeqRK5SpKeyS1_)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZeqRK5SpKeyS1_); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZeqRK5SpKeyS1_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1241,7 +1241,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpIterppEv); source uses [gcc13-c++17-O0]: error: no match for \u2018operator++\u2019 (operand type is \u2018SpIter\u2019)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpIterppEv); source uses [gcc13-c++17-O0]: error: no match for \u2018operator++\u2019 (operand type is \u2018SpIter\u2019); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6SpIterppEv); source uses [gcc13-c++17-O0+pic]: error: no match f",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1255,7 +1255,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpIterppEv); source uses [clang18-c++17-O0]: error: cannot increment value of type 'SpIter'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6SpIterppEv); source uses [clang18-c++17-O0]: error: cannot increment value of type 'SpIter'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6SpIterppEv); source uses [clang18-c++17-O0+nopic]: error: cannot incr",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1269,7 +1269,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK5SpTageqERKS_)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK5SpTageqERKS_); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZNK5SpTageqERKS_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1283,7 +1283,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK5SpTageqERKS_)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK5SpTageqERKS_); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZNK5SpTageqERKS_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1325,7 +1325,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpOwnerC1EOS_)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpOwnerC1EOS_); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN7SpOwnerC1EOS_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1339,7 +1339,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpOwnerC1EOS_)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN7SpOwnerC1EOS_); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN7SpOwnerC1EOS_)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1353,7 +1353,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [gcc13-c++20-O0]: exit 0 -> 127 (undefined symbol: _ZNK9SpVersiongtERKS_)",
+  "signals": "run uses [gcc13-c++20-O0]: exit 0 -> 127 (undefined symbol: _ZNK9SpVersiongtERKS_); run uses [gcc13-c++20-O0+pic]: exit 0 -> 127 (undefined symbol: _ZNK9SpVersiongtERKS_)",
   "std": "c++20",
   "verdict": "BREAKING"
  },
@@ -1367,7 +1367,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_special",
-  "signals": "run uses [clang18-c++20-O0]: exit 0 -> 127 (undefined symbol: _ZNK9SpVersiongtERKS_)",
+  "signals": "run uses [clang18-c++20-O0]: exit 0 -> 127 (undefined symbol: _ZNK9SpVersiongtERKS_); run uses [clang18-c++20-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZNK9SpVersiongtERKS_)",
   "std": "c++20",
   "verdict": "BREAKING"
  }

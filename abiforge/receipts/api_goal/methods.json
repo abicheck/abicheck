@@ -9,7 +9,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source deleted [gcc13-c++17-O0]: error: use of deleted function \u2018int NmDl::g(int)\u2019",
+  "signals": "source deleted [gcc13-c++17-O0]: error: use of deleted function \u2018int NmDl::g(int)\u2019; source deleted [gcc13-c++17-O0+pic]: error: use of deleted function \u2018int NmDl::g(int)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -23,7 +23,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source deleted [clang18-c++17-O0]: error: call to deleted member function 'g'",
+  "signals": "source deleted [clang18-c++17-O0]: error: call to deleted member function 'g'; source deleted [clang18-c++17-O0+nopic]: error: call to deleted member function 'g'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -65,7 +65,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [gcc13-c++17-O0]: error: \u2018int Calc::n(int)\u2019 is protected within this context",
+  "signals": "source classes [gcc13-c++17-O0]: error: \u2018int Calc::n(int)\u2019 is protected within this context; source classes [gcc13-c++17-O0+pic]: error: \u2018int Calc::n(int)\u2019 is protected within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -79,7 +79,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [clang18-c++17-O0]: error: 'n' is a protected member of 'Calc'",
+  "signals": "source classes [clang18-c++17-O0]: error: 'n' is a protected member of 'Calc'; source classes [clang18-c++17-O0+nopic]: error: 'n' is a protected member of 'Calc'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -121,7 +121,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -135,7 +135,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -177,7 +177,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [gcc13-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=2141657177,3,3,4,5,6",
+  "signals": "run classes [gcc13-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=-1953607607,3,3,4,5,6; run classes [gcc13-c++17-O0+pic]: output calc=2,3,3,4,5,6 -> calc=-487082439,3,3,4,5,6",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -191,7 +191,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [clang18-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=659101521,3,3,4,5,6",
+  "signals": "run classes [clang18-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=925370177,3,3,4,5,6; run classes [clang18-c++17-O0+nopic]: output calc=2,3,3,4,5,6 -> calc=1151116577,3,3,4,5,6",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -201,11 +201,11 @@
   "detail": "",
   "digest": "85c0e66c9d21454d",
   "edit": "method_became_template",
-  "kinds": "FUNC_REMOVED PUBLIC_SURFACE_SHRANK SONAME_BUMP_RECOMMENDED",
+  "kinds": "FUNC_REMOVED OVERLOAD_ADDED PUBLIC_SURFACE_SHRANK SONAME_BUMP_RECOMMENDED",
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -219,7 +219,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -233,7 +233,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -247,7 +247,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -261,7 +261,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7MeConst3getEi); source uses [gcc13-c++17-O0]: error: passing \u2018const MeConst\u2019 as \u2018this\u2019 argument discards qualifiers [-fpermissive]",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7MeConst3getEi); source uses [gcc13-c++17-O0]: error: passing \u2018const MeConst\u2019 as \u2018this\u2019 argument discards qualifiers [-fpermissive]; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZNK7MeConst3getEi); source uses [gcc13",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -275,7 +275,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7MeConst3getEi); source uses [clang18-c++17-O0]: error: 'this' argument to member function 'get' has type 'const MeConst', but function is not marked const",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZNK7MeConst3getEi); source uses [clang18-c++17-O0]: error: 'this' argument to member function 'get' has type 'const MeConst', but function is not marked const; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZNK7MeCo",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -289,7 +289,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [gcc13-c++17-O0]: error: call to non-\u2018constexpr\u2019 function \u2018int MeCx::twice(int) const\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: call to non-\u2018constexpr\u2019 function \u2018int MeCx::twice(int) const\u2019; source uses [gcc13-c++17-O0+pic]: error: call to non-\u2018constexpr\u2019 function \u2018int MeCx::twice(int) const\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -303,7 +303,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [clang18-c++17-O0]: error: constexpr variable 'c' must be initialized by a constant expression",
+  "signals": "source uses [clang18-c++17-O0]: error: constexpr variable 'c' must be initialized by a constant expression; source uses [clang18-c++17-O0+nopic]: error: constexpr variable 'c' must be initialized by a constant expression",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -373,7 +373,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018MePut::put(int)\u2019",
+  "signals": "source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018MePut::put(int)\u2019; source uses [gcc13-c++17-O0+pic]: error: no matching function for call to \u2018MePut::put(int)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -387,7 +387,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [clang18-c++17-O0]: error: too few arguments to function call, expected 2, have 1",
+  "signals": "source uses [clang18-c++17-O0]: error: too few arguments to function call, expected 2, have 1; source uses [clang18-c++17-O0+nopic]: error: too few arguments to function call, expected 2, have 1",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -401,7 +401,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "run classes [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1nEi); source classes [gcc13-c++17-O0]: error: use of deleted function \u2018int Calc::n(int)\u2019",
+  "signals": "run classes [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1nEi); source classes [gcc13-c++17-O0]: error: use of deleted function \u2018int Calc::n(int)\u2019; run classes [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN4Calc1nEi); source classes [gcc13-c++17-O0+pic]: error: use of delet",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -415,7 +415,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "run classes [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1nEi); source classes [clang18-c++17-O0]: error: attempt to use a deleted function",
+  "signals": "run classes [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1nEi); source classes [clang18-c++17-O0]: error: attempt to use a deleted function; run classes [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN4Calc1nEi); source classes [clang18-c++17-O0+nopic]: error: attempt t",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -429,7 +429,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: \u2018class MeGet\u2019 has no member named \u2018get\u2019",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: \u2018class MeGet\u2019 has no member named \u2018get\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0+pic]: error: \u2018class MeGet\u2019 has no ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -443,7 +443,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: no member named 'get' in 'MeGet'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: no member named 'get' in 'MeGet'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0+nopic]: error: no member named ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -457,7 +457,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: output static=10 -> static=-1346353721; source uses [gcc13-c++17-O0]: error: cannot call member function \u2018int MeStatic::get(int)\u2019 without object",
+  "signals": "run uses [gcc13-c++17-O0]: output static=10 -> static=-316652089; source uses [gcc13-c++17-O0]: error: cannot call member function \u2018int MeStatic::get(int)\u2019 without object; run uses [gcc13-c++17-O0+pic]: output static=10 -> static=1837123015; source uses [gcc13-c++17-O0+pic]: error: cannot call membe",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -471,7 +471,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: output static=10 -> static=-2113911353; source uses [clang18-c++17-O0]: error: call to non-static member function without an object argument",
+  "signals": "run uses [clang18-c++17-O0]: output static=10 -> static=1958757831; source uses [clang18-c++17-O0]: error: call to non-static member function without an object argument; run uses [clang18-c++17-O0+nopic]: output static=10 -> static=551568839; source uses [clang18-c++17-O0+nopic]: error: call to non-",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -485,7 +485,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [gcc13-c++17-O0]: error: invalid use of member function \u2018int MeTmp::same(int)\u2019 (did you forget the \u2018()\u2019 ?)",
+  "signals": "source uses [gcc13-c++17-O0]: error: invalid use of member function \u2018int MeTmp::same(int)\u2019 (did you forget the \u2018()\u2019 ?); source uses [gcc13-c++17-O0+pic]: error: invalid use of member function \u2018int MeTmp::same(int)\u2019 (did you forget the \u2018()\u2019 ?)",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -499,7 +499,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [clang18-c++17-O0]: error: 'same' does not name a template but is followed by template arguments",
+  "signals": "source uses [clang18-c++17-O0]: error: 'same' does not name a template but is followed by template arguments; source uses [clang18-c++17-O0+nopic]: error: 'same' does not name a template but is followed by template arguments",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -597,7 +597,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [gcc13-c++17-O0]: error: call of overloaded \u2018get(int)\u2019 is ambiguous",
+  "signals": "source uses [gcc13-c++17-O0]: error: call of overloaded \u2018get(int)\u2019 is ambiguous; source uses [gcc13-c++17-O0+pic]: error: call of overloaded \u2018get(int)\u2019 is ambiguous",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -611,7 +611,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [clang18-c++17-O0]: error: call to member function 'get' is ambiguous",
+  "signals": "source uses [clang18-c++17-O0]: error: call to member function 'get' is ambiguous; source uses [clang18-c++17-O0+nopic]: error: call to member function 'get' is ambiguous",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -625,7 +625,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeMix3mixEPKc); source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const char*\u2019 to \u2018int\u2019 [-fpermissive]",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeMix3mixEPKc); source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const char*\u2019 to \u2018int\u2019 [-fpermissive]; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeMix3mixEPKc); source uses [gcc13-c++17-O0+pic]: er",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -639,7 +639,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeMix3mixEPKc); source uses [clang18-c++17-O0]: error: cannot initialize a parameter of type 'int' with an lvalue of type 'const char[2]'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeMix3mixEPKc); source uses [clang18-c++17-O0]: error: cannot initialize a parameter of type 'int' with an lvalue of type 'const char[2]'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeMix3mixEPKc); source ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -653,7 +653,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018MeGet::get(int)\u2019",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018MeGet::get(int)\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0+pic]: error: no matchin",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -667,7 +667,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: too few arguments to function call, expected 2, have 1",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: too few arguments to function call, expected 2, have 1; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0+nopic]: e",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -681,7 +681,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -695,7 +695,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -709,7 +709,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeSum3sumEPi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeSum3sumEPi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeSum3sumEPi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -723,7 +723,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeSum3sumEPi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeSum3sumEPi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeSum3sumEPi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -737,7 +737,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018MeGet::get(int)\u2019",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: no matching function for call to \u2018MeGet::get(int)\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0+pic]: error: no matchin",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -751,7 +751,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: too many arguments to function call, expected 0, have 1",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: too many arguments to function call, expected 0, have 1; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0+nopic]: ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -793,7 +793,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -807,7 +807,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -821,7 +821,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -835,7 +835,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -905,7 +905,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018int MeConv::get(double)\u2019 is private within this context",
+  "signals": "source uses [gcc13-c++17-O0]: error: \u2018int MeConv::get(double)\u2019 is private within this context; source uses [gcc13-c++17-O0+pic]: error: \u2018int MeConv::get(double)\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -919,7 +919,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [clang18-c++17-O0]: error: 'get' is a private member of 'MeConv'",
+  "signals": "source uses [clang18-c++17-O0]: error: 'get' is a private member of 'MeConv'; source uses [clang18-c++17-O0+nopic]: error: 'get' is a private member of 'MeConv'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -933,7 +933,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1rEv)",
+  "signals": "run classes [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1rEv); run classes [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN4Calc1rEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -947,7 +947,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1rEv)",
+  "signals": "run classes [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN4Calc1rEv); run classes [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN4Calc1rEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -961,7 +961,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: \u2018class MeGet\u2019 has no member named \u2018get\u2019",
+  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0]: error: \u2018class MeGet\u2019 has no member named \u2018get\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [gcc13-c++17-O0+pic]: error: \u2018class MeGet\u2019 has no ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -975,7 +975,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: no member named 'get' in 'MeGet'",
+  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0]: error: no member named 'get' in 'MeGet'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN5MeGet3getEi); source uses [clang18-c++17-O0+nopic]: error: no member named ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -989,7 +989,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [gcc13-c++17-O0]: error: binding reference of type \u2018MeVal&&\u2019 to \u2018const MeVal\u2019 discards qualifiers",
+  "signals": "source uses [gcc13-c++17-O0]: error: binding reference of type \u2018MeVal&&\u2019 to \u2018const MeVal\u2019 discards qualifiers; source uses [gcc13-c++17-O0+pic]: error: binding reference of type \u2018MeVal&&\u2019 to \u2018const MeVal\u2019 discards qualifiers",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1003,7 +1003,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [clang18-c++17-O0]: error: binding reference of type 'MeVal' to value of type 'const MeVal' drops 'const' qualifier",
+  "signals": "source uses [clang18-c++17-O0]: error: binding reference of type 'MeVal' to value of type 'const MeVal' drops 'const' qualifier; source uses [clang18-c++17-O0+nopic]: error: binding reference of type 'MeVal' to value of type 'const MeVal' drops 'const' qualifier",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1017,7 +1017,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const int*\u2019 to \u2018int\u2019 [-fpermissive]",
+  "signals": "source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const int*\u2019 to \u2018int\u2019 [-fpermissive]; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018const int*\u2019 to \u2018int\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1031,7 +1031,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "source uses [clang18-c++17-O0]: error: incompatible pointer to integer conversion assigning to 'int' from 'const int *'",
+  "signals": "source uses [clang18-c++17-O0]: error: incompatible pointer to integer conversion assigning to 'int' from 'const int *'; source uses [clang18-c++17-O0+nopic]: error: incompatible pointer to integer conversion assigning to 'int' from 'const int *'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1045,7 +1045,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: output get=4 -> get=1",
+  "signals": "run uses [gcc13-c++17-O0]: output get=4 -> get=1; run uses [gcc13-c++17-O0+pic]: output get=4 -> get=1",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1059,7 +1059,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=29689140",
+  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=1744132212; run uses [clang18-c++17-O0+nopic]: output get=4 -> get=-1942552892",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1073,7 +1073,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc13-c++17-O0]: output get=4 -> get=-237621228",
+  "signals": "run uses [gcc13-c++17-O0]: output get=4 -> get=-323809252; run uses [gcc13-c++17-O0+pic]: output get=4 -> get=1494298652",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1087,7 +1087,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=-447778796",
+  "signals": "run uses [clang18-c++17-O0]: output get=4 -> get=-248705004; run uses [clang18-c++17-O0+nopic]: output get=4 -> get=-926605292",
   "std": "c++17",
   "verdict": "BREAKING"
  },

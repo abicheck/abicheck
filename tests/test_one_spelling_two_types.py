@@ -165,6 +165,28 @@ PAIRS = {
 }
 
 
+def _enum(new: str) -> Pair:
+    """One enum whose own edit changes the integer type behind it."""
+    held = (
+        " struct S { E e; }; struct K { S s; E get(E v); S at(S v); }; extern E last;"
+    )
+    source = "E K::get(E v) { return v; } S K::at(S v) { return v; } E last = (E)1;"
+    return Pair(
+        f"enum E {{ A, B }};{held}",
+        f"{new}{held}",
+        source,
+        source,
+        "(int)K().get((E)1) + (int)last + (int)K().at(S()).e",
+    )
+
+
+PAIRS |= {
+    "same enum, scoped": _enum("enum class E { A, B };"),
+    "same enum, fixed to int": _enum("enum E : int { A, B };"),
+    "same enum, with a negative member": _enum("enum E { A, B, C = -1 };"),
+}
+
+
 def _run(root: Path, pair: Pair) -> tuple[str, str]:
     """The old client's answer with the old and the new library."""
     for side, header, source in (
