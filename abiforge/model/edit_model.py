@@ -100,6 +100,8 @@ class EditClass:
 
 ANY_EDIT = "any"
 
+_CXX_ONLY = frozenset({"c++"})
+
 # --- struct: record layout ---------------------------------------------------
 
 MEMBER_OPERATIONS: tuple[str, ...] = ("insert", "remove")
@@ -206,7 +208,8 @@ _STRUCT_OTHER: tuple[tuple[str, str], ...] = (
 )
 
 STRUCT_EDIT_CLASSES: tuple[EditClass, ...] = _member_edits() + tuple(
-    EditClass("struct", n, d) for n, d in _STRUCT_OTHER
+    EditClass("struct", n, d, _CXX_ONLY if n == "no_unique_address_change" else None)
+    for n, d in _STRUCT_OTHER
 )
 
 # --- inheritance: base-class subobjects --------------------------------------
@@ -232,7 +235,6 @@ INHERITANCE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
 # its definition (inline or out of line, what its body imports) and the ELF
 # symbol that exports it (name, binding, visibility, version, type).
 
-_CXX_ONLY = frozenset({"c++"})
 _CXX_FUNCTION_EDITS = frozenset(
     {
         "default_argument_changed",
@@ -449,8 +451,10 @@ def _enum_edits(construct: str) -> tuple[EditClass, ...]:
 # initial value lives in the library, and the symbol's binding, visibility,
 # type (STT_TLS) and version decide what the reference resolves to.
 
+_CXX_VARIABLE_EDITS = frozenset({"became_inline", "tls_initialization_change"})
+
 VARIABLE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
-    EditClass("variable", n, d, _CXX_ONLY if n == "became_inline" else None)
+    EditClass("variable", n, d, _CXX_ONLY if n in _CXX_VARIABLE_EDITS else None)
     for n, d in (
         ("retyped_same_size", "the object's type changes, its size unchanged"),
         ("size_grows", "the object's type or array bound grows"),

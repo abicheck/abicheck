@@ -171,7 +171,7 @@ class Walker:
 
     def run(self, root) -> None:
         for c in root.get_children():
-            if not self.ci.conf.lib.clang_Location_isFromMainFile(c.location):
+            if not self.is_own(c):
                 continue
             if c.kind == self.k.MACRO_DEFINITION:
                 self.macro(c)
@@ -193,8 +193,16 @@ class Walker:
     def own_children(self, c):
         """What a namespace or linkage block holds, but for what a header
         included inside it declares."""
-        here = self.ci.conf.lib.clang_Location_isFromMainFile
-        return (d for d in c.get_children() if here(d.location))
+        return (d for d in c.get_children() if self.is_own(d))
+
+    def is_own(self, c) -> bool:
+        """Written in this header, or by a macro it uses."""
+        lib, loc = self.ci.conf.lib, c.location
+        if lib.clang_Location_isFromMainFile(loc):
+            return True
+        if lib.clang_Location_isInSystemHeader(loc):
+            return False
+        return loc.file is not None and loc.file.name == self.path
 
     def visit(self, c, scope: tuple, access: str) -> None:
         k, kind = self.k, c.kind
@@ -782,6 +790,8 @@ def main() -> int:
         import clang.cindex as ci
 
         ci.conf.lib.clang_Cursor_isInlineNamespace.restype = int
+        ci.conf.lib.clang_Location_isFromMainFile.restype = int
+        ci.conf.lib.clang_Location_isInSystemHeader.restype = int
         for new in range(153, 160):  # expression kinds the 18 bindings do not name
             try:
                 ci.CursorKind.from_id(new)

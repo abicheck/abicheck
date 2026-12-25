@@ -4,8 +4,10 @@
 Every release changes them, and a client that reads one asks for exactly that.
 A name such as ``LIB_VERSION`` only nominates a macro: a configuration format or
 a protocol has a version of the same name, and there a client passes the number
-on. So a macro is a release number when the macros of its stem show a release
-in both headers, and the new header shows a later one.
+on. So a macro is a release number when the macros of its stem show a release in
+both headers and the new header shows a later one: its parts
+(``LIB_MAJOR``, ``LIB_SUB_VERSION``), or a string that holds the whole
+(``"Lua 5.4.6"``). One integer alone (``TLS_VERSION 2``) shows none.
 """
 
 from __future__ import annotations
@@ -22,54 +24,102 @@ from ..model.name_heuristics import (
 
 __all__ = ["RELEASE_NUMBER_MACRO", "release_number_macros"]
 
-_RELEASE = re.compile(
-    r"(?i)(?P<stem>\w*?_)??(?:VER(?:SION)?"
-    r"(?:_?(?:MAJOR|MINOR|PATCH|MICRO|TEENY|TWEAK|REVISION|RELEASE|BUILD"
-    r"|NUM|NUMBER|INT|HEX|STR|STRING|SUFFIX|FULL))*"
-    r"|(?:MAJOR|MINOR|PATCH|MICRO|BUILD|REVISION)_VER(?:SION)?)"
+#: Words that say a macro gives a version, and which part of it. ``None``: the
+#: whole number, or a word that only follows one of these.
+_PARTS: dict[str, int | None] = {
+    **dict.fromkeys(("MAJOR", "MAJ", "MAIN"), 0),
+    **dict.fromkeys(("MINOR", "SUB", "SUBVER"), 1),
+    **dict.fromkeys(
+        "PATCH PATCHLEVEL MICRO MIC MAINTENANCE TEENY TWEAK REVISION RELEASE BUILD "
+        "SUBSUB SUBSUBVER".split(),
+        2,
+    ),
+    "REV": 3,
+    **dict.fromkeys(("VERSION", "VER", "VERNUM", "DATE")),
+}
+_SAYS_VERSION = frozenset({"VERSION", "VER", "VERNUM", "DATE"})
+#: Words that nominate nothing by themselves.
+_AROUND = frozenset(
+    "DOTTED MIN NUM NUMBER NUMERIC INT INTEGER HEX STR STRING SUFFIX FULL COMPLETE EXT ID "
+    "LIB LIBRARY PACKAGE BASE NAME S".split()
 )
+_WORD = "|".join(sorted({*_PARTS, *_AROUND}, key=len, reverse=True))
+_RELEASE = re.compile(rf"(?i)(?:(?P<stem>\w+?)_)?(?P<words>(?:{_WORD})(?:_(?:{_WORD}))*)")
 #: The version of something a client and the library agree on.
 _CONTRACT = re.compile(
     r"(?i)(?:^|_)(?:ABI|API|PROTO|PROTOCOL|STRUCT|FORMAT|FILE|SCHEMA|INTERFACE|IFACE"
-    r"|WIRE|PLUGIN|MODULE|MIN|MINIMUM|MAX|SO|SONAME)(?:_|VER)"
+    r"|WIRE|PLUGIN|MODULE|MIN(?=_VER)|MINIMUM|MAX|SO|SONAME|CONFIG|CACHE|DATA|DB|HEADER|MESSAGE"
+    r"|OPTIONS|SETTINGS|STATE)(?:_|VER|$)"
 )
-_PART = re.compile(
-    r"(?i)_(?:(MAJOR)|(MINOR)|(PATCH|MICRO|TEENY|TWEAK|REVISION|RELEASE|BUILD))"
-    r"(?:_VER(?:SION)?)?$"
-)
-_DOTTED = re.compile(r"(\d+)\.(\d+)\.(\d+)(?!\d)")
+_DOTTED = re.compile(r"(?<!\d)\d+(?:[._]\d+){2,}")
 
-_Release = tuple[int, int, int]
+_Release = tuple[int, ...]
 
 
-def _stem(name: str) -> str | None:
-    """What *name* gives the version of, or None when it is no version name."""
+def _words(name: str) -> tuple[str, list[str]] | None:
+    """The stem *name* gives a version of and the words that say so."""
     match = _RELEASE.fullmatch(name)
     if match is None or _CONTRACT.search(name):
         return None
-    return (match["stem"] or "").upper()
+    words = match["words"].upper().split("_")
+    if not any(word in _PARTS for word in words):
+        return None
+    return (match["stem"] or "").upper(), words
+
+
+def _part(words: list[str]) -> int | None:
+    """Which part of the version *words* name; None for the whole number."""
+    named = [part for w in words if (part := _PARTS.get(w)) is not None]
+    if not named and "MIN" in words:
+        return 1
+    return named[0] if len(named) == 1 else None
+
+
+def _numbers(name: str, table: MacroTable) -> int | str | None:
+    d = table.context(name)
+    if d is None or d.params is not None:
+        return None
+    constant = evaluate(table.expansion(name), cxx=False)
+    value = None if constant is None else constant.value
+    if isinstance(value, str) and value.isdecimal():
+        return int(value)
+    return value if isinstance(value, (int, str)) else None
+
+
+def _stem(name: str) -> str | None:
+    """What *name* gives the version of. ``LIB_MAJOR`` can be about something
+    else than ``LIB_VERSION_MAJOR`` is, so it has a stem of its own."""
+    nominated = _words(name)
+    if nominated is None:
+        return None
+    stem, words = nominated
+    return stem if _SAYS_VERSION.intersection(words) else f"{stem} parts"
 
 
 def _releases(table: MacroTable) -> dict[str, _Release]:
-    """Stem -> the release its macros state: three numbers of one release, or a
-    string that starts with them."""
+    """Stem -> the release its macros state."""
     parts: dict[str, dict[int, int]] = {}
     found: dict[str, _Release] = {}
     for name in sorted(table.every_name()):
-        stem = _stem(name)
-        d = table.context(name)
-        if stem is None or d is None or d.params is not None:
+        stem, read = _stem(name), _numbers(name, table)
+        if stem is None or read is None:
             continue
-        constant = evaluate(table.expansion(name), cxx=False)
-        value = None if constant is None else constant.value
-        if isinstance(value, str) and (dotted := _DOTTED.match(value)):
-            major, minor, last = map(int, dotted.groups())
-            found[stem] = (major, minor, last)
-        elif isinstance(value, int) and (part := _PART.search(name)):
-            parts.setdefault(stem, {})[(part.lastindex or 0) - 1] = value
+        words = (_words(name) or ("", []))[1]
+        if isinstance(read, str):
+            if whole := _DOTTED.search(read):
+                found[stem] = tuple(map(int, re.split(r"[._]", whole[0])))
+        elif (part := _part(words)) is not None:
+            parts.setdefault(stem, {}).setdefault(part, read)
     for stem, numbers in parts.items():
-        if len(numbers) == 3:
-            found[stem] = (numbers[0], numbers[1], numbers[2])
+        # LIB_MAJOR_VERSION, LIB_MINOR_VERSION and LIB_PATCHLEVEL.
+        last = parts.get(f"{stem} parts", {})
+        completed = 2 not in numbers and 2 in last
+        if completed:
+            numbers[2] = last[2]
+        if numbers.keys() >= {0, 1, 2}:
+            found[stem] = tuple(numbers[part] for part in sorted(numbers))
+            if completed:
+                found[f"{stem} parts"] = found[stem]
     return found
 
 
@@ -78,9 +128,10 @@ def _states_a_later_release(
 ) -> bool:
     name, before, after = fact_input
     stem = _stem(name)
-    if stem is None or stem not in before or stem not in after:
+    if stem is None:
         return False
-    return before[stem] < after[stem]
+    old, new = before.get(stem), after.get(stem)
+    return old is not None and new is not None and len(old) == len(new) and old < new
 
 
 #: The name lowers a changed constant to ``public_macro_version_changed`` only
@@ -91,12 +142,12 @@ RELEASE_NUMBER_MACRO = register_name_heuristic(
     effect=NameHeuristicEffect.LOWER_CONFIDENCE,
     lowers_from=("PUBLIC_MACRO_VALUE_CHANGED", "PUBLIC_MACRO_EXPANSION_CHANGED"),
     description=(
-        "macro named for a version (LIB_VERSION, LIB_VERSION_MAJOR): the "
+        "macro named for a version (LIB_VERSION, LIB_MAJOR, LIB_DATE): the "
         "library's own release number"
     ),
     matcher=lambda name: _stem(name) is not None,
-    helpers=(_stem, _releases),
-    patterns=(_RELEASE, _CONTRACT, _PART, _DOTTED),
+    helpers=(_words, _part, _stem, _numbers, _releases),
+    patterns=(_RELEASE, _CONTRACT, _DOTTED),
     confirmed_by=StructuralFact(
         "compare.release_number_macros.states_a_later_release",
         _states_a_later_release,
