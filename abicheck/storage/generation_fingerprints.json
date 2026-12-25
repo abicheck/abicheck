@@ -406,7 +406,7 @@
       "abicheck/compare/export_owner_resolution.py": "24bd917230a6884653e8f14f089686d95cc2cbe828f6ec145939466745412a53",
       "abicheck/debug_resolver.py": "7e0fe9e806f93d904f72041b9bed8f5b5d6a842ee3a7e51bab10c2e19e89e35e",
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
-      "abicheck/model/type_spelling_resolve.py": "8b5ff722e1182be57ed7654a0d172c16fd5ccd31e4ff076378dd7b5dc0b0ad58",
+      "abicheck/model/type_spelling_resolve.py": "cac8d7d3d155596b9fb30fa4e88cde73cd994a6329d1ea5c7cbc3200544c663c",
       "abicheck/policy/use_case_reachability.py": "e21d1b32773ce42e458ec8dfe34d86c3a5c48732a829b4e985ec739cae594bc1",
       "abicheck/post_processing_reachability.py": "b19dfdf1d77e7bd3b5ae08e57243f57d329dbd3ee290bc778962d754cc96a0aa",
       "abicheck/storage/native_identity_aliases.py": "061e634659b371f1688cfcd4845fdcbe6147b9c2cfddaa4285dd34c757ca80ef",
@@ -416,10 +416,10 @@
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
       "abicheck/workflows/elf_dependency_resolver.py": "5aec302027f2a4693a855dec58cf57d30bea8363e3f859a4b3a517ba167fff4e"
     },
-    "fingerprint": "67cff5c2dfb23e0ced3e898cf0e918cfed1caeddadd8c88c85dc89dc2e3e80f0",
+    "fingerprint": "b80d0467c6ce8da2167355c8f303e3daff0e9ac8fb10d9b0a325e8a77d78f2c1",
     "generation": 10,
     "pending_release": true,
-    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots. Constructor export matching compares variadic parameters. Graph reconciliation compares files relative to each side's source root and symbols by the name they declare. The error type for an unreadable root or dependency changed. Cross-tier evidence proofs are resolved together."
+    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots. Constructor export matching compares variadic parameters. Graph reconciliation compares files relative to each side's source root and symbols by the name they declare. The error type for an unreadable root or dependency changed. Cross-tier evidence proofs are resolved together. A recorded slot identity also names its record where the record states defaulted template arguments."
   },
   "source": {
     "files": {

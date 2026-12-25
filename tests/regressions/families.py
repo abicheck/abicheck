@@ -59,6 +59,8 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_l2_pointer_layout.py",
+                # A stored default from before the reader observed the fact.
+                "tests/test_destructor_noexcept_migration.py",
                 "tests/test_unmeasured_template_and_anonymous_members.py",
                 "tests/test_l2_pointer_layout_integration.py",
                 "tests/test_layout_build_config_unverified.py",

@@ -192,6 +192,7 @@ def _decode_snapshot(
     d, _fact_generations, _spellings_generation, _generation_notices = (
         migrate_and_describe(d)
     )
+    d, _destructor_notices = migrate_destructor_noexcept(d, carried)
     # Inspect schema version for future migration hooks.
     # Snapshots without schema_version are treated as v1 (pre-versioning format).
     # Currently only v1 and v2 exist and have the same on-disk layout, so no
@@ -254,13 +255,16 @@ def _decode_snapshot(
     snap.typedef_abi_facts = decode_typedef_abi_facts(
         view_for(d, "declarations"), _schema_version
     )
-    snap.load_notices = (*snap.load_notices, *_generation_notices)
+    snap.load_notices = (
+        *snap.load_notices,
+        *_generation_notices,
+        *_destructor_notices,
+    )
     if carried is not None:
         attach_wire_extensions(snap, carried)
         apply_section_states(snap, carried)
         # ADR-079: restore the platform blocks from their declared fact.
         apply_model_extension_facts(snap)
-    migrate_destructor_noexcept(snap)
     return snap, _schema_version
 
 

@@ -31,46 +31,56 @@ noexcept detector declines them and the assurance rollup names the gap.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Mapping
+from typing import Any
 
+from .extension_fact_catalog import CXX_SOURCE_NAMES
 from .reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
-
-if TYPE_CHECKING:
-    from ..model import AbiSnapshot
+from .wire_extensions import WireExtensions
 
 __all__ = ["migrate_destructor_noexcept"]
 
 _PRODUCERS = frozenset({"clang", "hybrid", "castxml"})
 
 
-def migrate_destructor_noexcept(snap: AbiSnapshot) -> None:
-    """Mark *snap*'s ``False`` destructor specifications not collected when
-    its reader did not deduce them yet. Runs on load, after the extension
-    facts are restored."""
-    if (
-        not snap.from_headers
-        or snap.ast_producer not in _PRODUCERS
-        or snap.cxx_source_names is not None
-    ):
-        return
-    from ..model import Fact, FactStatus
+def _states_source_names(carried: WireExtensions | None) -> bool:
+    if carried is None:
+        return False
+    extras = carried.header_extras.get(CXX_SOURCE_NAMES.section) or {}
+    return CXX_SOURCE_NAMES.name in (extras.get("extensions") or {})
 
-    count = 0
-    for fn in snap.declarations.functions:
-        fact = fn.is_noexcept_fact
-        if (
-            fn.name.rsplit("::", 1)[-1].startswith("~")
-            and fact is not None
-            and fact.status is FactStatus.PRESENT
-            and fact.value is False
-        ):
-            fn.is_noexcept_fact = Fact.not_collected()
-            count += 1
-    if count:
-        snap.load_notices = (
-            *snap.load_notices,
-            f"read {count} stored destructor noexcept value(s) as not observed: "
-            f"the snapshot was {GENERATION_DRIFT_NOTICE_MARKER} extractor "
-            "semantics (a destructor without an exception specification was "
-            "recorded as throwing); re-dump the baseline to drop this migration",
-        )
+
+def _is_undeduced(entry: Any) -> bool:
+    return (
+        isinstance(entry, Mapping)
+        and entry.get("is_noexcept", False) is False
+        and str(entry.get("name", "")).rsplit("::", 1)[-1].startswith("~")
+    )
+
+
+def migrate_destructor_noexcept(
+    document: dict[str, Any], carried: WireExtensions | None
+) -> tuple[dict[str, Any], list[str]]:
+    """*document* with the ``False`` destructor specifications of a reader
+    that did not deduce them read as unknown; never mutated in place.
+    *carried* holds the extension facts the document was stored with."""
+    functions = document.get("functions")
+    if (
+        document.get("ast_producer") not in _PRODUCERS
+        or not isinstance(functions, list)
+        or _states_source_names(carried)
+    ):
+        return document, []
+    count = sum(map(_is_undeduced, functions))
+    if not count:
+        return document, []
+    lowered = [
+        {**entry, "is_noexcept": None} if _is_undeduced(entry) else entry
+        for entry in functions
+    ]
+    return {**document, "functions": lowered}, [
+        f"read {count} stored destructor noexcept value(s) as not observed: "
+        f"the snapshot was {GENERATION_DRIFT_NOTICE_MARKER} extractor "
+        "semantics (a destructor without an exception specification was "
+        "recorded as throwing); re-dump the baseline to drop this migration"
+    ]
