@@ -15,6 +15,7 @@ from abicheck.extract.headers.castxml.type_resolution import (
     type_name,
     underlying_type_name,
 )
+from abicheck.extract.headers.castxml.unary_transforms import resolves_unary_alias
 
 
 @pytest.mark.parametrize("type_id", ["", "does-not-exist"])
@@ -107,3 +108,20 @@ def test_elaborated_alias_uses_only_a_resolved_unary_transform() -> None:
     ctx.vector_spellings["u"] = "short"
     assert underlying_type_name(ctx, "e") == "short"
     assert underlying_type_name(ctx, "cv") == "const short"
+
+
+@pytest.mark.parametrize("target", ["missing", "cycle", "unjoined", "other"])
+def test_unary_alias_requires_matching_join_evidence(target: str) -> None:
+    root = Element("CastXML")
+    root.extend(
+        [
+            Element("Typedef", id="alias", name="Alias", type=target),
+            Element("ElaboratedType", id="cycle", type="alias"),
+            Element("Unimplemented", id="unjoined", type_class="UnaryTransform"),
+            Element("Unimplemented", id="other", type_class="DependentName"),
+        ]
+    )
+    ctx = _CastxmlParser(root, set(), set())._ctx
+    ctx.build_id_map()
+    ctx.vector_spellings["other"] = "int"
+    assert not resolves_unary_alias(ctx, "alias")
