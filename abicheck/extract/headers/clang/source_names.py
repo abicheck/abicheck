@@ -30,6 +30,7 @@ from .module_exports import module_export_rows
 from .return_type import return_type
 from .special_members import special_members
 from .template_default_entries import positional_spelling
+from .template_layout import TemplateLayouts
 from .template_rows import (
     CLASS_SPECIALIZATIONS,
     merge_parameters,
@@ -121,6 +122,7 @@ class _Collector:
         self._parameters: dict[str, tuple[list[str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
+        self._layouts = TemplateLayouts()
         self.entries.extend(NO_SOURCE_NAMES)
         self._walk(root, (), "", "public", "namespace", ())
         self._resolve_usings()
@@ -129,6 +131,8 @@ class _Collector:
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
         for name, (parameters, file) in self._parameters.items():
             self._add(keys.TEMPLATE_PARAMETERS + name, json.dumps(parameters), file)
+        for row in self._layouts.rows():
+            self._add(*row)
         for family, tables in (
             (keys.TEMPLATE_VARIABLE, self._variables),
             (keys.TEMPLATE_SPECIALIZATIONS, self._specializations),
@@ -160,6 +164,8 @@ class _Collector:
         name = str(node.get("name") or "")
         children = ast_inner(node)
         child_scope, child_mode, child_levels = scope, "off", levels
+        if mode == "namespace":
+            self._layouts.declare(node, file)
         if mode != "off" and access == "public" or mode == "record":
             child_scope, child_mode, child_levels = self._declaration(
                 node, kind, name, children, scope, file, access, mode, levels
@@ -204,6 +210,7 @@ class _Collector:
             if (written := written_specialization(node, levels, file)) is not None:
                 table, _ = self._specializations.setdefault(qualified, ({}, file))
                 table[written[0]] = written[1]
+                self._layouts.template(qualified, written[0], node, levels, file)
             return off
         if kind in {"UsingShadowDecl", "ConstructorUsingShadowDecl"}:
             self._usings.append((owner, node, file, access))
@@ -304,6 +311,8 @@ class _Collector:
         if kind == "ClassTemplateDecl":
             self._record(pattern, qualified, file)
             self._class_template(pattern, qualified, scope, name, file, access, inner)
+            if access == "public" and pattern.get("completeDefinition"):
+                self._layouts.template(qualified, "", node, levels, file)
         else:
             self._alias(pattern, qualified, file, access, inner)
 

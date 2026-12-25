@@ -50,6 +50,19 @@ TEMPLATE_PARAMETERS = "template-params "
 #: explicit specializations the headers define; members are a JSON list of
 #: ``[kind, name, spelling]``.
 TEMPLATE_SPECIALIZATIONS = "template-specializations "
+#: ``<class template>`` -> JSON ``{arguments: digest}`` over everything that
+#: decides the layout of an instance of the primary definition (arguments ``""``)
+#: and of each written specialization. One whose layout depends on something the
+#: headers do not show has no entry.
+TEMPLATE_LAYOUT = "template-layout "
+#: ``<class template>`` -> JSON list of the alignment and packing its primary
+#: definition states for itself and its members. Only when it states some.
+TEMPLATE_ALIGNMENT = "template-alignment "
+#: ``<class template>`` -> JSON ``{member: width}`` of its bit-fields, if any.
+TEMPLATE_BIT_FIELDS = "template-bit-fields "
+#: ``<class template>`` -> JSON list of the virtual bases and functions its
+#: primary definition introduces, in order. Only when it introduces some.
+TEMPLATE_VIRTUAL = "template-virtual "
 #: ``<function or member of a template>`` -> JSON ``{parameters: fingerprint}``
 #: of each overload the headers define.
 TEMPLATE_BODIES = "template-bodies "
@@ -105,6 +118,12 @@ def parameter_marks(parameter: str) -> tuple[str, bool, bool]:
     spelled = parameter.removesuffix("=")
     bare = spelled.removesuffix("...")
     return bare.rstrip(), bare != spelled, spelled != parameter
+
+
+def is_partial(arguments: str) -> bool:
+    """Whether the *arguments* of a :data:`TEMPLATE_SPECIALIZATIONS` entry name
+    a template parameter."""
+    return "type-param-" in arguments
 
 
 def mandatory_parameters(parameters: Iterable[str]) -> int:

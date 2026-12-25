@@ -143,6 +143,7 @@ def _class(name: str, defined: bool, specs: dict[str, str]) -> dict[str, Any]:
     rows: dict[str, Any] = {f"{keys.TEMPLATE_PARAMETERS}{name}": ["type"]}
     if defined:
         rows[f"{keys.TEMPLATE_CLASS}{name}"] = [[], []]
+        rows[f"{keys.TEMPLATE_LAYOUT}{name}"] = {"": "primary", **specs}
     if specs:
         rows[f"{keys.TEMPLATE_SPECIALIZATIONS}{name}"] = specs
     return rows
@@ -290,10 +291,26 @@ def _record(name: str) -> RecordType:
     [
         (_class("n::X", True, {"char": _FIELD}), True),
         (_class("n::X", True, {"char": _FIELD, "long": _FIELD}), True),
+        # A new partial specialization can be the instance's origin now.
+        (
+            _class("n::X", True, {"char": _FIELD, "type-param-0 *": _FIELD}),
+            False,
+        ),
         # The instance may have come from the specialization that is gone.
         (_class("n::X", True, {}), False),
         (_class("n::X", False, {"char": _FIELD}), False),
         ({}, False),
+        # The layout changed, or nothing states it.
+        (
+            _class("n::X", True, {"char": _FIELD})
+            | {f"{keys.TEMPLATE_LAYOUT}n::X": {"": "other", "char": _FIELD}},
+            False,
+        ),
+        (
+            _class("n::X", True, {"char": _FIELD})
+            | {f"{keys.TEMPLATE_LAYOUT}n::X": {"char": _FIELD}},
+            False,
+        ),
     ],
 )
 def test_an_instance_goes_with_its_template(after: Any, vanished: bool) -> None:

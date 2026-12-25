@@ -8,7 +8,6 @@ did not model the table (``None``) proves nothing, so nothing is reported.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from functools import partial
@@ -20,17 +19,17 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
+from .retargeted_template_use import instance_unmatched, unresolved_alias_use
 from .special_members import lost_special_members
-from .template_alias_use import instance_unmatched, unresolved_alias_use
 from .template_declarations import (
     body_changes,
     finding as _finding,
-    incomparable_classes,
     parameter_changes,
     specialization_changes,
     template_additions,
 )
 from .template_functions import TemplateDefaultsTable, template_function_changes
+from .template_layouts import template_layout_changes, template_pattern
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -335,68 +334,6 @@ def _attributes(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
-def _pattern(value: str) -> tuple[list[str], list[list[str]]]:
-    bases, fields = json.loads(value)
-    return bases, fields
-
-
-def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
-    """Pattern layouts no compared record shows: neither side holds an
-    instantiation (or the pattern itself), so no layout finding exists."""
-    seen = {
-        (record.qualified_name or record.name).partition("<")[0]
-        for side in (old, new)
-        for record in side.types.values()
-        if "<" in (record.qualified_name or record.name) or record.is_template_pattern
-    }
-    seen |= incomparable_classes(old.table, new.table)
-    after = new.rows(keys.TEMPLATE_CLASS)
-    for name, value in sorted(old.rows(keys.TEMPLATE_CLASS).items()):
-        if name in seen or value == after.get(name):
-            continue
-        if name not in after:
-            yield _finding(
-                ChangeKind.TYPE_REMOVED,
-                name,
-                f"Class template {name} was removed",
-                name,
-                None,
-            )
-            continue
-        (old_bases, old_fields), (new_bases, new_fields) = (
-            _pattern(value),
-            _pattern(after[name]),
-        )
-        if old_bases != new_bases:
-            yield _finding(
-                ChangeKind.TYPE_BASE_CHANGED,
-                name,
-                f"Base classes of class template {name} changed",
-                ", ".join(old_bases) or None,
-                ", ".join(new_bases) or None,
-            )
-        if old_fields == new_fields:
-            continue
-        before_types, after_types = dict(old_fields), dict(new_fields)
-        kind = (
-            ChangeKind.TYPE_FIELD_REMOVED
-            if before_types.keys() - after_types.keys()
-            else ChangeKind.TYPE_FIELD_ADDED
-            if after_types.keys() - before_types.keys()
-            else ChangeKind.TYPE_FIELD_TYPE_CHANGED
-            if before_types != after_types
-            else ChangeKind.TYPE_FIELD_OFFSET_CHANGED
-        )
-        yield _finding(
-            kind,
-            name,
-            f"Data members of class template {name} changed, so every "
-            "specialization a caller instantiates has a new layout",
-            "; ".join(f"{t} {f}" for f, t in old_fields),
-            "; ".join(f"{t} {f}" for f, t in new_fields),
-        )
-
-
 def _inherited(name: str, family: str, new: _Side) -> bool:
     """Whether a class template's member moved to one of its bases."""
     owner, _, leaf = name.rpartition("::")
@@ -404,7 +341,7 @@ def _inherited(name: str, family: str, new: _Side) -> bool:
     if raw is None or leaf == CONSTRUCTOR:
         return False
     scope = owner.rpartition("::")[0]
-    for spelled in _pattern(raw)[0]:
+    for spelled in template_pattern(raw)[0]:
         base = spelled.partition("<")[0]
         for candidate in {base, f"{scope}::{base}" if scope else base}:
             member = f"{candidate}::{leaf}"
@@ -454,7 +391,7 @@ def _variable_templates(old: _Side, new: _Side) -> Iterator[Change]:
 def _templates(old: _Side, new: _Side) -> Iterator[Change]:
     if any(keys.TEMPLATES_MODELLED not in side.table for side in (old, new)):
         return
-    yield from _template_layouts(old, new)
+    yield from template_layout_changes(old, new)
     old_classes, new_classes = (
         side.rows(keys.TEMPLATE_CLASS).keys() for side in (old, new)
     )

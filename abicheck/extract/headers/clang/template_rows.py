@@ -26,9 +26,12 @@ from .template_default_entries import positional_spelling
 
 __all__ = [
     "CLASS_SPECIALIZATIONS",
+    "is_written_specialization",
     "merge_parameters",
     "parameter_kinds",
+    "specialization_arguments",
     "template_body",
+    "unnamed_spelling",
     "written_specialization",
 ]
 
@@ -43,6 +46,11 @@ _PARAMETER_REFERENCES = frozenset({"NonTypeTemplateParmDecl", "SizeOfPackExpr"})
 _UNNAMED = re.compile(r"\((?:unnamed|anonymous|lambda)\b[^()]*\)")
 
 Levels = tuple[tuple[str, ...], ...]
+
+
+def unnamed_spelling(spelled: str) -> str:
+    """*spelled* without the file and line of an unnamed entity."""
+    return _UNNAMED.sub("(unnamed)", spelled)
 
 
 def _type_text(node: dict[str, Any]) -> str:
@@ -92,7 +100,7 @@ def _place(node: dict[str, Any]) -> tuple[Any, ...]:
     )
 
 
-def _written_here(node: dict[str, Any]) -> bool:
+def is_written_specialization(node: dict[str, Any]) -> bool:
     """Whether *node* is a specialization's own definition.
 
     An explicit instantiation's members, its injected name included, sit in the
@@ -123,6 +131,15 @@ def _argument(node: dict[str, Any], levels: Levels) -> str:
     expression = next((c for c in ast_inner(node) if isinstance(c, dict)), {})
     named = (expression.get("referencedDecl") or {}).get("name")
     return positional_spelling(str(named), levels) if named else "?"
+
+
+def specialization_arguments(node: dict[str, Any], levels: Levels) -> list[str]:
+    """The template arguments *node* specializes its template for."""
+    return [
+        _argument(child, levels)
+        for child in ast_inner(node)
+        if isinstance(child, dict) and child.get("kind") == "TemplateArgument"
+    ]
 
 
 def _positional(node: Any, levels: Levels) -> Any:
@@ -180,7 +197,7 @@ def _constant(node: dict[str, Any], levels: Levels) -> str:
 
 def _member(node: dict[str, Any], levels: Levels, file: str) -> list[list[str]]:
     kind, name = node.get("kind"), str(node.get("name") or "")
-    spelled = _UNNAMED.sub("(unnamed)", positional_spelling(_type_text(node), levels))
+    spelled = unnamed_spelling(positional_spelling(_type_text(node), levels))
     if node.get("isImplicit"):
         return []
     if kind == "FieldDecl":
@@ -212,13 +229,10 @@ def written_specialization(
     An explicit specialization's functions are ordinary ones, compared by
     their own records; only a partial one's bodies are listed here.
     """
-    if not node.get("completeDefinition") or not _written_here(node):
+    if not node.get("completeDefinition") or not is_written_specialization(node):
         return None
     children = [c for c in ast_inner(node) if isinstance(c, dict)]
     own = (_type_param_names(children), *levels)
-    arguments = [
-        _argument(c, own) for c in children if c.get("kind") == "TemplateArgument"
-    ]
     members = [
         ["base", positional_spelling(_type_text(base), own), str(base.get("access"))]
         for base in node.get("bases") or ()
@@ -226,4 +240,4 @@ def written_specialization(
     ]
     for child in children:
         members += _member(child, own, file)
-    return ", ".join(arguments), json.dumps(members)
+    return ", ".join(specialization_arguments(node, own)), json.dumps(members)
