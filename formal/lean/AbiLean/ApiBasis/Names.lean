@@ -365,4 +365,66 @@ theorem warning_only : edits.all (fun e => warningOnly e ==
       "api_deprecated", "methods_became_nodiscard", "result_must_be_used"].contains e.edit) =
     true := by decide +kernel
 
+/-! ## Variants the compiler answers otherwise than a simpler model
+
+`tests/test_api_names_lean_variants.py` compiles and runs each of them. -/
+
+private def tagged (a : List Attr) : Header :=
+  { classes := [{ c ["T"] [{ name := "v" }] with attrs := a }]
+    decls := [m ["T"] "get" [] 1, { f [] "make" [] 1 with fn.ret := .named "T" }] }
+private def tailed (more : List Decl) : Header :=
+  { classes := [c ["H"] [{ name := "id" }, { name := "k", ty := .char }],
+      { c ["F"] [{ name := "flag", ty := .char }] with bases := [["H"]] }]
+    decls := f [] "read" [ref "F"] 1 :: more }
+private def holding (inner : String) : Header :=
+  { classes := [c ["I"] [{ name := "a" }], c ["J"] [{ name := "a" }, { name := "b" }],
+      c ["O"] [{ name := "x" }, { name := "i", ty := .named inner }, { name := "z" }]]
+    decls := [f [] "read" [ref "O"] 1] }
+private def plain (access : Access) (decls : List Decl) : Header :=
+  { classes := [c ["P"] [{ name := "v", access }]], decls }
+private def versions (vs : List String) : Header :=
+  { classes := vs.map fun v => c ["n", v, "S"] [{ name := "v" }], inlineNs := vs.map (["n", ·]) }
+private def derivedOf (isPure : Bool) : Header :=
+  { classes := [c ["B"], { c ["D"] with bases := [["B"]] }]
+    decls := [{ Decl.inline_ (m ["B"] "w" [] 1) with isPure }] }
+/-- The same declarations with `n::v1` inline, or named by a using-directive. -/
+private def offering (h : Header) (inline_ : Bool) : Header :=
+  if inline_ then { h with inlineNs := [["n", "v1"]] }
+  else { h with directives := [(["n"], ["n", "v1"])] }
+private def lookedUp : Header :=
+  { classes := [c ["n", "S"] [{ name := "v" }]]
+    decls := [Decl.inline_ (f ["n", "v1"] "h" [ref "n::S"] 1)] }
+private def shadowed : Header :=
+  { decls := [f ["n", "v1"] "f" [.int] 1, f ["n"] "f" [.ptr (.const .char)] 2] }
+
+def variants : List NameEdit := [
+  one "breaks" "method_of_a_tagged_class" (tagged []) (tagged [.abiTag "v2"])
+    [.aggregate ["T"] 1, .method ["T"] "get" []],
+  one "breaks" "function_returning_a_tagged_class" (tagged []) (tagged [.abiTag "v2"])
+    [.call ["make"] []],
+  one "breaks" "tagged_function" { decls := [f [] "g" [] 1] }
+    { decls := [Decl.with (f [] "g" [] 1) [.abiTag "v2"]] } [.call ["g"] []],
+  one "breaks" "base_gained_a_constructor" (tailed []) (tailed [Decl.inline_ (ctor ["H"])])
+    [.write ["F"] "flag" false, .call ["read"] [.object ["F"]]],
+  one "breaks" "member_class_grew" (holding "I") (holding "J")
+    [.write ["O"] "z" false, .call ["read"] [.object ["O"]]],
+  one "rejects" "aggregate_member_became_private" (plain .pub []) (plain .priv [])
+    [.aggregate ["P"] 1],
+  one "rejects" "aggregate_gained_a_constructor" (plain .pub [])
+    (plain .pub [Decl.inline_ (ctor ["P"])]) [.aggregate ["P"] 1],
+  one "rejects" "class_in_two_inline_namespaces" (versions ["a"]) (versions ["a", "b"])
+    [.aggregate ["n", "S"] 1],
+  one "rejects" "base_became_abstract" (derivedOf false) (derivedOf true) [.aggregate ["D"]],
+  one "rejects" "directive_brings_no_argument_lookup" (offering lookedUp true)
+    (offering lookedUp false) [.unqualified "h" [.object ["n", "S"]]],
+  one "rejects" "directive_shadowed_by_an_overload" (offering shadowed true)
+    (offering shadowed false) [.call ["n", "f"] [int]]
+]
+
+/-- Every variant is a valid client of its old side, and the outcome computed
+from the declarations is the one the compiler shows. -/
+theorem variants_as_compiled : variants.all (fun e => e.wellFormed &&
+    e.cls == (if e.oldOutcome = .breaks then "breaks" else e.row.rebuilt.text)) = true := by
+  decide +kernel
+
 end AbiLean.ApiBasis.Names
