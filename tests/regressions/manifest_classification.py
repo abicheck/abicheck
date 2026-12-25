@@ -57,6 +57,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_export_owner_resolution.py",
             "tests/test_export_reconciliation_and_obligations.py",
             "tests/test_cross_compiler_fp.py",
+            "tests/test_header_only_definitions.py",
         ),
         public_surfaces=("compare -H", "compare --depth binary"),
         axes={

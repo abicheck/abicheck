@@ -44,6 +44,7 @@ from .specialization_arguments import (
 )
 from .template_default_spelling import _template_param_default_spellings
 from .template_param_indexes import _source_span_reader
+from .type_trait_aliases import expand_trait_aliases
 
 __all__ = [
     "TemplateDefaultEntry",
@@ -110,8 +111,9 @@ def positional_spelling(spelling: str, levels: tuple[tuple[str, ...], ...]) -> s
     enclosing list *d* levels out becomes ``type-param-<d>-<i>``. One combined
     pass, so a replacement is never rescanned. C++ forbids a member template
     to reuse an enclosing parameter's name, so the innermost binding is the
-    only one.
+    only one. A standard trait shorthand is written as the member it names.
     """
+    spelling = expand_trait_aliases(spelling)
     tokens: dict[str, str] = {}
     for depth, names in enumerate(levels):
         for index, name in enumerate(names):

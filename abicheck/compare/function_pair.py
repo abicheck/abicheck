@@ -14,6 +14,7 @@ from ..model.callback_noexcept import (
 from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import replace_with_fact_sync
+from ..model.header_only_definition import is_internal_free_function
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
 from .c_union_arguments import union_argument_transport_change
@@ -216,5 +217,10 @@ def compare_function_pair(
                 change = i386_transport_change(mangled, f_old, f_new, *snapshots)
         if change is not None:
             changes.append(change)
+    if is_internal_free_function(f_old) or is_internal_free_function(f_new):
+        # Language linkage names an external symbol; this side has none.
+        changes = [
+            c for c in changes if c.kind != ChangeKind.FUNC_LANGUAGE_LINKAGE_CHANGED
+        ]
     changes.extend(_export_transition.check_function(mangled, f_old, f_new))
     return _export_transition.regrade_unexported_params(changes, f_old, f_new)

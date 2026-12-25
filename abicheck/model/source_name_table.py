@@ -53,7 +53,17 @@ SPECIAL_MEMBERS = "special-members "
 #: module's primary interface declares -> ``+<module>`` when the interface
 #: exports it, ``-<module>`` when it does not.
 MODULE_EXPORT = "module-export "
-#: Present when the template families above were collected.
+#: ``<symbol>`` of a ``consteval`` function that is not a template pattern ->
+#: ``<class>(<parameter>, ...)`` for a constructor, else ``""``.
+CONSTEVAL = "consteval "
+#: ``<qualified name>`` of a pattern's function -> JSON list of
+#: ``[[parameter, ...], qualifiers, specifier]`` for its ``constexpr`` and
+#: ``consteval`` overloads. An overload with neither is only a
+#: ``TEMPLATE_FUNCTION`` signature.
+TEMPLATE_EVALUATION = "template-evaluation "
+#: Present when the two families above were collected.
+EVALUATION_MODELLED = "evaluation-modelled"
+#: Present when the template declaration families were collected.
 TEMPLATES_MODELLED = "templates-modelled"
 
 #: The leaf a constructor is recorded under.

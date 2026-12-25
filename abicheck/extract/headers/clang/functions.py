@@ -643,9 +643,7 @@ def parse_functions(
                     ("constexpr" in node and node["constexpr"] is True),
                     producer="clang",
                 )
-                if not node.get("immediate")
-                and not node.get("isImplicit")
-                and node.get("mangledName")
+                if not node.get("isImplicit") and node.get("mangledName")
                 else None,
                 is_inline=is_effectively_inline(
                     node, entry.scope_path, in_friend=entry.in_friend

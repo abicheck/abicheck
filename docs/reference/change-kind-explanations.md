@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (487 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (489 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -1447,6 +1447,14 @@ Fortran consumers may need to update derived-type constructors and component acc
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
+### func_became_consteval
+
+A public function became consteval. Every call must now be a constant expression, so old source that passes a run-time argument, or takes the function's address, no longer compiles. A built consumer keeps the copy compiled into it.
+
+- **Maintainer:** Keep the function constexpr, or add the consteval form under a new name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### func_became_final
 
 A virtual member function gained the `final` virt-specifier. Its vtable slot and its symbol are unchanged, so built consumers keep working, but a consumer class that overrides it no longer compiles ([class.virtual]/4).
@@ -2650,6 +2658,14 @@ A public entry still reaches the same internal declaration/type under a new name
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
 - **Examples:** [case194](examples/case194_header_graph_rename_reconciled.md) ([safe redesign](examples/case194_header_graph_rename_reconciled.md#safe-redesign)), [case221](examples/case221_public_api_internal_type_renamed.md) ([safe redesign](examples/case221_public_api_internal_type_renamed.md#safe-redesign))
+
+### public_constant_form_changed
+
+A named constant keeps its value but moved between a macro, an enumerator and a constant object. Ordinary uses rebuild and read the same number. Source can still notice the form: #if and #ifdef see only a macro, a macro has no scope or address and replaces every later use of the name, and the type of the expression can differ.
+
+- **Maintainer:** Check for preprocessor conditions on the name, and keep the macro next to the new declaration while consumers test it.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### public_consumer_compiled_dependency_changed
 

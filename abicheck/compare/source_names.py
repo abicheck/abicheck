@@ -20,6 +20,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
+from .function_evaluation import evaluation_changes
 from .overload_ambiguity import callable_key
 from .special_members import lost_special_members
 
@@ -629,4 +630,5 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_templates(before, after),
         *_variable_templates(before, after),
         *_special_members(before, after),
+        *evaluation_changes(old, new),
     ]

@@ -397,6 +397,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "func_cv_changed": "L1",
     "func_static_changed": "L1",
     "func_constexpr_removed": "L2",
+    "func_became_consteval": "L2",
     "func_noexcept_removed": "L2",
     "func_virtual_noexcept_added": "L2",
     "func_params_changed": "L1",
@@ -549,6 +550,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "public_macro_removed": "L4",
     # An integer value is read from the headers; see CASE_TIER_FLOOR for others.
     "public_macro_value_changed": "L2",
+    "public_constant_form_changed": "L2",
     "inline_function_removed": "L4",
     "public_typedef_removed": "L4",
     "concept_tightened": "L4",

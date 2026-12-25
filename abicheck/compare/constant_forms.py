@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A named integer constant that moved between its declaration forms.
+
+``#define LIMIT 5``, ``enum { LIMIT = 5 };`` and ``constexpr int LIMIT = 5;``
+give a caller the same name with the same value. Each form is recorded and
+compared by its own detector, so a move reads as one form removed and another
+added. Here the two sides' forms are joined by qualified name: one finding says
+that the form changed, or that the value did. What a caller can still notice of
+a changed form (``#if`` and ``#ifdef``, the address, the name's scope) is the
+finding's risk.
+
+In C a ``const`` object is not a constant expression ([C17 6.6]), so a
+move to one takes away array bounds and case labels: that stays a removal.
+"""
+
+from __future__ import annotations
+
+from ..diff_helpers import make_change
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
+from ..model.header_only_definition import (
+    is_header_only_variable,
+    qualified_source_name,
+)
+from ..model.identity import InlineNamespace, Namespace, Record
+from ..model.public_macro_values import CONTEXT_KEYS
+from ..model.resolved_constants import resolved_constant_values
+from ..model.snapshot import AbiSnapshot
+from ..model.source_contract_evidence import public_reachability
+from ..model.unnamed_enums import ENUMERATOR_PREFIX
+
+_MACRO, _ENUMERATOR, _CONSTANT = "macro", "enumerator", "constant"
+
+_KINDS = frozenset(
+    {
+        ChangeKind.PUBLIC_MACRO_REMOVED,
+        ChangeKind.TYPE_REMOVED,
+        ChangeKind.TYPE_ADDED,
+        ChangeKind.VAR_REMOVED,
+        ChangeKind.VAR_ADDED,
+        ChangeKind.CONSTANT_REMOVED,
+        ChangeKind.CONSTANT_ADDED,
+    }
+)
+_TRIGGERS = frozenset(
+    {
+        ChangeKind.PUBLIC_MACRO_REMOVED,
+        ChangeKind.TYPE_REMOVED,
+        ChangeKind.CONSTANT_REMOVED,
+    }
+)
+_VALUE_CHANGED = frozenset(
+    {ChangeKind.PUBLIC_MACRO_VALUE_CHANGED, ChangeKind.CONSTANT_CHANGED}
+)
+
+
+def _enumerator_name(name: str) -> str | None:
+    """``LIMIT`` for the record of the unnamed enum's constant ``LIMIT``."""
+    head, marker, tail = name.rpartition(ENUMERATOR_PREFIX)
+    return head + tail.removesuffix("]") if marker else None
+
+
+class _Forms:
+    """The one form each integer constant of a snapshot has, by name."""
+
+    def __init__(self, snapshot: AbiSnapshot, *, macros: bool) -> None:
+        self.values: dict[str, tuple[str, int]] = {}
+        self._symbols: dict[str, str] = {}
+        #: Names that no single header-only integer constant answers for.
+        ambiguous: set[str] = set()
+
+        def record(name: str, form: str, value: int) -> None:
+            if name in self.values:
+                ambiguous.add(name)
+            self.values[name] = (form, value)
+
+        if macros:
+            for name, text in (snapshot.public_macro_constants or {}).items():
+                if name not in CONTEXT_KEYS and text.isdecimal():
+                    record(name, _MACRO, int(text))
+        for enum in snapshot.declarations.enums:
+            constant = _enumerator_name(enum.qualified_name or enum.name)
+            if constant is not None and len(enum.members) == 1:
+                record(constant, _ENUMERATOR, enum.members[0].value)
+        if snapshot.language_profile != "c":
+            resolved = resolved_constant_values(snapshot)
+            for variable in snapshot.declarations.variables:
+                name = qualified_source_name(variable)
+                category, text = resolved.get(name, ("", ""))
+                if category == "integer" and is_header_only_variable(
+                    variable, snapshot
+                ):
+                    record(name, _CONSTANT, int(text))
+                    self._symbols[variable.mangled] = name
+        for name in ambiguous:
+            del self.values[name]
+
+    def name_of(self, change: Change) -> str:
+        """The constant a finding of one of :data:`_KINDS` is about."""
+        if change.kind in (ChangeKind.TYPE_REMOVED, ChangeKind.TYPE_ADDED):
+            leaf = _enumerator_name(change.symbol)
+            if leaf is None or change.entity_id is None:
+                return leaf or ""
+            scope = [
+                part.name
+                for part in change.entity_id.scope
+                if isinstance(part, (Namespace, InlineNamespace, Record))
+            ]
+            return "::".join((*scope, leaf.rpartition("::")[2]))
+        return self._symbols.get(change.symbol, change.symbol)
+
+
+def _macros_comparable(old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
+    return all(left.get(key) and left[key] == right.get(key) for key in CONTEXT_KEYS)
+
+
+def join_constant_forms(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """*changes* with each moved constant's removal and addition as one."""
+    if not any(change.kind in _TRIGGERS for change in changes):
+        return changes
+    macros = _macros_comparable(old, new)
+    before, after = (_Forms(side, macros=macros) for side in (old, new))
+    moved = {
+        name
+        for name in before.values.keys() & after.values.keys()
+        if before.values[name][0] != after.values[name][0]
+    }
+    if not moved:
+        return changes
+    removed = {
+        before.name_of(change) for change in changes if change.kind in _TRIGGERS
+    } & moved
+    reported = {change.symbol for change in changes if change.kind in _VALUE_CHANGED}
+
+    def joined(change: Change) -> bool:
+        return change.kind in _KINDS and any(
+            side.name_of(change) in removed for side in (before, after)
+        )
+
+    return [
+        *(change for change in changes if not joined(change)),
+        *(
+            _finding(name, before.values[name], after.values[name])
+            for name in sorted(removed - reported)
+        ),
+    ]
+
+
+def _finding(name: str, old: tuple[str, int], new: tuple[str, int]) -> Change:
+    (old_form, old_value), (new_form, new_value) = old, new
+    if old_value == new_value:
+        kind = ChangeKind.PUBLIC_CONSTANT_FORM_CHANGED
+        what = (
+            f"Public constant {name!r} keeps the value {old_value} but is now "
+            f"declared as {_ARTICLE[new_form]}, not {_ARTICLE[old_form]}."
+        )
+        values = (old_form, new_form)
+    else:
+        kind = (
+            ChangeKind.PUBLIC_MACRO_VALUE_CHANGED
+            if _MACRO in (old_form, new_form)
+            else ChangeKind.CONSTANT_CHANGED
+        )
+        what = (
+            f"Public constant {name!r} changed value from {old_value} "
+            f"({old_form}) to {new_value} ({new_form})."
+        )
+        values = (str(old_value), str(new_value))
+    return make_change(
+        kind,
+        symbol=name,
+        name=name,
+        description=what,
+        old_value=values[0],
+        new_value=values[1],
+        **public_reachability(True),
+    )
+
+
+_ARTICLE = {
+    _MACRO: "a macro",
+    _ENUMERATOR: "an enumerator",
+    _CONSTANT: "a constant object",
+}

@@ -56,6 +56,7 @@ from .compare.conflicting_debug_records import (
     further_changes,
     settle_conflicting_records,
 )
+from .compare.constant_forms import join_constant_forms
 from .compare.covariant_return import refine_covariant_returns
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
@@ -384,6 +385,7 @@ class DetectorRegistry:
         # runs here, after the detectors, and never inside one.
         changes = refine_abi_equivalent_retypes(changes, old, new)
         changes = defer_to_pattern_rows(changes, old, new)
+        changes = join_constant_forms(changes, old, new)
         # An offset-0 covariant return narrowing keeps the returned address
         # (compare/covariant_return.py); it too reads both sides after detection.
         changes = refine_covariant_returns(changes, old, new)

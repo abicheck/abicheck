@@ -28,7 +28,7 @@ function whose signature changed, on the x86-64 System V convention
 * ``UNKNOWN`` -- the signature is outside the modelled domain: another ABI, a
   variadic or unprototyped function, a slot without a modelled
   representation, more arguments than registers, or parameters that cannot
-  be matched by name.
+  be matched by name or, when a name is missing, by position.
 
 Old and new parameters correspond by name, which is how a parameter keeps its
 identity across an edit (the fragments' ``p0, p1, …`` and ``ins``). A new
@@ -59,7 +59,7 @@ not modelled: a by-value record parameter has no :class:`Rep`, so the axis is
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from ..model.availability import FactStatus
@@ -271,6 +271,38 @@ def _unknown(why: str) -> CallAxis:
     return CallAxis(AxisStatus.UNKNOWN, why)
 
 
+def _uniquely_named(params: tuple[ArgSlot, ...]) -> bool:
+    names = [s.name for s in params]
+    return all(names) and len(set(names)) == len(names)
+
+
+def _by_position(old: CallSignature, new: CallSignature) -> tuple[CallSignature, ...]:
+    """*old* and *new* with positional names when names cannot pair the slots.
+
+    A parameter name is optional in a declaration and never reaches the call.
+    With equal arity and the same representation in every slot, position pairs
+    the slots by itself; otherwise the names stay, and the axis stays unknown.
+    """
+    if old.params is None or new.params is None:
+        return old, new
+    if _uniquely_named(old.params) and _uniquely_named(new.params):
+        return old, new
+    if (old.implicit_this, [s.rep for s in old.params]) != (
+        new.implicit_this,
+        [s.rep for s in new.params],
+    ):
+        return old, new
+    return tuple(
+        replace(
+            sig,
+            params=tuple(
+                ArgSlot(f"#{i}", slot.rep) for i, slot in enumerate(sig.params or ())
+            ),
+        )
+        for sig in (old, new)
+    )
+
+
 def _domain_gap(old: CallSignature, new: CallSignature, abi: str) -> str | None:
     if abi != SYSV_AMD64:
         return f"ABI {abi or 'unknown'} is not modelled"
@@ -289,8 +321,7 @@ def _domain_gap(old: CallSignature, new: CallSignature, abi: str) -> str | None:
         return "a return type outside the modelled domain"
     for sig in (old, new):
         assert sig.params is not None
-        names = [s.name for s in sig.params]
-        if any(not n for n in names) or len(set(names)) != len(names):
+        if not _uniquely_named(sig.params):
             return "unnamed or duplicate parameter names"
         reps = [s.rep for s in sig.params]
         hidden = 1 if sig.ret is not None and sig.ret.is_sret else 0
@@ -302,6 +333,7 @@ def _domain_gap(old: CallSignature, new: CallSignature, abi: str) -> str | None:
 
 def assess_call_interface(old: CallSignature, new: CallSignature, abi: str) -> CallAxis:
     """ADR-094's ``call`` axis for a function changed from *old* to *new*."""
+    old, new = _by_position(old, new)
     gap = _domain_gap(old, new, abi)
     if gap is not None:
         return _unknown(gap)

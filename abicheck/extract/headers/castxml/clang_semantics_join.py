@@ -91,7 +91,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v113"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -264,7 +264,7 @@ def clang_noexcept_map(
             mangled = node.get("mangledName")
             if isinstance(mangled, str) and mangled:
                 record(mangled, value)
-                if constexpr is not None and not node.get("immediate"):
+                if constexpr is not None:
                     constexpr[mangled] = (
                         "constexpr" in node and node["constexpr"] is True
                     )
@@ -296,9 +296,7 @@ def clang_noexcept_map(
                         )
                         typed = repr((key, params))
                         state = "constexpr" in node and node["constexpr"] is True
-                        if node.get("immediate") or (
-                            typed in constexpr and constexpr[typed] != state
-                        ):
+                        if typed in constexpr and constexpr[typed] != state:
                             ambiguous_constexpr.add(typed)
                         constexpr[typed] = state
             return
@@ -400,9 +398,6 @@ _CPP_JOIN_TEXT = re.compile(
     rb"\b(?:template|auto|delete|using|thread_local)\b"
     rb"|(?i:nodiscard|noreturn|warn_unused)|\bnamespace\s+\w+\s*=|~\s*\w+\s*\("
     rb"|[(,]\s*_*(?:pure|const)_*\s*(?:,|\)\s*\))"
-)
-_NUMERIC_LITERAL_INIT = re.compile(
-    r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
 )
 
 
@@ -543,16 +538,10 @@ def join_clang_semantics(
         and not wants_constexpr
         and not deduced_targets
         and not alias_candidates
-        and not (
-            cxx
-            and any(
-                el.get("file") in local_ids
-                and (
-                    (init := el.get("init") or "").startswith('"')
-                    or _NUMERIC_LITERAL_INIT.fullmatch(init)
-                )
-                for el in root.iter("Variable")
-            )
+        # Only the compiler can say what value an initializer has.
+        and not any(
+            el.get("file") in local_ids and el.get("init")
+            for el in root.iter("Variable")
         )
     ):
         if not cxx:

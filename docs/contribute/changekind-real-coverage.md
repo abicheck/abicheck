@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **487**
-- Kinds with at least one real source: **487**
+- Total kinds: **489**
+- Kinds with at least one real source: **489**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 404
+- Kinds per source: catalog 162, field_shapes 11, integration 406
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 199 | 0 |
 | L1 | 97 | 0 |
-| L2 | 135 | 0 |
+| L2 | 137 | 0 |
 | L3 | 22 | 0 |
 | L4 | 14 | 0 |
 | L5 | 20 | 0 |
@@ -276,7 +276,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
 | `func_params_changed` | BREAKING | 5 | 1 | 30 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
-| `func_return_changed` | BREAKING | 5 | 0 | 15 |
+| `func_return_changed` | BREAKING | 5 | 0 | 16 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
@@ -352,7 +352,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |
 | `concept_removed` | API_BREAK | 0 | 0 | 3 |
 | `constant_added` | COMPATIBLE | 0 | 0 | 1 |
-| `constant_changed` | API_BREAK | 1 | 0 | 9 |
+| `constant_changed` | API_BREAK | 1 | 0 | 10 |
 | `constant_removed` | API_BREAK | 0 | 0 | 1 |
 | `constexpr_value_changed` | API_BREAK | 0 | 0 | 1 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
@@ -378,9 +378,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
 | `field_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `field_lost_mutable` | API_BREAK | 0 | 0 | 1 |
+| `func_became_consteval` | API_BREAK | 0 | 0 | 1 |
 | `func_became_final` | API_BREAK | 0 | 0 | 1 |
 | `func_became_inline` | RISK | 0 | 0 | 1 |
-| `func_constexpr_removed` | API_BREAK | 0 | 0 | 2 |
+| `func_constexpr_removed` | API_BREAK | 0 | 0 | 3 |
 | `func_contract_attribute_added` | RISK | 0 | 0 | 2 |
 | `func_contract_attribute_removed` | RISK | 0 | 0 | 2 |
 | `func_deleted` | BREAKING | 0 | 0 | 2 |
@@ -429,6 +430,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `param_restrict_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `private_header_leak` | RISK | 3 | 0 | 1 |
 | `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 1 |
+| `public_constant_form_changed` | RISK | 0 | 0 | 1 |
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
 | `public_macro_value_changed` | API_BREAK | 1 | 0 | 3 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
@@ -459,7 +461,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `static_assert_changed` | RISK | 0 | 0 | 7 |
 | `std_reexport_removed` | API_BREAK | 0 | 0 | 1 |
 | `tail_padding_reuse_changed` | RISK | 0 | 0 | 1 |
-| `template_param_default_changed` | API_BREAK | 4 | 0 | 3 |
+| `template_param_default_changed` | API_BREAK | 4 | 0 | 4 |
 | `tls_constant_initialization_lost` | BREAKING | 0 | 0 | 1 |
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |
 | `type_became_final` | API_BREAK | 1 | 0 | 0 |
