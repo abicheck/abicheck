@@ -575,11 +575,11 @@ extraction profile, compared on both sides.
 `false-positive` — an equal respelling of one of these reads `API_BREAK`. [Full write-up](known-gaps/some-equal-header-values-are-compared-by-spelling.md)
 <!-- canary: tests/test_known_gap_canaries_header_values.py::test_equal_values_that_are_compared_as_text -->
 
-#### A `bool` result is outside the call model (2026-12-25)
+#### An inline variable without `const` is not known to be header-only (2026-12-25)
 
-**Status (2026-12-25): OPEN.** A `void` function that gains an `int` result is proven call-preserving (`API_BREAK`); one that gains a `bool` result is not, because `_Bool` is not modelled.
-`false-positive` — `void f(int)` to `bool f(int)` reads `BREAKING` although no old call reads the result. [Full write-up](known-gaps/a-bool-result-is-outside-the-call-model.md)
-<!-- canary: tests/test_known_gap_canaries_header_values.py::test_a_bool_result_is_not_proven_call_preserving -->
+**Status (2026-12-25): OPEN.** The snapshot does not record `inline` on a variable, so an unexported mutable `inline` object cannot be told from an `extern` one the library owes.
+`false-positive` — its retype reads `BREAKING` although every client owns its copy. [Full write-up](known-gaps/an-inline-variable-without-const-is-not-known-to-be-header-only.md)
+<!-- canary: tests/test_known_gap_canaries_header_values.py::test_an_unexported_inline_variable_keeps_its_binary_grade -->
 
 #### A Mach-O weak copy of a C++ runtime symbol is not bound by its weak flag, so it gates as a name-only finding (2026-11-19)
 

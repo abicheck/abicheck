@@ -76,6 +76,7 @@ from ..model.call_interface import (
     ret_image,
     ret_location,
     ret_shape_of,
+    returns_scalar_register,
     slot_rep,
 )
 from ..model.cc_attributes import is_cc_attribute
@@ -157,6 +158,8 @@ class CallSignature:
     unknown_reason: str = ""
     ret_members: tuple[Member, ...] | None = None
     ret_size: int | None = None
+    #: ``ret`` is not modelled, but is known to come back in a scalar register.
+    ret_in_register: bool = False
 
 
 #: The extractor generation from which the clang header backend records a
@@ -221,7 +224,17 @@ def call_signature_of(
     else:
         params = tuple(slots)
     return CallSignature(
-        params, shape, fn.is_variadic, convention, this, why, members, size
+        params,
+        shape,
+        fn.is_variadic,
+        convention,
+        this,
+        why,
+        members,
+        size,
+        shape is None
+        and fn.return_pointer_depth == 0
+        and returns_scalar_register(fn.return_type_abi_fact),
     )
 
 
@@ -317,7 +330,9 @@ def _domain_gap(old: CallSignature, new: CallSignature, abi: str) -> str | None:
         return "variadic or unprototyped function"
     if old.params is None or new.params is None:
         return "a parameter type outside the modelled domain"
-    if old.ret is None or new.ret is None:
+    if new.ret is None and not (old.ret is RetShape.VOID and new.ret_in_register):
+        return "a return type outside the modelled domain"
+    if old.ret is None:
         return "a return type outside the modelled domain"
     for sig in (old, new):
         assert sig.params is not None
@@ -338,9 +353,10 @@ def assess_call_interface(old: CallSignature, new: CallSignature, abi: str) -> C
     if gap is not None:
         return _unknown(gap)
     assert old.params is not None and new.params is not None
-    assert old.ret is not None and new.ret is not None
+    assert old.ret is not None
+    new_sret = new.ret is not None and new.ret.is_sret
     old_locs = arg_locations([s.rep for s in old.params], old.ret.is_sret)
-    new_locs = arg_locations([s.rep for s in new.params], new.ret.is_sret)
+    new_locs = arg_locations([s.rep for s in new.params], new_sret)
     old_at = {s.name: (s, loc) for s, loc in zip(old.params, old_locs, strict=True)}
     for slot, loc in zip(new.params, new_locs, strict=True):
         if slot.name not in old_at:
@@ -360,7 +376,7 @@ def assess_call_interface(old: CallSignature, new: CallSignature, abi: str) -> C
                 f"parameter {slot.name} changed representation ({old_slot.rep} -> {slot.rep})",
             )
     if old.ret is RetShape.VOID:
-        if new.ret.is_sret:
+        if new_sret:
             return CallAxis(
                 AxisStatus.BROKEN,
                 "the new function returns through a hidden pointer the old caller never passed",

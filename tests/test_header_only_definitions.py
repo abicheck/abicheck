@@ -371,6 +371,32 @@ def test_a_result_a_void_caller_ignores_needs_no_parameter_names(
 
 
 @BACKENDS
+@pytest.mark.parametrize(
+    "returned,verdict",
+    [
+        ("bool", Verdict.API_BREAK),
+        ("unsigned char", Verdict.API_BREAK),
+        ("float", Verdict.API_BREAK),
+        # Popped from the x87 stack, or written through a hidden pointer.
+        ("long double", Verdict.BREAKING),
+        ("Big", Verdict.BREAKING),
+    ],
+)
+def test_a_new_result_in_a_scalar_register_keeps_old_calls(
+    tmp_path, backend, returned, verdict
+):
+    header = "struct Big {{ long v[3]; }};\n{} f(int);\n"
+    result = _compare(
+        tmp_path,
+        backend,
+        header.format("void"),
+        header.format(returned),
+        impl=("void f(int) {}", f"{returned} f(int) {{ return {{}}; }}"),
+    )
+    assert result.verdict is verdict
+
+
+@BACKENDS
 def test_unnamed_parameters_that_moved_registers_break_the_call(tmp_path, backend):
     """The same shape with the other edit: the arguments trade places."""
     result = _compare(

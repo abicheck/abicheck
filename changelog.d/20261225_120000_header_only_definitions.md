@@ -21,7 +21,8 @@
   removal, because it is no longer a constant expression.
 - **A new result with unnamed parameters is proven call-preserving** — `void
   f(int)` that becomes `int f(int)` no longer needs parameter names in the header
-  to read `API_BREAK`.
+  to read `API_BREAK`, and `void f(int)` that becomes `bool f(int)` or returns
+  any other scalar in one register is proven too.
 
 ### Fixed
 

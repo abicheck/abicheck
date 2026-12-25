@@ -26,12 +26,6 @@ def test_equal_values_that_are_compared_as_text(tmp_path, header, old, new):
     assert _compare(tmp_path, "clang", *sides).verdict is Verdict.API_BREAK
 
 
-def test_a_bool_result_is_not_proven_call_preserving(tmp_path):
-    result = _compare(
-        tmp_path,
-        "clang",
-        "void f(int);",
-        "bool f(int);",
-        impl=("void f(int) {}", "bool f(int) { return true; }"),
-    )
-    assert result.verdict is Verdict.BREAKING
+def test_an_unexported_inline_variable_keeps_its_binary_grade(tmp_path):
+    sides = "inline int counter = 1;", "inline long counter = 1;"
+    assert _compare(tmp_path, "clang", *sides).verdict is Verdict.BREAKING
