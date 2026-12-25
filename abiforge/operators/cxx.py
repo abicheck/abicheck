@@ -776,6 +776,7 @@ _SHAPES = (
         "An empty initializer can construct either callback specialization. "
         "The frozen client and its typed lambda retain the original call.",
         expected=frozenset({"OVERLOAD_AMBIGUITY_INTRODUCED"}),
+        touches=("cb.overload",),
         **_RISK,
         edit_classes=("function/overload_added",),
     ),
