@@ -48,7 +48,6 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "declaration_identity_reconciled_unresolved",
         "declaration_identity_unchanged",
         "declaration_moved",
-        "declaration_renamed",
         "default_argument_changed",
         "default_template_arg_changed",
         "enum_size_flag_changed",

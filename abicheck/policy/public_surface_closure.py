@@ -123,6 +123,7 @@ from ..model.type_identifiers import type_identifiers as _type_identifiers
 from ..model.vocabulary import ScopeOrigin
 from .captured_type_identities import captured_identity_seeds, field_identities
 from .class_metadata_identity import declared_class_owner_scopes
+from .debug_only_members import nested_type_names
 from .export_surface_changes import index_method_removals
 from .header_identifier_evidence import present_header_identifiers
 from .header_origin_evidence import collect_header_origin_unknown_types
@@ -452,7 +453,7 @@ def _walk_type_closure(
     """
     queue = list(seed_types)
     seen: set[str] = set()
-    while queue:
+    while queue or (queue := nested_type_names(snap, surface.public_types, seen)):
         name = queue.pop()
         if name in seen:
             continue
@@ -693,12 +694,8 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     reference (returns, params, fields, bases, typedef targets), read from
     *refs* -- a fresh, directly-computed
     :class:`~abicheck.compare.surface_graph.ReferencedIdentifiers`, deliberately
-    **not** ``snap.surface_graph``'s own persisted node attrs (Codex review,
-    PR #979: a schema-v29 or otherwise untrusted snapshot could carry a
-    stale or crafted ``referenced_identifiers`` fact that the graph's
-    cross-producer evidence-merge precedence would let outrank a freshly
-    recomputed one -- see :func:`_referenced_identifiers`'s own docstring
-    for the full account). This also means this function no longer needs
+    **not** ``snap.surface_graph``'s own persisted node attrs (PR #979; see
+    :func:`_referenced_identifiers`'s own docstring for the account). This also means this function no longer needs
     ``snap.surface_graph``/``compare.surface_graph.build_public_surface_facts``
     at all: :func:`referenced_identifiers_by_node` is a pure function of
     *snap*'s own current declarations, with no ``GraphNode``/``GraphFact``

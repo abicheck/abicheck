@@ -291,6 +291,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     ),
     "source_names": frozenset(["binary", "debug", "declarations", "types"]),
     "source_scopes": frozenset(["debug", "declarations", "provenance", "types"]),
+    "debug_declarations": frozenset(["debug", "declarations"]),
     "module_reexports": frozenset(["debug"]),
     "template_inner_types": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]

@@ -241,7 +241,9 @@ def _collect_versioned_entries(snap: AbiSnapshot) -> list[tuple[str, bool, str]]
     demangled = _batch_demangle_public(snap)
     items: list[tuple[str, bool, str]] = []
     for f in snap.declarations.functions:
-        if not in_source_declaration_index(f):
+        # A C function's symbol holds no namespace, so the version is no part
+        # of what an old client binds to.
+        if f.is_extern_c or not in_source_declaration_index(f):
             continue
         qname = _qualified_function_name(f.name, f.mangled, demangled)
         if qname:

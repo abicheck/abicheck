@@ -144,6 +144,7 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.layout_build_config",
     "abicheck.compare.fortran_module",
     "abicheck.compare.llvm_bitcode",
+    "abicheck.compare.debug_declarations",
 )
 
 _MODULE_RANK = {name: rank for rank, name in enumerate(DETECTOR_MODULE_ORDER)}
@@ -259,6 +260,7 @@ class DetectorRegistry:
         "abicheck.compare.linkage_names",
         "abicheck.compare.source_names",
         "abicheck.compare.source_scopes",
+        "abicheck.compare.debug_declarations",
         "abicheck.compare.module_reexports",
         "abicheck.compare.virtual_slot_removal",
         "abicheck.compare.type_visibility",

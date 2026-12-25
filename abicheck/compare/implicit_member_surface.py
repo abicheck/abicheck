@@ -236,9 +236,10 @@ def is_same_implicit_transfer(key: str, old: Function, new: Function) -> bool:
 
 def _unlisted(snapshot: AbiSnapshot, peer: AbiSnapshot) -> frozenset[str]:
     """The non-public templates' specializations named without members."""
-    return _record_names(
+    unlisted = [
         t for t in snapshot.declarations.types if unlisted_nonpublic(snapshot, t, peer)
-    )
+    ]
+    return _record_names(unlisted, _source_scopes(unlisted))
 
 
 def _without_unlisted(
