@@ -175,12 +175,25 @@ def _per_version(*versions: int) -> tuple[Encoding, ...]:
 def _per_image() -> tuple[Encoding, ...]:
     """DWARF outside ELF: embedded in a MinGW DLL, or in a Mach-O dSYM."""
     mingw = "--target=x86_64-w64-mingw32"
+    # Clang before 11 knows no later macOS than 10.15.
     found = []
     for name, image, families, target, versions in (
         ("mingw", "pe", ("gcc",), (), (2, 3, 4, 5)),
         ("mingw-clang", "pe", ("clang",), (mingw,), (4, 5)),
-        ("dsym-arm64", "macho", ("clang",), ("--target=arm64-apple-macos13",), (4, 5)),
-        ("dsym-x64", "macho", ("clang",), ("--target=x86_64-apple-macos13",), (4, 5)),
+        (
+            "dsym-arm64",
+            "macho",
+            ("clang",),
+            ("--target=arm64-apple-macos10.15",),
+            (4, 5),
+        ),
+        (
+            "dsym-x64",
+            "macho",
+            ("clang",),
+            ("--target=x86_64-apple-macos10.15",),
+            (4, 5),
+        ),
     ):
         found += [
             Encoding(
@@ -383,8 +396,16 @@ _ONE_PLACE = (
             ("gcc12-mips64el", "MIPS n64"),
             ("gcc13-sparc64", "GCC for SPARC V9"),
             ("gcc13-powerpc64", "GCC for PowerPC ELFv1"),
+            ("gcc13-loongarch64", "LoongArch"),
+            ("gcc13-alpha", "Alpha"),
+            ("gcc13-arc", "ARC"),
+            ("gcc13-hppa", "PA-RISC"),
+            ("gcc13-mips", "MIPS o32"),
+            ("gcc13-sh4", "SH-4"),
+            ("gcc13-armel", "soft-float Arm"),
         )
     ),
+    ("gcc13-m68k", "m68k passes a union on the stack"),
 )
 
 

@@ -593,9 +593,13 @@ def summarize(results: Sequence[CellResult]) -> dict[str, Any]:
 _LINUX = {
     **{
         arch: "linux-gnu"
-        for arch in "aarch64 riscv64 powerpc64le powerpc64 s390x sparc64".split()
+        for arch in (
+            "aarch64 riscv64 powerpc64le powerpc64 s390x sparc64 loongarch64 "
+            "alpha arc hppa m68k mips sh4"
+        ).split()
     },
     "arm": "linux-gnueabihf",
+    "armel": "linux-gnueabi",
     "mips64el": "linux-gnuabi64",
 }
 
@@ -619,7 +623,8 @@ def _which_prefix(arch: str) -> list[str]:
         return (
             [next(filter(shutil.which, names))] if any(map(shutil.which, names)) else []
         )
-    return [cc for cc in (f"{arch}-{_LINUX[arch]}-gcc",) if shutil.which(cc)]
+    cpu = arch.removesuffix("el") if arch == "armel" else arch
+    return [cc for cc in (f"{cpu}-{_LINUX[arch]}-gcc",) if shutil.which(cc)]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
