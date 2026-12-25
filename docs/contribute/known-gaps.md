@@ -569,6 +569,18 @@ extraction profile, compared on both sides.
 
 ### False-positive risk
 
+#### An export declared in an included header still reads as undocumented (2026-12-25)
+
+**Status (2026-12-25): OPEN.** `-H lib.h`, where `lib.h` includes `api/a.h`, no longer demotes findings on what `api/a.h` declares (ADR-024, 2026-12-25 amendment). The separate export accounting (`buildsource/export_account_decision.py`) counts only `PUBLIC_HEADER` declarations as documentation, so it still gives `exported_not_public` for those exports, and a declaration moved from `lib.h` into `api/a.h` gives a new one. Reading every `UNKNOWN` origin as documentation is wrong: a dependency header reached through a compile-only `-I` root has the same origin, and a re-exported dependency symbol is what the check looks for. A fix needs the snapshot to keep the reason for `UNKNOWN`.
+`false-positive` — a risk finding (exit 0) on a header split that changes nothing for a client. `--include` with the header root avoids it.
+<!-- canary: tests/test_included_header_ownership.py::test_a_split_header_reads_as_undocumented -->
+
+#### A header in a system directory is not placed by the header that includes it (2026-12-25)
+
+**Status (2026-12-25): OPEN.** For `-H /usr/include/lib.h` that includes `/usr/include/lib/a.h`, the second header classifies as `SYSTEM_HEADER`, so breaks of the exports it declares are demoted and its macros are not inventoried. Its path alone does not separate it from a dependency's header, and standard library templates that the library exports have the same origin. Pass the header directory (`-H /usr/include/lib`) as well.
+`false-clean` — an installed umbrella header hides changes in the headers it includes.
+<!-- no-canary: needs headers installed under a real system prefix; tests do not write there -->
+
 #### A Mach-O weak copy of a C++ runtime symbol is not bound by its weak flag, so it gates as a name-only finding (2026-11-19)
 
 **Status (2026-11-19): OPEN.** A name-only runtime match is excluded from contract only when a snapshot carries a symbol table (ADR-089 A8). A Mach-O snapshot has no ELF table, so a removed `std::`/`__gnu_cxx::` weak copy keeps gating at partial assurance (`toolchain_runtime_name_unbound`) even when its `N_WEAK_DEF` / weak-definition export flag marks it as a copy every consumer instantiates itself. The contract path does not read the Mach-O weak flags (`model/macho_facts.py`), so the binding that would exclude it is not used. The result is an over-severe gating finding on macOS, not a missed break. Owner: `policy/contract_toolchain_origin.py` with the Mach-O export read in `extract/`.

@@ -97,6 +97,7 @@ from ..extract.declaration_provenance import (
     classify_origin,
     split_include_roots,
 )
+from ..extract.included_header_ownership import parsed_include_closure
 from ..extract.vendored_include_roots import with_vendored_roots
 from ..fact_provenance import func_fact_key, var_fact_key
 from ..model import AbiSnapshot, ScopeOrigin, resolved_fact_value
@@ -486,6 +487,9 @@ def build_header_only_graph(
         public_dir_segs=dir_segs,
         have_public_set=have_public_set,
         compile_only_dir_segs=compile_only_dir_segs,
+        include_closure=parsed_include_closure(
+            snapshot, public_header_paths, public_dir_paths, header_paths
+        ),
     )
     # A header's origin is a pure function of its path under this one bound
     # context, and a real graph asks for the same few hundred headers once

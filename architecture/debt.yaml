@@ -146,7 +146,7 @@
     },
     {
       "path": "abicheck/buildsource/preprocessor_facts.py",
-      "baseline_lines": 891,
+      "baseline_lines": 886,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
