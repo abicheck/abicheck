@@ -213,9 +213,16 @@ def _params_relation(
     return min(found, default=_Relation.UNPROVEN)
 
 
+def _slots(fn: Function) -> list[tuple[str, _SlotFact]]:
+    params = ((p.type, p.type_abi_fact) for p in fn.params)
+    return [(fn.return_type, fn.return_type_abi_fact), *params]
+
+
 def _function_relation(change: Change, index: _Index) -> _Relation:
     old_fn, new_fn = index.functions[change.symbol]
     if old_fn is None or new_fn is None:
+        return _Relation.UNPROVEN
+    if not index.other_slots_agree[change.symbol]:
         return _Relation.UNPROVEN
     file_scope = index.c_functions[change.symbol]
     if change.kind is not ChangeKind.FUNC_RETURN_CHANGED:
@@ -414,6 +421,8 @@ class _Index:
         self.functions = Computed(self._functions)
         #: Whether both written types of a symbol are looked up at file scope.
         self.c_functions = Computed(self._is_c_function)
+        #: Whether no slot of a symbol with an unchanged spelling changed its ABI.
+        self.other_slots_agree = Computed(self._other_slots_agree)
         #: Tables keyed by ``(old spelling, new spelling, is a parameter)``.
         self.c_types = Computed(self._c_types)
         #: Whether a spelling means the same in every scope.
@@ -436,6 +445,16 @@ class _Index:
             return False
         names = {f.mangled for f in (old_fn, new_fn) if not f.is_extern_c}
         return all(_global_function(name) for name in names)
+
+    def _other_slots_agree(self, symbol: str) -> bool:
+        """``-mlong-double-64`` changes such a slot and breaks the call there."""
+        slots = [_slots(fn) for fn in self.functions[symbol] if fn is not None]
+        for (before, old_fact), (after, new_fact) in zip(slots[0], slots[-1]):
+            if before == after and old_fact != new_fact:
+                facts = compare_facts(old_fact, new_fact, _UNREAD_DEFAULT)
+                if facts.is_comparable and not self.equal(facts, before, after):
+                    return False
+        return True
 
     def file_scope_typedef(self, name: str) -> bool:
         return all(self.typedef_name(s, name) == name for s in (self._old, self._new))

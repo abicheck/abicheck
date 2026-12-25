@@ -293,8 +293,9 @@ def demote_unproven_binary_api_breaks(
     """Demote each ``BINARY_GATED`` ``API_BREAK`` finding without source evidence.
 
     A candidate is a finding whose intrinsic kind is in :data:`BINARY_GATED`,
-    or that has a proof that old binaries keep working, and that carries no per-finding ``effective_verdict`` yet (a pipeline
-    modulation that already decided its category keeps it). Its subject is
+    or that has a proof that old binaries keep working outside a frozen
+    namespace, and that carries no per-finding ``effective_verdict`` yet (a
+    pipeline modulation that already decided its category keeps it). Its subject is
     resolved on either side; the finding stays ``API_BREAK`` when that
     declaration, or an L4 source pack's public-header entity, has observed
     header or source evidence. An unresolved subject takes the run-level answer
@@ -307,9 +308,11 @@ def demote_unproven_binary_api_breaks(
     index: _SubjectIndex | None = None
     for change in changes:
         kind = getattr(change, "kind", None)
-        if getattr(change, "binary_preserved", None) is not True and (
-            kind not in BINARY_GATED or kind not in API_BREAK_KINDS
-        ):
+        # A frozen namespace keeps the finding breaking whatever the proof says.
+        proven = getattr(change, "binary_preserved", None) is True and not getattr(
+            change, "frozen_namespace_violation", None
+        )
+        if not proven and (kind not in BINARY_GATED or kind not in API_BREAK_KINDS):
             continue
         if getattr(change, "effective_verdict", None) is not None:
             continue

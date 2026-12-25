@@ -21,7 +21,7 @@ from __future__ import annotations
 from ..model.abi_fundamental import AbiFundamental, FundamentalEncoding, abi_equivalent
 from ..model.lp64_scalars import lp64_scalar
 from ..model.snapshot import AbiSnapshot
-from .toolchain_flags import char_signedness
+from .toolchain_flags import char_sign_is_explicit, char_signedness
 from .typedef_type_identity import ADDRESSES, CType
 
 __all__ = ["plain_char_sign", "reads_alike"]
@@ -30,6 +30,11 @@ _SIGNS = {
     "signed": FundamentalEncoding.SIGNED,
     "unsigned": FundamentalEncoding.UNSIGNED,
 }
+#: Leaves that a compiler option gives another size, format or sign, so an equal
+#: name proves nothing. Only the sign of a plain ``char`` is looked up.
+_SET_BY_AN_OPTION = frozenset(
+    {"char", "double long", "_Complex double long", "? wchar_t"}
+)
 
 
 def plain_char_sign(snapshot: AbiSnapshot) -> FundamentalEncoding | None:
@@ -38,9 +43,12 @@ def plain_char_sign(snapshot: AbiSnapshot) -> FundamentalEncoding | None:
     observed = (snapshot.ast_toolchain or {}).get("sysv_plain_char_encoding")
     found = {_SIGNS[observed]} if observed in _SIGNS else set()
     debug = snapshot.declarations.debug_advanced
-    stated = char_signedness(debug) if debug is not None else None
-    if stated is not None:
-        found.add(_SIGNS["signed" if stated[0] else "unsigned"])
+    if debug is not None:
+        stated = char_signedness(debug)
+        if stated is not None:
+            found.add(_SIGNS["signed" if stated[0] else "unsigned"])
+        elif debug.plain_char_encodings or char_sign_is_explicit(debug):
+            return None  # Its units disagree, which is not the same as silence.
     return found.pop() if len(found) == 1 else None
 
 
@@ -77,10 +85,11 @@ def reads_alike(
             return same(old[2], new[2])
         if old[0] == "alias":
             return old[2] == new[2] and same(old[3], new[3])
+        if old[2] == new[2] and old[2] not in _SET_BY_AN_OPTION:
+            return True
         first, second = _scalar(old[2], before_char), _scalar(new[2], after_char)
-        if first is None or second is None:
-            # Equal names have one meaning. A flipped ``char`` has its own finding.
-            return bool(old[2] == new[2])
-        return abi_equivalent(first, second)
+        return (
+            first is not None and second is not None and abi_equivalent(first, second)
+        )
 
     return same(before, after)

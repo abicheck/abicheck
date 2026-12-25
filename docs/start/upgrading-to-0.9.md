@@ -81,8 +81,9 @@ with only a declaration can also qualify the reported assurance. See
 - On Linux x86-64, a type behind a pointer or reference, in an array or in a
   callback can now change its name with exit 2 instead of 4, when old binaries
   read it alike. Examples are `long *` to `long long *` and `char[8]` to
-  `signed char[8]`. Without headers the exit code is 0, with the finding
-  shown as a risk. A sign change, such as `long *` to `unsigned long *`, is
+  `signed char[8]`. When neither headers nor sources show the declaration,
+  the default policy reports a risk (exit 0). An override in the policy file
+  and the other findings of the run still count. A sign change, such as `long *` to `unsigned long *`, is
   still a break.
 
 A CI job that previously stopped only on exit 4 should also handle exit 2

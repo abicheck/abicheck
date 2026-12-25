@@ -169,6 +169,11 @@ def char_signedness(meta: AdvancedDwarfMetadata) -> tuple[bool, str] | None:
     return (default, f"{sign} (default for {meta.target_arch})")
 
 
+def char_sign_is_explicit(meta: AdvancedDwarfMetadata) -> bool:
+    """Whether a recorded switch states the sign of a plain ``char``."""
+    return bool(meta.toolchain.abi_flags & _CHAR_SIGN_FLAGS)
+
+
 def _diff_char_signedness(
     old_meta: AdvancedDwarfMetadata,
     new_meta: AdvancedDwarfMetadata,

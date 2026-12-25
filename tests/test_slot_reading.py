@@ -20,11 +20,12 @@ from abicheck.checker_policy import Verdict
 from abicheck.compare.slot_reading import plain_char_sign, reads_alike
 from abicheck.compare.typedef_type_identity import CTypeNames
 from abicheck.model import AbiSnapshot, Function, Param, RecordType, TypeField
-from abicheck.model.abi_fundamental import FundamentalEncoding
+from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.dwarf_facts import AdvancedDwarfMetadata
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.fact import Fact
+from abicheck.policy.binary_gated_contract import demote_unproven_binary_api_breaks
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32", reason="the oracle needs an LP64 host"
@@ -106,7 +107,9 @@ def test_a_plain_char_reads_as_the_build_says(sign: FundamentalEncoding) -> None
     signed = sign is FundamentalEncoding.SIGNED
     assert reads_alike(char, schar, sign, sign) is signed
     assert reads_alike(uchar, char, sign, sign) is not signed
-    # A sign that nothing states proves nothing, in either direction.
+    # A sign that nothing states proves nothing, not even for one name.
+    assert reads_alike(char, char, sign, sign)
+    assert not reads_alike(char, char, None, None)
     assert not reads_alike(char, schar, None, None)
     assert not reads_alike(char, uchar, None, None)
 
@@ -120,6 +123,7 @@ def test_a_plain_char_reads_as_the_build_says(sign: FundamentalEncoding) -> None
         ("unsigned", {8}, "unsigned"),
         ("signed", {8}, None),  # the two sources disagree
         (None, {6, 8}, None),  # two translation units disagree
+        ("signed", {6, 8}, None),  # the header target settles neither of them
     ],
 )
 def test_the_sign_of_plain_char_needs_agreeing_evidence(
@@ -131,6 +135,95 @@ def test_the_sign_of_plain_char_needs_agreeing_evidence(
     snap.declarations.debug_advanced = AdvancedDwarfMetadata(plain_char_encodings=debug)
     found = plain_char_sign(snap)
     assert (found.value if found else None) == expected
+
+
+@pytest.mark.parametrize(
+    ("other", "proven"),
+    [
+        ("void *", True),
+        ("struct S *", True),
+        ("double", True),
+        # Compiler options: -mlong-double-64, -fshort-wchar.
+        ("long double", False),
+        ("long double _Complex *", False),
+        ("wchar_t", False),
+    ],
+)
+def test_an_equal_name_proves_nothing_where_an_option_defines_it(
+    other: str, proven: bool
+) -> None:
+    names = CTypeNames(AbiSnapshot(library="l", version="1"))
+    before = names.types[f"void (*)({other}, long)", False]
+    after = names.types[f"void (*)({other}, long long)", False]
+    assert before is not None and after is not None
+    assert reads_alike(before, after, None, None) is proven
+
+
+_X87 = AbiFundamental(FundamentalEncoding.X87_EXTENDED, 16, 16)
+_BINARY64 = AbiFundamental(FundamentalEncoding.FLOAT, 8, 8)
+
+
+@pytest.mark.parametrize("changed", ["none", "parameter", "return"])
+@pytest.mark.parametrize("retyped", ["parameter", "return"])
+def test_a_slot_with_the_same_spelling_can_still_break_the_call(
+    retyped: str, changed: str
+) -> None:
+    """``-mlong-double-64`` changes a ``long double`` slot and no spelling."""
+
+    def side(version: str, pointer: str, wide: dict[str, AbiFundamental]):
+        fact = {k: Fact.present(v, producer="castxml") for k, v in wide.items()}
+        in_params = retyped == "parameter"
+        return AbiSnapshot(
+            library="l",
+            version=version,
+            elf=ElfMetadata(machine="EM_X86_64", elf_class=64),
+            from_headers=True,
+            functions=[
+                Function(
+                    name="take",
+                    mangled="take",
+                    is_extern_c=True,
+                    declared_in_headers_fact=Fact.present(True, producer="castxml"),
+                    return_type="long double" if in_params else pointer,
+                    return_type_abi_fact=fact["return"] if in_params else None,
+                    params=[
+                        Param(
+                            name="w",
+                            type="long double",
+                            type_abi_fact=fact["parameter"],
+                        ),
+                        *([Param(name="p", type=pointer)] if in_params else []),
+                    ],
+                )
+            ],
+        )
+
+    before = {"parameter": _X87, "return": _X87}
+    after = before | ({changed: _BINARY64} if changed != "none" else {})
+    result = compare(side("1", "long *", before), side("2", "long long *", after))
+    kind = (
+        ChangeKind.FUNC_PARAMS_CHANGED
+        if retyped == "parameter"
+        else ChangeKind.FUNC_RETURN_CHANGED
+    )
+    (found,) = [c for c in result.changes if c.kind is kind]
+    # A retyped return leaves only the parameter as an unchanged slot.
+    broken = changed == "parameter" or (changed == "return" and retyped == "parameter")
+    assert found.binary_preserved is not broken
+
+
+def test_a_frozen_namespace_is_not_reported_as_demoted() -> None:
+    sides = [
+        _side(v, s, headers=False, machine="EM_X86_64")
+        for v, s in (("1", "long *"), ("2", "long long *"))
+    ]
+    (change,) = [c for c in compare(*sides).changes if c.binary_preserved]
+    change.modulation_reason = change.modulation_rule = None
+    assert demote_unproven_binary_api_breaks([change], *sides) == [change]
+    change.modulation_reason = change.modulation_rule = None
+    change.frozen_namespace_violation = "take"
+    assert demote_unproven_binary_api_breaks([change], *sides) == []
+    assert change.modulation_rule is None
 
 
 def _side(version: str, spelling: str, *, headers: bool, machine: str) -> AbiSnapshot:
