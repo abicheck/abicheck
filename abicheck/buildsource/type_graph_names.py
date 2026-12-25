@@ -93,6 +93,11 @@ def _top_level_paren_index(s: str) -> int:
     return -1
 
 
+#: ``CB(ms_abi) int (int)``: a function-like macro, unlike a parameter list,
+#: has no space before its parenthesis.
+_MACRO_CALL = re.compile(r"[A-Za-z_]\w*\(")
+
+
 @memoized(maxsize=1 << 16)
 def _base_type_name(qual_type: str) -> str:
     """Strip cv/pointer/reference/array decoration down to a base type spelling.
@@ -108,6 +113,8 @@ def _base_type_name(qual_type: str) -> str:
     s = (qual_type or "").strip()
     if not s:
         return ""
+    if _MACRO_CALL.match(s):
+        s = strip_macro_qualifiers(s, " ")
     # clang glues a top-level cv/restrict-qualified pointer directly to the
     # star with no separating space (``"detail::Impl *const"``, not
     # ``"* const"`` — Codex review; likewise ``"*restrict"`` for a C API's

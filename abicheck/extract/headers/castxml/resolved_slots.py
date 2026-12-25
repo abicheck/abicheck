@@ -64,6 +64,12 @@ class _Resolver:
                 target = ctx.resolve(target.get("type", ""))
             if target is not None and not target.get("name"):
                 self.linkage_names.setdefault(target.get("id", ""), el)
+        #: In C, ``struct X`` and ``typedef struct {...} X`` are two types.
+        self.tags = {
+            (el.get("context"), el.get("name"))
+            for el in (*ctx.record_els, *ctx.enum_els)
+            if el.get("name")
+        }
 
     def type_of(self, type_id: str, depth: int = 0) -> RType:
         if type_id in self.memo:
@@ -144,9 +150,14 @@ class _Resolver:
             return leaf(self._path(el, name))
         named = self.linkage_names.get(el.get("id", ""))
         if named is not None:
+            if (named.get("context"), named.get("name")) in self.tags:
+                raise Unresolved
             return leaf(self._path(named, named.get("name", "")))
-        if el.tag == "Enumeration" or el.get("incomplete") == "1":
+        if el.get("incomplete") == "1":
             raise Unresolved
+        if el.tag == "Enumeration":
+            # By its size: another enumerator leaves the type alone.
+            return leaf(f"enum[{el.get('size') or '?'}]")
         members = [
             f"{f.get('name', '')}:{f.get('bits', '')}:"
             f"{render(self.type_of(f.get('type', ''), depth + 1))};"

@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.model.resolved_type import parameter_slot, slot_key
+from abicheck.serialization import load_snapshot
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
@@ -278,8 +280,10 @@ _UNNAMED = 'typedef struct {{ {members} }} {declarator};\nextern "C" int use(H h
         ("int a; float b;", "int a; float b;", False),
         ("int a; float b;", "float b; int a;", True),
         ("struct { int z; } w; int a;", "struct { long z; } w; int a;", True),
+        ("enum { X } k; struct tag *n;", "enum { X } k; struct tag *n;", False),
+        ("enum { X } k; struct tag *n;", "enum { X } k; struct gat *n;", True),
     ],
-    ids=["same", "swapped", "nested"],
+    ids=["same", "swapped", "nested", "same_tags", "other_tag"],
 )
 @pytest.mark.parametrize("lane", _LANES)
 def test_an_unnamed_record_is_its_members(
@@ -367,3 +371,85 @@ def test_a_c_parameter_respelled_through_an_alias(
     )
     found = _compare(tmp_path, lane, language="c")
     assert ("use" in {str(c["symbol"]) for c in found}) is changed
+
+
+@pytest.mark.parametrize("lane", _LANES)
+@pytest.mark.parametrize(
+    ("before", "after", "changed"),
+    [
+        ("T f(); typedef double T; T g();", "typedef double T; T f(); T g();", True),
+        ("T f(); typedef double T; T g();", "int f(); typedef double T; T g();", False),
+        ("T f(); typedef double T; T g();", "typedef double T; T g(); T f();", True),
+        (
+            "T f(); typedef double T; T g();",
+            "typedef double T; T g(); int f();",
+            False,
+        ),
+        (
+            "struct U; U *f(); struct U { int a; }; T g();",
+            "struct U { int a; }; T g(); n::U *f();",
+            False,
+        ),
+    ],
+)
+def test_a_name_means_what_was_declared_before_it(
+    tmp_path: Path, lane: str, before: str, after: str, changed: bool
+) -> None:
+    """[basic.scope]: a later declaration does not take an earlier use over."""
+    header = "typedef int T;\nnamespace n {{ {} }}\n"
+    source = '#include "lib.h"\nnamespace n {{ {} f() {{ return 0; }} {} g() {{ return 0; }} }}\n'
+    result = "U *" if "U" in before else "::T"
+    _build(
+        tmp_path,
+        (header.format(before), header.format(after)),
+        (
+            source.format(result, "T"),
+            source.format("T" if changed else result, "T"),
+        ),
+    )
+    kinds = {
+        str(c["kind"]) for c in _compare(tmp_path, lane) if "1f" in str(c["symbol"])
+    }
+    assert ("func_return_changed" in kinds) is changed
+
+
+@pytest.mark.parametrize("lane", _LANES)
+@pytest.mark.parametrize(("base", "changed"), [("T", False), ("O", True)])
+def test_a_c_structure_is_no_scope(
+    tmp_path: Path, lane: str, base: str, changed: bool
+) -> None:
+    """C17 6.2.1: the tag of a nested definition has file scope."""
+    header = (
+        "struct S {{ struct T {{ int a; }} t; struct O {{ long b; }} o; }};\n"
+        "typedef struct {} alias;\n{} *f(struct S *s);\n"
+    )
+    headers = (header.format(base, "struct T"), header.format(base, "alias"))
+    source = '#include "lib.h"\n{} *f(struct S *s) {{ return (void *)s; }}\n'
+    sources = (source.format("struct T"), source.format("alias"))
+    _build(tmp_path, headers, sources, language="c")
+    found = _compare(tmp_path, lane, language="c")
+    assert ("f" in {str(c["symbol"]) for c in found}) is changed
+
+
+@pytest.mark.parametrize("lane", ["castxml", "clang"])
+def test_a_c_tag_and_an_alias_of_its_name_are_two_types(
+    tmp_path: Path, lane: str
+) -> None:
+    """C17 6.2.3: ``struct X`` and ``X`` live in two name spaces."""
+    header = (
+        "struct X { int a; }; typedef struct { float a; } X;\n"
+        "typedef struct Y { int b; } Y;\n"
+        "void f(struct X *p); void g(X *p); void h(struct Y *p); void k(Y *p);\n"
+    )
+    source = '#include "lib.h"\nvoid f(struct X *p) {} void g(X *p) {}\n'
+    source += "void h(struct Y *p) {} void k(Y *p) {}\n"
+    _build(tmp_path, (header, header), (source, source), language="c")
+    command = [*abicheck_command(), "dump", "new/lib.so", "--header", "new/lib.h"]
+    command += ["--set", f"compile.frontend={lane}", "--set", "compile.lang=c"]
+    result = _run([*command, "-o", "out.json"], tmp_path)
+    assert result.returncode == 0, result.stderr
+    slots = load_snapshot(tmp_path / "out.json").resolved_slot_types or {}
+    first = {name: slots.get(slot_key(parameter_slot(0), name)) for name in "fghk"}
+    assert first["f"] == "X*"
+    assert first["g"] != first["f"]
+    assert first["h"] == first["k"] == "Y*"

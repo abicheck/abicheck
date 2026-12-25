@@ -6,17 +6,27 @@ text is found here the way the language finds it ([basic.lookup]): through the
 enclosing scopes, inline namespaces, using-declarations and -directives, and
 base classes. A name that this index cannot place raises
 :class:`~abicheck.model.resolved_type.Unresolved`; it is never guessed.
+
+A declaration counts only behind the place that declares it: the ``T`` of
+``typedef int T; namespace n { T f(); typedef double T; }`` is ``int``. Each
+declaration has its position in the document, a lookup leaves the latest
+position it relied on in :attr:`TypeScopes.latest`, and it skips what
+:attr:`TypeScopes.point` excludes.
 """
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Iterator
 from typing import Any
 
 from ....model.resolved_type import Unresolved
 from .ast_inner import ast_inner
 
-__all__ = ["Entity", "Scope", "TypeScopes"]
+__all__ = ["END", "Entity", "Scope", "TypeScopes"]
+
+#: A point behind every declaration.
+END = sys.maxsize
 
 _RECORDS = frozenset(
     {
@@ -36,10 +46,11 @@ _TRANSPARENT = frozenset({"LinkageSpecDecl", "ExportDecl"})
 class Entity:
     """One declared type name: its node and the scope that declares it."""
 
-    __slots__ = ("kind", "node", "scope")
+    __slots__ = ("kind", "node", "position", "scope")
 
-    def __init__(self, node: dict[str, Any], scope: Scope) -> None:
+    def __init__(self, node: dict[str, Any], scope: Scope, position: int) -> None:
         self.node = node
+        self.position = position
         self.kind = str(node.get("kind"))
         self.scope = scope
 
@@ -63,8 +74,10 @@ class Scope:
         inline: bool = False,
         record: dict[str, Any] | None = None,
         dependent: bool = False,
+        position: int = 0,
     ) -> None:
         self.parent = parent
+        self.position = position
         self.name = name
         self.inline = inline
         self.record = record
@@ -74,9 +87,10 @@ class Scope:
         #: Functions and variables, for a type written as ``decltype(name)``.
         self.values: dict[str, list[dict[str, Any]]] = {}
         self.namespaces: dict[str, Scope] = {}
-        self.usings: list[tuple[str, str]] = []  # (name, target declaration id)
-        self.directives: list[str] = []  # namespace declaration ids
-        self.namespace_aliases: dict[str, str] = {}
+        #: (name, target declaration id, position)
+        self.usings: list[tuple[str, str, int]] = []
+        self.directives: list[tuple[str, int]] = []  # namespace declaration ids
+        self.namespace_aliases: dict[str, tuple[str, int]] = {}
 
     @property
     def path(self) -> tuple[str, ...]:
@@ -93,16 +107,22 @@ class TypeScopes:
         self.record_scopes: dict[str, Scope] = {}
         #: Declaration id of any other member -> its scope.
         self.member_scopes: dict[int, Scope] = {}
+        self.positions: dict[int, int] = {}
+        self.point = END
+        self.latest = 0
+        self._count = 0
         #: Template path -> its concrete specializations.
         self.specializations: dict[str, list[Entity]] = {}
         #: Unnamed tag id -> the alias that names it for linkage.
         self.linkage_names: dict[str, Entity] = {}
         #: Finds the class a base specifier names. The owner replaces it with
         #: one that also reads template arguments.
-        self.base_scope: Callable[[str, Scope], Scope] = self._named_base
+        self.base_scope: Callable[[str, Scope, int], Scope] = self._named_base
+        #: Declaration id of a scope -> the scope.
+        self._contexts = {str(root.get("id")): self.top}
         self._fill(root, self.top)
 
-    def _named_base(self, spelling: str, scope: Scope) -> Scope:
+    def _named_base(self, spelling: str, scope: Scope, point: int) -> Scope:
         found: Entity | Scope | None = None
         for part in spelling.removeprefix("::").split("::"):
             if found is None:
@@ -114,20 +134,27 @@ class TypeScopes:
         return self.scope_of(found)
 
     def _fill(self, node: dict[str, Any], scope: Scope) -> None:
-        stack = [(node, scope)]
+        stack = [(iter(ast_inner(node)), scope)]
         while stack:
-            current, scope = stack.pop()
-            for child in ast_inner(current):
-                if not isinstance(child, dict):
-                    continue
-                if (kind := child.get("kind")) in _TRANSPARENT:
-                    stack.append((child, scope))
-                elif kind == "NamespaceDecl":
-                    stack.append((child, self._namespace(child, scope)))
-                elif kind in _TYPES:
-                    stack.extend(self._type(child, scope))
-                else:
-                    self._other(child, str(kind), scope)
+            children, scope = stack[-1]
+            child = next(children, END)
+            if child is END:
+                stack.pop()
+            if not isinstance(child, dict):
+                continue
+            self._count += 1
+            inner: list[tuple[dict[str, Any], Scope]] = []
+            if (kind := child.get("kind")) in _TRANSPARENT:
+                inner = [(child, scope)]
+                self._contexts[str(child.get("id"))] = scope
+            elif kind == "NamespaceDecl":
+                inner = [(child, self._namespace(child, scope))]
+            elif kind in _TYPES:
+                inner = list(self._type(child, scope))
+            else:
+                self._other(child, str(kind), scope)
+            # In the order of the document.
+            stack += [(iter(ast_inner(n)), s) for n, s in reversed(inner)]
 
     def _namespace(self, node: dict[str, Any], scope: Scope) -> Scope:
         name = str(node.get("name") or "")
@@ -138,8 +165,10 @@ class TypeScopes:
                 name or "(anonymous namespace)",
                 # The members of an unnamed namespace are found outside it.
                 inline=bool(node.get("isInline")) or not name,
+                position=self._count,
             )
         self.namespace_ids[str(node.get("id"))] = inner
+        self._contexts[str(node.get("id"))] = inner
         return inner
 
     def _type(
@@ -151,7 +180,10 @@ class TypeScopes:
         if kind == "ClassTemplateSpecializationDecl" and name:
             yield from self._specialization(node, name, scope)
             return
-        entity = Entity(node, scope)
+        # ``struct S { struct T *p; }`` declares ``T`` outside ``S``, and a C
+        # structure is no scope at all.
+        scope = self._contexts.get(str(node.get("parentDeclContextId")), scope)
+        entity = Entity(node, scope, self._count)
         self.by_id[str(node.get("id"))] = entity
         if name and kind != "ClassTemplatePartialSpecializationDecl":
             scope.types.setdefault(name, []).append(entity)
@@ -167,7 +199,7 @@ class TypeScopes:
                 if child.get("kind") == "ClassTemplateSpecializationDecl":
                     yield from self._specialization(child, name, scope)
                 elif child.get("kind") == "CXXRecordDecl":
-                    self.by_id[str(child.get("id"))] = Entity(child, scope)
+                    self.by_id[str(child.get("id"))] = Entity(child, scope, self._count)
                     yield child, self._record(child, scope, True)
         elif kind == "TypeAliasTemplateDecl":
             for child in ast_inner(node):
@@ -189,35 +221,47 @@ class TypeScopes:
                 known.node = node
                 yield node, self._record(node, known.scope, scope.dependent)
             return
-        entity = self.by_id[node_id] = Entity(node, scope)
+        entity = self.by_id[node_id] = Entity(node, scope, self._count)
         path = "::".join((*scope.path, name))
         self.specializations.setdefault(path, []).append(entity)
         yield node, self._record(node, scope, scope.dependent)
 
     def _record(self, node: dict[str, Any], scope: Scope, dependent: bool) -> Scope:
         inner = Scope(
-            scope, str(node.get("name") or ""), record=node, dependent=dependent
+            scope,
+            str(node.get("name") or ""),
+            record=node,
+            dependent=dependent,
+            position=self._count,
         )
         self.record_scopes[str(node.get("id"))] = inner
+        self._contexts[str(node.get("id"))] = inner
         return inner
 
     def _other(self, node: dict[str, Any], kind: str, scope: Scope) -> None:
+        self.positions[id(node)] = self._count
         if kind == "UsingShadowDecl":
             target = node.get("target")
             if isinstance(target, dict) and target.get("name"):
-                scope.usings.append((str(target["name"]), str(target.get("id"))))
+                scope.usings.append(
+                    (str(target["name"]), str(target.get("id")), self._count)
+                )
         elif kind == "UsingDirectiveDecl":
             named = node.get("nominatedNamespace")
             if isinstance(named, dict):
-                scope.directives.append(str(named.get("id")))
+                scope.directives.append((str(named.get("id")), self._count))
         elif kind == "NamespaceAliasDecl":
             target = node.get("aliasedNamespace")
             if isinstance(target, dict):
-                scope.namespace_aliases[str(node.get("name"))] = str(target.get("id"))
+                scope.namespace_aliases[str(node.get("name"))] = (
+                    str(target.get("id")),
+                    self._count,
+                )
         elif kind == "FriendDecl":
             for child in ast_inner(node):
                 if isinstance(child, dict):
                     self.member_scopes[id(child)] = scope
+                    self.positions[id(child)] = self._count
         else:
             self.member_scopes[id(node)] = scope
             if node.get("name") and "type" in node:
@@ -226,6 +270,24 @@ class TypeScopes:
                 scope.values.setdefault(str(node["name"]), []).append({})
 
     # -- lookup -------------------------------------------------------------
+
+    def _declared(self, position: int) -> bool:
+        """Whether a declaration at *position* counts at the point of use."""
+        if position > self.point:
+            return False
+        self.latest = max(self.latest, position)
+        return True
+
+    def _own(self, name: str, scope: Scope) -> list[Entity]:
+        """*scope*'s declarations of *name*. A tag's later redeclarations count
+        with its first one, and so do an alias's."""
+        entities = scope.types.get(name, ())
+        first = {
+            alias: min(e.position for e in entities if e.is_alias == alias)
+            for alias in {e.is_alias for e in entities}
+        }
+        counted = {alias for alias, at in first.items() if self._declared(at)}
+        return [e for e in entities if e.is_alias in counted]
 
     def lookup(
         self, name: str, scope: Scope, *, rooted: bool = False, tag: bool = False
@@ -259,6 +321,9 @@ class TypeScopes:
                 }
                 if len(types) != 1 or not found[0]:
                     raise Unresolved  # an overload set, or a template
+                if self.positions[id(found[0])] > self.point:
+                    raise Unresolved
+                self._declared(self.positions[id(found[0])])
                 return found[0]
             if current.record is not None and current.record.get("bases"):
                 raise Unresolved
@@ -284,27 +349,29 @@ class TypeScopes:
         if id(scope) in seen:
             return []
         seen.add(id(scope))
-        found: list[Entity | Scope] = list(scope.types.get(name, ()))
+        found: list[Entity | Scope] = list(self._own(name, scope))
         if scope.record is not None and scope.name == name and not found:
             injected = self.by_id.get(str(scope.record.get("id")))
             if injected is not None:
                 found.append(injected)
-        if name in scope.namespaces:
-            found.append(scope.namespaces[name])
-        if name in scope.namespace_aliases:
-            target = self.namespace_ids.get(scope.namespace_aliases[name])
-            if target is None:
+        named = scope.namespaces.get(name)
+        if named is not None and self._declared(named.position):
+            found.append(named)
+        namespace_id, position = scope.namespace_aliases.get(name, ("", END))
+        if namespace_id and self._declared(position):
+            if namespace_id not in self.namespace_ids:
                 raise Unresolved
-            found.append(target)
-        for used, target_id in scope.usings:
-            if used == name and target_id in self.by_id:
+            found.append(self.namespace_ids[namespace_id])
+        for used, target_id, position in scope.usings:
+            if used == name and target_id in self.by_id and self._declared(position):
                 found.append(self.by_id[target_id])
         for inner in scope.namespaces.values():
             if inner.inline:
                 found.extend(self._matches(name, inner, seen))
         if not found:
-            for namespace_id in scope.directives:
-                if (target := self.namespace_ids.get(namespace_id)) is not None:
+            for namespace_id, position in scope.directives:
+                target = self.namespace_ids.get(namespace_id)
+                if target is not None and self._declared(position):
                     found.extend(self._matches(name, target, seen))
         if not found and scope.record is not None:
             for base in self._bases(scope):
@@ -318,43 +385,29 @@ class TypeScopes:
             spelling = info.get("qualType") if isinstance(info, dict) else None
             if not isinstance(spelling, str) or scope.dependent:
                 raise Unresolved
-            yield self.base_scope(spelling, scope.parent or self.top)
+            yield self.base_scope(spelling, scope.parent or self.top, scope.position)
 
 
 def _one(matches: list[Entity | Scope], tag: bool = False) -> Entity | Scope:
-    """The entity all *matches* redeclare. ``typedef struct T T;`` names the tag
-    either way."""
+    """The entity all *matches* redeclare."""
     if tag:
         matches = [m for m in matches if isinstance(m, Entity) and not m.is_alias]
         if not matches:
             raise Unresolved
-    first = matches[0]
     if len(matches) == 1:
-        return first
-    kinds = {type(m) for m in matches}
-    if kinds != {Entity}:
-        raise Unresolved
+        return matches[0]
     entities = [m for m in matches if isinstance(m, Entity)]
-    scopes = {id(e.scope) for e in entities}
-    if len(scopes) != 1:
+    if len(entities) != len(matches) or len({id(e.scope) for e in entities}) != 1:
         raise Unresolved
-    tags = [e for e in entities if not e.is_alias]
-    if not tags:
-        texts = {str((e.node.get("type") or {}).get("qualType")) for e in entities}
+    if len({e.is_template for e in entities}) != 1:
+        raise Unresolved
+    aliases = [e for e in entities if e.is_alias]
+    if aliases:
+        # Beside a tag of the same name the bare name is the alias. C lets the
+        # two be different types; C++ has them agree.
+        texts = {str((e.node.get("type") or {}).get("qualType")) for e in aliases}
         if len(texts) != 1:
             raise Unresolved
-        return first
-    if len({e.is_template for e in tags}) != 1 or len(tags) != len(entities):
-        return _tag_with_its_alias(entities, tags)
-    complete = [e for e in tags if e.node.get("completeDefinition")]
-    return complete[0] if complete else tags[0]
-
-
-def _tag_with_its_alias(entities: list[Entity], tags: list[Entity]) -> Entity:
-    name = tags[0].node.get("name")
-    for alias in (e for e in entities if e.is_alias):
-        text = str((alias.node.get("type") or {}).get("qualType"))
-        if text.split()[-1:] != [name] or "*" in text:
-            raise Unresolved
-    complete = [e for e in tags if e.node.get("completeDefinition")]
-    return complete[0] if complete else tags[0]
+        return aliases[0]
+    complete = [e for e in entities if e.node.get("completeDefinition")]
+    return complete[0] if complete else entities[0]

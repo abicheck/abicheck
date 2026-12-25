@@ -198,7 +198,13 @@ class SlotTypes:
             return
         if die.offset in self._shapes:
             return
-        if die.tag not in _RECORDS or "DW_AT_declaration" in die.attributes:
+        if "DW_AT_declaration" in die.attributes:
+            return
+        size = _number(die, "DW_AT_byte_size")
+        if die.tag not in _RECORDS:
+            # An enum by its size: another enumerator leaves the type alone.
+            if size is not None:
+                self._shapes[die.offset] = f"enum[{size}]"
             return
         members = []
         try:
@@ -217,7 +223,6 @@ class SlotTypes:
                 members.append(f"{_text(child, 'DW_AT_name')}:{where}:{text};")
         except Unresolved:
             return
-        size = _number(die, "DW_AT_byte_size")
         self._shapes[die.offset] = f"{_RECORDS[die.tag]}[{size}]{{{''.join(members)}}}"
 
     # -- after the walk -----------------------------------------------------

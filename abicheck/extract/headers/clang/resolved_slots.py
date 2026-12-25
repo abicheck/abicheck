@@ -34,7 +34,7 @@ from ....model.resolved_type import (
     slot_key,
 )
 from .ast_inner import ast_inner
-from .type_scopes import Entity, Scope, TypeScopes
+from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
 
 __all__ = ["resolved_slot_types"]
@@ -81,9 +81,9 @@ _SUGAR = frozenset(
 #: Conventions Clang names on a function type that are the platform default.
 _DEFAULT_CONVENTIONS = frozenset({"cdecl"})
 _MAX_DEPTH = 64
-#: How Clang prints a member's unnamed class, and the word that stands for it.
+#: How Clang prints a member's unnamed class or enum, and the word that stands for it.
 _UNNAMED_TEXT = re.compile(
-    r"(?:struct|union|class) \((?:unnamed|anonymous)[^()]*\)|"
+    r"(?:struct|union|class|enum) \((?:unnamed|anonymous)[^()]*\)|"
     r"\((?:unnamed|anonymous)[^()]*\)"
 )
 _UNNAMED = "abicheck_unnamed_member"
@@ -111,7 +111,8 @@ class _Resolver(NameLookup):
         self.scopes.base_scope = self._base_scope
         self.default_conventions = _DEFAULT_CONVENTIONS | {default_convention}
         self._aliases: dict[int, RType | None] = {}
-        self._texts: dict[tuple[str, int], RType | None] = {}
+        #: A text's type and the latest declaration it relies on.
+        self._texts: dict[tuple[str, int], tuple[RType, int] | None] = {}
         self._arguments: dict[int, tuple[str, ...] | None] = {}
         self._macros: dict[str, set[str]] | None = None
         #: The types template arguments were written from, by their text.
@@ -222,6 +223,8 @@ class _Resolver(NameLookup):
             if named is None:
                 return self._shape(entity, depth)
             entity, name = named, str(named.node.get("name"))
+            if any(not e.is_alias for e in named.scope.types.get(name, ())):
+                raise Unresolved  # C: another type is ``struct name``
         elif entity.kind == "ClassTemplateSpecializationDecl":
             name += f"<{', '.join(self.arguments(entity))}>"
         return "::".join((*self._scope_names(entity.scope), name))
@@ -251,9 +254,10 @@ class _Resolver(NameLookup):
         """An unnamed class spelled by its members, so neither its file nor its
         line is part of the type."""
         node = entity.node
+        if entity.kind == "EnumDecl":
+            return _enum_shape(node)
         if (
             depth > _MAX_DEPTH
-            or entity.kind == "EnumDecl"
             or not node.get("completeDefinition")
             or _attributes(node)
             or node.get("bases")
@@ -265,7 +269,7 @@ class _Resolver(NameLookup):
         for child in ast_inner(node):
             if not isinstance(child, dict):
                 continue
-            if child.get("kind") in ("CXXRecordDecl", "RecordDecl"):
+            if child.get("kind") in ("CXXRecordDecl", "RecordDecl", "EnumDecl"):
                 if not child.get("name"):
                     member = self.scopes.by_id[str(child.get("id"))]
                     shape = leaf(self._shape(member, depth + 1))
@@ -285,7 +289,7 @@ class _Resolver(NameLookup):
                 written = _UNNAMED_TEXT.sub(_UNNAMED, written)
                 rtype = parse_type(written, scope, self, bindings=nested)
             else:
-                rtype = self.slot(info, scope)
+                rtype = self.slot(info, scope, self.scopes.positions[id(child)])
             text = render(rtype)
             members.append(f"{child.get('name', '')}:{width}:{text};")
         return f"{node.get('tagUsed', 'struct')}{{{''.join(members)}}}"
@@ -323,7 +327,8 @@ class _Resolver(NameLookup):
 
     # -- type text ----------------------------------------------------------
 
-    def text(self, spelling: str, scope: Scope) -> RType:
+    def text(self, spelling: str, scope: Scope, point: int) -> RType:
+        """The type *spelling* means where *point* is in *scope*."""
         key = (spelling, id(scope))
         if key not in self._texts:
             self._texts[key] = None
@@ -331,15 +336,34 @@ class _Resolver(NameLookup):
                 raise Unresolved
             self._depth += 1
             try:
-                self._texts[key] = parse_type(spelling, scope, self)
+                rtype, latest = self._parse(spelling, scope, END)
+                self._texts[key] = (rtype, latest)
             finally:
                 self._depth -= 1
         known = self._texts[key]
         if known is None:
             raise Unresolved
-        return known
+        if known[1] > point:
+            # A later declaration took the name over.
+            return self._parse(spelling, scope, point)[0]
+        return known[0]
 
-    def slot(self, info: Any, scope: Scope) -> RType:
+    def _parse(
+        self,
+        spelling: str,
+        scope: Scope,
+        point: int,
+        bindings: dict[str, str] | None = None,
+    ) -> tuple[RType, int]:
+        outer = self.scopes.point, self.scopes.latest
+        self.scopes.point, self.scopes.latest = point, 0
+        try:
+            rtype = parse_type(spelling, scope, self, bindings=bindings)
+            return rtype, self.scopes.latest
+        finally:
+            self.scopes.point, self.scopes.latest = outer
+
+    def slot(self, info: Any, scope: Scope, point: int) -> RType:
         """The type of a slot from its ``type`` object."""
         if not isinstance(info, dict):
             raise Unresolved
@@ -350,12 +374,12 @@ class _Resolver(NameLookup):
             target = self.alias(alias)
             return qualify(target, *_added_qualifiers(written, alias))
         if not desugared or desugared == written:
-            return self.text(written, scope)
+            return self.text(written, scope, point)
         # The desugared text is canonical at its outermost level. It is the
         # only answer for ``auto``, ``decltype`` and dependent members.
-        answer = self.text(str(desugared), scope)
+        answer = self.text(str(desugared), scope, point)
         try:
-            other = self.text(written, scope)
+            other = self.text(written, scope, point)
         except Unresolved:
             return answer
         if other != answer:
@@ -389,7 +413,7 @@ class _Resolver(NameLookup):
         if called != is_function:
             raise Unresolved
         info = split_return(node.get("type")) if called else node.get("type")
-        rtype = self.slot(info, owner)
+        rtype = self.slot(info, owner, self.scopes.positions[id(node)])
         # A call's result loses the qualifiers of a type that is no class.
         if called and rtype[1]:
             raise Unresolved
@@ -413,17 +437,16 @@ class _Resolver(NameLookup):
             raise Unresolved
         return self.scopes.scope_of(found)
 
-    def _base_scope(self, spelling: str, scope: Scope) -> Scope:
-        rtype = self.text(spelling, scope)
+    def _base_scope(self, spelling: str, scope: Scope, point: int) -> Scope:
+        rtype = self.text(spelling, scope, point)
         if rtype[0] != "leaf":
             raise Unresolved
-        for entity in self._class_entities(spelling, scope):
+        for entity in self._class_entities(render(rtype)):
             if self._path(entity) == rtype[2]:
                 return self.scopes.scope_of(entity)
         raise Unresolved
 
-    def _class_entities(self, spelling: str, scope: Scope) -> Iterator[Entity]:
-        name = render(self.text(spelling, scope))
+    def _class_entities(self, name: str) -> Iterator[Entity]:
         if self._by_path is None:
             self._by_path = {}
             for entity in self.scopes.by_id.values():
@@ -499,9 +522,12 @@ class _Resolver(NameLookup):
             }
             known.append(
                 self.argument_text(
-                    parse_type(
-                        str(info.get("qualType")), template.scope, self, bindings=names
-                    )
+                    self._parse(
+                        str(info.get("qualType")),
+                        template.scope,
+                        template.position,
+                        names,
+                    )[0]
                 )
             )
         return tuple(known)
@@ -521,7 +547,7 @@ class _Resolver(NameLookup):
                     for p, value in zip(parameters, args, strict=True)
                 }
                 text = str((child.get("type") or {}).get("qualType"))
-                return parse_type(text, found.scope, self, bindings=names)
+                return self._parse(text, found.scope, found.position, names)[0]
         raise Unresolved
 
     def macro_attribute(self, name: str) -> str:
@@ -552,6 +578,31 @@ class _Resolver(NameLookup):
                     str(proto.get("cc") or "cdecl")
                 )
             self._collect_macros(child)
+
+
+def _enum_shape(node: dict[str, Any]) -> str:
+    """An unnamed enum by its size: another enumerator leaves the type alone."""
+    if _attributes(node):
+        raise Unresolved
+    fixed = node.get("fixedUnderlyingType")
+    if isinstance(fixed, dict):
+        return f"enum:{fixed.get('desugaredQualType') or fixed.get('qualType')}"
+    following = 0
+    values = [0]
+    for child in ast_inner(node):
+        if not isinstance(child, dict) or child.get("kind") != "EnumConstantDecl":
+            continue
+        written = [c for c in ast_inner(child) if isinstance(c, dict) and c.get("kind")]
+        if written:
+            try:
+                following = int(written[0]["value"])
+            except (KeyError, ValueError) as exc:
+                raise Unresolved from exc
+        values.append(following)
+        following += 1
+    low, high = min(values), max(values)
+    narrow = high < 1 << 31 if low < 0 else high < 1 << 32
+    return "enum[32]" if narrow and low >= -(1 << 31) else "enum[64]"
 
 
 def _literal_default(parameter_node: dict[str, Any]) -> str | None:
@@ -629,9 +680,11 @@ def resolved_slot_types(
     table: dict[str, str] = {}
     conflicts: set[str] = set()
 
-    def record(key: str, info: Any, scope: Scope, *, adjust: bool = False) -> None:
+    def record(
+        key: str, node: Any, info: Any, scope: Scope, *, adjust: bool = False
+    ) -> None:
         try:
-            rtype = resolver.slot(info, scope)
+            rtype = resolver.slot(info, scope, scopes.positions[id(node)])
         except (Unresolved, RecursionError):
             conflicts.add(key)
             return
@@ -647,7 +700,7 @@ def resolved_slot_types(
             continue
         returned = split_return(node.get("type"))
         if returned is not None:
-            record(slot_key(RETURN_SLOT, symbol), returned, scope)
+            record(slot_key(RETURN_SLOT, symbol), node, returned, scope)
         parameters = [
             child
             for child in ast_inner(node)
@@ -655,7 +708,7 @@ def resolved_slot_types(
         ]
         for i, child in enumerate(parameters):
             key = slot_key(parameter_slot(i), symbol)
-            record(key, child.get("type"), scope, adjust=True)
+            record(key, node, child.get("type"), scope, adjust=True)
     for entry in variables:
         node = entry.node
         symbol = node.get("mangledName") or node.get("name")
@@ -665,7 +718,7 @@ def resolved_slot_types(
             and scope is not None
             and not (entry.in_template or foreign(entry.file))
         ):
-            record(slot_key(VARIABLE_SLOT, symbol), node.get("type"), scope)
+            record(slot_key(VARIABLE_SLOT, symbol), node, node.get("type"), scope)
     for entry, spelling in records:
         entity = scopes.by_id.get(str(entry.node.get("id")))
         if (
@@ -685,7 +738,7 @@ def resolved_slot_types(
             continue
         for child, scope in _fields(scopes, entry.node):
             key = slot_key(FIELD_SLOT, owner, str(child["name"]))
-            record(key, child.get("type"), scope)
+            record(key, child, child.get("type"), scope)
     for entry in aliases:
         entity = scopes.by_id.get(str(entry.node.get("id")))
         if entity is None or entry.in_template or foreign(entry.file):
