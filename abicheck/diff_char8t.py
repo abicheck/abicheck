@@ -68,7 +68,7 @@ def _grade(slot: TypeSlotChange) -> dict[str, Any]:
     keeps the pointer, the reference or the template instance is rejected. The
     character itself converts: an overload or a deduced type may still change.
     A changed sign (``char`` on x86) is the layout detectors' finding."""
-    if slot.slot.startswith("parameter"):
+    if slot.is_parameter:
         return {}
     compound = any(c in slot.old_type + slot.new_type for c in "*&[<(")
     return {

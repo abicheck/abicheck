@@ -144,7 +144,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # (compare/aggregate_initialization).
     # 122: the type name of an enumeration slot (compare/enum_conversion) and
     # an enumeration constant as a template argument (uninstantiated_records).
-    "spelling": 170,
+    # 174: plus the operators and qualifiers in the declarator of a pointer to a
+    # callable (compare/callable_pointee_cv).
+    "spelling": 174,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

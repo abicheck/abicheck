@@ -59,6 +59,8 @@ class TypeSlotChange:
     #: was declared a *type* finding and `--view show=functions` dropped it
     #: (Codex review, PR #1284).
     owner: str = "type"
+    #: Whether the slot is a parameter, whose type a C++ symbol holds.
+    is_parameter: bool = False
     #: Schema v69: the ABI fact each side's slot carries (None when none), so a
     #: detector can tell an ABI-identical retype from a real change to the slot.
     old_abi_fact: Fact[AbiFundamental] | None = None
@@ -98,6 +100,7 @@ def _emit_function_slot_changes(of: Function, nf: Function) -> Iterator[TypeSlot
                 op.type,
                 npm.type,
                 owner="function",
+                is_parameter=True,
                 old_abi_fact=op.type_abi_fact,
                 new_abi_fact=npm.type_abi_fact,
             )
