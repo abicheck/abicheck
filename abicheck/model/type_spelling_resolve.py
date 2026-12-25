@@ -122,6 +122,34 @@ def _abbreviates(spelling: str, identity: str) -> bool:
     )
 
 
+def _specializations(name: str) -> list[str]:
+    """*name* and every specialization written inside its template arguments."""
+    found = [name]
+    for chain in _CHAIN.finditer(name):
+        depth = 0
+        for end in range(chain.end(), len(name)):
+            depth += {"<": 1, ">": -1}.get(name[end], 0)
+            if depth <= 0:
+                break
+        else:
+            continue
+        if end > chain.end() and chain.start() > 0:
+            found.append(name[chain.start() : end + 1])
+    return found
+
+
+def _abbreviated(spelling: str, identity: str) -> str | None:
+    """The one type in *identity* that *spelling* abbreviates.
+
+    An identity states its slot's outer type, and *spelling* can be one of that
+    type's arguments. A type whose own arguments hold another match is not the
+    one meant: its default argument would have to name the type itself.
+    """
+    hits = {s for s in _specializations(identity) if _abbreviates(spelling, s)}
+    inner = [h for h in hits if not hits & set(_specializations(h)[1:])]
+    return inner[0] if len(inner) == 1 else None
+
+
 def record_key(rec: RecordType) -> str:
     """The identity a record is walked under: its qualified name, else its name."""
     return rec.qualified_name or rec.name
@@ -258,11 +286,11 @@ class TypeResolver:
             return self._normalized[qualified]
         if norm in self._normalized:
             return self._normalized[norm]
-        # Only now: the slot's identity is its outer type, and *spelling* can be
-        # a type nested in its arguments, which the lookups above find.
+        # Only now: the lookups above find an exactly spelled nested type.
         for ident in identities:
-            if ident in self.records and _abbreviates(norm, normalize_spelling(ident)):
-                return ident
+            meant = _abbreviated(norm, normalize_spelling(ident))
+            if meant in self._normalized:
+                return self._normalized[meant]
         if not rooted and len(split_components(norm)) == 1 and "<" not in norm:
             owners = self._by_leaf.get(norm, [])
             if len(owners) == 1:

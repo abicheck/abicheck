@@ -406,7 +406,7 @@
       "abicheck/compare/export_owner_resolution.py": "24bd917230a6884653e8f14f089686d95cc2cbe828f6ec145939466745412a53",
       "abicheck/debug_resolver.py": "e747b71b44a2f8e8e67ca23e4a3600821db8339f07b4ad18660cbd1241518127",
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
-      "abicheck/model/type_spelling_resolve.py": "6d87f8f9e817e10f554bc3084e8af4851095b5ecc91bd63572f55b19c04f2aac",
+      "abicheck/model/type_spelling_resolve.py": "936f07a684a1d93a9768701dfb129ebc45bfeb2738b6fb705531653be781b2cd",
       "abicheck/policy/use_case_reachability.py": "e21d1b32773ce42e458ec8dfe34d86c3a5c48732a829b4e985ec739cae594bc1",
       "abicheck/post_processing_reachability.py": "b19dfdf1d77e7bd3b5ae08e57243f57d329dbd3ee290bc778962d754cc96a0aa",
       "abicheck/storage/native_identity_aliases.py": "061e634659b371f1688cfcd4845fdcbe6147b9c2cfddaa4285dd34c757ca80ef",
@@ -416,7 +416,7 @@
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
       "abicheck/workflows/elf_dependency_resolver.py": "424a473307d861f64e09b274f9676bd30f85e0bb3da3b4e0febc12f1bdcb33e4"
     },
-    "fingerprint": "711407ad4c736fa6de1e7421070d8b0f87fbc4ce76381fba6c448a9971c8fcf2",
+    "fingerprint": "89e744fcc9819b98549d86ddf2f323f4461b2a34e61189b816216b59528c1bc6",
     "generation": 10,
     "pending_release": true,
     "reason": "The audit row of generation 150 names Clang templates; no resolution changed. A nested specialization resolves to its own record."

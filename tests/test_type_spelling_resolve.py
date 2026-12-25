@@ -304,3 +304,33 @@ def test_a_nested_specialization_is_not_the_slots_outer_type(
     assert resolver.resolve(inner, scope, (outer,)) == inner
     assert resolver.resolve(outer, scope, (outer,)) == outer
     assert resolver.resolve("api::Box<int>", scope, (outer,)) == outer
+
+
+@pytest.mark.parametrize(
+    ("spelling", "identity", "meant"),
+    [
+        ("api::Box<int>", "api::Box<int, api::Box<int, void>>", "api::Box<int, void>"),
+        ("Box<int>", "api::Box<int, api::Box<int, void>>", "api::Box<int, void>"),
+        (
+            "Box<int>",
+            "api::Box<int, api::Box<int, api::Box<int, void>>>",
+            "api::Box<int, void>",
+        ),
+        ("Box<int>", "api::Map<long, api::Box<int, void>>", "api::Box<int, void>"),
+        (
+            "Box<int>",
+            "api::Box<int, api::Box<long, void>>",
+            "api::Box<int, api::Box<long, void>>",
+        ),
+        # Two arguments fit: no guess.
+        ("Box<int>", "api::Map<api::Box<int, A>, api::Box<int, B>>", None),
+    ],
+)
+@pytest.mark.parametrize("recorded", [True, False])
+def test_an_abbreviated_spelling_names_the_innermost_match(
+    spelling: str, identity: str, meant: str | None, recorded: bool
+) -> None:
+    names = {identity, *([meant] if meant and recorded else [])}
+    resolver = TypeResolver([_rec(name) for name in names])
+    want = meant if meant in names else spelling
+    assert resolver.resolve(spelling, "api::Owner", (identity,)) == want
