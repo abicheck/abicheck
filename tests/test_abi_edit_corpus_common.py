@@ -69,7 +69,7 @@ def test_the_symbol_table_keeps_quiet_where_the_table_says_so(name, tmp_path) ->
 
 @pytest.fixture(scope="module")
 def context(tmp_path_factory) -> CellContext:
-    return CellContext.at(tmp_path_factory.mktemp("common-lanes"))
+    return CellContext.at(tmp_path_factory.mktemp("common-lanes"), stored=True)
 
 
 @pytest.mark.parametrize("lane", tuple(common_lanes.LANES))

@@ -73,6 +73,11 @@ class Finding:
         return f"{self.kind} {self.symbol}{mem}{q}{val}{imp}{rel}"
 
 
+#: The ``EntityRef.name`` of a claim about the whole report: a forbidden kind
+#: is false whatever the finding attributes it to.
+ANY_ENTITY = "*"
+
+
 @dataclass(frozen=True)
 class EntityRef:
     """One entity a claim is about.
@@ -87,6 +92,8 @@ class EntityRef:
     symbol: str | None = None
 
     def matches(self, finding: Finding) -> bool:
+        if self.name == ANY_ENTITY:
+            return True
         if self.symbol is not None:
             return finding.symbol == self.symbol
         return self.name in finding.names()

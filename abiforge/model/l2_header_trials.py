@@ -50,12 +50,6 @@ def _designators() -> HeaderTrial:
 # A diagnostic that needs source replay remains unconfirmed on B+H.
 TRIALS = {
     "AGGREGATE_DESIGNATOR_ORDER_CHANGED": _designators(),
-    "AGGREGATE_INITIALIZATION_LOST": HeaderTrial(
-        "Pair",
-        "struct Pair { int a; int b; };",
-        "struct Pair { int a; int b; Pair(); };",
-        "int main(){Pair p{1, 1}; return p.a - p.b;}",
-    ),
     "CLASS_TEMPLATE_FRIEND_REMOVED": HeaderTrial(
         "Box",
         "template<class T> struct Reader; struct Box { private: int x; template<class> friend struct Reader; };",
@@ -93,12 +87,6 @@ TRIALS = {
         "struct Holder { const int *p; };",
         "int main(){int n = 1; Holder h{&n}; *h.p=0; return n;}",
     ),
-    "FUNC_BECAME_CONSTEVAL": HeaderTrial(
-        "_Z4cubei",
-        "constexpr int cube(int x){return x*x*x;}",
-        "consteval int cube(int x){return x*x*x;}",
-        "int main(int n, char **){return cube(n)-1;}",
-    ),
     "FUNC_CONSTEXPR_REMOVED": HeaderTrial(
         "_Z4cubei",
         "inline constexpr int cube(int x){return x*x*x;}",
@@ -113,13 +101,6 @@ TRIALS = {
         new="1",
     ),
     "METHOD_ACCESS_WIDENED": _widen("int main(){return Box{}.f();}", "_ZN3Box1fEv"),
-    "PUBLIC_CONSTANT_FORM_CHANGED": HeaderTrial(
-        "LIMIT",
-        "#define LIMIT 4",
-        "enum { LIMIT = 4 };",
-        "#ifdef LIMIT\nint main(){}\n#else\nint main(){return 1;}\n#endif",
-        new="1",
-    ),
     "PUBLIC_MACRO_REMOVED": HeaderTrial(
         "LIMIT", "#define LIMIT 4", "", "static_assert(LIMIT==4); int main(){}"
     ),
@@ -147,26 +128,6 @@ TRIALS = {
         "template<class T> int plus(T x){return x+2;}",
         "int main(){return plus(2)-3;}",
         new="1",
-    ),
-    "TEMPLATE_PARAM_LIST_CHANGED": HeaderTrial(
-        "Both",
-        "template<class T, class U> struct Both { T a; };",
-        "template<class T> struct Both { T a; };",
-        "int main(){return Both<int, long>{}.a;}",
-    ),
-    "TYPE_ACCESS_CHANGED": HeaderTrial(
-        "Box::Item",
-        "class Box { public: struct Item { int n; }; };",
-        "class Box { private: struct Item { int n; }; };",
-        "int main(){return Box::Item{}.n;}",
-    ),
-    "TYPE_ACCESS_WIDENED": HeaderTrial(
-        "Box::Item",
-        "class Box { private: struct Item { int n; }; };",
-        "class Box { public: struct Item { int n; }; };",
-        "int main(){return Box::Item{}.n;}",
-        old="reject",
-        new="0",
     ),
     "UNINSTANTIATED_TEMPLATE_REMOVED": HeaderTrial(
         "plus",

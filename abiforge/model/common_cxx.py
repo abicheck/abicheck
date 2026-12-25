@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from abiforge.model.common_edits import Form, Seed, Step, pair
+from abiforge.model.common_members import member_steps
 from abiforge.model.common_more import included_fixtures, included_steps
+from abiforge.model.common_names import same_leaf_alias_steps
+from abiforge.model.common_reach import reach_steps
 from abiforge.model.common_records import included_accessors, record_steps
 from abiforge.model.common_templates import template_steps
 
@@ -145,259 +148,6 @@ def _spelling_steps() -> list[Step]:
     return out
 
 
-# --- members the compiler declares -------------------------------------------
-
-
-def _holder(members: str, source: str = "", client: str = "") -> Form:
-    return Form(
-        f"struct $ {{ {members} int v; }};\nint $_get($ s);",
-        f"int $_get($ s) {{ return s.v; }}\n{source}",
-        client or "$ s; s.v = 3; $ t(s); t = s; r = $_get(t);",
-    )
-
-
-def _member_steps() -> list[Step]:
-    out: list[Step] = []
-    declared = _holder(
-        "$() {} $(const $ &) = default; $ &operator=(const $ &) = default;"
-    )
-    out += [
-        Step(
-            "cxx_defaulted_copies_dropped",
-            "rule_of_zero",
-            declared,
-            _holder("$() {}"),
-            "none",
-            "the compiler declares the same copy operations and adds moves",
-            sibling="cxx_copies_deleted",
-            constructs=("class",),
-            fixture="cxx_copies",
-        ),
-        Step(
-            "cxx_copies_deleted",
-            "rule_of_zero",
-            declared,
-            Form(
-                "struct $ { $() {} $(const $ &) = delete; $ &operator=(const $ &) = "
-                "delete; int v; };\nint $_get(const $ &s);",
-                "int $_get(const $ &s) { return s.v; }",
-            ),
-            "binary",
-            "copying clients do not compile, and the by-value entry point is gone",
-            kinds=(
-                "FUNC_DELETED INLINE_FUNCTION_REMOVED FUNC_REMOVED FUNC_PARAMS_CHANGED",
-            ),
-            sibling="cxx_defaulted_copies_dropped",
-            constructs=("class",),
-            fixture="cxx_copies",
-        ),
-        Step(
-            "cxx_empty_inline_destructor_dropped",
-            "rule_of_zero",
-            Form(
-                "struct $ { ~$() {} int v; };\nint $_get(const $ &s);",
-                "int $_get(const $ &s) { return s.v; }",
-                "$ s; s.v = 3; r = $_get(s);",
-            ),
-            Form(
-                "struct $ { int v; };\nint $_get(const $ &s);",
-                "int $_get(const $ &s) { return s.v; }",
-            ),
-            "none",
-            "the implicit destructor does the same, and no entry point passes the "
-            "class by value",
-            sibling="cxx_destructor_added_to_value_argument",
-            verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-            constructs=("class",),
-        ),
-    ]
-    plain = _holder("")
-    out += [
-        Step(
-            "cxx_destructor_added_to_value_argument",
-            "triviality_and_passing",
-            plain,
-            _holder("~$() {}"),
-            "binary",
-            "a non-trivial destructor moves the argument from a register to memory "
-            "(Itanium C++ ABI 3.1.1)",
-            kinds=(
-                "TRIVIALLY_COPYABLE_LOST VALUE_ABI_TRAIT_CHANGED "
-                "CALLING_CONVENTION_CHANGED",
-            ),
-            sibling="cxx_copy_assignment_added_to_value_argument",
-            edit_classes=("struct/record_triviality_change",),
-            fixture="cxx_value_argument",
-        ),
-        Step(
-            "cxx_copy_assignment_added_to_value_argument",
-            "triviality_and_passing",
-            plain,
-            _holder("$ &operator=(const $ &o) { v = o.v; return *this; }"),
-            "none",
-            "passing depends on the copy and move constructors and the destructor "
-            "only; std::is_trivially_copyable flips",
-            sibling="cxx_destructor_added_to_value_argument",
-            verdict=("NO_CHANGE", "API_BREAK"),
-            edit_classes=("struct/record_triviality_change",),
-            fixture="cxx_value_argument",
-        ),
-    ]
-    based = Form(
-        "struct $_b { int k; };\nstruct $ : $_b { int v; };\nint $_get($ s);",
-        "int $_get($ s) { return s.v; }",
-        "$ s; s.v = 3; r = $_get(s);",
-    )
-    out += [
-        Step(
-            "cxx_destructor_added_to_derived_value_argument",
-            "triviality_and_passing",
-            based,
-            Form(based.header.replace("{ int v", "{ ~$() {} int v"), based.source),
-            "binary",
-            "a base does not make a class non-trivial; the destructor does",
-            kinds=(
-                "TRIVIALLY_COPYABLE_LOST VALUE_ABI_TRAIT_CHANGED "
-                "CALLING_CONVENTION_CHANGED",
-            ),
-            sibling="cxx_base_member_respelled",
-            constructs=("inheritance",),
-            edit_classes=("inheritance/base_layout_changed",),
-            fixture="cxx_derived_value_argument",
-        ),
-        Step(
-            "cxx_copies_deleted_on_derived_value_argument",
-            "triviality_and_passing",
-            based,
-            Form(
-                based.header.replace(
-                    "{ int v",
-                    "{ $() = default; $($ &&) = default; $(const $ &) = delete; int v",
-                ),
-                based.source,
-            ),
-            "source",
-            "a deleted copy beside a trivial move still passes in registers; only "
-            "copying clients fail",
-            kinds=("FUNC_DELETED INLINE_FUNCTION_REMOVED",),
-            sibling="cxx_base_member_respelled",
-            constructs=("inheritance",),
-            edit_classes=("inheritance/base_layout_changed",),
-            fixture="cxx_derived_value_argument",
-        ),
-        Step(
-            "cxx_base_member_respelled",
-            "triviality_and_passing",
-            based,
-            Form(based.header.replace("int k", "signed int k"), based.source),
-            "none",
-            "`signed int` is `int`",
-            sibling="cxx_copies_deleted_on_derived_value_argument",
-            constructs=("inheritance",),
-            edit_classes=("inheritance/base_layout_changed",),
-            fixture="cxx_derived_value_argument",
-        ),
-    ]
-    aggregate = Form(
-        "struct $ { int w; int h; };\nint $_get(const $ *s);",
-        "int $_get(const $ *s) { return s->h; }",
-        "$ s = {1, 2}; r = $_get(&s);",
-    )
-    for name, members, breaks, why, sibling in (
-        (
-            "constructor_added",
-            "$() : w(0), h(0) {}",
-            "source",
-            "a user-provided constructor: `$ s = {1, 2}` no longer compiles",
-            "method_added",
-        ),
-        (
-            "private_member_added",
-            "private: friend int $_peek(const $ *); public:",
-            "none",
-            "a friend and access labels without private data leave an aggregate",
-            "constructor_added",
-        ),
-        (
-            "method_added",
-            "int area() const { return w * h; }",
-            "none",
-            "a member function leaves an aggregate",
-            "constructor_added",
-        ),
-    ):
-        out.append(
-            Step(
-                f"cxx_aggregate_{name}",
-                "aggregate_status",
-                aggregate,
-                Form(
-                    aggregate.header.replace("{ int w", f"{{ {members} int w"),
-                    aggregate.source
-                    + (
-                        "\nint $_peek(const $ *s) { return s->w; }"
-                        * ("$_peek" in members)
-                    ),
-                ),
-                breaks,
-                why.replace("$", "S"),
-                kinds=("AGGREGATE_INITIALIZATION_LOST",) if breaks != "none" else (),
-                sibling=f"cxx_aggregate_{sibling}",
-                constructs=("class",),
-                fixture="cxx_aggregate",
-            )
-        )
-    first_use = Form(
-        "struct $ { int x; int y; };\nint $_get(const $ *s);",
-        "int $_get(const $ *s) { return s->y; }",
-        "$ s; s.x = 1; s.y = 2; r = $_get(&s);",
-    )
-    out += [
-        Step(
-            f"cxx_first_use_of_{name}",
-            "first_use_of_implicit_member",
-            first_use,
-            Form(first_use.header + "\n" + use, first_use.source),
-            "none",
-            "the class text is unchanged; a header use makes the compiler define "
-            "what it already declared",
-            sibling="cxx_default_constructor_deleted",
-            constructs=("class",),
-            fixture="cxx_first_use",
-            point={"use": name},
-        )
-        for name, use in (
-            (
-                "default_constructor",
-                "inline $ $_origin() { $ p; p.x = 0; p.y = 0; return p; }",
-            ),
-            ("copy_assignment", "inline void $_set($ &a, const $ &b) { a = b; }"),
-            ("base_constructor", "struct $_d : $ { $_d() : z(0) {} int z; };"),
-        )
-    ]
-    out.append(
-        Step(
-            "cxx_default_constructor_deleted",
-            "first_use_of_implicit_member",
-            first_use,
-            Form(
-                first_use.header.replace("{ int x", "{ $() = delete; int x"),
-                first_use.source,
-            ),
-            "source",
-            "`$ s;` no longer compiles".replace("$", "S"),
-            kinds=(
-                "INLINE_FUNCTION_REMOVED FUNC_DELETED AGGREGATE_INITIALIZATION_LOST "
-                "DELETED_OVERLOAD_ADDED",
-            ),
-            sibling="cxx_first_use_of_default_constructor",
-            constructs=("class",),
-            fixture="cxx_first_use",
-        )
-    )
-    return out
-
-
 # --- bases and virtual functions ---------------------------------------------
 
 
@@ -484,7 +234,6 @@ def _base_steps() -> list[Step]:
             "both base subobjects move",
             kinds=("BASE_CLASS_POSITION_CHANGED BASE_CLASS_OFFSET_CHANGED",),
             sibling="cxx_empty_bases_reordered",
-            silent="the client reads the bases it wrote itself",
             constructs=("inheritance",),
             edit_classes=("inheritance/base_reorder",),
         ),
@@ -502,7 +251,6 @@ def _base_steps() -> list[Step]:
                 "$ s; s.k = 1; s.x = 2; s.v = 3; r = $_x_of(&s);",
             ),
             "new": Form(fixed.new.header + extra_h, fixed.new.source + extra_s),
-            "silent": "",
         }
     )
     exc = "struct $_root { virtual ~$_root(); int code; };\n"
@@ -541,14 +289,15 @@ def _base_steps() -> list[Step]:
             kinds=("TYPE_SIZE_CHANGED TYPE_BASE_CHANGED",),
             sibling="cxx_intermediate_base_inserted",
             silent="the client catches the exception and creates none",
+            probe="sizeof($)",
             constructs=("inheritance",),
             edit_classes=("inheritance/base_add_nonvirtual",),
             fixture="cxx_exception_leaf",
         ),
     ]
     widened = Form(
-        "struct $_b { virtual ~$_b(); int k; };\nstruct $ : private $_b { $(); int v; };",
-        "$_b::~$_b() {}\n$::$() : v(3) { k = 1; }",
+        "struct $_b { int k; };\nstruct $ : private $_b { $(); int v; };",
+        "$::$() : v(3) { k = 1; }",
         "$ s; r = s.v;",
     )
     out += pair(
@@ -572,8 +321,100 @@ def _base_steps() -> list[Step]:
         breaks="source",
         why="the conversion to the base no longer compiles",
         kinds=("BASE_CLASS_ACCESS_NARROWED",),
-        verdict=("API_BREAK", "BREAKING"),
     )
+
+    def thrown(base: str, more: str = "") -> Form:
+        return Form(
+            "struct $_b { virtual ~$_b(); int k; };\n"
+            f"struct $ : {base} {{ ~$(); {more}}};\nvoid $_throw();\n"
+            "int $_code(const $ &e);",
+            "$_b::~$_b() {}\n$::~$() {}\nvoid $_throw() { $ e; throw e; }\n"
+            "int $_code(const $ &) { return 4; }",
+            "try { $_throw(); } catch (const $_b &) { r = 1; } catch (...) { r = 2; }",
+        )
+
+    out += [
+        Step(
+            "cxx_thrown_base_became_private",
+            "base_access_widened",
+            thrown("public $_b"),
+            thrown("private $_b"),
+            "binary",
+            "a handler for the base matches public bases only, and it reads the "
+            "library's type information: old programs miss the exception",
+            kinds=("BASE_CLASS_ACCESS_NARROWED RTTI_INHERITANCE_CHANGED",),
+            sibling="cxx_thrown_base_gained_method",
+            constructs=("inheritance",),
+            edit_classes=("inheritance/base_access_changed",),
+            fixture="cxx_thrown_base",
+        ),
+        Step(
+            "cxx_thrown_base_gained_method",
+            "base_access_widened",
+            thrown("public $_b"),
+            thrown("public $_b", "int code() const { return 4; } "),
+            "none",
+            "a member function changes neither bases nor vtable",
+            sibling="cxx_thrown_base_became_private",
+            constructs=("inheritance",),
+            edit_classes=("inheritance/base_layout_changed",),
+            fixture="cxx_thrown_base",
+        ),
+    ]
+    locked = "$(const $ &) = delete; $ &operator=(const $ &) = delete;"
+    noncopyable = Form(
+        "struct $_nc { $_nc() {} $_nc(const $_nc &) = delete; "
+        "$_nc &operator=(const $_nc &) = delete; };\n"
+        "class $ : private $_nc { public: $() : v(3) {} int v; };\n"
+        "int $_get(const $ &s);",
+        "int $_get(const $ &s) { return s.v; }",
+        "$ s; r = $_get(s);",
+    )
+    for how, ctor, breaks, why in (
+        (
+            "by_deleted_copies",
+            "$() : v(3) {}",
+            "none",
+            "the class was not copyable before, no client could name the private "
+            "base, and an empty base has no bytes",
+        ),
+        (
+            "and_default_constructor_deleted",
+            "$() = delete;",
+            "source",
+            "`S s;` no longer compiles",
+        ),
+    ):
+        out.append(
+            Step(
+                f"cxx_noncopyable_base_replaced_{how}",
+                "base_list_same_layout",
+                noncopyable,
+                Form(
+                    noncopyable.header.replace(" : private $_nc", "").replace(
+                        "$() : v(3) {}", f"{locked} {ctor}"
+                    ),
+                    noncopyable.source,
+                ),
+                breaks,
+                why,
+                kinds=("FUNC_DELETED INLINE_FUNCTION_REMOVED DELETED_OVERLOAD_ADDED",)
+                if breaks != "none"
+                else (),
+                sibling="cxx_noncopyable_base_replaced_"
+                + (
+                    "and_default_constructor_deleted"
+                    if breaks == "none"
+                    else "by_deleted_copies"
+                ),
+                verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK")
+                if breaks == "none"
+                else None,
+                constructs=("inheritance",),
+                edit_classes=("inheritance/base_remove",),
+                fixture="cxx_noncopyable_base",
+            )
+        )
     pulled = Form(
         "struct $_b { int k; };\nstruct $ : $_b { int twice() const { return 2 * k; } };",
         "",
@@ -677,7 +518,9 @@ def _virtual_steps() -> list[Step]:
             f"struct ${final} {{ {members} int v; }};\n$ *$_new();",
             f"int $::first() {{ return 1; }}\nint $::second() {{ return 2; }}{extra}\n"
             "$ *$_new() { return new $(); }",
-            "$ *p = $_new(); r = p->first() * 10 + p->second(); delete p;",
+            "$ *p = $_new(); r = $_call(p, &$::first) * 10 + $_call(p, &$::second); "
+            "delete p;",
+            "static int $_call($ *p, int ($::*f)()) { return (p->*f)(); }",
         )
 
     base = "virtual int first(); virtual int second();"
@@ -709,8 +552,6 @@ def _virtual_steps() -> list[Step]:
                 "VIRTUAL_METHOD_ADDED",
             ),
             sibling="cxx_virtual_appended_to_final",
-            silent="GCC and Clang call a final class's functions directly; the ABI "
-            "lets a client go through the slot",
             constructs=("class_virtual",),
             edit_classes=("class_virtual/vfunc_inserted",),
             fixture="cxx_final_class",
@@ -881,14 +722,9 @@ def _access_steps() -> list[Step]:
                     "old programs carry their own copy",
                     kinds=(kinds[name],) if seen != "none" else (),
                     sibling=sibling,
-                    verdict=("API_BREAK", "BREAKING")
-                    if seen != "none" and name == "nested_enum_renumbered"
-                    else ("NO_CHANGE", "API_BREAK")
+                    verdict=("NO_CHANGE", "API_BREAK")
                     if name == "inline_method_const" and label == "public"
                     else None,
-                    silent="a rebuilt client prints another value"
-                    if name == "nested_enum_renumbered"
-                    else "",
                     constructs=("class",),
                     point={"member": name, "access": label},
                 )
@@ -1039,6 +875,59 @@ def _namespace_steps() -> list[Step]:
             fixture="cxx_version_namespace",
         ),
     ]
+    f_and_g = f"{f} int g(int v);"
+
+    def with_g(header: str, *defined: str) -> Form:
+        return Form(
+            header,
+            "\n".join(f"int {name}(int v) {{ return v; }}" for name in defined),
+            "r = $_n::f(1) + $_n::g(2);",
+        )
+
+    v1 = ("$_n::v1::f", "$_n::v1::g")
+    out += [
+        Step(
+            f"cxx_version_namespace_{how}",
+            "version_namespace",
+            with_g(f"namespace $_n {{ inline namespace v1 {{ {f_and_g} }} }}", *v1),
+            with_g(
+                f"namespace $_n {{ namespace v1 {{ {f_and_g} }} "
+                f"inline namespace v2 {{ {second} }} }}",
+                *v1,
+                *added,
+            ),
+            breaks,
+            why,
+            kinds=(
+                "FUNC_REMOVED INLINE_NAMESPACE_MOVED INLINE_NAMESPACE_VERSION_BUMPED "
+                "USING_DECLARATION_REMOVED DECLARATION_RENAMED",
+            )
+            if breaks != "none"
+            else (),
+            sibling=f"cxx_version_namespace_{other}",
+            verdict=None if breaks != "none" else ("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
+            constructs=("inline_namespace",),
+            fixture="cxx_version_namespace_two_names",
+        )
+        for how, second, added, breaks, why, other in (
+            (
+                "left_a_name_behind",
+                f,
+                ("$_n::v2::f",),
+                "source",
+                "`n::g` finds nothing: only the demoted v1 declares it. Its symbol stays",
+                "carries_both_names",
+            ),
+            (
+                "carries_both_names",
+                f_and_g,
+                ("$_n::v2::f", "$_n::v2::g"),
+                "none",
+                "every v1 symbol stays; a rebuild picks v2 for both names",
+                "left_a_name_behind",
+            ),
+        )
+    ]
     c_in_ns = Form(
         'namespace $_n { extern "C" int $(int v); }',
         'extern "C" int $_n::$(int v) { return v; }',
@@ -1118,7 +1007,6 @@ def _constant_steps() -> list[Step]:
                 ),
                 sibling=f"{fixture}_respelled_product",
                 verdict=("COMPATIBLE_WITH_RISK", "API_BREAK"),
-                silent="sources compile: the rebuilt value differs",
                 constructs=("header_constant",),
                 fixture=fixture,
                 point={"place": place, "spelling": "another_value"},
@@ -1140,7 +1028,6 @@ def _constant_steps() -> list[Step]:
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED CONSTEXPR_VALUE_CHANGED",),
             sibling="cxx_constant_function_body_respelled",
             verdict=("COMPATIBLE_WITH_RISK", "API_BREAK"),
-            silent="sources compile: the rebuilt value differs",
             constructs=("header_constant",),
             fixture="cxx_constant_function",
         ),
@@ -1191,7 +1078,6 @@ def _constant_steps() -> list[Step]:
                     "ENUM_MEMBER_REMOVED",
                 ),
                 sibling=f"cxx_member_constant_{name}",
-                silent="sources compile: the rebuilt value differs",
                 constructs=("header_constant",),
                 fixture=f"cxx_member_constant_{name}",
             ),
@@ -1208,7 +1094,19 @@ def _constant_steps() -> list[Step]:
             "changes",
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="cxx_version_string_added",
-            silent="sources compile; value and array type differ",
+            constructs=("header_constant",),
+            fixture="cxx_version_string",
+        ),
+        Step(
+            "cxx_version_string_became_pointer",
+            "constant_retyped",
+            Form(version, "", "r = (int)sizeof($_v);"),
+            Form('constexpr const char *$_v = "1.9.0";'),
+            "source",
+            "the characters are the same and the type is another: sizeof and array "
+            "references change",
+            kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
+            sibling="cxx_version_string_added",
             constructs=("header_constant",),
             fixture="cxx_version_string",
         ),
@@ -1274,6 +1172,25 @@ def _constant_steps() -> list[Step]:
             fixture="cxx_helper_inline",
         )
     )
+    out.append(
+        Step(
+            "cxx_helper_became_function_object",
+            "helper_linkage",
+            Form(linkages["constexpr"], "", "int (*f)(int) = $; r = f(2);"),
+            Form(
+                "struct $_fn { constexpr int operator()(int v) const { return v + 1; } };\n"
+                "constexpr $_fn $ = {};"
+            ),
+            "source",
+            "calls compile and a function pointer does not bind; nothing was exported",
+            kinds=(
+                "CPO_KIND_CHANGED INLINE_FUNCTION_REMOVED FUNC_REMOVED "
+                "DECLARATION_RENAMED",
+            ),
+            sibling="cxx_helper_static_inline_to_constexpr",
+            constructs=("inline_function",),
+        )
+    )
     for before in ("constexpr", "inline"):
         old = Form(linkages[before], "", "int v = 2; r = $(v);")
         out += [
@@ -1335,10 +1252,16 @@ def _function_type_steps() -> list[Step]:
         "r = (static_cast<__underlying_type($_e)>($_e::$_B) - 2) < 0; "
         "r += $($_e::$_A);",
     )
+    copyable = Form(
+        "struct $ { $(); $($ &&) noexcept; $(const $ &); int v; };",
+        "$::$() : v(3) {}\n$::$($ &&o) noexcept : v(o.v) {}\n"
+        "$::$(const $ &o) : v(o.v) {}",
+        "$ s; r = s.v * 2 + noexcept($(static_cast<$ &&>(s)));",
+    )
     moved = Form(
         "struct $ { $(); $($ &&) noexcept; int v; };",
         "$::$() : v(3) {}\n$::$($ &&o) noexcept : v(o.v) {}",
-        "$ s; r = s.v;",
+        "$ s; r = s.v * 2 + noexcept($(static_cast<$ &&>(s)));",
     )
     return [
         Step(
@@ -1429,7 +1352,6 @@ def _function_type_steps() -> list[Step]:
             "computes another value",
             kinds=("ENUM_UNDERLYING_SIGNEDNESS_CHANGED",),
             sibling="cxx_unscoped_enum_type_respelled",
-            silent="sources compile: the rebuilt value differs",
             constructs=("enum_fixed_underlying",),
             edit_classes=("enum_fixed_underlying/underlying_type_change",),
             fixture="cxx_enum_sign",
@@ -1456,7 +1378,6 @@ def _function_type_steps() -> list[Step]:
             "another result",
             kinds=("ENUM_UNDERLYING_SIGNEDNESS_CHANGED",),
             sibling="cxx_scoped_enum_type_respelled",
-            silent="sources compile: the rebuilt value differs",
             constructs=("enum_class",),
             edit_classes=("enum_class/underlying_type_change",),
             fixture="cxx_scoped_enum_sign",
@@ -1473,36 +1394,46 @@ def _function_type_steps() -> list[Step]:
             edit_classes=("enum_class/declaration_text_only",),
             fixture="cxx_scoped_enum_sign",
         ),
-        Step(
-            "cxx_move_constructor_lost_noexcept",
-            "constructor_noexcept",
-            moved,
-            Form(
-                moved.header.replace(" noexcept", ""),
-                moved.source.replace(" noexcept", ""),
-            ),
-            "source",
-            "std::vector copies instead of moving, and noexcept() flips",
-            kinds=("FUNC_NOEXCEPT_REMOVED",),
-            sibling="cxx_move_constructor_noexcept_true",
-            verdict=("COMPATIBLE_WITH_RISK", "API_BREAK"),
-            silent="only code that asks `noexcept()` or asserts it stops compiling",
-            edit_classes=("function/exception_spec_change",),
-            fixture="cxx_move_constructor",
-        ),
-        Step(
-            "cxx_move_constructor_noexcept_true",
-            "constructor_noexcept",
-            moved,
-            Form(
-                moved.header.replace(" noexcept", " noexcept(true)"),
-                moved.source,
-            ),
-            "none",
-            "noexcept(true) is noexcept",
-            sibling="cxx_move_constructor_lost_noexcept",
-            edit_classes=("function/declaration_text_only",),
-            fixture="cxx_move_constructor",
+        *(
+            step
+            for fixture, form in (
+                ("cxx_move_constructor", moved),
+                ("cxx_move_beside_copy_constructor", copyable),
+            )
+            for step in (
+                Step(
+                    f"{fixture}_lost_noexcept",
+                    "constructor_noexcept",
+                    form,
+                    Form(
+                        form.header.replace(" noexcept", ""),
+                        form.source.replace(" noexcept", ""),
+                    ),
+                    "source",
+                    "noexcept() flips, and std::vector copies instead of moving",
+                    kinds=("FUNC_NOEXCEPT_REMOVED",),
+                    sibling=f"{fixture}_noexcept_true",
+                    verdict=("COMPATIBLE_WITH_RISK", "API_BREAK"),
+                    edit_classes=("function/exception_spec_change",),
+                    fixture=fixture,
+                    point={"fixture": fixture},
+                ),
+                Step(
+                    f"{fixture}_noexcept_true",
+                    "constructor_noexcept",
+                    form,
+                    Form(
+                        form.header.replace(" noexcept", " noexcept(true)"),
+                        form.source,
+                    ),
+                    "none",
+                    "noexcept(true) is noexcept",
+                    sibling=f"{fixture}_lost_noexcept",
+                    edit_classes=("function/declaration_text_only",),
+                    fixture=fixture,
+                    point={"fixture": fixture},
+                ),
+            )
         ),
     ]
 
@@ -1513,7 +1444,7 @@ CXX_COMMON = Seed(
     steps=(
         *record_steps("c++"),
         *_spelling_steps(),
-        *_member_steps(),
+        *member_steps(),
         *_base_steps(),
         *_virtual_steps(),
         *_access_steps(),
@@ -1521,6 +1452,8 @@ CXX_COMMON = Seed(
         *_constant_steps(),
         *template_steps(),
         *included_steps("cxx"),
+        *reach_steps("c++"),
+        *same_leaf_alias_steps(),
     ),
     included={
         "cxx_rec_included_header": included_accessors("cxx"),

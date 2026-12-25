@@ -14,21 +14,29 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.model import AbiSnapshot
 from abiforge.model import common_patterns as inventory
 from abiforge.model.common_debug_info import (
     MAY_BE_HARMLESS,
     MAY_BREAK,
     SYMBOLS_KEPT,
     UNRECORDED,
+    excuse,
     headerless_rules,
     matching,
 )
 from abiforge.model.common_edits import Form, Seed, Step, check_siblings, covering
 from abiforge.model.common_seeds import COMMON_SEEDS, STEPS
 from abiforge.model.config import Toolchain, default_config
+from abiforge.model.finding import ANY_ENTITY, EntityClaim, EntityRef, Finding
 from abiforge.model.space import edit_classes_without_operator
 from abiforge.operators import OP_BY_NAME
 from abiforge.operators.common import COMMON_OPERATORS, CORPUS_OPERATORS
+from abiforge.run import cells
+from abiforge.run.cells import CellContext
+from abiforge.run.common_debug_info import _targets
+from abiforge.run.common_oracle import Observed, problem
+from abiforge.run.harness import Built
 
 pytestmark = pytest.mark.platform_independent_matrix
 
@@ -146,3 +154,106 @@ def test_an_excuse_reaches_no_lane_with_headers(name) -> None:
     for rule in headerless_rules(STEPS[name][1]):
         assert not rule.when(config)
         assert rule.when(config.with_(evidence="binary"))
+
+
+@pytest.mark.parametrize(
+    ("breaks", "silent", "probe", "seen", "accepted"),
+    [
+        # A break the old client shows needs no excuse, and gets none.
+        ("source", False, "", Observed(True, True, False), True),
+        ("source", True, "sizeof($)", Observed(True, True, False, probed=True), False),
+        ("binary", True, "sizeof($)", Observed(False, True, True, probed=True), False),
+        # A break it does not show needs a measurement that tells the forms apart.
+        ("source", False, "", Observed(True, True, True), False),
+        ("source", True, "", Observed(True, True, True), False),
+        ("source", True, "sizeof($)", Observed(True, True, True), False),
+        ("source", True, "sizeof($)", Observed(True, True, True, probed=True), True),
+        ("binary", True, "sizeof($)", Observed(True, True, True, probed=True), True),
+        # Less than what the client shows is never accepted.
+        ("source", True, "sizeof($)", Observed(False, True, True, probed=True), False),
+        ("none", False, "", Observed(True, False, True), False),
+        ("none", False, "", Observed(True, True, True), True),
+    ],
+)
+def test_an_unshown_break_needs_a_measurement(
+    breaks, silent, probe, seen, accepted
+) -> None:
+    step = Step(
+        "a",
+        "p",
+        Form("int $;"),
+        Form("long $;"),
+        breaks,
+        "x",
+        silent=silent,
+        probe=probe,
+    )
+    assert (problem(step, seen) is None) is accepted
+
+
+@pytest.mark.parametrize("impact", ["COMPATIBLE", "BREAKING"])
+def test_a_kind_forbidden_everywhere_is_found_on_any_subject(impact) -> None:
+    claim = EntityClaim(EntityRef(ANY_ENTITY), False, frozenset({"BAD"}))
+    said = claim.violation(
+        (Finding("GOOD", "f"), Finding("BAD", "g", impact=impact)), {}
+    )
+    assert said == f"false claim BAD on {ANY_ENTITY}"
+    assert claim.violation((Finding("GOOD", "f", impact=impact),), {}) is None
+
+
+def test_the_debug_info_lane_keeps_every_forbidden_kind() -> None:
+    """Evidence that cannot show the edit excuses silence, never a false cause."""
+    claim = EntityClaim(EntityRef(ANY_ENTITY), False, frozenset({"BAD"}))
+    excused = [step for _, step in STEPS.values() if excuse(step)]
+    assert {step.compatible for step in excused} == {True, False}
+    for step in excused:
+        for rule in headerless_rules(step, (claim,)):
+            assert rule.changes["claims"] == (claim,)
+    by_name = {op.name: op for op in COMMON_OPERATORS}
+    for name, (_, step) in STEPS.items():
+        stated = [c.kinds for c in by_name[name].claims if not c.required]
+        assert stated == ([frozenset(step.forbids)] if step.forbids else [])
+
+
+def test_a_stored_baseline_is_read_back_once(tmp_path, monkeypatch) -> None:
+    built = Built(tmp_path, tmp_path / "l.so", tmp_path / "l.h", AbiSnapshot("l", "1"))
+    context = CellContext.at(tmp_path / "cells", stored=True)
+    stored = context.baseline(built)
+    assert stored.snapshot is not built.snapshot
+    assert stored.snapshot.library == "l"
+    assert (tmp_path / "saved.json").is_file()
+    assert context.baseline(built) is stored
+
+    def refuse(*_: object) -> None:
+        raise TypeError("cannot write")
+
+    monkeypatch.setattr(cells, "round_trip_snapshot", refuse)
+    other = Built(tmp_path, tmp_path / "m.so", tmp_path / "l.h", built.snapshot)
+    with pytest.raises(TypeError, match="cannot write"):
+        context.baseline(other)
+
+
+def test_debug_info_references_are_told_apart_by_what_they_stand_for() -> None:
+    """Two typedefs `T` differ by their target; a cycle ends."""
+
+    def entry(offset: str, tag: str, name: str = "", type_: str = "") -> list[str]:
+        lines = [f" <1><{offset}>: Abbrev Number: 3 ({tag})"]
+        if name:
+            lines.append(f"    <{offset}>   DW_AT_name        : {name}")
+        if type_:
+            lines.append(f"    <{offset}>   DW_AT_type        : <0x{type_}>")
+        return lines
+
+    seen = _targets(
+        [
+            *entry("10", "DW_TAG_base_type", "int"),
+            *entry("20", "DW_TAG_base_type", "float"),
+            *entry("30", "DW_TAG_typedef", "T", "10"),
+            *entry("40", "DW_TAG_typedef", "T", "20"),
+            *entry("50", "DW_TAG_pointer_type", type_="40"),
+            *entry("60", "DW_TAG_pointer_type", type_="60"),
+        ]
+    )
+    assert seen["30"] != seen["40"]
+    assert seen["50"].endswith(seen["40"]) and seen["50"] != seen["40"]
+    assert seen["60"] == "DW_TAG_pointer_type of ref"

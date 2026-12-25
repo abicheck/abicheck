@@ -17,6 +17,8 @@ from abiforge.model.common_more import (
     included_fixtures,
     included_steps,
 )
+from abiforge.model.common_names import alias_definition_steps
+from abiforge.model.common_reach import reach_steps
 from abiforge.model.common_records import included_accessors, record_steps
 
 _X86 = frozenset({"x86_64", "amd64"})
@@ -561,6 +563,65 @@ def _constant_steps() -> list[Step]:
             point={"shape": "lowercase", "edit": "added"},
         ),
     ]
+
+    def real(value: str) -> Form:
+        return Form(
+            f"#define $_RATE {value}\nint $_is(double v);",
+            f"int $_is(double v) {{ return v == {value}; }}",
+            "r = $_is($_RATE);",
+        )
+
+    # A header that starts to include another one brings its macros along.
+    wider = macro("1", "$_MAX")
+    include = "#include <limits.h>\n"
+    for shape, old, changed, kept in (
+        ("floating", real("3.25"), real("3.5"), real("(3.0 + 0.25)")),
+        (
+            "beside_new_include",
+            wider,
+            Form(include + macro("2", "$_MAX").header, macro("2").source),
+            Form(include + wider.header, wider.source),
+        ),
+        # Its text belongs in the header that the public one includes.
+        ("in_included_header", wider, macro("2", "$_MAX"), macro("0x1", "$_MAX")),
+    ):
+        fixture = f"c_macro_{shape}"
+        out += [
+            Step(
+                f"{fixture}_{how}",
+                "public_macro_value",
+                old,
+                new,
+                breaks,
+                why,
+                kinds=("PUBLIC_MACRO_VALUE_CHANGED CONSTANT_CHANGED",)
+                if breaks != "none"
+                else (),
+                sibling=f"{fixture}_{other}",
+                verdict=("API_BREAK", "BREAKING")
+                if breaks != "none"
+                else ("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
+                constructs=("header_constant",),
+                fixture=fixture,
+                point={"shape": shape, "edit": how},
+            )
+            for how, new, breaks, why, other in (
+                (
+                    "changed",
+                    changed,
+                    "binary",
+                    "clients compiled the old value in and the library tests the new one",
+                    "kept",
+                ),
+                (
+                    "kept",
+                    kept,
+                    "none",
+                    "the macro's value is the same",
+                    "changed",
+                ),
+            )
+        ]
     use = "r = $_LIMIT;"
     # In C a const object is no constant expression (C17 6.6), so an array bound
     # tells the two constant forms from it.
@@ -623,14 +684,9 @@ def _constant_steps() -> list[Step]:
                     "TYPE_REMOVED VAR_REMOVED PUBLIC_MACRO_REMOVED "
                     "ENUM_MEMBER_REMOVED ENUM_MEMBER_VALUE_CHANGED",
                 ),
-                # A changed enumerator value counts as a break: old and new
-                # programs disagree about what the number means.
-                verdict=("API_BREAK", "BREAKING"),
                 sibling=f"c_constant_{old_form}_to_macro"
                 if old_form != "macro"
                 else "c_constant_macro_to_enumerator",
-                silent="old programs keep their copy and old sources compile: only the "
-                "rebuilt value differs",
                 constructs=("header_constant",),
                 fixture=f"c_constant_{old_form}",
                 point={"from": old_form, "to": "other_value"},
@@ -655,7 +711,6 @@ def _constant_steps() -> list[Step]:
             "no symbol exists",
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="c_version_string_added",
-            silent="sources compile; the constant's value and array type differ",
             constructs=("header_constant",),
             fixture="c_version_string",
         ),
@@ -704,6 +759,7 @@ def _function_steps() -> list[Step]:
     )
     # A contract attribute, by spelling. The promise is what matters: a client
     # compiled under noreturn has no code after the call.
+    leaves = "{ longjmp(*(jmp_buf *)env, 2); }"
     for attribute, spellings in {
         "const": ("__attribute__((const))",),
         "pure": ("__attribute__((__pure__))",),
@@ -713,17 +769,21 @@ def _function_steps() -> list[Step]:
         ),
     }.items():
         first = spellings[0]
-        ret = "void" if attribute == "noreturn" else "int"
-        body = "{ (void)v; for (;;) { } }" if ret == "void" else "{ return v + 1; }"
+        leaving = attribute == "noreturn"
+        decl = "void $(void *env)" if leaving else "int $(int v)"
+        include = "#include <setjmp.h>\n" if leaving else ""
+        # After a call that cannot return a client has no code of its own.
         with_it = Form(
-            f"{ret} $(int v) {first};",
-            f"{ret} $(int v) {body}",
-            "r = 1; if (r == 2) { $(2); }" if ret == "void" else "r = $(2);",
+            f"{decl} {first};",
+            f"{include}{decl} {leaves if leaving else '{ return v + 1; }'}",
+            "if (setjmp($_env) != 0) r = 2; else { $(&$_env); r = 5; }"
+            if leaving
+            else "r = $(2);",
+            f"{include}static jmp_buf $_env;" if leaving else "",
         )
         without = Form(
-            f"{ret} $(int v);",
-            f"{ret} $(int v) {'{ (void)v; }' if ret == 'void' else body}",
-            with_it.client,
+            f"{decl};",
+            f"{decl} {{ (void)env; }}" if leaving else with_it.source,
         )
         fixture = f"c_attribute_{attribute}"
         out.append(
@@ -732,13 +792,22 @@ def _function_steps() -> list[Step]:
                 "function_contract_attribute",
                 with_it,
                 without,
-                "source",
-                "clients were compiled on the promise: they may have dropped a call or "
-                "the code after it",
+                "binary" if leaving else "source",
+                "the function returns into an old client that has no code after the call"
+                if leaving
+                else "clients were compiled on the promise and may have dropped a call",
                 kinds=("FUNC_CONTRACT_ATTRIBUTE_REMOVED",),
                 sibling=f"{fixture}_respelled",
-                verdict=("COMPATIBLE_WITH_RISK", "COMPATIBLE_WITH_RISK"),
-                silent="the break needs a call the client's compiler optimized",
+                # The header says that the promise is gone, not that the function
+                # now breaks it, so a risk is the least a report owes.
+                verdict=("COMPATIBLE_WITH_RISK", None)
+                if leaving
+                else ("COMPATIBLE_WITH_RISK", "COMPATIBLE_WITH_RISK"),
+                silent=""
+                if leaving
+                else "only an optimizing compiler drops the call, and the function "
+                "still does what it promised",
+                probe="" if leaving else "($(2), 1)",
                 edit_classes=("function/attribute_change",),
                 fixture=fixture,
                 point={"attribute": attribute, "edit": "removed"},
@@ -879,9 +948,9 @@ def _function_steps() -> list[Step]:
         ),
         (
             "parameter_added",
-            callback(cc, "$_CC", "int, long", "2, 3"),
+            callback(cc, "$_CC", "long, int", "3, 2"),
             "binary",
-            "the callback type gains a parameter behind the same macro",
+            "the callback type gains a parameter in front, behind the same macro",
             "macro_renamed",
         ),
     ):
@@ -900,9 +969,6 @@ def _function_steps() -> list[Step]:
                 if breaks != "none"
                 else (),
                 sibling=f"c_callback_{sibling}",
-                silent="the callee ignores the extra argument"
-                if name == "parameter_added"
-                else "",
                 host_arch=_X86,
                 edit_classes=("function/calling_convention_change",)
                 if name == "convention_dropped"
@@ -956,9 +1022,6 @@ def _function_steps() -> list[Step]:
                     "PARAM_POINTEE_QUALIFIER_CHANGED PARAM_POINTEE_QUALIFIER_ADDED",
                 ),
                 sibling=f"c_spell_{'pointer_parameter' if slot != 'field' else 'field'}_stdint",
-                silent=""
-                if slot == "callback_parameter"
-                else "C compilers warn about the lost qualifier and accept it",
                 constructs=(
                     {
                         "variable": "variable",
@@ -1106,11 +1169,12 @@ def _data_steps() -> list[Step]:
                 old,
                 Form(f"{before}extern {decl}{attr};", f"{decl}{attr} {init};"),
                 "binary",
-                "clients rebuilt against the header assume 64-byte alignment that a "
-                "copy relocation of an old program does not give",
+                "an old program that copies the object places it at the old alignment, "
+                "and the rebuilt library may rely on the new one",
                 kinds=("VAR_ALIGNMENT_CHANGED",),
                 sibling=f"c_variable_alignment_{kind}_restated",
-                silent="no old client of this oracle uses the alignment",
+                silent="the linker may place the copy on a 64-byte boundary by chance",
+                probe="__alignof__($)",
                 constructs=("variable",),
                 edit_classes=("variable/alignment_change",),
                 fixture=f"c_variable_alignment_{kind}",
@@ -1258,7 +1322,7 @@ def _return_steps() -> list[Step]:
     for name, params, args in (
         ("named", "int v", "1"),
         ("unnamed", "int", "1"),
-        ("opaque_pointer", "struct $_h *", "0"),
+        ("opaque_pointer", "struct $_h *", "(struct $_h *)0"),
     ):
         before = "struct $_h;\n" if name == "opaque_pointer" else ""
         body = (
@@ -1271,7 +1335,7 @@ def _return_steps() -> list[Step]:
             f"{before}void $({params});\nint $_seen(void);",
             f"static int $_n;\nvoid $({body}) {{ (void)v; $_n++; }}\n"
             "int $_seen(void) { return $_n; }",
-            f"$({args}); r = $_seen();",
+            f"void (*f)({params}) = $; f({args}); r = $_seen();",
         )
         out += [
             Step(
@@ -1288,7 +1352,6 @@ def _return_steps() -> list[Step]:
                 "changes type. Parameter names are not part of either",
                 kinds=("FUNC_RETURN_CHANGED",),
                 sibling=f"{fixture}_renamed",
-                silent="the client calls the function and takes no pointer to it",
                 edit_classes=("function/return_retyped",),
                 fixture=fixture,
                 point={"parameters": name},
@@ -1318,63 +1381,6 @@ def _return_steps() -> list[Step]:
     return out
 
 
-#: A function whose type reaches the edited record through ``via``: the report
-#: must name the function, or a consumer check calls a broken client safe.
-_REACH: dict[str, tuple[str, str]] = {
-    "typedef_with_other_tag": ("typedef struct $ $_a;", "$_a *"),
-    "enclosing_record": ("struct $_o { struct $ in; };", "struct $_o *"),
-    "pointer_member": ("struct $_o { struct $ *in; };", "struct $_o *"),
-    "tag": ("", "struct $ *"),
-}
-
-
-def _reach_steps() -> list[Step]:
-    out = []
-    for via, (between, param) in _REACH.items():
-
-        def form(body: str) -> Form:
-            return Form(
-                f"struct $ {{ {body} }};\n"
-                + (between + "\n" if between else "")
-                + f"unsigned long $_use({param});\nunsigned long $_size(void);",
-                f"unsigned long $_use({param}p) {{ (void)p; return sizeof(struct $); }}\n"
-                "unsigned long $_size(void) { return $_use(0); }",
-                "r = $_size() == sizeof(struct $);",
-            )
-
-        out.append(
-            Step(
-                f"c_reach_{via}_grown",
-                "affected_functions_named",
-                form("int x; int y;"),
-                form("int x; int y; int z;"),
-                "binary",
-                "the function reads the grown record, whatever name its parameter uses",
-                kinds=("TYPE_SIZE_CHANGED",),
-                sibling=f"c_reach_{via}_respelled",
-                affects="$_use",
-                edit_classes=("struct/insert_tail_shifts",),
-                fixture=f"c_reach_{via}",
-                point={"via": via},
-            )
-        )
-        out.append(
-            Step(
-                f"c_reach_{via}_respelled",
-                "affected_functions_named",
-                form("int x; int y;"),
-                form("signed int x; int y;"),
-                "none",
-                "`signed int` is `int`",
-                sibling=f"c_reach_{via}_grown",
-                edit_classes=("struct/declaration_text_only",),
-                fixture=f"c_reach_{via}",
-                point={"via": via},
-            )
-        )
-    return out
-
-
 C_COMMON = Seed(
     name="c_common",
     lang="c",
@@ -1387,17 +1393,19 @@ C_COMMON = Seed(
         *_function_steps(),
         *_data_steps(),
         *_return_steps(),
-        *_reach_steps(),
+        *reach_steps("c"),
+        *alias_definition_steps("c"),
         *included_steps("c"),
         *enum_representation_steps(),
         *accessor_steps(),
         *flexible_tail_steps(),
         *callback_member_steps(),
     ),
-    prologue=("#include <stdint.h>",),
+    prologue=("#include <stddef.h>", "#include <stdint.h>"),
     included={
         "c_rec_included_header": included_accessors("c"),
         **dict.fromkeys(included_fixtures("c"), ""),
+        "c_macro_in_included_header": "",
     },
 )
 
@@ -1424,7 +1432,6 @@ def _versions() -> tuple[Step, ...]:
             "old programs stay bound to the retained V1; rebuilt ones get V2",
             kinds=("FUNC_PARAMS_CHANGED FUNC_RETURN_CHANGED",),
             sibling="c_versions_new_default_same_signature",
-            silent="C converts the argument: sources compile to another call",
             edit_classes=("function/version_change",),
             fixture="c_versions",
         ),

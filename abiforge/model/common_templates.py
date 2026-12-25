@@ -10,6 +10,14 @@ from __future__ import annotations
 
 from abiforge.model.common_edits import Form, Step
 
+#: What a report may not say when only the arguments of a use change.
+TEMPLATE_KEPT = (
+    "MANDATORY_TEMPLATE_PARAM_ADDED",
+    "TEMPLATE_PARAM_LIST_CHANGED",
+    "TEMPLATE_PARAM_DEFAULT_CHANGED",
+    "DEFAULT_TEMPLATE_ARG_CHANGED",
+)
+
 #: kind -> (declaration with ``{H}`` for the head, client using ``{A}`` as the
 #: arguments, whether the use can deduce the first argument).
 _KINDS: dict[str, tuple[str, str]] = {
@@ -320,18 +328,95 @@ _PATTERNS: dict[str, tuple[str, str, str, str, str, str]] = {
 }
 
 
+_UNLIKE_LAYOUT = (
+    "translation units built against the two headers disagree about the layout"
+)
+_PATTERNS.update(
+    {
+        "nested_struct_lost_member": (
+            "T v; struct In { int a; int b; };",
+            "T v; struct In { int a; };",
+            "typename $<int>::In n; n.b = 3; r = n.b;",
+            "source",
+            "TYPE_FIELD_REMOVED TYPE_SIZE_CHANGED TEMPLATE_BODY_CHANGED",
+            "the nested struct of every specialization lost a member",
+        ),
+        "nested_struct_removed": (
+            "T v; struct In { int a; };",
+            "T v;",
+            "typename $<int>::In n; n.a = 3; r = n.a;",
+            "source",
+            "TYPE_REMOVED TEMPLATE_BODY_CHANGED",
+            "the nested struct is gone from every specialization",
+        ),
+        "hidden_friend_removed": (
+            "T v; friend bool operator==(const $ &a, const $ &b) { return a.v == b.v; }",
+            "T v;",
+            "$<int> a, b; a.v = b.v = 1; r = a == b;",
+            "source",
+            "HIDDEN_FRIEND_REMOVED INLINE_FUNCTION_REMOVED FUNC_REMOVED "
+            "TEMPLATE_BODY_CHANGED",
+            "the comparison finds no operator",
+        ),
+        "constructor_became_explicit": (
+            "T v; $(T a) : v(a) {}",
+            "T v; explicit $(T a) : v(a) {}",
+            "$<int> s = 3; r = s.v;",
+            "source",
+            "CTOR_EXPLICIT_ADDED",
+            "copy-initialization needs an implicit constructor",
+        ),
+        "fields_reordered": (
+            "T v; char c;",
+            "char c; T v;",
+            "r = (int)__builtin_offsetof($<int>, v);",
+            "source",
+            "TYPE_FIELD_OFFSET_CHANGED TEMPLATE_BODY_CHANGED",
+            _UNLIKE_LAYOUT,
+        ),
+        "alignment_raised": (
+            "T v;",
+            "T v;",
+            "r = (int)alignof($<int>);",
+            "source",
+            "TYPE_ALIGNMENT_CHANGED TYPE_SIZE_CHANGED TEMPLATE_BODY_CHANGED",
+            _UNLIKE_LAYOUT,
+        ),
+        "partial_specialization_removed": (
+            "T v; static int kind() { return 1; }",
+            "T v; static int kind() { return 1; }",
+            "r = $<int *>::pointee();",
+            "source",
+            "TYPE_REMOVED UNINSTANTIATED_TEMPLATE_REMOVED TEMPLATE_BODY_CHANGED "
+            "INLINE_FUNCTION_REMOVED FUNC_REMOVED",
+            "a pointer argument now selects the primary template",
+        ),
+    }
+)
+#: member edit -> (old, new) class head, for an edit outside the member list.
+_HEAD_EDITS = {
+    "became_final": ("$", "$ final"),
+    "alignment_raised": ("$", "alignas(32) $"),
+}
+#: member edit -> what follows the old class.
+_AFTER = {
+    "partial_specialization_removed": "\ntemplate <class T> struct $<T *> "
+    "{ T *v; static int pointee() { return 2; } };",
+}
+
+
 def _pattern_steps() -> list[Step]:
     out = []
     for edit, (old, new, client, breaks, kinds, why) in _PATTERNS.items():
-        final = " final" if edit == "became_final" else ""
+        head, new_head = _HEAD_EDITS.get(edit, ("$", "$"))
         body = new or old
-        silent = {
-            "constant_changed": "sources compile: the rebuilt value differs",
-            "enumerator_changed": "sources compile: the rebuilt value differs",
-        }.get(edit, "")
         verdict = {
-            "constant_changed": ("COMPATIBLE_WITH_RISK", "BREAKING"),
-            "enumerator_changed": ("COMPATIBLE_WITH_RISK", "BREAKING"),
+            "constant_changed": ("COMPATIBLE_WITH_RISK", "API_BREAK"),
+            "enumerator_changed": ("COMPATIBLE_WITH_RISK", "API_BREAK"),
+            # Clients of one process may exchange the object without the library.
+            "nested_struct_lost_member": ("API_BREAK", "BREAKING"),
+            "fields_reordered": ("COMPATIBLE_WITH_RISK", "BREAKING"),
+            "alignment_raised": ("COMPATIBLE_WITH_RISK", "BREAKING"),
             "pure_virtual_added": ("API_BREAK", "BREAKING"),
             "method_added": ("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
         }.get(edit)
@@ -339,8 +424,13 @@ def _pattern_steps() -> list[Step]:
             Step(
                 f"cxx_pattern_{edit}",
                 "uninstantiated_template_member",
-                Form(f"template <class T> struct $ {{ {old} }};", "", client),
-                Form(f"template <class T> struct ${final} {{ {body} }};"),
+                Form(
+                    f"template <class T> struct {head} {{ {old} }};"
+                    + _AFTER.get(edit, ""),
+                    "",
+                    client,
+                ),
+                Form(f"template <class T> struct {new_head} {{ {body} }};"),
                 breaks,
                 why,
                 kinds=(kinds,) if kinds else (),
@@ -348,7 +438,6 @@ def _pattern_steps() -> list[Step]:
                 if breaks != "none"
                 else "cxx_pattern_static_member_removed",
                 verdict=verdict,
-                silent=silent,
                 constructs=("template",),
                 edit_classes=("template/definition_changed",),
                 point={"member": edit},
@@ -501,6 +590,7 @@ def _pattern_steps() -> list[Step]:
             "binary",
             "another specialization is another type and another mangled name",
             kinds=("FUNC_PARAMS_CHANGED FUNC_REMOVED FUNC_REMOVED_ELF_ONLY",),
+            forbids=TEMPLATE_KEPT,
             sibling="cxx_template_argument_alias_template",
             constructs=("template",),
             edit_classes=("template/argument_renamed",),
@@ -511,5 +601,107 @@ def _pattern_steps() -> list[Step]:
     return out
 
 
+def _use_steps() -> list[Step]:
+    """Other arguments at a use: the template itself never changes."""
+    vec = "template <class T, int N> struct $_v { T d[N]; int n; };\n"
+    pack = "template <class... A> struct $_v { int n; };\n"
+    body = "int $();\ninline int $_in() {{ {0} v = {{}}; v.n = 3; {0} w; w = v; return w.n; }}"
+    taken = "int $(const {0} *p);"
+
+    def inline(template: str, use: str) -> Form:
+        return Form(template + body.format(use), "int $() { return 1; }", "r = $_in();")
+
+    def exported(use: str) -> Form:
+        return Form(
+            pack + taken.format(use),
+            f"int $(const {use} *p) {{ return p->n; }}",
+            f"{use} v; v.n = 3; r = $(&v);",
+        )
+
+    out = []
+    for name, template, old, new in (
+        ("value", vec, "$_v<int, 4>", "$_v<int, 8>"),
+        ("pack", pack, "$_v<int>", "$_v<int, int>"),
+    ):
+        out.append(
+            Step(
+                f"cxx_template_use_in_inline_body_{name}",
+                "template_use",
+                inline(template, old),
+                inline(template, new),
+                "none",
+                "the arguments change inside one body; every client holds its own copy",
+                forbids=TEMPLATE_KEPT,
+                sibling="cxx_template_use_in_signature_pack",
+                verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
+                constructs=("template",),
+                edit_classes=("template/argument_renamed",),
+                point={"use": f"inline_{name}"},
+            )
+        )
+    out.append(
+        Step(
+            "cxx_template_use_in_signature_pack",
+            "template_use",
+            exported("$_v<int>"),
+            exported("$_v<int, int>"),
+            "binary",
+            "another specialization, another mangled name; the pack took any number "
+            "of arguments before",
+            kinds=("FUNC_PARAMS_CHANGED FUNC_REMOVED FUNC_REMOVED_ELF_ONLY",),
+            forbids=TEMPLATE_KEPT,
+            sibling="cxx_template_use_in_inline_body_pack",
+            constructs=("template",),
+            edit_classes=("template/argument_renamed",),
+            point={"use": "signature_pack"},
+        )
+    )
+
+    def instantiated(head: str) -> Form:
+        return Form(
+            f"{head} T $(T v);\nextern template int $<int>(int);",
+            f"{head.replace(' = int', '')} T $(T v) {{ return v + 1; }}\n"
+            "template int $<int>(int);",
+            "r = $(2);",
+        )
+
+    out += [
+        Step(
+            "cxx_exported_instantiation_gained_defaulted_parameter",
+            "template_use",
+            instantiated("template <class T>"),
+            instantiated("template <class T, class U = int>"),
+            "binary",
+            "sources compile, and the instantiation's symbol names the new argument",
+            kinds=(
+                "FUNC_REMOVED FUNC_REMOVED_ELF_ONLY FUNC_PARAMS_CHANGED "
+                "INSTANTIATION_MISSING_FROM_BINARY",
+            ),
+            forbids=("MANDATORY_TEMPLATE_PARAM_ADDED",),
+            sibling="cxx_exported_instantiation_parameter_renamed",
+            constructs=("template",),
+            edit_classes=("template/param_added_defaulted",),
+            fixture="cxx_exported_instantiation",
+        ),
+        Step(
+            "cxx_exported_instantiation_parameter_renamed",
+            "template_use",
+            instantiated("template <class T>"),
+            Form(
+                "template <class V> V $(V v);\nextern template int $<int>(int);",
+                instantiated("template <class T>").source,
+            ),
+            "none",
+            "a template parameter's name is part of no contract",
+            forbids=TEMPLATE_KEPT,
+            sibling="cxx_exported_instantiation_gained_defaulted_parameter",
+            constructs=("template",),
+            edit_classes=("template/definition_changed",),
+            fixture="cxx_exported_instantiation",
+        ),
+    ]
+    return out
+
+
 def template_steps() -> tuple[Step, ...]:
-    return (*_head_steps(), *_default_steps(), *_pattern_steps())
+    return (*_head_steps(), *_default_steps(), *_pattern_steps(), *_use_steps())

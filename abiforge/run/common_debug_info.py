@@ -30,10 +30,43 @@ _REWRITES = (
     ),
     (re.compile(r"^\s*(<\w+>)?<\w+>:?"), r"\1"),
     (re.compile(r"Abbrev Number: \d+"), ""),
-    (re.compile(r"<0x\w+>"), "<ref>"),
     (re.compile(r"(DW_AT_(?:location|frame_base)).*"), r"\1"),
     (re.compile(r"\s+"), " "),
 )
+
+
+_DIE = re.compile(r"^\s*<\w+><(\w+)>: Abbrev Number: \d+ \((DW_TAG_\w+)\)")
+_REF = re.compile(r"<0x(\w+)>")
+
+
+def _targets(lines: list[str]) -> dict[str, str]:
+    """offset -> the tag, name and pointed-to types of the entry there.
+
+    An entry that starts to refer to another one of the same shape differs only
+    here: two typedefs of one last name are told apart by what they stand for.
+    """
+    entries: dict[str, dict[str, str]] = {}
+    current: dict[str, str] = {}
+    for line in lines:
+        if die := _DIE.match(line):
+            current = entries[die[1]] = {"tag": die[2]}
+        elif "DW_AT_name" in line:
+            for pattern, text in _REWRITES:
+                line = pattern.sub(text, line)
+            current["name"] = line.split(":", 1)[-1].strip()
+        elif "DW_AT_type" in line and (ref := _REF.search(line)):
+            current["type"] = ref[1]
+
+    def describe(offset: str, seen: frozenset[str]) -> str:
+        entry = entries.get(offset)
+        if entry is None or offset in seen:
+            return "ref"
+        label = f"{entry['tag']} {entry.get('name', '')}".strip()
+        if "type" not in entry:
+            return label
+        return f"{label} of {describe(entry['type'], seen | {offset})}"
+
+    return {offset: describe(offset, frozenset()) for offset in entries}
 
 
 def _records(library: Path) -> list[str]:
@@ -44,9 +77,11 @@ def _records(library: Path) -> list[str]:
         check=True,
     ).stdout
     lines = []
+    targets = _targets(dump.splitlines())
     for line in dump.splitlines():
         if "DW_" not in line or _POSITION.search(line):
             continue
+        line = _REF.sub(lambda ref: f"[{targets.get(ref[1], 'ref')}]", line)
         for pattern, text in _REWRITES:
             line = pattern.sub(text, line)
         lines.append(line.strip())

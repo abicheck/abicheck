@@ -46,6 +46,34 @@ SURFACE = {
 # A target is a setup and subject, never the first observed finding for a kind.
 # Registry obligations additionally require the operator itself to demand the kind.
 REGISTRY = {
+    "AGGREGATE_INITIALIZATION_LOST": Target(
+        "cxx_common", "cxx_aggregate_constructor_added", "cm_cxx_aggregate"
+    ),
+    "FUNC_BECAME_CONSTEVAL": Target(
+        "cxx_common",
+        "cxx_constexpr_became_consteval",
+        "_Z26cm_cxx_immediate_constexpri",
+    ),
+    "PUBLIC_CONSTANT_FORM_CHANGED": Target(
+        "cxx_common",
+        "cxx_member_constant_enumerator_to_constexpr",
+        "cm_cxx_member_constant_enumerator_to_constexpr::kSize",
+    ),
+    "TEMPLATE_PARAM_LIST_CHANGED": Target(
+        "cxx_common",
+        "cxx_head_member_of_class_kind_changed",
+        "cm_cxx_head_member_of_class_type_c::In",
+    ),
+    "TYPE_ACCESS_CHANGED": Target(
+        "cxx_common",
+        "cxx_nested_struct_became_private",
+        "cm_cxx_nested_struct_became_private_c::In",
+    ),
+    "TYPE_ACCESS_WIDENED": Target(
+        "cxx_common",
+        "cxx_nested_typedef_became_public",
+        "cm_cxx_nested_typedef_became_public_c::In",
+    ),
     "USING_DECLARATION_REMOVED": Target(
         "cxx_names", "using_declaration_dropped", "NmUd::g"
     ),

@@ -23,6 +23,7 @@ from fnmatch import fnmatchcase
 from abiforge.model.common_edits import Step
 from abiforge.model.config import Config
 from abiforge.model.expect import Rule
+from abiforge.model.finding import EntityClaim
 
 __all__ = [
     "MAY_BE_HARMLESS",
@@ -53,7 +54,7 @@ UNRECORDED: Mapping[str, str] = {
     "cxx_inline_*": "an uncalled inline function is left out",
     "cxx_*_became_consteval": "an uncalled function is left out",
     "cxx_*constexpr_dropped": "debug info does not record constexpr",
-    "cxx_move_constructor_lost_noexcept": "debug info does not record noexcept",
+    "cxx_move_*_lost_noexcept": "debug info does not record noexcept",
     "cxx_secondary_base_override_*": "a class no code uses is left out",
     "cxx_enable_if_tightened": "a template is recorded per instance",
     "cxx_head_*": "a template is recorded per instance",
@@ -79,6 +80,9 @@ MAY_BE_HARMLESS: Mapping[str, str] = {
     "cxx_moved_*_name_gone": _UNUSED,
     "c_constant_*": _LOCAL,
     "c*_version_string_grew": _LOCAL,
+    "cxx_version_string_became_pointer": _LOCAL,
+    "cxx_helper_became_function_object": "an uncalled inline function is left out, "
+    "and the object looks like an added constant",
     "cxx_constant_retyped": _LOCAL,
     "cxx_member_constant_*_other_value": "an enum no code uses is left out",
     "c_variable_became_accessor_*": "the variable may have been private already",
@@ -112,12 +116,18 @@ def _symbols_only(config: Config) -> bool:
     return not {"H", "D"} & config.evidence_set.atoms
 
 
-def headerless_rules(step: Step) -> tuple[Rule, ...]:
-    """What a comparison without headers owes for *step*, narrowest evidence first."""
+def headerless_rules(
+    step: Step, forbidden: tuple[EntityClaim, ...] = ()
+) -> tuple[Rule, ...]:
+    """What a comparison without headers owes for *step*, narrowest evidence first.
+
+    Evidence that cannot decide the edit excuses silence, not a false cause: the
+    *forbidden* claims stand in every lane.
+    """
     nothing: dict[str, object] = {
         "expected": frozenset(),
         "any_of": (),
-        "claims": (),
+        "claims": forbidden,
         "verdict_min": "NO_CHANGE",
     }
     if step.compatible:
