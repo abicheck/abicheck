@@ -1,11 +1,7 @@
 {
  "class/attribute_change": {
-  "digest": "29bce16fecd5832a",
+  "digest": "3a64329f16a12937",
   "instances": 4,
-  "measured": [
-   "class/attribute_change,-,class_became_nodiscard,-,inline_namespace,-,c++23",
-   "class/attribute_change,-,class_became_nodiscard,-,global,-,c++26"
-  ],
   "open": {}
  },
  "class/base_member_hidden": {

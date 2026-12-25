@@ -1,9 +1,10 @@
 {
  "function/became_inline": {
-  "digest": "7f1e9f0d0828b688",
+  "digest": "2f2047bbfcc6dbc0",
   "instances": 49,
   "measured": [
    "function/became_inline,uint,-,pointee,extern_c,typedef,c++20",
+   "function/became_inline,bool,-,pointee,global,typedef,c17",
    "function/became_inline,float,-,pointee,namespace,typedef,c++23",
    "function/became_inline,nullptr,-,plain,extern_c,using,c++17",
    "function/became_inline,small,-,plain,global,macro,c11",
@@ -12,9 +13,10 @@
   "open": {}
  },
  "function/became_out_of_line": {
-  "digest": "753c7614c26bb648",
+  "digest": "d290cb0c4505928d",
   "instances": 49,
   "measured": [
+   "function/became_out_of_line,bool,-,pointee,global,typedef,c17",
    "function/became_out_of_line,ptr_const,-,pointee,inline_namespace,using,c++26",
    "function/became_out_of_line,fnptr,-,pointee,global,direct,c17",
    "function/became_out_of_line,point,-,callback_parameter,global,typedef,c17"
@@ -37,10 +39,11 @@
   "open": {}
  },
  "function/default_argument_changed": {
-  "digest": "138a3f3f68e28a96",
+  "digest": "bc67b4034686f064",
   "instances": 49,
   "measured": [
    "function/default_argument_changed,long,-,referent,extern_c,using,c++11",
+   "function/default_argument_changed,bool,-,pointee,extern_c,typedef,c++26",
    "function/default_argument_changed,int128,-,callback_parameter,extern_c,trailing_result,c++11",
    "function/default_argument_changed,enum,-,referent,inline_namespace,elaborated,c++23",
    "function/default_argument_changed,ptr_const,-,template_argument,inline_namespace,macro,c++14"
@@ -48,10 +51,11 @@
   "open": {}
  },
  "function/exception_spec_change": {
-  "digest": "40cd98b1b26cd5e0",
+  "digest": "820428d0d284e8b5",
   "instances": 49,
   "measured": [
    "function/exception_spec_change,-,called_function_became_noexcept,-,global,-,c++11",
+   "function/exception_spec_change,bool,-,pointee,extern_c,typedef,c++26",
    "function/exception_spec_change,double,-,referent,namespace,using,c++26",
    "function/exception_spec_change,uint128,-,plain,global,direct,c++14",
    "function/exception_spec_change,enum,-,referent,inline_namespace,elaborated,c++23",
@@ -61,18 +65,19 @@
   "open": {}
  },
  "function/export_declaration_mismatch": {
-  "digest": "8b771d89456c0694",
+  "digest": "b1006864f1d43139",
   "instances": 49,
   "measured": [
    "function/export_declaration_mismatch,-,called_function_lost_definition,-,global,-,c++20",
    "function/export_declaration_mismatch,int,-,template_argument,inline_namespace,trailing_result,c++14",
    "function/export_declaration_mismatch,llong,-,callback_parameter,extern_c,trailing_result,c++17",
+   "function/export_declaration_mismatch,bool,-,pointee,global,typedef,c17",
    "function/export_declaration_mismatch,ptr,-,callback_parameter,namespace,trailing_result,c++23"
   ],
   "open": {}
  },
  "function/function_added": {
-  "digest": "90bccdbb569a459f",
+  "digest": "b29c443639970875",
   "instances": 374,
   "measured": [
    "function/function_added,short,-,callback_parameter,global,direct,c17",
@@ -84,8 +89,14 @@
    "function/function_added,ulong,-,template_argument,inline_namespace,macro,c++20",
    "function/function_added,llong,-,pointee,inline_namespace,typedef,c++17",
    "function/function_added,ullong,-,pointee,inline_namespace,typedef,c++20",
+   "function/function_added,bool,-,callback_parameter,inline_namespace,trailing_result,c++17",
    "function/function_added,bool,-,plain,global,direct,c11",
+   "function/function_added,bool,-,pointee,global,typedef,c17",
    "function/function_added,bool,-,plain,global,macro,c23",
+   "function/function_added,bool,-,referent,extern_c,using,c++11",
+   "function/function_added,bool,-,template_argument,namespace,trailing_result,c++14",
+   "function/function_added,bool,-,callback_parameter,inline_namespace,direct,c++20",
+   "function/function_added,bool,-,pointee,extern_c,typedef,c++23",
    "function/function_added,bool,-,referent,namespace,using,c++26",
    "function/function_added,wchar,-,template_argument,inline_namespace,trailing_result,c++20",
    "function/function_added,double,-,callback_parameter,extern_c,trailing_result,c++23",
@@ -116,11 +127,12 @@
   "open": {}
  },
  "function/function_removed": {
-  "digest": "2ffbe25361d1ca4a",
+  "digest": "511027fbebea891d",
   "instances": 49,
   "measured": [
    "function/function_removed,uint,-,pointee,extern_c,typedef,c++20",
    "function/function_removed,llong,-,callback_parameter,extern_c,trailing_result,c++17",
+   "function/function_removed,bool,-,pointee,global,typedef,c17",
    "function/function_removed,ptr,-,callback_parameter,namespace,trailing_result,c++23",
    "function/function_removed,handle,-,callback_parameter,global,direct,c11",
    "function/function_removed,rref,-,callback_parameter,extern_c,trailing_result,c++20"
@@ -128,23 +140,25 @@
   "open": {}
  },
  "function/function_renamed": {
-  "digest": "02c034d8f4d9cfd5",
+  "digest": "be1b065cd50e44ee",
   "instances": 49,
   "measured": [
    "function/function_renamed,-,called_function_renamed,-,global,-,c++11",
    "function/function_renamed,char,-,pointee,global,typedef,c11",
    "function/function_renamed,llong,-,callback_parameter,extern_c,trailing_result,c++17",
+   "function/function_renamed,bool,-,pointee,global,typedef,c17",
    "function/function_renamed,char8,-,referent,namespace,using,c++20",
    "function/function_renamed,union,-,referent,namespace,elaborated,c++11"
   ],
   "open": {}
  },
  "function/language_linkage_change": {
-  "digest": "8d9ac9acbe7363e5",
+  "digest": "5c37616ae9cd0825",
   "instances": 49,
   "measured": [
    "function/language_linkage_change,char,-,pointee,namespace,typedef,c++11",
    "function/language_linkage_change,ullong,-,plain,namespace,direct,c++23",
+   "function/language_linkage_change,bool,-,pointee,inline_namespace,typedef,c++26",
    "function/language_linkage_change,wchar,-,referent,global,using,c++17",
    "function/language_linkage_change,int128,-,callback_parameter,namespace,trailing_result,c++11",
    "function/language_linkage_change,ptr,-,plain,namespace,using,c++11",
@@ -154,12 +168,13 @@
   "open": {}
  },
  "function/overload_added": {
-  "digest": "50fe65998acd5232",
+  "digest": "d70cd71817b58d45",
   "instances": 49,
   "measured": [
    "function/overload_added,short,-,template_argument,global,macro,c++20",
    "function/overload_added,uint,-,pointee,global,typedef,c++17",
    "function/overload_added,llong,-,callback_parameter,global,trailing_result,c++20",
+   "function/overload_added,bool,-,pointee,inline_namespace,typedef,c++26",
    "function/overload_added,double,-,referent,inline_namespace,using,c++26",
    "function/overload_added,vector,-,pointee,global,typedef,c++20",
    "function/overload_added,ptr_const,-,template_argument,inline_namespace,macro,c++14",
@@ -169,12 +184,13 @@
   "open": {}
  },
  "function/param_added": {
-  "digest": "9efdfafd8d74c1da",
+  "digest": "ec02b01d41ea33be",
   "instances": 49,
   "measured": [
    "function/param_added,short,-,callback_parameter,global,direct,c23",
    "function/param_added,ulong,-,template_argument,inline_namespace,macro,c++26",
    "function/param_added,llong,-,callback_parameter,extern_c,trailing_result,c++17",
+   "function/param_added,bool,-,pointee,global,typedef,c17",
    "function/param_added,char16,-,template_argument,inline_namespace,trailing_result,c++11",
    "function/param_added,enum_class,-,template_argument,extern_c,elaborated,c++20",
    "function/param_added,handle,-,callback_parameter,global,direct,c11",
@@ -184,13 +200,14 @@
   "open": {}
  },
  "function/param_pointee_cv": {
-  "digest": "0893490b56f0f274",
+  "digest": "5a21abe7accae0da",
   "instances": 46,
   "measured": [
    "function/param_pointee_cv,-,called_parameter_pointee_const_added,-,inline_namespace,-,c++26",
    "function/param_pointee_cv,schar,-,-,global,direct,c++17",
    "function/param_pointee_cv,uint,-,-,extern_c,typedef,c++20",
    "function/param_pointee_cv,llong,-,-,extern_c,trailing_result,c++17",
+   "function/param_pointee_cv,bool,-,-,global,typedef,c17",
    "function/param_pointee_cv,wchar,-,-,global,macro,c23",
    "function/param_pointee_cv,char8,-,-,namespace,using,c++20",
    "function/param_pointee_cv,int128,-,-,global,direct,c11",
@@ -210,36 +227,39 @@
   "open": {}
  },
  "function/param_qualifier_change": {
-  "digest": "5c2e2988fddbc0a9",
+  "digest": "96484e28eea20702",
   "instances": 46,
   "measured": [
    "function/param_qualifier_change,ushort,-,template_argument,namespace,using,c++11",
    "function/param_qualifier_change,ullong,-,callback_parameter,global,direct,c11",
+   "function/param_qualifier_change,bool,-,plain,global,typedef,c17",
    "function/param_qualifier_change,fnptr,-,pointee,global,typedef,c17"
   ],
   "open": {}
  },
  "function/param_removed": {
-  "digest": "88ae69f955ccd712",
+  "digest": "7da0939b0bc9dda5",
   "instances": 49,
   "measured": [
+   "function/param_removed,bool,-,pointee,global,typedef,c17",
    "function/param_removed,ref,-,template_argument,namespace,typedef,c++11"
   ],
   "open": {}
  },
  "function/param_renamed": {
-  "digest": "78a7a52de5946854",
+  "digest": "c5f06c0adcb7574a",
   "instances": 49,
   "measured": [
    "function/param_renamed,short,-,callback_parameter,global,direct,c23",
    "function/param_renamed,uint,-,pointee,extern_c,typedef,c++20",
+   "function/param_renamed,bool,-,pointee,global,typedef,c17",
    "function/param_renamed,wchar,-,plain,global,macro,c23",
    "function/param_renamed,fnptr,-,pointee,global,direct,c17"
   ],
   "open": {}
  },
  "function/param_retyped": {
-  "digest": "81e0a7d1c8553dee",
+  "digest": "a209310afc8fbbd8",
   "instances": 374,
   "measured": [
    "function/param_retyped,-,called_parameter_retyped,-,global,-,c++20",
@@ -250,7 +270,15 @@
    "function/param_retyped,char,int,plain,global,macro,c23",
    "function/param_retyped,uchar,ushort,referent,inline_namespace,direct,c++26",
    "function/param_retyped,int,long,referent,global,trailing_result,c++23",
+   "function/param_retyped,bool,int,callback_parameter,inline_namespace,trailing_result,c++17",
    "function/param_retyped,bool,int,plain,global,direct,c11",
+   "function/param_retyped,bool,int,pointee,global,typedef,c17",
+   "function/param_retyped,bool,int,plain,global,macro,c23",
+   "function/param_retyped,bool,int,referent,extern_c,using,c++11",
+   "function/param_retyped,bool,int,template_argument,namespace,trailing_result,c++14",
+   "function/param_retyped,bool,int,callback_parameter,inline_namespace,direct,c++20",
+   "function/param_retyped,bool,int,pointee,extern_c,typedef,c++23",
+   "function/param_retyped,bool,int,referent,namespace,using,c++26",
    "function/param_retyped,wchar,long,callback_parameter,global,direct,c11",
    "function/param_retyped,char16,char32,plain,inline_namespace,direct,c++17",
    "function/param_retyped,char16,char32,referent,extern_c,using,c++23",
@@ -285,29 +313,32 @@
   "open": {}
  },
  "function/params_reordered": {
-  "digest": "b811b6501511d42d",
+  "digest": "9e04d577c64504f3",
   "instances": 49,
   "measured": [
    "function/params_reordered,char,-,pointee,global,typedef,c11",
+   "function/params_reordered,bool,-,pointee,global,typedef,c17",
    "function/params_reordered,ptr_const,-,pointee,inline_namespace,using,c++26"
   ],
   "open": {}
  },
  "function/return_pointee_cv": {
-  "digest": "2be8649a99a764a7",
+  "digest": "6e2d20c05c3c488f",
   "instances": 46,
   "measured": [
-   "function/return_pointee_cv,-,called_return_pointee_const_added,-,global,-,c++11"
+   "function/return_pointee_cv,-,called_return_pointee_const_added,-,global,-,c++11",
+   "function/return_pointee_cv,bool,-,-,global,typedef,c17"
   ],
   "open": {}
  },
  "function/return_pointer_level": {
-  "digest": "9de3d00d1041d3ca",
+  "digest": "87e78a42acfdc4b2",
   "instances": 46,
   "measured": [
    "function/return_pointer_level,-,called_return_pointer_level_changed,-,inline_namespace,-,c++17",
    "function/return_pointer_level,short,-,-,global,direct,c23",
-   "function/return_pointer_level,uint,-,-,extern_c,typedef,c++20"
+   "function/return_pointer_level,uint,-,-,extern_c,typedef,c++20",
+   "function/return_pointer_level,bool,-,-,global,typedef,c17"
   ],
   "open": {}
  },
@@ -323,20 +354,22 @@
   "open": {}
  },
  "function/variadic_change": {
-  "digest": "374889be2e717222",
+  "digest": "dc979d06df023c6c",
   "instances": 49,
   "measured": [
    "function/variadic_change,short,-,callback_parameter,global,direct,c23",
    "function/variadic_change,ullong,-,plain,global,direct,c11",
+   "function/variadic_change,bool,-,pointee,global,typedef,c17",
    "function/variadic_change,fnptr,-,pointee,global,direct,c17"
   ],
   "open": {}
  },
  "function/visibility_change": {
-  "digest": "2b5d64a0f567bd25",
+  "digest": "7b309c892052693f",
   "instances": 49,
   "measured": [
    "function/visibility_change,char,-,pointee,global,typedef,c11",
+   "function/visibility_change,bool,-,pointee,global,typedef,c17",
    "function/visibility_change,wchar,-,plain,global,macro,c23",
    "function/visibility_change,ptr_const,-,pointee,inline_namespace,using,c++26",
    "function/visibility_change,big,-,plain,global,macro,c23"

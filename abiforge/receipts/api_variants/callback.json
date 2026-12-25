@@ -1,6 +1,6 @@
 {
  "callback/callback_noexcept_change": {
-  "digest": "608beecc3392dbae",
+  "digest": "efcb8ab381ff1f08",
   "instances": 47,
   "measured": [
    "callback/callback_noexcept_change,-,callback_became_noexcept,-,namespace,-,c++20",
@@ -8,6 +8,7 @@
    "callback/callback_noexcept_change,schar,-,plain,global,direct,c++17",
    "callback/callback_noexcept_change,char,-,pointee,namespace,typedef,c++20",
    "callback/callback_noexcept_change,ushort,-,callback_parameter,class_template,direct,c++17",
+   "callback/callback_noexcept_change,bool,-,template_argument,extern_c,macro,c++26",
    "callback/callback_noexcept_change,int128,-,plain,namespace,macro,c++26",
    "callback/callback_noexcept_change,vector,-,pointee,class,typedef,c++20",
    "callback/callback_noexcept_change,enum,-,referent,class_template,elaborated,c++23",
@@ -20,27 +21,30 @@
   "open": {}
  },
  "callback/callback_param_added": {
-  "digest": "a28faf4ce8a8c81c",
+  "digest": "bc4c7ded14c549e1",
   "instances": 46,
   "measured": [
+   "callback/callback_param_added,bool,-,pointee,global,direct,c17",
    "callback/callback_param_added,fnptr,-,pointee,global,typedef,c17"
   ],
   "open": {}
  },
  "callback/callback_param_pointee_cv": {
-  "digest": "d54263bfb714ed17",
+  "digest": "724681ed6ce250d2",
   "instances": 43,
   "measured": [
    "callback/callback_param_pointee_cv,llong,-,-,namespace,typedef,c++17",
+   "callback/callback_param_pointee_cv,bool,-,-,global,direct,c17",
    "callback/callback_param_pointee_cv,nontrivial,-,-,extern_c,elaborated,c++11"
   ],
   "open": {}
  },
  "callback/callback_param_removed": {
-  "digest": "2cc1eaaa330aa119",
+  "digest": "6f1582e58ee5f7a4",
   "instances": 46,
   "measured": [
    "callback/callback_param_removed,llong,-,callback_parameter,namespace,typedef,c++17",
+   "callback/callback_param_removed,bool,-,pointee,global,direct,c17",
    "callback/callback_param_removed,wchar,-,callback_parameter,global,typedef,c23",
    "callback/callback_param_removed,char8,-,referent,inline_namespace,using,c++20",
    "callback/callback_param_removed,ldouble,-,template_argument,inline_namespace,using,c++17",
@@ -50,37 +54,41 @@
   "open": {}
  },
  "callback/callback_param_retyped": {
-  "digest": "6021822e2a70a821",
+  "digest": "b532a0b388766120",
   "instances": 46,
   "measured": [
    "callback/callback_param_retyped,uint,ulong,pointee,class,using,c++20",
+   "callback/callback_param_retyped,bool,int,pointee,global,direct,c17",
    "callback/callback_param_retyped,char32,ulong,plain,class_template,macro,c++14",
    "callback/callback_param_retyped,float,double,pointee,extern_c,direct,c++23"
   ],
   "open": {}
  },
  "callback/callback_return_changed": {
-  "digest": "2ebb8ff5650d17df",
+  "digest": "d42228e586182409",
   "instances": 46,
   "measured": [
+   "callback/callback_return_changed,bool,int,pointee,global,direct,c17",
    "callback/callback_return_changed,rref,rref_long,callback_parameter,namespace,direct,c++20"
   ],
   "open": {}
  },
  "callback/callback_typedef_added": {
-  "digest": "3385586fc9bec072",
+  "digest": "29fb6aea0f880ecb",
   "instances": 46,
   "measured": [
+   "callback/callback_typedef_added,bool,-,pointee,global,direct,c17",
    "callback/callback_typedef_added,ldouble,-,template_argument,inline_namespace,using,c++17"
   ],
   "open": {}
  },
  "callback/callback_typedef_removed": {
-  "digest": "f67a0be7873f6127",
+  "digest": "63c22441bb686682",
   "instances": 52,
   "measured": [
    "callback/callback_typedef_removed,uint,-,pointee,class,using,c++20",
    "callback/callback_typedef_removed,ullong,-,plain,global,macro,c11",
+   "callback/callback_typedef_removed,bool,-,pointee,global,direct,c17",
    "callback/callback_typedef_removed,ptr,-,plain,namespace,using,c++23",
    "callback/callback_typedef_removed,array,-,plain,global,typedef,c23",
    "callback/callback_typedef_removed,nontrivial,-,pointee,namespace,elaborated,c++14"

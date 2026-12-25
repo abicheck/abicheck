@@ -172,6 +172,10 @@ def typedef_pair(inst: Instance) -> Pair:
     given = f"static_cast<{space.path}v_type>(a)" if a.bind == "&&" else "a"
     # A value of the type the client knows, then one of the typedef.
     made = f"{a.declare('x')} = {a.value}; {copy_of(client_type, 'x', 'a')}"
+    if inst.type == "bool" and inst.position in ("plain", "referent"):
+        # A bool keeps of a number only that it is not zero ([conv.bool]). An
+        # object of type bool holds nothing else, so the client writes a number.
+        made = f"{client_type.declare('a')} = 2;"
     ns = space.path if space.reopen else ""
     return Pair(
         (f"{support}\n{old[0]}", f"{support}\n{new[0]}"),

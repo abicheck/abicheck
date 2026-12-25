@@ -234,12 +234,6 @@ CAUSES: tuple[Cause, ...] = (
         ("typedef/retarget_same_size",),
         {"type": ("enum_fixed",), "std": ("c23",)},
     ),
-    Cause(
-        "the Lean model says that a rebuilt client reads another value through "
-        "an int that was a bool; the one here reads the same",
-        ("typedef/retarget_size_change",),
-        {"type": ("bool",), "new_type": ("int",)},
-    ),
 )
 
 
