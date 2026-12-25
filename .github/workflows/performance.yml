@@ -156,12 +156,29 @@ jobs:
           elif [ "$CRON" = "12 5 * * *" ]; then
             # From the commit that the previous daily run compared, however
             # late either run started: scheduled runs here start up to 20
-            # hours late, so a window of time would leave commits out.
-            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/performance.yml/runs?event=schedule&branch=main&status=completed&per_page=50" \
-              | jq -r --argjson own "$GITHUB_RUN_ID" '[.workflow_runs[]
+            # hours late, so a window of time would leave commits out. A run
+            # that failed counts only if it got as far as every comparison.
+            base=
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/performance.yml/runs?event=schedule&branch=main&status=completed&per_page=50" \
+              | jq -r --argjson own "$GITHUB_RUN_ID" '.workflow_runs | sort_by(-.id)[]
                   | select(.display_title == "Performance, daily comparison" and .id < $own
                            and (.conclusion == "success" or .conclusion == "failure"))
-                 ] | max_by(.id) | .head_sha // empty')
+                  | "\(.id) \(.conclusion) \(.head_sha)"')
+            while read -r id conclusion sha; do
+              if [ "$conclusion" = "failure" ] && ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
+                | jq -e '[.jobs[].steps[]] as $steps
+                    | def ended($name; $as): any($steps[]; .name == $name and (.conclusion | IN($as[])));
+                    ended("Measure base branch"; ["success"])
+                    and ended("Header-graph: Measure base branch"; ["success"])
+                    and ended("Measure head and compare to base"; ["success", "failure"])
+                    and ended("Measure base and gate head against it"; ["success", "failure"])
+                    and ended("Header-graph: Measure head and compare to base"; ["success", "failure"])' > /dev/null
+              then
+                continue
+              fi
+              base=$sha
+              break
+            done <<< "$runs"
             if [ -z "$base" ]; then  # the first daily run
               base=$(git rev-list -1 --first-parent --before=25.hours HEAD)
             fi

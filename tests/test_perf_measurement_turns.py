@@ -177,6 +177,27 @@ def test_main_is_compared_with_its_previous_day() -> None:
 
 
 TITLE = "Performance, daily comparison"
+COMPARISONS = {
+    "Measure base branch": "success",
+    "Measure head and compare to base": "failure",
+    "Measure base and gate head against it": "success",
+    "Header-graph: Measure base branch": "success",
+    "Header-graph: Measure head and compare to base": "success",
+}
+#: What the steps of a failed run came to, by run.
+FAILED_RUNS = {
+    9: COMPARISONS,
+    7: {},
+    # The step that compares ran, on a base that was never measured.
+    5: {**COMPARISONS, "Header-graph: Measure base branch": "failure"},
+}
+
+
+def test_the_daily_base_asks_for_steps_that_exist() -> None:
+    steps = {s.get("name") for job in JOBS.values() for s in job["steps"]}
+    assert set(COMPARISONS) <= steps
+    script = JOBS["classify"]["steps"][-1]["run"]
+    assert all(f'ended("{name}";' in script for name in COMPARISONS)
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -200,6 +221,9 @@ def _git(cwd: Path, *args: str) -> str:
         ([(9, "Performance", "success", 2), (8, TITLE, "success", 0)], 0),
         # A slowdown it reported is not reported every day after.
         ([(9, TITLE, "failure", 1), (8, TITLE, "success", 0)], 1),
+        # A run that broke before a comparison leaves its commits to the next.
+        ([(7, TITLE, "failure", 1), (6, TITLE, "success", 0)], 0),
+        ([(5, TITLE, "failure", 1), (4, TITLE, "success", 0)], 0),
         # A cancelled run compared nothing, and a re-run ignores later ones.
         ([(9, TITLE, "cancelled", 1), (8, TITLE, "success", 0)], 0),
         ([(11, TITLE, "success", 2), (8, TITLE, "success", 0)], 0),
@@ -235,7 +259,20 @@ def test_the_daily_base_is_the_previous_daily_run(
     stubs.mkdir()
     (stubs / "runs.json").write_text(json.dumps(answer), encoding="utf-8")
     stub = stubs / "gh"
-    stub.write_text(f"#!/bin/sh\ncat '{stubs}/runs.json'\n", encoding="utf-8")
+    stub.write_text(
+        f"""#!/bin/sh
+case "$2" in
+  */jobs*) id=${{2%/jobs*}}; cat "{stubs}/${{id##*/}}.json" ;;
+  *) cat "{stubs}/runs.json" ;;
+esac
+""",
+        encoding="utf-8",
+    )
+    for number, steps in FAILED_RUNS.items():
+        listed = [{"name": n, "conclusion": c} for n, c in steps.items()]
+        (stubs / f"{number}.json").write_text(
+            json.dumps({"jobs": [{"steps": listed}, {"steps": []}]}), encoding="utf-8"
+        )
     stub.chmod(0o755)
     result = run_step(
         find_run_step(
