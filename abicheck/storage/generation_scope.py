@@ -205,6 +205,9 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
     "abicheck/compatibility_evaluation_resolver.py": (
         "verdict resolution over results already derived (policy layer)"
     ),
+    "abicheck/compare/alias_alignment.py": (
+        "compares recorded alias alignments without deriving a snapshot fact or graph"
+    ),
     "abicheck/model/resolved_constants.py": (
         "reads the constant values a snapshot already carries"
     ),

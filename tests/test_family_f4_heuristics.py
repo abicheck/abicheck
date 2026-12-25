@@ -131,7 +131,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # template arguments, `~T`, and the `(unnamed struct ...)` text a compiler
     # writes where a type has no name. The checks that had a shared reader
     # (typedef slot keys, trait shorthands, owners of a constructor) use it.
-    "spelling": 155,
+    # 169: plus the array bounds, pointer declarators, tags and qualifiers that
+    # reserved_space, same_representation_retype and alias_alignment read from
+    # the written type of a field or an alias.
+    "spelling": 169,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

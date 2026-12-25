@@ -27,6 +27,7 @@ from ..model import AbiSnapshot, Function, Variable
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.owner_recovery import is_mangled_identity
 from ..model.surface_facts import (
     is_abi_visible,
     is_export_table_only_record,
@@ -52,7 +53,7 @@ def _unmangled(decl: Function | Variable) -> bool:
     """A declaration whose symbol does not spell its name and type."""
     return (
         bool(decl.name)
-        and not decl.mangled.startswith(("_Z", "?"))
+        and not is_mangled_identity(decl.mangled)
         and "::" not in decl.mangled
         and not is_export_table_only_record(decl)
         and is_abi_visible(decl)

@@ -325,6 +325,7 @@ type_access_widened              H  # compare/source_scopes.py: access rows of t
 func_became_consteval            H  # compare/function_evaluation.py: evaluation rows of the header source-name table
 aggregate_initialization_lost    H  # compare/aggregate_loss.py: constructors a header class declares
 template_param_list_changed      H  # compare/template_heads.py: template heads in the header
+symbol_rebound                   DH  # compare/linkage_names.py: declaration name (header or DWARF) against the symbol it binds to
 public_constant_form_changed     H  # compare/constant_forms.py: header macros, enumerators and constants
 tls_constant_initialization_lost BH:TLS
 array_cookie_changed BH:COOKIE
