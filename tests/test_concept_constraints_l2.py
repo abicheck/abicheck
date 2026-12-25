@@ -117,7 +117,7 @@ _CASES = [
         _ADDABLE + "template <Addable T> T sum(T, T);\n",
         "template <class T> concept Summable = requires(T a, T b) { a + b; };\n"
         "template <Summable T> T sum(T, T);\n",
-        {("concept_removed", "lib::Addable")},
+        {("concept_removed", "lib::Addable"), ("concept_added", "lib::Summable")},
     ),
     (
         "concept_deleted_without_a_replacement",
@@ -129,7 +129,7 @@ _CASES = [
         "concept_kept_under_both_names",
         _ADDABLE,
         _ADDABLE + "template <class T> concept Summable = Addable<T>;\n",
-        set(),
+        {("concept_added", "lib::Summable")},
     ),
     (
         "template_parameter_renamed",
@@ -273,10 +273,11 @@ def test_an_unmodelled_side_yields_no_finding(
     assert diff_concept_constraint_tables(old, new) == []
 
 
-def test_unmatched_templates_and_added_concepts_are_outside_the_removal_rule() -> None:
+def test_only_a_concept_is_added_or_removed_by_its_constraint_row() -> None:
     old = {"template lib::A": "conj:x"}
     new = {"template lib::B": "conj:x,y", "concept lib::C": "conj:z"}
-    assert diff_concept_constraint_tables(old, new) == []
+    changes = diff_concept_constraint_tables(old, new)
+    assert [(c.kind.value, c.symbol) for c in changes] == [("concept_added", "lib::C")]
 
 
 @pytest.mark.parametrize(

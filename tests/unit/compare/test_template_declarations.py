@@ -254,3 +254,15 @@ def test_a_defaulted_parameter_is_never_mandatory() -> None:
     assert mandatory not in kinds(["type", "type="], "X<char, int>")
     assert mandatory not in kinds(["type", "type..."], "X<char>")
     assert mandatory in kinds(["type", "type"], "X<char, int>")
+
+
+@pytest.mark.parametrize("target", ["const type-param-0 *", "type-param-0 **", "int *"])
+def test_a_retargeted_alias_template_is_a_source_break(target: str) -> None:
+    """A signature or a member that uses it is compared by its own finding."""
+    row = f"{keys.TEMPLATE_ALIAS}P"
+    old, new = snap({row: "type-param-0 *"}), snap({row: target})
+    for side, spelled in ((old, "T *"), (new, target.replace("type-param-0", "T"))):
+        side.declarations.typedefs["P"] = spelled
+    result = compare(old, new)
+    assert result.verdict is Verdict.API_BREAK
+    assert {c.kind.value for c in result.changes} == {"typedef_base_changed"}

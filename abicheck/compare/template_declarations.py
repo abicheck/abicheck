@@ -131,7 +131,7 @@ def incomparable_classes(
     for name, value in keys.family_rows(old, keys.TEMPLATE_PARAMETERS).items():
         if name not in after or after[name] == value:
             continue
-        before, now = json.loads(value), json.loads(after[name])
+        before, now = map(keys.decode_parameters, (value, after[name]))
         mandatory = any(not p.endswith(("=", "...")) for p in now[len(before) :])
         if mandatory or _lost_parameter(before, now)[0]:
             out.add(name)
@@ -144,7 +144,7 @@ def parameter_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
     for name, value in sorted(old.rows(keys.TEMPLATE_PARAMETERS).items()):
         if name not in after or after[name] == value:
             continue
-        before, now = json.loads(value), json.loads(after[name])
+        before, now = map(keys.decode_parameters, (value, after[name]))
         rejects, retypes = _lost_parameter(before, now)
         if not rejects and not retypes:
             continue

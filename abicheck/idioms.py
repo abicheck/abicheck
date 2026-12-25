@@ -42,6 +42,7 @@ from .model.castxml_spelling_artifacts import is_castxml_opaque_function_type
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import Confidence
 from .model.fundamental_type import FUNDAMENTAL_KEYWORDS, is_fundamental_type_spelling
+from .model.source_name_table import TEMPLATE_ALIAS, family_rows
 from .model.surface_facts import in_public_surface
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 from .policy.public_use_index import (
@@ -213,7 +214,15 @@ def _resolve_pointee(
 def _recognise_handle(graph: SurfaceGraph) -> dict[str, IdiomTag]:
     out: dict[str, IdiomTag] = {}
     c_profile = graph.snapshot.language_profile == "c"
+    # ``template <class T> using P = T *`` points to an argument, not a token.
+    templates = {
+        spelled
+        for name in family_rows(graph.snapshot.cxx_source_names or {}, TEMPLATE_ALIAS)
+        for spelled in (name, name.rpartition("::")[2])
+    }
     for alias, target in sorted(graph.snapshot.declarations.typedefs.items()):
+        if alias in templates:
+            continue
         t = target.strip()
         # A function-pointer typedef is a callback, never an opaque token --
         # including castxml's pre-generation-16 ``FunctionType*`` spelling,

@@ -94,6 +94,11 @@ def decode_mapping(value: str | None) -> dict[str, str]:
     return {str(k): str(v) for k, v in json.loads(value or "{}").items()}
 
 
+def decode_parameters(value: str) -> list[str]:
+    """A :data:`TEMPLATE_PARAMETERS` row, in declaration order."""
+    return [str(item) for item in json.loads(value)]
+
+
 def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
     """The rows of one *family*, keyed without its prefix."""
     return {

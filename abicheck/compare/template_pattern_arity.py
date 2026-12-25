@@ -23,7 +23,6 @@ ADR-085 D1) are the only witness of how many arguments a use must spell.
 
 from __future__ import annotations
 
-import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -33,7 +32,11 @@ from abicheck.compare.template_surface import qualified_name_lookup, strip_templ
 from abicheck.model.availability import FactStatus
 from abicheck.model.execution_cache import memoized
 from abicheck.model.source_contract_evidence import ContractEvidenceByName
-from abicheck.model.source_name_table import TEMPLATE_PARAMETERS, family_rows
+from abicheck.model.source_name_table import (
+    TEMPLATE_PARAMETERS,
+    decode_parameters,
+    family_rows,
+)
 from abicheck.model.vocabulary import ScopeOrigin
 
 if TYPE_CHECKING:
@@ -124,7 +127,7 @@ def _required_parameters(snap: AbiSnapshot) -> dict[str, int]:
     """Per class or alias template, the arguments every use has to spell."""
     rows = family_rows(snap.cxx_source_names or {}, TEMPLATE_PARAMETERS)
     return {
-        name: sum(not p.endswith(("=", "...")) for p in json.loads(value))
+        name: sum(not p.endswith(("=", "...")) for p in decode_parameters(value))
         for name, value in rows.items()
     }
 

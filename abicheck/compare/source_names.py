@@ -603,13 +603,20 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
                 None,
             )
         else:
-            yield _finding(
+            change = _finding(
                 ChangeKind.TYPEDEF_BASE_CHANGED,
                 name,
                 f"Alias {name} changed its target: {target} -> {current}",
                 target,
                 current,
             )
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "typedef_base_changed.template_pattern"
+            change.modulation_reason = (
+                "An alias of a template is no part of a binary: a symbol and a "
+                "record member are compared with its target substituted."
+            )
+            yield change
     yield from template_additions(old, new)
     if all(keys.SPECIALIZATIONS_MODELLED in side.table for side in (old, new)):
         yield from body_changes(old, new)

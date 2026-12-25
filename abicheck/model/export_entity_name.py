@@ -372,8 +372,9 @@ def public_template_scopes(snapshot: AbiSnapshot) -> PublicTemplateScopes:
                 for pos in parsed.template_positions:
                     scopes.add(parsed.components[: pos + 1])
     # CastXML holds no record of a template no header instantiates.
+    table = getattr(snapshot, "cxx_source_names", None) or {}
     for family in (TEMPLATE_FUNCTION, TEMPLATE_CLASS):
-        for name in family_rows(snapshot.cxx_source_names or {}, family):
+        for name in family_rows(table, family):
             scopes.add(tuple(name.removesuffix(f"::{CONSTRUCTOR}").split("::")))
     heads = frozenset((s[0], s[-1]) for s in scopes if len(s) >= 2)
     return PublicTemplateScopes(frozenset(scopes), heads)
