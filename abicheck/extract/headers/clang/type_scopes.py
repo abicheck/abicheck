@@ -99,7 +99,9 @@ class Scope:
 
 
 class TypeScopes:
-    def __init__(self, root: dict[str, Any]) -> None:
+    def __init__(
+        self, root: dict[str, Any], base_scope: Callable[[str, Scope, int], Scope]
+    ) -> None:
         self.top = Scope(None)
         #: Declaration id -> the entity it declares.
         self.by_id: dict[str, Entity] = {}
@@ -115,23 +117,12 @@ class TypeScopes:
         self.specializations: dict[str, list[Entity]] = {}
         #: Unnamed tag id -> the alias that names it for linkage.
         self.linkage_names: dict[str, Entity] = {}
-        #: Finds the class a base specifier names. The owner replaces it with
-        #: one that also reads template arguments.
-        self.base_scope: Callable[[str, Scope, int], Scope] = self._named_base
+        #: Finds the class a base specifier names, as its text reads at a
+        #: position. The owner reads template arguments, so it supplies this.
+        self.base_scope = base_scope
         #: Declaration id of a scope -> the scope.
         self._contexts = {str(root.get("id")): self.top}
         self._fill(root, self.top)
-
-    def _named_base(self, spelling: str, scope: Scope, point: int) -> Scope:
-        found: Entity | Scope | None = None
-        for part in spelling.removeprefix("::").split("::"):
-            if found is None:
-                found = self.lookup(part, scope, rooted=spelling.startswith("::"))
-            else:
-                found = self.member(part, self.scope_of(found))
-        if found is None:
-            raise Unresolved
-        return self.scope_of(found)
 
     def _fill(self, node: dict[str, Any], scope: Scope) -> None:
         stack = [(iter(ast_inner(node)), scope)]

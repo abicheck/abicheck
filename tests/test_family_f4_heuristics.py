@@ -125,7 +125,13 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 112: the C type name tokenizer of compare/typedef_type_identity.
     # 117: plus const_levels, which reads the words, pointer levels, template
     # arguments and `::` of a type spelling.
-    "spelling": 117,
+    # 155: plus the readers of type spellings that resolve one slot to one type,
+    # pair a type without a name, compare template heads and patterns, and tell
+    # a by-value use: identifiers, qualifiers, declarators, array bounds,
+    # template arguments, `~T`, and the `(unnamed struct ...)` text a compiler
+    # writes where a type has no name. The checks that had a shared reader
+    # (typedef slot keys, trait shorthands, owners of a constructor) use it.
+    "spelling": 155,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -155,7 +161,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
     # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
     # a global function or variable from a scoped or template one.
-    "grammar": 77,
+    # 79: plus the Itanium class-metadata prefixes that base_change_layout
+    # (`_ZTI`) and type_impact (`_ZTV`, `_ZTT`, `_ZTI`, `_ZTS`) read.
+    "grammar": 79,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -169,7 +177,11 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 53: the contract rule's two tests for entity_name_components' own
     # "{ctor}"/"{op:...}" placeholder components.
     # 57: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
-    "own_format": 57,
+    # 62: plus the enumerator key and evaluation-row markers of constant_forms
+    # and function_evaluation, the `decl://` node id and special-member
+    # components implicit_member_offers reads, and the ` = 0` a template
+    # pattern row ends a pure virtual function with.
+    "own_format": 62,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.
@@ -183,7 +195,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 28: plus compare/sycl_runtime_objects' DPC++ runtime SONAME (libsycl)
     # and the mangled sycl::_V1::detail objects its headers instantiate --
     # names the SYCL runtime defines.
-    "platform": 28,
+    # 31: plus the std:: ownership test of dependency_presence (for a record or
+    # an alias with no recorded header origin) and template_pattern_arity.
+    "platform": 31,
     # 9: main replaced the two fnmatch frozen-namespace matchers with one
     # policy.frozen_namespace helper.
     "user_rule": 9,

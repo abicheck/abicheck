@@ -47,7 +47,15 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "abi_surface": frozenset(["binary"]),
     "abi_tag": frozenset(["binary", "declarations"]),
     "access_levels": frozenset(
-        ["binary", "declarations", "layout", "provenance", "semantic_ir", "types"]
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "layout",
+            "provenance",
+            "semantic_ir",
+            "types",
+        ]
     ),
     "advanced_dwarf": frozenset(["binary", "debug"]),
     "anon_fields": frozenset(["binary", "provenance", "types"]),
@@ -63,7 +71,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "dwarf_layout_coherence": frozenset(["layout", "provenance"]),
     "elf": frozenset(["binary", "debug", "declarations", "provenance"]),
     "elf_deleted_fallback": frozenset(["binary", "declarations", "layout"]),
-    "elf_layout": frozenset(["binary", "layout", "provenance"]),
+    "elf_layout": frozenset(
+        ["binary", "declarations", "layout", "provenance", "types"]
+    ),
     "elf_vtt_entries": frozenset(["binary"]),
     "enum_deprecated": frozenset(["binary", "declarations", "provenance"]),
     "enum_renames": frozenset(["binary", "declarations", "provenance"]),
@@ -89,7 +99,15 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "fingerprint_renames": frozenset(["binary", "provenance"]),
     "function_presence": frozenset(["binary", "declarations"]),
     "func_deprecated": frozenset(
-        ["binary", "declarations", "layout", "provenance", "semantic_ir", "types"]
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "layout",
+            "provenance",
+            "semantic_ir",
+            "types",
+        ]
     ),
     "func_override_specifier": frozenset(
         [
@@ -139,16 +157,16 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "inline_namespace": frozenset(["declarations"]),
     "integer_model": frozenset(["binary", "declarations"]),
     "kabi": frozenset(["binary"]),
-    "layout_descriptor": frozenset(["debug", "declarations", "types"]),
+    "layout_descriptor": frozenset(["binary", "debug", "declarations", "types"]),
     "long_double": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
     "macho": frozenset(["binary", "layout"]),
     "method_qualifiers": frozenset(
-        ["binary", "declarations", "layout", "provenance", "types"]
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
     "overload_additions": frozenset(
-        ["binary", "declarations", "layout", "provenance", "types"]
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
     "overload_ambiguity": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
@@ -270,7 +288,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "source_scopes": frozenset(["debug", "declarations", "types"]),
     "module_reexports": frozenset(["debug"]),
     "template_inner_types": frozenset(
-        ["binary", "declarations", "layout", "provenance", "types"]
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
     "time64_abi": frozenset(["binary", "declarations", "types"]),
     "tls_checks": frozenset(["binary"]),

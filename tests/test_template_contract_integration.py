@@ -17,11 +17,8 @@ import pytest
 from tests import test_source_names_integration as harness
 from tests.test_source_names_integration import Case
 
-pytestmark = harness.pytestmark
+pytestmark = [pytest.mark.integration, *harness.pytestmark]
 
-LIST = "template_param_list_changed"
-MANDATORY = "mandatory_template_param_added"
-AGGREGATE = "aggregate_initialization_lost"
 
 _TT = "#include <type_traits>\n"
 _ENABLED = (
@@ -40,37 +37,37 @@ CASES = {
         "template <class T> T as(int);",
         "template <class T, class U> T as(int);",
         "char c() { return as<char>(1); }",
-        MANDATORY,
+        "mandatory_template_param_added",
     ),
     "member_function_gains_undeducible": Case(
         "struct S { template <class T> T as(); };",
         "struct S { template <class T, class U> T as(); };",
         "char c(S &s) { return s.as<char>(); }",
-        MANDATORY,
+        "mandatory_template_param_added",
     ),
     "function_value_type_narrowed": Case(
         "template <unsigned N> int sz() { return 0; }",
         "template <signed char N> int sz() { return 0; }",
         "int c() { return sz<300>(); }",
-        LIST,
+        "template_param_list_changed",
     ),
     "function_type_to_value": Case(
         "template <class T> int k() { return 0; }",
         "template <int N> int k() { return 0; }",
         "int c() { return k<char>(); }",
-        LIST,
+        "template_param_list_changed",
     ),
     "function_gains_enable_if": Case(
         "template <class T> T same(T x) { return x; }",
         _ENABLED % "std::is_integral<T>::value",
         "double c() { return same(1.5); }",
-        LIST,
+        "template_param_list_changed",
     ),
     "function_tightens_enable_if": Case(
         _ENABLED % "std::is_arithmetic<T>::value",
         _ENABLED % "std::is_integral<T>::value",
         "double c() { return same(1.5); }",
-        LIST,
+        "template_param_list_changed",
     ),
     "function_tightens_defaulted_type": Case(
         _OLD_STYLE % "std::is_arithmetic<T>::value",
@@ -113,25 +110,25 @@ CASES = {
         "template <class T, class U = int> struct Box { T v; };",
         "template <class T> struct Box { T v; };",
         "Box<int, char> c;",
-        LIST,
+        "template_param_list_changed",
     ),
     "class_type_to_value": Case(
         "template <class T> struct Tag { int v; };",
         "template <int N> struct Tag { int v; };",
         "Tag<char> c;",
-        LIST,
+        "template_param_list_changed",
     ),
     "class_value_type_narrowed": Case(
         "template <unsigned N> struct Buf { int v; };",
         "template <signed char N> struct Buf { int v; };",
         "Buf<300> c;",
-        LIST,
+        "template_param_list_changed",
     ),
     "class_loses_pack": Case(
         "template <class... T> struct Pk { int v; };",
         "template <class T> struct Pk { int v; };",
         "Pk<int, char> c;",
-        LIST,
+        "template_param_list_changed",
     ),
     "class_gains_pack": Case(
         "template <class T> struct Pk { int v; };",
@@ -155,13 +152,13 @@ CASES = {
         "template <class T> using P = T *;",
         "template <class T, class U> using P = T *;",
         "P<int> c;",
-        MANDATORY,
+        "mandatory_template_param_added",
     ),
     "variable_gains_parameter": Case(
         "template <class T> constexpr int sz = sizeof(T);",
         "template <class T, class U> constexpr int sz = sizeof(T);",
         "int c = sz<int>;",
-        MANDATORY,
+        "mandatory_template_param_added",
     ),
     "variable_gains_defaulted": Case(
         "template <class T> constexpr int sz = sizeof(T);",
@@ -237,13 +234,13 @@ CASES = {
         "struct W { int a, b; };",
         "struct W { W() {} int a, b; };",
         "W c{1, 2};",
-        AGGREGATE,
+        "aggregate_initialization_lost",
     ),
     "aggregate_gains_other_constructor": Case(
         "namespace n { struct W { int a, b; }; }",
         "namespace n { struct W { W(const char *) {} int a, b; }; }",
         "n::W c{1, 2};",
-        AGGREGATE,
+        "aggregate_initialization_lost",
     ),
     "aggregate_declares_defaulted_constructor": Case(
         "struct W { int a, b; };",
@@ -265,9 +262,11 @@ CASES = {
     ),
 }
 
-CONTRACT_KINDS = {LIST, MANDATORY, AGGREGATE} | {
-    case.kind for case in CASES.values() if case.kind
-}
+CONTRACT_KINDS = {
+    "template_param_list_changed",
+    "mandatory_template_param_added",
+    "aggregate_initialization_lost",
+} | {case.kind for case in CASES.values() if case.kind}
 
 
 @pytest.mark.parametrize("frontend", ["castxml", "clang"])
@@ -442,7 +441,11 @@ def test_another_argument_is_no_statement_about_the_template(
 
     found = harness.compare(tmp_path, frontend=frontend)
 
-    assert not found.keys() & {MANDATORY, "default_template_arg_changed", LIST}, found
+    assert not found.keys() & {
+        "mandatory_template_param_added",
+        "default_template_arg_changed",
+        "template_param_list_changed",
+    }, found
 
 
 @pytest.mark.known_gap_canary

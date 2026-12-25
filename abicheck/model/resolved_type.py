@@ -41,6 +41,7 @@ __all__ = [
     "render",
     "slot_key",
     "spells_unnamed_record",
+    "typedef_of_slot",
 ]
 
 #: ``(kind, cv, ...)``: ``leaf`` name; ``*``/``&``/``&&`` inner; ``::*`` owner,
@@ -70,6 +71,12 @@ class Unresolved(Exception):
 def slot_key(slot: str, *owner: str) -> str:
     """The table key of one slot of the declaration *owner* names."""
     return "\t".join((slot, *owner))
+
+
+def typedef_of_slot(key: str) -> str | None:
+    """The alias whose own type *key* records, or ``None`` for another slot."""
+    slot, separator, alias = key.partition("\t")
+    return alias if separator and slot == TYPEDEF_SLOT else None
 
 
 def parameter_slot(index: int) -> str:

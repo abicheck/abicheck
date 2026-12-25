@@ -24,6 +24,7 @@ from ..model.export_index import (
 from ..model.export_read import ExportReadState
 from ..model.signature_token_scan import _split_top_level_commas
 from ..model.template_default_table import TemplateDefaults, split_template_default_key
+from ..model.type_identifiers import PLACEHOLDER_RE
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -37,7 +38,6 @@ _FIXED = frozenset(
     "double const volatile wchar_t char8_t char16_t char32_t".split()
 )
 _WORD = re.compile(r"(?<![\w.])[A-Za-z_]\w*")
-_PLACEHOLDER = re.compile(r"\btype-param(?:eter)?(?:-\d+)+")
 
 
 def heads_modelled(snap: AbiSnapshot) -> bool:
@@ -58,7 +58,7 @@ def _not_exported(snap: AbiSnapshot) -> Callable[[str], bool]:
 
 
 def _names_another_declaration(default: str) -> bool:
-    words = _WORD.findall(_PLACEHOLDER.sub(" ", default))
+    words = _WORD.findall(PLACEHOLDER_RE.sub(" ", default))
     return any(word not in _FIXED for word in words)
 
 

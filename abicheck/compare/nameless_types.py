@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Mapping
 
+from ..diff_helpers import DECLARATOR_RE
 from ..model.aggregate_spelling import aggregate_spelling, parse_aggregate
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -29,7 +30,6 @@ from ..model.snapshot import AbiSnapshot
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import same_shape, shape_changes
 from .nameless_spelling import (
-    DECLARATOR,
     QUALIFIER,
     declarator_of,
     is_nameless,
@@ -69,7 +69,7 @@ class AliasOwnedTags:
 
     def same_declaration(self, alias: str, was: str | None, now: str | None) -> bool:
         """Whether *alias*'s two targets differ only in how the tag is written."""
-        if was is None or now is None or DECLARATOR.search(was + now):
+        if was is None or now is None or DECLARATOR_RE.search(was + now):
             return False
         old_tag = alias if is_nameless(was) else _leaf(was)
         new_tag = alias if is_nameless(now) else _leaf(now)
@@ -244,7 +244,7 @@ def _named_inline_members(
             named, types = was.type, old_types
         if shape is None or declarator_of(was.type) != declarator_of(now.type):
             continue
-        tag = _leaf(QUALIFIER.sub("", DECLARATOR.sub("", named)))
+        tag = _leaf(QUALIFIER.sub("", DECLARATOR_RE.sub("", named)))
         found = [t for t in types if t.name.rsplit("::", 1)[-1] == tag]
         if len(found) == 1:
             other = _shape_of(found[0])

@@ -472,7 +472,7 @@ _LOCATED_UNNAMED_RE = re.compile(
 
 
 #: What the name collapse below drops: ``struct {..} *p`` is not ``struct {..} p``.
-_DECLARATOR_RE = re.compile(r"[*&]|\[\w*\]")
+DECLARATOR_RE = re.compile(r"[*&]|\[\w*\]")
 
 
 def unplaced_unnamed(spelling: str) -> str:
@@ -500,7 +500,7 @@ def same_unnamed_type(old_type: str, new_type: str) -> bool:
         return False
     return _normalize_type_name(old_type) == _normalize_type_name(
         new_type
-    ) and _DECLARATOR_RE.findall(old_type) == _DECLARATOR_RE.findall(new_type)
+    ) and DECLARATOR_RE.findall(old_type) == DECLARATOR_RE.findall(new_type)
 
 
 @memoized(maxsize=65536)

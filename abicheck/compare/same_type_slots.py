@@ -34,6 +34,7 @@ from ..model.resolved_type import (
     parameter_slot,
     slot_key,
     spells_unnamed_record,
+    typedef_of_slot,
 )
 from ..name_classification import canonicalize_type_name
 
@@ -109,14 +110,11 @@ class ResolvedSlots:
     @memoized_property
     def changed_aliases(self) -> frozenset[str]:
         """Bare names of the aliases that no longer name the same type."""
-        prefix = slot_key(TYPEDEF_SLOT, "")
         return frozenset(
-            key.rpartition("\t")[2].rpartition("::")[2]
-            for key in self.old.keys() | self.new.keys()
-            if key.startswith(prefix)
-            and key in self.old
-            and key in self.new
-            and self.old[key] != self.new[key]
+            alias.rpartition("::")[2]
+            for key in self.old.keys() & self.new.keys()
+            if self.old[key] != self.new[key]
+            and (alias := typedef_of_slot(key)) is not None
         )
 
     def same(self, key: str, written_old: str, written_new: str) -> bool:
@@ -134,11 +132,10 @@ class ResolvedSlots:
         key = slot_key(TYPEDEF_SLOT, name)
         keys = [key]
         if key not in self.old and "::" not in name:
-            prefix = slot_key(TYPEDEF_SLOT, "")
             keys = [
                 k
                 for k in self.old.keys() | self.new.keys()
-                if k.startswith(prefix) and k.endswith(f"::{name}")
+                if (typedef_of_slot(k) or "").rpartition("::")[1:] == ("::", name)
             ]
         return bool(keys) and all(self.same(k, written_old, written_new) for k in keys)
 

@@ -17,9 +17,8 @@ so the finding stays, as a source break.
 
 from __future__ import annotations
 
-from functools import cached_property
-
 from ..model import AbiSnapshot, RecordType
+from ..model.execution_cache import memoized_property
 from ..model.type_identifiers import IDENT_RE
 from .typedef_spelling_keys import typedef_spelling_index, typedef_target
 
@@ -49,7 +48,7 @@ class ValueUses:
         self._snap = snap
         self.is_pe = snap.pe is not None
 
-    @cached_property
+    @memoized_property
     def names(self) -> frozenset[str]:
         """Leaf names, with every typedef resolved to what it names."""
         decls = self._snap.declarations

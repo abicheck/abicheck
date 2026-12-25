@@ -131,6 +131,24 @@ def test_a_condition_is_no_argument_a_caller_writes(
     assert (result and result[0]) == loss
 
 
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("mine::fits<type-param-0>::value", "mine::fits_v<type-param-0>"),
+        ("mine::fits_v<type-param-0>", "mine::fits<type-param-0>::value"),
+    ],
+)
+def test_only_the_standard_library_shorthands_are_one_condition(
+    old: str, new: str
+) -> None:
+    """A library's own ``fits_v`` may be any constant, not ``fits<T>::value``."""
+    before, after = (
+        [T, condition(f"std::enable_if<{text}, int>::type")] for text in (old, new)
+    )
+    result = head_loss(before, after)
+    assert result and result[0] == CONDITION
+
+
 def test_deduction_needs_the_exact_value_type() -> None:
     """``f(Buf<N>)`` with ``unsigned char N`` does not deduce from ``Buf<int>``."""
     assert head_loss([U8], [INT]) is None

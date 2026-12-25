@@ -22,9 +22,9 @@ the name: ``std::hash<K>`` in the library's header is the library's own.
 
 from __future__ import annotations
 
-from functools import cached_property
 from typing import TYPE_CHECKING
 
+from ..model.execution_cache import memoized_property
 from ..model.stdlib_surface import stdlib_namespaces_excluded
 from ..model.vocabulary import ScopeOrigin
 from ..name_classification import STDLIB_TYPE_NAMESPACE_PREFIXES
@@ -61,7 +61,7 @@ class DependencyPresence:
             and alias.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
         )
 
-    @cached_property
+    @memoized_property
     def typedef_aliases(self) -> frozenset[str]:
         """Aliases every recorded declaration of which is in a system header.
 

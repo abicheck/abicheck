@@ -17,7 +17,7 @@ from .execution_cache import memoized
 
 #: A template parameter spelled by position (``type-param-0``,
 #: ``type-parameter-0-1``): it names no type.
-_PLACEHOLDER_RE = re.compile(r"\btype-param(?:eter)?(?:-\d+)+")
+PLACEHOLDER_RE = re.compile(r"\btype-param(?:eter)?(?:-\d+)+")
 
 #: Tokens that are type qualifiers / builtin keywords, not type names.
 TYPE_NOISE: frozenset[str] = frozenset(
@@ -70,7 +70,7 @@ def type_identifiers(type_str: str | None) -> set[str]:
 @memoized(maxsize=1 << 18)
 def _type_identifiers_cached(type_str: str) -> frozenset[str]:
     out: set[str] = set()
-    for tok in IDENT_RE.findall(_PLACEHOLDER_RE.sub(" ", type_str)):
+    for tok in IDENT_RE.findall(PLACEHOLDER_RE.sub(" ", type_str)):
         if tok in TYPE_NOISE:
             continue
         out.add(tok)

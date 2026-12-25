@@ -37,11 +37,11 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from ....model.type_trait_shorthands import expand_trait_aliases
 from ..source_identifiers import UNIVERSAL_CHARACTER, decode_universal_character
 from ..template_default_scan import strip_comments_and_strings
 from .ast_inner import ast_inner
 from .template_default_values import folded_default
-from .type_trait_aliases import expand_trait_aliases
 
 __all__ = ["_template_param_default_spellings"]
 
