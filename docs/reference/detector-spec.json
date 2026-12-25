@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 487,
+  "count": 491,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -408,6 +408,15 @@
       "examples": ""
     },
     {
+      "kind": "class_template_specialization_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "class_template_specialization_changed",
+      "examples": ""
+    },
+    {
       "kind": "common_symbol_risk",
       "category": "quality",
       "default_verdict": "COMPATIBLE",
@@ -432,6 +441,15 @@
       "severity": "warning",
       "min_evidence": "L3",
       "doc_slug": "compile_context_conflict",
+      "examples": ""
+    },
+    {
+      "kind": "concept_added",
+      "category": "addition",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "concept_added",
       "examples": ""
     },
     {
@@ -3630,6 +3648,15 @@
       "examples": ""
     },
     {
+      "kind": "template_parameter_list_changed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "template_parameter_list_changed",
+      "examples": ""
+    },
+    {
       "kind": "template_return_type_changed",
       "category": "breaking",
       "default_verdict": "BREAKING",
@@ -3996,6 +4023,15 @@
       "severity": "error",
       "min_evidence": "L1",
       "doc_slug": "union_field_type_changed",
+      "examples": ""
+    },
+    {
+      "kind": "union_first_member_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L1",
+      "doc_slug": "union_first_member_changed",
       "examples": ""
     },
     {

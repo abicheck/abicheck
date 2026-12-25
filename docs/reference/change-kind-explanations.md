@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (487 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (491 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -1733,6 +1733,14 @@ A default template argument changed in the header, for example `template <class 
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case223](examples/case223_header_only_template_default_changed.md) ([safe redesign](examples/case223_header_only_template_default_changed.md#safe-redesign)), [case225](examples/case225_header_only_template_default_removed.md) ([safe redesign](examples/case225_header_only_template_default_removed.md#safe-redesign)), [case227](examples/case227_nested_namespace_template_default_changed.md) ([safe redesign](examples/case227_nested_namespace_template_default_changed.md#safe-redesign)), [case228](examples/case228_nontype_template_param_default_changed.md) ([safe redesign](examples/case228_nontype_template_param_default_changed.md#safe-redesign))
 
+### template_parameter_list_changed
+
+A class or alias template lost a parameter, or a parameter became another kind (type, constant or template). Source that writes the old argument list no longer compiles. An exported function that names a specialization also changes its symbol, which is reported on that symbol.
+
+- **Maintainer:** Keep the template's parameter list and publish the new form as a separate template.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### type_became_abstract
 
 A class/struct gained a pure virtual function (directly or via an inherited one newly left unimplemented), making it abstract. Source that directly instantiates the type (`Foo obj;`, `new Foo()`) no longer compiles. Not recorded in DWARF/the binary, so detected only in header (castxml) mode.
@@ -1950,6 +1958,14 @@ The signedness of a plain `char` changed between builds (-fsigned-char ↔ -funs
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L3, + build context (compile DB / flags)
 - **Examples:** [case155](examples/case155_char_signedness_flip.md) ([safe redesign](examples/case155_char_signedness_flip.md#safe-redesign))
+
+### class_template_specialization_changed
+
+A partial or explicit specialization of a class template was added, removed or rewritten. Source that names the template with matching arguments compiles against another definition after a rebuild; an already-built consumer keeps the one it instantiated.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### compile_context_conflict
 
@@ -3091,7 +3107,7 @@ The two builds require different compiled instruction-set targets (the -march / 
 
 ### template_body_changed
 
-The implementation of an uninstantiated public template changed. No binary symbol exists to compare, so this is invisible to artifact comparison; consumers that instantiate the template pick up the new body on recompile. A source-visible risk surfaced only by source replay.
+The implementation of an uninstantiated public template changed. No binary symbol exists to compare, so this is invisible to artifact comparison; consumers that instantiate the template pick up the new body on recompile. A source-visible risk.
 
 - **Maintainer:** Ask consumers to rebuild, since they compiled the old body into their own code.
 - **Consumer:** Consumers should check how they use it.
@@ -3146,6 +3162,14 @@ The two snapshots differ in a recorded surface fact that no other finding explai
 - **Maintainer:** Compare the before and after values, and decide whether consumers can observe the difference.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
+
+### union_first_member_changed
+
+Another member is now declared first in the union. Every member still starts at offset 0, so built consumers are unaffected. A consumer that is rebuilt and writes `{value}` without naming a member initializes the new first member, with a conversion or other bits.
+
+- **Maintainer:** Declare the released first member first again, since an initializer without a member name sets that one.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### unnamed_type_in_public_abi
 
@@ -3286,6 +3310,13 @@ An exported symbol is a tentative definition (STT_COMMON); its final address and
 
 - **Maintainer:** Compile with -fno-common, or give the variable one initialized definition.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
+
+### concept_added
+
+A public C++20 concept was added. No old source names it and a concept has no symbol, so existing consumers are unaffected.
+
+- **Maintainer:** Confirm that the new API is intentional and documented; once released it has to be kept.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### constant_added
 

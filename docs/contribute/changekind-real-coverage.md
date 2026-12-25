@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **487**
-- Kinds with at least one real source: **487**
+- Total kinds: **491**
+- Kinds with at least one real source: **489**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 404
+- Kinds per source: catalog 162, field_shapes 11, integration 406
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 199 | 0 |
-| L1 | 97 | 0 |
-| L2 | 135 | 0 |
+| L1 | 98 | 0 |
+| L2 | 138 | 2 |
 | L3 | 22 | 0 |
 | L4 | 14 | 0 |
 | L5 | 20 | 0 |
@@ -33,6 +33,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 | Kind | Verdict | Tier |
 |---|---|---|
+| `template_parameter_list_changed` | API_BREAK | L2 |
+| `class_template_specialization_changed` | RISK | L2 |
 
 ## Tier L0
 
@@ -329,6 +331,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
 | `union_field_removed` | BREAKING | 1 | 0 | 0 |
 | `union_field_type_changed` | BREAKING | 0 | 0 | 1 |
+| `union_first_member_changed` | RISK | 0 | 0 | 1 |
 | `used_reserved_field` | COMPATIBLE | 1 | 0 | 1 |
 | `value_abi_trait_changed` | BREAKING | 1 | 0 | 8 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
@@ -350,6 +353,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `base_member_hidden` | API_BREAK | 0 | 0 | 2 |
 | `behavioural_default_changed` | RISK | 0 | 0 | 1 |
 | `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |
+| `class_template_specialization_changed` | RISK | 0 | 0 | 0 |
+| `concept_added` | COMPATIBLE | 0 | 0 | 1 |
 | `concept_removed` | API_BREAK | 0 | 0 | 3 |
 | `constant_added` | COMPATIBLE | 0 | 0 | 1 |
 | `constant_changed` | API_BREAK | 1 | 0 | 9 |
@@ -460,6 +465,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `std_reexport_removed` | API_BREAK | 0 | 0 | 1 |
 | `tail_padding_reuse_changed` | RISK | 0 | 0 | 1 |
 | `template_param_default_changed` | API_BREAK | 4 | 0 | 3 |
+| `template_parameter_list_changed` | API_BREAK | 0 | 0 | 0 |
 | `tls_constant_initialization_lost` | BREAKING | 0 | 0 | 1 |
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |
 | `type_became_final` | API_BREAK | 1 | 0 | 0 |
