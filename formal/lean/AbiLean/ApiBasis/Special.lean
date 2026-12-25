@@ -108,14 +108,15 @@ private def ctorEdits : List ClassEdit := [
   ⟨"ctor_noexcept_change", "ctor_noexcept_dropped", guard (nothrow (ctor "SpGuard" [.int])),
     guard (ctor "SpGuard" [.int]),
     [.var "SpGuard" .direct (ints 1), .noexceptOf "SpGuard" (ints 1)]⟩,
-  ⟨"ctor_text_only", "ctor_param_respelled", timer [ms1], timer [ms1], useTimer⟩,
+  ⟨"ctor_text_only", "ctor_param_respelled", timer [ms1],
+    { timer [ctor "SpTimer" [.named "Ms"]] with typedefs := [("Ms", .int)] }, useTimer⟩,
   ⟨"ctor_text_only", "ctor_param_renamed",
     timer [{ ms1 with fn := { ms1.fn with paramNames := ["ms"] } }],
     timer [{ ms1 with fn := { ms1.fn with paramNames := ["millis"] } }], useTimer⟩,
   ⟨"explicit_added", "ctor_explicit_added", oneArg "Gadget" [ctor "Gadget" [.long]],
     oneArg "Gadget" [explicit (ctor "Gadget" [.long])], [.var "Gadget" .copy [{ ty := .long }]]⟩,
   ⟨"explicit_added", "explicit_condition_tightened", nmEx 4, nmEx 2,
-    [.var "NmEx<int>" .direct (ints 1)]⟩,
+    [.var "NmEx<int>" .direct (ints 1), .var "NmEx<int>" .copy (ints 1)]⟩,
   ⟨"explicit_removed", "ctor_explicit_removed",
     oneArg "Widget" [ctor "Widget" [], explicit (ctor "Widget" [.int]), dtor "Widget"],
     oneArg "Widget" [ctor "Widget" [], ctor "Widget" [.int], dtor "Widget"],
@@ -192,7 +193,7 @@ private def copyEdits : List ClassEdit := [
   ⟨"dtor_access_narrowed", "dtor_made_private", file [dtor "SpFile"], file [priv (dtor "SpFile")],
     useFile⟩,
   ⟨"dtor_exception_spec_change", "destructor_became_throwing", nmDt (dtor "NmDt"),
-    nmDt (nothrow (dtor "NmDt") false), [.var "NmDt" .direct []]⟩]
+    nmDt (nothrow (dtor "NmDt") false), [.var "NmDt" .direct [], .noexceptEnd "NmDt"]⟩]
 
 /-! ## Conversion functions -/
 

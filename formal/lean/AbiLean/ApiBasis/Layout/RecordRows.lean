@@ -35,6 +35,14 @@ def ticket : List Member := [int32 "id", int32 "price"]
 def node (to : String) : List Member :=
   [{ name := "owner", rep := .pointer to, size := 8 }, int32 "value"]
 
+/-- `struct Tv { int a; };`, and the `~Tv();` the edit declares. -/
+def tv (special : List ApiBasis.Member) : Decl :=
+  { filled [int32 "a"] with tag := "Tv", special }
+def tvDtor : ApiBasis.Member :=
+  { role := .dtor, fn := { scope := ["Tv"], name := "~Tv", ret := .void, member := true } }
+/-- `struct rec { int id; double weight; char tag[8]; };`, `c_core`. -/
+def rec : List Member := [int32 "id", { num "weight" 8 with rep := .float }, chars "tag" 8]
+
 def edit (cls name : String) (old new : Decl) (uses : List Use) : Edit iface :=
   { cls := "struct/" ++ cls, edit := name, old, new, uses }
 
@@ -117,14 +125,20 @@ def edits : List (Edit iface) := [
     [.call "fill", .call "sum", .name .struct],
   edit "declaration_text_only" "used_record_declared_later" (filled (node "LyOwner"))
     (filled (node "LyOwner")) [.store, .call "fill", .readMutable "owner" "LyOwner"],
-  edit "record_triviality_change" "by_value_struct_became_nontrivial" (filled [int32 "a"])
-    { filled [int32 "a"] with trivial := false } [.byValue, .call "sum", .read "a"],
-  edit "record_added" "record_added" { members := [], declared := false } (filled [int32 "q"]) [],
+  edit "record_triviality_change" "by_value_struct_became_nontrivial" (tv []) (tv [tvDtor])
+    [.byValue, .call "sum", .read "a"],
   edit "record_removed" "record_removed" (filled [chars "a" 1, int32 "b"])
     { members := [], declared := false } (touches ["a", "b"]),
   -- The client prints the bytes of the whole record.
-  edit "insert_tail_shifts" "struct_append_field" (filled ticket)
-    (filled (ticket ++ [int32 "extra"])) [.dump, .call "fill"]]
+  edit "insert_tail_shifts" "struct_append_field" (filled rec)
+    (filled (rec ++ [num "extra" 8])) [.dump, .call "fill"]]
+
+/-- No old client names the new record: it goes on using `struct ctx`. -/
+def ctx : String × Decl := ("ctx", { members := [chars "a" 1, int32 "b"], functions := ["ctx_a"] })
+def beside : List (Edit iface.named) := [
+  { cls := "struct/record_added", edit := "record_added", old := [ctx]
+    new := [ctx, ("pt", { members := [int32 "q"], functions := ["pt_q"] })]
+    uses := [("ctx", .store), ("ctx", .write "a"), ("ctx", .call "ctx_a")] }]
 
 /-! ## What the rows rest on, for every record -/
 

@@ -22,9 +22,13 @@ def scalar : Ty → FuncFragment.Ty
   | .const t => scalar t
   | _ => .int
 
-/-- The type without any cv: what the two sides must agree a value is. -/
+/-- The type without any cv: what the two sides must agree a value is.
+`char *` and `void *` have one representation and are interchangeable as
+arguments and results (C11 6.2.5p28, [basic.compound]/5). -/
 def bare : Ty → Ty
-  | .ptr t => .ptr (bare t)
+  | .ptr t => .ptr (match bare t with
+    | .void => .char
+    | b => b)
   | .ref t => .ref (bare t)
   | .rref t => .rref (bare t)
   | .const t => bare t
@@ -119,8 +123,25 @@ def holds (h : Header) : ApiBasis.Use → List (Key × Contract)
     | some f => (f.symbols.take 1).map fun k => (k, f.contract)
     | none => []
 
+/-- The version nodes the library defines. -/
+def versions (h : Header) : List String := (h.flatMap (·.symbols)).filterMap (·.node)
+
+/-- Which reference the dynamic linker binds to a definition, `s` in a library
+that defines the version nodes *defined* (glibc, `do_lookup_x`): a reference
+without a version takes any version of the name; one with a version takes that
+version, or a definition without one, provided the library still defines the
+node or versions nothing at all. -/
+def Key.serves (defined : List String) (s k : Key) : Bool :=
+  s.name = k.name && match k.node, s.node with
+    | none, _ => true
+    | some n, some m => n = m
+    | some n, none => defined.isEmpty || defined.contains n
+
+def Func.serves (defined : List String) (f : Func) (k : Key) : Bool :=
+  f.symbols.any fun s => s.serves defined k
+
 def provides (h : Header) (k : Key) : Option Contract :=
-  (h.find? fun f => f.symbols.contains k).map (·.contract)
+  (h.find? fun f => f.serves (versions h) k).map (·.contract)
 
 /-- Compile, then link: a call to a declared function needs a definition. -/
 def run (h : Header) (u : ApiBasis.Use) : Option Int :=
@@ -146,7 +167,8 @@ symbols and the contract. -/
 theorem same_symbols_and_contract_provide (f g : Func) (rest : Header)
     (symbols : g.symbols = f.symbols) (contract : g.contract = f.contract) (k : Key) :
     provides (g :: rest) k = provides (f :: rest) k := by
-  simp only [provides, List.find?_cons, symbols]
+  have v : versions (g :: rest) = versions (f :: rest) := by simp [versions, symbols]
+  simp only [provides, List.find?_cons, v, Func.serves, symbols]
   split <;> simp [contract]
 
 /-- **Attributes, parameter names, defaults, `noexcept`, binding, symbol type
@@ -161,23 +183,67 @@ theorem not_in_symbol_or_contract (f : Func) (rest : Header) (names : List Strin
   iface.same_library_keeps _ _
     (fun k => by apply same_symbols_and_contract_provide <;> rfl) us sound
 
-/-- **Adding functions keeps every client.** -/
+theorem used_mem (h : Header) (u : ApiBasis.Use) (f : Func) (is : used h u = some f) : f ∈ h := by
+  simp only [used] at is
+  cases c : chosen (header h u) u with
+  | none => simp [c] at is
+  | some d => rw [c] at is; exact List.mem_of_find?_eq_some is
+
+/-- A reference carries a version its own library defines. -/
+theorem held_version_defined (h : Header) (u : ApiBasis.Use) (k : Key × Contract)
+    (hk : k ∈ holds h u) (n : String) (v : k.1.node = some n) : n ∈ versions h := by
+  have key : ∀ f, used h u = some f →
+      k ∈ (f.symbols.take 1).map (fun k => (k, f.contract)) → n ∈ versions h := by
+    intro f is mem
+    obtain ⟨s, hs, e⟩ := List.mem_map.mp mem
+    refine List.mem_filterMap.mpr ⟨s, List.mem_flatMap.mpr
+      ⟨f, used_mem h u f is, List.mem_of_mem_take hs⟩, ?_⟩
+    rw [← v, ← e]
+  cases u with
+  | noexceptOf => cases hk
+  | call =>
+    simp only [holds] at hk
+    split at hk
+    · next f is => exact key f is hk
+    · cases hk
+
+/-- **Adding functions keeps every client**, version nodes they bring in
+included. -/
 theorem added_functions_keep (h more : Header) (us : List ApiBasis.Use)
     (sound : iface.Sound h us) : iface.old h (h ++ more) us = .keeps := by
   rw [iface.old_keeps_iff]
   intro u hu k hk
-  have := sound u hu k hk
-  simp only [iface, provides] at this ⊢
-  cases f : h.find? (fun f => f.symbols.contains k.1) with
-  | none => rw [f] at this; cases this
-  | some x => rw [f] at this; rw [List.find?_append, f]; exact this
+  have ok := sound u hu k hk
+  -- A client's reference names a version the old library defines, or none, so
+  -- nodes the new functions bring in do not change what it binds.
+  have same : ∀ f : Func, f.serves (versions (h ++ more)) k.1 = f.serves (versions h) k.1 := by
+    intro f
+    simp only [Func.serves]
+    congr 1
+    funext s
+    simp only [Key.serves]
+    cases n : k.1.node with
+    | none => rfl
+    | some v =>
+      have old : v ∈ versions h := held_version_defined h u k hk v n
+      have new : v ∈ versions (h ++ more) := by
+        simp only [versions, List.flatMap_append, List.filterMap_append]
+        exact List.mem_append_left _ old
+      cases s.node with
+      | some _ => rfl
+      | none => simp [old, new]
+  simp only [iface, provides] at ok ⊢
+  rw [funext same]
+  cases f : h.find? (fun f => f.serves (versions h) k.1) with
+  | none => rw [f] at ok; cases ok
+  | some x => rw [f] at ok; rw [List.find?_append, f]; exact ok
 
 /-- A client whose symbol is gone does not start. -/
 theorem withdrawn_symbol_breaks (o n : Header) (us : List ApiBasis.Use) (u : ApiBasis.Use)
     (k : Key × Contract) (mem : u ∈ us) (held : k ∈ holds o u)
-    (gone : ∀ f ∈ n, f.symbols.contains k.1 = false) : iface.old o n us = .breaks :=
+    (gone : ∀ f ∈ n, f.serves (versions n) k.1 = false) : iface.old o n us = .breaks :=
   iface.old_breaks_of o n us u k mem held (by
-    have : n.find? (fun f => f.symbols.contains k.1) = none :=
+    have : n.find? (fun f => f.serves (versions n) k.1) = none :=
       List.find?_eq_none.mpr fun f hf => by rw [gone f hf]; exact Bool.false_ne_true
     show provides n k.1 ≠ _
     simp only [provides, this]
@@ -188,7 +254,7 @@ an argument's register, form or type, its result or its convention is still
 found, and called wrongly. -/
 theorem c_contract_change_breaks (f g : Func) (us : List ApiBasis.Use) (u : ApiBasis.Use)
     (mem : u ∈ us) (k : Key) (held : (k, f.contract) ∈ holds [f] u)
-    (found : g.symbols.contains k = true) (ne : g.contract ≠ f.contract) :
+    (found : g.serves (versions [g]) k = true) (ne : g.contract ≠ f.contract) :
     iface.old [f] [g] us = .breaks :=
   iface.old_breaks_of _ _ us u (k, f.contract) mem held (by
     show provides [g] k ≠ _
@@ -227,12 +293,30 @@ theorem kept_version_node_keeps (f : Func) (nodes : List String) (n : String) (r
   rw [iface.old_keeps_iff]
   intro u hu k hk
   rw [only u hu k hk]
-  have mem : ({ f with nodes } : Func).symbols.contains ⟨f.name, some n⟩ = true := by
+  have mem : ({ f with nodes } : Func).serves (versions ({ f with nodes } :: rest))
+      ⟨f.name, some n⟩ = true := by
     have ne : nodes.isEmpty = false := by cases nodes with
       | nil => cases is
       | cons a as => rfl
-    simp only [Func.symbols, ex, lib, ne]
-    simpa [Func.name] using is
+    simp only [Func.serves, Func.symbols, ex, lib, ne]
+    simpa [Func.name, Key.serves] using is
+  simp only [iface, provides, List.find?_cons, mem]
+  rfl
+
+/-- **Versioning a library that had no versions keeps its clients**: their
+references name none, and bind the default version of each symbol. -/
+theorem introduced_versions_keep (f : Func) (nodes : List String) (us : List ApiBasis.Use)
+    (ex : f.exported = true) (lib : f.decl.placement = .library)
+    (only : ∀ u ∈ us, ∀ k ∈ holds [f] u, k = (⟨f.name, none⟩, f.contract)) :
+    iface.old [f] [{ f with nodes }] us = .keeps := by
+  rw [iface.old_keeps_iff]
+  intro u hu k hk
+  rw [only u hu k hk]
+  have mem : ∀ d, ({ f with nodes } : Func).serves d ⟨f.name, none⟩ = true := by
+    intro d
+    cases nodes with
+    | nil => simp [Func.serves, Func.symbols, ex, lib, Key.serves, Func.name]
+    | cons a as => simp [Func.serves, Func.symbols, ex, lib, Key.serves, Func.name]
   simp only [iface, provides, List.find?_cons, mem]
   rfl
 

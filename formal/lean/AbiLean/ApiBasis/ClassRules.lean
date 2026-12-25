@@ -37,6 +37,12 @@ theorem two_entries (m : Member) (h : m.role = .ctor ∨ m.role = .dtor) :
 theorem entries_differ (h : Header) (f : Fn) :
     (fnImport h .complete f).1 ≠ (fnImport h .base f).1 := by simp [fnImport]
 
+/-- What a class provides itself takes part in every choice. -/
+theorem provided_mem_all (c : Class) (m : Member) (mem : m ∈ c.members)
+    (user : m.userProvided = true) : m ∈ c.all := by
+  have : m.origin = .user := by simp [Member.userProvided] at user; exact user.1
+  exact List.mem_filter.mpr ⟨List.mem_append.mpr (.inl mem), by simp [Class.lacks, this]⟩
+
 /-! ## Passing by value (Itanium 3.1.1) -/
 
 /-- For every class: a user-provided copy constructor, move constructor or
@@ -46,9 +52,12 @@ theorem user_provided_passes_by_address (h : Header) (c : Class) (m : Member) (n
     (which : m.role = .dtor ∨
       (m.role = .ctor ∧ (m.fn.params = c.copied ∨ m.fn.params = c.moved))) :
     nontrivial h (n + 1) c = true := by
-  have : c.callMembers.any (·.userProvided) = true := by
+  have provided := user
+  simp only [Member.userProvided, Bool.and_eq_true, decide_eq_true_eq] at provided
+  have : c.callMembers.any (h.nontrivialMember (n + 1) c) = true := by
     refine List.any_eq_true.mpr ⟨m, List.mem_filter.mpr
-      ⟨List.mem_append.mpr (.inl mem), ?_⟩, user⟩
+      ⟨provided_mem_all c m mem user, ?_⟩,
+      by simp [Header.nontrivialMember, Header.deletes, user, provided]⟩
     rcases which with w | ⟨w, p⟩
     · simp [w]
     · rcases p with p | p <;> simp [w, p]
@@ -61,22 +70,26 @@ theorem nothing_provided_passes_in_registers (h : Header) (c : Class) (n : Nat)
       m.role = .method ∨ m.role = .convert)
     (whole : c.parts = []) (copy : c.declares .ctor c.copied = false)
     (move : c.moveDeclared = false) : nontrivial h (n + 1) c = false := by
-  have user : c.callMembers.any (·.userProvided) = false := by
+  have user : c.callMembers.any (h.nontrivialMember (n + 1) c) = false := by
     refine List.any_eq_false.mpr fun m hm => ?_
-    obtain ⟨hm, sel⟩ := List.mem_filter.mp hm
-    rcases List.mem_append.mp hm with hm | hm
-    · rcases none m hm with u | r | r | r
-      · simp [u]
-      all_goals simp [r] at sel
-    · simp [added_not_user_provided c m hm]
-  have usable : (c.callMembers.filter (·.role = .ctor)).all (·.fn.placement = .deleted) = false := by
+    have : m.userProvided = false := by
+      obtain ⟨hm, sel⟩ := List.mem_filter.mp hm
+      rcases List.mem_append.mp (List.mem_filter.mp hm).1 with hm | hm
+      · rcases none m hm with u | r | r | r
+        · exact u
+        all_goals simp [r] at sel
+      · exact added_not_user_provided c m hm
+    simp [Header.nontrivialMember, this, Header.partsOf, whole]
+  have usable : (c.callMembers.filter (·.role = .ctor)).all (h.deletes (n + 1) c) = false := by
     refine List.all_eq_false.mpr ⟨c.implicit .ctor c.name c.copied c.moveDeclared, ?_, ?_⟩
-    · refine List.mem_filter.mpr ⟨List.mem_filter.mpr ⟨List.mem_append.mpr (.inr ?_), ?_⟩, ?_⟩
+    · refine List.mem_filter.mpr ⟨List.mem_filter.mpr
+        ⟨List.mem_filter.mpr ⟨List.mem_append.mpr (.inr ?_), ?_⟩, ?_⟩, ?_⟩
       · simp [Class.added, copy]
+      · simp [Class.lacks, Class.implicit, Class.copied, Class.moved]
       · simp [Class.implicit]
       · simp [Class.implicit]
-    · simp [Class.implicit, move]
-  simp [nontrivial, user, usable, Header.partsOf, whole]
+    · simp [Header.deletes, Class.implicit, move, Header.partsOf, whole]
+  simp only [nontrivial, user, usable, Bool.or_self]
 
 /-- Assignment has no part in the rule: a class that gains a copy assignment
 operator, user-provided or not, is passed as before. -/
@@ -124,8 +137,8 @@ theorem destructor_needs_cookie (h : Header) (c : Class) (m : Member) (mem : m �
     (role : m.role = .dtor) (user : m.userProvided = true) : cookie h c = true := by
   have : (c.of .dtor).any (·.userProvided) = true :=
     List.any_eq_true.mpr ⟨m, List.mem_filter.mpr
-      ⟨List.mem_append.mpr (.inl mem), by simp [role]⟩, user⟩
-  simp [cookie, this]
+      ⟨provided_mem_all c m mem user, by simp [role]⟩, user⟩
+  simp [cookie, Header.depth, cookie.runsDtor, this]
 
 /-! ## `explicit`, access and conversion targets -/
 
@@ -136,9 +149,9 @@ theorem explicit_not_mangled (h : Header) (e : Entry) (f : Fn) (b : Bool) :
 theorem conversion_target_mangled (h : Header) (f g : Fn) (t u : Ty) (ne : t ≠ u) :
     (fnImport h (.cv t) f).1 ≠ (fnImport h (.cv u) g).1 := by simp [fnImport, ne]
 
-theorem best_mem {α : Type} [DecidableEq α] (cs : List (List Conversion × α)) (a : α)
+theorem best_mem {α : Type} [DecidableEq α] (cs : List (List Ics × α)) (a : α)
     (h : best cs = some a) : ∃ r, (r, a) ∈ cs := by
-  unfold best at h
+  unfold best unique at h
   split at h
   · rename_i c eq
     have : c ∈ cs := (List.mem_filter.mp (eq ▸ List.mem_singleton.mpr rfl)).1
@@ -166,11 +179,9 @@ theorem implicit_conversion_skips_explicit (c : Class) (to : Ty) (m : Member)
     (h : chooseConversion c to false = some m) : m.fn.isExplicit = false := by
   obtain ⟨r, mem⟩ := best_mem _ _ h
   obtain ⟨m', hm, eq⟩ := List.mem_filterMap.mp mem
-  dsimp only at eq
-  split at eq
-  · have := (List.mem_filter.mp hm).2
-    cases eq; simpa using this
-  · cases eq
+  obtain ⟨_, _, e⟩ := Option.map_eq_some'.mp eq
+  have := (List.mem_filter.mp hm).2
+  cases e; simpa using this
 
 /-- Withdrawing the last way to call a member rejects every use of it. -/
 theorem unusable_rejects (h : Header) (e : Entry) (n : Nat) (f : Fn)

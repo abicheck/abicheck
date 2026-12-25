@@ -68,7 +68,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `cpo_kind_changed` | breaking | `BREAKING` | `error` | L2 | `cpo_kind_changed` | [case88](examples/case88_cpo_kind_changed.md) |
 | `cpu_dispatch_isa_dropped` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `cpu_dispatch_isa_dropped` | [case83](examples/case83_cpu_dispatch_isa_dropped.md) |
 | `ctor_explicit_added` | api_break | `API_BREAK` | `warning` | L2 | `ctor_explicit_added` | [case106](examples/case106_ctor_became_explicit.md) |
-| `ctor_explicit_condition_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_explicit_condition_changed` | — |
+| `ctor_explicit_condition_changed` | api_break | `API_BREAK` | `warning` | L2 | `ctor_explicit_condition_changed` | — |
 | `ctor_explicit_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_explicit_removed` | — |
 | `ctor_overload_ambiguity_risk` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_overload_ambiguity_risk` | — |
 | `cxx_standard_floor_raised` | api_break | `API_BREAK` | `warning` | L3 | `cxx_standard_floor_raised` | — |

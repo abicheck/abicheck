@@ -580,7 +580,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "castxml_source_contracts": DetectorInputs(
         requires=frozenset({"castxml_source_contracts"}),
         tolerates={
-            "cxx_concept_constraints": "written constraints cover subjects missing a structural observation"
+            "cxx_concept_constraints": "written constraints cover subjects missing a structural observation",
+            "declarations.types": _LOOKUP,
         },
     ),
     "value_passing": DetectorInputs(

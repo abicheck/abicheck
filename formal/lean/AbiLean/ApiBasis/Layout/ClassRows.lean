@@ -1,4 +1,4 @@
-import AbiLean.ApiBasis.Layout.Class
+import AbiLean.ApiBasis.Layout.ClassRules
 
 /-!
 # The `inheritance` and `class_virtual` rows
@@ -10,11 +10,12 @@ namespace AbiLean.ApiBasis.Class
 open AbiLean.Layout (FType)
 
 def int32 (name : String) : FType := ⟨name, 4, 4⟩
-def id (name : String) (params : String := "int") (const := false) : Id := ⟨name, params, const⟩
-def fn (name : String) (params : String := "int") : Method := { id := id name params }
-def vfn (name : String) (params : String := "int") : Method :=
+def id (name : String) (params : List Ty := [.int]) : Id := { name, params }
+def fn (name : String) (params : List Ty := [.int]) : Method := { id := id name params }
+def vfn (name : String) (params : List Ty := [.int]) : Method :=
   { fn name params with isVirtual := true }
-def dtor : Method := { id := id "~" "" }
+def ctor : Method := { id := id ctorName [] }
+def dtor : Method := { id := id dtorName [] }
 def vdtor : Method := { dtor with isVirtual := true }
 def cls (name : String) (bases : List Base) (fields : List String) (methods : List Method := []) :
     Decl :=
@@ -38,9 +39,14 @@ def branch (root : Base) : Program := [cls "Root" [] ["kind"], cls "Branch" [roo
 def both (bases : List Base) : Program :=
   [cls "Left" [] ["left"], cls "Right" [] ["right"], cls "Both" bases ["own"]]
 
-/-- `struct err_base { virtual ~err_base(); }; struct err : err_base`. -/
+/-- `struct Category {}; struct Problem : Category {};` -/
 def thrown (a : Access) : Program :=
-  [cls "err_base" [] [] [vdtor], cls "err" [{ name := "err_base", access := a }] [] [vdtor]]
+  [cls "Category" [] [], cls "Problem" [{ name := "Category", access := a }] []]
+
+/-- `Base` is a `long` and an `int`, so four padding bytes end it. -/
+def padded (methods : List Method) : Program :=
+  [{ name := "Base", fields := [⟨"a", 8, 8⟩, int32 "b"], methods },
+   cls "Derived" [pub "Base"] ["c"]]
 
 def inheritance : List (Edit iface) := [
   ofDerived "base_add_nonvirtual" "used_base_added" (derived [pub "Base", pub "Extra"]),
@@ -57,12 +63,14 @@ def inheritance : List (Edit iface) := [
   ofDerived "base_access_changed" "used_base_became_private"
     (derived [{ name := "Base", access := .priv }]),
   edit "inheritance/base_access_changed" "exception_base_became_private" (thrown .pub)
-    (thrown .priv) [.catchAs "err" "err_base"]]
+    (thrown .priv) [.catchAs "Problem" "Category"],
+  edit "inheritance/base_layout_changed" "used_base_declared_destructor" (padded [])
+    (padded [dtor]) [.make "Derived", .field "Derived" "c", .field "Derived" "b"]]
 
 /-! ## Virtual functions -/
 
 def service (methods : List Method) : Program :=
-  [{ cls "Service" [] ["seed"] methods with userCtor := true, constructed := true }]
+  [{ cls "Service" [] ["seed"] (ctor :: methods) with constructed := true }]
 def serviceMethods : List Method := [vdtor, vfn "open", fn "status", vfn "close"]
 /-- The client overrides `open`, calls the base's version and hands its object
 to the library, whose object it calls in turn. -/
@@ -91,30 +99,42 @@ def ofPlugin (c name : String) (d : Decl → Decl) : Edit iface :=
   edit ("class_virtual/" ++ c) name (plugin fun x => x) (plugin d) usesPlugin
 
 def getter (isVirtual : Bool) : Program :=
-  [cls "Value" [] ["a"] [{ fn "get" "" with isVirtual }]]
-def usesGetter : List Use := [.make "Value", .field "Value" "a", .callOn "Value" (id "get" "")]
+  [cls "Value" [] ["a"] [{ fn "get" [] with isVirtual }]]
+def usesGetter : List Use := [.make "Value", .field "Value" "a", .callOn "Value" (id "get" [])]
 
 def shapes (areas : List Method) : Program :=
-  [cls "Shape" [] [] [vdtor, vfn "area" ""],
+  [cls "Shape" [] [] [vdtor, vfn "area" []],
    { cls "Square" [pub "Shape"] ["side"] areas with constructed := true }]
 def usesShapes : List Use :=
-  [.make "Square", .callOn "Square" (id "area" ""), .callVia "Shape" (id "area" "")]
+  [.make "Square", .callOn "Square" (id "area" []), .callVia "Shape" (id "area" [])]
+/-- `Disc` inherits `area`; the client makes one and calls on it. -/
+def disc (areas : List Method) : Program :=
+  [cls "Figure" [] [] [vdtor, { vfn "area" [] with value := 4 }], cls "Disc" [pub "Figure"] ["radius"] areas]
+/-- The client calls on an object of its own and through the library's. -/
 def ofShapes (c name : String) (old new : List Method) : Edit iface :=
   edit ("class_virtual/" ++ c) name (shapes old) (shapes new) usesShapes
 
 def cloning (result : String) : Program :=
-  [{ cls "Item" [] ["id"] [vdtor, { vfn "clone" "" with returns := some "Item" }] with
+  [{ cls "Item" [] ["id"] [vdtor, { vfn "clone" [] with returns := some "Item" }] with
       constructed := true },
-   { cls "Named" [pub "Item"] ["extra"] [{ fn "clone" "" with returns := some result }] with
+   { cls "Named" [pub "Item"] ["extra"] [{ fn "clone" [] with returns := some result }] with
       constructed := true }]
 
 /-- `Part` is the second base of `Work`: the two pointers differ. -/
-def working (result : String) : Program :=
-  [cls "Part" [] ["part"] [vdtor],
-   cls "Maker" [] [] [vdtor, { vfn "make" "" with returns := some "Part" }],
+def working (result : String) (part : List Method := [vdtor]) : Program :=
+  [cls "Part" [] ["part"] part,
+   cls "Maker" [] [] [vdtor, { vfn "make" [] with returns := some "Part" }],
    { cls "Work" [pub "Maker", pub "Part"] []
-      [vfn "load", { fn "make" "" with returns := some result }] with
-      userCtor := true, constructed := true }]
+      [ctor, vfn "load", { fn "make" [] with returns := some result }] with
+      constructed := true }]
+def ofSecondBase (c name : String) (old new : List Method) : Edit iface :=
+  edit ("class_virtual/" ++ c) name (working "Part" old) (working "Part" new)
+    [.derive "Work" [id "load"]]
+
+/-- `struct OBase { virtual int h(); virtual ~OBase(); };` -/
+def overrides (saysOverride : Bool) : Program :=
+  [cls "OBase" [] [] [vfn "h" [], vdtor],
+   cls "ODer" [pub "OBase"] [] [{ fn "h" [] with saysOverride }]]
 
 def timer : Decl := cls "Timer" [] [] [vdtor, vfn "tick"]
 
@@ -126,9 +146,8 @@ def virtuals : List (Edit iface) := [
   ofDevice "vfunc_reordered" "called_virtuals_reordered" [vfn "write", vfn "read"] callsDevice,
   -- The slot holds `read(double)`; what the client calls through it is
   -- `read(int)`. The argument converts, so the source still finds it.
-  { ofDevice "vfunc_signature_changed" "called_virtual_parameter_retyped"
-      [vfn "read" "double", vfn "write"] callsDevice with
-    uses := [.callVia "Device" (id "read"), .callVia "Device" (id "write")] },
+  ofDevice "vfunc_signature_changed" "called_virtual_parameter_retyped"
+    [vfn "read" [.double], vfn "write"] callsDevice,
   ofService "vfunc_exception_spec_change" "derived_virtual_became_noexcept"
     [vdtor, { vfn "open" with isNoexcept := true }, fn "status", vfn "close"],
   ofService "vfunc_became_pure" "derived_virtual_became_pure"
@@ -148,14 +167,19 @@ def virtuals : List (Edit iface) := [
   ofHook "virtual_dtor_removed" "derived_destructor_became_nonvirtual" [vdtor, vfn "run"]
     [dtor, vfn "run"] (id "run"),
   edit "class_virtual/vfunc_return_covariant" "named_override_became_covariant" (cloning "Item")
-    (cloning "Named") [.callVia "Named" (id "clone" ""), .upcast "Named" "Item"],
+    (cloning "Named") [.callVia "Named" (id "clone" []), .upcast "Named" "Item"],
   edit "class_virtual/vfunc_return_covariant" "derived_override_covariant_adjusted"
     (working "Part") (working "Work") [.derive "Work" [id "load"]],
-  ofShapes "override_added" "shape_override_added" [] [fn "area" ""],
-  ofShapes "override_removed" "shape_override_removed" [fn "area" ""] [],
+  ofSecondBase "vfunc_appended" "second_base_virtual_appended" [vdtor] [vdtor, vfn "paint"],
+  ofSecondBase "vfunc_inserted" "second_base_virtual_inserted" [vdtor, vfn "paint"]
+    [vdtor, vfn "ink", vfn "paint"],
+  ofShapes "override_added" "shape_override_added" [] [fn "area" []],
+  edit "class_virtual/override_added" "disc_override_answers" (disc [])
+    (disc [{ fn "area" [] with value := 9 }]) [.make "Disc", .callOn "Disc" (id "area" [])],
+  ofShapes "override_removed" "shape_override_removed" [fn "area" []] [],
   -- `override` is checked against the base and leaves nothing behind.
-  ofShapes "override_specifier_change" "override_specifier_removed" [fn "area" ""]
-    [{ fn "area" "" with isVirtual := true }],
+  edit "class_virtual/override_specifier_change" "override_specifier_removed"
+    (overrides true) (overrides false) [.make "ODer", .callVia "OBase" (id "h" [])],
   ofPlugin "key_function_change" "constructed_key_function_inlined" (fun d =>
     { d with methods := [{ vfn "start" with inline := true }, fn "stop"] }),
   ofPlugin "vtable_symbol_visibility" "constructed_class_hidden" (fun d =>

@@ -66,5 +66,10 @@ def test_default_cell_expectations_match_main_before_the_floor_change() -> None:
         "unreached_template_helper_retyped|cxx_tmpl",
     }
     assert current.keys() == recorded.keys() | added
+    # The ceiling was open. A client that uses the handle showed that an old
+    # binary keeps working (receipt row ``handle_typedef_retargeted``), so a
+    # BREAKING verdict there is wrong.
+    handle = "handle_typedef_retargeted|cxx_more"
+    recorded[handle]["verdict_max"] = "API_BREAK"
     differing = sorted(k for k in recorded if current[k] != recorded[k])
     assert not differing, f"default expectations changed: {differing[:10]}"

@@ -345,6 +345,8 @@ jobs:
           diff -u ../fixtures/api_basis.csv "$RUNNER_TEMP/api_basis.csv"
           lake env lean --run OverloadChoiceExport.lean > "$RUNNER_TEMP/overload_choice.csv"
           diff -u ../fixtures/overload_choice.csv "$RUNNER_TEMP/overload_choice.csv"
+          lake env lean --run ApiWitnessesExport.lean > "$RUNNER_TEMP/api_witnesses.csv"
+          diff -u ../fixtures/api_witnesses.csv "$RUNNER_TEMP/api_witnesses.csv"
 
       - name: No sorry, admit or axiom in the Lean sources
         run: |

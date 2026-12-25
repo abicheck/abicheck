@@ -25,6 +25,7 @@ def scopedEnum : Construct :=
 def e (name : String) (init : Init := .next) (means : String := name) : Enumerator :=
   { name, init, means }
 
+def tones : List Enumerator := [e "DARK", e "LIGHT"]
 def modes : List Enumerator := [e "OFF", e "SLOW", e "FAST"]
 
 namespace Construct
@@ -54,15 +55,18 @@ def edits : List (Edit iface) := [
     new := { k.shell [e "LIMIT" (.val 8)] with declared := false },
     uses := [.value "LIMIT" (k.shell []).isScoped] }]
 
-def added (name : String) : Edit iface :=
-  { cls := k.construct ++ "/enum_added", edit := name,
-    old := { enumerators := [], declared := false }, new := k.shell modes, uses := [] }
+/-- No old client names the new enum: it goes on using an enum beside it. -/
+def added (name : String) : Edit iface.named :=
+  { cls := k.construct ++ "/enum_added", edit := name
+    old := [("Tone", k.shell tones)]
+    new := [("Tone", k.shell tones), ("Added", k.shell modes)]
+    uses := [("Tone", .hold)] ++ tones.map fun x =>
+      ("Tone", .pass x.means x.name (k.shell []).isScoped) }
 
 end Construct
 
 def edits : List (Edit iface) :=
   plain.edits ++ fixed.edits ++ scopedEnum.edits ++ [
-  plain.added "enum_added", fixed.added "fixed_enum_added", scopedEnum.added "enum_class_added",
   plain.edit "range_exceeds_underlying" "dispatched_plain_enum_outgrew_int"
     (plain.shell (modes ++ [e "ALL" (.val 0x100000000)])),
   plain.edit "underlying_type_change" "dispatched_plain_enum_packed"
@@ -81,5 +85,8 @@ def edits : List (Edit iface) :=
     { fixed.shell modes with defined := false },
   scopedEnum.edit "became_opaque" "dispatched_scoped_enum_became_opaque"
     { scopedEnum.shell modes with defined := false }]
+
+def beside : List (Edit iface.named) := [
+  plain.added "enum_added", fixed.added "fixed_enum_added", scopedEnum.added "enum_class_added"]
 
 end AbiLean.ApiBasis.Enum

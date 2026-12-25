@@ -41,6 +41,14 @@ FIXTURES |= {
         "void ly_both_fill(LyBoth *d) { d->left = 1; d->right = 2; d->own = 3; }\n"
         "int ly_right_of(const LyRight *b) { return b->right; }",
     ),
+    # Four padding bytes end the base.
+    "padded": Fixture(
+        "inheritance",
+        "struct LyPad { long a; int b; };\nstruct LyPadded : LyPad { int c; };\n"
+        "void ly_padded_fill(LyPadded *d);",
+        "LyPadded v; ly_padded_fill(&v); r += v.b + 10 * v.c;",
+        "void ly_padded_fill(LyPadded *d) { d->a = 1; d->b = 2; d->c = 3; }",
+    ),
 }
 
 _ABI2 = "Itanium C++ ABI 2.4: "
@@ -138,6 +146,19 @@ _EDITS += [
             ),
         ),
         "BASE_CLASS_ACCESS_NARROWED",
+    ),
+    edit(
+        "used_base_declared_destructor",
+        "inheritance/base_layout_changed",
+        "padded",
+        "breaks/accepts",
+        "Itanium C++ ABI 1.1: a class with a destructor of its own is no POD, so "
+        "the derived member moves into its tail padding",
+        (
+            FIXTURES["padded"].header.replace("int b; };", "int b; ~LyPad(); };"),
+            FIXTURES["padded"].source + "\nLyPad::~LyPad() {}",
+        ),
+        any_of="TYPE_SIZE_CHANGED|TYPE_FIELD_OFFSET_CHANGED",
     ),
 ]
 
@@ -313,6 +334,30 @@ FIXTURES |= {
         "int ly_work_run(LyWork *w) { return w->load(2) + 10 * w->make()->part; }",
         "struct LyClientWork : LyWork { int load(int v) override { return 7 * v; } };",
     ),
+    # The second base has a virtual function the client does not override.
+    "craft": Fixture(
+        "class_virtual",
+        "class LyPiece { public: virtual ~LyPiece(); virtual int paint(int v); };\n"
+        "class LyShaper { public: virtual ~LyShaper(); virtual int shape(int v); };\n"
+        "class LyCraft : public LyShaper, public LyPiece { public: LyCraft();\n"
+        "  virtual int load(int v); };\n"
+        "int ly_craft_run(LyCraft *w);",
+        "LyClientCraft c; r += ly_craft_run(&c);",
+        "LyPiece::~LyPiece() {}\nint LyPiece::paint(int v) { return v; }\n"
+        "LyShaper::~LyShaper() {}\nint LyShaper::shape(int v) { return v; }\n"
+        "LyCraft::LyCraft() {}\nint LyCraft::load(int v) { return v; }\n"
+        "int ly_craft_run(LyCraft *w) "
+        "{ LyPiece *p = w; return w->load(2) + 100 * p->paint(3); }",
+        "struct LyClientCraft : LyCraft { int load(int v) override { return 7 * v; } };",
+    ),
+    # Only the client makes one and calls it: its call names the function.
+    "disc": Fixture(
+        "class_virtual",
+        "class LyRound { public: virtual ~LyRound(); virtual int area(); };\n"
+        "class LyDisc : public LyRound { public: int radius; };",
+        "LyDisc q; r += q.area();",
+        "LyRound::~LyRound() {}\nint LyRound::area() { return 4; }",
+    ),
 }
 
 
@@ -379,6 +424,40 @@ _EDITS += [
             _CLOSE,
             run=_FLUSHING,
             flush=_FLUSH_BODY,
+        ),
+        any_of=_SLOTS,
+    ),
+    _virtual(
+        "second_base_virtual_appended",
+        "vfunc_appended",
+        "work",
+        "breaks/accepts",
+        _ABI5 + "the client's class copies the table of every dynamic base, the "
+        "second one's too, and the library calls a slot that copy lacks",
+        (
+            FIXTURES["work"].header.replace(
+                "virtual ~LyPart();", "virtual ~LyPart(); virtual int paint(int v);"
+            ),
+            FIXTURES["work"].source.replace(
+                "{ return w->load(2)",
+                "{ LyPart *p = w; return p->paint(0) + w->load(2)",
+            )
+            + "\nint LyPart::paint(int v) { return v; }",
+        ),
+        any_of=_SLOTS,
+    ),
+    _virtual(
+        "second_base_virtual_inserted",
+        "vfunc_inserted",
+        "craft",
+        "breaks/accepts",
+        _ABI5 + "paint moves to the next slot of the second base's table, which "
+        "the client's class has a copy of",
+        (
+            FIXTURES["craft"].header.replace(
+                "virtual int paint", "virtual int ink(int v); virtual int paint"
+            ),
+            FIXTURES["craft"].source + "\nint LyPiece::ink(int v) { return 5 * v; }",
         ),
         any_of=_SLOTS,
     ),
@@ -538,6 +617,21 @@ _EDITS += [
                 "int radius;", "int area() override; int radius;"
             ),
             FIXTURES["circle"].source + "\nint LyCircle::area() { return 4; }",
+        ),
+        "FUNC_ADDED",
+    ),
+    _virtual(
+        "disc_override_answers",
+        "override_added",
+        "disc",
+        "keeps/differs",
+        "Same slot; the old client calls LyRound::area by name, and a rebuilt "
+        "one the override, which answers something else",
+        (
+            FIXTURES["disc"].header.replace(
+                "int radius;", "int area() override; int radius;"
+            ),
+            FIXTURES["disc"].source + "\nint LyDisc::area() { return 9; }",
         ),
         "FUNC_ADDED",
     ),

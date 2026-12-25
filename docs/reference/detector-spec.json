@@ -562,8 +562,8 @@
     },
     {
       "kind": "ctor_explicit_condition_changed",
-      "category": "risk",
-      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
       "severity": "warning",
       "min_evidence": "L2",
       "doc_slug": "ctor_explicit_condition_changed",

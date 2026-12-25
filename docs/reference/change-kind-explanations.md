@@ -1306,6 +1306,14 @@ A constructor or conversion operator gained the `explicit` specifier. Source cod
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case106](examples/case106_ctor_became_explicit.md)
 
+### ctor_explicit_condition_changed
+
+A conditional explicit specifier changed. Copy-initialization and implicit conversion no longer compile for the arguments that the new condition makes explicit. A condition proven only looser is a risk: calls may select another overload.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### cxx_standard_floor_raised
 
 The library's minimum required C++ standard increased between releases (e.g. C++17 → C++20). Consumers still building with the old standard no longer get a working header set; standard-library facilities removed in newer standards (e.g. std::result_of) may also disappear from the API surface.
@@ -1991,14 +1999,6 @@ All specializations for one CPU instruction set (for example avx512) were remove
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case83](examples/case83_cpu_dispatch_isa_dropped.md) ([safe redesign](examples/case83_cpu_dispatch_isa_dropped.md#safe-redesign))
-
-### ctor_explicit_condition_changed
-
-A conditional explicit specifier changed. Implicit conversion or deduction may select a different overload for some arguments.
-
-- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
-- **Consumer:** Consumers should check how they use it.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### ctor_explicit_removed
 

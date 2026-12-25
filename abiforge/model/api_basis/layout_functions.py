@@ -57,6 +57,11 @@ FIXTURES |= {
         "char *n = ly_name(); n[0] = 'b'; r += n[0] + n[1];",
         'static char s_name[] = "ac";\nchar *ly_name() { return s_name; }',
     ),
+    "title": _function(
+        "const char *ly_title();",
+        "const char *t = ly_title(); r += t[0] + t[1];",
+        'static char s_title[] = "ac";\nconst char *ly_title() { return s_title; }',
+    ),
     "log": _function(
         "int ly_log(const char *text, int v);",
         'r += ly_log("x", 3);',
@@ -189,6 +194,17 @@ _EDITS += [
         "The return type is not in the name; const char * does not convert to char *",
         swap(FIXTURES["name"], ("char *ly_name", "const char *ly_name")),
         "FUNC_RETURN_POINTEE_QUALIFIER_ADDED",
+    ),
+    _func(
+        "called_return_pointee_const_removed",
+        "return_pointee_cv",
+        "title",
+        "keeps/accepts",
+        "The return type is not in the name; char * converts to const char *. "
+        "A client that stores the function in a const char *(*)() is rejected",
+        swap(FIXTURES["title"], ("const char *ly_title", "char *ly_title")),
+        "FUNC_RETURN_POINTEE_QUALIFIER_REMOVED",
+        verdict_max="COMPATIBLE_WITH_RISK",
     ),
     _func(
         "called_function_became_variadic",

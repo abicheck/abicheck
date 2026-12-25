@@ -44,12 +44,12 @@ def Edit.results (e : Edit) (fs : List Fn) : List (Option Int) :=
 
 def Edit.row (e : Edit) : Row :=
   { cls := e.cls, edit := e.edit
-    old := oldClient e.needs (exports e.new)
-    rebuilt := rebuilt (e.results e.old) (e.results e.new) }
+    old := oldClient e.needs (exports e.after)
+    rebuilt := rebuilt (e.results e.old) (e.results e.after) }
 
 /-- The old source is a valid client of the old release. -/
 def Edit.wellFormed (e : Edit) : Bool :=
-  (e.results e.old).all Option.isSome &&
+  !(e.uses.isEmpty && e.explicit.isEmpty) && (e.results e.old).all Option.isSome &&
     decide (oldClient e.needs (exports e.old) = .keeps)
 
 private def one (cls edit : String) (old : Fn) (new : List Fn) (uses : List Use)
@@ -68,8 +68,9 @@ def edits : List Edit := [
     [get, { m "MeCalc" "get" [.double] 1 with access := .priv }]
     [call "MeCalc" "get" [{ ty := .double }]],
   { cls := "method/nonpublic_method_removed", edit := "method_private_dropped"
-    old := [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }], new := [get]
-    uses := useGet },
+    old := [m "MePriv" "open" [.int] 5, { m "MePriv" "hidden" [.int] 5 with access := .priv }]
+    new := [m "MePriv" "open" [.int] 5]
+    uses := [call "MePriv" "open" [int]] },
   one "overload_added" "method_overload_added" get
     [get, m "MeCalc" "get" [.int, .int] 11] useGet,
   one "overload_added" "deleted_overload_added" get
@@ -114,7 +115,11 @@ def edits : List Edit := [
   one "static_removed" "method_lost_static" { get with member := false } [get]
     [.call ["MeCalc"] "get" [int]],
   one "access_narrowed" "method_access_narrowed" get [{ get with access := .priv }] useGet,
-  one "access_widened" "private_method_made_public" { get with access := .priv } [get] [],
+  -- An old source cannot name the method: it makes an object of the class.
+  { cls := "method/access_widened", edit := "private_method_made_public"
+    old := [m "NmMa" "NmMa" [] 1, { m "NmMa" "tune" [.int] 0 with access := .priv }]
+    new := [m "NmMa" "NmMa" [] 1, m "NmMa" "tune" [.int] 0]
+    uses := [call "NmMa" "NmMa" []] },
   one "noexcept_added" "method_noexcept_gained" get [{ get with isNoexcept := true }] useGet,
   one "noexcept_removed" "member_noexcept_removed" { get with isNoexcept := true } [get] useGet,
   one "noexcept_removed" "method_noexcept_dropped" { get with isNoexcept := true } [get]
@@ -128,7 +133,8 @@ def edits : List Edit := [
     [{ tmpl with isTemplate := false, placement := .library }] [call "MeTmp" "same" [int]]
     [call "MeTmp" "same" [int]],
   one "deleted" "method_deleted" get [{ get with placement := .deleted }] useGet,
-  one "declaration_text_only" "method_type_respelled" get [written.read [("Num", .int)]] useGet,
+  { one "declaration_text_only" "method_type_respelled" get [written] useGet with
+    typedefs := [("Num", .int)] },
   one "constexpr_change" "method_constexpr_removed" { inl with isConstexpr := true } [inl]
     [.call ["MeInl"] "twice" [int] (some {}) (constant := true)]
 ]
@@ -140,7 +146,7 @@ theorem old_side_valid : edits.all Edit.wellFormed = true := by decide +kernel
 
 /-- The same text beside an alias of another type is another declaration. -/
 theorem respelling_needs_the_alias :
-    oldClient (imports [get] useGet) (exports [written.read [("Num", .long)]]) = .breaks := by
+    oldClient (imports [get] useGet) (exports [written.expand [("Num", .long)]]) = .breaks := by
   decide +kernel
 
 /-! ## Edits of a member function, for every declaration
@@ -208,19 +214,19 @@ theorem parameter_const_keeps (t : Ty) (rest : List Ty) (h : t.param = t)
 whatever else the header declares. -/
 theorem respelled_parameter_keeps (aliases : List (String × Ty)) (n : String) (t : Ty)
     (ps : f.params = [t]) (is : aliases.lookup n = some t) :
-    bound f { f with params := [Ty.named n].map (Ty.read aliases) } = .keeps := by
+    bound f { f with params := [Ty.named n].map (Ty.expand aliases) } = .keeps := by
   refine same_symbol_and_contract_keeps f _ placed ?_ rfl
-  simp [Fn.sym, ps, Ty.read, is]
+  simp [Fn.sym, ps, Ty.expand, is]
 
 end
 
 /-- A parameter whose alias now names another type breaks old clients, although the
 header's text did not change. -/
 theorem retargeted_alias_breaks (before after : List (String × Ty)) (n : String) (t u : Ty)
-    (ps : f.params = [Ty.named n].map (Ty.read before)) (was : before.lookup n = some t)
+    (ps : f.params = [Ty.named n].map (Ty.expand before)) (was : before.lookup n = some t)
     (is : after.lookup n = some u) (ne : u.param ≠ t.param) :
-    bound f { f with params := [Ty.named n].map (Ty.read after) } = .breaks :=
-  other_symbol_breaks f _ (by simp [Fn.sym, ps, Ty.read, was, is, ne])
+    bound f { f with params := [Ty.named n].map (Ty.expand after) } = .breaks :=
+  other_symbol_breaks f _ (by simp [Fn.sym, ps, Ty.expand, was, is, ne])
 
 /-- Adding, removing or retyping a parameter breaks, a defaulted one too. -/
 theorem parameter_change_breaks (ps : List Ty) (d : List Int)
@@ -255,7 +261,9 @@ scalar has no `const` to lose. -/
 theorem const_object_does_not_bind (n : String) :
     convertible (.named n) (.rref (.named n)) = true ∧
       convertible (.const (.named n)) (.rref (.named n)) = false ∧
-      convertible (.const .int) (.rref .int) = true := by simp [convertible]
+      convertible (.const .int) (.rref .int) = true := by
+  refine ⟨?_, ?_, by decide⟩ <;>
+    simp [convertible, conversion, standard, Ty.param, Ty.isClass, Ty.levels, qualifies]
 
 /-- No use that compiles chooses a function that is not public, so neither
 adding nor removing one changes what a client imports by its own calls. -/
@@ -283,33 +291,33 @@ the header is a template, whatever ordinary functions it holds. -/
 theorem explicit_call_needs_template (fs : List Fn) (u : Use)
     (none : ∀ g ∈ fs, g.isTemplate = false) : evaluate (templates fs) u = .none := by
   have : templates fs = [] := List.filter_eq_nil_iff.mpr fun g hg => by simp [none g hg]
-  rw [this]; cases u <;> simp [evaluate, chosen, choose]
+  rw [this]; cases u <;> simp [evaluate, chosen, choose, unique]
 
 /-- So a lost template is a source break for every client that spells one. -/
 theorem lost_template_rejects (e : Edit) (u : Use) (used : u ∈ e.explicit)
-    (none : ∀ g ∈ e.new, g.isTemplate = false) : e.row.rebuilt = .rejects := by
+    (none : ∀ g ∈ e.after, g.isTemplate = false) : e.row.rebuilt = .rejects := by
   apply ill_formed_rejects
   exact List.mem_append.mpr (.inr (List.mem_map.mpr
-    ⟨u, used, explicit_call_needs_template e.new u none⟩))
+    ⟨u, used, explicit_call_needs_template e.after u none⟩))
 
 /-- Two different functions with the same conversion ranks: neither is better
 unless one of them alone is a template. Defaults do not enter. -/
-theorem equal_ranks_tie (ranks : List Conversion) (f g : Fn)
+theorem equal_ranks_tie (ranks : List Ics) (f g : Fn)
     (same : f.isTemplate = g.isTemplate) : better (ranks, f) (ranks, g) = false := by
-  cases h : g.isTemplate <;> simp [better, betterRanks_irrefl, same, h]
+  cases h : g.isTemplate <;> simp [better, wins_irrefl, same, h]
 
 /-- A call is ill-formed when a new overload ties with the old one: the added
 parameters all have defaults and the others convert alike. For every pair of
 declarations and every call with arguments. -/
 theorem tied_overload_rejects (f g : Fn) (args : List Arg) (o : Option Object)
-    (ranks : List Conversion) (c : Bool) (to : Ty) (ne : f ≠ g)
+    (ranks : List Ics) (c : Bool) (to : Ty) (ne : f ≠ g)
     (same : f.isTemplate = g.isTemplate) (scope : g.scope = f.scope) (name : g.name = f.name)
     (old : viable o args f = some ranks) (new : viable o args g = some ranks) :
     evaluate [f, g] (.call f.scope f.name args o c to) = .none := by
   have fg := equal_ranks_tie ranks f g same
   have gf := equal_ranks_tie ranks g f same.symm
   have ne' : g ≠ f := fun h => ne h.symm
-  simp [evaluate, chosen, choose, scope, name, old, new, fg, gf, ne, ne']
+  simp [evaluate, chosen, choose, unique, scope, name, old, new, fg, gf, ne, ne']
 
 /-- With no viable candidate there is no best one, so the use is ill-formed. -/
 theorem nothing_viable_rejects (fs : List Fn) (s : List String) (n : String)
@@ -324,7 +332,9 @@ theorem nothing_viable_rejects (fs : List Fn) (s : List String) (n : String)
     by_cases h : g.scope = s ∧ g.name = n
     · simp [h.1, h.2, none g hg h.1 h.2]
     · simp only [Bool.and_eq_true, decide_eq_true_eq, h, if_false]
-  simp only [evaluate, chosen, choose, empty, List.filter_nil]
+  simp only [evaluate, chosen, choose]
+  rw [empty]
+  simp [unique]
 
 /-- A removed or renamed member: the name finds nothing. -/
 theorem lost_name_rejects (fs : List Fn) (s : List String) (n : String)

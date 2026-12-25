@@ -1,4 +1,4 @@
-import AbiLean.ApiBasis.Function
+import AbiLean.ApiBasis.Class
 import AbiLean.ApiBasis.Layout.Interface
 import AbiLean.Layout
 import AbiLean.FuncFragment
@@ -85,8 +85,10 @@ structure Decl where
   alignas : Nat := 1
   /-- The definition is in the public header; the library always has one. -/
   visible : Bool := true
-  /-- Trivial for the purposes of calls (Itanium C++ ABI 1.1). -/
-  trivial : Bool := true
+  /-- The name its special members spell the type with. -/
+  tag : String := ""
+  /-- The constructors, destructor and assignments a C++ header declares. -/
+  special : List ApiBasis.Member := []
   /-- The library functions that take the record. -/
   functions : List String := []
   /-- The record is part of the interface. -/
@@ -123,6 +125,11 @@ inductive Passing where
 def Rep.cls : Rep → Cls
   | .float => .sse
   | _ => .integer
+
+/-- Trivial for the purposes of calls: what the declared and the implicit
+special members say (Itanium C++ ABI 3.1.1). No member here is of class type. -/
+def Decl.trivial (d : Decl) : Bool :=
+  !nontrivial { classes := [] } 1 { name := d.tag, members := d.special }
 
 def Decl.passing (d : Decl) : Passing :=
   if !d.trivial then .reference
@@ -367,7 +374,8 @@ theorem qualifiers_and_access_keep (d : Decl) (g : Member → Member)
     simp [(layout x.1).1]
   have cls : ∀ m, (g m).rep.cls = m.rep.cls := fun m => by rw [(layout m).2.1]
   have passed : ({ d with members := d.members.map g } : Decl).passing = d.passing := by
-    simp only [Decl.passing, sized, allPlaces, List.any_map]
+    have triv : ({ d with members := d.members.map g } : Decl).trivial = d.trivial := rfl
+    simp only [Decl.passing, triv, sized, allPlaces, List.any_map]
     have : ∀ k, (d.places.any ((fun (x : Member × Nat) => match x with
           | (m, s) => decide (m.rep.cls = .integer) && decide (s < 64 * (k + 1)) &&
             decide (64 * k < s + m.width)) ∘ fun x => (g x.1, x.2))) =

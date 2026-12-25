@@ -40,7 +40,7 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
             "vr.shrink",
             "extern long long g_vshr;",
             "extern int g_vshr;",
-            source=("long long g_vshr = 1;", "int g_vshr = 1;"),
+            source=("long long g_vshr = -1;", "int g_vshr = -1;"),
         ),
         "long long -> int: the object shrinks 8 -> 4 bytes, but a consumer's "
         "copy relocation and every access it compiled still use 8",

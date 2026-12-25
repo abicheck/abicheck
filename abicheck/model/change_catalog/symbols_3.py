@@ -59,8 +59,8 @@ _OBS_DH = observable(
 SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "ctor_explicit_condition_changed",
-        _R,
-        impact="A conditional explicit specifier changed. Implicit conversion or deduction may select a different overload for some arguments.",
+        _A,
+        impact="A conditional explicit specifier changed. Copy-initialization and implicit conversion no longer compile for the arguments that the new condition makes explicit. A condition proven only looser is a risk: calls may select another overload.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
