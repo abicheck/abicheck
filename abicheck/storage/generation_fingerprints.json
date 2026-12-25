@@ -278,7 +278,7 @@
       "abicheck/extract/headers/clang/template_param_indexes.py": "ecf235a368c854601f5c618eb78ebfd28448e95e091d355aba1b5631d31de1a9",
       "abicheck/extract/headers/clang/templates.py": "8277ab5af4aca2caf3fd36091f20acad2999a73557443a2cb2a6951afce72cad",
       "abicheck/extract/headers/clang/type_identity.py": "ea746c77c1fe13ae00cc0918f45250d16ac2f585bf8a2d9cf06eaaf8ceef67ab",
-      "abicheck/extract/headers/clang/typedefs.py": "d0cb000f6ec90b3bdcbc12c8527b1e24116207411cf17cf13aa06315b21f0daf",
+      "abicheck/extract/headers/clang/typedefs.py": "1e2d0237168195d014c49ea72bc643ee552b8e83a6c050852b7aad02ceaa3a2a",
       "abicheck/extract/headers/clang/var_alignment.py": "76756a9510787beaa71baf1bb1e71dd4ece01154518314dd04373e15b42845f6",
       "abicheck/extract/headers/clang/vtable.py": "ec35a377463d0191e013684713b5a049e78a766a16cf74e71354d2e57e3a2931",
       "abicheck/extract/headers/clang_header_argv.py": "503651b70f0ce2ddfe88899a92fba87774e444c7a3f18c83c34bafa757c8dbd5",
@@ -392,10 +392,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "a65f06b25ac372f19229f9eeb065ba654100e231b9b01c3a34bc338843187511",
+    "fingerprint": "8a139919d47f7b01e8d41a36a65670e58274d9d45371db197e138565df74ad4b",
     "generation": 150,
     "pending_release": true,
-    "reason": "inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code. The Clang backend finds a result's typedef in the base classes"
   },
   "resolver": {
     "files": {
