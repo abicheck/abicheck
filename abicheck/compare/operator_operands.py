@@ -9,10 +9,10 @@ a class reached the old operator through a base class or a conversion.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from ..model.mangled_name import itanium_scope_components
 from .constructor_replacement import constructed_class
 
 if TYPE_CHECKING:
@@ -20,8 +20,15 @@ if TYPE_CHECKING:
 
 __all__ = ["operators_of_other_types"]
 
-#: ``operator==``; a conversion function and ``operator new`` have a space.
-_OPERATOR = re.compile(r"(?:^|::)operator[^\w\s]")
+#: Itanium codes of operators no expression selects by its operands.
+_NOT_BY_OPERANDS = frozenset({"cv", "nw", "na", "dl", "da"})
+
+
+def _operator_code(function: Function) -> str | None:
+    """The Itanium operator code (``eq``, ``cv`` for a conversion function)."""
+    last = (itanium_scope_components(function.mangled) or [""])[-1]
+    head, _, code = last.strip("{}").partition(":")
+    return code.partition(":")[0] if head == "op" else None
 
 
 def _operand_types(function: Function) -> frozenset[str] | None:
@@ -54,7 +61,7 @@ def _reaches(source: str, targets: frozenset[str], side: AbiSnapshot) -> bool:
     for function in side.declarations.functions:
         returned = function.return_type_identities_fact
         if (
-            function.name.rpartition("::")[2].startswith("operator ")
+            _operator_code(function) == "cv"
             and returned is not None
             and targets & set(returned.value or ())
         ):
@@ -71,7 +78,7 @@ def operators_of_other_types(
 ) -> bool:
     """Whether *original* is an operator and no *added* one takes a class or
     enum of its operands, or one the old release converts to them."""
-    if not _OPERATOR.search(original.name):
+    if (_operator_code(original) or "cv") in _NOT_BY_OPERANDS:
         return False
     before = _operand_types(original)
     if not before:

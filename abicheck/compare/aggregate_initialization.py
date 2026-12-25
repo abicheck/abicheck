@@ -85,8 +85,10 @@ def _accepts(function: Function, count: int) -> bool:
 
 def _has_constructor_template(side: AbiSnapshot, owner: str) -> bool:
     """A constructor template takes whatever its parameters deduce."""
-    prefix = f"function {owner}::{owner.rpartition('::')[2]}("
-    return any(key.startswith(prefix) for key in side.cxx_template_defaults or ())
+    name = f"function {owner}::{owner.rpartition('::')[2]}"
+    return any(
+        key.partition("(")[0] == name for key in side.cxx_template_defaults or ()
+    )
 
 
 def lost_aggregate_initialization(

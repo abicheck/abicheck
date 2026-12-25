@@ -97,11 +97,14 @@ def test_an_operand_that_converts_to_the_old_class_is_an_overload() -> None:
     assert operators_of_other_types(old, [added], _snap(old))
 
 
-@pytest.mark.parametrize("name", ["compare", "operator int", "operator new"])
-def test_a_function_named_by_its_name_is_never_excused(name: str) -> None:
-    old = _operator("A", "A", name=name)
+@pytest.mark.parametrize(
+    ("name", "code"),
+    [("compare", "7compare"), ("operator int", "cvi"), ("operator new", "nw")],
+)
+def test_a_function_named_by_its_name_is_never_excused(name: str, code: str) -> None:
+    old = _operator("A", "A", name=name, code=code)
     assert not operators_of_other_types(
-        old, [_operator("B", "B", name=name)], _snap(old)
+        old, [_operator("B", "B", name=name, code=code)], _snap(old)
     )
 
 

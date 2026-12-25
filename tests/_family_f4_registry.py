@@ -245,6 +245,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.policy.public_template_instantiations::public_template_instantiation::affix.startswith:'{'": "own_format",
     # A demangled C++ function name's parameter list, trailing qualifiers,
     # operator names and own template argument list: C++ declarator spelling.
+    "abicheck.compare.trivial_copy_use::_crosses::re:f'(?<!\\\\w){re.escape(record.name)}(?!\\\\w|::)(\\\\s*(?:const\\\\s*)?[*&])?'": "spelling",
     "abicheck.compare.overload_set_key::_without_own_arguments::affix.endswith:'>'": "spelling",
     "abicheck.compare.overload_set_key::_without_parameters::affix.endswith:')'": "spelling",
     "abicheck.compare.overload_set_key::<module>::re:'(?:\\\\)|&|\\\\bconst|\\\\bvolatile|\\\\s)$'": "spelling",

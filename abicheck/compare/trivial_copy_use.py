@@ -112,19 +112,22 @@ def _crosses(record: RecordType, side: AbiSnapshot) -> bool:
     """Whether a function *side* declares may hand over a value of *record*,
     or a pointer that may lead to an array of it."""
     identity = record.qualified_name or record.name
-    # Not followed by a declarator: ``optional<T>`` and ``void (*)(T)`` hold a
-    # value, ``const T &`` and ``T *`` do not.
-    held = re.compile(
-        rf"(?<!\w){re.escape(record.name)}(?!\w|::)(?!\s*(?:const\s*)?[*&])"
+    # With no declarator behind it the name is a value: ``optional<T>`` and
+    # ``void (*)(T)`` hold one, ``const T &`` and ``T *`` do not.
+    name = re.compile(
+        rf"(?<!\w){re.escape(record.name)}(?!\w|::)(\s*(?:const\s*)?[*&])?"
     )
-    named = re.compile(rf"(?<!\w){re.escape(record.name)}(?!\w|::)")
+
+    def held(text: str) -> bool:
+        return any(not found[1] for found in name.finditer(text))
+
     for spelling, depth, identities, returned in _signature_types(side):
-        about = named.search(spelling) is not None or (
+        about = name.search(spelling) is not None or (
             identities is not None and identity in (identities.value or ())
         )
         if not about:
             continue
-        if held.search(spelling):
+        if held(spelling):
             return True
         # An array this side allocates carries an element count exactly when
         # the destructor is non-trivial (Itanium 2.7).
@@ -132,7 +135,7 @@ def _crosses(record: RecordType, side: AbiSnapshot) -> bool:
             return True
         if not depth and "&" not in spelling:
             return True
-    return any("(" in text and held.search(text) for text in _other_types(side))
+    return any("(" in text and held(text) for text in _other_types(side))
 
 
 def _signature_types(
