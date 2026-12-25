@@ -57,6 +57,7 @@ _OWNER = {
     "mix": "MeMix",
     "const": "MeConst",
     "static": "MeStatic",
+    "noexcept": "MeNoe",
     "inline": "MeInl",
     "constexpr": "MeCx",
     "template": "MeTmp",
@@ -96,6 +97,12 @@ FIXTURES: dict[str, Fixture] = {
         "r += MeStatic::get(3);",
         "MeStatic",
     ),
+    "noexcept": _one(
+        "int get(int v) noexcept;",
+        "int MeCalc::get(int v) noexcept { return seed + v; }",
+        "MeNoe o; r += o.get(3) + noexcept(o.get(3));",
+        "MeNoe",
+    ),
     "inline": _one(
         "int twice(int v) { return 2 * v + seed; }",
         "",
@@ -110,7 +117,7 @@ FIXTURES: dict[str, Fixture] = {
     "template": _one(
         "template <class T> int same(T v) { return (int)v + seed; }",
         "",
-        "MeTmp o; r += o.same(3);",
+        "MeTmp o; r += o.same(3) + o.same<int>(3);",
         "MeTmp",
     ),
     "private": Fixture(
@@ -379,6 +386,18 @@ EDITS: tuple[ApiEdit, ...] = (
         kinds="FUNC_NOEXCEPT_ADDED",
     ),
     _edit(
+        "method_noexcept_dropped",
+        "noexcept_removed",
+        "noexcept",
+        "keeps",
+        "differs",
+        "The symbol stays; a client that reads noexcept(o.get(3)) takes the "
+        "other branch after a rebuild",
+        _GET,
+        _GET_BODY,
+        kinds="FUNC_NOEXCEPT_REMOVED",
+    ),
+    _edit(
         "method_became_inline",
         "became_inline",
         "get",
@@ -416,11 +435,12 @@ EDITS: tuple[ApiEdit, ...] = (
         "lost_template",
         "template",
         "keeps",
-        "accepts",
-        "An old client carries its own instantiation",
+        "rejects",
+        "An old client carries its own instantiation; same<int>(3) names only a "
+        "template, so a client that spells the argument no longer compiles",
         "int same(int v);",
         "int MeCalc::same(int v) { return v + seed; }",
-        kinds="FUNC_ADDED",
+        kinds="FUNC_ADDED INLINE_FUNCTION_REMOVED",
     ),
     _edit(
         "method_type_respelled",

@@ -27,11 +27,12 @@ method/static_removed,method_lost_static,breaks,rejects
 method/access_narrowed,method_access_narrowed,keeps,rejects
 method/access_widened,private_method_made_public,keeps,accepts
 method/noexcept_added,method_noexcept_gained,keeps,accepts
-method/noexcept_removed,member_noexcept_removed,keeps,differs
+method/noexcept_removed,member_noexcept_removed,keeps,accepts
+method/noexcept_removed,method_noexcept_dropped,keeps,differs
 method/became_inline,method_became_inline,breaks,accepts
 method/became_out_of_line,method_became_out_of_line,keeps,accepts
 method/became_template,method_became_template,breaks,accepts
-method/lost_template,method_lost_template,keeps,accepts
+method/lost_template,method_lost_template,keeps,rejects
 method/deleted,method_deleted,breaks,rejects
 method/declaration_text_only,method_type_respelled,keeps,accepts
 method/constexpr_change,method_constexpr_removed,keeps,rejects

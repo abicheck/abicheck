@@ -565,7 +565,10 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
         if owner in gone or (
             name not in functions
             and (
-                new.declares(name)
+                # An ordinary function of the name does not replace the template:
+                # ``f<int>(3)`` and a call with another type are gone.
+                name in new.types
+                or name in new.typedefs
                 or _inherited(name, keys.TEMPLATE_FUNCTION, new)
                 # A closure that is gone is a change of its variable.
                 or any(v.name == owner for v in old.variables)

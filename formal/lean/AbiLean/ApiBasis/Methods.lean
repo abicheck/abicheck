@@ -25,26 +25,54 @@ private def mixText := m "MeCalc" "mix" [.ptr (.const .char)] 40
 private def inl := { m "MeInl" "twice" [.int] 50 with placement := .client }
 private def tmpl := { m "MeTmp" "same" [.int] 60 with placement := .client, isTemplate := true }
 
-private def one (cls edit : String) (old : Fn) (new : List Fn) (uses : List Use) : FnEdit :=
-  ⟨"method/" ++ cls, edit, [old], new, uses⟩
+/-- `f<A>(args)`: a name with a template argument list names only templates
+([temp.arg.explicit]), so ordinary functions are not candidates. -/
+def templates (fs : List Fn) : List Fn := fs.filter (·.isTemplate)
+
+structure Edit extends FnEdit where
+  /-- The calls that spell their template arguments. -/
+  explicit : List Use := []
+
+def Edit.needs (e : Edit) : List (Sym × Contract) :=
+  imports e.old e.uses ++ imports (templates e.old) e.explicit
+
+/-- The results of the client's uses against the declarations `fs`. -/
+def Edit.results (e : Edit) (fs : List Fn) : List (Option Int) :=
+  e.uses.map (evaluate fs) ++ e.explicit.map (evaluate (templates fs))
+
+def Edit.row (e : Edit) : Row :=
+  { cls := e.cls, edit := e.edit
+    old := oldClient e.needs (exports e.new)
+    rebuilt := rebuilt (e.results e.old) (e.results e.new) }
+
+/-- The old source is a valid client of the old release. -/
+def Edit.wellFormed (e : Edit) : Bool :=
+  (e.results e.old).all Option.isSome &&
+    decide (oldClient e.needs (exports e.old) = .keeps)
+
+private def one (cls edit : String) (old : Fn) (new : List Fn) (uses : List Use)
+    (explicit : List Use := []) : Edit :=
+  { cls := "method/" ++ cls, edit, old := [old], new, uses, explicit }
 
 private def useGet := [call "MeCalc" "get" [int]]
 
-def edits : List FnEdit := [
+def edits : List Edit := [
   one "method_added" "method_added_beside" get [get, m "MeCalc" "extra" [.int] 1] useGet,
   one "method_removed" "method_dropped" get [] useGet,
   one "method_renamed" "method_renamed_plain" get [{ get with name := "fetch" }] useGet,
   one "nonpublic_method_added" "method_private_added" get
     [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }] useGet,
-  ⟨"method/nonpublic_method_removed", "method_private_dropped",
-    [get, { m "MePriv" "hidden" [] 1 with access := .priv }], [get], useGet⟩,
+  { cls := "method/nonpublic_method_removed", edit := "method_private_dropped"
+    old := [get, { m "MePriv" "hidden" [] 1 with access := .priv }], new := [get]
+    uses := useGet },
   one "overload_added" "method_overload_added" get
     [get, m "MeCalc" "get" [.int, .int] 11] useGet,
   one "overload_added" "deleted_overload_added" get
     [get, { m "MeCalc" "get" [.char] 0 with placement := .deleted }]
     [call "MeCalc" "get" [{ ty := .char }]],
-  ⟨"method/overload_removed", "method_overload_dropped", [mix, mixText], [mix],
-    [call "MeCalc" "mix" [int], call "MeCalc" "mix" [text]]⟩,
+  { cls := "method/overload_removed", edit := "method_overload_dropped"
+    old := [mix, mixText], new := [mix]
+    uses := [call "MeCalc" "mix" [int], call "MeCalc" "mix" [text]] },
   one "param_added" "method_param_added" get [{ get with params := [.int, .int] }] useGet,
   one "param_added_defaulted" "method_param_added_defaulted" get
     [{ get with params := [.int, .int], defaults := [0] }] useGet,
@@ -74,7 +102,8 @@ def edits : List FnEdit := [
   one "access_narrowed" "method_access_narrowed" get [{ get with access := .priv }] useGet,
   one "access_widened" "private_method_made_public" { get with access := .priv } [get] [],
   one "noexcept_added" "method_noexcept_gained" get [{ get with isNoexcept := true }] useGet,
-  one "noexcept_removed" "member_noexcept_removed" { get with isNoexcept := true } [get]
+  one "noexcept_removed" "member_noexcept_removed" { get with isNoexcept := true } [get] useGet,
+  one "noexcept_removed" "method_noexcept_dropped" { get with isNoexcept := true } [get]
     [call "MeCalc" "get" [int], .noexceptOf ["MeCalc"] "get" [int] (some {})],
   one "became_inline" "method_became_inline" get [{ get with placement := .client }] useGet,
   one "became_out_of_line" "method_became_out_of_line" inl [{ inl with placement := .library }]
@@ -82,16 +111,124 @@ def edits : List FnEdit := [
   one "became_template" "method_became_template" get
     [{ get with isTemplate := true, placement := .client }] useGet,
   one "lost_template" "method_lost_template" tmpl
-    [{ tmpl with isTemplate := false, placement := .library }] [call "MeTmp" "same" [int]],
+    [{ tmpl with isTemplate := false, placement := .library }] [call "MeTmp" "same" [int]]
+    [call "MeTmp" "same" [int]],
   one "deleted" "method_deleted" get [{ get with placement := .deleted }] useGet,
   one "declaration_text_only" "method_type_respelled" get [get] useGet,
   one "constexpr_change" "method_constexpr_removed" { inl with isConstexpr := true } [inl]
     [.call ["MeInl"] "twice" [int] (some {}) (constant := true)]
 ]
 
-def rows : List Row := edits.map FnEdit.row
+def rows : List Row := edits.map Edit.row
 
 /-- Every old source compiles, links and runs against the old release. -/
-theorem old_side_valid : edits.all FnEdit.wellFormed = true := by decide +kernel
+theorem old_side_valid : edits.all Edit.wellFormed = true := by decide +kernel
+
+/-! ## Edits of a member function, for every declaration
+
+`bound f g` is the outcome for a client that imports `f` when `g` replaces it.
+The rows above use one declaration each; these hold for all of them. -/
+
+abbrev bound (f g : Fn) : OldClient := oldClient [(f.sym, f.contract)] (exports [g])
+
+variable (f : Fn) (placed : f.placement = .library)
+
+section
+include placed
+
+/-- An edit of what neither the name nor the call records keeps old clients:
+access, `noexcept`, `explicit`, `constexpr`, default arguments, parameter
+names, and another spelling of the same types. -/
+theorem unrecorded_edit_keeps (a : Access) (n e c : Bool) (d : List Int)
+    (names : List String) (v : Int) :
+    bound f { f with access := a, isNoexcept := n, isExplicit := e, isConstexpr := c
+                     defaults := d, paramNames := names, value := v } = .keeps :=
+  same_symbol_and_contract_keeps f _ placed rfl rfl
+
+/-- A result of another class of register breaks: the name of an ordinary
+function does not hold the return type, so the old call binds and reads the
+wrong place. -/
+theorem return_class_change_breaks (t : Ty) (plain : f.isTemplate = false)
+    (ne : t.slot ≠ f.ret.slot) : bound f { f with ret := t } = .breaks :=
+  same_symbol_other_contract_breaks f _ placed (return_not_mangled f t plain)
+    (return_class_changes_contract f t ne)
+
+/-- A result that comes back in the same place keeps old clients. -/
+theorem return_same_class_keeps (t : Ty) (plain : f.isTemplate = false)
+    (eq : t.slot = f.ret.slot) : bound f { f with ret := t } = .keeps :=
+  same_symbol_and_contract_keeps f _ placed (return_not_mangled f t plain)
+    (by simp [Fn.contract, eq])
+
+/-- `static` added or removed breaks: the name stays, the object pointer moves
+every argument. -/
+theorem static_change_breaks : bound f { f with member := !f.member } = .breaks :=
+  same_symbol_other_contract_breaks f _ placed rfl (static_changes_contract f)
+
+/-- `const` on a by-value parameter keeps old clients. -/
+theorem parameter_const_keeps (t : Ty) (rest : List Ty) (h : t.param = t)
+    (ps : f.params = t :: rest) :
+    bound f { f with params := .const t :: rest } = .keeps := by
+  refine same_symbol_and_contract_keeps f _ placed ?_ rfl
+  have := parameter_const_not_mangled f t rest h
+  rw [this]; cases f; simp_all [Fn.sym]
+
+end
+
+/-- Adding, removing or retyping a parameter breaks, a defaulted one too. -/
+theorem parameter_change_breaks (ps : List Ty) (d : List Int)
+    (ne : ps.map Ty.param ≠ f.params.map Ty.param) :
+    bound f { f with params := ps, defaults := d } = .breaks :=
+  other_symbol_breaks f _ (by simpa [Fn.sym] using ne)
+
+theorem rename_breaks (n : String) (ne : n ≠ f.name) :
+    bound f { f with name := n } = .breaks :=
+  other_symbol_breaks f _ (by simp [Fn.sym, ne])
+
+theorem const_change_breaks : bound f { f with constQual := !f.constQual } = .breaks :=
+  other_symbol_breaks f _ (const_mangled f)
+
+theorem ref_qualifier_change_breaks (r : RefQual) (ne : r ≠ f.refQual) :
+    bound f { f with refQual := r } = .breaks :=
+  other_symbol_breaks f _ (ref_qualifier_mangled f r ne)
+
+theorem became_template_breaks (plain : f.isTemplate = false) (p : Placement) :
+    bound f { f with isTemplate := true, placement := p } = .breaks :=
+  other_symbol_breaks f _ (by simp [Fn.sym, plain])
+
+/-- `inline` or `= delete` withdraws the library's definition. -/
+theorem unplaced_breaks (p : Placement) (gone : p ≠ .library) :
+    bound f { f with placement := p } = .breaks :=
+  withdrawn_definition_breaks f _ gone
+
+/-! ## What a client can use -/
+
+/-- No use that compiles chooses a function that is not public, so neither
+adding nor removing one changes what a client imports by its own calls. -/
+theorem used_is_public (fs : List Fn) (u : Use) (g : Fn) (v : Int)
+    (compiles : evaluate fs u = some v) (picks : chosen fs u = some g) :
+    g.access = .pub ∧ g.placement ≠ .deleted := by
+  unfold evaluate at compiles
+  rw [picks] at compiles
+  by_cases ok : usable g = true
+  · simp [usable] at ok; exact ⟨ok.2, ok.1⟩
+  · simp [ok] at compiles
+
+/-- For every client that carries its own copies, whatever the library now
+exports: an inline function or template that leaves the header keeps it. -/
+theorem no_import_keeps (new : Library Sym Contract) : oldClient [] new = .keeps := rfl
+
+/-- A call that spells template arguments is ill-formed once no function of
+the header is a template, whatever ordinary functions it holds. -/
+theorem explicit_call_needs_template (fs : List Fn) (u : Use)
+    (none : ∀ g ∈ fs, g.isTemplate = false) : evaluate (templates fs) u = .none := by
+  have : templates fs = [] := List.filter_eq_nil_iff.mpr fun g hg => by simp [none g hg]
+  rw [this]; cases u <;> simp [evaluate, chosen, choose]
+
+/-- So a lost template is a source break for every client that spells one. -/
+theorem lost_template_rejects (e : Edit) (u : Use) (used : u ∈ e.explicit)
+    (none : ∀ g ∈ e.new, g.isTemplate = false) : e.row.rebuilt = .rejects := by
+  apply ill_formed_rejects
+  exact List.mem_append.mpr (.inr (List.mem_map.mpr
+    ⟨u, used, explicit_call_needs_template e.new u none⟩))
 
 end AbiLean.ApiBasis.Methods
