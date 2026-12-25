@@ -11,7 +11,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import threading
 from pathlib import Path
 from typing import Any
@@ -21,6 +20,7 @@ import pytest
 from abicheck.deadline import DeadlineExceeded, deadline_scope
 from abicheck.storage.ast_handoff import DEFERRED, AstHandoff
 from abicheck.storage.derived_ast import DerivedAstArtifact
+from tests._abicheck_subprocess import abicheck_command
 
 _HEADERS = {
     "templates": "#include <vector>\nstruct P { int x; };\nstd::vector<P> f();\n",
@@ -164,7 +164,7 @@ def test_the_dump_does_not_depend_on_the_size_the_graph_streams_from(
             "XDG_CACHE_HOME": str(tmp_path / f"cache-{mib}"),
             "ABICHECK_HEADER_GRAPH_STREAM_MIN_MIB": mib,
         }
-        command = [sys.executable, "-m", "abicheck", "dump", str(library)]
+        command = abicheck_command("dump", str(library))
         subprocess.run(
             [*command, "-H", str(header), "-o", str(out)], env=env, check=True
         )
