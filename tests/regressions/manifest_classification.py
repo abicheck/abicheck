@@ -917,6 +917,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_frontend_spelling_integration.py",
             "tests/test_clang_record_layout_dump.py",
             "tests/test_family_f8_target_parity.py",
+            "tests/test_method_edit_siblings.py",
         ),
         public_surfaces=("cli",),
         axes={
