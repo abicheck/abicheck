@@ -19,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -102,27 +103,37 @@ def scan(tree: Path, lib: dict, common: set[str], ci) -> dict:
         status["fatal" if fatal else "parsed"] += 1
         if not fatal:
             good.append(rel)
-            Walker(str(path), rel, ci, decls).run(unit.cursor)
-            texts[rel] = digest(unit, str(path), ci)
+            walker = Walker(str(path), rel, ci, decls, tokens(unit, str(path), ci))
+            walker.run(unit.cursor)
+            texts[rel] = hashlib.sha256("\n".join(walker.spelled).encode()).hexdigest()[:16]
     return {"status": dict(status), "headers": good, "decls": decls, "texts": texts,
             "files": sorted(headers(tree, lib))}
 
 
-def digest(unit, path: str, ci) -> str:
-    """The header's tokens without comments: equal means no edit at all."""
+def tokens(unit, path: str, ci) -> list[tuple[int, str]]:
+    """The header's tokens without comments, each with its offset."""
     file = unit.get_file(path)
     whole = ci.SourceRange.from_locations(
         ci.SourceLocation.from_offset(unit, file, 0),
         ci.SourceLocation.from_offset(unit, file, Path(path).stat().st_size))
-    text = "\n".join(t.spelling for t in unit.get_tokens(extent=whole)
-                     if t.kind != ci.TokenKind.COMMENT)
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
+    return [(t.extent.start.offset, t.spelling) for t in unit.get_tokens(extent=whole)
+            if t.kind != ci.TokenKind.COMMENT]
+
+
+def unplaced(fact):
+    """*fact* without the file and line clang names an unnamed type by."""
+    if isinstance(fact, str):
+        return re.sub(r"\((unnamed|anonymous)( \w+)? at [^)]*\)", r"(\1\2)", fact)
+    if isinstance(fact, dict):
+        return {k: unplaced(v) for k, v in fact.items()}
+    return [unplaced(v) for v in fact] if isinstance(fact, list) else fact
 
 
 class Walker:
     """Collect the facts of every declaration written in one header."""
 
-    def __init__(self, path: str, rel: str, ci, out: dict) -> None:
+    def __init__(self, path: str, rel: str, ci, out: dict, toks: list[tuple[int, str]]) -> None:
+        self.offsets, self.spelled = [o for o, _ in toks], [t for _, t in toks]
         self.path, self.rel, self.k, self.ci, self.out = path, rel, ci.CursorKind, ci, out
         k = self.k
         self.records = {
@@ -143,8 +154,7 @@ class Walker:
 
     def run(self, root) -> None:
         for c in root.get_children():
-            loc = c.location.file
-            if loc is None or loc.name != self.path:
+            if not self.ci.conf.lib.clang_Location_isFromMainFile(c.location):
                 continue
             if c.kind == self.k.MACRO_DEFINITION:
                 self.macro(c)
@@ -155,10 +165,10 @@ class Walker:
 
     def add(self, kind: str, scope: tuple, name: str, key: str = "", **facts) -> None:
         full = "::".join((*scope, name))
-        self.out.setdefault(f"{kind} {full}{key}", {"kind": kind, "name": full, "header": self.rel, **facts})
+        self.out.setdefault(f"{kind} {full}{key}", {"kind": kind, "name": full, "header": self.rel, **unplaced(facts)})
 
     def macro(self, c) -> None:
-        toks = [t.spelling for t in c.get_tokens()]
+        toks = self.words(c)
         if len(toks) > 1:  # a guard or an empty marker carries no value
             func = c.is_macro_function_like() if hasattr(c, "is_macro_function_like") else bool(self.ci.conf.lib.clang_Cursor_isMacroFunctionLike(c))
             self.add("macro", (), c.spelling, function_like=func, body=" ".join(toks[1:]))
@@ -203,9 +213,14 @@ class Walker:
         elif kind == k.FRIEND_DECL:
             self.add("friend", scope, self.text(c)[:120])
 
-    @staticmethod
-    def text(c) -> str:
-        return " ".join(t.spelling for t in c.get_tokens())
+    def words(self, c) -> list[str]:
+        """The tokens of one declaration, from the one reading of the file."""
+        extent = c.extent
+        return self.spelled[bisect_left(self.offsets, extent.start.offset)
+                            : bisect_left(self.offsets, extent.end.offset)]
+
+    def text(self, c) -> str:
+        return " ".join(self.words(c))
 
     def fnptr(self, t) -> bool:
         t = t.get_canonical()
@@ -241,10 +256,10 @@ class Walker:
         k = self.k
         params = []
         head = []
-        for t in c.get_tokens():
-            if t.spelling == "{":
+        for t in self.words(c):
+            if t == "{":
                 break
-            head.append(t.spelling)
+            head.append(t)
         for p in (d for d in c.get_children() if d.kind == k.PARM_DECL):
             text = self.text(p)
             _, eq, default = text.partition("=")
@@ -277,7 +292,7 @@ class Walker:
             constraint=self.constraint(head, c.spelling),
             literal=c.spelling.startswith('operator""'),
             specialization=head[:3] == ["template", "<", ">"],
-            inline="inline" in head, body="{" in [t.spelling for t in c.get_tokens()][len(head):len(head) + 1],
+            inline="inline" in head, body="{" in self.words(c)[len(head):len(head) + 1],
             deleted=tail.endswith("= delete ;") or " ".join(head).endswith("= delete"),
             defaulted=" ".join(head).endswith("= default"),
             requires="requires" in head, access=access, attributes=self.attributes(c),
@@ -335,10 +350,10 @@ class Walker:
             else:
                 self.visit(d, inner, acc)
         head = []
-        for t in c.get_tokens():
-            if t.spelling == "{":
+        for t in self.words(c):
+            if t == "{":
                 break
-            head.append(t.spelling)
+            head.append(t)
         self.add("record", scope, name, tag="specialization" if special and tag != "partial_specialization" else tag,
                  constraint=self.constraint(head, c.spelling), fields=fields, bases=bases, statics=statics,
                  final="final" in head, attributes=self.attributes(c), access=access,
@@ -744,8 +759,11 @@ def main() -> int:
         import clang.cindex as ci
 
         ci.conf.lib.clang_Cursor_isInlineNamespace.restype = int
-        if not hasattr(ci.CursorKind, "CONCEPT_SPECIALIZATION_EXPR"):  # the 18 bindings lack it
-            ci.CursorKind.CONCEPT_SPECIALIZATION_EXPR = ci.CursorKind(153)
+        for new in range(153, 160):  # expression kinds the 18 bindings do not name
+            try:
+                ci.CursorKind.from_id(new)
+            except ValueError:
+                setattr(ci.CursorKind, f"UNNAMED_{new}", ci.CursorKind(new))
         k, n = map(int, args.shard.split("/"))
         result = {}
         for i, lib in enumerate(libraries(args.packages)):

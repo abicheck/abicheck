@@ -554,6 +554,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     # as disabled rather than read the absence as "same target".
     "target_isa": DetectorInputs(requires=frozenset({"build_mode"})),
     # The clang header backend's concept table is the detector's subject.
+    "public_header_files": DetectorInputs(
+        requires=frozenset({"public_macro_constants"}),
+    ),
     "public_macro_constants": DetectorInputs(
         requires=frozenset({"public_macro_constants"}),
     ),

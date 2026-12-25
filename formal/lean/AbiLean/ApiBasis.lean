@@ -5,6 +5,7 @@ import AbiLean.ApiBasis.CTypes
 import AbiLean.ApiBasis.Templates
 import AbiLean.ApiBasis.Names
 import AbiLean.ApiBasis.Layout
+import AbiLean.ApiBasis.Language
 import AbiLean.ApiBasis.Witnesses
 
 /-! Every computed row, in family order. -/
@@ -17,6 +18,7 @@ def rows : List Row :=
   CTypes.rows ++
   Templates.rows ++
   Names.rows ++
-  Layout.rows
+  Layout.rows ++
+  Language.rows
 
 end AbiLean.ApiBasis

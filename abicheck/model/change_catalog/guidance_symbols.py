@@ -87,6 +87,7 @@ ROWS: tuple[GuidanceRow, ...] = (
         "Restore the specifier, or announce the source break and release it as a new major version.",
         (
             "func_became_final",
+            "func_became_consteval",
             "func_constexpr_removed",
             "func_virtual_noexcept_added",
             "ctor_explicit_added",
@@ -276,6 +277,7 @@ ROWS: tuple[GuidanceRow, ...] = (
             "concept_added",
             "constant_added",
             "public_macro_added",
+            "public_header_added",
             "typedef_added",
             "hidden_friend_added",
             "type_field_added_compatible",

@@ -237,6 +237,8 @@ def _compile_library(
     src = out_dir / seed.source_name
     src.write_text(source_text, encoding="utf-8")
     for rel, text in (extra_texts or {}).items():
+        if not text.strip():
+            continue  # a header this release does not install
         (out_dir / rel).parent.mkdir(parents=True, exist_ok=True)
         (out_dir / rel).write_text(text, encoding="utf-8")
     # Before the link: a library may name a sibling as a needed library.
@@ -429,7 +431,8 @@ def build_library(
         seed.render_extra(overrides),
     )
     header = out_dir / seed.header_name
-    headers = (header,) if config.evidence == "headers" else ()
+    installed = tuple(p for p in map(out_dir.joinpath, seed.extra_headers) if p.exists())
+    headers = (header, *installed) if config.evidence == "headers" else ()
     std = dump_std_spelling(config)
     # The header frontend gets what a distributed header carries: the standard,
     # the include directory, and the public macro definitions. A build role's

@@ -55,6 +55,7 @@ METHOD: _Split = (
     ("deleted", "the member function is declared deleted"),
     ("constexpr_change", "constexpr is added or removed"),
     ("declaration_text_only", "a type is spelled another way, the type unchanged"),
+    ("object_parameter_explicit", "the object parameter is declared (this S &self)"),
 )
 
 # Constructors, destructors, assignment, conversions ([special], [class.conv]).
@@ -89,6 +90,7 @@ SPECIAL_MEMBER: _Split = (
     ("conversion_removed", "a conversion function is removed"),
     ("conversion_retyped", "a conversion function converts to another type"),
     ("conversion_explicit_added", "a conversion function becomes explicit"),
+    ("explicit_condition_changed", "the condition of explicit(...) changes"),
 )
 
 OPERATOR_FUNCTION: _Split = (
@@ -103,6 +105,8 @@ OPERATOR_FUNCTION: _Split = (
         "allocation_function_change",
         "a class operator new or delete is added or removed",
     ),
+    ("literal_operator_added", "a user-defined literal suffix is added"),
+    ("literal_operator_removed", "a user-defined literal suffix is removed"),
 )
 
 # What a class definition says beside its functions and its layout.
@@ -148,6 +152,10 @@ INLINE_FUNCTION: _Split = (
     ("inline_calls_new_export", "a header-only body starts calling a new export"),
     ("constexpr_added", "a header-only function becomes constexpr"),
     ("constexpr_removed", "a header-only function stops being constexpr"),
+    ("consteval_added", "a header-only function becomes consteval"),
+    ("consteval_removed", "a consteval function becomes constexpr or ordinary"),
+    ("became_function_object", "a function becomes an object with a call operator"),
+    ("deduced_result_changed", "the body gives a deduced return type another type"),
 )
 
 OBJECT_CONSTANT: _Split = (
@@ -223,6 +231,9 @@ CONCEPT: _Split = (
     ("concept_removed", "a concept is removed"),
     ("concept_tightened", "a concept or constraint accepts fewer types"),
     ("concept_relaxed", "a concept or constraint accepts more types"),
+    ("constraint_added", "a class template that took any type gets a constraint"),
+    ("member_constraint_added", "a member of a class template gets a constraint"),
+    ("member_constraint_removed", "a member of a class template loses its constraint"),
 )
 
 HIDDEN_FRIEND: _Split = (
@@ -240,6 +251,8 @@ USING_DECLARATION: _Split = (
     ("namespace_alias_removed", "a namespace alias is removed"),
     ("namespace_alias_retargeted", "a namespace alias names another namespace"),
     ("entity_moved_with_using", "an entity moves and a using keeps the old name"),
+    ("using_enum_added", "a using-enum-declaration is added"),
+    ("using_enum_removed", "a using-enum-declaration is removed"),
 )
 
 INLINE_NAMESPACE: _Split = (
@@ -266,6 +279,26 @@ ATTRIBUTE: _Split = (
     ("format_added", "a printf-style format check is added"),
     ("value_attribute_added", "const or pure lets a caller drop calls"),
     ("allocation_attribute_change", "malloc, alloc_size or ownership is changed"),
+    ("abi_tag_change", "an ABI tag is added to or removed from a declaration"),
+)
+
+# [dcl.fct.def.coroutine]: what a coroutine's return type and what it awaits say.
+COROUTINE: _Split = (
+    ("promise_layout_changed", "the promise type's data members change"),
+    ("promise_interface_changed", "the promise type takes another co_return"),
+    ("awaiter_changed", "an awaitable gives another type or value"),
+)
+
+# What a header file offers beside the declarations it writes.
+HEADER_FILE: _Split = (
+    ("header_added", "a public header file is added"),
+    ("header_removed", "a public header file is removed or renamed"),
+    ("include_added", "the header starts including another one"),
+    ("include_removed", "the header stops including another one"),
+    (
+        "declaration_became_conditional",
+        "a declaration is kept only for clients that define a macro",
+    ),
 )
 
 #: Template edits beyond ``edit_model``'s list, which covers a parameter list,
@@ -287,6 +320,7 @@ TEMPLATE_MORE: _Split = (
     ("extern_template_added", "an instantiation is declared extern"),
     ("extern_template_removed", "an extern instantiation declaration is removed"),
     ("deduction_guide_changed", "a deduction guide is added, removed or retargeted"),
+    ("static_assert_added", "a template asserts what it took before"),
 )
 
 #: The constructs this module splits.
@@ -308,6 +342,8 @@ SPLITS: dict[str, _Split] = {
     "inline_namespace": INLINE_NAMESPACE,
     "deprecation": DEPRECATION,
     "attribute": ATTRIBUTE,
+    "coroutine": COROUTINE,
+    "header_file": HEADER_FILE,
 }
 
 #: Classes of a construct both languages have that only C++ can spell.
@@ -316,6 +352,11 @@ CXX_ONLY: frozenset[str] = frozenset(
         "inline_function/constexpr_added",
         "inline_function/constexpr_removed",
         "callback/callback_noexcept_change",
+        "inline_function/consteval_added",
+        "inline_function/consteval_removed",
+        "inline_function/became_function_object",
+        "inline_function/deduced_result_changed",
+        "attribute/abi_tag_change",
     }
 )
 
@@ -348,5 +389,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
         "inline_namespace",
         "deprecation",
         "attribute",
+        "header_file",
     ),
+    "coroutines": ("coroutine",),
 }

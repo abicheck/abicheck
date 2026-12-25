@@ -309,4 +309,52 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         operation=_OP.MODIFIED,
         observable_at=(_OBS_BH_TLS,),
     ),
+    _E(
+        "public_header_added",
+        _C,
+        is_addition=True,
+        impact="The release installs a public header the old one did not have. No "
+        "client of the old release names it.",
+        description_template="Public header added: {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "public_header_removed",
+        _A,
+        impact="A public header file is gone. Source that includes it no longer "
+        "compiles, even when another header now has its declarations. Built "
+        "consumers are unaffected by the file itself.",
+        description_template="Public header removed: {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "public_include_removed",
+        _A,
+        impact="A public header no longer brings another public header of the "
+        "library, directly or through a third one. Source that includes only the "
+        "first and uses names of the second no longer compiles.",
+        description_template="{name} no longer includes {old}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "foreign_include_removed",
+        _R,
+        impact="A public header no longer includes a header of another library or "
+        "of the language. Source that got those names through it, and does not "
+        "include their own header, no longer compiles.",
+        description_template="{name} no longer includes {old}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
 ]

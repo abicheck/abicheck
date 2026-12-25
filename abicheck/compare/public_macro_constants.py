@@ -31,6 +31,7 @@ from ..model.public_macro_values import (
     GUARD_VALUE,
     NAMES_KEY,
     SELF_VALUE,
+    SYSTEM_KEY,
     UNMODELLED_VALUE,
 )
 from .macro_definition_change import (
@@ -59,9 +60,19 @@ def _comparable(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
         not left
         or not right
         or any(not left.get(key) or left[key] != right.get(key) for key in CONTEXT_KEYS)
+        or not same_system_headers(left, right)
     ):
         return False, "requires comparable public macro inventories on both sides"
     return True, None
+
+
+def same_system_headers(left: dict[str, str], right: dict[str, str]) -> bool:
+    """Whether each system header both sides include has one text."""
+    a, b = (
+        dict(line.rsplit(" ", 1) for line in side.get(SYSTEM_KEY, "").splitlines())
+        for side in (left, right)
+    )
+    return all(a[path] == b[path] for path in a.keys() & b.keys())
 
 
 def has_all_names(old: AbiSnapshot, new: AbiSnapshot) -> bool:

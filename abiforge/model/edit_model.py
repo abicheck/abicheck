@@ -191,6 +191,15 @@ _STRUCT_OTHER: tuple[tuple[str, str], ...] = (
         "definition does not",
     ),
     (
+        "no_unique_address_change",
+        "an empty member gains or loses [[no_unique_address]], and with it the "
+        "storage of its own (C++)",
+    ),
+    (
+        "flexible_array_change",
+        "a flexible array member gets a bound, or a bounded one loses it",
+    ),
+    (
         "member_access_change",
         "a member's access (public/protected/private) changes, layout unchanged",
     ),
@@ -293,6 +302,7 @@ FUNCTION_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
             "the symbol's visibility changes (default, protected, hidden)",
         ),
         ("version_change", "the symbol's version node changes"),
+        ("asm_label_change", "the assembler name the declaration gives changes"),
         ("symbol_type_change", "the symbol's type changes (function, ifunc, unique)"),
         (
             "declaration_text_only",
@@ -489,6 +499,10 @@ TYPEDEF_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
         ("typedef_removed", "the typedef is removed"),
         ("typedef_renamed", "the typedef is renamed, its target unchanged"),
         ("typedef_added", "a new typedef is added"),
+        (
+            "operand_type_changed",
+            "the operand of the typedef's typeof or decltype gets another type",
+        ),
         (
             "respelled",
             "the typedef becomes an alias-declaration (using) naming the same type",

@@ -69,6 +69,8 @@ TEMPLATE_KEY_PREFIX = "template "
 LAMBDA_KEY_PREFIX = "lambda "
 MEMBER_KEY_PREFIX = "member "
 OVERLOAD_KEY_PREFIX = "overload "
+#: A ``consteval`` function, by its symbol: it takes constant arguments only.
+IMMEDIATE_KEY_PREFIX = "immediate "
 #: Assertion entries share the header-constraint table and its provenance.
 ASSERTION_KEY_PREFIX = "static_assert "
 ASSERTION_INVENTORY = "static_assert:observed"

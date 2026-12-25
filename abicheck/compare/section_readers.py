@@ -266,6 +266,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "castxml_source_contracts": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
+    "public_header_files": frozenset(["debug"]),
     "public_macro_constants": frozenset(["debug", "provenance"]),
     "value_passing": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]

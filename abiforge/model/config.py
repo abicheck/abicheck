@@ -75,6 +75,7 @@ FEATURES: dict[str, dict[str, int]] = {
     "deduced_return": {"c++": 2014},
     "noexcept_in_type": {"c++": 2017},
     "concepts": {"c++": 2020},
+    "coroutines": {"c++": 2020},
     "no_unique_address": {"c++": 2020},
     "std_string": {"c++": 2011},
     "restrict": {"c": 1999},
