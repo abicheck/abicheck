@@ -23,7 +23,12 @@ from ..model.header_only_definition import (
     qualified_source_name,
 )
 from ..model.identity import InlineNamespace, Namespace, Record
-from ..model.public_macro_values import is_integer_value, macro_names
+from ..model.public_macro_values import (
+    environment_differs,
+    incomparable_context,
+    is_integer_value,
+    macro_names,
+)
 from ..model.resolved_constants import resolved_constant_values
 from ..model.snapshot import AbiSnapshot
 from ..model.source_contract_evidence import public_reachability
@@ -117,8 +122,6 @@ def join_constant_forms(
     """*changes* with each moved constant's removal and addition as one."""
     if not any(change.kind in _TRIGGERS for change in changes):
         return changes
-    # Local: this module is imported while the detector registry loads.
-    from .public_macro_constants import environment_differs, incomparable_context
 
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     macros = not incomparable_context(left, right)

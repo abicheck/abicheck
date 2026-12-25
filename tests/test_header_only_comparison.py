@@ -188,3 +188,16 @@ def test_a_macro_and_an_enumerator_of_one_name_are_one_constant():
     other = {**CONTEXT, "@producer": "other"}
     incomparable = _constants(macros={"LIM": "5"}, context=other)
     assert _forms([removed], old, incomparable) == kept
+    # The macro's value comes from the environment, which differs.
+    before = {**CONTEXT, "@env:OS": "a", "@deps:LIM": "OS"}
+    after = {**CONTEXT, "@env:OS": "b", "@deps:LIM": "OS"}
+    old = _constants(macros={}, enumerators=[("LIM", 5)], context=before)
+    assert _forms([removed], old, _constants(macros={"LIM": "5"}, context=after)) == (
+        kept
+    )
+    # A header set that gained a header still describes the same interface.
+    wider = {**CONTEXT, "@header": "api.h/more.h"}
+    old = _constants(macros={}, enumerators=[("LIM", -5)])
+    assert _forms([removed], old, _constants(macros={"LIM": "-5"}, context=wider)) == [
+        ("public_constant_form_changed", "LIM")
+    ]
