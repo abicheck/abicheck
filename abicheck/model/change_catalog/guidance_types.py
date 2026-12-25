@@ -306,7 +306,7 @@ ROWS: tuple[GuidanceRow, ...] = (
         ("array_cookie_changed",),
     ),
     (
-        Do.CHANGE_SOURCE,
+        Do.REBUILD,
         "Keep the signedness of the underlying type, or add a new enum with the new type.",
         ("enum_underlying_signedness_changed",),
     ),

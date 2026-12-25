@@ -201,10 +201,12 @@ The matrix leaves these places open:
   SYCL, which this inventory does not cover.
 
 That every break falls into one of the seven steps is a hypothesis. A breaking
-kind or an observed client failure that fits none of them refutes it. One
-observed failure has no breaking kind at all: after
-`enum_underlying_signedness_changed` (default `API_BREAK`) an already-built
-client passing -1 gets 255 back.
+kind or an observed client failure that fits none of them refutes it.
+
+Every client failure of the first run was reported by a breaking kind, except
+one. After a scoped enum's type changed sign, an already-built client passing
+-1 got 255 back, while `enum_underlying_signedness_changed` was an `API_BREAK`.
+The kind is now `BREAKING`, like the same change to a parameter or a field.
 
 ### L1 proof and compiler challenge
 
