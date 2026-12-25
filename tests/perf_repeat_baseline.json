@@ -15,6 +15,7 @@
     "abicheck/compare/call_interface.py(_convention)": 191,
     "abicheck/compare/call_interface.py(_unknown)": 93,
     "abicheck/compare/callable_keys.py(callable_key)": 204,
+    "abicheck/compare/callable_pointee_cv.py(without_result_marker)": 49,
     "abicheck/compare/conflicting_debug_records.py(_names)": 2,
     "abicheck/compare/constructor_replacement.py(constructed_class)": 1100,
     "abicheck/compare/cxx_type_identity.py(_leaf)": 4,
@@ -79,6 +80,7 @@
     "abicheck/compare/internal_leak_names.py(_typename_is_internal)": 687,
     "abicheck/compare/internal_leak_names.py(internal_type_predicate.<locals>.is_internal)": 316,
     "abicheck/compare/internal_leak_names.py(is_internal_candidate)": 371,
+    "abicheck/compare/internal_linkage.py(has_internal_linkage)": 204,
     "abicheck/compare/internal_namespaces.py(is_internal_type)": 779,
     "abicheck/compare/internal_namespaces.py(name_segments)": 779,
     "abicheck/compare/internal_namespaces.py(strip_template_args)": 779,
@@ -106,6 +108,7 @@
     "abicheck/compare/slot_types.py(Written.entity)": 242,
     "abicheck/compare/slot_types.py(Written.slot)": 12,
     "abicheck/compare/source_replay_twins.py(_is_replay)": 60,
+    "abicheck/compare/special_member_owner.py(owner_names)": 30,
     "abicheck/compare/stripped_sides.py(_read_from_exports_alone)": 56,
     "abicheck/compare/stripped_sides.py(removals_are_unconfirmed)": 56,
     "abicheck/compare/surface_graph.py(ReferencedIdentifiers.node_id)": 88,
@@ -382,5 +385,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 249305
+  "total": 249588
 }
