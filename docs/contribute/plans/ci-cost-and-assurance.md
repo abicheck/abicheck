@@ -442,3 +442,22 @@ three integration shards that hung until their limit 377.
 
 **What this gives up.** A campaign failure can surface in a later pull request,
 in the daily run of `Compatibility assurance` or in the weekly formal run.
+
+## Phase 12 — one parse per source, one measurement per pull request
+
+**Goal.** An ordinary pull request in 130 runner-minutes. The last run before
+this phase used 190, of which 48 were the campaign jobs that it ran because it
+changed their workflows.
+
+- The `repo_scan` tests parsed some 5,000 sources 113,000 times. They and the
+  usage, test-quality and architecture gates now share one tree per source
+  (`scripts/shared_ast.py`). On four cores the tests take 138 s, not 217.
+- `tests/test_cold_import.py` forks after the packages around a module are
+  imported, which Python does first in any case: 20 s, not 56.
+- The three PR-vs-base measurements of `performance.yml` take turns, and a daily
+  run compares `main` with itself a day earlier
+  (`scripts/classify_perf_paths.py`, `MEASUREMENTS`).
+
+**What this gives up.** A slowdown that the turn of its pull request did not
+measure is found the day after the merge, among the commits of one day. The
+call-count and complexity gates still run on every pull request.
