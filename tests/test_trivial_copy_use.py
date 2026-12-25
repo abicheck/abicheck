@@ -398,6 +398,22 @@ _HOLDERS = {
         "H::H() {} H::H(const H &) {} void drop(H *p) { delete[] p; }",
         "H *p = new H[3]; drop(p); return 4;",
     ),
+    "unnamed_member": (
+        "struct T {{ {} int n; }};",
+        "~T();",
+        "T::~T() {}",
+        "struct H { struct { T t; } in; H(); H(const H &); }; void drop(H *p);",
+        "H::H() {} H::H(const H &) {} void drop(H *p) { delete[] p; }",
+        "H *p = new H[3]; drop(p); return 4;",
+    ),
+    "unnamed_array": (
+        "struct T {{ {} int n; }};",
+        "~T();",
+        "T::~T() {}",
+        "struct H { struct { T *t; } in[2]; }; int fill(H &h);",
+        "int fill(H &h) { h.in[0].t = new T[2]{{4}, {4}}; return 0; }",
+        "H h; fill(h); int n = h.in[0].t[1].n; delete[] h.in[0].t; return n;",
+    ),
     "returned": (
         "struct T {{ T() = default; {} int n; }};",
         "T(const T &);",

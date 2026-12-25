@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING
 from ..model.change_catalog.registry import Verdict
 from ..model.fundamental_type import is_fundamental_type_spelling
 from ..model.mangled_name import itanium_scope_components
+from ..model.vocabulary import ScopeOrigin
 from .aggregate_initialization import stands_alone
 from .constructor_replacement import constructed_class, copies_or_moves
 from .hidden_definition import hidden_definition_compared
@@ -46,6 +47,8 @@ if TYPE_CHECKING:
 __all__ = ["grade_trivially_copyable_lost"]
 
 _WORD = re.compile(r"[\w:]+")
+#: Stands for the members of an unnamed struct no producer lists.
+_ANY_USE = "(?)"
 _RULE = "trivially_copyable_lost.no_value_crosses"
 
 
@@ -184,6 +187,7 @@ def _contained(record: RecordType) -> Iterator[str]:
             fact = member.type_identities_fact
             if fact is not None and fact.is_present:
                 yield from fact.value or ()
+    yield from _embedded_types(record)
 
 
 def _destroyed_class(function: Function) -> str | None:
@@ -340,6 +344,8 @@ class _Uses:
 
     def declarators(self, text: str) -> list[str | None]:
         """What follows each use in *text*: ``*``, ``&``, or ``None``: a value."""
+        if text == _ANY_USE:
+            return [None, "*"]
         found: list[str | None] = []
         pending = [(text, 0)]
         while pending:
@@ -411,3 +417,22 @@ def _data_types(side: AbiSnapshot) -> Iterator[str]:
     yield from (variable.type for variable in declarations.variables)
     for record in declarations.types:
         yield from (member.type for member in record.fields)
+        yield from _embedded_types(record)
+
+
+def _embedded_types(record: RecordType) -> Iterator[str]:
+    """The types of the members of the unnamed structs *record* declares its own
+    members with. Clang lists none for an array of such a struct."""
+    shapes = record.embedded_aggregates or {}
+    for shape in shapes.values():
+        for part in shape.members:
+            yield _ANY_USE if _unnamed(part.type) else part.type
+    if record.origin is not ScopeOrigin.SYSTEM_HEADER and any(
+        member.name not in shapes and _unnamed(member.type) for member in record.fields
+    ):
+        yield _ANY_USE
+
+
+def _unnamed(spelling: str) -> bool:
+    """Clang says ``struct (unnamed ...)``, CastXML writes no name at all."""
+    return "(unnamed" in spelling or not _WORD.search(spelling.partition("[")[0])
