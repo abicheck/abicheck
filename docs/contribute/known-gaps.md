@@ -201,6 +201,13 @@ dependency walk and debug roots to every member. No open gap remains.
 `false-positive` — a clang-side enum parameter retype between ABI-identical types is not downgraded (the typedef'd return slot was fixed in generation 55); castxml snapshots are unaffected. [Full write-up](known-gaps/clang-leaves-enum-and-typedef-slots-without-a-type-abi-fact.md)
 <!-- canary: tests/test_default_install_fact_invariants.py::test_clang_leaves_enum_slots_without_an_abi_fact -->
 
+#### An unnamed record keeps no offsets, and a few declarations of one are still read by name (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Every producer records the members of an unnamed record as kind, order, types and bit widths, which decides every reorder, retype, addition and removal. It does not record offsets, so an edit that moves members through anything else is not seen: the width of an unnamed padding bit-field, or a packing or alignment attribute that leaves the outer record's size and offsets as they were. Two CastXML and DWARF limits remain beside it.
+
+`false-clean` — an unnamed record's padding width and packing are not compared; CastXML in C drops the members of a named record that only a pointer member reaches. The other residuals keep a finding. [Full write-up](known-gaps/unnamed-records-keep-no-offsets.md)
+<!-- canary: tests/test_unnamed_declarations.py::test_the_width_of_unnamed_padding_is_not_compared -->
+
 #### The standing-inventory headline folds observed compatible findings into one clause (2026-10-28)
 
 **Status (2026-10-28): OPEN.** A one-line summary with standing cross-source inventory states the observed COMPATIBLE verdict as a single `compatible` clause, so an informational or quality finding is counted there, not named. The `summary.change_inventory` block has no additions/quality/informational split and its JSON shape is fixed, so the split needs an additive field and its schema ruling. The parts still add up to the total. Owner: `report/change_inventory.py`, `report/render_text.py`.

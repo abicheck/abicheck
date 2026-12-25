@@ -161,7 +161,7 @@ from .extract.headers.clang.type_identity import TypeIdentityIndex
 from .extract.headers.clang.typedefs import (
     declared_typedef_facts as _declared_typedef_facts,
     typedef_abi_facts as _typedef_abi_facts,
-    typedef_underlying as _typedef_underlying,
+    typedef_targets,
 )
 from .extract.headers.clang.var_alignment import (
     clang_var_alignment_bits,
@@ -920,11 +920,7 @@ class _ClangAstParser:
         self._ensure_header_evidence()
         variables: list[Variable] = []
         aggregates = variable_embedded_aggregates(
-            self._records,
-            self._variables,
-            lambda field: _clang_records._bitfield_width(field, _evaluated_int_value)[
-                0
-            ],
+            self._records, self._variables, self._bit_width
         )
         align = variable_alignment(self._variables, self._typedefs, self.builtin_abi)
         redeclared = RedeclarationIdentity()  # out-of-line static member def
@@ -1199,9 +1195,14 @@ class _ClangAstParser:
 
     def parse_typedefs(self) -> dict[str, str]:
         return attributed(
-            (name, _typedef_underlying(entry.node) or "?", entry.file or "")
-            for entry, name in self._named_typedefs()
+            (n, target, e.file or "") for e, n, target in self._typedef_targets()
         )
+
+    def _bit_width(self, field: dict[str, Any]) -> int | None:
+        return _clang_records.bit_width(field, _evaluated_int_value)
+
+    def _typedef_targets(self) -> list[tuple[_Decl, str, str]]:
+        return typedef_targets(self._named_typedefs(), self._records, self._bit_width)
 
     def _named_typedefs(self) -> list[tuple[_Decl, str]]:
         """``(decl, bare name)`` for every named, non-builtin typedef."""
@@ -1219,8 +1220,7 @@ class _ClangAstParser:
         a member typedef whose bare spelling collides across classes.
         """
         return attributed(
-            (self._qualified(e), _typedef_underlying(e.node) or "?", e.file or "")
-            for e, _name in self._named_typedefs()
+            (self._qualified(e), t, e.file or "") for e, _, t in self._typedef_targets()
         )
 
     def parse_typedef_entity_ids(self) -> dict[str, EntityId]:

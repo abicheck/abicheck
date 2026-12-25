@@ -1,0 +1,329 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What an edit of an unnamed record, enum or tag does to existing consumers.
+
+Each row states what the language rules say, for one library holding every row,
+and every evidence source has to agree with it.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from abicheck.service import CompareRequest, InputSpec, run_compare_request
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        not (
+            sys.platform == "linux"
+            and all(map(shutil.which, ("gcc", "g++", "castxml", "clang")))
+        ),
+        reason="needs Linux, gcc, clang and castxml",
+    ),
+]
+
+SAME, SOURCE, BREAK = "same", "source", "break"
+S = "struct S@ {{ int n; {} int z; }}; int f@(struct S@ *);"
+
+
+def _in_record(before: str, after: str, effect: str, langs: str = "c c++"):
+    return S.format(before), S.format(after), effect, langs
+
+
+#: ``@`` is the row's number. ``source``: old source may stop compiling, and an
+#: old binary keeps working.
+ROWS = {
+    # A typedef of an unnamed type is that type's name; a tag is another one.
+    "tag_added": (
+        "typedef struct { int a; int b; } T@; int f@(T@ *);",
+        "typedef struct T@ { int a; int b; } T@; int f@(T@ *);",
+        SAME, "c c++",
+    ),
+    "tag_added_by_value": (
+        "typedef struct { int a; int b; } T@; T@ f@(T@);",
+        "typedef struct T@ { int a; int b; } T@; T@ f@(T@);",
+        SAME, "c c++",
+    ),
+    "tag_removed": (
+        "typedef union T@ { int a; float b; } T@; int f@(T@ *);",
+        "typedef union { int a; float b; } T@; int f@(T@ *);",
+        SAME, "c c++",
+    ),
+    "tag_added_and_reordered": (
+        "typedef struct { int a; int b; } T@; int f@(T@ *);",
+        "typedef struct T@ { int b; int a; } T@; int f@(T@ *);",
+        BREAK, "c c++",
+    ),
+    "tag_renamed": (
+        "typedef struct A@ { int a; int b; } T@; int f@(T@ *);",
+        "typedef struct B@ { int a; int b; } T@; int f@(T@ *);",
+        SOURCE, "c",
+    ),
+    "tag_renamed_and_reordered": (
+        "typedef struct A@ { int a; int b; } T@; int f@(T@ *);",
+        "typedef struct B@ { int b; int a; } T@; int f@(T@ *);",
+        BREAK, "c",
+    ),
+    "tag_renamed_and_grown": (
+        "typedef struct A@ { int a; } T@; int f@(T@ *);",
+        "typedef struct B@ { int a; int b; } T@; int f@(T@ *);",
+        BREAK, "c",
+    ),
+    "enum_tag_added": (
+        "typedef enum { P@, Q@ } T@; int f@(T@ *);",
+        "typedef enum T@ { P@, Q@ } T@; int f@(T@ *);",
+        SAME, "c c++",
+    ),
+    "enum_tag_added_and_renumbered": (
+        "typedef enum { P@, Q@ } T@; int f@(T@ *);",
+        "typedef enum T@ { P@ = 1, Q@ } T@; int f@(T@ *);",
+        BREAK, "c c++",
+    ),
+    # A typedef that reaches an unnamed type is the only thing that names it.
+    # C only: a C++ function that takes one has internal linkage.
+    "pointer_alias_unchanged": (
+        "typedef struct { int a; int b; } *T@; int f@(T@);",
+        "typedef struct { int a; int b; } *T@; int f@(T@);",
+        SAME, "c",
+    ),
+    "pointer_alias_reordered": (
+        "typedef struct { int a; int b; } *T@; int f@(T@);",
+        "typedef struct { int b; int a; } *T@; int f@(T@);",
+        BREAK, "c",
+    ),
+    "enum_pointer_alias_unchanged": (
+        "typedef enum { P@, Q@ } *T@; int f@(T@);",
+        "typedef enum { P@, Q@ } *T@; int f@(T@);",
+        SAME, "c",
+    ),
+    "variable_unchanged": (
+        "extern struct { int a; int b; } v@; int f@(int);",
+        "extern struct { int a; int b; } v@; int f@(int);",
+        SAME, "c",
+    ),
+    "variable_reordered": (
+        "extern struct { int a; int b; } v@; int f@(int);",
+        "extern struct { int b; int a; } v@; int f@(int);",
+        BREAK, "c",
+    ),
+    # An inline member record that is given a name.
+    "member_named": _in_record(
+        "struct { int a; int b; } m;", "struct M@ { int a; int b; } m;", SAME
+    ),
+    "member_named_behind_pointer": _in_record(
+        "struct { int a; int b; } *m;", "struct M@ { int a; int b; } *m;", SAME
+    ),
+    "member_named_and_reordered": _in_record(
+        "struct { int a; int b; } m;", "struct M@ { int b; int a; } m;", BREAK
+    ),
+    "member_named_and_packed": _in_record(
+        "struct { char a; int b; } m; int y[3];",
+        "struct M@ { char a; int b; } __attribute__((packed)) m; int y[3];", BREAK
+    ),
+    # The members of an unnamed record, whatever stands around it.
+    "anonymous_union_holds_struct": _in_record(
+        "union { struct { int a; int b; } m; int k; };",
+        "union { struct { int b; int a; } m; int k; };", BREAK
+    ),
+    "anonymous_union_struct_grows_in_slack": _in_record(
+        "union { struct { int a; int b; } m; struct { int c; } k; };",
+        "union { struct { int a; int b; } m; struct { int c; int d; } k; };", BREAK
+    ),
+    "array_element": _in_record(
+        "struct { int a; float b; } m[4];", "struct { float b; int a; } m[4];", BREAK
+    ),
+    "matrix_element": _in_record(
+        "struct { int a; int b; } m[4][2];", "struct { int b; int a; } m[4][2];", BREAK
+    ),
+    "pointee": _in_record(
+        "struct { int a; int b; } *m;", "struct { int b; int a; } *m;", BREAK
+    ),
+    "pointee_of_a_nested_member": _in_record(
+        "struct { struct { int a; int b; } *p; } m;",
+        "struct { struct { int b; int a; } *p; } m;", BREAK
+    ),
+    "member_becomes_a_pointer": _in_record(
+        "struct { void *a; } m;", "struct { void *a; } *m;", BREAK
+    ),
+    "variant_added": _in_record(
+        "union { struct { int a; int b; } m; } u;",
+        "union { struct { int a; int b; } m; int k; } u;", SAME
+    ),
+    # A new name for the same bytes.
+    "union_member_renamed": (
+        "union U@ { int a; float b; }; int f@(union U@ *);",
+        "union U@ { int c; float b; }; int f@(union U@ *);",
+        SOURCE, "c c++",
+    ),
+    "union_member_removed": (
+        "union U@ { int a; float b; }; int f@(union U@ *);",
+        "union U@ { float b; }; int f@(union U@ *);",
+        BREAK, "c c++",
+    ),
+    "union_member_renamed_and_retyped": (
+        "union U@ { int a; float b; }; int f@(union U@ *);",
+        "union U@ { short c; float b; }; int f@(union U@ *);",
+        BREAK, "c c++",
+    ),
+    "inline_member_renamed": _in_record(
+        "struct { int a; int b; } m;", "struct { int a; int c; } m;", SOURCE
+    ),
+    # Constants of enums without a name.
+    "member_enum_renumbered": _in_record(
+        "enum { P@, Q@ } k;", "enum { P@, R@, Q@ } k;", BREAK
+    ),
+    "member_enum_appended": _in_record(
+        "enum { P@, Q@ } k;", "enum { P@, Q@, R@ } k;", SAME
+    ),
+    "bit_field_enum_renumbered": _in_record(
+        "enum { P@, Q@ } k : 4;", "enum { P@, R@, Q@ } k : 4;", BREAK, "c"
+    ),
+    "nested_member_enum_renumbered": _in_record(
+        "struct { enum { P@, Q@ } k; } m;", "struct { enum { P@, R@, Q@ } k; } m;",
+        BREAK,
+    ),
+}  # fmt: skip
+
+#: A constant that no object has leaves nothing in debug information.
+CONSTANT_ROWS = {
+    "constant_enum_named": (
+        "enum { P@, Q@ = 4 }; int f@(int);",
+        "enum E@ { P@, Q@ = 4 }; int f@(int);", SAME, "c c++",
+    ),
+    "constant_enum_given_an_alias": (
+        "enum { P@, Q@ = 4 }; int f@(int);",
+        "typedef enum { P@, Q@ = 4 } E@; int f@(int);", SAME, "c c++",
+    ),
+    "constant_enum_named_and_renumbered": (
+        "enum { P@, Q@ = 4 }; int f@(int);",
+        "enum E@ { P@, Q@ = 5 }; int f@(int);", BREAK, "c c++",
+    ),
+    "constant_enum_loses_its_name": (
+        "enum E@ { P@, Q@ = 4 }; int f@(int);",
+        "enum { P@, Q@ = 5 }; int f@(int);", BREAK, "c c++",
+    ),
+    "constant_becomes_a_macro": (
+        "enum { P@ = 4 }; int f@(int);", "#define P@ 4\nint f@(int);", SAME, "c c++",
+    ),
+    "constant_becomes_another_macro": (
+        "enum { P@ = 4 }; int f@(int);", "#define P@ 5\nint f@(int);", BREAK, "c c++",
+    ),
+    "constant_removed": (
+        "enum { P@, Q@ }; int f@(int);",
+        "enum E@ { P@ }; int f@(int);", SOURCE, "c c++",
+    ),
+    "constant_scoped": (
+        "enum { P@ = 4 }; int f@(int);",
+        "enum class E@ { P@ = 4 }; int f@(int);", SOURCE, "c++",
+    ),
+}  # fmt: skip
+
+
+def _library(folder: Path, texts: list[str], lang: str, headers: bool) -> InputSpec:
+    folder.mkdir()
+    header = folder / "api.h"
+    header.write_text(
+        "\n".join(t.replace("@", str(i)) for i, t in enumerate(texts)) + "\n"
+    )
+    source = folder / ("api.c" if lang == "c" else "api.cpp")
+    # Defines every ``f`` from its own declaration, whatever it takes.
+    bodies = []
+    for i, text in enumerate(texts):
+        declared = re.search(r"(\S+ f@\(.*\));$", text.splitlines()[-1])
+        assert declared, text
+        result, _, taken = declared[1].partition(" ")
+        end = "return a;" if result == "T@" else "return 0;"
+        bodies.append(f"{result} {taken[:-1]} a) {{ {end} }}".replace("@", str(i)))
+        if text.startswith("extern"):
+            bodies.append(f"__typeof__(v{i}) v{i};")
+    source.write_text('#include "api.h"\n' + "\n".join(bodies) + "\n")
+    library = folder / "libapi.so"
+    compiler = "gcc" if lang == "c" else "g++"
+    subprocess.run(
+        [compiler, "-g", "-w", "-shared", "-fPIC", str(source), "-o", str(library)],
+        check=True,
+    )
+    if headers:
+        subprocess.run(["strip", "--strip-unneeded", str(library)], check=True)
+    return InputSpec(path=library, headers=(header,) if headers else ())
+
+
+def _effects(
+    folder: Path, rows: dict[str, tuple[str, str, str, str]], lang: str, lane: str
+) -> dict[str, str]:
+    """Each row's strongest reported effect."""
+    names = [name for name, row in rows.items() if lang in row[3].split()]
+    headers = lane != "debug"
+    old, new = (
+        _library(folder / side, [rows[n][at] for n in names], lang, headers)
+        for at, side in enumerate(("old", "new"))
+    )
+    request = CompareRequest(old, new, lang=lang, frontend=lane if headers else "auto")
+    result = run_compare_request(request).diff
+    order = (SAME, SOURCE, BREAK)
+    level = {"SOURCE_BREAK": SOURCE, "API_BREAK": SOURCE, "BREAKING": BREAK}
+    found = dict.fromkeys(names, SAME)
+    for change in result.changes:
+        decision = change.compatibility_decision
+        effect = level.get(decision.value, SAME) if decision else SAME
+        for at in {int(n) for n in re.findall(r"[A-Za-z](\d+)\b", change.symbol)}:
+            found[names[at]] = max(found[names[at]], effect, key=order.index)
+    return found
+
+
+@pytest.mark.parametrize("lang", ["c", "c++"])
+@pytest.mark.parametrize("lane", ["castxml", "clang", "debug"])
+def test_the_edit_decides_and_not_how_the_type_is_spelled(tmp_path, lang, lane):
+    expected = {n: row[2] for n, row in ROWS.items() if lang in row[3].split()}
+    if (lang, lane) == ("c", "castxml"):
+        # CastXML omits the members of a record named inside another one when
+        # only a pointer reaches it, so nothing shows that it is the same.
+        expected["member_named_behind_pointer"] = BREAK
+    if lane == "debug":
+        # Without headers a source-only effect is a risk, not a break.
+        expected = {n: BREAK if e == BREAK else SAME for n, e in expected.items()}
+    assert _effects(tmp_path, ROWS, lang, lane) == expected
+
+
+@pytest.mark.parametrize("lang", ["c", "c++"])
+@pytest.mark.parametrize("lane", ["castxml", "clang"])
+def test_a_constant_keeps_its_value_under_another_declaration(tmp_path, lang, lane):
+    expected = {n: row[2] for n, row in CONSTANT_ROWS.items() if lang in row[3].split()}
+    assert _effects(tmp_path, CONSTANT_ROWS, lang, lane) == expected
+
+
+def test_internal_and_private_enums_are_no_contract(tmp_path):
+    """Debug information shows them; no consumer can name their constants."""
+    text = (
+        "class K { enum { P, Q } hidden; public: K(); int f(); };"
+        " int f0(K *);"
+    )  # fmt: skip
+    old, new = (
+        _library(
+            tmp_path / side,
+            [edited.replace("int f0", "int f@")],
+            "c++",
+            False,
+        )
+        for side, edited in (("old", text), ("new", text.replace("P, Q", "P, R, Q")))
+    )
+    changes = run_compare_request(CompareRequest(old, new)).diff.changes
+    assert [c for c in changes if "enumerator" in c.symbol] == []
+
+
+@pytest.mark.known_gap_canary
+def test_the_width_of_unnamed_padding_is_not_compared(tmp_path):
+    """No producer records it: GCC writes nothing for it into debug information."""
+    text = S.format("struct { int a : 3; int : 5; int b : 4; } m;")
+    old, new = (
+        _library(tmp_path / side, [edited], "c", True)
+        for side, edited in (("old", text), ("new", text.replace(": 5", ": 6")))
+    )
+    result = run_compare_request(CompareRequest(old, new, lang="c")).diff
+    assert result.changes == []

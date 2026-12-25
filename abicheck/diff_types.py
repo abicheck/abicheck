@@ -33,6 +33,11 @@ from .compare.flexible_array import (
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
 from .compare.method_qualifiers import diff_method_qualifiers
+from .compare.nameless_types import (
+    AliasOwnedTags,
+    alias_target_changes,
+    without_named_inline_members,
+)
 from .compare.public_surface import (
     reconciled_function_surfaces,
 )
@@ -53,6 +58,8 @@ from .compare.typedefs import (
     is_version_stamped_typedef as is_version_stamped_typedef,
     typedef_index_pair,
 )
+from .compare.union_members import diff_union_members
+from .compare.unnamed_constants import comparable_enums
 from .detector_registry import registry
 from .diff_cxx_rules import itanium_qualified_name
 from .diff_helpers import (
@@ -119,7 +126,6 @@ from .model.change_catalog.kinds import ChangeKind
 from .model.identity import EntityId
 from .model.lambda_call_kinds import observed_lambda_call_kinds
 from .model.snapshot_reliability import family_reliable
-from .model.unnamed_enums import comparable_enum_declarations
 
 #: Back-compat alias: the ADR-063 Phase 6 typedef cutover moved this
 #: predicate into ``diff_typedefs.py`` with the rest of its family, but
@@ -156,6 +162,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # No phantom TYPE_REMOVED: RD2-5 (stripped new side), and a specialization the new header only stopped instantiating (compare/template_instance_absence).
     unconfirmed = removal_unconfirmed(new, removals_are_unconfirmed(old, new))
     absence = TemplateInstanceAbsence(new, old)
+    tags = AliasOwnedTags(old, new)
     old_funcs = old.function_map
     new_funcs = new.function_map
     # Keep private bases resolvable when _transitive_bases walks the hierarchy for
@@ -188,7 +195,11 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         # than requiring ``symbol`` itself to be qualified.
         name = t_old.name
         if t_new is None:
-            if unconfirmed(t_old) or absence.specialization_vanished(t_old):
+            if (
+                unconfirmed(t_old)
+                or absence.specialization_vanished(t_old)
+                or tags.renamed_under_alias(t_old)
+            ):
                 continue
             changes.append(
                 make_change(
@@ -342,7 +353,15 @@ def _diff_type_pair(
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
     changes.extend(embedded_aggregate_changes(name, t_old, t_new))
     if not t_old.is_union:
-        changes.extend(_diff_type_fields(name, t_old, t_new))
+        changes.extend(
+            without_named_inline_members(
+                _diff_type_fields(name, t_old, t_new),
+                t_old,
+                t_new,
+                old_types.values(),
+                new_types.values(),
+            )
+        )
     changes.extend(_diff_type_bases(name, t_old, t_new))
     changes.extend(
         _diff_type_vtable(
@@ -852,10 +871,11 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             for enum in enums
             if not _is_non_abi_surface_type(enum.name, exclude_stdlib_namespaces=excl)
         )
-        for enums in comparable_enum_declarations(old, new)
+        for enums in comparable_enums(old, new)
     )
     suppress_removed = removals_are_unconfirmed(old, new)
     argument_paths = None
+    tags = AliasOwnedTags(old, new)
 
     underlying_size_changes = enum_underlying_size_detector(old, new)
 
@@ -863,7 +883,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         name = e_old.name
         e_new = _lookup_matched_type(old_map, new_map, e_old)
         if e_new is None:
-            if not suppress_removed:
+            if not suppress_removed and not tags.renamed_under_alias(e_old):
                 changes.append(
                     make_change(
                         ChangeKind.TYPE_REMOVED,
@@ -999,58 +1019,20 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     cv_facts_reliable = family_reliable(old, "header_cv") and family_reliable(
         new, "header_cv"
     )
+    types = old.declarations.types, new.declarations.types
 
     for t_old in old_unions.values():
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
         if t_new is None:
             continue  # covered by TYPE_REMOVED
-        # Bare, not the qualified matching key — see _diff_types's comment.
-        name = t_old.name
-        old_fields = {f.name: f for f in t_old.fields}
-        new_fields = {f.name: f for f in t_new.fields}
-
-        for fname, f_old in old_fields.items():
-            if fname not in new_fields:
-                changes.append(
-                    make_change(
-                        ChangeKind.UNION_FIELD_REMOVED,
-                        symbol=name,
-                        name=name,
-                        detail=fname,
-                        field_name=fname,
-                        old_value=f_old.type,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
-                )
-            elif _field_type_genuinely_changed(
-                f_old.type, new_fields[fname].type, cv_facts_reliable=cv_facts_reliable
-            ):
-                changes.append(
-                    make_change(
-                        ChangeKind.UNION_FIELD_TYPE_CHANGED,
-                        symbol=name,
-                        name=name,
-                        detail=fname,
-                        field_name=fname,
-                        old_value=f_old.type,
-                        new_value=new_fields[fname].type,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
-                )
-
-        for fname, f_new in new_fields.items():
-            if fname not in old_fields:
-                changes.append(
-                    make_change(
-                        ChangeKind.UNION_FIELD_ADDED,
-                        symbol=name,
-                        name=name,
-                        detail=fname,
-                        field_name=fname,
-                        new_value=f_new.type,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
-                )
+        changes.extend(
+            without_named_inline_members(
+                diff_union_members(t_old, t_new, cv_facts_reliable=cv_facts_reliable),
+                t_old,
+                t_new,
+                *types,
+            )
+        )
 
     return changes
 
@@ -1074,7 +1056,7 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     old_index, new_index = typedef_index_pair(
         old, new, old_typedefs=old_typedefs, new_typedefs=new_typedefs
     )
-    return diff_typedefs(
+    changes = diff_typedefs(
         old_index,
         new_index,
         exclude_stdlib_namespaces=_exclude_stdlib_namespaces(old, new),
@@ -1086,3 +1068,16 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             observed_lambda_call_kinds(new),
         ),
     )
+    tags = AliasOwnedTags(old, new)
+    found: list[Change] = []
+    for c in changes:
+        if c.kind is ChangeKind.TYPEDEF_BASE_CHANGED:
+            if tags.same_declaration(c.symbol, c.old_value, c.new_value):
+                continue
+            targets = c.old_value or "", c.new_value or ""
+            held = alias_target_changes(c.symbol, *targets, c.entity_id)
+            if held is not None:
+                found += held
+                continue
+        found.append(c)
+    return found

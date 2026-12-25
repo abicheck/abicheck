@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .compare.callable_alias_targets import equivalent_callable_aliases
+from .compare.nameless_types import alias_target_changes
 from .idioms import (
     AntiPattern,
     Idiom,
@@ -441,6 +442,8 @@ def _emit_lost_invariants(
             old_target
         ) == canonicalize_literal_exception_suffix(new_target):
             continue
+        if alias_target_changes(alias, old_target, new_target) is not None:
+            continue  # An unnamed type: its members are compared on their own.
         if equivalent_aliases is None:
             equivalent_aliases = equivalent_callable_aliases(
                 old.canonical_ir,

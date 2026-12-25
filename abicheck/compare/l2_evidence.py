@@ -315,6 +315,7 @@ def enum_value_change(
     from ..diff_helpers import make_change
     from ..model.change_catalog.kinds import ChangeKind
     from .enum_sentinel import is_confirmed_enum_sentinel
+    from .unnamed_constants import record_owner
 
     kind = (
         ChangeKind.ENUM_LAST_MEMBER_VALUE_CHANGED
@@ -329,6 +330,7 @@ def enum_value_change(
         old_value=str(old_members[member]),
         new_value=str(new_members[member]),
         entity_id=old.entity_id or new.entity_id,
+        caused_by_type=record_owner(old),
         review_evidence={
             "enum_declarations": {
                 "old": enum_declaration(old, member, paths[0]),

@@ -101,7 +101,6 @@ from .extract.parse_failures import note_debug_info_read_failure
 from .extract.surface_fact_producers import debug_info_surface_facts
 from .model import (
     AccessLevel,
-    EnumMember,
     EnumType,
     Fact,
     Function,
@@ -924,6 +923,7 @@ class _DwarfSnapshotBuilder:
             ),
         )
         self.types.append(rec)
+        self.enums += _unnamed.owned_enumerators(die, children, CU, scope_path, rec)
         self._identities.of_bases(rec, die, children, CU)
         kids = children if children is not None else list(die.iter_children())
         self._alignments.add(rec, die, kids)
@@ -1394,15 +1394,7 @@ class _DwarfSnapshotBuilder:
         if "DW_AT_type" in die.attributes:
             underlying, _ = self._resolve_type(die, CU)
 
-        members: list[EnumMember] = []
-        kids = children if children is not None else die.iter_children()
-        for child in kids:
-            if child.tag == "DW_TAG_enumerator":
-                m_name = _attr_str(child, "DW_AT_name")
-                m_val = _attr_int(child, "DW_AT_const_value")
-                if m_name:
-                    members.append(EnumMember(name=m_name, value=m_val))
-
+        members = _unnamed.read_enumerators(die, children)
         self.enums.append(
             EnumType(
                 name=qualified,
@@ -1491,8 +1483,7 @@ class _DwarfSnapshotBuilder:
             return "?"
         if type_die.tag == "DW_TAG_typedef":
             return self._resolve_underlying_type(type_die, CU, depth + 1)
-        name, _ = self._die_to_type_name(type_die, CU, depth=0)
-        return name
+        return _unnamed.typedef_target(die, CU, self._resolve_type)
 
     # -------------------------------------------------------------------
     # Visibility filtering
