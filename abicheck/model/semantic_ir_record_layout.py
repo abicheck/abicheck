@@ -40,7 +40,7 @@ from collections.abc import Iterable
 
 from .availability import FactStatus
 from .entities import RecordType
-from .fact import Fact
+from .fact import Fact, replace_with_fact_sync
 from .identity import EntityId, EntityKind
 from .occurrence import OccurrenceId
 from .semantic_ir import CanonicalEntity, SemanticIR
@@ -52,6 +52,7 @@ __all__ = [
     "record_layout_facts",
     "sync_snapshot_record_layout",
     "with_record_layout",
+    "with_restated_record_layout",
 ]
 
 #: Stamped on a layout fact decoded from a pre-layout (v1) ``SemanticIR``
@@ -122,20 +123,43 @@ def with_compiled_record_sizes(
     ir: SemanticIR | None, headers: Iterable[RecordType], compiled: Iterable[RecordType]
 ) -> SemanticIR | None:
     """Replace a corroborated header occurrence's size with its compiled size."""
+    return _restated(ir, headers, compiled, ("size_bits",))
+
+
+def with_restated_record_layout(
+    ir: SemanticIR | None, before: Iterable[RecordType], after: Iterable[RecordType]
+) -> SemanticIR | None:
+    """*ir* with the size and alignment of each record that *after* restates."""
+    return _restated(ir, before, after, _LAYOUT_FIELDS)
+
+
+def _restated(
+    ir: SemanticIR | None,
+    before: Iterable[RecordType],
+    after: Iterable[RecordType],
+    names: tuple[str, ...],
+) -> SemanticIR | None:
     if ir is None:
         return None
-    sizes = {
-        new.entity_id: (layout_fact(old.size_bits), layout_fact(new.size_bits))
-        for old, new in zip(headers, compiled, strict=True)
-        if new.entity_id is not None and old.size_bits != new.size_bits
-    }
-    if not sizes:
+    edits: dict[EntityId, dict[str, tuple[Fact[int], Fact[int]]]] = {}
+    for old, new in zip(before, after, strict=True):
+        pairs = {n: (getattr(old, n), getattr(new, n)) for n in names}
+        moved = {
+            n: (layout_fact(a), layout_fact(b)) for n, (a, b) in pairs.items() if a != b
+        }
+        if new.entity_id is not None and moved:
+            edits[new.entity_id] = moved
+    if not edits:
         return ir
     occurrences = dict(ir.occurrences)
     for key, entity in ir.occurrences.items():
-        pair = sizes.get(key.entity_id)
-        if pair and entity.size_bits == pair[0]:
-            occurrences[key] = dataclasses.replace(entity, size_bits=pair[1])
+        facts = {
+            n: said
+            for n, (held, said) in edits.get(key.entity_id, {}).items()
+            if getattr(entity, n) == held
+        }
+        if facts:
+            occurrences[key] = replace_with_fact_sync(entity, **facts)
     return dataclasses.replace(ir, occurrences=occurrences)
 
 

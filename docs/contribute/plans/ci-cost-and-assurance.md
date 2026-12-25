@@ -370,7 +370,7 @@ The sparse matrix keeps every value of every axis, so the edit corpus and the
 catalog sweeps still ran hundreds of cells per push. Now
 `ABICHECK_TEST_SLICE=<PR number>/3` (`tests/pytest_pr_slice.py`) leaves a pull
 request one third of each list longer than three cells, and one third of the
-133 single tests that take 15 s or more. Short lists, unit tests, the parity
+133 single tests that take 15 s or more. Short lists, unit tests (until Phase 10), the parity
 tests and every test file the pull request changes run whole.
 
 | Lane | On a pull request | All of it |
@@ -378,7 +378,7 @@ tests and every test file the pull request changes run whole.
 | Integration (Linux), slow | a third of the long lists; the C ABI witnesses in one PR of three | nightly |
 | SYCL, newest clang | a third of the long lists | weekly |
 | Language and C++26 witnesses | one command in three, all when an experiment changes | weekly |
-| Examples | a quarter with gcc and another with clang, all when an example changes | weekly |
+| Examples | a quarter (an eighth since Phase 10) with gcc and another with clang, all when an example changes | weekly |
 | 3.15t | an eighth of the files | weekly |
 | Action shell tests, when only what they read through the CLI changed | a third | push to `main` |
 
@@ -391,3 +391,34 @@ scheduled run, after the merge. The nightly Linux integration run, dropped in Ph
 repeat, is back for that reason. The `pr` and `sycl` floors of the edit corpus
 need the whole corpus, so they now hold on the scheduled runs, and a pull
 request only reports its coverage. The `ci:full` label still runs everything.
+
+## Phase 10 — the slow tests of every lane take turns
+
+**Goal.** The same 130 minutes, which Phase 9 missed: the first ordinary product
+pull request after it had used 146 with four jobs still running.
+
+Its recorded durations put the time in few tests. In the unit shards 502 of
+41365 test functions took 4372 of 5849 worker-seconds, and in two of the three
+integration shards three edit-corpus tests took 2566 of 6397. So:
+
+- `tests/rotating_tests.json` lists every test that takes 2 s or more over all
+  its cells (it was 15 s, integration only), and unit tests are in it. A listed
+  test with more than three cells is cut into thirds, a shorter one runs whole
+  in one pull request of three.
+- The edit corpora are cut into sixths. A cell is two full dumps and a compare.
+- The call-count budgets always run: a change that moves one must record it.
+
+A local run of the unit suite without the Action tests keeps 1960-2068 of its
+3596 worker-seconds and 96-97% of its tests in each part.
+
+- The examples run in eighths per compiler instead of quarters.
+- The PR-vs-base performance gate measures sizes 1000 and 2000 for time and 2000
+  for memory. The full-CLI lane no longer sweeps head once before base: the gate
+  never read that sweep.
+- `tests/test_cold_import.py` imports each module in a fork of a process that
+  holds only third-party and standard modules, in place of a new interpreter
+  per module: 135 s to 55 s.
+
+**What this gives up.** The same as Phase 9, now for unit tests over 2 s too:
+the push to `main` runs all of them, and the slow ones run nightly. A slowdown
+that shows only at size 500 is no longer gated.

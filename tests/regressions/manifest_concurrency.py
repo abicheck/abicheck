@@ -287,23 +287,18 @@ CONCURRENCY_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
-        id="concurrency.lock_held_across_a_wait_for_a_sibling",
+        id="concurrency.wait_cycle_across_shared_slots",
         invariant=(
-            "Members of one release that share a header tree finish whatever "
-            "order their dumps and header graphs start in. A graph holds the "
-            "tree's slot until its dump is done, a dump waits for the member "
-            "that produces the shared declarations, and that member waits for "
-            "its own graph, so a graph that must queue for the slot first "
-            "tells its dump not to wait for it. With no queue the dump still "
-            "waits, so clang still runs once."
+            "Two threads of one dump that wait for each other must not also "
+            "hold, or wait for, something another dump of the request shares. "
+            "Whichever library takes the CastXML run and whichever takes the "
+            "header-graph slot, every dump finishes; and every such wait ends "
+            "with the request's deadline."
         ),
-        fixed_by=(),
-        seed_tests=(
-            "tests/test_ast_handoff.py",
-            "tests/test_l2_ast_acquisition_singleflight.py",
-        ),
+        fixed_by=(2427,),
+        seed_tests=("tests/test_ast_handoff.py",),
         public_surfaces=("cli",),
-        axes={"members": ("2", "3", "5"), "producer": ("first", "last")},
+        axes={"dumps": ("2", "3", "5"), "castxml_owner": ("each",)},
     ),
     BugClass(
         id="storage.package_gc_or_lock_breaks_a_live_package",

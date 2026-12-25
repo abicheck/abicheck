@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **491**
-- Kinds with at least one real source: **489**
+- Total kinds: **494**
+- Kinds with at least one real source: **492**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 406
+- Kinds per source: catalog 162, field_shapes 11, integration 410
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 199 | 0 |
 | L1 | 98 | 0 |
-| L2 | 138 | 2 |
+| L2 | 141 | 2 |
 | L3 | 22 | 0 |
 | L4 | 14 | 0 |
 | L5 | 20 | 0 |
@@ -244,7 +244,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
-| `abi_equivalent_type_changed` | RISK | 0 | 0 | 4 |
+| `abi_equivalent_type_changed` | RISK | 0 | 0 | 3 |
 | `anon_field_changed` | BREAKING | 0 | 0 | 5 |
 | `atomic_qualifier_changed` | BREAKING | 1 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
@@ -319,11 +319,11 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_added` | BREAKING | 2 | 0 | 1 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 26 |
-| `type_field_removed` | BREAKING | 0 | 0 | 3 |
-| `type_field_type_changed` | BREAKING | 3 | 0 | 12 |
-| `type_kind_changed` | BREAKING | 1 | 0 | 0 |
+| `type_field_removed` | BREAKING | 0 | 0 | 4 |
+| `type_field_type_changed` | BREAKING | 3 | 0 | 13 |
+| `type_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `type_removed` | API_BREAK | 5 | 1 | 4 |
-| `type_size_changed` | BREAKING | 19 | 1 | 17 |
+| `type_size_changed` | BREAKING | 19 | 1 | 18 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 5 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 0 |
 | `typedef_base_changed` | BREAKING | 1 | 0 | 13 |
@@ -435,7 +435,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `private_header_leak` | RISK | 3 | 0 | 1 |
 | `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 1 |
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
+| `public_macro_added` | COMPATIBLE | 0 | 0 | 1 |
+| `public_macro_expansion_changed` | RISK | 0 | 0 | 1 |
 | `public_macro_value_changed` | API_BREAK | 1 | 0 | 3 |
+| `public_macro_version_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
 | `public_surface_grew` | COMPATIBLE | 0 | 0 | 1 |
 | `public_surface_shrank` | COMPATIBLE | 0 | 0 | 1 |

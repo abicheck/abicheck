@@ -54,6 +54,7 @@ from typing import TYPE_CHECKING
 from .compare.abi_equivalent_retype import refine_abi_equivalent_retypes
 from .compare.conflicting_debug_records import (
     further_changes,
+    merged_results,
     settle_conflicting_records,
 )
 from .compare.covariant_return import (
@@ -208,10 +209,6 @@ class _DetectorEntry:
         module = getattr(fn, "__module__", "") or ""
         rank = _MODULE_RANK.get(module, len(DETECTOR_MODULE_ORDER))
         self.priority = (rank, "" if module in _MODULE_RANK else module, order)
-
-
-#: The detectors that read a record's own layout.
-_RECORD_DETECTORS = frozenset({"types", "unions", "dwarf"})
 
 
 class DetectorRegistry:
@@ -376,12 +373,23 @@ class DetectorRegistry:
         (old, new), *further = settle_conflicting_records(old, new)
         with comparison_demangle_scope(old, new), detection_memo_scope():
             changes, results = self._run_all(old, new)
+        raw = list(changes) if further else []
+        changes = self._refined(changes, old, new)
+        # Many detectors read a record, so a further round runs them all. Its
+        # findings are refined against its own definitions, not the first ones.
         for sides in further:
             with comparison_demangle_scope(*sides), detection_memo_scope():
-                found, _ = self._run_all(
-                    *sides, only=lambda e: e.name in _RECORD_DETECTORS
-                )
-            changes += further_changes(changes, found)
+                found, answers = self._run_all(*sides)
+            results = merged_results(results, answers, raw, found)
+            raw += further_changes(raw, found)
+            changes += further_changes(changes, self._refined(found, *sides))
+        return changes, results
+
+    @staticmethod
+    def _refined(
+        changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+    ) -> list[Change]:
+        """*changes* restated from what both sides of their own round declare."""
         # Schema v69: a retype between ABI-identical fundamental types is re-kinded
         # from the slot facts both sides carry, once every detector has emitted
         # (compare/abi_equivalent_retype.py). It reads both declarations, so it
@@ -396,7 +404,7 @@ class DetectorRegistry:
         changes = grade_source_only_retargets(changes, old, new)
         refine_same_address_returns(changes)
         record_preserved_calls(changes, old, new)
-        return changes, results
+        return changes
 
     def run_one_sided(
         self,

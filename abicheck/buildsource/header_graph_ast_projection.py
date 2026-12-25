@@ -655,11 +655,20 @@ class HeaderGraphBisectionMemo:
         self._projections: dict[Hashable, HeaderGraphAstProjection] = {}
 
     @contextmanager
-    def slot(self, key: Hashable) -> Iterator[None]:
+    def slot(
+        self, key: Hashable, before_wait: Callable[[], None] | None = None
+    ) -> Iterator[None]:
         with self._lock:
             key_lock = self._key_locks.setdefault(key, threading.Lock())
-        with key_lock:
+        if not key_lock.acquire(blocking=False):
+            if before_wait is not None:
+                before_wait()
+            while not key_lock.acquire(timeout=0.1):
+                check_deadline()
+        try:
             yield
+        finally:
+            key_lock.release()
 
     def load_projection(
         self,
@@ -696,18 +705,10 @@ class HeaderGraphBisectionMemo:
         :class:`MemoizedParseFailure` when a sibling already learned this
         whole-tree parse fails.
 
-        A sibling holds the slot until its dump is done, and that dump can be
-        waiting for the declarations this thread's dump is producing. So this
-        thread's dump stops waiting for it before the wait starts; its own
-        clang run then shares the sibling's through the AST cache."""
-        with self._lock:
-            key_lock = self._key_locks.setdefault(key, threading.Lock())
-        if not key_lock.acquire(blocking=False):
-            if (handoff := current_ast_handoff()) is not None:
-                handoff.stored()
-            while not key_lock.acquire(timeout=0.1):
-                check_deadline()
-        scope.callback(key_lock.release)
+        The holder may be waiting for its own dump, which can wait for the
+        castxml run of ours. So our dump stops waiting for us first."""
+        handoff = current_ast_handoff()
+        scope.enter_context(self.slot(key, handoff.stored if handoff else None))
         hit = self.get(key)
         if hit is not None:
             raise MemoizedParseFailure(hit)
