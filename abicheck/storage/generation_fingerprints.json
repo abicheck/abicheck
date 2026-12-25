@@ -176,9 +176,9 @@
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
       "abicheck/extract/headers/castxml/template_records.py": "ee03760371d7bc440f9c55acec4ed45603946b1a3ea3e3a5282737c53463d626",
-      "abicheck/extract/headers/castxml/type_resolution.py": "753066fbe539beb6caa84be75f11609f83dcb1276a6aa9ca7ce110fcff6ed60a",
+      "abicheck/extract/headers/castxml/type_resolution.py": "21bf714a7b3349c78614c775c0e1b1e70611fe21fead74046c40e412bcde2b07",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
-      "abicheck/extract/headers/castxml/unary_transforms.py": "cef2db7c6fdf3f4a8a95d1bc8c1c9e02c6532ff0b475d3717c9e0cce77a50833",
+      "abicheck/extract/headers/castxml/unary_transforms.py": "292e839143c3ad9d419318754c4a9e2edf445b05f889b3a4ced2b7718c11eca5",
       "abicheck/extract/headers/castxml/unnamed_records.py": "d6a13026ceba26307b2db515c6a6d5632719947e19c6a960143f041931e6f32c",
       "abicheck/extract/headers/castxml/variable_alignment.py": "124df2d5f49b8474860c961860ab9bc756d4b37d2efbbe65f9bc5ae4c78364fe",
       "abicheck/extract/headers/castxml/variable_template_join.py": "ac1fe5ec2ae04a12390b64121c76ee1155c4f918871d457929d43dfe8ad0bf20",
@@ -399,10 +399,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "4ff03ba9cd8cb74c8ce6ca00395ce4aafee0a7ade22967d94f73b48c6408b3db",
+    "fingerprint": "96f9a82b1c92edc78e22b7a126a1284ccd001864261030a964ca1a5215858061",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Keep the members of an unnamed aggregate that carries an attribute in clang. Source-name rows for inline namespaces, friend classes and more contract attributes, on both backends and for C; CastXML drops implicit members of private nested classes. Inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code. The Clang backend finds a result's typedef in the base classes. The header graph records the bodies of inline functions, and public macros carry their definitions. Record friend function templates and the friends of class templates, the layout of a class in an inline namespace beside its namesake, the members CastXML hides of a private class that a public member hands out, attributes behind the macros of sys/cdefs.h, and the heads, layouts, instances and specializations of templates; conditional explicit specifiers of member templates and partial specializations"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Keep the members of an unnamed aggregate that carries an attribute in clang. Source-name rows for inline namespaces, friend classes and more contract attributes, on both backends and for C; CastXML drops implicit members of private nested classes. Inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code. The Clang backend finds a result's typedef in the base classes. The header graph records the bodies of inline functions, and public macros carry their definitions. Record friend function templates and the friends of class templates, the layout of a class in an inline namespace beside its namesake, the members CastXML hides of a private class that a public member hands out, attributes behind the macros of sys/cdefs.h, and the heads, layouts, instances and specializations of templates; conditional explicit specifiers of member templates and partial specializations. Preserve ordinary qualified aliases and resolve proven unary transforms in CastXML."
   },
   "resolver": {
     "files": {

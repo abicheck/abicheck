@@ -7,6 +7,22 @@ from .bug_class_schema import BugClass
 
 CLAIM_VERIFICATION_BUG_CLASSES = (
     BugClass(
+        id="classification.type_property_ignored_beyond_a_size",
+        invariant=(
+            "Whether two integer types read a slot alike depends on their sign "
+            "at every width. A property that decides the answer for a small "
+            "type is not dropped for a wide one."
+        ),
+        fixed_by=(2433,),
+        seed_tests=("tests/test_abi_fundamental.py", "tests/test_scalar_slot_rule.py"),
+        public_surfaces=("cli",),
+        axes={
+            "width": ("1 byte", "2 bytes", "4 bytes", "8 bytes", "16 bytes"),
+            "carrier": ("parameter", "return", "field", "variable"),
+            "direction": ("signed to unsigned", "unsigned to signed"),
+        },
+    ),
+    BugClass(
         id="classification.redundancy_absorbs_independent_edit",
         invariant=(
             "A finding is folded under a changed root type only when that "
@@ -68,6 +84,23 @@ CLAIM_VERIFICATION_BUG_CLASSES = (
             "member_order": ("char, short and int in all six orders",),
             "packing": ("none", "one side", "both sides"),
             "producer": ("gcc", "clang"),
+        },
+    ),
+    BugClass(
+        id="policy.same_client_failure_scored_by_the_carrier",
+        invariant=(
+            "Two edits that make an existing client read the same value "
+            "wrongly get the same verdict, whichever declaration carries the "
+            "type. A sign change was BREAKING on a parameter and on a field, "
+            "and only a source break on a scoped enum's underlying type."
+        ),
+        fixed_by=(2432,),
+        seed_tests=("tests/unit/compare/test_enum_underlying_size.py",),
+        public_surfaces=("python-api",),
+        axes={
+            "carrier": ("enum", "parameter", "field"),
+            "width": ("1 byte", "2 bytes", "4 bytes"),
+            "direction": ("signed to unsigned", "unsigned to signed"),
         },
     ),
 )
