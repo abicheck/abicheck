@@ -462,3 +462,25 @@ changed their workflows.
 measure is found by the next daily run, among the commits since the one before.
 Scheduled runs here start up to 20 hours late, so that can take two days. The
 call-count and complexity gates still run on every pull request.
+
+## Phase 13 — no expensive standard header in a broad test library
+
+**Goal.** Less time per cell. Integration was still the largest part of a pull
+request: about 100 minutes of test time over its three Linux shards.
+
+- One `#include <functional>`, added for one operator, made every edit-corpus cell
+  on `cxx_more`, the most used C++ library, read the standard library: 14 s to
+  build and dump one side, not 1.2 s. The two `std::function` operators now have
+  their own library, `cxx_callback`. The same slice of the corpora takes 61 s on
+  four cores, not 314.
+  `test_only_dedicated_seeds_include_an_expensive_standard_header` keeps it so.
+- The stored-checkout test uses `<utility>` in place of `<memory>`: 12 s, not 45.
+  Both versions fail in the same way on the commit before the fix they guard.
+- The `reference` cells of the callable-alias tests replay every row to certify the
+  `lean` selection. Pull requests and the nightly run keep `lean`, on both header
+  backends.
+
+The recorded test seconds of one pull request go from 5970 to about 4280.
+
+**What this gives up.** A `lean` selection that stops standing for the full one is
+found by the weekly run.

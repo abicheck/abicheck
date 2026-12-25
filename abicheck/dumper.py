@@ -59,6 +59,7 @@ from .extract.dwarf_layout_backfill import (
     reconcile_packed_c_layout,
     resolve_snapshot_layout_coherence,
 )
+from .extract.dwarf_variable_alignment import build_packing_scoped
 from .extract.elf_symbol_classify import (
     # Re-exported for callers that patch the dump module during extraction.
     _ELF_VIS_MAP as _ELF_VIS_MAP,
@@ -156,10 +157,8 @@ from .workflows.snapshot_factory import finish_scoped_dump, new_snapshot
 log = logging.getLogger(__name__)
 
 
-# castxml parser + helpers moved to dumper_castxml (see top-of-file imports)
-
-
 @header_order_proof
+@build_packing_scoped
 @reference_scratch_scoped
 def dump(
     so_path: Path,

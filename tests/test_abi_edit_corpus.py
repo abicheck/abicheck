@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 import shutil
 import sys
 from collections import Counter
@@ -227,7 +228,7 @@ def test_operator_names_are_unique_and_nonempty() -> None:
 
 def test_seed_names_are_unique() -> None:
     names = [s.name for s in SEEDS]
-    assert len(names) == len(set(names)) == 22
+    assert len(names) == len(set(names)) == 23
 
 
 def test_every_template_placeholder_is_a_known_role() -> None:
@@ -273,6 +274,28 @@ def test_base_render_has_both_files_and_guards() -> None:
         assert header.startswith("#ifndef EDIT_SEED_")
         assert header.rstrip().endswith("#endif")
         assert source.startswith('#include "edit_seed.h"')
+
+
+# Standard headers a dump reads in about a second: under 5,000 preprocessed lines.
+_LIGHT_HEADERS = {
+    "cstdint", "cstdlib", "stdarg.h", "stdint.h", "time.h",
+}  # fmt: skip
+# Seeds that exist to expose a type of an expensive standard header.
+_STANDARD_LIBRARY_SEEDS = {"cxx_stdlib", "cxx_alt", "cxx_callback"}
+
+
+def test_only_dedicated_seeds_include_an_expensive_standard_header() -> None:
+    """One ``<functional>`` in a broad seed made each of its cells ten times slower."""
+    expensive = {}
+    for seed in SEEDS:
+        extra = [
+            text for path, text in seed.render_extra().items() if path.endswith(".h")
+        ]
+        text = "\n".join([seed.render()[0], *extra])
+        found = set(re.findall(r"#\s*include\s*<([^>]+)>", text)) - _LIGHT_HEADERS
+        if found:
+            expensive[seed.name] = found
+    assert expensive.keys() == _STANDARD_LIBRARY_SEEDS, expensive
 
 
 def test_every_operator_applies_to_at_least_one_seed() -> None:
