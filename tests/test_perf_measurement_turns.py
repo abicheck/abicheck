@@ -255,7 +255,9 @@ def test_the_daily_base_is_the_previous_daily_run(
     assert result.returncode == 0, result.stderr
     out = dict(
         line.split("=", 1)
-        for line in (workspace / "_github_output").read_text(encoding="utf-8").splitlines()
+        for line in (workspace / "_github_output")
+        .read_text(encoding="utf-8")
+        .splitlines()
     )
     assert out["base"] == shas[base]
     assert set(out["measure"].split()) == NAMES
