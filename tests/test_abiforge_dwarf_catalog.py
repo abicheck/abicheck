@@ -11,6 +11,8 @@ from __future__ import annotations
 import platform
 import re
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -97,6 +99,27 @@ def test_silence_is_scoped_to_the_named_producer() -> None:
     assert cdouble.silence("clang14", dll)
     assert not cdouble.silence("clang18", dll)
     assert not cdouble.silence("clang14", elf)
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_a_package_without_units_is_unavailable(
+    packed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GNU dwp succeeds on MIPS objects and writes none of their sections."""
+
+    def dwp(command: list[str], work: Path) -> None:
+        content = b"\x7fELF .debug_info.dwo" if packed else b"\x7fELF .debug_cu_index"
+        (work / command[command.index("-o") + 1]).write_bytes(content)
+
+    monkeypatch.setattr(dwarf_catalog, "_checked", dwp)
+    monkeypatch.setattr(dwarf_catalog, "_tool", lambda *names: names[0])
+    tool = SimpleNamespace(cc="mips64el-linux-gnuabi64-gcc-12", arch="mips64el")
+    encoding = ENCODING_BY_NAME["dwp4"]
+    if packed:
+        dwarf_catalog._post(tool, encoding, tmp_path)
+        return
+    with pytest.raises(dwarf_catalog.Unavailable, match="packs no unit of mips64el"):
+        dwarf_catalog._post(tool, encoding, tmp_path)
 
 
 def _explain(result: dwarf_catalog.CellResult) -> str:

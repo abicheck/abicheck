@@ -267,6 +267,9 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
         # Named inputs: GNU dwp -e crashes on some skeletons.
         units = sorted(p.name for p in work.glob("*.dwo"))
         _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
+        if b".debug_info.dwo" not in (work / f"{LIBRARY}.dwp").read_bytes():
+            # GNU dwp skips the sections of a MIPS object and still succeeds.
+            raise Unavailable(f"{tool} packs no unit of {tc.arch}")
         _drop_dwo(work)
     elif step == "drop-dwo":
         _drop_dwo(work)
