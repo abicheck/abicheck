@@ -293,5 +293,15 @@ def test_a_header_tree_against_its_clients(tmp_path: Path, backend: str) -> None
     }.items():
         assert accepts("old", client) and not accepts("new", client), client
         assert finding in found, client
+    assert {
+        "public_header_removed",
+        "public_include_removed",
+        "foreign_include_removed",
+        "public_macro_value_changed",
+    } <= {kind.value for kind, _ in found}
+    back = {
+        (c.kind.value, c.symbol) for c in compare(*reversed(snapshots.values())).changes
+    }
+    assert ("public_header_added", "c.h") in back
     assert result.verdict == Verdict.API_BREAK
     assert not compare(snapshots["old"], snapshots["old"]).changes

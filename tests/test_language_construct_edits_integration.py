@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.checker import ChangeKind as K, Verdict, compare
+from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.compile_context import CompileContext
 from abicheck.workflows.dump.native import run_dump
 
@@ -33,7 +33,7 @@ CASES = {
         "",
         "",
         "int g(int v) { return f(v); }",
-        K.FUNC_BECAME_CONSTEVAL,
+        ChangeKind.FUNC_BECAME_CONSTEVAL,
         Verdict.API_BREAK,
     ),
     "consteval_member": (
@@ -42,7 +42,7 @@ CASES = {
         "",
         "",
         "int g(S s, int v) { return s.f(v); }",
-        K.FUNC_BECAME_CONSTEVAL,
+        ChangeKind.FUNC_BECAME_CONSTEVAL,
         Verdict.API_BREAK,
     ),
     "consteval_in_namespace_lost": (
@@ -61,7 +61,7 @@ CASES = {
         LAM_BODY
         + 'int operator""_two(const char *, decltype(sizeof 0) n) { return (int)n; }',
         "long long g() { return 1_lam; }",
-        K.FUNC_ADDED,
+        ChangeKind.FUNC_ADDED,
         Verdict.COMPATIBLE,
     ),
     "literal_in_namespace_removed": (
@@ -70,7 +70,7 @@ CASES = {
         "namespace n { " + LAM_BODY + "}\nint keep() { return 0; }",
         "int keep() { return 0; }",
         "using namespace n; long long g() { return 1_lam; }",
-        K.FUNC_REMOVED,
+        ChangeKind.FUNC_REMOVED,
         Verdict.BREAKING,
     ),
     "assertion_added": (
@@ -79,7 +79,7 @@ CASES = {
         "",
         "",
         "Box<double> g;",
-        K.STATIC_ASSERT_CHANGED,
+        ChangeKind.STATIC_ASSERT_CHANGED,
         Verdict.API_BREAK,
     ),
     "assertion_removed": (
@@ -88,7 +88,7 @@ CASES = {
         "",
         "",
         "Box<int> g;",
-        K.STATIC_ASSERT_CHANGED,
+        ChangeKind.STATIC_ASSERT_CHANGED,
         Verdict.COMPATIBLE,
     ),
     "inline_function_became_object": (
@@ -97,7 +97,7 @@ CASES = {
         "",
         "",
         "int (*g)(int) = f;",
-        K.CPO_KIND_CHANGED,
+        ChangeKind.CPO_KIND_CHANGED,
         Verdict.API_BREAK,
     ),
     # A frontend that resolves the typedef spells the callback with the tag.
@@ -107,7 +107,7 @@ CASES = {
         "",
         "",
         "Dev *g; struct Dev_struct *h = g;",
-        K.TYPEDEF_BASE_CHANGED,
+        ChangeKind.TYPEDEF_BASE_CHANGED,
         Verdict.API_BREAK,
     ),
     "reserved_words_put_to_use": (
@@ -116,7 +116,7 @@ CASES = {
         "",
         "",
         "C g;",
-        K.USED_RESERVED_FIELD,
+        ChangeKind.USED_RESERVED_FIELD,
         Verdict.COMPATIBLE,
     ),
     "exported_function_became_object": (
@@ -125,7 +125,7 @@ CASES = {
         "int f(int v) { return v; }",
         "",
         "int (*g)(int) = f;",
-        K.CPO_KIND_CHANGED,
+        ChangeKind.CPO_KIND_CHANGED,
         Verdict.BREAKING,
     ),
 }

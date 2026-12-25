@@ -683,6 +683,7 @@ FILE_EDITS: tuple[ApiEdit, ...] = (
         header='#include "lh_color.h"\nint lh_shade(int v);',
         file_text="#ifndef LH_COLOR_H\n#define LH_COLOR_H\n"
         "typedef int lh_color_t;\n#endif",
+        kinds=("PUBLIC_HEADER_ADDED",),
     ),
 )
 

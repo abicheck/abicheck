@@ -59,7 +59,10 @@ def _operator(family: Family, edit: ApiEdit) -> EditOp:
         any_of=tuple(frozenset(group) for group in edit.any_of),
         verdict_min=low,
         verdict_max=edit.verdict_max if high == "BREAKING" else high,
-        touches=(role,),
+        touches=(
+            role,
+            *(() if edit.file_text is None else (family.file_role(edit.fixture),)),
+        ),
         standards=(_SINCE[since],) if since in _SINCE else (),
         precondition=_headers,
         constructs=tuple(dict.fromkeys(c.split("/")[0] for c in edit.classes)),
