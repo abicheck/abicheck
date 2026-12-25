@@ -19,8 +19,16 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 SCHEMA = 1
-#: Every verdict and decision, from the best to the worst.
-VERDICTS = ("NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING")
+#: Every verdict and decision, from the best to the worst. ``UNCONFIRMED`` (no
+#: type-level evidence, ADR-090) claims no compatibility and states no break.
+VERDICTS = (
+    "NO_CHANGE",
+    "COMPATIBLE",
+    "COMPATIBLE_WITH_RISK",
+    "UNCONFIRMED",
+    "API_BREAK",
+    "BREAKING",
+)
 
 Value = str | int | bool | tuple["Value", ...]
 Side = Literal["old", "new"]

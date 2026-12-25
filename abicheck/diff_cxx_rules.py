@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from .compare.base_class_diff import primary_base_chain_reaches
+from .compare.base_class_diff import primary_bases
 from .compare.vtable_evidence import (
     vtable_fact_declined,
     vtable_transition_is_evidenced,
@@ -795,7 +795,7 @@ def _owner_descends_from(
     otherwise a mixed snapshot where both ``ns1::Base`` and ``ns2::Base``
     exist could match a base list that only ever meant one specific one.
     """
-    if owner == ancestor or primary_base_chain_reaches(owner, ancestor, types):
+    if owner == ancestor or ancestor in primary_bases(owner, types):
         return True
     leaf_owner = owner.rsplit("::", 1)[-1]
     leaf_ancestor = ancestor.rsplit("::", 1)[-1]

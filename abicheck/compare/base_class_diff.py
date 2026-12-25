@@ -164,25 +164,23 @@ def diff_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
     return changes
 
 
-def primary_base_chain_reaches(
-    owner: str, ancestor: str, types: Mapping[str, RecordType]
-) -> bool:
-    """Whether *ancestor* is a primary base of *owner*, at any depth.
+def primary_bases(owner: str, types: Mapping[str, RecordType]) -> list[str]:
+    """*owner*'s primary base, that base's own, and so on up the chain.
 
     Read off the declarations the bases resolved to, so two classes that share
     a leaf name in different namespaces are never confused. An override of a
     primary base's virtual reuses its slot (Itanium C++ ABI 2.5.2); one of any
-    other base's gets a slot of its own. ``False`` also means "not recorded".
+    other base's gets a slot of its own. The chain ends where a class's bases
+    are not recorded.
     """
-    seen: set[str] = set()
-    current: str | None = owner
-    while current is not None and current not in seen:
-        seen.add(current)
+    chain: dict[str, None] = {}
+    current = owner
+    while True:
         record = types.get(current)
         fact = record.cxx_direct_bases_fact if record is not None else None
         if fact is None or not fact.is_present:
-            return False
-        current = next(
+            return list(chain)
+        primary = next(
             (
                 base.identity
                 for base in fact.value or ()
@@ -190,9 +188,10 @@ def primary_base_chain_reaches(
             ),
             None,
         )
-        if current == ancestor:
-            return True
-    return False
+        if primary is None or primary == owner or primary in chain:
+            return list(chain)
+        chain[primary] = None
+        current = primary
 
 
 def _is_dynamic(record: RecordType | None) -> bool:

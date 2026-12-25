@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -132,16 +133,21 @@ def attribute_pack(
 
     A dump does it for the evidence it embeds; evidence given to ``compare``
     beside the snapshot was collected without a binary and needs it as well.
-    Evidence already marked is left alone.
+    Evidence already marked is left alone. The pack may share its evidence
+    with a snapshot (``compare`` backfills a layer from the embedded pack), so
+    a copy is marked.
     """
-    evidence = pack.build_evidence if pack is not None else None
-    if (
-        pack is not None
-        and snap is not None
-        and evidence is not None
-        and not evidence.library_targets
-        and attribute_library(evidence, library_file_names(snap))
-    ):
+    if pack is None or snap is None or pack.build_evidence is None:
+        return pack
+    if pack.build_evidence.library_targets:
+        return pack
+    marked = replace(
+        pack.build_evidence,
+        build_options=[replace(o) for o in pack.build_evidence.build_options],
+        diagnostics=list(pack.build_evidence.diagnostics),
+    )
+    if attribute_library(marked, library_file_names(snap)):
+        pack.build_evidence = marked
         pack.manifest.artifacts = []  # digests of the evidence before marking
     return pack
 

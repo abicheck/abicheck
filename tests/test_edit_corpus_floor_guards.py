@@ -43,6 +43,7 @@ def test_every_floor_kind_has_a_cell_on_every_day(
 ) -> None:
     monkeypatch.setattr(tcs, "discover", lambda: (GCC13, GCC14, CLANG18, CLANG19))
     monkeypatch.setattr(tiers, "std_flag", lambda tc, std: f"-std={std.name}")
+    monkeypatch.setattr(tiers, "_m32_buildable", lambda *a, **k: True)
     for var in (
         tcs.TOOLCHAIN_ENV,
         tcs.CONSUMER_TOOLCHAIN_ENV,

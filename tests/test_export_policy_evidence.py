@@ -14,6 +14,7 @@ import pytest
 
 from abicheck.buildsource.build_evidence import (
     BuildEvidence,
+    BuildOption,
     CompileUnit,
     Target,
     TargetKind,
@@ -119,3 +120,29 @@ def test_a_pack_given_to_compare_names_the_analyzed_target(
     )
     assert side is not None and side.build_evidence is not None
     assert side.build_evidence.library_targets == attributed
+
+
+def test_marking_leaves_the_snapshot_evidence_it_borrows_alone(tmp_path) -> None:
+    """A sources-only pack takes its build layer from the snapshot's own pack."""
+    embedded = BuildSourcePack.empty("mem")
+    embedded.build_evidence = BuildEvidence(
+        targets=[
+            Target(id=i, name=i, kind=TargetKind.SHARED_LIBRARY, outputs=[f"lib{i}.so"])
+            for i in ("x", "y")
+        ],
+        compile_units=[
+            CompileUnit(id="cu://x", source="x.c", target_id="x", argv=["cc", "x.c"]),
+            CompileUnit(
+                id="cu://y", source="y.c", target_id="y", argv=["cc", "-fexceptions"]
+            ),
+        ],
+        build_options=[BuildOption(key="exceptions", value="-fexceptions")],
+    )
+    before = embedded.build_evidence.to_dict()
+    snap = AbiSnapshot(library="libx.so", version="1", elf=ElfMetadata())
+    snap.build_source = embedded
+    write(BuildSourcePack.empty(tmp_path / "pack"))
+    side = resolve_side_pack(None, tmp_path / "pack", snap)
+    assert side is not None and side.build_evidence is not None
+    assert side.build_evidence.library_targets == ["x"]
+    assert embedded.build_evidence.to_dict() == before

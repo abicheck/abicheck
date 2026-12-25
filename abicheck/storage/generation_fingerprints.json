@@ -8,7 +8,7 @@
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
       "abicheck/dwarf_metadata.py": "138cafcfffac2fa6f3fc4b36dfda795f9cbc281b6475c82a898e270cac19ee2b",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "757f33f1696f87df1659da7969b53a3763712f38f0811232091c3cde39a7cced",
+      "abicheck/dwarf_snapshot.py": "2521e6cbc00c7e2053911bbcd3fd02f362865dc3b379b312c323cce54f1e5eca",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
       "abicheck/dwarf_utils.py": "873597615939fee4551004ea6f40e7fa59d9a1ab0d3995547fbe1489faca779a",
@@ -65,7 +65,7 @@
       "abicheck/extract/dwarf_linked.py": "9b172dae1ed6bab704d0ec44739659fc0d2003f02cc71afbba47787af7b0a85d",
       "abicheck/extract/dwarf_linked_forms.py": "a7027bc1e75655e6747df2f46531d024b6d9e35835467488584cdfb48d8e19ed",
       "abicheck/extract/dwarf_location.py": "c914fce3d7e0a121b5ea610179f5541afeaa6cb8f9ff813c09c4d01e018559f4",
-      "abicheck/extract/dwarf_member_functions.py": "d0e6ecb7fae0a87a6d2e3ebc59d958aca2df1e82459f24690900b5a8b29f3b6d",
+      "abicheck/extract/dwarf_member_functions.py": "b0b1de7e8aa9ff2c09fee2f83830208159f3971ba761d8759d08dfd6109fb4b5",
       "abicheck/extract/dwarf_member_pointer.py": "afcd9d0fde5db2abae8f241b9e6ec65ef71072705d0411ffebdd1d364272283e",
       "abicheck/extract/dwarf_producer.py": "414e1f6809c9996ca161a36b342c77f297ee4fda80e9e292a9dbf454139274d0",
       "abicheck/extract/dwarf_records.py": "47d49f29eaf01c4caeaf8189e2d0493557387b8f1361f59f7aaa9f19635f997c",
@@ -390,7 +390,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "06a845add17bc226cd465c6c1a629a913351ba05beef7ebd3be35a81ad539cb5",
+    "fingerprint": "24e3b6ccac34b04e7cd34d969586f43ee46090ed698d20d7310971449a68b199",
     "generation": 150,
     "pending_release": true,
     "reason": "Read parameters of LTO instances, record return_by_value in the GCC backend, and take packed bit-field layout from DWARF when header and binary compilers differ"

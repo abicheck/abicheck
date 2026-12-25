@@ -14,6 +14,10 @@ from dataclasses import replace
 import pytest
 from hypothesis import given, strategies as st
 
+from abicheck.policy.release_outcome import (
+    RELEASE_OPERATIONAL_SENTINELS,
+    RELEASE_VERDICT_ORDER,
+)
 from abiforge.model.claim_rules import CLAIM_RULES, OBLIGATIONS
 from abiforge.model.claim_verifier import verify
 from abiforge.model.claims import (
@@ -671,6 +675,12 @@ def test_a_declaration_nothing_exports_is_not_confirmed(symbol: str) -> None:
     assert _status((*EVIDENCE, header), added) == ["insufficient_evidence"]
     result = verify((*EVIDENCE, header), ())
     assert result.differences == verify(EVIDENCE, ()).differences
+
+
+def test_the_verifier_ranks_every_verdict_a_report_can_state() -> None:
+    """A verdict added to the product and not here crashed the campaign."""
+    stated = set(RELEASE_VERDICT_ORDER) - RELEASE_OPERATIONAL_SENTINELS
+    assert list(VERDICTS) == sorted(stated, key=RELEASE_VERDICT_ORDER.__getitem__)
 
 
 @pytest.mark.parametrize("verdict", VERDICTS)

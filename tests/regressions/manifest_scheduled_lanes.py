@@ -38,7 +38,7 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         axes={
             "compiler": ("g++", "clang++"),
             "base": ("direct", "through a middle class", "after a plain base"),
-            "slot": ("recorded", "one unrecorded", "several unrecorded"),
+            "slot": ("recorded", "inherited destructor", "introduced destructor"),
         },
     ),
     BugClass(
@@ -72,6 +72,16 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
             "decision": ("compatible", "risk", "api_break", "breaking", "absent"),
             "rule": ("named", "absent"),
         },
+    ),
+    BugClass(
+        id="abiforge.verdict_vocabulary_lags_the_product",
+        invariant=(
+            "The independent verifier ranks every verdict a report can state, in "
+            "the product's order. A verdict added to the product and missing "
+            "there raised ValueError and stopped the whole campaign."
+        ),
+        fixed_by=(2424,),
+        seed_tests=("tests/test_abiforge_claim_verifier.py",),
     ),
     BugClass(
         id="abiforge.coverage_floor_left_to_the_draw",

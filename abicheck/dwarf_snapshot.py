@@ -328,6 +328,7 @@ class _DwarfSnapshotBuilder:
         # self.types -- consulted only from extract.dwarf_vptr_resolution.finalize_vptr_offsets (via
         # _die_key_to_qualified_name below), not for the primary base-name
         # lookup (that stays the bare-name `by_name` fallback there).
+        self._member_scopes = _members.MemberScopes()  # replaced per unit
         self._record_by_qualified_name: dict[str, RecordType] = {}
         # (CU offset, DIE offset) -> qualified name, for a DIE that is NOT
         # the retained definition -- either an ODR-duplicate (a second CU's
@@ -464,8 +465,7 @@ class _DwarfSnapshotBuilder:
             die, scope, scope_path, default_access = stack.pop()
             tag = die.tag
 
-            # Skip function bodies / inlined frames — we handle
-            # DW_TAG_subprogram at the top level only
+            # Function bodies: DW_TAG_subprogram is handled at the top level only.
             if tag in (
                 "DW_TAG_inlined_subroutine",
                 "DW_TAG_lexical_block",
@@ -653,7 +653,7 @@ class _DwarfSnapshotBuilder:
             ret_type, _ = self._resolve_type(typed, CU)
             ret_ptr_depth = _pointer_depth(typed, CU)
 
-        param_dies, is_variadic = _members.parameters_and_variadic(die, CU)
+        param_dies, is_variadic = self._member_scopes.parameters(die, CU)
         params = [
             p for c in param_dies if (p := self._process_param(c, CU)) is not None
         ]

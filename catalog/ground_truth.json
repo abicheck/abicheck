@@ -4665,7 +4665,20 @@
     "debug-headers",
     "release-headers",
     "stripped-headers"
-   ]
+   ],
+   "source_smoke": {
+    "mode": "syntax",
+    "proof": "consumer macro smoke: a function declared with MATHLIB_CALL and defined sysv_abi compiles against v1; with v2 the macro is ms_abi and the types conflict",
+    "standard": "c11",
+    "v1": {
+     "code": "#include \"v1.h\"\n/* A client callback typed through the header macro, defined for a System V caller. */\nMATHLIB_CALL double client_sum(double a, double b);\n__attribute__((sysv_abi)) double client_sum(double a, double b) { return a + b; }\n",
+     "expect": "success"
+    },
+    "v2": {
+     "code": "#include \"v2.h\"\n/* A client callback typed through the header macro, defined for a System V caller. */\nMATHLIB_CALL double client_sum(double a, double b);\n__attribute__((sysv_abi)) double client_sum(double a, double b) { return a + b; }\n",
+     "expect": "failure"
+    }
+   }
   },
   "case215_return_double_pointer_lost_const": {
    "abi_break": false,

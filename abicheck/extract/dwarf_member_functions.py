@@ -169,7 +169,13 @@ def is_unemitted_structor(
     )
 
 
-def parameters_and_variadic(die: Any, CU: Any) -> tuple[list[Any], bool]:
+#: A DIE's own parameters and whether it takes ``...``, by DIE offset.
+ParameterMemo = dict[int, tuple[list[Any], bool]]
+
+
+def parameters_and_variadic(
+    die: Any, CU: Any, memo: ParameterMemo | None = None
+) -> tuple[list[Any], bool]:
     """*die*'s declared parameters, and whether it takes ``...``
     (a ``DW_TAG_unspecified_parameters`` child).
 
@@ -177,22 +183,28 @@ def parameters_and_variadic(die: Any, CU: Any) -> tuple[list[Any], bool]:
     that has the code, and an optimized instance may leave out a parameter it
     dropped. The function still takes it: the DIE an instance links to says so.
     An instance's list is therefore read together with its chain's, and the
-    longest one is the declaration's.
+    longest one is the declaration's. *memo* keeps what a DIE lists, so an
+    origin several instances share has its children walked once.
     """
+    memo = {} if memo is None else memo
     params: list[Any] = []
     variadic = False
-
-    def note(child: Any) -> None:
-        nonlocal variadic
-        if child.tag == "DW_TAG_unspecified_parameters":
-            variadic = True
-
     linked = "DW_AT_abstract_origin" in die.attributes
     for source in link_chain(die, CU) if linked else (die,):
-        listed = list(parameter_dies(source, CU, observe=note))
+        if source.offset not in memo:
+            memo[source.offset] = _listed_parameters(source, CU)
+        listed, takes_more = memo[source.offset]
+        variadic = variadic or takes_more
         if len(listed) > len(params):
             params = listed
     return params, variadic
+
+
+def _listed_parameters(die: Any, CU: Any) -> tuple[list[Any], bool]:
+    """What *die* itself lists, in one pass over its children."""
+    tags: set[Any] = set()
+    listed = list(parameter_dies(die, CU, observe=lambda c: tags.add(c.tag)))
+    return listed, "DW_TAG_unspecified_parameters" in tags
 
 
 def parameter_dies(
@@ -506,6 +518,11 @@ class MemberScopes:
     def __init__(self) -> None:
         self._by_offset: dict[int, _Scope] = {}
         self._pending: list[tuple[Any, ...]] = []
+        self._parameters: ParameterMemo = {}
+
+    def parameters(self, die: Any, CU: Any) -> tuple[list[Any], bool]:
+        """:func:`parameters_and_variadic`, each DIE read once per unit."""
+        return parameters_and_variadic(die, CU, self._parameters)
 
     def remember(
         self, decl: Any, scope: str, scope_path: tuple[Any, ...], default_access: Any

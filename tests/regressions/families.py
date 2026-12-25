@@ -831,6 +831,7 @@ _F7 = (
     "tests.verdict_only_gate_hides_missing_calibration_kind",
     "tests.gate_rescores_a_finding_from_its_kind",
     "abiforge.coverage_floor_left_to_the_draw",
+    "abiforge.verdict_vocabulary_lags_the_product",
     "tests.fixture_fabricates_a_state_the_types_forbid",
     "tests.locale_dependent_repo_text_read",
     "tests.host_dependent_expectation",

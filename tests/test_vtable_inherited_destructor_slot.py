@@ -22,8 +22,8 @@ import pytest
 from click.testing import CliRunner
 
 from abicheck.cli import main
-from abicheck.compare.base_class_diff import primary_base_chain_reaches
-from abicheck.diff_types_vtable import _only_declaration_order_differs
+from abicheck.compare.base_class_diff import primary_bases
+from abicheck.compare.vtable_order import only_declaration_order_differs
 from abicheck.model import Fact, Function, RecordType
 from abicheck.model.entities import DirectBase
 
@@ -128,10 +128,10 @@ def _record(name: str, *bases: str, dynamic: bool = True, virtual: bool = False)
 )
 def test_only_a_primary_base_shares_its_slots(records, ancestor, reaches) -> None:
     types = {r.name: r for r in records}
-    assert primary_base_chain_reaches("c::D", ancestor, types) is reaches
+    assert (ancestor in primary_bases("c::D", types)) is reaches
 
 
-def _slots(**index: int | None) -> dict[str, Function]:
+def _slots(index: dict[str, int | None]) -> dict[str, Function]:
     return {
         name: Function(
             name=name, mangled=name, return_type="void", is_virtual=True, vtable_index=i
@@ -140,27 +140,63 @@ def _slots(**index: int | None) -> dict[str, Function]:
     }
 
 
+DTOR = "_ZN1c1DD4Ev"
+
+
 @pytest.mark.parametrize(
-    ("before", "after", "same"),
+    ("before", "after", "inherited", "same"),
     [
-        # The compiler's slots agree; only the source order was swapped.
-        ({"a": 0, "b": 1, "dtor": None}, {"a": 0, "b": 1, "dtor": None}, True),
-        ({"a": 0, "b": 1, "dtor": 2}, {"a": 0, "b": 1, "dtor": 2}, True),
-        # A destructor new to the table and declared first pushes the rest on.
-        ({"a": 0, "b": 1, "dtor": None}, {"a": 2, "b": 3, "dtor": None}, False),
-        ({"a": 0, "b": 1, "dtor": 2}, {"a": 1, "b": 0, "dtor": 2}, False),
-        # Two entries without a slot could have traded places.
-        ({"a": 0, "b": None, "dtor": None}, {"a": 0, "b": None, "dtor": None}, False),
-        ({"a": 0, "b": 1, "dtor": 2}, {"a": 0, "b": None, "dtor": None}, False),
+        # The stated slots agree and the destructor's is the base's own.
+        ((0, 1, None), (0, 1, None), True, True),
+        # Every slot stated: nothing is left to infer.
+        ((0, 1, 2), (0, 1, 2), False, True),
+        # A destructor the class introduces can move past inherited slots.
+        ((0, 1, None), (0, 1, None), False, False),
+        ((0, 1, None), (2, 3, None), True, False),
+        ((0, 1, 2), (1, 0, 2), True, False),
+        # Only a destructor's slot may be inferred.
+        ((0, None, None), (0, None, None), True, False),
     ],
 )
-def test_a_reorder_is_judged_by_the_recorded_slots(before, after, same) -> None:
-    old, new = ["a", "b", "dtor"], ["dtor", "a", "b"]
-    assert (
-        _only_declaration_order_differs(old, new, _slots(**before), _slots(**after))
-        is same
-    )
+@pytest.mark.parametrize("dtor", [DTOR, "~D"])
+def test_a_reorder_is_judged_by_the_slots(before, after, inherited, same, dtor) -> None:
+    names = ("a", "b", dtor)
+    old, new = [*names], [dtor, "a", "b"]
+    base = _record("a::V")
+    if inherited:
+        base.vtable_fact = Fact.present(["_ZN1a1VD4Ev"])
+    types = {r.name: r for r in (_record("c::D", "a::V"), base)}
+    funcs = [_slots(dict(zip(names, side, strict=True))) for side in (before, after)]
+    judged = only_declaration_order_differs("c::D", old, new, *funcs, types, types)
+    assert judged is same
     # An added entry is not a reorder, whatever the slots say.
-    assert not _only_declaration_order_differs(
-        old, [*new, "c"], _slots(**before), _slots(**after)
+    assert not only_declaration_order_differs(
+        "c::D", old, [*new, "c"], *funcs, types, types
     )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
+@pytest.mark.parametrize("cxx", ["g++", "clang++"])
+def test_a_moved_destructor_of_its_own_is_reported(tmp_path: Path, cxx: str) -> None:
+    """``a`` keeps slot 3 while the destructor moves from 1 to 4."""
+    if shutil.which(cxx) is None:
+        pytest.skip(f"requires {cxx}")
+    bodies = {
+        "old": "struct B { virtual void f(); };"
+        "struct D : B { virtual ~D(); virtual void a(); };",
+        "new": "struct B { virtual void f(); virtual void g(); virtual void h(); };"
+        "void B::g() {} void B::h() {}"
+        "struct D : B { virtual void a(); virtual ~D(); };",
+    }
+    libs = []
+    for name, body in bodies.items():
+        src = tmp_path / f"{name}.cpp"
+        src.write_text(f"{body}\nvoid B::f() {{}} void D::a() {{}} D::~D() {{}}\n")
+        libs.append(str(tmp_path / f"lib{name}.so"))
+        cmd = [cxx, "-g", "-shared", "-fPIC", str(src), "-o", libs[-1]]
+        subprocess.run(cmd, check=True)
+    out = tmp_path / "report.json"
+    CliRunner().invoke(main, ["compare", *libs, "-o", f"json={out}"])
+    changes = json.loads(out.read_text(encoding="utf-8"))["changes"]
+    assert "D" in {c["symbol"] for c in changes if c["kind"] == "type_vtable_changed"}
