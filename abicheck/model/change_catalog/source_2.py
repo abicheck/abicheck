@@ -287,14 +287,14 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
     ),
     _E(
         "enum_underlying_signedness_changed",
-        _A,
+        _B,
         impact="An enumeration's fixed underlying type changed between signed "
         "and unsigned at the same size. The object layout and the mangled "
-        "names are unchanged, but a consumer's opaque redeclaration "
-        "(`enum class E : signed char;`) no longer compiles, "
-        "`std::underlying_type` differs, and a value outside the common range "
-        "that an existing binary passes by value is widened with the old "
-        "sign and read with the new one.",
+        "names are unchanged, so an existing binary still loads, but the two "
+        "sides read a value outside the common range differently: a consumer "
+        "that passes -1 as `signed char` gets 255 from a library built with "
+        "`unsigned char`. In source, an opaque redeclaration "
+        "(`enum class E : signed char;`) no longer compiles.",
         description_template="Enum underlying type changed signedness: {name} ({old} → {new})",
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,

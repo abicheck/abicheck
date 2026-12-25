@@ -119,6 +119,7 @@ import AbiLean.ClangOptions
 import AbiLean.ClangRoutes
 import AbiLean.ClangI386
 import AbiLean.ClangCalls
+import AbiLean.ScalarSlot
 
 import AbiLean.TypeSpelling
 import AbiLean.ByValueReach

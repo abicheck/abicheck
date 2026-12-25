@@ -159,6 +159,7 @@ _ROWS: tuple[OperationRow, ...] = (
         (
             "anon_field_changed",
             "bundle_intra_type_changed",
+            "enum_underlying_signedness_changed",
             "enum_underlying_size_changed",
             "field_bitfield_changed",
             "opaque_invariant_broken",

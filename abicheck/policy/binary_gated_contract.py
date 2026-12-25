@@ -105,7 +105,6 @@ BINARY_GATED: frozenset[ChangeKind] = frozenset(
         ChangeKind.TYPE_BECAME_FINAL,
         ChangeKind.TYPEDEF_REMOVED,
         ChangeKind.ENUM_BECAME_SCOPED,
-        ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,
         ChangeKind.ENUM_MEMBER_RENAMED,
         ChangeKind.BASE_CLASS_ACCESS_NARROWED,
         ChangeKind.FIELD_ACCESS_CHANGED,

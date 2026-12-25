@@ -113,6 +113,7 @@ These changes are immediately incompatible with existing compiled binaries.
 | `enum_member_removed` | An enumerator value was removed. Switch statements and comparisons that relied on its existence break silently or crash. |
 | `enum_member_value_changed` | An enumerator's numeric value changed. Any binary that serialized, compared, or switched on the old value will behave incorrectly. |
 | `enum_last_member_value_changed` | The last (often sentinel) enumerator value changed. Loop bounds, array sizes, and sentinel checks using this value are now wrong. |
+| `enum_underlying_signedness_changed` | The fixed underlying type of a scoped enum changed signedness at the same size (`signed char` → `unsigned char`). Layout and symbols are unchanged, so an old binary still loads, but a value outside the common range is read differently: a passed -1 arrives as 255. |
 | `enum_underlying_size_changed` | The underlying integer type of an enum changed size (e.g., `int` → `long`). Struct layout and function parameter sizes change — full ABI break. |
 
 ### Typedef Changes
@@ -297,7 +298,6 @@ These changes break the source-level API contract but do not affect already-comp
 | Kind | Description |
 |------|-------------|
 | `enum_member_renamed` | An enumerator was renamed (same value, different name). Source code referencing the old name fails to compile. |
-| `enum_underlying_signedness_changed` | The underlying type of an enum changed signedness at the same size (`int` → `unsigned`). Layout and symbols are unchanged; comparisons and conversions of negative or large values change when source is rebuilt. |
 | `field_renamed` | A struct/class field was renamed (same offset and type). Source code accessing the old field name fails to compile. |
 
 ### Default Argument Changes

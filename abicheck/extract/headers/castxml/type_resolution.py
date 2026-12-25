@@ -46,6 +46,7 @@ from .context import CastxmlParserContext
 from .macro_function_types import with_declarator
 from .native_type_spelling import native_type_spelling
 from .specialization_names import clang_record_spelling, complete_specialization_leaf
+from .unary_transforms import resolves_unary_alias
 from .vector_spellings import UNEXPRESSIBLE_TYPE_CLASSES
 
 
@@ -759,19 +760,17 @@ def _cv_type_spelling(ctx: CastxmlParserContext, el: Any, depth: int) -> str:
 
 
 def underlying_type_name(ctx: CastxmlParserContext, id_: str, depth: int = 0) -> str:
-    """Follow typedef chains to the concrete base type name.
-
-    Shared by enum-underlying-type resolution (``enums.parse_enums``) and
-    typedef resolution (``dumper_castxml_typedefs.parse_typedefs``) alike —
-    not entity-specific, which is why it lives here rather than in
-    ``enums.py``.
-    """
+    """Resolve targets for enum base types and typedef declarations."""
     if depth > 20:
         return "?"
     el = ctx.resolve(id_)
     if el is None:
         return "?"
-    alias_tags = {"Typedef", "ElaboratedType"}
+    alias_tags = {"Typedef"}
+    if el.tag in {"ElaboratedType", "CvQualifiedType"} and resolves_unary_alias(
+        ctx, id_
+    ):
+        alias_tags.add("ElaboratedType")
     if el.tag in alias_tags:
         return underlying_type_name(ctx, el.get("type", ""), depth + 1)
     if el.tag == "CvQualifiedType":

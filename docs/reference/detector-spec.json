@@ -859,9 +859,9 @@
     },
     {
       "kind": "enum_underlying_signedness_changed",
-      "category": "api_break",
-      "default_verdict": "API_BREAK",
-      "severity": "warning",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
       "min_evidence": "L1",
       "doc_slug": "enum_underlying_signedness_changed",
       "examples": ""

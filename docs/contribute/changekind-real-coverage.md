@@ -262,7 +262,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_member_removed` | BREAKING | 1 | 0 | 3 |
 | `enum_member_renamed` | API_BREAK | 1 | 0 | 0 |
 | `enum_member_value_changed` | BREAKING | 2 | 0 | 1 |
-| `enum_underlying_signedness_changed` | API_BREAK | 0 | 0 | 1 |
+| `enum_underlying_signedness_changed` | BREAKING | 0 | 0 | 1 |
 | `enum_underlying_size_changed` | BREAKING | 1 | 1 | 0 |
 | `experimental_graduated` | COMPATIBLE | 1 | 0 | 0 |
 | `experimental_removed_without_replacement` | API_BREAK | 1 | 0 | 0 |

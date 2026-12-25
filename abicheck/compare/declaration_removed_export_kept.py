@@ -23,7 +23,9 @@ from ..model import AbiSnapshot, Function
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.elf_facts import ElfMetadata
 from .edge_query import export_table_covered
+from .elf_alias_pairs import pair_elf_aliases
 from .header_overloads import lost_header_overloads
 from .instantiation_replacement import pair_instantiation_replacements
 from .parameter_replacement import pair_parameter_replacements
@@ -67,7 +69,8 @@ def grade_variable_removed_export_kept(
 ) -> list[Change]:
     """The same for ``var_removed``. A client reads the object itself, so NEW
     must export one of the same symbol type (data or thread-local) and size: a
-    copy relocation takes the size the client was linked with."""
+    copy relocation takes the size the client was linked with. A client may be
+    bound to any version of the name, so each one OLD exports must qualify."""
     if old.elf is None or new.elf is None or not export_table_covered(new, "elf"):
         return changes
     new_exports = exported_symbol_names(new.elf, VARIABLE_SYMBOL_TYPES)
@@ -78,16 +81,17 @@ def grade_variable_removed_export_kept(
             or change.symbol not in new_exports
         ):
             continue
-        before = old.elf.symbol_map.get(change.symbol)
-        after = new.elf.symbol_map.get(change.symbol)
-        if (
-            before is not None
-            and after is not None
-            and before.sym_type == after.sym_type
-            and before.size == after.size > 0
-        ):
+        if _same_object(old.elf, new.elf, change.symbol):
             _grade(change, "var_removed.export_kept")
     return changes
+
+
+def _same_object(old: ElfMetadata, new: ElfMetadata, symbol: str) -> bool:
+    pairs = pair_elf_aliases(old, new, symbol.__eq__)
+    return len(pairs) == len(old.symbol_aliases.get(symbol, ())) > 0 and all(
+        before.sym_type == after.sym_type and before.size == after.size > 0
+        for _, before, after in pairs
+    )
 
 
 def finish_function_changes(

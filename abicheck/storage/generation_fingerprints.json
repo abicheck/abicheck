@@ -185,11 +185,11 @@
       "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
       "abicheck/extract/headers/castxml/template_records.py": "c854bfeed5e1cafe2ddc5ecf337948f4c3aff6dbaedc2c39a814a7d41dcf1ada",
       "abicheck/extract/headers/castxml/transfer_constructors.py": "9c6270cdad6c450fce310289573ac626dbe1953d9f53bcb83bb423e5e51063a5",
-      "abicheck/extract/headers/castxml/type_resolution.py": "4fa95178cc1cf7000c8af33c05fcd98c6421b39740fb4d88d508f444bbb0b955",
+      "abicheck/extract/headers/castxml/type_resolution.py": "738f94e3d71107701ced04da96cb9366960858384d1dda3c6480a876aa33760f",
       "abicheck/extract/headers/castxml/typedef_attributes.py": "8ffd502000e2841434b47252e5dadb0076f1218c936a64912fce19008be27a45",
       "abicheck/extract/headers/castxml/typedef_named_tags.py": "14932c7f759f05f3a55613b3737d4d07b2a64bfa80df20598246b0d5ee81b696",
       "abicheck/extract/headers/castxml/typedef_parsing.py": "332587638d5d4b7caebbc20fa44b69c314771fffa5839a15dec59eaba3caaf93",
-      "abicheck/extract/headers/castxml/unary_transforms.py": "cef2db7c6fdf3f4a8a95d1bc8c1c9e02c6532ff0b475d3717c9e0cce77a50833",
+      "abicheck/extract/headers/castxml/unary_transforms.py": "292e839143c3ad9d419318754c4a9e2edf445b05f889b3a4ced2b7718c11eca5",
       "abicheck/extract/headers/castxml/unnamed_records.py": "f7f02a00a1965ef2e9505d210414da7d4ccb0fedc1b48bca4a4ff8ec5aaa8173",
       "abicheck/extract/headers/castxml/variable_alignment.py": "3921e16d9b0dce8c6a0e651ea026be85ac44957791c7eacb4628aaef09eef0fb",
       "abicheck/extract/headers/castxml/variable_template_join.py": "ac1fe5ec2ae04a12390b64121c76ee1155c4f918871d457929d43dfe8ad0bf20",
@@ -422,7 +422,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "409c83384ac200833616f755eb88b8c457017c0da2ac0684443a876203bb2d53",
+    "fingerprint": "d136384bb942d61b0192ef83040b201ab171b63fa37462921944f569652a1dd2",
     "generation": 150,
     "pending_release": true,
     "reason": "Read value passing, base offsets, pure virtual methods, scoped aliases and enum signs from debug information. Record public macro constants of every spelling, the headers a public header includes, unnamed records and enums by their content, template heads and member patterns, the namespaces and access of nested names, the resolved type of each slot, constant evaluation, evaluated constants and compiler-provided members. On top of the pending header and DWARF reading changes. C attributes, asm labels, C linkage and variable and alias alignment are read the same by every frontend"

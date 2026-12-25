@@ -245,12 +245,13 @@ def _bound_grade(
 
 
 def _object_size(side: AbiSnapshot, symbol: str) -> int:
+    """The size every exported version of *symbol* has, or 0 when they differ."""
     if side.elf is None or symbol not in exported_symbol_names(
         side.elf, VARIABLE_SYMBOL_TYPES
     ):
         return 0
-    found = side.elf.symbol_map.get(symbol)
-    return found.size if found is not None else 0
+    sizes = {alias.size for alias in side.elf.symbol_aliases.get(symbol, ())}
+    return sizes.pop() if len(sizes) == 1 else 0
 
 
 def grade_same_representation_retypes(
