@@ -13,11 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Source castxml must see ahead of the headers so it can parse glibc's.
+"""Source castxml must see ahead of the headers so it can parse glibc's and
+libstdc++'s.
 
-castxml emulates GCC, so glibc selects its GCC branches -- and two of them
-name types GCC provides as builtins that castxml's Clang lacks on some
-targets. Each block below supplies one, and only where it is missing.
+castxml emulates GCC, so glibc and libstdc++ select their GCC branches, and
+some of those use what castxml's Clang lacks. Each block below handles one,
+and only where it is missing.
 
 **``_Float128`` on targets whose ``long double`` is binary128.** castxml
 emulates GCC, so glibc sees ``__GNUC__ >= 13`` and, in C++, assumes the
@@ -55,7 +56,15 @@ under GCC emulation every C or C++ header reaching ``<math.h>`` failed on
 AArch64. The preamble declares the two names exactly as glibc's own Clang
 branch spells the types.
 
-Both blocks are additionally gated on ``__castxml__``, so the file is inert if
+**Deducing ``this`` before C++23.** From GCC 16 on, libstdc++'s
+``bits/c++config.h`` turns ``_GLIBCXX_EXPLICIT_THIS_PARAMETER`` on in every
+mode since C++11, because GCC accepts explicit object parameters there as an
+extension; its comment says that Clang does not. ``<functional>`` and (in
+C++20) ``<ranges>`` then failed to parse. The preamble reads that file first
+and withdraws the macro below C++23, which selects the overloads libstdc++
+keeps for such compilers.
+
+All blocks are additionally gated on ``__castxml__``, so the file is inert if
 anything other than castxml ever reads it.
 
 The preamble is written to its own file, :data:`PREAMBLE_FILENAME`, which
@@ -119,6 +128,13 @@ struct __abicheck_Float128 {
 #if defined(__castxml__) && defined(__aarch64__) && defined(__GNUC__) && __GNUC__ >= 9
 typedef __attribute__((__neon_vector_type__(4))) float __Float32x4_t;
 typedef __attribute__((__neon_vector_type__(2))) double __Float64x2_t;
+#endif
+#if defined(__castxml__) && defined(__cplusplus) && __cplusplus < 202302L \\
+    && defined(__GNUC__) && __GNUC__ >= 16
+#if __has_include(<bits/c++config.h>)
+#include <bits/c++config.h>
+#undef _GLIBCXX_EXPLICIT_THIS_PARAMETER
+#endif
 #endif
 """
 
