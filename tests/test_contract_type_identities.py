@@ -136,9 +136,7 @@ def _expected(target: tuple[str, str, str | None, str], chain: tuple[str, ...]):
     """The oracle: written from the target spec, not from castxml's graph."""
     _label, tag, ns, leaf = target
     if tag == "FundamentalType":
-        # Only behind an alias and an address: elsewhere the slot shows it.
-        indirect = {"PointerType", "ReferenceType", "RValueReferenceType"}
-        return (leaf,) if "Typedef" in chain and indirect & {*chain} else ()
+        return ()
     if not leaf:
         if tag == "Enumeration":
             return ()

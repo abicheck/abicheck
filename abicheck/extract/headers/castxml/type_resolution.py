@@ -363,7 +363,6 @@ def _function_declarator_spelling(
 #: Wrapper nodes whose referent is the same entity a slot names: walking
 #: through them changes the spelling (``*``/``&``/``const``/``[N]``/an alias
 #: name), never *which* record or enum is meant.
-_INDIRECT_TAGS = {"PointerType", "ReferenceType", "RValueReferenceType"}
 _IDENTITY_TRANSPARENT_TAGS = frozenset(
     {
         "PointerType",
@@ -392,12 +391,12 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
     ``RecordType.qualified_name``/``EnumType.qualified_name`` -- so the
     identity matches that model entry exactly, by construction.
 
-    Returns ``()`` when the slot names no record/enum (a function type, an
-    unresolved id), a captured answer, distinct from the ``None`` of a backend
-    that never looked. The fundamental type an alias names behind a pointer or
-    a reference is stated: the slot's ABI fact is then only the address's.
-    A global-scope record's bare name *is* its identity, matching
-    ``_record_exact_identities``'s ``qualified_name or name``. An anonymous record reached through a ``typedef`` takes the
+    Returns ``()`` when the slot names no record/enum (a fundamental type,
+    a function type, an unresolved id, the depth cap), which is a captured
+    answer, distinct from the ``None`` a backend that never looked records.
+    A global-scope record has no qualified name; its bare name *is* its
+    identity, matching ``_record_exact_identities``'s ``qualified_name or
+    name``. An anonymous record reached through a ``typedef`` takes the
     nearest crossed alias's name -- the ``override_name`` ``records.
     parse_types`` builds that record under (``typedef struct { ... } Foo``);
     with no alias crossed it has no stable name, and yields nothing rather
@@ -405,11 +404,13 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
     aliases of one anonymous body, the identity names no record and the
     consumer simply finds nothing to confirm -- a miss, never a wrong match.
 
-    Does not descend into template arguments: an instantiation's own element
-    is the identity, and its fields and bases carry identities of their own.
+    Deliberately does not descend into template arguments: an
+    instantiation's own element is the identity this slot names; its
+    arguments are reached through that record's own fields and bases, which
+    carry identities of their own.
     """
     cur = ctx.resolve(id_) if id_ else None
-    alias, indirect = "", False
+    alias = ""
     for _ in range(16):
         if cur is None:
             return ()
@@ -417,12 +418,9 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
         if tag in _IDENTITY_TRANSPARENT_TAGS:
             if tag == "Typedef":
                 alias = cur.get("name", "")
-            indirect |= tag in _INDIRECT_TAGS
             inner = cur.get("type", "")
             cur = ctx.resolve(inner) if inner else None
             continue
-        if tag == "FundamentalType" and alias and indirect:
-            return (cur.get("name", ""),)
         if tag in ("Struct", "Class", "Union", "Enumeration"):
             if cur.get("name") == FLOAT128_STANDIN:
                 return ()  # a fundamental type: no record identity

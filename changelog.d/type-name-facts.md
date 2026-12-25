@@ -6,9 +6,8 @@
 
 ### Fixed
 
-- An alias that keeps its spelling and means another type is reported behind a
-  pointer with CastXML, and through a using-declaration, a using-directive or a
-  namespace alias with clang.
+- With clang, a result whose alias keeps its spelling and means another type through
+  a using-declaration, a using-directive or a namespace alias is a break.
 - A typedef respelled as the type it names is no risk when stored snapshots with
   headers are compared at `--depth binary`.
 - With CastXML, a class template that converts to the operands of two operators is

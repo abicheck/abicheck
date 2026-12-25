@@ -262,6 +262,14 @@ current emitter, which is unchanged.
 `false-clean` — a gcc-backend dump reports a gained export or a lost `inline` as a plain addition.
 <!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_keeps_an_unexported_declaration_public -->
 
+#### A pointer to an alias that means another type is not seen by CastXML (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrowed.** `p::T *at()` that becomes `q::T *at()`, with `T` an `int` in `p` and a `long` in `q`, is printed as `T*` on both sides by CastXML, and for a pointer or a reference to a fundamental type it records only the size of the address. Clang reports the change as breaking. The fundamental type cannot go into `type_identities_fact`: its readers take a stated identity for a record or an enum, and a respelled `int *` then reads as another type (tried and reverted on 2026-12-25; eight tests of respellings failed). It needs a fact of its own for the pointee. Owner: `extract/headers/castxml/abi_fundamental.py`.
+<!-- canary: tests/test_one_spelling_two_types.py::test_canary_a_pointer_to_an_alias_that_castxml_prints_without_its_scope -->
+
+`false-clean` — one backend misses a retyped pointee when the alias keeps its spelling.
+
+
 #### Two client uses that an operator for another class can break are not reported (2026-12-25)
 
 **Status (2026-12-25): OPEN, narrowed.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. Neither use is visible in the library's headers, and reporting every such addition would flag each new class that has an operator. CastXML also writes an inline `A(...)` as `A()`, so a class it converts from is not seen when no export names the constructor. A class template of the library that converts to both classes is read on both backends since 2026-12-25. Owner: `abicheck/compare/operator_operands.py`.

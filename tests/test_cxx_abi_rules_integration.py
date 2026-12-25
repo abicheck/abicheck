@@ -252,7 +252,8 @@ _MEMBERS = {
         _PART_BODY,
     ),
     "copy_declared": Members(
-        _PART + "struct S { Part p; };",
+        # No aggregate on either side: only the copy changes.
+        _PART + "struct S { Part p; S() {} };",
         _PART + "struct S { Part p; S() {} S(const S &o) : p(o.p) {} };",
         _COPY,
         _PART_BODY + _COPY_BODY,
