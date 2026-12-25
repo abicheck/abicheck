@@ -426,3 +426,42 @@ def test_the_real_gcc_guard_skips_only_for_a_non_gcc(
         from abicheck.extract.headers.gcc.discovery import resolve_compiler
 
         assert resolve_compiler("g++") == str(fake)
+
+
+@pytest.mark.parametrize(
+    ("rewrite", "loads"),
+    [
+        (("--prefix=", "--prefix=/relocated"), True),
+        (("--enable-languages=", "--enable-languages=ada,"), False),
+        (("configure ", "configure --enable-checking=yes "), False),
+    ],
+)
+def test_a_relocated_gcc_is_the_same_build(
+    tmp_path: Path,
+    native_plugins: tuple[str, Path],
+    rewrite: tuple[str, str],
+    loads: bool,
+) -> None:
+    """conda-forge writes its own prefix into the plugin headers, not into the
+    compiler. Another configure option is another compiler."""
+    compiler, _ = native_plugins
+    sdk = os.environ.get("ABICHECK_GCC_PLUGIN_HEADERS")
+    if not sdk:
+        where = [compiler, "-print-file-name=plugin"]
+        found = subprocess.run(where, text=True, capture_output=True, check=True)
+        sdk = str(Path(found.stdout.strip()) / "include")
+    headers = tmp_path / "include"
+    shutil.copytree(sdk, headers)
+    stamp = headers / "configargs.h"
+    text = stamp.read_text(encoding="utf-8")
+    assert rewrite[0] in text
+    stamp.write_text(text.replace(*rewrite), encoding="utf-8")
+    module = "abicheck.extract.headers.gcc.build"
+    args = ("--compiler", compiler, "--headers", headers, "--output", tmp_path / "out")
+    subprocess.run(abicheck_module_command(module, *args), cwd=ROOT, check=True)
+    plugin = f"-fplugin={tmp_path / 'out' / 'gcc_cpp_facts.so'}"
+    facts = f"-fplugin-arg-gcc_cpp_facts-output={tmp_path / 'facts.jsonl'}"
+    empty = tmp_path / "empty.cpp"
+    empty.touch()
+    run = subprocess.run([compiler, "-fsyntax-only", plugin, facts, empty])
+    assert (run.returncode == 0) is loads

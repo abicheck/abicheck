@@ -118,24 +118,31 @@ def with_record_layout(ir: SemanticIR, records: Iterable[RecordType]) -> Semanti
     return dataclasses.replace(ir, occurrences={**ir.occurrences, **changed})
 
 
-def with_compiled_record_sizes(
+def with_compiled_record_layout(
     ir: SemanticIR | None, headers: Iterable[RecordType], compiled: Iterable[RecordType]
 ) -> SemanticIR | None:
-    """Replace a corroborated header occurrence's size with its compiled size."""
+    """Replace a corroborated occurrence's size and alignment with the compiled ones."""
     if ir is None:
         return None
-    sizes = {
-        new.entity_id: (layout_fact(old.size_bits), layout_fact(new.size_bits))
+    layouts = {
+        new.entity_id: (record_layout_facts(old), record_layout_facts(new))
         for old, new in zip(headers, compiled, strict=True)
-        if new.entity_id is not None and old.size_bits != new.size_bits
+        if new.entity_id is not None
+        and record_layout_facts(old) != record_layout_facts(new)
     }
-    if not sizes:
+    if not layouts:
         return ir
     occurrences = dict(ir.occurrences)
     for key, entity in ir.occurrences.items():
-        pair = sizes.get(key.entity_id)
-        if pair and entity.size_bits == pair[0]:
-            occurrences[key] = dataclasses.replace(entity, size_bits=pair[1])
+        before, after = layouts.get(key.entity_id, (None, None))
+        if before and after:
+            size, align = (
+                new if have == old else have
+                for have, old, new in zip(entity_layout(entity), before, after)
+            )
+            occurrences[key] = dataclasses.replace(
+                entity, size_bits=size, alignment_bits=align
+            )
     return dataclasses.replace(ir, occurrences=occurrences)
 
 

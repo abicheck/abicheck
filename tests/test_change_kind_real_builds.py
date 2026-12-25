@@ -120,7 +120,9 @@ C_BINARY = [
         Side(_TLS, flags=("-ftls-model=global-dynamic",)),
     ),
     _binary(
-        "symbolic_binding_mode_changed", _PLAIN, Side(_F, flags=("-Wl,-Bsymbolic",))
+        "symbolic_binding_mode_changed",
+        _PLAIN,
+        Side(_F, flags=("-Wl,-Bsymbolic",)),
     ),
     _binary(
         "dynamic_loading_flags_changed", _PLAIN, Side(_F, flags=("-Wl,-z,nodelete",))
@@ -449,7 +451,12 @@ MIXED = [
         Side(f"namespace v2 {{ {_BATCH} }}\n"),
     ),
     _pair("imported_symbol_removed", Side(_PUTS), _PLAIN, cxx=False),
-    _pair("symbol_version_required_added_compat", _PLAIN, Side(_PUTS), cxx=False),
+    _pair(
+        "symbol_version_required_added_compat",
+        Side(_F, flags=("-nostdlib",)),
+        Side(_PUTS),
+        cxx=False,
+    ),
     _pair(
         "symbol_version_required_removed",
         Side(_PUTS),

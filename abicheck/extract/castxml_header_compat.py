@@ -60,9 +60,11 @@ branch spells the types.
 ``bits/c++config.h`` turns ``_GLIBCXX_EXPLICIT_THIS_PARAMETER`` on in every
 mode since C++11, because GCC accepts explicit object parameters there as an
 extension; its comment says that Clang does not. ``<functional>`` and (in
-C++20) ``<ranges>`` then failed to parse. The preamble reads that file first
-and withdraws the macro below C++23, which selects the overloads libstdc++
-keeps for such compilers.
+C++20) ``<ranges>`` then failed to parse. The preamble defines
+``_GLIBCXX_CLANG``, libstdc++'s own name for a Clang that also defines
+``__GNUC__``; every use of it selects a Clang workaround, and none changes a
+layout. Including that file and withdrawing the macro would add its functions
+to every header, also to one that uses no standard header.
 
 All blocks are additionally gated on ``__castxml__``, so the file is inert if
 anything other than castxml ever reads it.
@@ -129,12 +131,9 @@ struct __abicheck_Float128 {
 typedef __attribute__((__neon_vector_type__(4))) float __Float32x4_t;
 typedef __attribute__((__neon_vector_type__(2))) double __Float64x2_t;
 #endif
-#if defined(__castxml__) && defined(__cplusplus) && __cplusplus < 202302L \\
+#if defined(__castxml__) && defined(__cplusplus) \\
     && defined(__GNUC__) && __GNUC__ >= 16
-#if __has_include(<bits/c++config.h>)
-#include <bits/c++config.h>
-#undef _GLIBCXX_EXPLICIT_THIS_PARAMETER
-#endif
+#define _GLIBCXX_CLANG 1
 #endif
 """
 

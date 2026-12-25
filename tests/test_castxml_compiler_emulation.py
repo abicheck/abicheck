@@ -402,6 +402,7 @@ def test_negative_control_flag_outside_group_disagrees(tmp_path: Path) -> None:
 def test_cpp20_concepts_header_parses_through_the_builder(tmp_path: Path) -> None:
     """The reported failure: libstdc++'s ``std::integral`` under C++20."""
     from abicheck.dumper import _build_castxml_command
+    from abicheck.extract.castxml_header_compat import write_castxml_aggregate
 
     castxml = _castxml_bin()
     assert castxml is not None
@@ -411,18 +412,20 @@ def test_cpp20_concepts_header_parses_through_the_builder(tmp_path: Path) -> Non
         "template <typename T, typename C> struct Sentinel;\n"
         "template <std::integral I> struct Sentinel<I, std::greater<>> {};\n"
     )
+    aggregate = write_castxml_aggregate([header], ".hpp")
     out = tmp_path / "out.xml"
     cmd = _build_castxml_command(
         "g++",
         "gnu",
         [],
         out,
-        header,
+        aggregate,
         gcc_option_tokens=("-std=c++20",),
         force_cpp=True,
         castxml_bin=castxml,
     )
     result = subprocess.run(cmd, capture_output=True, text=True)  # nosec B603 - fixed argv, no shell
+    shutil.rmtree(aggregate.parent)
     assert result.returncode == 0, result.stderr[-2000:]
     assert out.stat().st_size > 0
 

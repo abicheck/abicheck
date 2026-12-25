@@ -514,8 +514,24 @@ static void finish(void *,void *) {
         q(format).c_str(), (long long)size);
   }
 fprintf(out,"{\"kind\":\"end\",\"errors\":%d}\n",errorcount);fclose(out);}
+// The configure options without the directories GCC was installed to.
+static std::string configured(const char *text) {
+  std::string kept;
+  while(*text){
+    const std::string word(text,strcspn(text," "));text+=word.size();
+    kept+=word.substr(0,word.find("=/"))+" ";text+=strspn(text," ");
+  }
+  return kept;
+}
+// plugin_default_version_check, but a relocated GCC is the same build: conda
+// writes its own prefix into the plugin headers and not into cc1plus.
+static bool same_gcc_build(const plugin_gcc_version *a,const plugin_gcc_version *b) {
+  return a&&!strcmp(a->basever,b->basever)&&!strcmp(a->datestamp,b->datestamp)
+    &&!strcmp(a->devphase,b->devphase)&&!strcmp(a->revision,b->revision)
+    &&configured(a->configuration_arguments)==configured(b->configuration_arguments);
+}
 int plugin_init(struct plugin_name_args *args,struct plugin_gcc_version *v) {
-  if(!plugin_default_version_check(v,&gcc_version))return 1;
+  if(!same_gcc_build(v,&gcc_version))return 1;
   const char *path=nullptr;for(int i=0;i<args->argc;i++)if(!strcmp(args->argv[i].key,"output"))path=args->argv[i].value;
   if(!path)return 1;out=fopen(path,"w");if(!out)return 1;
   fprintf(out,"{\"kind\":\"compiler\",\"version\":%s,\"schema\":2,\"pointer_bits\":%d,\"char_bits\":%d}\n",q(v->basever).c_str(),POINTER_SIZE,BITS_PER_UNIT);

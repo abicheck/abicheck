@@ -108,7 +108,10 @@ def test_without_headers_every_link_order_gives_one_answer(tmp_path):
     assert json.loads(answers["same"].pop()) == ["NO_CHANGE", []]
     # Whether a consumer can see the record is not known without a header.
     for edit in ("public", "private"):
-        assert json.loads(answers[edit].pop())[0] == "BREAKING"
+        verdict, rows = json.loads(answers[edit].pop())
+        assert verdict == "BREAKING"
+        # No unit packs its record; one's alignment on the other's members would.
+        assert not [row for row in rows if "packing" in row[0]]
 
 
 def _fields(result: DiffResult) -> set[str]:

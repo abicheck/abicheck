@@ -136,6 +136,7 @@ disable_error_code = ["unused-ignore"]
 # Disable strict checks for modules that directly call pyelftools APIs.
 module = [
     "abicheck.extract.consumer_imports",
+    "abicheck.extract.elf_dynamic_tags",
     "abicheck.elf_metadata",
     "abicheck.pe_metadata",
     "abicheck.macho_metadata",

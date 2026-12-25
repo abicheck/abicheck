@@ -129,6 +129,56 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="extraction.one_of_two_spellings_read",
+        invariant=(
+            "A fact the file format can state in two ways is read from both. "
+            "DT_SYMBOLIC was ignored, so -Bsymbolic with --disable-new-dtags, "
+            "conda-forge's default, was not reported."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_elf_legacy_dynamic_tags.py",),
+        axes={
+            "fact": ("symbolic", "bind now", "text relocations"),
+            "dtags": ("new", "old"),
+        },
+    ),
+    BugClass(
+        id="compare.record_restated_without_one_of_its_layout_facts",
+        invariant=(
+            "When a comparison picks another definition of a record, every layout "
+            "fact comes from it. The alignment stayed behind, so a wider member "
+            "read as packed and the answer followed the link order."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_conflicting_debug_records.py",),
+        axes={
+            "link_order": ("public first", "private first"),
+            "edited": ("none", "public", "private"),
+        },
+    ),
+    BugClass(
+        id="extraction.compatibility_shim_adds_declarations",
+        invariant=(
+            "Source put ahead of a header changes how it parses, never what it "
+            "declares. Including c++config.h for GCC 16 added its functions to "
+            "every header."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_castxml_header_compat.py",),
+        axes={"gcc": (13, 15, 16, 17), "std": ("c", 11, 17, 20, 23, 26)},
+    ),
+    BugClass(
+        id="extraction.compiler_identity_includes_its_install_path",
+        invariant=(
+            "A plugin belongs to a compiler build, wherever that is installed. "
+            "conda-forge rewrites the prefix in the plugin headers only, so GCC "
+            "refused every plugin built against them."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_native_gcc_workflow.py",),
+        axes={"difference": ("path", "option value", "option")},
+    ),
+    BugClass(
         id="extraction.declared_entity_dropped_with_its_definition",
         invariant=(
             "An entity that debug information only declares is present with its "

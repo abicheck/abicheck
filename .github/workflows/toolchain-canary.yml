@@ -250,7 +250,7 @@ jobs:
           echo "Newest GCC on conda-forge: ${newest}"
           env_prefix="$RUNNER_TEMP/gcc-env"
           "$work/micromamba" create -y -p "$env_prefix" -c conda-forge \
-            "gcc==${newest}" "gxx==${newest}"
+            "gcc==${newest}" "gxx==${newest}" gmp mpfr mpc  # GCC's plugin headers include them
           # A shim dir with only the compiler drivers, so the env's other tools
           # (zstd, ...) do not shadow the runner's. The drivers find their own
           # prefixed binutils inside the env.
@@ -260,6 +260,9 @@ jobs:
             [ -x "$env_prefix/bin/$tool" ] || { echo "::error::conda-forge gcc env has no bin/$tool"; exit 1; }
             ln -s "$env_prefix/bin/$tool" "$shim/$tool"
           done
+          # Clang 18, the runner's default, cannot parse this GCC's C++20
+          # <memory>: it has no __builtin_popcountg.
+          for tool in clang clang++; do ln -s "$(command -v "$tool-19")" "$shim/$tool"; done
           echo "$shim" >> "$GITHUB_PATH"
           {
             echo "CC=$shim/gcc"
