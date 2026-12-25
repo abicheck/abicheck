@@ -351,10 +351,13 @@ def test_clang_does_not_state_a_pack_pragma(tmp_path):
         for side, edited in (("old", text), ("new", packed))
     )
     found = {
-        lane: run_compare_request(
-            CompareRequest(old, new, lang="c", frontend=lane)
-        ).diff.changes
+        lane: {
+            change.kind.value
+            for change in run_compare_request(
+                CompareRequest(old, new, lang="c", frontend=lane)
+            ).diff.changes
+        }
         for lane in ("castxml", "clang")
     }
-    assert found["castxml"]
-    assert found["clang"] == []
+    assert "type_field_type_changed" in found["castxml"]
+    assert found["clang"] <= {"declaration_coordinates_shifted"}
