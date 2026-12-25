@@ -48,7 +48,11 @@ def _operator(family: Family, edit: ApiEdit) -> EditOp:
     low, high = edit.verdict_bounds
     return EditOp(
         edit.name,
-        (role, *((family.file_role(edit.fixture),) if fixture.file else ()), family.gate),
+        (
+            role,
+            *((family.file_role(edit.fixture),) if fixture.file else ()),
+            family.gate,
+        ),
         apply,
         edit.why,
         expected=frozenset(edit.kinds),

@@ -126,7 +126,7 @@ FIXTURES: dict[str, Fixture] = {
     "metres": Fixture(
         "operator_function",
         'long long operator""_lam(unsigned long long v);',
-        "r += (int)(5_lam + operator\"\"_lam(5ULL));",
+        'r += (int)(5_lam + operator""_lam(5ULL));',
         'long long operator""_lam(unsigned long long v) { return (long long)v * 100; }',
     ),
     # -- names
@@ -333,7 +333,11 @@ EDITS: tuple[ApiEdit, ...] = (
         "keeps",
         "rejects",
         f"{_OWN}; a member whose constraint fails is not viable for char",
-        _header("lane", "int width() const {", "int width() const requires (sizeof(T) >= 4) {"),
+        _header(
+            "lane",
+            "int width() const {",
+            "int width() const requires (sizeof(T) >= 4) {",
+        ),
     ),
     _edit(
         "member_constraint_removed",
@@ -431,8 +435,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "A new suffix; no old literal uses it",
         FIXTURES["metres"].header
         + '\nlong long operator""_lakm(unsigned long long v);',
-        FIXTURES["metres"].source
-        + '\nlong long operator""_lakm(unsigned long long v) '
+        FIXTURES["metres"].source + '\nlong long operator""_lakm(unsigned long long v) '
         "{ return (long long)v * 1000; }",
         kinds="FUNC_ADDED",
     ),
@@ -442,7 +445,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "metres",
         "breaks",
         "rejects",
-        "The client's literal calls operator\"\"_lam, which the library exported",
+        'The client\'s literal calls operator""_lam, which the library exported',
         "",
         "",
         kinds="FUNC_REMOVED",
@@ -519,7 +522,9 @@ EDITS: tuple[ApiEdit, ...] = (
         "accepts",
         "The client's frame holds the promise it was built with, and the "
         "library reads value at the new offset",
-        _swap(_CORO, "    int value;\n", "    void *owner = nullptr;\n    int value;\n"),
+        _swap(
+            _CORO, "    int value;\n", "    void *owner = nullptr;\n    int value;\n"
+        ),
         any_of=("TYPE_SIZE_CHANGED TYPE_FIELD_OFFSET_CHANGED",),
     ),
     _edit(
@@ -542,8 +547,11 @@ EDITS: tuple[ApiEdit, ...] = (
         "keeps",
         "rejects",
         f"{_OWN}; the client stores the awaited int, and there is none",
-        _swap(_EVENT, "int await_resume() const noexcept { return 6; }",
-              "void await_resume() const noexcept {}"),
+        _swap(
+            _EVENT,
+            "int await_resume() const noexcept { return 6; }",
+            "void await_resume() const noexcept {}",
+        ),
     ),
 )
 

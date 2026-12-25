@@ -44,7 +44,14 @@ def _release(w: Witness, side: int, where: Path, compiler: str) -> None:
     (where / "lib.h").write_text(f"#pragma once\n{w.header[side]}\n", encoding="utf-8")
     source = where / "lib.cpp"
     source.write_text(f'#include "lib.h"\n{w.source[side]}\n', encoding="utf-8")
-    cmd = [compiler, f"-std={w.std}", *_FLAGS, "-shared", "-fPIC", "-Wl,-soname,libw.so"]
+    cmd = [
+        compiler,
+        f"-std={w.std}",
+        *_FLAGS,
+        "-shared",
+        "-fPIC",
+        "-Wl,-soname,libw.so",
+    ]
     if w.script[side]:
         script = where / "lib.map"
         script.write_text(w.script[side], encoding="utf-8")
@@ -65,7 +72,16 @@ def measure(w: Witness, compiler: str) -> tuple[str, str]:
 
         def link(where: Path) -> tuple[bool, str]:
             exe = where / "client"
-            cmd = [compiler, f"-std={w.std}", *_FLAGS, "-I", str(where), "-o", str(exe), str(source)]
+            cmd = [
+                compiler,
+                f"-std={w.std}",
+                *_FLAGS,
+                "-I",
+                str(where),
+                "-o",
+                str(exe),
+                str(source),
+            ]
             done = _compile([*cmd, "-L", str(where), "-lw"], w.name)
             return done.returncode == 0, done.stderr
 

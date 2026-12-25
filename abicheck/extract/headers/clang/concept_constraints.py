@@ -56,8 +56,8 @@ from ....model import ScopeOrigin
 from ....model.concept_constraint import (
     ASSERTION_INVENTORY,
     ASSERTION_KEY_PREFIX,
-    IMMEDIATE_KEY_PREFIX,
     CONCEPT_KEY_PREFIX,
+    IMMEDIATE_KEY_PREFIX,
     LAMBDA_KEY_PREFIX,
     MEMBER_KEY_PREFIX,
     OVERLOAD_KEY_PREFIX,

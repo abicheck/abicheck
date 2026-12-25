@@ -14,6 +14,7 @@ import posixpath
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
+from typing import NamedTuple
 
 from ..detector_registry import registry
 from ..model import AbiSnapshot
@@ -30,32 +31,42 @@ _C_HEADERS = frozenset(
 
 
 def _library_name(target: str) -> str:
-    stem = target.removesuffix(".h")
-    if stem != target and stem in _C_HEADERS:
-        return "c" + stem
-    return target
+    stem, suffix = posixpath.splitext(target)
+    return "c" + stem if suffix == ".h" and stem in _C_HEADERS else target
+
+
+class _Include(NamedTuple):
+    target: str
+    #: Under a test of the client's macros.
+    conditional: bool
 
 
 @dataclass(frozen=True)
 class _Tree:
     """The public headers of one side, by the name a client includes."""
 
-    given: Mapping[str, tuple[str, ...]]
-    reached: Mapping[str, tuple[str, ...]]
+    given: Mapping[str, tuple[_Include, ...]]
+    reached: Mapping[str, tuple[_Include, ...]]
 
     @classmethod
     def of(cls, inventory: Mapping[str, str] | None) -> _Tree:
-        def named(prefix: str) -> dict[str, tuple[str, ...]]:
-            return {
-                key.removeprefix(prefix): tuple(value.splitlines())
-                for key, value in (inventory or {}).items()
-                if key.startswith(prefix)
-            }
-
-        return cls(named(HEADER_FILE_PREFIX), named(REACHED_FILE_PREFIX))
+        found: dict[str, dict[str, tuple[_Include, ...]]] = {
+            HEADER_FILE_PREFIX: {},
+            REACHED_FILE_PREFIX: {},
+        }
+        for key, value in (inventory or {}).items():
+            owner, space, name = key.partition(" ")
+            if owner + space in found:
+                found[owner + space][name] = tuple(
+                    _Include(target, mark == "?")
+                    for _, mark, target in (
+                        line.rpartition("?") for line in value.splitlines()
+                    )
+                )
+        return cls(found[HEADER_FILE_PREFIX], found[REACHED_FILE_PREFIX])
 
     @cached_property
-    def files(self) -> dict[str, tuple[str, ...]]:
+    def files(self) -> dict[str, tuple[_Include, ...]]:
         return {**self.reached, **self.given}
 
     def resolve(self, header: str, target: str) -> str:
@@ -73,8 +84,8 @@ class _Tree:
         todo = [header]
         while todo:
             at = todo.pop()
-            for target in self.files.get(at, ()):
-                name = self.resolve(at, target.removeprefix("?"))
+            for target, _ in self.files.get(at, ()):
+                name = self.resolve(at, target)
                 if name not in found:
                     found.add(name)
                     todo.append(name)
@@ -94,8 +105,8 @@ def _comparable(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
 def _dropped(old: _Tree, new: _Tree, header: str) -> list[Change]:
     now = new.brings(header)
     lost: dict[ChangeKind, list[str]] = {}
-    for target in old.files[header]:
-        if target.startswith("?"):
+    for target, conditional in old.files[header]:
+        if conditional:
             continue
         name = old.resolve(header, target)
         if name in now or name == header:

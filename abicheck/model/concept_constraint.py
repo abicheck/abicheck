@@ -139,6 +139,7 @@ def split_table_key(key: str) -> tuple[str | None, str]:
         MEMBER_KEY_PREFIX,
         OVERLOAD_KEY_PREFIX,
         ASSERTION_KEY_PREFIX,
+        IMMEDIATE_KEY_PREFIX,
     ):
         return kind, name
     return None, key

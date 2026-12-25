@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 from abicheck.checker import ChangeKind as K, Verdict, compare
-from abicheck.dumper import dump
+from abicheck.compile_context import CompileContext
+from abicheck.workflows.dump.native import run_dump
 
 pytestmark = [
     pytest.mark.integration,
@@ -99,6 +100,25 @@ CASES = {
         K.CPO_KIND_CHANGED,
         Verdict.API_BREAK,
     ),
+    # A frontend that resolves the typedef spells the callback with the tag.
+    "handle_tag_renamed_behind_a_callback": (
+        "typedef struct Dev_struct Dev; typedef int (*Close)(const Dev *d, int v);",
+        "typedef struct Dev Dev; typedef int (*Close)(const Dev *d, int v);",
+        "",
+        "",
+        "Dev *g; struct Dev_struct *h = g;",
+        K.TYPEDEF_BASE_CHANGED,
+        Verdict.API_BREAK,
+    ),
+    "reserved_words_put_to_use": (
+        "struct C { long type; void *pdummy[6]; };",
+        "struct C { long type; void *specs; unsigned long n; void *pdummy[4]; };",
+        "",
+        "",
+        "C g;",
+        K.USED_RESERVED_FIELD,
+        Verdict.COMPATIBLE,
+    ),
     "exported_function_became_object": (
         "int f(int v);",
         "struct F { int operator()(int v) const { return v; } };\ninline constexpr F f{};",
@@ -136,14 +156,16 @@ def test_a_client_meets_the_grade(tmp_path: Path, backend: str, case: str) -> No
         )
         accepted.append(use.returncode == 0)
         snapshots.append(
-            dump(
+            run_dump(
                 lib,
+                "elf",
                 [path],
-                compiler="c++",
-                header_backend=backend,
-                gcc_options="-std=c++20",
                 public_headers=[path],
                 version=side,
+                lang="c++",
+                lang_explicit=True,
+                frontend=backend,
+                compile=CompileContext(gcc_options="-std=c++20"),
             )
         )
     result = compare(*snapshots)

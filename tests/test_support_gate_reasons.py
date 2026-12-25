@@ -100,7 +100,9 @@ _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
     (
         "requires the public header files of both sides",
         lambda o, n: any(
-            not any(key.startswith("@file ") for key in side.public_macro_constants or ())
+            not any(
+                key.startswith("@file ") for key in side.public_macro_constants or ()
+            )
             for side in (o, n)
         ),
     ),

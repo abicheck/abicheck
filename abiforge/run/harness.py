@@ -431,7 +431,9 @@ def build_library(
         seed.render_extra(overrides),
     )
     header = out_dir / seed.header_name
-    installed = tuple(p for p in map(out_dir.joinpath, seed.extra_headers) if p.exists())
+    installed = tuple(
+        p for p in map(out_dir.joinpath, seed.extra_headers) if p.exists()
+    )
     headers = (header, *installed) if config.evidence == "headers" else ()
     std = dump_std_spelling(config)
     # The header frontend gets what a distributed header carries: the standard,

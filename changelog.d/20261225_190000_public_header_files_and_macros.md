@@ -22,3 +22,13 @@
   only removed is compatible.
 - **A header-only function that became a function object is no binary break** —
   `CPO_KIND_CHANGED` reads `API_BREAK` when nothing exported the function.
+- **A release number is told by the release its macros state** —
+  `LIB_MAJOR`/`LIB_MINOR`/`LIB_PATCH`, `LIB_SUB_VERSION`, `LIB_PATCHLEVEL`,
+  `LIB_DATE` and `"Lib 5.4.6"` are `PUBLIC_MACRO_VERSION_CHANGED` when they add
+  up to a later release, no source break.
+- **A callback type written with a renamed handle tag is a source break** — a
+  frontend that resolves `typedef struct Dev_struct Dev` spelled every function
+  pointer with the tag, and each read as `BREAKING`.
+- **More reserved members and end marks are recognised** — `pdummy`,
+  `_gtk_reserved1`, `m_padding`, `reserved8b`; `*_NB`, `*_CNT`, `*_LASTENTRY`,
+  `FOO_N_BARS`.

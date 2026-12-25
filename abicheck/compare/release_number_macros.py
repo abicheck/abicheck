@@ -43,8 +43,6 @@ _AROUND = frozenset(
     "DOTTED MIN NUM NUMBER NUMERIC INT INTEGER HEX STR STRING SUFFIX FULL COMPLETE EXT ID "
     "LIB LIBRARY PACKAGE BASE NAME S".split()
 )
-_WORD = "|".join(sorted({*_PARTS, *_AROUND}, key=len, reverse=True))
-_RELEASE = re.compile(rf"(?i)(?:(?P<stem>\w+?)_)?(?P<words>(?:{_WORD})(?:_(?:{_WORD}))*)")
 #: The version of something a client and the library agree on.
 _CONTRACT = re.compile(
     r"(?i)(?:^|_)(?:ABI|API|PROTO|PROTOCOL|STRUCT|FORMAT|FILE|SCHEMA|INTERFACE|IFACE"
@@ -58,13 +56,18 @@ _Release = tuple[int, ...]
 
 def _words(name: str) -> tuple[str, list[str]] | None:
     """The stem *name* gives a version of and the words that say so."""
-    match = _RELEASE.fullmatch(name)
-    if match is None or _CONTRACT.search(name):
+    if _CONTRACT.search(name):
         return None
-    words = match["words"].upper().split("_")
-    if not any(word in _PARTS for word in words):
+    words = name.upper().split("_")
+    first = len(words)
+    while first and (words[first - 1] in _PARTS or words[first - 1] in _AROUND):
+        first -= 1
+    # LIB_VERSION is about LIB: the words around a version are no stem.
+    first += first == 0 and words[0] not in _PARTS
+    said = words[first:]
+    if not any(word in _PARTS for word in said):
         return None
-    return (match["stem"] or "").upper(), words
+    return "_".join(words[:first]), said
 
 
 def _part(words: list[str]) -> int | None:
@@ -147,7 +150,7 @@ RELEASE_NUMBER_MACRO = register_name_heuristic(
     ),
     matcher=lambda name: _stem(name) is not None,
     helpers=(_words, _part, _stem, _numbers, _releases),
-    patterns=(_RELEASE, _CONTRACT, _DOTTED),
+    patterns=(_CONTRACT, _DOTTED),
     confirmed_by=StructuralFact(
         "compare.release_number_macros.states_a_later_release",
         _states_a_later_release,

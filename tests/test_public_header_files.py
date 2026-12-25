@@ -36,7 +36,9 @@ def _snapshot(files: dict[str, str], **entries: str) -> AbiSnapshot:
     )
 
 
-def _found(old: dict[str, str], new: dict[str, str]) -> set[tuple[ChangeKind, str, str]]:
+def _found(
+    old: dict[str, str], new: dict[str, str]
+) -> set[tuple[ChangeKind, str, str]]:
     changes = diff_public_header_files(_snapshot(old), _snapshot(new))
     return {(c.kind, c.symbol, c.old_value or c.new_value or "") for c in changes}
 

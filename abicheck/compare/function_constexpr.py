@@ -7,7 +7,7 @@ from ..diff_helpers import make_change
 from ..model import AccessLevel, Function
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.concept_constraint import IMMEDIATE_KEY_PREFIX
+from ..model.concept_constraint import split_table_key
 from ..model.surface_facts import in_public_contract, is_confirmed_true
 
 
@@ -62,9 +62,11 @@ def consteval_additions(
             new="consteval",
             entity_id=before.entity_id,
         )
-        for key in sorted(new_table.keys() - old_table.keys())
-        if key.startswith(IMMEDIATE_KEY_PREFIX)
-        and (symbol := key.removeprefix(IMMEDIATE_KEY_PREFIX)) in new_all
+        for kind, symbol in sorted(
+            split_table_key(key) for key in new_table.keys() - old_table.keys()
+        )
+        if kind == "immediate"
+        and symbol in new_all
         and (before := old_all.get(symbol)) is not None
         and before.access != AccessLevel.PRIVATE
         and is_confirmed_true(in_public_contract(before))
