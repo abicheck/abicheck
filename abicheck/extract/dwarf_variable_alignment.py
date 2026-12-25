@@ -75,6 +75,7 @@ __all__ = [
     "dwarf_variable_alignment_bits",
     "dwarf_variable_alignment_fact",
     "dwarf_variable_layout_facts",
+    "omits_union_members",
     "record_alignment",
 ]
 
@@ -292,12 +293,27 @@ class RecordAlignments:
         return self._natural[key]
 
 
+def omits_union_members(die: Any, children: Iterable[Any]) -> bool:
+    """Whether *die* is a union that has a size and names no member.
+
+    GCC describes a variant of an unnamed union, such as the one
+    ``typedef union {...} T __attribute__((transparent_union))`` makes, by a
+    second DIE without its members. An empty union has size 0 in C and 1 in C++.
+    """
+    return (
+        getattr(die, "tag", None) == "DW_TAG_union_type"
+        and attr_int(die, "DW_AT_byte_size") > 1
+        and not any(child.tag == "DW_TAG_member" for child in children)
+    )
+
+
 def _shape(die: Any, children: Iterable[Any]) -> _Shape:
     shape = _Shape(attr_int(die, "DW_AT_byte_size"))
-    for child in children:
+    members = [c for c in children if c.tag in ("DW_TAG_member", "DW_TAG_inheritance")]
+    if omits_union_members(die, members):
+        shape.widest = 0
+    for child in members:
         own = child.attributes
-        if child.tag not in ("DW_TAG_member", "DW_TAG_inheritance"):
-            continue
         if "DW_AT_external" in own or "DW_AT_declaration" in own:
             continue  # a static member takes no room
         aligned = attr_int(child, "DW_AT_alignment")

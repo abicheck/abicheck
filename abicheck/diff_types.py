@@ -53,6 +53,7 @@ from .compare.typedefs import (
     is_version_stamped_typedef as is_version_stamped_typedef,
     typedef_index_pair,
 )
+from .compare.union_members import union_members_known
 from .detector_registry import registry
 from .diff_cxx_rules import itanium_qualified_name
 from .diff_helpers import (
@@ -835,10 +836,7 @@ def _diff_type_field_pair(
 
 
 def _diff_type_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
-    """Delegation-only facade — see :func:`abicheck.compare.base_class_diff.
-    diff_bases` (Codex review, PR #1033: identifying a raw ``bases``/
-    ``virtual_bases`` change is `compare/`-owned per this repo's own
-    task-routing table, not a `diff_types.py` growth)."""
+    """Delegation-only facade -- see :func:`~.compare.base_class_diff.diff_bases`."""
     return _diff_bases(name, t_old, t_new)
 
 
@@ -994,16 +992,15 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
         for snap in (old, new)
     )
-    # Same legacy-snapshot cv-fact concern as _diff_type_field_pair (Codex
-    # review, PR #582).
+    # Same legacy-snapshot cv-fact concern as _diff_type_field_pair.
     cv_facts_reliable = family_reliable(old, "header_cv") and family_reliable(
         new, "header_cv"
     )
 
     for t_old in old_unions.values():
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
-        if t_new is None:
-            continue  # covered by TYPE_REMOVED
+        if t_new is None or not all(map(union_members_known, (t_old, t_new))):
+            continue  # covered by TYPE_REMOVED, or nothing to compare
         # Bare, not the qualified matching key — see _diff_types's comment.
         name = t_old.name
         old_fields = {f.name: f for f in t_old.fields}
