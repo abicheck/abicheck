@@ -133,11 +133,16 @@ RISK, SOURCE, BREAK = (
         ("void *", "H *", BREAK),  # a client may pass anything
         ("void *", "H **", BREAK),
         ("H *", "G *", BREAK),
+        ("struct __va_list_tag *", "void *", BREAK),
+        ("__va_list_tag *", "const void *", BREAK),
+        ("void *", "__va_list_tag *", BREAK),
         ("H **", "void **", BREAK),
         ("H *", "void **", BREAK),
         ("void (*)(H *)", "void *", BREAK),  # no object pointer
         ("fn *", "void *", BREAK),  # a pointer to a function through a typedef
         ("H *", "long", BREAK),
+        ("int (H::*)(int)", "int (H::*)(int) const", BREAK),  # another function type
+        ("int (H::**)(int)", "int (H::**)(int) const", BREAK),
         ("void (*)(H *)", "void (*)(const H *)", SOURCE),
         ("void (*)(H *)", "void (*)(const G *)", BREAK),
     ],

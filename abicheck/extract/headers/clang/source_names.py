@@ -251,6 +251,9 @@ class _Collector:
         if kind in _FUNCTIONS:
             self._function(node, scope, file, access, mode, levels, node)
             return off
+        if kind == "CXXDestructorDecl" and access == "public" and not levels:
+            self._body(node, undecorated_symbol(node) or "", mode, file)
+            return off
         if kind in _TYPES:
             self._remember(node, "type", owner, name, "", access)
             if kind == "EnumDecl" and mode == "record":
@@ -531,10 +534,7 @@ class _Collector:
         if symbol and not levels and not has_explicit_asm_label(node):
             if tokens:
                 self._add(keys.ATTRIBUTES + symbol, ",".join(sorted(tokens)), file)
-            if symbol.startswith("_Z") and _client_compiles(
-                node, in_class=mode == "record"
-            ):
-                self._add(keys.CLIENT_BODY + symbol, "", file)
+            self._body(node, symbol, mode, file)
             if node.get("immediate"):
                 named = f"{owner}({', '.join(parameters)})" if constructor else ""
                 self._add(keys.CONSTEVAL + symbol, named, file)
@@ -564,6 +564,12 @@ class _Collector:
                 evaluated = [parameters, suffix.strip(), specifier]
                 if evaluated not in marked:
                     marked.append(evaluated)
+
+    def _body(self, node: dict[str, Any], symbol: str, mode: str, file: str) -> None:
+        if node.get("isImplicit") or not symbol.startswith("_Z"):
+            return
+        if _client_compiles(node, in_class=mode == "record"):
+            self._add(keys.CLIENT_BODY + symbol, "", file)
 
     def _alias(
         self,

@@ -182,6 +182,10 @@ def _void_pointer_grade(
         return None
     if "void" not in (before[0], after[0]) or functions & {before[0], after[0]}:
         return None
+    if any("va_list" in name for name in (before[0], after[0])):
+        # The callee walks the arguments behind a ``va_list``, and a callee that
+        # takes a ``void *`` instead reads something else there.
+        return None
     given, taken = (after, before) if result else (before, after)
     relaxed = taken[0] == "void" and given[1] <= taken[1]
     return Verdict.COMPATIBLE_WITH_RISK if relaxed else None

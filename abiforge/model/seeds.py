@@ -32,6 +32,12 @@ from abiforge.model.binary_facts_seed import (
     SPIRV_ROLES,
     templates as _fact_templates,
 )
+from abiforge.model.callback_seed import (
+    GATE as CB_GATE,
+    HEADER as CB_HEADER,
+    ROLES as CB_ROLES,
+    SOURCE as CB_SOURCE,
+)
 from abiforge.model.common_seeds import COMMON_SEEDS
 from abiforge.model.linux_map_seed import ROLES as MAP_ROLES
 from abiforge.model.probes import PROBE_ROLES
@@ -1000,10 +1006,6 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "reinterpret_cast<std::uintptr_t>(&v); }",
     ),
     "x.over": ("int pick(int a);", "int pick(int a) { return a; }"),
-    "x.callback": (
-        "int set_callback(std::function<int()>&& callback);",
-        "int set_callback(std::function<int()>&& callback) { return callback ? callback() : 0; }",
-    ),
     "x.callbackfield": (
         "namespace slot { template<class Signature> struct CallbackSlot { Signature* call; }; }\n"
         "namespace callbacks { struct Notice {};\n"
@@ -1366,7 +1368,6 @@ XCXX_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_MORE_HPP",
         "#define EDIT_SEED_MORE_HPP",
-        "#include <functional>",
         _VIS_OPEN,
         "@@x.widget@@",
         "@@x.gadget@@",
@@ -1380,7 +1381,6 @@ XCXX_SEED = Seed(
         "@@x.plain@@",
         "@@x.config@@",
         "@@x.over@@",
-        "@@x.callback@@",
         "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
@@ -1417,7 +1417,6 @@ XCXX_SEED = Seed(
         "@@x.plain@@",
         "@@x.config@@",
         "@@x.over@@",
-        "@@x.callback@@",
         "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
@@ -1561,10 +1560,6 @@ _SRC_ROLES: dict[str, RoleText] = {
         "int src_take(int a, int b) { return a + b; }",
     ),
     "src.inl": ("inline int src_twice(int v) { return v * 2; }", ""),
-    "src.callback": (
-        "inline std::function<int()> src_wrap(std::function<int()> cb) { return cb; }",
-        "",
-    ),
     "src.tmpl": ("template <class T> T src_scale(T v) { return v * 2; }", ""),
     "src.call": (
         "int src_entry(int v);",
@@ -1590,12 +1585,10 @@ SRC_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_SRC_HPP",
         "#define EDIT_SEED_SRC_HPP",
-        "#include <functional>",
         _VIS_OPEN,
         "@@src.macro@@",
         "@@src.dflt@@",
         "@@src.inl@@",
-        "@@src.callback@@",
         "@@src.tmpl@@",
         "@@src.call@@",
         "@@src.vd@@",
@@ -2015,6 +2008,18 @@ LIFETIME_SEED = Seed(
 )
 
 
+# A ``std::function`` interface (``abiforge.model.callback_seed``), apart from
+# the broad seeds because its standard header is expensive to parse.
+CALLBACK_SEED = Seed(
+    name="cxx_callback",
+    lang="c++",
+    header_template=CB_HEADER,
+    source_template=CB_SOURCE,
+    roles=CB_ROLES,
+    gate_role=CB_GATE,
+)
+
+
 # Names, overloads, templates and constant expressions a public header offers
 # (``abiforge.model.api_names_seed``; ``abiforge.operators.api_names``).
 NAMES_SEED = Seed(
@@ -2076,6 +2081,7 @@ SEEDS: tuple[Seed, ...] = (
     SYCL_QUEUE_SEED,
     TMPL_SEED,
     LIFETIME_SEED,
+    CALLBACK_SEED,
     NAMES_SEED,
     FACTS_SEED,
     BTF_SEED,

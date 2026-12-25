@@ -3,7 +3,7 @@
     "files": {
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "f8343acc02714aea39a6c278a4560189831352d9e6d9fdd49e7c4c33b0284f25",
-      "abicheck/dumper.py": "c06de0fea282e380479e9ec8620188fa2612dcf95ec1a11e7150845668ddae2b",
+      "abicheck/dumper.py": "3cbc8b9dd0646045fd074435444ff0496684a75b302c4a5cb38e96607b0ff71d",
       "abicheck/dumper_clang.py": "69f88b1b0935be2250f67df48c5a7c8d08584ed711835683489c8eeb2fd8c1d8",
       "abicheck/dwarf_advanced.py": "a1ee1503de5c17fccb9a7e3eda6b12727f458da5142ec2aeffb7dad8faa43b4a",
       "abicheck/dwarf_metadata.py": "c73670f9e2bb1adbaa94062ad8d8c71d898c50010081a9e2ed5e9c4c798adca5",
@@ -87,7 +87,7 @@
       "abicheck/extract/dwarf_units.py": "3c27079090dd323b2cf43cedbf1c4601c3a1e8d1521c6c79ab6d7a893e463d74",
       "abicheck/extract/dwarf_unnamed_records.py": "0ef987d2aad247ab3507778f2a6d7dd2550337d3e6e97ac0644e4b656b887811",
       "abicheck/extract/dwarf_value_abi_trait.py": "99e6916fa293414a2944d26d7f214cc50b1e5a0a5e119baf5f05670ac677a0d5",
-      "abicheck/extract/dwarf_variable_alignment.py": "473dbe1c13ac01bc019a483d7cf53e1adb8d89874569fb70d7a471b67738495a",
+      "abicheck/extract/dwarf_variable_alignment.py": "6e458237b7d86528ca762bb223dbe6c76aba7672fdae93048e21126f30fec9b7",
       "abicheck/extract/dwarf_vptr_resolution.py": "756dfe22e692c77de3b06fa3d86959b4e1c1bdd0d3729fae66743e923bbc2a68",
       "abicheck/extract/dwarf_vtable_completeness.py": "dc79514f133a5368be0b04bb31e3863337b876c1ba017c4b3023eb1609e1a4c2",
       "abicheck/extract/elf_abi_flags.py": "426d6d97328e32071a84422c130bdefebe31cee85a91146efe8c01f7ce97d87f",
@@ -282,7 +282,7 @@
       "abicheck/extract/headers/clang/return_type.py": "0f5359a14f3731b7bca9af4bca049bb0395987a1aae91e0aef59a7e421c8e323",
       "abicheck/extract/headers/clang/scalar_member_aliases.py": "2bb037efc18c8a46c8bb016777acb9433a2f43b0d8fd58e3399f5227339879de",
       "abicheck/extract/headers/clang/scope.py": "e86abf15c5f025fc466df0de049271ff325fd83b569ca363ca8dddcff6551dbc",
-      "abicheck/extract/headers/clang/source_names.py": "212952cf1104673f737048c57c353d5f38bb11caae07a8007f9ab2b9367f6d4e",
+      "abicheck/extract/headers/clang/source_names.py": "36a707b4a3c9c6624dd06bbf90640187e7f9659a1b0d51a653aceb955ab2537e",
       "abicheck/extract/headers/clang/source_scopes.py": "e6564366cdc4bad71e3262d11f10eac7b8860f00b9d3f2015f375a7b2dfbb838",
       "abicheck/extract/headers/clang/source_spans.py": "7a40b08411a26babd0eca83c6325a3631df7bac84cd76c0ab9f0f5690abd08e7",
       "abicheck/extract/headers/clang/special_members.py": "f36bdf74baff7ff443267528fee8b2e6b7dbf399b9c15203a47d028b049e0f5c",
@@ -429,10 +429,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "fc288454211ee5ecdd58acbb6b3eec8193269829e50b4fbb83d0d6a3959b837c",
+    "fingerprint": "f218284ec36ca732935bf23b5b65aa32266e8a94c97944408c5643eb9d8b3dca",
     "generation": 150,
     "pending_release": true,
-    "reason": "Read value passing, base offsets, pure virtual methods, scoped aliases and enum signs from debug information. Record public macro constants of every spelling, the headers a public header includes, unnamed records and enums by their content, template heads and member patterns, the namespaces and access of nested names, the resolved type of each slot, constant evaluation, evaluated constants and compiler-provided members. On top of the pending header and DWARF reading changes. C attributes, asm labels, C linkage and variable and alias alignment are read the same by every frontend"
+    "reason": "Read value passing, base offsets, pure virtual methods, scoped aliases and enum signs from debug information. Record public macro constants of every spelling, the headers a public header includes, unnamed records and enums by their content, template heads and member patterns, the namespaces and access of nested names, the resolved type of each slot, constant evaluation, evaluated constants and compiler-provided members. On top of the pending header and DWARF reading changes. C attributes, asm labels, C linkage and variable and alias alignment are read the same by every frontend. Leave record alignment undecided for a dump given -fpack-struct"
   },
   "resolver": {
     "files": {

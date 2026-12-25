@@ -309,16 +309,19 @@ class ResolvedSlots:
         written_old: str,
         written_new: str,
         in_words: tuple[str, str] | None = None,
+        *,
+        from_debug: bool = False,
     ) -> bool:
         """Whether the slot provably has one type on both sides. *in_words* are
-        the written types with what their aliases hide, where that is known."""
+        the written types with what their aliases hide, where that is known.
+        *from_debug* texts are DWARF's, which no declaration has to write."""
         words_old, words_new = in_words or (written_old, written_new)
         before = self.old.get(key)
         return (
             before is not None
             and before == (after := self.new.get(key))
             and self._one_type(before, after)
-            and self._are_types(written_old, written_new)
+            and (from_debug or self._are_types(written_old, written_new))
             and _extra_words(words_old) == _extra_words(words_new)
         )
 
@@ -512,8 +515,9 @@ def _respelled(change: Change, slots: ResolvedSlots) -> bool:
     if not field:
         return False
     key = slot_key(FIELD_SLOT, owner, field)
+    from_debug = change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED
     return (
-        slots.same(key, before, after)
+        slots.same(key, before, after, from_debug=from_debug)
         or slots.same_open_array(key)
         or slots.same_inside(owner, field, before, after)
     )

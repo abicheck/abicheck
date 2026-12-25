@@ -734,10 +734,6 @@ def _constant_steps() -> list[Step]:
                     verdict=("COMPATIBLE", "COMPATIBLE_WITH_RISK") if same else None,
                     sibling=f"c_{label}_constant_to_"
                     + ("other_macro" if same else "macro"),
-                    silent=""
-                    if same
-                    else "old programs keep their copy and old sources compile: only "
-                    "the rebuilt value differs",
                     constructs=("header_constant",),
                     fixture=f"c_constant_{label}",
                     point={"from": label, "to": suffix},

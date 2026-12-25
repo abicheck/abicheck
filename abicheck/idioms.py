@@ -43,7 +43,9 @@ from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import Confidence
 from .model.fundamental_type import FUNDAMENTAL_KEYWORDS, is_fundamental_type_spelling
 from .model.pointer_declarator import is_pointer_spelling as _is_pointer
+from .model.source_graph_query import looks_like_system_name
 from .model.surface_facts import in_public_surface
+from .model.synthetic_key import synthetic_ctor_owner
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 from .policy.public_use_index import (
     PublicUseIndex,
@@ -569,6 +571,8 @@ def _detect_stl_by_value(graph: SurfaceGraph) -> list[AntiPattern]:
     for fn in graph.snapshot.declarations.functions:
         if not in_public_surface(fn):
             continue
+        if looks_like_system_name(synthetic_ctor_owner(fn.mangled) or fn.mangled):
+            continue  # A member of ``std::map`` that a header instantiates.
         hits: list[str] = []
         ret = std_spelling(fn.return_type, fn.return_type_identities_fact)
         if _is_std_by_value(ret, fn.return_pointer_depth, ParamKind.VALUE):

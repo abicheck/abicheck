@@ -8,7 +8,10 @@ import pytest
 
 from abiforge.run.callable_cv_and_decay import replay
 from abiforge.run.nested_callable_aliases import check_alias_replay
-from tests._callable_alias_reports import assert_callable_alias_reports
+from tests._callable_alias_reports import (
+    REFERENCE_AND_LEAN,
+    assert_callable_alias_reports,
+)
 
 
 def _require_clang(backend):
@@ -22,7 +25,7 @@ def _require_clang(backend):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_callable_cv_removal_and_decay_follow_the_compiler(tmp_path, backend, reduced):
     _require_clang(backend)
     report = replay(tmp_path, "clang++", "c++17", backend, reduced=reduced)

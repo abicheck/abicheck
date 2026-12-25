@@ -44,7 +44,10 @@ from abiforge.run.nested_callable_aliases import (
 )
 from abiforge.run.single_factors import inspect, run
 from tests._abicheck_subprocess import abicheck_command
-from tests._callable_alias_reports import assert_callable_alias_reports
+from tests._callable_alias_reports import (
+    REFERENCE_AND_LEAN,
+    assert_callable_alias_reports,
+)
 
 
 @pytest.mark.parametrize(
@@ -78,7 +81,7 @@ def test_callable_aliases_from_legacy_snapshots(old, new, changed):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize(
     "evaluated_noexcept", [False, True], ids=["literal", "evaluated"]
@@ -387,7 +390,7 @@ def test_older_snapshot_does_not_supply_callable_chain_evidence(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_nested_callable_types_follow_the_compiler(tmp_path, backend, reduced):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
@@ -470,7 +473,7 @@ def test_nested_callable_types_follow_the_compiler(tmp_path, backend, reduced):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_mixed_callable_slots_follow_the_compiler(tmp_path, backend, reduced):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
@@ -545,7 +548,7 @@ def test_mixed_callable_slots_follow_the_compiler(tmp_path, backend, reduced):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_callable_sibling_indirections_follow_the_compiler(tmp_path, backend, reduced):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
@@ -650,7 +653,7 @@ def test_callable_sibling_indirections_follow_the_compiler(tmp_path, backend, re
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_callable_composed_declarators_follow_the_compiler(tmp_path, backend, reduced):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
@@ -719,7 +722,7 @@ def test_composed_declarators_preserve_qualifiers_and_report_valid_types(
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_function_reference_and_data_member_slots_follow_the_compiler(
     tmp_path, backend, reduced
 ):
@@ -788,7 +791,7 @@ def test_function_reference_and_data_member_reports_compile(tmp_path, backend):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_template_arrays_and_three_callable_levels_follow_the_compiler(
     tmp_path, backend, reduced
 ):
@@ -868,7 +871,7 @@ def test_template_array_and_third_callable_level_reports_compile(tmp_path, backe
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_calling_conventions_and_four_levels_follow_the_compiler(
     tmp_path, backend, reduced
 ):
@@ -952,7 +955,7 @@ def test_callable_renderer_uses_a_work_stack_at_1200_levels():
 
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_deep_callable_aliases_follow_the_compiler(tmp_path, backend, reduced):
     if sys.platform != "linux" or not all(
         shutil.which(tool) for tool in ("g++", "clang++", "nm", backend)
@@ -1016,7 +1019,7 @@ def test_deep_callable_reports_compile_with_multiple_prototype_operands(
 @pytest.mark.parametrize(
     "vectorcall", [False, True], ids=["specializations", "vectorcall"]
 )
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_specialization_and_vectorcall_follow_the_compiler(
     tmp_path, backend, vectorcall, reduced
 ):

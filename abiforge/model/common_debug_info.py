@@ -41,8 +41,6 @@ UNRECORDED: Mapping[str, str] = {
     "c_macro_*": "macros are not in default debug info",
     "c_unnamed_enum_constant_removed": "an enum no code uses is left out",
     "c_constant_enumerator_to_other_value": "an enum no code uses is left out",
-    "c_floating_constant_to_other_macro": "an object of one file is not public there",
-    "c_string_constant_to_other_macro": "an object of one file is not public there",
     "c_constant_macro_to_other_value": "macros are not in default debug info",
     "cxx_public_nested_enum_renumbered": "an enum no code uses is left out",
     "cxx_nested_*_became_*": "GCC records no access on a nested type",
@@ -79,6 +77,8 @@ _LOCAL = "a constant private to a source file gives the same debug info"
 _UNUSED = "the type may only have gone out of use in the library"
 
 MAY_BE_HARMLESS: Mapping[str, str] = {
+    "c_floating_constant_to_other_macro": "an object of one file is not public there",
+    "c_string_constant_to_other_macro": "an object of one file is not public there",
     "c_tag_re*": _UNUSED,
     "cxx_empty_base_added_to_aggregate": "a class that no header defines for clients "
     "gives the same debug info",

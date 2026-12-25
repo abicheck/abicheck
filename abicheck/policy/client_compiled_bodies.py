@@ -17,13 +17,21 @@ from ..compare.scope_lookup import batch_member_names
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
+from ..model.mangled_name import itanium_scope_components
 from ..model.name_decoration.itanium_structors import (
     names_destructor,
     sibling_spellings,
 )
+from ..model.owner_recovery import is_mangled_identity
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CLIENT_BODY, MODULE_EXPORT, family_rows
 from ..model.surface_facts import is_export_confirmed_absent
+
+
+def _scoped_name(symbol: str) -> str:
+    """``T::{dtor}`` for ``_ZN1TD1Ev``, as a rename batch spells it."""
+    return "::".join(itanium_scope_components(symbol) or ())
+
 
 __all__ = ["SYMBOL_LOST_KINDS", "ClientCompiledBodies"]
 
@@ -64,17 +72,37 @@ class ClientCompiledBodies:
         roll-up of losses is no worse than the losses."""
         if not self._symbols:
             return False
+        return all(
+            self._member_is_lost_copy(name)
+            for name in (batch.old_value or "").split(", ")
+        )
+
+    def _member_is_lost_copy(self, name: str) -> bool:
+        functions = self._declared(name)
+        if name.endswith(("::{ctor}", "::{dtor}")) and any(
+            not is_mangled_identity(function.mangled) for function in functions
+        ):
+            # CastXML gives a constructor or destructor no symbol. The rows
+            # name the bodies of the inline ones.
+            rows = [s for s in self._symbols if _scoped_name(s) == name]
+            return (
+                bool(rows)
+                and all(function.is_inline for function in functions)
+                and all(map(self._is_lost_copy, rows))
+            )
+        return bool(functions) and all(
+            is_export_confirmed_absent(function) or self._is_lost_copy(function.mangled)
+            for function in functions
+        )
+
+    def _declared(self, name: str) -> list[Function]:
+        """The old functions a rename batch can list as *name*."""
         if self._named is None:
             self._named = {}
             for function in self._functions.values():
-                for name in batch_member_names(function):
-                    self._named.setdefault(name, []).append(function)
-        members = [self._named.get(n) for n in (batch.old_value or "").split(", ")]
-        return all(members) and all(
-            is_export_confirmed_absent(function) or self._is_lost_copy(function.mangled)
-            for member in members
-            for function in member or ()
-        )
+                for spelling in batch_member_names(function):
+                    self._named.setdefault(spelling, []).append(function)
+        return self._named.get(name, [])
 
     def _is_lost_copy(self, symbol: str) -> bool:
         if symbol in self._new_exports:
@@ -85,6 +113,8 @@ class ClientCompiledBodies:
         if spellings.isdisjoint(self._symbols):
             return False
         known = [fn for s in spellings if (fn := self._functions.get(s)) is not None]
+        if not known and names_destructor(symbol):
+            known = self._declared(_scoped_name(symbol))
         # The library's vtable, not the client, picks the body of a virtual.
         # A constructor is never one, so it needs no declaration to say so.
         if not known:

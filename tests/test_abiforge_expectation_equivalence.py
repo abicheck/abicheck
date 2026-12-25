@@ -49,7 +49,7 @@ def test_default_cell_expectations_match_main_before_the_floor_change() -> None:
     # expectations are checked by the current compiler and consumer matrices.
     added = {
         "callback_field_signature_changed|cxx_more",
-        "callback_overload_accepts_empty_initializer|cxx_more",
+        "callback_overload_accepts_empty_initializer|cxx_callback",
         "constructor_defaulted_parameter_added|cxx_more",
         "constructor_existing_parameter_defaulted|cxx_more",
         "field_moved_to_new_polymorphic_base|cxx_more",
