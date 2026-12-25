@@ -880,3 +880,34 @@ def test_cross_output_completeness_for_demoted_finding() -> None:
         "type_size_changed" not in xml
         or "<failure" not in xml.split("type_size_changed")[1][:200]
     )
+
+
+@pytest.mark.parametrize(
+    ("old_names", "new_names", "expected"),
+    [
+        # Another class's typedef took the bare name; no typedef changed.
+        ({"A::H": "_A *"}, {"A::H": "_A *", "B::H": "_B *"}, False),
+        ({"A::H": "_A *"}, {"B::H": "_B *"}, False),
+        ({"A::H": "_A *"}, {"A::H": "_B *"}, True),
+        ({"A::H": "_A *", "C::H": "_B *"}, {"A::H": "_B *", "C::H": "_B *"}, True),
+        # A side with no qualified names keeps the bare comparison.
+        ({}, {"A::H": "_B *"}, True),
+        ({"A::H": "_A *"}, {}, True),
+    ],
+)
+def test_a_handle_changes_only_when_one_typedef_does(
+    old_names: dict[str, str], new_names: dict[str, str], expected: bool
+) -> None:
+    sides = []
+    for target, names in (("_A *", old_names), ("_B *", new_names)):
+        side = _handle_snapshot(target)
+        (alias,) = side.declarations.typedefs
+        side.declarations.typedefs_qualified.clear()
+        side.declarations.typedefs_qualified.update(
+            {k.replace("H", alias): v for k, v in names.items()}
+        )
+        sides.append(side)
+    changes: list[Change] = []
+    apply_pattern_verdicts(changes, *sides, evidence_tier=EvidenceTier.HEADER_AWARE)
+    found = any(c.kind == ChangeKind.HANDLE_TYPE_CHANGED for c in changes)
+    assert found is expected

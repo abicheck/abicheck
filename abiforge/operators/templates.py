@@ -167,7 +167,9 @@ TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
         _unreached_retyped,
         "the corresponding unused helper has no consumer linkage dependency",
         verdict_min="NO_CHANGE",
-        verdict_max="COMPATIBLE_WITH_RISK",
+        # No built client breaks, but a public header declares the helper, so
+        # its changed signature is an API break where the backend proves it.
+        verdict_max="API_BREAK",
         contract="public",
         precondition=_has_inline_reach,
         touches=("tm.unreached",),

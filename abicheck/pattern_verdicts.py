@@ -328,6 +328,27 @@ def _emit_new_antipatterns(
     return out
 
 
+def _one_alias_changed(
+    old: AbiSnapshot, new: AbiSnapshot, alias: str, old_target: str
+) -> bool:
+    """Whether one typedef named *alias* stopped meaning *old_target*.
+
+    ``typedefs`` keeps a single target per bare name, and many classes declare
+    a ``pointer``: a new header can make another class's typedef the one kept.
+    The qualified names tell a changed typedef from two different ones. A side
+    without them (an old baseline) leaves the bare comparison as it is.
+    """
+    before = old.declarations.typedefs_qualified
+    after = new.declarations.typedefs_qualified
+    if not before or not after:
+        return True
+    return any(
+        target.strip() == old_target and after.get(name, target).strip() != old_target
+        for name, target in before.items()
+        if name.rsplit("::", 1)[-1] == alias
+    )
+
+
 def _emit_lost_invariants(
     changes: list[Change],
     old: AbiSnapshot,
@@ -440,6 +461,8 @@ def _emit_lost_invariants(
         if canonicalize_literal_exception_suffix(
             old_target
         ) == canonicalize_literal_exception_suffix(new_target):
+            continue
+        if not _one_alias_changed(old, new, alias, old_target):
             continue
         if equivalent_aliases is None:
             equivalent_aliases = equivalent_callable_aliases(

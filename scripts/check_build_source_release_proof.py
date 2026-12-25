@@ -18,7 +18,7 @@
 
 The build/source artifact-mode lane is deliberately a small, fixed 10-case
 proof rather than the full example catalog.  Its JSON summary is insufficient
-as a gate: it can report ten PASSes while result rows are absent, duplicated,
+as a gate: it can report every case as PASS while result rows are absent, duplicated,
 or skipped.  This checker validates the rows themselves.
 """
 
@@ -47,6 +47,7 @@ EXPECTED_CASE_IDS = frozenset(
         "case131_rtti_mode_flip",
         "case132_threadsafe_statics_flip",
         "case133_tls_model_flip",
+        "case214_calling_convention_macro_redefined_after_use",
     }
 )
 EXPECTED_RESULT_COUNT = len(EXPECTED_CASE_IDS)

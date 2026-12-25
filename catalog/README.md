@@ -102,7 +102,7 @@ Commands below use `PYTHONPATH=.`.
 | Runtime smoke | `PYTHONPATH=. python skills-src/evaluation/validation/scripts/run_example_runtime_smoke.py --json` | Linux proof run | 232 catalog cases | 102 DEMONSTRATED / 85 NO_RUNTIME_SIGNAL / 45 SKIP | Passing; no BUILD_ERROR. The runner now compares each app's baseline exit code against a per-case `runtime_baseline_exit` in `ground_truth.json` (default 0) instead of hardcoding zero, so apps that deliberately return a computed value (e.g. case111's `ets(42).local()` returning `42`) are no longer misread as a broken baseline. No case shows a signal against its own baseline library (`BASELINE_SIGNAL`), so every DEMONSTRATED is a v2-only effect — see "Known validation gaps" below for case06's rewrite |
 | Release headers | `ABICHECK_TRUSTED_SOURCE_SMOKE_RUN=1 python tests/validate_examples.py --artifact-variant release-headers --json` | CI Linux artifact | 232 catalog cases | 188 PASS / 1 XFAIL / 43 SKIP | Informational; the false-risk regression on `case61_var_added` (`exported_object_alignment_reduced`) is fixed — CastXML now resolves a variable's natural type alignment as declared-alignment corroboration even without an explicit `alignas` override. Without the env var, the same 7 cases SKIP instead |
 | Stripped headers | `ABICHECK_TRUSTED_SOURCE_SMOKE_RUN=1 python tests/validate_examples.py --artifact-variant stripped-headers --json` | CI Linux artifact | 232 catalog cases | 184 PASS / 4 FAIL / 1 XFAIL / 43 SKIP | Informational; reduced-evidence signal-loss backlog and header-less `UNCONFIRMED` cases (below). Without the env var, the same 7 cases SKIP instead |
-| Build/source proof | `ABICHECK_TRUSTED_SOURCE_SMOKE_RUN=1 python tests/validate_examples.py case01 case04 case28 case40 case98 case105 case122 case129 case130 case131 case132 case133 --artifact-variant build-source --json` | CI Linux artifact | 12 representative cases | 12 PASS | Required release proof; includes L3 C++ floor and L4 concept/template regressions. Not full L3-L5 catalog coverage — see "Known validation gaps" |
+| Build/source proof | `ABICHECK_TRUSTED_SOURCE_SMOKE_RUN=1 python tests/validate_examples.py case01 case04 case28 case40 case98 case105 case122 case129 case130 case131 case132 case133 case214 --artifact-variant build-source --json` | CI Linux artifact | 13 representative cases | 13 PASS | Required release proof; includes L3 C++ floor and L4 concept/template regressions. Not full L3-L5 catalog coverage — see "Known validation gaps" |
 
 Counts above are from the most recent full catalog run this table was refreshed against; re-run
 the `Examples Validation` workflow and update this table whenever the catalog size or a lane's
@@ -152,11 +152,11 @@ the way it previously did (stale at a 169-case catalog for several releases).
   The one declared escape hatch is a case-level `known_gap`: it only turns a verdict
   mismatch into `XFAIL` (not a silent PASS) when `ground_truth.json` explicitly records
   the gap (`docs/contribute/examples-validation-runbook.md`).
-- **Build/source coverage is a 10-case lane, not every L3/L4/L5 catalog entry —**
+- **Build/source coverage is a 13-case lane, not every L3/L4/L5 catalog entry —**
   **but it is every entry that lane *can* prove.** `--artifact-variant build-source`
-  needs a real compilable `v1`/`v2` pair; of the catalog's L3/L4/L5 cases, only 7
-  are `single-library`-owned (`case98`, `case105`, `case122`, `case130`-`case133`)
-  and all 7 are in `BUILD_SOURCE_PROOF_CASES` (plus `case01`/`case04`/`case129` as
+  needs a real compilable `v1`/`v2` pair; of the catalog's L3/L4/L5 cases, only 8
+  are proven this way (`case98`, `case105`, `case122`, `case130`-`case133`, `case214`)
+  and all 8 are in `BUILD_SOURCE_PROOF_CASES` (plus `case01`/`case04`/`case28`/`case40`/`case129` as
   L0/L1 regression smoke for the variant itself). The other 15 L3-L5 cases are
   `g20`/`l3l4l5`/`reconcile`-owned: they ship committed snapshot fixtures instead
   of compilable sources by design (some, like `case160`-`162`'s L5 source-graph

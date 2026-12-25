@@ -85,3 +85,28 @@ def test_a_unit_packed_by_an_option_states_no_natural_alignment(tmp_path: Path) 
         assert record.alignment_bits in (None, truth[record.name] * 8), record.name
         layout = snap.declarations.debug_layout.structs[record.name]
         assert layout.alignment in (0, truth[record.name]), record.name
+
+
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+@pytest.mark.parametrize(
+    ("options", "packed"),
+    [
+        (("-fpack-struct=1",), True),
+        (("-fno-pack-struct", "-fpack-struct"), True),
+        (("-fpack-struct=1", "-fno-pack-struct"), True),
+        (("-fpack-struct", "-fno-pack-struct"), False),
+        ((), False),
+    ],
+)
+def test_no_alignment_is_guessed_for_a_build_that_packs_records(
+    tmp_path: Path, compiler: str, options: tuple[str, ...], packed: bool
+) -> None:
+    """``Short`` fits its natural layout, so only the option says it is packed;
+    Clang's debug information never does."""
+    _, truth = _build(tmp_path, compiler, *options)
+    snapshot = dump(tmp_path / "librec.so", [], [], "1", "c", gcc_option_tokens=options)
+    records = {t.name: t.alignment_bits for t in snapshot.declarations.types}
+    assert truth["Short"] == (1 if packed else 2)
+    for name in _NAMES:
+        assert records[name] in (None, truth[name] * 8), name
+    assert (records["Short"] is None) == packed

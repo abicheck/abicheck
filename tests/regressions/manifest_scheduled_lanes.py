@@ -100,6 +100,35 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="extraction.known_build_option_not_told_to_debug_reader",
+        invariant=(
+            "A build option the dump was given limits what its debug reader may "
+            "infer. Clang never writes -fpack-struct, so a packed record with "
+            "well-placed members was given a natural alignment that replaced "
+            "the one measured from the headers."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_dwarf_record_alignment_integration.py",),
+        axes={
+            "compiler": ("gcc", "clang"),
+            "options": ("packed", "packed last", "cancelled", "none"),
+        },
+    ),
+    BugClass(
+        id="compare.bare_alias_pairs_two_typedefs",
+        invariant=(
+            "Two sides are compared by one typedef, not by one bare name. A new "
+            "std header made another class's `pointer` the one kept, and the "
+            "pair read as a handle whose type changed."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_pattern_verdicts.py",),
+        axes={
+            "qualified_names": ("both sides", "old only", "new only"),
+            "typedef": ("changed", "added", "replaced", "unchanged"),
+        },
+    ),
+    BugClass(
         id="extraction.declared_entity_dropped_with_its_definition",
         invariant=(
             "An entity that debug information only declares is present with its "
