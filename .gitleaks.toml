@@ -39,6 +39,6 @@ regexTarget = "line"
 regexes = ['''^\s*"abicheck/[A-Za-z0-9_/]+\.py": "[0-9a-f]{64}",?\s*$''']
 
 [[allowlists]]
-description = "File names of ELF shared libraries (`libxapian.so.30.12.3`), listed in research tables"
+description = "Versioned shared library file names (`libxapian.so.30.12.3`) read as an `api` value"
 regexTarget = "secret"
-regexes = ['''^lib[A-Za-z0-9_+.-]+\.so(\.[0-9]+)*$''']
+regexes = ['''^lib[A-Za-z0-9_+-]+\.so(\.[0-9]+)+$''']
