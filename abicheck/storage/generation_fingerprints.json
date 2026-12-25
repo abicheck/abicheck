@@ -3,7 +3,7 @@
     "files": {
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "f8343acc02714aea39a6c278a4560189831352d9e6d9fdd49e7c4c33b0284f25",
-      "abicheck/dumper.py": "c06de0fea282e380479e9ec8620188fa2612dcf95ec1a11e7150845668ddae2b",
+      "abicheck/dumper.py": "3cbc8b9dd0646045fd074435444ff0496684a75b302c4a5cb38e96607b0ff71d",
       "abicheck/dumper_clang.py": "5c0c70aae8f9f15dd90dd10b4fbee999f3cee91e24bd1438d98662ae195c8510",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
       "abicheck/dwarf_metadata.py": "138cafcfffac2fa6f3fc4b36dfda795f9cbc281b6475c82a898e270cac19ee2b",
@@ -83,7 +83,7 @@
       "abicheck/extract/dwarf_units.py": "3c27079090dd323b2cf43cedbf1c4601c3a1e8d1521c6c79ab6d7a893e463d74",
       "abicheck/extract/dwarf_unnamed_records.py": "c86b57aed70514ea46b84d89ea1d137bd72700e698dcca6c4f37f796ee24067e",
       "abicheck/extract/dwarf_value_abi_trait.py": "8e267721de59192b610d835d597c09a66e1e0369338e59a950e8b79c54692af2",
-      "abicheck/extract/dwarf_variable_alignment.py": "b905f960168dc085fecba1956d33de9ae0af1a38a2ebebe48616e47a78a92c79",
+      "abicheck/extract/dwarf_variable_alignment.py": "c77c66641b3d44e5b2fd4ed153ba38105db4b2521ec9f7f9958ccb24939ef6a2",
       "abicheck/extract/dwarf_vptr_resolution.py": "756dfe22e692c77de3b06fa3d86959b4e1c1bdd0d3729fae66743e923bbc2a68",
       "abicheck/extract/dwarf_vtable_completeness.py": "dc79514f133a5368be0b04bb31e3863337b876c1ba017c4b3023eb1609e1a4c2",
       "abicheck/extract/elf_abi_flags.py": "426d6d97328e32071a84422c130bdefebe31cee85a91146efe8c01f7ce97d87f",
@@ -402,7 +402,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "f5cc52c2a10ef4bc5c6f4bc89b68470cc69f06409a44378af53302629e500db5",
+    "fingerprint": "8521dffdd1054ac44dc883bff982b658393c0207f710898801597ae7f6306d35",
     "generation": 150,
     "pending_release": true,
     "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Keep the members of an unnamed aggregate that carries an attribute in clang. Source-name rows for inline namespaces, friend classes and more contract attributes, on both backends and for C; CastXML drops implicit members of private nested classes. Inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code. The Clang backend finds a result's typedef in the base classes. The header graph records the bodies of inline functions, and public macros carry their definitions. Record friend function templates and the friends of class templates, the layout of a class in an inline namespace beside its namesake, the members CastXML hides of a private class that a public member hands out, attributes behind the macros of sys/cdefs.h, and the heads, layouts, instances and specializations of templates; conditional explicit specifiers of member templates and partial specializations. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates. Rows for private classes a member hands out, noexcept in template heads, equality bounds, sizeof as a constant and the parameters that auto invents. Rows for nodiscard types and typedef attributes, and the DWARF typedefs of the stored signatures. Preserve ordinary qualified aliases and resolve proven unary transforms in CastXML. Leave record alignment undecided for a dump given -fpack-struct."

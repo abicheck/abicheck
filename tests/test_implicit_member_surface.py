@@ -302,7 +302,7 @@ def test_an_implicit_member_another_declaration_serves_is_not_removed(
     gone: Function, offered: list[Function], served: bool
 ) -> None:
     old = {gone.mangled: gone, "f": _user_fn("f")}
-    kept = drop_replaced_implicit_members(old, {f.mangled: f for f in offered})
+    kept = drop_replaced_implicit_members(old, {f.mangled: f for f in offered}, {})
     assert (gone.mangled not in kept) is served
     assert "f" in kept
 
@@ -316,8 +316,8 @@ def test_a_specialization_has_one_owner_under_both_spellings() -> None:
         "V", "_ZN1VIlEC1ERKS0_", "const V<long>&", is_compiler_generated=False
     )
     old = {gone.mangled: gone}
-    assert drop_replaced_implicit_members(old, {declared.mangled: declared}) == {}
-    assert drop_replaced_implicit_members(old, {other.mangled: other}) == old
+    assert drop_replaced_implicit_members(old, {declared.mangled: declared}, {}) == {}
+    assert drop_replaced_implicit_members(old, {other.mangled: other}, {}) == old
 
 
 def test_a_record_without_a_scope_may_be_its_namespaced_homonym() -> None:
