@@ -115,6 +115,22 @@ CASES = {
         "x.g()",
         None,
     ),
+    "method_template": (
+        "template <class T> int h() { return 1; }",
+        "template <class T> int h() { return 2; }",
+        "",
+        "",
+        "",
+        "type C::h",
+    ),
+    "method_template_called": (
+        "template <class T> int h() { return 1; }",
+        "template <class T> int h() { return 2; }",
+        "",
+        "int g() { return h<int>(); }",
+        "x.g()",
+        None,
+    ),
     "inline_method": (
         "int h() { return 1; }",
         "int h() { return 2; }",
@@ -174,7 +190,7 @@ def test_unused_members_leave_the_client_unchanged(name: str, tmp_path: Path) ->
         for r in _rows(old)
         if (subject and r.endswith(f"C::{subject}"))
         or (row is not None and r == row)
-        or (not subject and r.startswith("symbol"))
+        or (not subject and not r.startswith("closed"))
     }
     assert given == ({row} if row else set())
     same = _code(tmp_path, old, use) == _code(tmp_path, new, use)

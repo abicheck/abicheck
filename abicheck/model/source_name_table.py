@@ -68,7 +68,9 @@ C_LINKAGE_NAME = "c-linkage-name "
 NONPUBLIC_TYPE = "nonpublic-type "
 #: ``type <qualified name>`` or ``symbol <mangled name>`` of a private member
 #: that no public declaration, inline body or by-value storage refers to;
-#: ``values <qualified name>`` of an enumeration that only such storage names.
+#: ``values <qualified name>`` of an enumeration that only such storage names;
+#: ``closed <class>`` when only the class's own plain bodies reach its private
+#: constructors and mutable members.
 UNUSED_PRIVATE = "unused-private "
 #: Present when the scope families above were collected.
 SCOPES_MODELLED = "scopes-modelled"

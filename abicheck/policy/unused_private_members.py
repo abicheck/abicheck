@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ..compare.scope_lookup import function_name
 from ..model.export_index import (
     all_export_names,
     build_raw_export_index_from_elf,
@@ -20,6 +21,7 @@ from ..model.export_index import (
 from ..model.export_read import ExportReadState
 from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
 from ..model.source_name_table import SCOPES_MODELLED, UNUSED_PRIVATE, family_rows
+from ..model.vocabulary import AccessLevel
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -50,13 +52,22 @@ class UnusedPrivateMembers:
     symbols: frozenset[str] = frozenset()
     #: Enumerations that a private data member stores but no code reads.
     values: frozenset[str] = frozenset()
+    #: Private constructors that only their own class's bodies can call, and
+    #: the classes whose every ``mutable`` member only those bodies can write.
+    constructors: frozenset[str] = frozenset()
+    mutable_owners: frozenset[str] = frozenset()
 
     def concerns(self, change: Change) -> bool:
         if change.symbol in self.symbols:
             return True
-        if not (self.types or self.values) or change.entity_id is None:
+        # The headers that hold every such use still compile.
+        if change.kind.value == "ctor_explicit_added":
+            return change.symbol in self.constructors
+        if change.entity_id is None:
             return False
         name = render_display_name_or_leaf(change.entity_id)
+        if change.kind.value == "field_lost_mutable" and name in self.mutable_owners:
+            return True
         if name in self.values:
             return change.kind.value in _ENUMERATOR_KINDS
         while name not in self.types:
@@ -86,7 +97,9 @@ def unused_private_members(snap: AbiSnapshot) -> UnusedPrivateMembers:
     table = snap.cxx_source_names or {}
     if SCOPES_MODELLED not in table:
         return UnusedPrivateMembers()
-    names: dict[str, set[str]] = {"type": set(), "symbol": set(), "values": set()}
+    names: dict[str, set[str]] = {
+        kind: set() for kind in ("type", "symbol", "values", "closed")
+    }
     for row in family_rows(table, UNUSED_PRIVATE):
         kind, _, name = row.partition(" ")
         if kind in names:
@@ -95,4 +108,20 @@ def unused_private_members(snap: AbiSnapshot) -> UnusedPrivateMembers:
         types=frozenset(names["type"]),
         symbols=_unlinkable(snap, names["symbol"]),
         values=frozenset(names["values"]),
+        constructors=frozenset(
+            function.mangled
+            for function in snap.declarations.functions
+            if function.access == AccessLevel.PRIVATE
+            and function_name(function).removesuffix("::{ctor}") in names["closed"]
+        ),
+        mutable_owners=frozenset(
+            name
+            for record in snap.declarations.types
+            if (name := record.qualified_name or record.name) in names["closed"]
+            and all(
+                member.access == AccessLevel.PRIVATE
+                for member in record.fields
+                if member.is_mutable
+            )
+        ),
     )

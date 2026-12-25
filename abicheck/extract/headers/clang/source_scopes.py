@@ -113,9 +113,15 @@ class _Scopes:
         #: function names each class befriends.
         self._befriends: set[str] = set()
         self._friends: dict[str, set[str]] = defaultdict(set)
+        #: Class -> file, for a class with a private constructor or mutable
+        #: member; and those with a member template, whose uses an
+        #: instantiation decides.
+        self._guarded: dict[str, str] = {}
+        self._generic: set[str] = set()
         self._namespace(root, (), "", False)
         self._emit_offers()
         self._emit_c_names()
+        self._emit_closed()
         if self._private:
             self._emit_unused(root)
 
@@ -196,6 +202,8 @@ class _Scopes:
                 self._friends[owner].update(functions)
                 if not functions:
                     self._befriends.add(owner)
+            if str(kind).endswith("TemplateDecl"):
+                self._generic.add(owner)
             if name and effective != "private":
                 self._shared.add((owner, name))
             if name and not child.get("isImplicit"):
@@ -225,7 +233,9 @@ class _Scopes:
         owner: str,
         file: str,
     ) -> None:
-        if kind in _RECORDS | _ALIASES | {"EnumDecl"}:
+        if kind == "CXXConstructorDecl" or node.get("mutable"):
+            self._guarded.setdefault(owner, file)
+        elif kind in _RECORDS | _ALIASES | {"EnumDecl", "FunctionTemplateDecl"}:
             row = f"type {qualified}"
             self._private.setdefault(row, (owner, name, file))
             if kind == "EnumDecl":
@@ -261,6 +271,16 @@ class _Scopes:
                     self.entries.append((keys.C_LINKAGE_NAME + name, symbol, file))
 
     # -- private members nothing outside the class's private part refers to
+
+    def _emit_closed(self) -> None:
+        for owner, file in self._guarded.items():
+            befriending = self._befriends | {o for o, f in self._friends.items() if f}
+            if not any(
+                _within(owner, scope) or _within(scope, owner)
+                for scope in befriending | self._generic
+            ):
+                row = f"{keys.UNUSED_PRIVATE}closed {owner}"
+                self.entries.append((row, "", file))
 
     def _emit_unused(self, root: dict[str, Any]) -> None:
         references = _References(self._private, self._enumerated)

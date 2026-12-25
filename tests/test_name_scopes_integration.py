@@ -365,6 +365,51 @@ CASES = {
         _F,
         _F,
     ),
+    "private_template_method_removed": Case(
+        _P % "template <class T> int h() { return 1; }", _P % "", _C_USE, CLEAN, _F, _F
+    ),
+    "private_constructor_explicit": Case(
+        _P % "C(int) {}", _P % "explicit C(int) {}", _C_USE, CLEAN, _F, _F
+    ),
+    "private_member_lost_mutable": Case(
+        _P % "mutable int m;", _P % "int m;", _C_USE, CLEAN, _F, _F
+    ),
+    "public_member_lost_mutable": Case(
+        "class C { mutable int p; public: mutable int m; int f(); };",
+        "class C { mutable int p; public: int m; int f(); };",
+        "void c(const C &x) { x.m = 1; }",
+        SOURCE,
+        _F,
+        _F,
+    ),
+    "private_member_lost_mutable_for_a_template": Case(
+        "class C { mutable int m; public: template <class T> void g(T t) const "
+        "{ m = t; } int f(); };",
+        "class C { int m; public: template <class T> void g(T t) const "
+        "{ m = t; } int f(); };",
+        "void c(const C &x) { x.g(1); }",
+        SOURCE,
+        _F,
+        _F,
+    ),
+    "public_constructor_explicit": Case(
+        "class C { public: C(int) {} int f(); };",
+        "class C { public: explicit C(int) {} int f(); };",
+        "int c() { C x = 1; return x.f(); }",
+        SOURCE,
+        _F,
+        _F,
+    ),
+    "private_constructor_explicit_for_a_template": Case(
+        "class C { C(int) {} public: template <class T> static C g(T t) "
+        "{ return t; } int f(); };",
+        "class C { explicit C(int) {} public: template <class T> static C g(T t) "
+        "{ return t; } int f(); };",
+        "int c() { return C::g(1).f(); }",
+        SOURCE,
+        _F,
+        _F,
+    ),
     "private_virtual_method_removed": Case(
         _P % "virtual int h() { return 1; }",
         _P % "",
