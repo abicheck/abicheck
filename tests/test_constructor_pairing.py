@@ -35,6 +35,8 @@ _CHANGED = ChangeKind.FUNC_PARAMS_CHANGED
 # -- against the compiler
 
 _PRELUDE = """#pragma once
+namespace one { typedef int V; }
+namespace two { typedef double V; }
 namespace a { struct T { int x; }; }
 namespace b { struct T { int x; }; }
 typedef int Ms;
@@ -53,6 +55,15 @@ _CLASSES = {
     "Record": ("Record(const a::T &);", "Record(const Alias &);", True),
     "Set": ("Set(int); Set(double);", "Set(Ms); Set(double);", False),
     "Both": ("Both(int); Both(const char *);", "Both(Ms); Both(Str);", False),
+    "Scoped": ("Scoped(int);", "Scoped(one::V);", True),
+    "Pointer": ("Pointer(int *, a::T *);", "Pointer(Ms *, Alias *);", True),
+    "Callback": ("Callback(int (*)(int));", "Callback(Ms (*)(Ms));", True),
+    "Several": (
+        "Several(int, a::T); Several(double);",
+        "Several(Ms, Alias); Several(two::V);",
+        False,
+    ),
+    "Rescoped": ("Rescoped(one::V);", "Rescoped(two::V);", True),
     "Widened": ("Widened(int);", "Widened(Wide);", True),
     "Moved": ("Moved(a::T);", "Moved(b::T);", True),
     "Longer": ("Longer(int);", "Longer(int, int = 0);", True),

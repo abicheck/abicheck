@@ -199,6 +199,8 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.covariant_return::_record::affix.removeprefix:'::'": "spelling",
     "abicheck.compare.covariant_return::_records_named::affix.endswith:f'::{name}'": "spelling",
     "abicheck.compare.overload_exact_match::tie_of::affix.startswith:'_Z'": "grammar",
+    "abicheck.policy.export_surface_changes::_LibraryFriends.defines::affix.removeprefix:FRIEND_CLASS": "own_format",
+    "abicheck.policy.export_surface_changes::_LibraryFriends.defines::affix.startswith:FRIEND_CLASS": "own_format",
     "abicheck.compare.cxx_type_identity::<module>::re:'(0|[1-9]\\\\d*|0[xX][0-9a-fA-F]+)[uUlLzZ]*'": "spelling",
     "abicheck.compare.cxx_type_identity::<module>::re:'\\\\s*(\\\\.\\\\.\\\\.|::|&&|[A-Za-z_]\\\\w*|\\\\d\\\\w*|[-*&()\\\\[\\\\],<>])'": "spelling",
     "abicheck.compare.cxx_type_identity::<module>::re:'__param_(\\\\d+)'": "own_format",

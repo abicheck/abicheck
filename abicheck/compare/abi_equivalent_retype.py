@@ -82,7 +82,6 @@ from .parameter_facts import (
     pointee_qualifier_changes,
     return_pointee_qualifier_changes,
 )
-from .respelled_constructors import drop_respelled_constructors
 from .slot_types import UNREAD_DEFAULT, SlotPair, SlotTypes, Written
 from .typedef_respelling import respelled_typedef_positions
 from .typedef_type_identity import pointer_depth
@@ -525,7 +524,7 @@ def refine_abi_equivalent_retypes(
     result: list[Change] = []
     stated: set[tuple[object, ...]] = set()
     index = SlotTypes(old, new)
-    for change in drop_respelled_constructors(changes, old, new, index):
+    for change in changes:
         if _c_field_typedef_respelling(change, old, new, index):
             continue
         if (

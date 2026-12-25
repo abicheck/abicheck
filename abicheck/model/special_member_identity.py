@@ -80,7 +80,6 @@ if TYPE_CHECKING:
     from .declarations import Function
 
 __all__ = [
-    "constructor_signature",
     "SpecialMemberLinkerNames",
     "resolve_special_member_linker_names",
     "special_member_variant_aliases",
@@ -274,17 +273,6 @@ def _placeholder(
     if is_synthetic_dtor_key(key) and len(key) > 1:
         return _DTOR, key[1:], ()
     return None
-
-
-def constructor_signature(
-    key: str, typedefs: Mapping[str, str]
-) -> tuple[str, tuple[str, ...]] | None:
-    """``(qualified class, parameters)`` of a castxml constructor key, each
-    parameter read through *typedefs* and spelled without its scope."""
-    parsed = _placeholder(key, typedefs)
-    if parsed is None or parsed[0] != _CTOR or "<" in parsed[1]:
-        return None
-    return parsed[1:]
 
 
 def resolve_special_member_linker_names(
