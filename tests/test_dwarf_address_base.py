@@ -103,3 +103,23 @@ def test_a_unit_whose_range_list_indexes_a_table_keeps_the_order() -> None:
     assert tops_bases(data, "little", tops) == dict(zip((0, 10, 20), bases))
     # One unit without code among several with range lists: nothing is certain.
     assert tops_bases(data, "little", [*tops, (30, {})]) == {}
+
+
+@pytest.mark.parametrize("units", [1, 3])
+@pytest.mark.parametrize("paired", [True, False])
+def test_units_beside_a_type_unit_read_the_same(units: int, paired: bool) -> None:
+    sections = _library(units)
+    abbrev = sections["debug_abbrev"][1][:-1] + bytes([2, 0x41, 0, 0, 0, 0])
+    body = (5).to_bytes(2, "little") + bytes([2, 8]) + bytes(4)
+    body += b"signatur" + (24).to_bytes(4, "little") + bytes([2])
+    type_unit = len(body).to_bytes(4, "little") + body
+    sections["debug_info"] = (0, type_unit + sections["debug_info"][1])
+    sections["debug_abbrev"] = (0, abbrev)
+    if not paired:
+        extra = _table(0x9000) + _table(0xA000) + _table(0xB000)
+        sections["debug_addr"] = (0, sections["debug_addr"][1] + extra)
+    info = dwarf_info(sections, arch="x64", address_size=8)
+    assert info._abicheck_linked is not None
+    ranges = read_cu_units(info).code_ranges
+    expected = [(0x1000 * (n + 1), 0x1000 * (n + 1) + 0x10) for n in range(units)]
+    assert ranges == (expected if paired else None)
