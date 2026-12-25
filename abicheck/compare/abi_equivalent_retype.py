@@ -76,7 +76,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from enum import IntEnum
-from functools import cached_property, partial
+from functools import partial
 from typing import NamedTuple, cast
 
 from ..model.abi_fundamental import (
@@ -409,6 +409,7 @@ class _Index:
         self._char_signs: tuple[FundamentalEncoding | None, ...] | None = None
         #: Whether both sides were parsed as C.
         self.c_mode = old.language_profile == new.language_profile == "c"
+        self.sysv_amd64 = abi_of(old) == abi_of(new) == SYSV_AMD64
         #: Both sides' function for a symbol.
         self.functions = Computed(self._functions)
         #: Whether both written types of a symbol are looked up at file scope.
@@ -476,10 +477,6 @@ class _Index:
     def _pointer_texts(self, slot: _Slot) -> tuple[str, str] | None:
         pair = self.c_types[slot]
         return pointer_spellings(*pair) if pair else None
-
-    @cached_property
-    def sysv_amd64(self) -> bool:
-        return abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
 
     def _decimal_value(
         self, snap: AbiSnapshot, value: AbiFundamental | None, spelling: str | None

@@ -2119,7 +2119,6 @@
   "abicheck/comparability_sequences.py::scope_header_delta",
   "abicheck/compare/abi_equivalent_retype.py::_Index._decimal_value",
   "abicheck/compare/abi_equivalent_retype.py::_Index.field",
-  "abicheck/compare/abi_equivalent_retype.py::_Index.sysv_amd64",
   "abicheck/compare/abi_equivalent_retype.py::_c_record_field_target",
   "abicheck/compare/abi_equivalent_retype.py::_field_relation",
   "abicheck/compare/abi_equivalent_retype.py::_function_relation",
