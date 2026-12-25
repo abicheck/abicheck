@@ -1208,7 +1208,6 @@ def func_signature_cv_only_differ(old_type: str, new_type: str) -> bool:
         differ only by ``const``/``volatile`` tokens, including a top-level
         BY-VALUE difference (``int`` -> ``volatile int``) that
         :func:`cv_qualifiers_only_differ` deliberately excludes.
-
     DO NOT use this for an ordinary field/variable comparison — a top-level
         by-value cv change on THOSE is intentionally treated as a source-level
         contract change (see :func:`cv_qualifiers_only_differ`'s own docstring
