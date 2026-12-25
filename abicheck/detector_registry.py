@@ -52,6 +52,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from .compare.abi_equivalent_retype import refine_abi_equivalent_retypes
+from .compare.canonical_slot_types import drop_same_type_respellings
 from .compare.conflicting_debug_records import (
     further_changes,
     merged_results,
@@ -386,6 +387,9 @@ class DetectorRegistry:
         changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
     ) -> list[Change]:
         """*changes* restated from what both sides of their own round declare."""
+        # First: a slot whose type is only written in another way did not change
+        # (compare/canonical_slot_types.py), so no later pass has to grade it.
+        changes = drop_same_type_respellings(changes, old, new)
         # Schema v69: a retype between ABI-identical fundamental types is re-kinded
         # from the slot facts both sides carry, once every detector has emitted
         # (compare/abi_equivalent_retype.py). It reads both declarations, so it

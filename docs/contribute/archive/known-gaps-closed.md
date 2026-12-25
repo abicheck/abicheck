@@ -16,6 +16,17 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### A C++ result or member respelled through a scoped typedef gated as a type change (closed 2026-12-25)
+
+A result, field, base, variable, alias or CastXML constructor parameter that a
+header spelled in another way (`handle` for `void *`, `sycl::buffer<float, 1>`
+for `sycl::buffer<float>`) read as a type change at exit 4. Both header
+frontends now record the canonical type of each such slot, resolved from the
+Clang AST (`extract/headers/clang/canonical_types.py`, the `canonical-type`
+rows of `model/source_name_table.py`), and `compare/canonical_slot_types.py`
+drops the change when both sides have equal rows. Regressions:
+`tests/test_canonical_slot_types.py` and the SYCL surface receipt.
+
 ### DWARF encodings and debug levels that lost evidence without saying so (closed 2026-12-24)
 
 Seven gaps shared one cause: the DWARF readers saw only the plain `-g`,

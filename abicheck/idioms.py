@@ -149,6 +149,10 @@ def _record_is_opaque_candidate(rec: RecordType) -> bool:
     # Load-bearing: the definition must be hidden in the public include closure.
     if not rec.is_opaque:
         return False
+    # A specialization that nothing instantiated is incomplete too, although the
+    # headers define its template: every caller can complete it.
+    if rec.name.endswith(">"):
+        return False
     return not any(f.access.name == "PUBLIC" for f in rec.fields)
 
 

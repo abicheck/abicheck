@@ -67,10 +67,11 @@ from .function_signature_context import (
     contextual_signature,
     return_spellings_differ,
 )
+from .injected_class_parameter import names_own_class
 from .noexcept_change import noexcept_changes
 from .parameter_facts import ParameterView, parameter_view
 from .parameter_spellings import paired_parameter_spellings
-from .typedef_respelling import all_respelled
+from .typedef_respelling import all_respelled, encodes_result
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -322,6 +323,7 @@ def _return_changes(
     if verdict is False or (
         verdict is None
         and (r_old == r_new or not return_spellings_differ(r_old, r_new, is_llp64))
+        or encodes_result(mangled)
     ):
         if bool(old.resolved_return_spelling) != bool(new.resolved_return_spelling):
             _decline(mangled, "contextual return type", False)
@@ -406,14 +408,15 @@ def _params_changes(
         )
     o_kinds = old.param_kinds or ("",) * len(o_types)
     n_kinds = new.param_kinds or ("",) * len(n_types)
-    if len(o_types) != len(n_types):
-        changed = True
-    else:
+    if len(o_types) == len(n_types):
         pairs = enumerate(zip(o_types, n_types, o_kinds, n_kinds))
         diff = [i for i, p in pairs if _param_differs(*p, is_llp64)]
-        changed = bool(diff) and not all_respelled(mangled, o_types, n_types, diff)
-    if not changed:
-        return []
+        if (
+            not diff
+            or all_respelled(mangled, o_types, n_types, diff)
+            or names_own_class(mangled, o_types, n_types)
+        ):
+            return []
     return [
         make_change(
             ChangeKind.FUNC_PARAMS_CHANGED,

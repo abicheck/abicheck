@@ -58,7 +58,11 @@ from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
 )
 from .headers.clang.record_reexports import record_reexports
-from .headers.clang.source_names import public_source_names, source_name_entries
+from .headers.clang.source_names import (
+    public_header_predicate,
+    public_source_names,
+    source_name_entries,
+)
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_defined_class_templates,
@@ -335,6 +339,8 @@ def _source_names(parser: object, producer: str) -> dict[str, str] | None:
     from xml.etree.ElementTree import Element
 
     root = getattr(parser, "_root", None)
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
     if producer == "castxml" and isinstance(root, Element):
         entries = load_clang_semantics(root).source_names
     elif (
@@ -342,13 +348,15 @@ def _source_names(parser: object, producer: str) -> dict[str, str] | None:
         and isinstance(root, dict)
         and getattr(parser, "_is_cxx", False)
     ):
-        entries = source_name_entries(root)
+        entries = source_name_entries(
+            root, public_header_predicate(headers, directories)
+        )
     else:
         return None
     return public_source_names(
         entries,
-        getattr(parser, "_pub_header_segs", []),
-        getattr(parser, "_pub_dir_segs", []),
+        headers,
+        directories,
         bool(getattr(parser, "_have_public_set", False)),
     )
 

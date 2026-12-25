@@ -51,6 +51,7 @@ from typing import TYPE_CHECKING
 from abicheck.compare.overload_signature import format_overload_key, overload_keys
 
 from .compare import instantiation_replacement as ir
+from .compare.canonical_slot_types import drop_same_type_respellings
 from .compare.naming_conventions import (
     _INTERNAL_TEMPLATE_NAMESPACES as _INTERNAL_TEMPLATE_NAMESPACES,
     INTERNAL_TEMPLATE_LEAK,
@@ -1271,4 +1272,4 @@ def detect_template_patterns(
     out.extend(detect_overload_set_rerouted(old, new))
     out.extend(detect_mandatory_template_param_added(old, new))
     out.extend(detect_unspecified_return_now_named(old, new))
-    return defer_to_pattern_rows(out, old, new)
+    return drop_same_type_respellings(defer_to_pattern_rows(out, old, new), old, new)

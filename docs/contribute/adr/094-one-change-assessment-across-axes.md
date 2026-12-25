@@ -19,6 +19,13 @@ gate. The existing `call_axis_shadow` report remains an explanation of
 the call and effective verdict. No report is read back as proof.
 See the [upgrade notes](../../start/upgrading-to-0.9.md) for the exit change.
 
+**2026-12-25 amendment.** Reordered parameters are a sixth form. The proof
+needs each named argument to keep its register, so it holds only when no two
+arguments of one register class trade places, such as `(long, float)` to
+`(float, long)`. A `float` argument joins the modelled representations; a `float`
+result does not. The evidence is `formal/lean/AbiLean/SyclEvolution.lean` and its
+clients, built with g++ and DPC++ and run with both libraries.
+
 Governed by and extending:
 
 - [ADR-009](009-verdict-system-and-exit-codes.md): verdicts and exit codes, whose mapping is unchanged.

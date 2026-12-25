@@ -202,15 +202,15 @@ def detect_sycl_overload_set_removal(
         ):
             continue
         by_entity[sycl_entity_stem(fn)].append(fn)
-    # Surviving non-SYCL siblings give us confidence that the family
-    # was withdrawn deliberately (DPC++ build disabled), not that the
-    # whole algorithm was deleted. Use the same qualified key.
-    surviving_non_sycl: set[str] = set()
-    for fn in new_funcs:
-        if not SYCL_QUEUE_OVERLOAD.matches(
-            fn, type_qualified_index=type_qualified_index
-        ):
-            surviving_non_sycl.add(sycl_entity_stem(fn))
+    # A non-SYCL sibling on both sides shows a withdrawal; a new one, a replacement.
+    kept = {f.mangled for f in old_funcs} & new_mangled
+    takes_queue = SYCL_QUEUE_OVERLOAD.matches
+    surviving_non_sycl = {
+        sycl_entity_stem(fn)
+        for fn in new_funcs
+        if fn.mangled in kept
+        and not takes_queue(fn, type_qualified_index=type_qualified_index)
+    }
     findings: list[Change] = []
     suppressed: set[str] = set()
     affected_unq: list[str] = []

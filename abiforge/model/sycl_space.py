@@ -21,6 +21,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from abiforge.model.sycl_wider_families import (
+    NOT_CLASSES,
+    WIDER_FAMILIES,
+    WIDER_INCLUDES,
+    WIDER_UNCOPYABLE,
+)
+
 _AS = "sycl::access::address_space::"
 _DECORATED = "sycl::access::decorated::"
 _MODE = "sycl::access_mode::"
@@ -215,6 +222,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
         "sycl::ext::oneapi::experimental::device_global<int>",
         "sycl::ext::oneapi::experimental::device_global<long>",
     ),
+    **WIDER_FAMILIES,
 }
 
 #: How a slot passes its type. ``*`` after a type is a pointer to it.
@@ -228,8 +236,8 @@ TRANSPORTS: dict[str, str] = {
 }
 
 #: States that cannot be copied, so no function takes or returns them by value.
-_UNCOPYABLE = ("sycl::handler", "sycl::specialization_id<")
-_SCALARS = frozenset({"float", "double", "std::size_t"})
+_UNCOPYABLE = ("sycl::handler", "sycl::specialization_id<", *WIDER_UNCOPYABLE)
+_SCALARS = frozenset({"float", "double", "std::size_t"}) | NOT_CLASSES
 
 
 def copyable(state: str) -> bool:
@@ -258,6 +266,8 @@ class Position:
     definition: str = ""
     by_value: bool = False
     needs_class: bool = False
+    #: A header that the position's own text needs.
+    include: str = ""
 
     def admits(self, *states: str) -> bool:
         return all(
@@ -314,6 +324,62 @@ POSITIONS: tuple[Position, ...] = (
     ),
     Position("inline_function", "inline void take({const_lvalue} slot) {{}}"),
     Position("alias", "using Slot = {value};"),
+    Position(
+        "reference_result",
+        "{const_lvalue} get();",
+        "{const_lvalue} get() {{ throw 0; }}",
+    ),
+    Position("pointer_result", "{pointer} get();", "{pointer} get() {{ throw 0; }}"),
+    Position(
+        "static_member",
+        "struct Api {{ static {pointer}slot; }};",
+        "{pointer}Api::slot = nullptr;",
+    ),
+    Position(
+        "const_method",
+        "struct Api {{ void take({const_lvalue} slot) const; }};",
+        "void Api::take({const_lvalue}) const {{}}",
+    ),
+    Position(
+        "operator",
+        "struct Api {{ Api &operator<<({const_lvalue} slot); }};",
+        "Api &Api::operator<<({const_lvalue}) {{ return *this; }}",
+    ),
+    Position(
+        "conversion_operator",
+        "struct Api {{ explicit operator {value}() const; }};",
+        "Api::operator {value}() const {{ throw 0; }}",
+        by_value=True,
+    ),
+    Position(
+        "template_instance",
+        "template <class T> void take(T const &slot);\n"
+        "extern template void take<{value}>({const_lvalue});",
+        "template <class T> void take(T const &) {{}}\n"
+        "template void take<{value}>({const_lvalue});",
+    ),
+    Position(
+        "function_object",
+        "void take(const std::function<void({const_lvalue})> &slot);",
+        "void take(const std::function<void({const_lvalue})> &) {{}}",
+        include="functional",
+    ),
+    Position(
+        "array_field",
+        "struct Slot {{ {value} slot[2]; int tail; }};\nvoid take(Slot *slot);",
+        "void take(Slot *) {{}}",
+    ),
+    Position(
+        "bitfield_neighbour",
+        "struct Slot {{ unsigned lead : 3; {value} slot; unsigned tail : 5; }};\n"
+        "void take(Slot *slot);",
+        "void take(Slot *) {{}}",
+    ),
+    Position(
+        "pointer_field",
+        "struct Slot {{ {pointer}slot; int tail; }};\nvoid take(Slot *slot);",
+        "void take(Slot *) {{}}",
+    ),
 )
 POSITION_BY_NAME = {position.name: position for position in POSITIONS}
 
@@ -391,17 +457,20 @@ def cells(families: tuple[str, ...] = tuple(FAMILIES)) -> Iterator[Cell]:
 
 #: The further headers a family's spellings need. A standard library header is
 #: larger than a whole family, so no family includes one it does not use.
-_INCLUDES = {
+INCLUDES = {
     "runtime": ("sycl/async_handler.hpp",),
     "dependencies": ("vector",),
     "element": ("complex",),
+    **WIDER_INCLUDES,
 }
 
 
 def header(chosen: list[Cell], side: int) -> str:
     families = dict.fromkeys(cell.family for cell in chosen)
     includes = ["cstddef", "sycl/sycl.hpp"]
-    includes += [name for family in families for name in _INCLUDES.get(family, ())]
+    includes += [name for family in families for name in INCLUDES.get(family, ())]
+    used = dict.fromkeys(POSITION_BY_NAME[cell.position].include for cell in chosen)
+    includes = list(dict.fromkeys([*includes, *filter(None, used)]))
     return (
         "#pragma once\n"
         + "".join(f"#include <{name}>\n" for name in includes)

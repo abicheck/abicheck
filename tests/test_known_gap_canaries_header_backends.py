@@ -262,56 +262,6 @@ def test_case98_standard_floor_reads_partial_no_change_at_debug_headers(
     )
 
 
-# -- "A C++ result or member respelled through a scoped typedef still gates
-#    as a type change"
-
-
-def test_scoped_typedef_result_respelling_reads_as_a_return_change(
-    tmp_path: Path,
-) -> None:
-    """The same type under a namespace-scope alias is a breaking return change."""
-    _require("clang", "g++")
-    header = "namespace m {{ typedef void *handle; {result} open(int k); }}\n"
-    report = _compare_libraries(
-        tmp_path,
-        frontend="clang",
-        lang="c++",
-        sides=_write_pair(
-            tmp_path,
-            "c++",
-            (header.format(result="void *"), header.format(result="handle")),
-            '#include "api.h"\nvoid *m::open(int) { return 0; }\n',
-        ),
-        debug=False,
-    )
-    assert report["verdict"] == "BREAKING"
-    assert "func_return_changed" in _kinds(report)
-
-
-def test_a_result_with_its_default_template_argument_written_reads_as_a_return_change(
-    tmp_path: Path,
-) -> None:
-    """``Box<float>`` and ``Box<float, 1>`` are one type."""
-    _require("clang", "g++")
-    header = (
-        "template <class T, int N = 1> struct Box {{ T v[N]; }};\n{result} get();\n"
-    )
-    report = _compare_libraries(
-        tmp_path,
-        frontend="clang",
-        lang="c++",
-        sides=_write_pair(
-            tmp_path,
-            "c++",
-            (header.format(result="Box<float>"), header.format(result="Box<float, 1>")),
-            '#include "api.h"\nBox<float> get() { return {}; }\n',
-        ),
-        debug=False,
-    )
-    assert report["verdict"] == "BREAKING"
-    assert "func_return_changed" in _kinds(report)
-
-
 # -- "A complete type behind a pointer respelled through a typedef gates as a
 #    type change"
 

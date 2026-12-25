@@ -45,6 +45,7 @@ from ..diff_helpers import make_change
 from ..model import Function
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.surface_facts import is_export_confirmed_absent
 from ..model.synthetic_key import (
     SYNTHETIC_CTOR_KEY_PREFIX,
     is_synthetic_ctor_key,
@@ -483,6 +484,19 @@ def _old_scope_id(f: Function) -> str | None:
     return "::".join(resolved[0]) if resolved is not None else None
 
 
+def _never_exported(old_map: Mapping[str, Function]) -> set[str]:
+    """The scope ids whose every old declaration has no symbol in a read export
+    table: a header-only function has no symbol to rename."""
+    absent: dict[str, bool] = {}
+    for function in old_map.values():
+        scope = _old_scope_id(function)
+        if scope is not None:
+            absent[scope] = absent.get(scope, True) and is_export_confirmed_absent(
+                function
+            )
+    return {scope for scope, confirmed in absent.items() if confirmed}
+
+
 def emit_namespace_move_batches(
     groups: dict[tuple[str, str], list[tuple[str, str]]],
     old_map: Mapping[str, Function] | None = None,
@@ -527,6 +541,11 @@ def emit_namespace_move_batches(
     substitution itself) so the report is stable across runs and the dominant
     move leads.
     """
+    unexported = _never_exported(old_map or {})
+    groups = {
+        key: [pair for pair in pairs if pair[0] not in unexported]
+        for key, pairs in groups.items()
+    }
     changes: list[Change] = []
     for (old_seg, new_seg), pairs in sorted(
         groups.items(), key=lambda kv: (-len(kv[1]), kv[0])

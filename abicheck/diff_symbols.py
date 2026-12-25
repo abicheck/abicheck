@@ -68,7 +68,6 @@ from .compare.parameter_facts import (
     ParameterView,
     override_changes,
     parameter_default_changes,
-    parameter_rename_changes,
     pointee_qualifier_changes,
     restrict_changes,
     return_pointee_qualifier_changes,
@@ -763,12 +762,8 @@ def _diff_param_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     for mangled, f_old, f_new, v_old, v_new in _parameter_view_pairs(
         old, new, old_map, new_map
     ):
-        changes += parameter_rename_changes(
-            mangled,
-            f_old.name,
-            v_old,
-            v_new,
-            entity_id=f_old.entity_id or f_new.entity_id,
+        changes += _export_transition.unexported_aware_renames(
+            mangled, f_old, f_new, v_old, v_new
         )
 
     return changes

@@ -26,6 +26,7 @@ from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
 from ..name_classification import canonicalize_type_name
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
+from .injected_class_parameter import names_own_class
 from .parameter_spellings import enum_parameter_spellings
 from .public_surface import (
     reconciled_function_surfaces,
@@ -128,6 +129,10 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             )
             for p, q in zip(before.params, after.params, strict=True)
         ]
+        if len(pairs) == 1 and pairs[0]:
+            old_name, new_name = pairs[0]
+            if names_own_class(symbol, (old_name,), (new_name,)):
+                continue
         if any(pairs):
             yield make_change(
                 ChangeKind.FUNC_PARAMS_CHANGED,

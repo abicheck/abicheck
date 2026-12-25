@@ -79,6 +79,10 @@ _GRAPH = (
     "(_graph_origins) are legitimately absent below source, and the rule "
     "then falls back to the castxml class-head reading"
 )
+_ALIASES = (
+    "only withdraws the removal of an unexported function that a namespace alias "
+    "still names; without the table the removal is reported"
+)
 _TEMPLATE_GRAPH = (
     "tells a specialization of a dependency's template the headers only name "
     "from an opaque one (graph_defined_templates); without the graph below "
@@ -131,6 +135,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALIASES,
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
@@ -151,6 +156,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "variables": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALIASES,
             "class_template_defined": _TEMPLATE_DEFINED,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
@@ -462,6 +468,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "cxx_source_names": _ALIASES,
             "class_template_min_args": _TEMPLATE_DEFINED,
             "class_template_defined": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
@@ -614,6 +621,7 @@ RULE_INPUTS: dict[str, DetectorInputs] = {
         DetectorInputs(
             tolerates={
                 "from_headers": _FROM_HEADERS,
+                "cxx_source_names": _ALIASES,
                 "class_template_defined": _TEMPLATE_DEFINED,
                 "surface_graph": _GRAPH,
                 "declarations.types": (

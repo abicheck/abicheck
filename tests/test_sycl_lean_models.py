@@ -28,7 +28,7 @@ _ASPECTS = {"fp16": 5, "fp64": 6}
 def test_the_model_enumerates_the_generated_space() -> None:
     model = predictions()
     assert model.cells == dict(Counter(cell.family for cell in cells()))
-    assert sum(model.cells.values()) == 13396
+    assert sum(model.cells.values()) == 40990
     assert set(model.transports) == set(TRANSPORTS)
     assert {key[0] for key in model.impacts} == {p.name for p in POSITIONS}
     for family, states in FAMILIES.items():

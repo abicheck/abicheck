@@ -20,7 +20,10 @@ from ..model.evidence_status import ReachabilityState
 from ..model.source_contract_evidence import (
     public_reachability,
 )
-from ..model.surface_facts import in_source_declaration_index
+from ..model.surface_facts import (
+    in_source_declaration_index,
+    is_export_confirmed_absent,
+)
 from .qualified_name_normalization import (
     segments as _segments,
     version_strip_segments as _version_strip_segments,
@@ -199,8 +202,14 @@ def detect_inline_namespace_version_bump(
     The detector matches old and new declarations by the *version-
     stripped* qualified name. If both sides have versioned segments AND
     the integer suffix changed, emit one finding per moved declaration.
+
+    Nothing moved for an old consumer when the new side still declares every
+    old name: the library added a version beside the one in use. A lost export
+    of such a name is ``FUNC_VISIBILITY_CHANGED``'s finding. A function that the
+    old library confirmed it never exported is not reported either: each consumer
+    compiled its own copy, and its source break is ``INLINE_FUNCTION_REMOVED``.
     """
-    old_idx = _index_versioned(_collect_versioned_entries(old))
+    old_idx = _index_versioned(_collect_versioned_entries(old, exported=True))
     new_idx = _index_versioned(_collect_versioned_entries(new))
     return _emit_version_bumps(old_idx, new_idx)
 
@@ -224,7 +233,9 @@ def _index_versioned(
     return out
 
 
-def _collect_versioned_entries(snap: AbiSnapshot) -> list[tuple[str, bool, str]]:
+def _collect_versioned_entries(
+    snap: AbiSnapshot, *, exported: bool = False
+) -> list[tuple[str, bool, str]]:
     """Return ``[(qualified_name, is_reliably_public), …]`` for *snap*.
 
     A function entry is reliably public because it was filtered to the
@@ -242,6 +253,8 @@ def _collect_versioned_entries(snap: AbiSnapshot) -> list[tuple[str, bool, str]]
     items: list[tuple[str, bool, str]] = []
     for f in snap.declarations.functions:
         if not in_source_declaration_index(f):
+            continue
+        if exported and is_export_confirmed_absent(f):
             continue
         qname = _qualified_function_name(f.name, f.mangled, demangled)
         if qname:
@@ -266,6 +279,8 @@ def _emit_version_bumps(
         if old_versions == new_versions:
             continue
         if max(new_versions) <= max(old_versions):
+            continue
+        if {name for name, _, _, _ in old_list} <= {name for name, _, _, _ in new_list}:
             continue
         old_q = old_list[0][0]
         new_q = new_list[0][0]

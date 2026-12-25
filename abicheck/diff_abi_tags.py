@@ -120,7 +120,7 @@ def _diff_abi_tags(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         changes.append(
             make_change(
                 ChangeKind.ABI_TAG_CHANGED,
-                symbol=old_map[r].name,
+                symbol=r,
                 name=old_map[r].name,
                 detail="; ".join(parts),
                 old=r,

@@ -237,11 +237,32 @@ def _scope_match(have: _Spelled, want: _Spelled) -> SpellingMatch | None:
     )
 
 
+def _function_type(text: str) -> tuple[str, str, tuple[str, ...]] | None:
+    """``(result, "", parameters)`` of ``R (P...)``, or ``None``."""
+    result, bracket, rest = text.partition("(")
+    first = text.find("<")
+    if 0 <= first < len(result):  # ``vec<float, 4> (P...)``
+        close = _closing(text, first)
+        if close < 0:
+            return None
+        result, bracket, rest = text[close:].partition("(")
+        result = text[:close] + result
+    if not (bracket and result.strip() and rest.endswith(")")):
+        return None
+    depth = 1
+    for char in rest[:-1]:
+        depth += (char == "(") - (char == ")")
+        if depth == 0:
+            return None  # a declarator, not the parameter list
+    kept = tuple(p.strip() for p in split_top_level(rest[:-1], ","))
+    return result.strip(), "", tuple(p for p in kept if p not in ("", "void"))
+
+
 def _function_pointer(text: str) -> tuple[str, str, tuple[str, ...]] | None:
     """``(result, declarator, parameters)`` of ``R (*)(P...)``, or ``None``."""
     opening = _DECLARATOR.search(text)
     if opening is None or not text.endswith(")"):
-        return None
+        return _function_type(text)
     first = text.find("<", 0, opening.start())
     if first >= 0 and _closing(text, first) > opening.start():
         return None  # the pointer is inside a template argument

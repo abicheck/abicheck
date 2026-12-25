@@ -226,10 +226,15 @@ def _expand_typedefs(param: str, scope: str, typedefs: Mapping[str, str]) -> str
     return param
 
 
+#: A member function's own qualifiers, after its parameter list.
+_MEMBER_QUALIFIERS = re.compile(r"(?<=\))(?:\s*(?:\bconst\b|\bvolatile\b|&&?))+$")
+
+
 def split_demangled_signature(demangled: str) -> tuple[str, list[str]] | None:
     """``(callable name, raw parameter spellings)`` of a demangled function,
-    or ``None`` when its shape is not ``name(<params>)``."""
-    text = demangled.strip()
+    or ``None`` when its shape is not ``name(<params>)``. A member function's own
+    ``const``, ``volatile`` and reference qualifiers are dropped."""
+    text = _MEMBER_QUALIFIERS.sub("", demangled.strip())
     if not text.endswith(")"):
         return None
     depth = 0

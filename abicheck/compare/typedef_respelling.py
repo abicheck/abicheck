@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..model.encoded_type_match import BUILTIN_TYPE_NAMES, SpellingMatch, spelling_match
 from ..model.execution_cache import memoized
+from ..model.mangled_name import itanium_scope_components
 from ..model.name_heuristics import (
     LazyFactInput,
     NameHeuristicEffect,
@@ -63,6 +64,16 @@ def _mangled_param_types(mangled: str) -> tuple[str, ...] | None:
 
     text = demangle_one_batched(mangled)
     return demangled_params(text) if text else None
+
+
+def encodes_result(mangled: str) -> bool:
+    """Whether *mangled* names a conversion function: the target type is the name
+    (Itanium ABI 5.1.3, ``cv <type>``), so an unchanged name is an unchanged result
+    however a header spells it."""
+    if "cv" not in mangled:
+        return False
+    names = itanium_scope_components(mangled)
+    return names is not None and "{op:cv:" in names[-1]
 
 
 def _encoded_form(spelling: str) -> str:

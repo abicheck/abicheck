@@ -59,8 +59,11 @@ The closed formal fragments (E10, E12 to E16) are unchanged and listed in the
   `symbol_version_defined_removed`. Reports state their `type_*` and node twins.
 - PE, Mach-O, other architectures, build data and sources.
 - SYCL device code. `AbiLean/SyclHostSlots.lean` covers the host interface and
-  `AbiLean/SyclLaunch.lean` the launch requirements. Kernel argument layouts,
-  images and specialization constants have generated tests and no model.
+  `AbiLean/SyclLaunch.lean` the launch requirements.
+  `AbiLean/SyclEvolution.lean` covers the edits of a declaration, and
+  `AbiLean/SyclDeviceInterface.lean` kernel arguments and names, images,
+  constants, device globals and device functions as interfaces. No model covers
+  what a kernel computes, or the layouts of native GPU images.
 - A campaign that passes shows agreement on its cases, never correctness of
   others. Only the statements proved in `lean/` are general, and only about
   their models.

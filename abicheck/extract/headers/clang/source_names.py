@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,6 +19,7 @@ from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
 from .ast_inner import ast_inner
 from .attributes import _function_qualifiers
+from .canonical_slots import SLOT_KINDS, Slot, canonical_type_rows
 from .concept_constraints import _type_param_names, _without_auto_constraints
 from .context import (
     has_explicit_asm_label,
@@ -34,6 +36,7 @@ from .template_default_entries import positional_spelling
 __all__ = [
     "NO_SOURCE_NAMES",
     "SourceNameEntry",
+    "public_header_predicate",
     "public_source_names",
     "source_name_entries",
 ]
@@ -72,6 +75,11 @@ _NAMESPACES = frozenset({"NamespaceDecl", "NamespaceAliasDecl", "UsingDirectiveD
 _TEMPLATES = frozenset(
     {"ClassTemplateDecl", "FunctionTemplateDecl", "TypeAliasTemplateDecl"}
 )
+_TEMPLATE_PARAMETERS = frozenset(
+    {"TemplateTypeParmDecl", "NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"}
+)
+#: What a function pattern holds beside a trailing requires-clause.
+_FUNCTION_PARTS = frozenset({"ParmVarDecl", "CompoundStmt", "CXXCtorInitializer"})
 _PATTERNS = _FUNCTIONS | _RECORDS | {"TypeAliasDecl"}
 _VALUES = frozenset({"FieldDecl", "VarDecl", "EnumConstantDecl"})
 
@@ -97,6 +105,31 @@ def _base_name(spelled: str) -> str:
     return spelled.partition("<")[0].removeprefix("typename ").strip().lstrip(":")
 
 
+def _constrained(template: dict[str, Any], pattern: dict[str, Any]) -> bool:
+    """Whether a function template's head can remove it from an overload set: a
+    requires-clause, a constrained parameter or a defaulted one."""
+
+    def plain(node: Any) -> bool:
+        if not isinstance(node, dict):
+            return True
+        kind = str(node.get("kind"))
+        if kind in _FUNCTIONS:
+            return True
+        return (
+            kind in _TEMPLATE_PARAMETERS
+            and node.get("defaultArg") is None
+            and not any(isinstance(c, dict) for c in ast_inner(node))
+        )
+
+    def ordinary(node: Any) -> bool:
+        kind = str(node.get("kind")) if isinstance(node, dict) else ""
+        return not kind or kind in _FUNCTION_PARTS or kind.endswith("Attr")
+
+    return not (
+        all(map(plain, ast_inner(template))) and all(map(ordinary, ast_inner(pattern)))
+    )
+
+
 class _Collector:
     def __init__(self, root: dict[str, Any]) -> None:
         self.entries: list[SourceNameEntry] = []
@@ -104,16 +137,25 @@ class _Collector:
         #: declaration id -> ``(kind, owner, name, parameters, symbol, access)``.
         self._ids: dict[str, Member] = {}
         self._namespaces: dict[str, str] = {}
+        self._inline_namespaces: set[str] = set()
         self._functions: dict[str, tuple[list[Any], str]] = {}
+        #: template head -> ``(attributes, constrained, file)``.
+        self._heads: dict[str, tuple[frozenset[str], bool, str]] = {}
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
+        self.slots: list[Slot] = []
+        #: The names of members of a template and of function templates.
+        self.pattern_names: set[str] = set()
         self.entries.append((keys.TEMPLATES_MODELLED, "", ""))
         self._walk(root, (), "", "public", "namespace", ())
         self._resolve_usings()
         self._class_rows()
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
+        for name, (tokens, constrained, file) in self._heads.items():
+            head = {"attributes": sorted(tokens), "constrained": constrained}
+            self._add(keys.TEMPLATE_HEAD + name, json.dumps(head), file)
         for name, (values, file) in self._variables.items():
             self._add(
                 keys.TEMPLATE_VARIABLE + name, json.dumps(values, sort_keys=True), file
@@ -177,6 +219,10 @@ class _Collector:
             return scope, mode, levels
         owner = "::".join(scope)
         qualified = "::".join((*scope, name))
+        if kind in SLOT_KINDS and not levels:
+            self.slots.append(Slot(node, owner, access, file))
+        elif levels and kind in SLOT_KINDS:
+            self.pattern_names.add(name)
         if kind in _NAMESPACES:
             return self._namespace_row(node, kind, name, scope, file, levels)
         if kind in _VARIABLE_SPECIALIZATIONS:
@@ -236,10 +282,14 @@ class _Collector:
             if not name:
                 return scope, "off", levels
             self._namespaces[str(node.get("id"))] = qualified
+            if node.get("isInline"):
+                self._inline_namespaces.add(qualified)
             return (*scope, name), "namespace", levels
         if kind == "NamespaceAliasDecl":
             target = self._namespace(node.get("aliasedNamespace") or {})
             self._add(keys.NAMESPACE_ALIAS + qualified, target, file)
+            if target in self._inline_namespaces:
+                self._add(keys.INLINE_NAMESPACE + target, "", file)
         else:
             target = self._namespace(node.get("nominatedNamespace") or {})
             if target and not node.get("isImplicit"):
@@ -442,6 +492,13 @@ class _Collector:
         if symbol and not levels and not has_explicit_asm_label(node):
             if tokens:
                 self._add(keys.ATTRIBUTES + symbol, ",".join(sorted(tokens)), file)
+        if mode == "namespace" and owner and symbol == name:
+            self._add(keys.C_FUNCTION + qualified, "", file)
+        if template:
+            head = f"{qualified}{params}"
+            known, constrained, _ = self._heads.get(head, (frozenset(), False, file))
+            constrained = constrained or _constrained(declaration, node)
+            self._heads[head] = (known | tokens, constrained, file)
         if levels and (template or mode == "record"):
             spelled = _without_auto_constraints(_type_text(node))
             result = "" if constructor else return_type(spelled)
@@ -645,10 +702,16 @@ class _Collector:
             record.parents = linked
 
 
-def source_name_entries(root: dict[str, Any]) -> list[SourceNameEntry]:
-    """Every row of *root*, before any public-header filtering."""
+def source_name_entries(
+    root: dict[str, Any], wanted: Callable[[str], bool] = lambda file: True
+) -> list[SourceNameEntry]:
+    """Every row of *root*, before any public-header filtering.
+
+    Canonical types are read only for the headers that *wanted* accepts."""
+    collector = _Collector(root)
     return [
-        *_Collector(root).entries,
+        *collector.entries,
+        *canonical_type_rows(root, collector.slots, collector.pattern_names, wanted),
         *(
             (keys.MODULE_EXPORT + name, keys.module_export_value(*state), "")
             for name, state in module_export_rows(root).items()
@@ -665,10 +728,22 @@ def public_source_names(
     """The rows a public header declares; ``None`` when not modelled."""
     if entries is None or not have_public_set:
         return None
+    public = public_header_predicate(headers, dirs)
     return {
-        key: value
-        for key, value, file in sorted(entries)
-        if not file
-        or classify_origin(file, headers, dirs, have_public_set=True)
-        == ScopeOrigin.PUBLIC_HEADER
+        key: value for key, value, file in sorted(entries) if not file or public(file)
     }
+
+
+def public_header_predicate(
+    headers: list[tuple[str, ...]], dirs: list[tuple[str, ...]]
+) -> Callable[[str], bool]:
+    """Whether a file is a public header, answered once per file."""
+    known: dict[str, bool] = {}
+
+    def public(file: str) -> bool:
+        if file not in known:
+            origin = classify_origin(file, headers, dirs, have_public_set=True)
+            known[file] = origin == ScopeOrigin.PUBLIC_HEADER
+        return known[file]
+
+    return public

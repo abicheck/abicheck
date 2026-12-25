@@ -118,6 +118,7 @@ from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
 )
 from .folded_structors import described_as_variant
+from .namespace_alias_reach import reached_through_alias
 from .public_surface import observed_exports
 from .qualified_name_normalization import strip_inline_abi_namespaces
 from .uninstantiated_records import (
@@ -417,11 +418,14 @@ class TemplateInstanceAbsence:
         An export-table-only old record claims one thing, the export: while the
         new binary still has it, nothing was removed, though debug info names no
         vtable or typeinfo. So does a structor variant *new* describes under
-        another one (:mod:`.folded_structors`). Without the export, such a record
+        another one (:mod:`.folded_structors`), and an unexported function whose
+        namespace became an alias (:mod:`.namespace_alias_reach`). Without the export, such a record
         (``elf_only_mode``) keeps the existing ELF-only removal path, as
         ``_check_removed_function`` already does.
         """
         if self._still_exported(f_old, FUNCTION_SYMBOL_TYPES):
+            return []
+        if reached_through_alias(mangled, f_old, self._new):
             return []
         if elf_only_mode and is_export_table_only_record(f_old):
             return None

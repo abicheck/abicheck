@@ -31,11 +31,23 @@ of that type, the generator builds the change, a Lean model predicts what a
 client meets, and the checker reports it.** The most used types come first.
 
 The space is closed, so the goal is a percentage. `abiforge/model/sycl_space.py`
-enumerates it: 18 families of SYCL 2020 types, 12 positions (parameter, result,
-constructor, method, virtual method, field, base, variable, template argument,
-callback, inline function and alias), every ordered pair of a family's types in
-each position, and every ordered pair of six ways to pass a parameter. That is
-13,396 cells.
+enumerates it: 33 families of SYCL 2020 and DPC++ extension types, 23 positions,
+every ordered pair of a family's types in each position, and every ordered pair
+of six ways to pass a parameter. That is 40,990 cells.
+
+- **Families.** 18 families cover the runtime classes, data containers and
+  accessors. `abiforge/model/sycl_wider_families.py` adds 15 that hold the
+  changes real libraries make: raw memory to `std::span` or a vector, ownership
+  wrappers, completion (`event` to `future` or `void`), command groups and
+  handlers, selectors, errors, properties, reduction operators, information
+  descriptors, bindless images, graphs, annotated pointers, work-group memory
+  and joint matrices.
+- **Positions.** A parameter, a constructor, method, const method or virtual
+  method parameter, an operator, a callback and a template argument; a result by
+  value, reference or pointer, and a conversion operator; a field, a pointer
+  field, an array field, a field next to a bit-field and a base; a variable, a
+  static member, an alias, an inline function, a member of an explicit template
+  instance and a function object.
 
 A cell counts when three independent answers agree:
 
@@ -49,6 +61,12 @@ A cell counts when three independent answers agree:
    name one type and what each position does with a changed type. It proves that
    a respelling changes nothing in any position, that an encoded position breaks
    exactly when the type changes, and that no position hides a changed type.
+   The impact follows from six facts about the two types: one type, one size and
+   alignment, one tail padding, one way to return a value, an implicit
+   conversion, and one ABI tag. The compiler refuted the first model of the last
+   fact: libstdc++ puts the `cxx11` tag in the name of a function or variable
+   whose type is `std::string`, so `error f()` to `std::string f()` removes the
+   old export although no mangled name encodes a result.
 3. **The checker**, with the CastXML and with the Clang header parser.
 
 | Part | Measure | Test |
@@ -68,27 +86,27 @@ so the measure does not see them.
 | enumeration | 18.1% | 2670 | 2670 | 2670 | 2670 |
 | usm | 17.0% | 492 | 492 | 492 | 492 |
 | dependencies | 14.9% | 270 | 270 | 270 | 270 |
-| buffer | 5.9% | 534 | 534 | 534 | 504 |
+| buffer | 5.9% | 534 | 534 | 534 | 534 |
 | element | 1.3% | 256 | 256 | 256 | 256 |
 | span | 1.2% | 174 | 174 | 174 | 174 |
 | index | 0.0% | 2188 | 2188 | 2188 | 2188 |
-| accessor | 0.0% | 894 | 894 | 864 | 864 |
-| multi_ptr | 0.0% | 534 | 534 | 534 | 526 |
+| accessor | 0.0% | 894 | 894 | 894 | 894 |
+| multi_ptr | 0.0% | 534 | 534 | 534 | 534 |
 | allocator | 0.0% | 174 | 174 | 174 | 174 |
 | atomic_ref | 0.0% | 270 | 270 | 270 | 270 |
 | bundle | 0.0% | 270 | 270 | 270 | 270 |
 | device_data | 0.0% | 154 | 154 | 154 | 154 |
-| host_accessor | 0.0% | 270 | 270 | 270 | 260 |
+| host_accessor | 0.0% | 270 | 270 | 270 | 270 |
 | image | 0.0% | 894 | 894 | 894 | 894 |
-| local_accessor | 0.0% | 270 | 270 | 270 | 260 |
-| vector | 0.0% | 894 | 894 | 884 | 884 |
-| **All** | 100% | 13396 | 100.00% (100.00% by use) | 99.70% (99.99% by use) | 99.26% (99.66% by use) |
+| local_accessor | 0.0% | 270 | 270 | 270 | 270 |
+| vector | 0.0% | 894 | 894 | 894 | 894 |
+| **All** | 100% | 13396 | 100.00% (100.00% by use) | 100.00% (100.00% by use) | 100.00% (100.00% by use) |
 
 Covered cells whose report is more severe than the least that the model proves: 3298 (castxml), 3462 (clang).
 
-The cells below 100% are one recorded false positive:
-[a respelled type in a slot that no mangled name encodes](../known-gaps.md).
-abicheck reports a break there where none exists. No cell hides a break.
+No cell is a recorded exception. A slot that no mangled name encodes is compared
+by the canonical type that both header parsers record for it, so a respelling
+through an alias or a default template argument is no change.
 
 A report that is stricter than the model still counts as covered, so 100% does
 not mean that every severity is the least one. The line under the table counts
@@ -108,18 +126,106 @@ agrees on all 3,600 pairs of 60 requirement states.
 
 What the goal does not cover:
 
+- A changed enumerator value or default argument. It keeps the type, so it is not
+  a pair of types. The C++ seeds generate it.
+- The object that `sycl::reduction` returns. Its type has no name, so a header
+  cannot declare it. The function objects that it takes are covered.
+- `sycl::device_selector`, an abstract class that SYCL 2020 deprecates, and
+  `annotated_arg`, which DPC++ 2026.2 does not provide.
 - Class conversions. A new type can convert implicitly to the old one, such as
   `range<1>` to `size_t`. The model calls the change a source break.
-- Edits that add or reorder parameters. They are ordinary C++ edits, and the
-  C++ seeds generate them.
+- Edits of the declaration around a type. They have
+  [a goal of their own](#goal-every-edit-of-a-queue-based-function).
 - Kernel argument layouts, images, specialization constants and device globals.
-  The generator and the checker cover them, as the next section shows. They have
-  no Lean model.
+  They have [their own goal](#goal-the-device-interface).
 - AdaptiveCpp's own layouts. The sizes in the model are those of DPC++.
 
 Regenerate the record with `python -m abiforge.run.sycl_host_slots OUT --write`,
 once for each `--backend` and once with `--sdk icpx`, and the table with
 `python -m abiforge.model.sycl_goal`.
+
+## Goal: the device interface
+
+A SYCL library has a second interface: kernels that a client launches by name,
+specialization constants and device globals that it sets, device functions that its
+kernels call, and one image for each kind of device. The goal is the same as above,
+on a closed space of its own. `abiforge/model/sycl_device_space.py` lists the states
+of seven families, and a cell is an ordered pair of states: 12,918 cells.
+
+`formal/lean/AbiLean/SyclDeviceInterface.lean` states what the runtime does and
+proves who breaks:
+
+- A client that launches a kernel by its name breaks exactly when the new kernel has
+  fewer arguments, or reads an argument that the client does not give or gives with
+  another type. An argument that the kernel never reads does not count, because the
+  compiler removes it and the runtime skips its value.
+- A client that sets a constant breaks exactly when the members change, also when the
+  size stays. A client that does not set it sees only a new default.
+- An application that only calls the host API does not notice any of these: the
+  library launches its own kernels. It breaks when a device target is removed or a
+  kernel needs a new aspect.
+- An image records less than the header. It has no type for an argument that the old
+  kernel did not read, and no name or type for a member of a constant. The model
+  proves which breaks this hides (`hidden`), and that the header shows each of them.
+
+The lanes of `abiforge/run/sycl_device_cells.py`:
+
+- `binary`: a C compiler builds each state from its stated facts
+  (`abiforge/model/sycl_device_image.py`), so every pull request can run it. The
+  checker gets no headers. A hidden break does not count as covered.
+- `headers`: the same libraries with their headers, on the 919 cells where the
+  library shows no break: 408 hidden ones, and 511 where nothing breaks.
+- `sdk`: DPC++ builds the states. Its property files, read as text, and
+  `llvm-spirv --to-text` must give the stated facts. The checker is then judged on
+  the DPC++ libraries. The open DPC++ package cannot build the `spir64_gen` and
+  `nvptx64` images, so their cells do not count.
+
+TABLE
+
+`python -m abiforge.run.sycl_device_clients OUT` runs frozen clients on the OpenCL
+CPU device and compares each run with the model. It covers the host client, kernel
+names, kernel arguments and constants. Device globals, device functions and launch
+requirements have their frozen clients in `run/sycl_dpcpp.py` and
+`run/sycl_device_functions.py`.
+
+Regenerate the record with `python -m abiforge.run.sycl_device_cells OUT --sdk icpx
+--write`, and the table with `python -m abiforge.model.sycl_device_goal`.
+
+## Goal: every edit of a queue-based function
+
+**For every edit of a function that takes a queue, a Lean model predicts which
+built clients still run and which client sources still compile, real clients
+confirm it, and the checker reports the worst of it.**
+
+The first goal changes a type in a slot. This one changes the declaration around
+it. `abiforge/model/sycl_evolution.py` crosses eight kinds of function (free,
+method, static, constructor, virtual, template, header-only and a C wrapper) with
+the edits that each kind allows: a parameter added, dropped, moved or swapped,
+overloads and defaults added or removed, qualifiers, attributes, linkage and the
+versioned namespace. That is 328 cells. A cell has a client for each way to use
+the function that the edit can tell apart, such as a call, a call with braces, a
+kept function address or a class that overrides it: 1,099 clients.
+
+1. **The clients.** `abiforge/run/sycl_evolution.py` compiles each client against
+   the old header and runs it with the new library, then compiles the same source
+   against the new header and runs it again. The library reports which argument
+   values arrived. `clients` uses g++ and the declarations in
+   `abiforge/fixtures/sycl_decls`; `sdk` uses DPC++ with its headers and runtime.
+2. **The model.** `formal/lean/AbiLean/SyclEvolution.lean` places the arguments in
+   x86-64 registers, encodes the names and resolves the overloads.
+3. **The checker**, on stripped libraries, with the CastXML and with the Clang
+   header parser. A report below the worst client hides a break. A report above it
+   is a false positive, except a warning where nothing breaks.
+
+`clients` and `sdk` count clients. `castxml` and `clang` count cells.
+
+@TABLE@
+
+What this goal does not cover: 32-bit and non-Itanium ABIs, arguments passed on
+the stack, clients built with optimization, and two edits at once.
+
+Regenerate the record with `python -m abiforge.run.sycl_evolution OUT --write`,
+alone, with `--compiler icpx` and with each `--backend`.
 
 ## Where coverage stands
 

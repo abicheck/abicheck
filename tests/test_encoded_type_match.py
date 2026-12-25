@@ -18,7 +18,12 @@ from abicheck.compare.template_pattern_arity import (
     ArityEvidence,
     collect_arity_observations,
 )
-from abicheck.compare.typedef_respelling import elided_default_templates, template_like
+from abicheck.compare.typedef_respelling import (
+    all_respelled,
+    elided_default_templates,
+    encodes_result,
+    template_like,
+)
 from abicheck.compare.uninstantiated_records import (
     spelling_key,
     uninstantiated,
@@ -30,7 +35,10 @@ from abicheck.model.encoded_type_match import SpellingMatch, spelling_match
 from abicheck.model.entities import RecordType
 from abicheck.model.fact import Fact
 from abicheck.model.source_graph import GraphEdge, GraphNode, SourceGraphSummary
-from abicheck.model.special_member_identity import resolve_special_member_linker_names
+from abicheck.model.special_member_identity import (
+    resolve_special_member_linker_names,
+    split_demangled_signature,
+)
 from abicheck.model.vocabulary import ScopeOrigin, Visibility
 from tests.test_special_member_identity import needs_demangler
 
@@ -39,6 +47,7 @@ BUFFER = (
 )
 VEC = "sycl::_V1::vec<float, 4>"
 FN = f"void (*)({VEC} const&)"
+HOOK = "std::function<void (sycl::_V1::exception_list)>"
 
 
 @pytest.mark.parametrize(
@@ -53,6 +62,12 @@ FN = f"void (*)({VEC} const&)"
         ("const ::Box<sycl::buffer<float, 1>> &", f"Box<{BUFFER} > const&"),
         ("sycl::vec<float, 4> *const *", f"{VEC}* const*"),
         ("const sycl::vec<float, 4>", VEC),  # a parameter's own const is dropped
+        ("const function<void (sycl::exception_list)>&", f"{HOOK} const&"),
+        ("std::function<void(sycl::exception_list)> const &", f"{HOOK} const&"),
+        ("function<vec<float, 4> (int, int)>", f"std::function<{VEC} (int, int)>"),
+        ("function<int (void)>", "std::function<int ()>"),
+        (f"function<void (const {HOOK}&)>", f"std::function<void ({HOOK} const&)>"),
+        ("function<void (void (*)(int))>", "std::function<void (void (*)(int))>"),
     ],
 )
 def test_one_type_is_named(spelled: str, encoded: str) -> None:
@@ -71,6 +86,12 @@ def test_one_type_is_named(spelled: str, encoded: str) -> None:
         ("sycl::vec<float, 4, 5>", VEC),
         ("sycl::marray<float, 4>", VEC),
         ("const ::Box<sycl::buffer<double>> &", f"Box<{BUFFER} > const&"),
+        ("function<int (sycl::exception_list)>", HOOK),
+        ("function<void (sycl::exception_list, int)>", HOOK),
+        ("function<void (sycl::exception_list&)>", HOOK),
+        ("function<void ()>", HOOK),
+        ("function<void (*)(sycl::exception_list)>", HOOK),
+        ("function<void>", HOOK),
     ],
 )
 def test_another_type_is_not(spelled: str, encoded: str) -> None:
@@ -363,3 +384,55 @@ def test_a_template_arguments_pointer_is_not_the_types(
     spelling: str, pointer: bool
 ) -> None:
     assert _is_pointer(spelling) is pointer
+
+
+@needs_demangler
+@pytest.mark.parametrize(
+    ("mangled", "encoded"),
+    [
+        ("_ZNK3ApicvfEv", True),  # Api::operator float() const
+        ("_ZNK3ApicvRKN4sycl3_V15queueEEv", True),
+        ("_ZNK3BoxIiEcviEv", True),
+        ("_ZNK3ApicvSt8functionIFvN4sycl3_V114exception_listEEEEv", True),
+        ("_ZN3ApilsERKi", False),  # operator<<
+        ("_ZN3ApiclEv", False),  # operator()
+        ("_ZN3ApinwEm", False),  # operator new
+        ("_ZN3Api2cvEv", False),  # a function named cv
+        ("_ZNK3Api3getEv", False),
+        ("Api_cv", False),
+    ],
+)
+def test_only_a_conversion_functions_name_states_its_result(
+    mangled: str, encoded: bool
+) -> None:
+    assert encodes_result(mangled) is encoded
+
+
+@pytest.mark.parametrize("qualifiers", ["", " const", " volatile", " const &", " &&"])
+@pytest.mark.parametrize(
+    ("parameters", "count"),
+    [("()", 0), ("(int)", 1), (f"({HOOK} const&, void (*)(int))", 2)],
+)
+def test_a_member_functions_own_qualifiers_do_not_hide_its_parameters(
+    qualifiers: str, parameters: str, count: int
+) -> None:
+    signature = split_demangled_signature(f"Api::take{parameters}{qualifiers}")
+    assert signature is not None
+    assert (signature[0], len(signature[1])) == ("Api::take", count)
+
+
+@needs_demangler
+@pytest.mark.parametrize("cv", ["", "K", "VK"])
+@pytest.mark.parametrize(
+    ("encoded", "old", "new", "same"),
+    [
+        ("RKN4sycl3_V13vecIfLi4EEE", "const float4&", "const vec<float, 4>&", True),
+        ("RKN4sycl3_V13vecIfLi4EEE", "const vec<int, 4>&", "const float4&", False),
+        ("m", "std::size_t", "unsigned long", True),
+    ],
+)
+def test_a_respelled_parameter_of_a_const_method_is_one_type(
+    cv: str, encoded: str, old: str, new: str, same: bool
+) -> None:
+    mangled = f"_ZN{cv}3Api4takeE{encoded}"
+    assert all_respelled(mangled, (old,), (new,), [0]) is same

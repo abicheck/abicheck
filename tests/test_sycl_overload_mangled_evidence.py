@@ -95,3 +95,44 @@ def test_a_queue_in_a_later_position_is_not_a_sycl_overload() -> None:
     new = _snap([_symbols_only(m) for m in host])
 
     assert detect_sycl_overload_set_removal(old, new) == ([], set())
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    ["St8optionalIN4sycl3_V15queueEE", "St10unique_ptrIN4sycl3_V15queueEE", "i"],
+)
+def test_a_replaced_queue_parameter_withdraws_no_overload_set(replacement: str) -> None:
+    """``run(queue&)`` -> ``run(std::optional<queue>)``: the retyped function is new,
+    so no host overload survived and each lost overload keeps its own finding."""
+    queued = [_mangle(n, "RN4sycl3_V15queueE") for n in _ENTRY]
+    retyped = [_mangle(n, replacement) for n in _ENTRY]
+    old = _snap([_symbols_only(m) for m in queued])
+    new = _snap([_symbols_only(m) for m in retyped])
+
+    assert detect_sycl_overload_set_removal(old, new) == ([], set())
+
+
+def test_an_entry_point_of_another_namespace_is_not_a_surviving_overload() -> None:
+    """CastXML names ``ns1::compute`` and ``ns2::compute`` both ``compute``."""
+
+    def scoped(space: str, name: str, params: str) -> Function:
+        return Function(
+            name=name,
+            mangled=f"_ZN{len(space)}{space}{len(name)}{name}E{params}",
+            return_type="void",
+            visibility=Visibility.PUBLIC,
+        )
+
+    queued = [scoped("ns1", n, "RN4sycl3_V15queueE") for n in _ENTRY]
+    host = [scoped("ns2", n, "Pf") for n in _ENTRY]
+    twins = [scoped("ns1", n, "Pf") for n in _ENTRY]
+
+    assert detect_sycl_overload_set_removal(_snap(queued + host), _snap(host)) == (
+        [],
+        set(),
+    )
+    findings, grouped = detect_sycl_overload_set_removal(
+        _snap(queued + twins), _snap(twins)
+    )
+    assert [f.kind for f in findings] == [ChangeKind.SYCL_OVERLOAD_SET_REMOVED]
+    assert grouped == {f.mangled for f in queued}

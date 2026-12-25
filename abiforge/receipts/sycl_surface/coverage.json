@@ -84,39 +84,8 @@
   },
   "clang": {
    "cells": 534,
-   "agree": 504,
-   "known": [
-    "buffer_alias_0to1_cell",
-    "buffer_alias_0to2_cell",
-    "buffer_alias_1to0_cell",
-    "buffer_alias_1to2_cell",
-    "buffer_alias_2to0_cell",
-    "buffer_alias_2to1_cell",
-    "buffer_base_0to1_cell",
-    "buffer_base_0to2_cell",
-    "buffer_base_1to0_cell",
-    "buffer_base_1to2_cell",
-    "buffer_base_2to0_cell",
-    "buffer_base_2to1_cell",
-    "buffer_field_0to1_cell",
-    "buffer_field_0to2_cell",
-    "buffer_field_1to0_cell",
-    "buffer_field_1to2_cell",
-    "buffer_field_2to0_cell",
-    "buffer_field_2to1_cell",
-    "buffer_result_0to1_cell",
-    "buffer_result_0to2_cell",
-    "buffer_result_1to0_cell",
-    "buffer_result_1to2_cell",
-    "buffer_result_2to0_cell",
-    "buffer_result_2to1_cell",
-    "buffer_variable_0to1_cell",
-    "buffer_variable_0to2_cell",
-    "buffer_variable_1to0_cell",
-    "buffer_variable_1to2_cell",
-    "buffer_variable_2to0_cell",
-    "buffer_variable_2to1_cell"
-   ],
+   "agree": 534,
+   "known": [],
    "stricter": 144,
    "advisories": {}
   }
@@ -171,39 +140,8 @@
   },
   "castxml": {
    "cells": 894,
-   "agree": 864,
-   "known": [
-    "accessor_base_0to1_cell",
-    "accessor_base_0to2_cell",
-    "accessor_base_1to0_cell",
-    "accessor_base_1to2_cell",
-    "accessor_base_2to0_cell",
-    "accessor_base_2to1_cell",
-    "accessor_constructor_0to1_cell",
-    "accessor_constructor_0to2_cell",
-    "accessor_constructor_1to0_cell",
-    "accessor_constructor_1to2_cell",
-    "accessor_constructor_2to0_cell",
-    "accessor_constructor_2to1_cell",
-    "accessor_field_0to1_cell",
-    "accessor_field_0to2_cell",
-    "accessor_field_1to0_cell",
-    "accessor_field_1to2_cell",
-    "accessor_field_2to0_cell",
-    "accessor_field_2to1_cell",
-    "accessor_result_0to1_cell",
-    "accessor_result_0to2_cell",
-    "accessor_result_1to0_cell",
-    "accessor_result_1to2_cell",
-    "accessor_result_2to0_cell",
-    "accessor_result_2to1_cell",
-    "accessor_variable_0to1_cell",
-    "accessor_variable_0to2_cell",
-    "accessor_variable_1to0_cell",
-    "accessor_variable_1to2_cell",
-    "accessor_variable_2to0_cell",
-    "accessor_variable_2to1_cell"
-   ],
+   "agree": 894,
+   "known": [],
    "stricter": 282,
    "advisories": {
     "LAYOUT_UNVERIFIABLE": 5
@@ -211,39 +149,8 @@
   },
   "clang": {
    "cells": 894,
-   "agree": 864,
-   "known": [
-    "accessor_alias_0to1_cell",
-    "accessor_alias_0to2_cell",
-    "accessor_alias_1to0_cell",
-    "accessor_alias_1to2_cell",
-    "accessor_alias_2to0_cell",
-    "accessor_alias_2to1_cell",
-    "accessor_base_0to1_cell",
-    "accessor_base_0to2_cell",
-    "accessor_base_1to0_cell",
-    "accessor_base_1to2_cell",
-    "accessor_base_2to0_cell",
-    "accessor_base_2to1_cell",
-    "accessor_field_0to1_cell",
-    "accessor_field_0to2_cell",
-    "accessor_field_1to0_cell",
-    "accessor_field_1to2_cell",
-    "accessor_field_2to0_cell",
-    "accessor_field_2to1_cell",
-    "accessor_result_0to1_cell",
-    "accessor_result_0to2_cell",
-    "accessor_result_1to0_cell",
-    "accessor_result_1to2_cell",
-    "accessor_result_2to0_cell",
-    "accessor_result_2to1_cell",
-    "accessor_variable_0to1_cell",
-    "accessor_variable_0to2_cell",
-    "accessor_variable_1to0_cell",
-    "accessor_variable_1to2_cell",
-    "accessor_variable_2to0_cell",
-    "accessor_variable_2to1_cell"
-   ],
+   "agree": 894,
+   "known": [],
    "stricter": 282,
    "advisories": {}
   }
@@ -263,19 +170,8 @@
   },
   "clang": {
    "cells": 270,
-   "agree": 260,
-   "known": [
-    "host_accessor_alias_0to1_cell",
-    "host_accessor_alias_1to0_cell",
-    "host_accessor_base_0to1_cell",
-    "host_accessor_base_1to0_cell",
-    "host_accessor_field_0to1_cell",
-    "host_accessor_field_1to0_cell",
-    "host_accessor_result_0to1_cell",
-    "host_accessor_result_1to0_cell",
-    "host_accessor_variable_0to1_cell",
-    "host_accessor_variable_1to0_cell"
-   ],
+   "agree": 270,
+   "known": [],
    "stricter": 66,
    "advisories": {}
   }
@@ -295,19 +191,8 @@
   },
   "clang": {
    "cells": 270,
-   "agree": 260,
-   "known": [
-    "local_accessor_alias_0to1_cell",
-    "local_accessor_alias_1to0_cell",
-    "local_accessor_base_0to1_cell",
-    "local_accessor_base_1to0_cell",
-    "local_accessor_field_0to1_cell",
-    "local_accessor_field_1to0_cell",
-    "local_accessor_result_0to1_cell",
-    "local_accessor_result_1to0_cell",
-    "local_accessor_variable_0to1_cell",
-    "local_accessor_variable_1to0_cell"
-   ],
+   "agree": 270,
+   "known": [],
    "stricter": 66,
    "advisories": {}
   }
@@ -343,19 +228,8 @@
   },
   "castxml": {
    "cells": 894,
-   "agree": 884,
-   "known": [
-    "vector_alias_0to1_cell",
-    "vector_alias_1to0_cell",
-    "vector_constructor_0to1_cell",
-    "vector_constructor_1to0_cell",
-    "vector_field_0to1_cell",
-    "vector_field_1to0_cell",
-    "vector_result_0to1_cell",
-    "vector_result_1to0_cell",
-    "vector_variable_0to1_cell",
-    "vector_variable_1to0_cell"
-   ],
+   "agree": 894,
+   "known": [],
    "stricter": 158,
    "advisories": {
     "PUBLIC_REACHABILITY_CHANGED": 2,
@@ -364,19 +238,8 @@
   },
   "clang": {
    "cells": 894,
-   "agree": 884,
-   "known": [
-    "vector_alias_0to1_cell",
-    "vector_alias_1to0_cell",
-    "vector_base_0to1_cell",
-    "vector_base_1to0_cell",
-    "vector_field_0to1_cell",
-    "vector_field_1to0_cell",
-    "vector_result_0to1_cell",
-    "vector_result_1to0_cell",
-    "vector_variable_0to1_cell",
-    "vector_variable_1to0_cell"
-   ],
+   "agree": 894,
+   "known": [],
    "stricter": 158,
    "advisories": {}
   }
@@ -396,17 +259,8 @@
   },
   "clang": {
    "cells": 534,
-   "agree": 526,
-   "known": [
-    "multi_ptr_alias_0to1_cell",
-    "multi_ptr_alias_1to0_cell",
-    "multi_ptr_base_0to1_cell",
-    "multi_ptr_base_1to0_cell",
-    "multi_ptr_result_0to1_cell",
-    "multi_ptr_result_1to0_cell",
-    "multi_ptr_variable_0to1_cell",
-    "multi_ptr_variable_1to0_cell"
-   ],
+   "agree": 534,
+   "known": [],
    "stricter": 200,
    "advisories": {}
   }
@@ -537,6 +391,33 @@
    "known": [],
    "stricter": 28,
    "advisories": {}
+  }
+ },
+ "property": {
+  "clang": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 352,
+   "advisories": {}
+  },
+  "castxml": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 352,
+   "advisories": {}
+  }
+ },
+ "reduction_operator": {
+  "castxml": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 418,
+   "advisories": {
+    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 3
+   }
   }
  }
 }

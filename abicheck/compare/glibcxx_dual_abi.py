@@ -236,6 +236,40 @@ def pair_remangled_exports(o: ExportNames, n: ExportNames) -> list[tuple[str, st
     return pairs
 
 
+def _declared_types(snapshot: AbiSnapshot) -> dict[str, str]:
+    """The result or variable type of each exported declaration a header or
+    debug info states, by mangled name."""
+    types = {
+        f.mangled: f.return_type
+        for f in snapshot.declarations.functions
+        if f.mangled and f.return_type
+    }
+    types.update(
+        (m, v.type) for m, v in exported_variables_by_mangled(snapshot).items()
+    )
+    return types
+
+
+def without_retyped(
+    pairs: list[tuple[str, str]], old: Mapping[str, str], new: Mapping[str, str]
+) -> list[tuple[str, str]]:
+    """The *pairs* whose declarations keep their type (*old* and *new*:
+    :func:`_declared_types`). libstdc++ tags a function or variable whose type its
+    parameters do not show, so ``error make()`` -> ``std::string make()`` is
+    re-mangled under one selection. A pair stays unless both sides state its type,
+    the two differ, and one names no dual-ABI type."""
+
+    def retyped(before: str | None, after: str | None) -> bool:
+        return (
+            bool(before and after)
+            and normalize_dual_abi_spelling(before or "")
+            != normalize_dual_abi_spelling(after or "")
+            and spells_dual_abi_type(before) != spells_dual_abi_type(after)
+        )
+
+    return [(a, b) for a, b in pairs if not retyped(old.get(a), new.get(b))]
+
+
 def _is_library_record(t: RecordType) -> bool:
     """A record the library declares: not from a private, system or
     generated header (the structural origin fact), and not itself one of the
@@ -376,6 +410,8 @@ def _diff_glibcxx_dual_abi_selection(
         if old_names.incomplete or new_names.incomplete
         else pair_remangled_exports(old_names, new_names)
     )
+    if pairs:
+        pairs = without_retyped(pairs, _declared_types(old), _declared_types(new))
     records = (
         _affected_records(old, new, layout_must_differ=not named_flip)
         if flipped or macro_flip

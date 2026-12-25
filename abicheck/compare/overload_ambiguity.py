@@ -37,6 +37,13 @@ an identity conversion at every ``{}`` position (a scalar, or a reference to
 one: ``S(int)`` next to ``S(const int &)`` was already ambiguous) and the same
 type, or a reference to it, at every other position -- or that could win
 (``initializer_list``) withdraws the witness too.
+
+A second shape is not conditional. When the shorter form of one overload is
+another overload's whole list -- ``f(int)`` joined by ``f(int, opts = {})`` --
+every call that passes exactly the shared parameters binds both identically
+([over.match.best]), and no caller has to write anything unusual to meet it.
+:func:`_default_collision` finds the argument count, and the finding is graded
+as an API break.
 """
 
 from __future__ import annotations
@@ -50,6 +57,7 @@ from ..diff_helpers import make_change
 from ..model.availability import FactStatus
 from ..model.callback_noexcept import rvalue_std_function
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.execution_cache import memoized
 from ..model.snapshot_reliability import both_header_aware
 from ..model.synthetic_key import synthetic_ctor_owner
@@ -217,6 +225,50 @@ def _witness_args(
     return [a for a in args if a is not None] if None not in args else None
 
 
+def _call_counts(f: Function) -> range:
+    """The argument counts that a call of *f* can have."""
+    required = len(f.params)
+    while required and f.params[required - 1].default is not None:
+        required -= 1
+    return range(required, len(f.params) + 1)
+
+
+def _same_call(
+    a: Function, b: Function, count: int, typedefs: Mapping[str, str]
+) -> bool:
+    """Whether a call with *count* arguments binds *a* and *b* identically."""
+    return (
+        not (a.is_variadic or b.is_variadic)
+        and a.name == b.name
+        and _same_object_shape(a, b)
+        and count in _call_counts(a)
+        and count in _call_counts(b)
+        and all(
+            _resolve(p.type, typedefs) == _resolve(q.type, typedefs)
+            for p, q in zip(a.params[:count], b.params[:count], strict=True)
+        )
+    )
+
+
+def _default_collision(
+    old: Function,
+    added: Function,
+    previous: list[Function],
+    typedefs: Mapping[str, str],
+) -> int | None:
+    """The argument count that selected *old* alone and now also fits *added*."""
+    if old.is_deleted or old.is_variadic or added.is_variadic:
+        return None
+    for count in reversed(_call_counts(old)):
+        if _same_call(old, added, count, typedefs) and not any(
+            _same_call(old, other, count, typedefs)
+            for other in previous
+            if other is not old
+        ):
+            return count
+    return None
+
+
 def _strip_reference(spelling: str) -> str:
     """*spelling* (already resolved) without a top-level ``&``/``&&``
     (canonical spellings write ``&&`` as ``& &``). A top-level reference
@@ -380,6 +432,23 @@ def _first_new_ambiguity(
     """The finding for the first kept overload *added* makes ambiguous with a
     call that was not already ambiguous among the old overloads and that no
     other member of the *current* overload set wins outright."""
+    for o in kept:
+        count = _default_collision(o, added, previous, typedefs)
+        if count is not None:
+            shared = ", ".join(p.type for p in o.params[:count])
+            return make_change(
+                ChangeKind.OVERLOAD_AMBIGUITY_INTRODUCED,
+                symbol=added.mangled,
+                name=key,
+                detail=f"{_display(key)}({shared})",
+                old=_signature(o),
+                new=_signature(added),
+                entity_id=added.entity_id,
+                effective_verdict=Verdict.API_BREAK,
+                modulation_rule="overload_ambiguity.default_arguments",
+                modulation_reason="Every call with these arguments matches both "
+                "overloads: one of them has defaults for the rest.",
+            )
     for o in kept:
         args = _witness_args(o, added, typedefs, enums)
         if args is None and len(previous) == 1 and len(current) == 2:

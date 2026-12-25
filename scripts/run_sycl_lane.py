@@ -29,6 +29,7 @@ TESTS = (
     "tests/test_sycl_acpp.py",
     "tests/test_sycl_rev13.py",
     "tests/test_sycl_surface_goal.py",
+    "tests/test_sycl_evolution.py",
 )
 # verify.py's isolated launcher: under ``-I`` a repository-root ``pytest.py``
 # cannot shadow the installed pytest.

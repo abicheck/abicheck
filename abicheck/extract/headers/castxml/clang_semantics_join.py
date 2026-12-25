@@ -91,7 +91,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v113"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -397,24 +397,29 @@ def _with_semantics(
 
 
 _CPP_JOIN_TEXT = re.compile(
-    rb"\b(?:template|auto|delete|using|thread_local)\b"
+    rb"\b(?:template|auto|delete|using|typedef|thread_local)\b"
     rb"|(?i:nodiscard|noreturn|warn_unused)|\bnamespace\s+\w+\s*=|~\s*\w+\s*\("
     rb"|[(,]\s*_*(?:pure|const)_*\s*(?:,|\)\s*\))"
 )
+_C_LINKAGE = re.compile(rb'\bextern\s+"C"')
 _NUMERIC_LITERAL_INIT = re.compile(
     r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
 )
 
 
 def _spells_cpp_join_trigger(headers: Iterable[Path]) -> bool:
-    """Request a compiler check for templates or possible deleted methods.
+    """Request a compiler check for templates, aliases, possible deleted methods
+    or C functions in a namespace, which CastXML writes without one.
 
     A spelling in a comment or an inactive branch can only trigger the
     parse. Only a Clang declaration can establish a deletion.
     """
     for header in headers:
         try:
-            if _CPP_JOIN_TEXT.search(Path(header).read_bytes()):
+            text = Path(header).read_bytes()
+            if _CPP_JOIN_TEXT.search(text):
+                return True
+            if b"namespace" in text and _C_LINKAGE.search(text):
                 return True
         except OSError:
             return True
@@ -663,7 +668,12 @@ def join_clang_semantics(
     concepts = concept_constraint_entries(clang_root)
     guides = deduction_guide_entries(clang_root) if cxx else None
     conditional_explicit = conditional_explicit_entries(clang_root) if cxx else None
-    source_names = source_name_entries(clang_root) if cxx else None
+    is_dependency = dependency_header_predicate(headers)
+    source_names = (
+        source_name_entries(clang_root, lambda file: not is_dependency(file))
+        if cxx
+        else None
+    )
     arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(

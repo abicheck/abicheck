@@ -20,8 +20,10 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
+from .namespace_alias_reach import moved_c_functions
 from .overload_ambiguity import callable_key
 from .special_members import lost_special_members
+from .template_heads import template_head_changes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -627,6 +629,8 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_thread_locals(before, after),
         *_attributes(before, after),
         *_templates(before, after),
+        *moved_c_functions(old, new),
+        *template_head_changes(old.cxx_source_names, new.cxx_source_names),
         *_variable_templates(before, after),
         *_special_members(before, after),
     ]

@@ -26,6 +26,9 @@ from .availability import FactStatus
 
 SYCL_DEVICE_SOURCE_MARKER = " [SYCL device "
 
+#: A kernel argument that the device code does not have: the kernel never reads it.
+UNREAD_ARGUMENT = "unread"
+
 
 @dataclass
 class SyclPluginInfo:
