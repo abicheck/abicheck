@@ -11,7 +11,10 @@ under one SONAME, and the old form's client. Three questions are asked:
 
 ``Step.breaks`` must agree. A step whose break none of the three can show says
 why in ``Step.silent``, and that reason must be needed: a break that shows after
-all is reported too.
+all is reported too. ``Step.probe`` then measures that the edit happened: an
+expression of the public header that has another value, or that only one side
+accepts. So every breaking step has a measurement that fails on a step whose new
+form is its old one.
 """
 
 from __future__ import annotations
@@ -36,10 +39,12 @@ _C_ERRORS = (
     "-Werror=implicit-function-declaration",
     "-Werror=incompatible-pointer-types",
 )
-#: Clang files a discarded qualifier under the pointer-type group, where GCC does
-#: not, and folds a ``const`` object into an array bound, which C forbids.
+#: A lost qualifier is a constraint violation too (C17 6.5.16.1); each compiler has
+#: its own name for the warning.
+_GCC_C_ERRORS = ("-Werror=discarded-qualifiers",)
+#: Clang folds a ``const`` object into an array bound, which C forbids.
 _CLANG_C_ERRORS = (
-    "-Wno-error=incompatible-pointer-types-discards-qualifiers",
+    "-Werror=incompatible-pointer-types-discards-qualifiers",
     "-Werror=gnu-folding-constant",
 )
 
@@ -53,6 +58,8 @@ class Observed:
     rebuilt: bool
     """The rebuilt program prints what the old one did."""
     detail: str = ""
+    probed: bool = False
+    """``Step.probe`` tells the two headers apart."""
 
     @property
     def outcome(self) -> str:
@@ -80,7 +87,8 @@ def _files(seed: Seed, step: Step, form: Form, into: Path) -> None:
         encoding="utf-8",
     )
     (into / f"lib.{'c' if seed.lang == 'c' else 'cpp'}").write_text(
-        f'#include "edit_seed.h"\n{source}\n', encoding="utf-8"
+        "\n".join(('#include "edit_seed.h"', *seed.source_prologue, source)) + "\n",
+        encoding="utf-8",
     )
 
 
@@ -128,8 +136,8 @@ def observe(seed: Seed, step: Step, compiler: str, work: Path) -> Observed:
 
     def program(side: str) -> subprocess.CompletedProcess[str]:
         extra = list(_C_ERRORS) if seed.lang == "c" else []
-        if extra and "clang" in compiler:
-            extra += _CLANG_C_ERRORS
+        if extra:
+            extra += _CLANG_C_ERRORS if "clang" in compiler else _GCC_C_ERRORS
         return _cc(
             [*base, *extra, f"-I{work / side}", "-o", str(work / f"client-{side}")]
             + [str(client), f"-L{work / side}", "-lcm"]
@@ -157,6 +165,9 @@ def observe(seed: Seed, step: Step, compiler: str, work: Path) -> Observed:
         raise DoesNotBuild(f"{step.name}: the client fails with its own library")
     after = run("client-old", "new")
     again = program("new")
+    probed = bool(step.probe) and _probe(seed, step, base, work, "old") != _probe(
+        seed, step, base, work, "new"
+    )
     rebuilt = run("client-new", "new") if again.returncode == 0 else before
     return Observed(
         after == before,
@@ -168,7 +179,33 @@ def observe(seed: Seed, step: Step, compiler: str, work: Path) -> Observed:
             if again.returncode == 0
             else again.stderr.strip().split("\n")[0]
         ),
+        probed,
     )
+
+
+def _probe(seed: Seed, step: Step, base: list[str], work: Path, side: str) -> str:
+    """What ``Step.probe`` evaluates to under one header, or why it does not compile."""
+    source = work / f"probe.{_extension(seed)}"
+    source.write_text(
+        '#include "edit_seed.h"\n#include <stdio.h>\n'
+        f'int main(void) {{ return !printf("%ld", (long)({step.probe})); }}\n'.replace(
+            "$", step.prefix
+        ),
+        encoding="utf-8",
+    )
+    exe = work / f"probe-{side}"
+    built = _cc(
+        [*base, "-Werror=unused-value", f"-I{work / side}", "-o", str(exe)]
+        + [str(source)]
+        + [f"-L{work / side}", "-lcm"]
+    )
+    if built.returncode:
+        return "rejected"
+    env = dict(os.environ, LD_LIBRARY_PATH=str(work / side))
+    done = subprocess.run(
+        [str(exe)], capture_output=True, env=env, check=False, timeout=_TIMEOUT
+    )
+    return done.stdout.decode()
 
 
 def problem(step: Step, seen: Observed) -> str | None:
@@ -178,9 +215,13 @@ def problem(step: Step, seen: Observed) -> str | None:
     if shown > declared:
         return f"declared {step.breaks}, measured {seen.outcome} ({seen.detail})"
     if step.silent:
-        if shown == declared and (step.breaks == "binary" or not seen.old_source):
+        if shown == declared:
             return f"the break shows, so `silent` is wrong ({seen.detail})"
+        if not seen.probed:
+            return f"no measurement tells the two forms apart ({seen.detail})"
         return None
+    if step.probe:
+        return "only a silent step needs a probe"
     if shown < declared:
         return f"declared {step.breaks}, measured {seen.outcome} ({seen.detail})"
     return None

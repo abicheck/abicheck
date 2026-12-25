@@ -8,6 +8,8 @@ starts or stops mentioning one changes nothing the library promises.
 from __future__ import annotations
 
 from abiforge.model.common_edits import Form, Seed, Step
+from abiforge.model.common_names import alias_definition_steps
+from abiforge.model.common_templates import TEMPLATE_KEPT
 
 _ALIASES: dict[str, tuple[str, str, str, str, str]] = {
     # name -> (type, alias declaration, alias, another type, client argument)
@@ -35,6 +37,59 @@ _ALIASES: dict[str, tuple[str, str, str, str, str]] = {
 }
 
 
+#: What a field of each type becomes: old programs read another number of elements.
+_OTHER_FIELD = {
+    "vector_of_int": "std::vector<long>",
+    "string": "std::vector<char>",
+    "default_argument": "std::vector<long>",
+}
+
+
+def _field_steps() -> list[Step]:
+    out = []
+    for name, (spelled, alias, new, _, _) in _ALIASES.items():
+
+        def form(text: str, before: str = "") -> Form:
+            return Form(
+                (before + "\n" if before else "")
+                + f"struct $ {{ {text} v; int last; }};\nvoid $_fill($ *p);",
+                "void $_fill($ *p) { p->v.assign(3, 1); p->last = 4; }",
+                "$ s; $_fill(&s); r = (int)s.v.size() * 10 + s.last;",
+            )
+
+        fixture = f"cxx_std_field_{name}"
+        out += [
+            Step(
+                f"{fixture}_respelled",
+                "respelled_type",
+                form(spelled),
+                form(new, alias),
+                "none",
+                "the field keeps its standard type",
+                sibling=f"{fixture}_changed",
+                constructs=("typedef",),
+                edit_classes=("typedef/respelled",),
+                fixture=fixture,
+                point={"type": name, "slot": "field"},
+            ),
+            Step(
+                f"{fixture}_changed",
+                "respelled_type",
+                form(spelled),
+                form(_OTHER_FIELD[name]),
+                "binary",
+                "the field has another type, and no symbol names it",
+                kinds=("TYPE_FIELD_TYPE_CHANGED",),
+                sibling=f"{fixture}_respelled",
+                constructs=("typedef",),
+                edit_classes=("typedef/retarget_size_change",),
+                fixture=fixture,
+                point={"type": name, "slot": "field"},
+            ),
+        ]
+    return out
+
+
 def _alias_steps() -> list[Step]:
     out = []
     for name, (spelled, alias, new, other, client) in _ALIASES.items():
@@ -59,7 +114,7 @@ def _alias_steps() -> list[Step]:
                 constructs=("typedef",),
                 edit_classes=("typedef/respelled",),
                 fixture=fixture,
-                point={"type": name},
+                point={"type": name, "slot": "parameter"},
             ),
             Step(
                 f"{fixture}_changed",
@@ -73,10 +128,85 @@ def _alias_steps() -> list[Step]:
                 constructs=("typedef",),
                 edit_classes=("typedef/retarget_size_change",),
                 fixture=fixture,
-                point={"type": name},
+                point={"type": name, "slot": "parameter"},
             ),
         ]
     return out
+
+
+def _argument_steps() -> list[Step]:
+    """Other arguments of a standard template at one use."""
+
+    def private(argument: str) -> Form:
+        return Form(
+            "class $ { public: int g(); private: void h(const " + argument + " &); };",
+            "int $::g() { return 1; }",
+            "$ c; r = c.g();",
+        )
+
+    def inline(argument: str) -> Form:
+        return Form(
+            "struct $_d { void operator()(int *p) const { delete p; } };\nint $();\n"
+            f"inline int $_in() {{ {argument} p(new int(3)); return *p; }}",
+            "int $() { return 1; }",
+            "r = $_in();",
+        )
+
+    def exported(argument: str) -> Form:
+        return Form(
+            f"int $(const {argument} &m);",
+            f"int $(const {argument} &m) {{ return m.begin()->first; }}",
+            "std::map<int, int> m; m[1] = 1; m[2] = 2; r = $(m);",
+        )
+
+    risk = ("NO_CHANGE", "COMPATIBLE_WITH_RISK")
+    return [
+        Step(
+            f"cxx_std_argument_{name}",
+            "template_use",
+            old,
+            new,
+            breaks,
+            why,
+            kinds=("FUNC_PARAMS_CHANGED FUNC_REMOVED FUNC_REMOVED_ELF_ONLY",)
+            if breaks != "none"
+            else (),
+            forbids=TEMPLATE_KEPT,
+            sibling="cxx_std_argument_"
+            + (
+                "comparator_in_signature"
+                if breaks == "none"
+                else "tuple_in_private_method"
+            ),
+            verdict=risk if breaks == "none" else None,
+            constructs=("template",),
+            edit_classes=("template/argument_renamed",),
+            point={"use": name},
+        )
+        for name, old, new, breaks, why in (
+            (
+                "tuple_in_private_method",
+                private("std::tuple<int>"),
+                private("std::tuple<int, int>"),
+                "none",
+                "no client can call the method, and std::tuple takes any number of types",
+            ),
+            (
+                "deleter_in_inline_body",
+                inline("std::unique_ptr<int>"),
+                inline("std::unique_ptr<int, $_d>"),
+                "none",
+                "the deleter is written out inside one body",
+            ),
+            (
+                "comparator_in_signature",
+                exported("std::map<int, int>"),
+                exported("std::map<int, int, std::greater<int> >"),
+                "binary",
+                "another specialization, another mangled name; std::map kept its default",
+            ),
+        )
+    ]
 
 
 def _std_steps() -> list[Step]:
@@ -96,7 +226,7 @@ def _std_steps() -> list[Step]:
         "struct $ { bool operator()(int a, int b) const { return a < b; } };\n"
         "int $_run(const $ *c);",
         "int $_run(const $ *c) { return (*c)(1, 2); }",
-        "$ c; r = $_run(&c);",
+        "$ c; r = $_run(&c) + c(1, 2);",
     )
     private = Form(
         'class $ { public: $(); int v; private: __attribute__((visibility("hidden"))) void fill(std::list<int> &l); };',
@@ -180,6 +310,8 @@ def _std_steps() -> list[Step]:
             "binary",
             "the result moves to memory the caller provides, under an ABI-tagged symbol",
             kinds=("FUNC_RETURN_CHANGED FUNC_REMOVED FUNC_REMOVED_ELF_ONLY",),
+            # Both sides are built with one setting of _GLIBCXX_USE_CXX11_ABI.
+            forbids=("GLIBCXX_DUAL_ABI_CHANGED", "ABI_TAG_CHANGED"),
             sibling="cxx_result_function_gained_overload",
             constructs=("function",),
             edit_classes=("function/return_retyped",),
@@ -213,9 +345,10 @@ def _std_steps() -> list[Step]:
             "none",
             "the header and every exported function are the same; weak template copies "
             "the compiler emits are nobody's interface",
+            # The weak copies in the export table are news, not a risk: a linked-in
+            # dependency would be one. So nothing above COMPATIBLE is right.
+            verdict=("NO_CHANGE", "COMPATIBLE"),
             sibling="cxx_implementation_dropped_export",
-            # The code may need a newer C++ runtime than before, which is a risk.
-            verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
             constructs=("function",),
             edit_classes=("function/body_change",),
             fixture="cxx_std_internal",
@@ -233,6 +366,7 @@ def _std_steps() -> list[Step]:
             edit_classes=("function/function_removed",),
             fixture="cxx_std_internal",
         ),
+        *_argument_steps(),
         Step(
             "cxx_functor_first_used_in_header",
             "first_use_of_implicit_member",
@@ -261,7 +395,6 @@ def _std_steps() -> list[Step]:
             "the object is no longer callable",
             kinds=("INLINE_FUNCTION_REMOVED FUNC_REMOVED DECLARATION_RENAMED",),
             sibling="cxx_functor_first_used_in_header",
-            silent="the client passes the object and does not call it",
             constructs=("class",),
             fixture="cxx_std_functor",
         ),
@@ -304,13 +437,90 @@ def _std_steps() -> list[Step]:
 CXX_COMMON_STD = Seed(
     name="cxx_common_std",
     lang="c++",
-    steps=(*_alias_steps(), *_std_steps()),
+    steps=(
+        *_alias_steps(),
+        *_field_steps(),
+        *_std_steps(),
+        *alias_definition_steps("c++"),
+    ),
     prologue=(
         "#include <cstddef>",
+        "#include <functional>",
         "#include <list>",
         "#include <map>",
+        "#include <memory>",
         "#include <string>",
+        "#include <tuple>",
         "#include <utility>",
         "#include <vector>",
+    ),
+    source_prologue=(
+        # The library uses the C++ runtime on both sides, so an edit of its code
+        # adds no runtime requirement of its own.
+        "__attribute__((used)) static int cm_runtime(long v) {",
+        "  std::map<long, std::string> m; m[v] = std::string(40, 'a');",
+        "  std::list<long> l(3, v); std::vector<long> n(3, v); n.push_back(v);",
+        "  return (int)(m.size() + l.size() + n.size());",
+        "}",
+    ),
+)
+
+
+def _swapped_steps() -> tuple[Step, ...]:
+    old = Form(
+        "int $(int v);",
+        "int $(int v) { std::map<int, int> a, b; a[v] = 1; b = std::move(a); "
+        "std::pair<int, int> p(v, 1), q; q = p; q = std::move(p); "
+        "return (int)b.size() + q.first; }",
+        "r = $(2);",
+    )
+    return (
+        Step(
+            "cxx_implementation_swapped_containers",
+            "standard_type_in_implementation",
+            old,
+            Form(
+                old.header,
+                "int $(int v) { std::tuple<int, long> p(v, 1), q; q = p; "
+                "q = std::move(p); std::unique_ptr<int> u(new int(1)); "
+                "return std::get<0>(q) + *u; }",
+            ),
+            "none",
+            "debug info records other standard templates and other private aliases of "
+            "one name; the library owns none of them",
+            forbids=("HANDLE_TYPE_CHANGED", *TEMPLATE_KEPT),
+            sibling="cxx_implementation_with_containers_dropped_export",
+            verdict=("NO_CHANGE", "COMPATIBLE"),
+            constructs=("function",),
+            edit_classes=("function/body_change",),
+            fixture="cxx_implementation_swapped",
+        ),
+        Step(
+            "cxx_implementation_with_containers_dropped_export",
+            "standard_type_in_implementation",
+            old,
+            Form(old.header),
+            "binary",
+            "the public function is no longer exported",
+            kinds=("FUNC_VISIBILITY_CHANGED FUNC_REMOVED FUNC_REMOVED_ELF_ONLY",),
+            sibling="cxx_implementation_swapped_containers",
+            constructs=("function",),
+            edit_classes=("function/function_removed",),
+            fixture="cxx_implementation_swapped",
+        ),
+    )
+
+
+#: A library that uses standard types in its code only. It is a seed of its own:
+#: every other use would keep the aliases of one name that the edit replaces.
+CXX_COMMON_BODY = Seed(
+    name="cxx_common_body",
+    lang="c++",
+    steps=_swapped_steps(),
+    source_prologue=(
+        "#include <map>",
+        "#include <memory>",
+        "#include <tuple>",
+        "#include <utility>",
     ),
 )

@@ -384,7 +384,8 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "bt": "struct",
     "sm": "function",
     **BINARY_FACT_CONSTRUCTS,
-    # c_common, c_versions, cxx_common, cxx_common_std (abiforge.operators.common)
+    # c_common, c_versions, cxx_common, cxx_common_std,
+    # cxx_common_body (abiforge.operators.common)
     **COMMON_CONSTRUCTS,
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",

@@ -7,7 +7,10 @@ CastXML, the same with headers parsed by Clang, and debug info alone. The cells
 are ordinary corpus cells (``cells.run_cell``), so the old program, the layout
 probe and the rebuilt client judge each edit beside the checker. The snapshots
 come from the full dump workflow a user runs (``PUBLIC_DUMP_ENV``): it decides
-which declarations are public, and much of a common edit turns on that.
+which declarations are public, and much of a common edit turns on that. Both
+sides are saved, and the old one is read back (``CellContext.stored``): the old
+version of a library is a stored snapshot in practice, and what the file loses or
+the writer refuses is a wrong answer too.
 """
 
 from __future__ import annotations
@@ -89,7 +92,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     os.environ[PUBLIC_DUMP_ENV] = "1"
     bad = 0
     with tempfile.TemporaryDirectory(prefix="abiforge-lanes-") as tmp:
-        ctx = CellContext.at(Path(tmp))
+        ctx = CellContext.at(Path(tmp), stored=True)
         for op, lane in cells:
             producer = producer_for(lane)
             if producer is None:
@@ -101,6 +104,8 @@ def main(argv: Iterable[str] | None = None) -> int:
                 why = failure(run_cell(op, seed, config, ctx))
             except CompileError as exc:
                 why = f"does not build: {exc}"
+            except Exception as exc:  # the checker crashed: an answer to report
+                why = f"crash: {type(exc).__name__}: {exc}"
             if why:
                 bad += 1
                 print(f"{lane} {op.name}: {why}", flush=True)

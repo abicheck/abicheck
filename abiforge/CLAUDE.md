@@ -123,15 +123,25 @@ Purpose and claims: `README.md`.
 that a maintainer would call ordinary. The edits are products, so a missing case
 is usually one more context in `model/common_records.py`, or one more slot or
 spelling in `model/common_c.py`, `common_cxx.py`, `common_templates.py`,
-`common_std.py` or `common_more.py`. A `Step` states what the edit does to a
-client and names its nearest sibling with the opposite outcome.
+`common_std.py`, `common_members.py`, `common_names.py`, `common_reach.py` or
+`common_more.py`. A `Step` states what the edit does to a client and names its
+nearest sibling with the opposite outcome. Fields that keep a step honest:
+
+- `silent` says the old client cannot show the break. It needs `probe`, an integer
+  expression of the header whose value the edit changes. The oracle rejects
+  `silent` on an edit the client does show.
+- `forbids` lists the kinds no finding may have, for an edit where a false cause
+  stands beside the right verdict.
+- `affects` names the declaration the report must list.
+- `verdict` widens or narrows the accepted answers. State the reason beside it.
 
 - `python -m abiforge.run.common_oracle [--only NAME]` measures the outcome with a
   compiler and no checker. Run it on every new step before a checker sees it.
 - `python -m abiforge.run.common_lanes [--only NAME] [--lane LANE]` judges the
   checker from CastXML headers, Clang headers and debug info. All fixtures of a
   seed share one header, so an edit that passes alone and fails here is confused
-  with a neighbour: a name of the same last component is the usual cause.
+  with a neighbour: a name of the same last component is the usual cause. The old
+  side is a stored snapshot, so a crash in the writer is a failure too.
 - `model/common_debug_info.py` lists the edits debug info or the symbol table cannot
   decide. Add an entry only when `run/common_debug_info.py` shows no difference, or
   name the edit with the other outcome that leaves the same debug info.

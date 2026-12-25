@@ -21,7 +21,7 @@ from pathlib import Path
 
 from abiforge.model.common_debug_info import excuse
 from abiforge.model.common_edits import Step
-from abiforge.model.common_seeds import STEPS
+from abiforge.model.common_seeds import COMMON_SEEDS, STEPS
 
 TABLE = Path(__file__).resolve().parents[1] / "COMMON_EDITS.md"
 
@@ -360,7 +360,7 @@ PATTERNS: tuple[Pattern, ...] = (
             _c(
                 "PROP-1",
                 5,
-                "typedef with another tag, enclosing record, pointer member",
+                "typedef with another tag, enclosing record, pointer member, base",
             ),
         ),
         ("affected_functions_named",),
@@ -446,7 +446,8 @@ PATTERNS: tuple[Pattern, ...] = (
         (_c("STD-4", 5, "`const char *` to `std::string`"),),
         ("standard_result_type",),
         "context",
-        "std::string was added as a parameter, never returned",
+        "std::string was added as a parameter, never returned, and no expectation "
+        "forbade a false cause beside the right verdict",
         missing="`optional` to `expected`; a static data member of a standard type",
     ),
     Pattern(
@@ -628,7 +629,6 @@ PATTERNS: tuple[Pattern, ...] = (
         "sibling",
         "the template changed, never its use",
         ("mandatory_template_param_added",),
-        missing="a defaulted deleter or comparator of a standard template",
     ),
 )
 
@@ -642,7 +642,7 @@ def oracles(pattern: Pattern) -> str:
     """How the pattern's outcomes are measured, read from its steps."""
     found = {_ORACLES[s.breaks] for s in pattern.steps if s.breaks != "none"}
     if any(s.silent for s in pattern.steps):
-        found.add("language rule, not shown by the client")
+        found.add("measured change the old client does not show")
     return ", ".join(sorted(found))
 
 
@@ -695,12 +695,18 @@ def render() -> str:
         "",
         f"{count} reported checker errors on common edits, grouped into "
         f"{len(PATTERNS)} patterns, most common first (5 is most common). "
-        f"{len(STEPS)} edits on four seeds generate them. Every edit runs in three "
+        f"{len(STEPS)} edits on {len(COMMON_SEEDS)} seeds generate them. Every edit runs in three "
         "lanes: a stripped binary with headers read by CastXML, the same read by "
         "Clang, and debug info alone (`abiforge/run/common_lanes.py`). Its outcome is "
         "measured without a checker by `abiforge/run/common_oracle.py`. Debug info "
         "leaves some edits open; `abiforge/model/common_debug_info.py` says which and "
-        "why, and `readelf` and `nm` check it.",
+        "why, and `readelf` and `nm` check it. In each lane the old side is a snapshot "
+        "written to disk and read back.",
+        "",
+        "`Status` is about the generator: whether an operator makes the edit and an "
+        "oracle knows its outcome. It does not say that the checker answers it "
+        "correctly. `tests/test_abi_edit_corpus_common.py::test_each_lane_answers` "
+        "says that, and it fails on a tree without the matching checker fixes.",
         "",
         "| Common | Pattern | Cases | Status | Edits, one that breaks nothing "
         "| Its breaking sibling | Oracle | Decided in | Lean rule | Nearest operator before, and "

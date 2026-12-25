@@ -66,9 +66,16 @@ class Step:
     #: The step with the opposite outcome that looks most like this one.
     sibling: str = ""
     #: Verdict bounds other than the ones ``breaks`` gives.
-    verdict: tuple[str, str] | None = None
-    #: Why no client of the oracle shows a break the rules establish.
+    verdict: tuple[str, str | None] | None = None
+    #: Why no client of the oracle shows a break the rules establish. Such a step
+    #: needs a ``probe``, or nothing would tell it from an edit that never happened.
     silent: str = ""
+    #: An integer expression of the public header whose value the edit changes,
+    #: or that only one side accepts. The oracle alone compiles it.
+    probe: str = ""
+    #: Kinds that no finding of the report may have: a true verdict with a false
+    #: cause is an error too.
+    forbids: tuple[str, ...] = ()
     #: The first C++ standard the step exists in.
     since: int = 201103
     constructs: tuple[str, ...] = ()
@@ -122,7 +129,9 @@ def pair(
         fixture="",
         verdict=None,
         silent="",
+        probe="",
         affects="",
+        forbids=(),
     )
     return forward, replace(back, **changes)  # type: ignore[arg-type]
 

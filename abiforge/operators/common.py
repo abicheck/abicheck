@@ -15,7 +15,7 @@ from abiforge.model.common_debug_info import headerless_rules
 from abiforge.model.common_edits import Seed, Step, covering, role_text
 from abiforge.model.common_seeds import COMMON_SEEDS, STEPS, step_constructs
 from abiforge.model.config import Config, StdRange
-from abiforge.model.finding import EntityClaim, EntityRef
+from abiforge.model.finding import ANY_ENTITY, EntityClaim, EntityRef
 from abiforge.model.opkit import EditOp, Roles
 from abiforge.model.seeds import RoleText
 
@@ -40,8 +40,16 @@ def _operator(seed: Seed, step: Step) -> EditOp:
     low, high = step.bounds
     groups = tuple(frozenset(g.split()) for g in step.kinds)
     kw: dict[str, Any] = {}
+    forbidden: tuple[EntityClaim, ...] = ()
+    if step.forbids:
+        forbidden = (
+            EntityClaim(
+                EntityRef(ANY_ENTITY), False, frozenset(step.forbids), why=step.why
+            ),
+        )
+    named: tuple[EntityClaim, ...] = ()
     if step.affects:
-        kw["claims"] = (
+        named = (
             EntityClaim(
                 EntityRef(step.prefix),
                 True,
@@ -50,7 +58,8 @@ def _operator(seed: Seed, step: Step) -> EditOp:
                 affects=step.affects.replace("$", step.prefix),
             ),
         )
-    kw["rules"] = headerless_rules(step)
+    kw["claims"] = named + forbidden
+    kw["rules"] = headerless_rules(step, forbidden)
     if step.since >= 202002:
         kw["standards"] = (_CXX20,)
     return EditOp(

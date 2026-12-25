@@ -1,13 +1,19 @@
-"""The four seeds of the common library edits and what the space model reads of them."""
+"""The seeds of the common library edits and what the space model reads of them."""
 
 from __future__ import annotations
 
 from abiforge.model.common_c import C_COMMON, C_VERSIONS
 from abiforge.model.common_cxx import CXX_COMMON
 from abiforge.model.common_edits import Seed, Step
-from abiforge.model.common_std import CXX_COMMON_STD
+from abiforge.model.common_std import CXX_COMMON_BODY, CXX_COMMON_STD
 
-COMMON_SEEDS: tuple[Seed, ...] = (C_COMMON, C_VERSIONS, CXX_COMMON, CXX_COMMON_STD)
+COMMON_SEEDS: tuple[Seed, ...] = (
+    C_COMMON,
+    C_VERSIONS,
+    CXX_COMMON,
+    CXX_COMMON_STD,
+    CXX_COMMON_BODY,
+)
 GATES: tuple[str, ...] = tuple(s.gate for s in COMMON_SEEDS)
 #: Every step with the seed that holds it.
 STEPS: dict[str, tuple[Seed, Step]] = {
