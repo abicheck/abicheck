@@ -216,13 +216,27 @@ class DistinctFacet:
 REPLAY_TWINS: tuple[ReplayTwin, ...] = (
     ReplayTwin(
         ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
-        frozenset({ChangeKind.PUBLIC_MACRO_VALUE_CHANGED}),
+        frozenset(
+            {
+                ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+                ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
+                # The replay compares text; the header tier says what it proves.
+                ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+            }
+        ),
         _symbol,
         _symbol,
     ),
     ReplayTwin(
         ChangeKind.PUBLIC_MACRO_REMOVED,
-        frozenset({ChangeKind.PUBLIC_MACRO_REMOVED}),
+        frozenset(
+            {
+                ChangeKind.PUBLIC_MACRO_REMOVED,
+                # The name is a constant or a function now.
+                ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+                ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+            }
+        ),
         _symbol,
         _symbol,
     ),

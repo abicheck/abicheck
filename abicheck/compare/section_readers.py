@@ -255,6 +255,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
         ]
     ),
     "public_macro_enumerators": frozenset(["debug", "declarations"]),
+    "public_macro_declarations": frozenset(["debug", "declarations"]),
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
     "array_cookie": frozenset(["declarations", "types"]),

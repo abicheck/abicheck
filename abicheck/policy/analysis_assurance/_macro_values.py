@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Scope of a comparison of public macros, such as option selectors.
 
-The header pass evaluates only plain integer replacements in one public
-header. A macro it saw but did not evaluate, or two inventories taken in
-different contexts, were not compared: the report must not read as if they
-were. Nothing here says that a value changed.
+The header pass reads the macros of one public header. A macro it saw but did
+not record, or two inventories taken in different contexts, were not compared:
+the report must not read as if they were. An inventory of an older snapshot
+holds plain integers only. Nothing here says that a value changed.
 """
 
 from __future__ import annotations
 
-from ...compare.public_macro_constants import selector_values
+from ...compare.public_macro_constants import (
+    declared_names,
+    has_all_names,
+    selector_values,
+)
 from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
     GUARD_VALUE,
@@ -20,7 +24,6 @@ from ...model.public_macro_values import (
     UNMODELLED_VALUE,
 )
 from ...model.snapshot import AbiSnapshot
-from ...model.surface_facts import is_header_declared
 from ._unobserved_finding import UnobservedFinding
 
 MACRO_VALUE_DIMENSION = "public macro values"
@@ -53,10 +56,14 @@ def macro_value_findings(
     ]
     if differing:
         return _note(f"the two inventories have a different {', '.join(differing)}")
+    if has_all_names(old, new):
+        unread = {n for n, v in left.items() if v == UNMODELLED_VALUE}
+        unread |= {n for n in left if right.get(n) == UNMODELLED_VALUE}
+        return _unread(sorted(unread), "have no recorded definition on both sides")
     after = selector_values(new)
     hidden = {
         name
-        for name in _declared_names(old)
+        for name in declared_names(old)
         if name not in left and right.get(name, SELF_VALUE) != SELF_VALUE
     }
     names = sorted(
@@ -74,24 +81,16 @@ def macro_value_findings(
             )
         }
     )
+    return _unread(names, "have no plain integer value on both sides")
+
+
+def _unread(names: list[str], why: str) -> list[UnobservedFinding]:
     if not names:
         return []
     sample = ", ".join(ascii(name[:100]) for name in names[:3])
     return _note(
-        f"{len(names)} macro or declared name(s) of the old header ({sample}) "
-        "have no plain integer value on both sides"
+        f"{len(names)} macro or declared name(s) of the old header ({sample}) {why}"
     )
-
-
-def _declared_names(snapshot: AbiSnapshot) -> set[str]:
-    """Names a client of the header writes, which a macro would replace.
-
-    An enumerator is not one: :func:`selector_values` covers it."""
-    d = snapshot.declarations
-    names = {f.name for f in d.functions if is_header_declared(f)}
-    names |= {v.name for v in d.variables if is_header_declared(v)}
-    names.update((record.name for record in d.types), (enum.name for enum in d.enums))
-    return {name for name in names.union(d.typedefs) if name.isidentifier()}
 
 
 def _note(why: str) -> list[UnobservedFinding]:

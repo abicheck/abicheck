@@ -271,6 +271,7 @@ ROWS: tuple[GuidanceRow, ...] = (
             "var_export_added",
             "type_added",
             "constant_added",
+            "public_macro_added",
             "typedef_added",
             "hidden_friend_added",
             "type_field_added_compatible",

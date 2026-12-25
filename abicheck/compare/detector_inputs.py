@@ -508,6 +508,21 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "macro inventory is required on its own",
         },
     ),
+    "public_macro_declarations": DetectorInputs(
+        requires=frozenset({"public_macro_constants"}),
+        tolerates={
+            f"declarations.{part}": "names what a client writes like a macro; the "
+            "macro inventory is required on its own"
+            for part in (
+                "constants",
+                "enums",
+                "functions",
+                "typedefs",
+                "types",
+                "variables",
+            )
+        },
+    ),
     "castxml_source_contracts": DetectorInputs(
         requires=frozenset({"castxml_source_contracts"}),
         tolerates={
