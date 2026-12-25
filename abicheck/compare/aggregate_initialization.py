@@ -19,6 +19,9 @@ Three more cases are not reported. A constructor template may take the values.
 A base class the headers do not define may have a virtual function, and then
 the class never was an aggregate. A constructor whose parameters have the types
 of the members but unrelated names is taken to set them in order.
+
+The other way, Clang does not evaluate a ``nullptr`` default argument, so a
+constructor with one is reported there though ``= {...}`` still means the same.
 """
 
 from __future__ import annotations
@@ -45,7 +48,8 @@ if TYPE_CHECKING:
 
 __all__ = ["lost_aggregate_initialization", "stands_alone"]
 
-_ZEROS = frozenset({"0", "0.0", "0.0f", "0L", "false", "nullptr", "NULL", "'\\0'"})
+#: Zero as a default argument, lower case: CastXML writes ``0.``, Clang ``False``.
+_ZEROS = frozenset(("0 0. 0.0 0.f 0.0f 0u 0l 0ul false nullptr null '\\0'").split())
 _LIST = re.compile(r"\binitializer_list<(?P<type>.*)>")
 
 
@@ -134,21 +138,33 @@ def _user_provided(function: Function, owner: str) -> bool:
     )
 
 
-def _plain(spelling: str) -> tuple[str, int]:
-    """A type without references and qualifiers, and how many ``const`` it had."""
-    words = canonicalize_type_name(spelling.replace("&", " ")).split()
-    kept = [w for w in words if w not in ("const", "volatile")]
-    return "".join(kept) if "*" in spelling else " ".join(kept), words.count("const")
+def _plain(spelling: str) -> tuple[str, bool]:
+    """A type without references and qualifiers, and whether it is a pointer to
+    something ``const``."""
+    spelling = canonicalize_type_name(spelling.replace("&", " ")).replace("*", " * ")
+    pointee, star, _ = spelling.rpartition("*")
+    kept = [w for w in spelling.split() if w not in ("const", "volatile")]
+    return "".join(kept) if star else " ".join(kept), "const" in pointee.split()
+
+
+def _binds_any_value(spelling: str) -> bool:
+    """Whether a parameter is no reference, or one to ``const``: ``T &`` rejects
+    the value ``2`` and ``T &&`` rejects a variable."""
+    referent, reference, _ = spelling.rpartition("&")
+    top = referent.rpartition("*")[2]
+    return not reference or ("const" in top.split() and "&" not in referent)
 
 
 def _takes(spelling: str, given: tuple[str, ...] | None, value: _Element) -> bool:
     """Whether a parameter of type *spelling* takes *value* unchanged, as list
     initialization asks: no narrowing, and no conversion a header may hide."""
-    (wanted, consts), (held, held_consts) = _plain(spelling), _plain(value.type)
+    if not _binds_any_value(spelling):
+        return False
+    (wanted, const), (held, held_const) = _plain(spelling), _plain(value.type)
     if not value.name:  # a base class, by its leaf name on one of the backends
         return wanted.rpartition("::")[2] == held.rpartition("::")[2]
     if wanted == held:
-        return consts >= held_consts * ("*" in wanted) and (
+        return (const or not held_const) and (
             not given or not value.identities or given == value.identities
         )
     wide, narrow = INTEGER_BITS.get(wanted, 0), INTEGER_BITS.get(held, 0)
@@ -162,7 +178,7 @@ def _defaults_like(param: Param, member: _Element) -> bool:
     return (
         default == (member.default or "").strip()
         or default.endswith(("{}", "()"))
-        or (member.default is None and default in _ZEROS)
+        or (member.default is None and default.lower() in _ZEROS)
     )
 
 
@@ -180,7 +196,9 @@ def _accepts(function: Function, elements: Sequence[_Element], count: int) -> bo
         return False
     params = function.params
     if values and params and (listed := _LIST.search(params[0].type)):
-        return all(_takes(listed["type"], None, value) for value in values)
+        return all(p.default is not None for p in params[1:]) and all(
+            _takes(listed["type"], None, value) for value in values
+        )
     names = {element.name.strip("_") for element in elements if element.name}
     if sum(p.default is None for p in params) > len(values):
         return False

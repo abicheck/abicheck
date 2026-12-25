@@ -154,6 +154,13 @@ _VALUES = {
         "2, 7",
         "s.a * 10 + s.b",
     ),
+    "zero_defaults": (
+        "struct S {{ {0} int a; double b; bool c; }};",
+        "S(int a = 0, double b = 0.0, bool c = false);",
+        "S::S(int a, double b, bool c) : a(a), b(b), c(c) {}",
+        "2",
+        "s.a * 10 + (int)s.b + s.c",
+    ),
     "swapped_names": (
         "struct S {{ {0} int a; int b; }};",
         "S(int b = 0, int a = 0);",
@@ -196,6 +203,36 @@ _VALUES = {
         '"q", "r"',
         "s.a[0]",
     ),
+    "reference": (
+        "struct S {{ {0} int a; int b; }};",
+        "S(); S(int &a); S(int &a, int &b);",
+        "S::S() : a(0), b(0) {} S::S(int &a) : a(a), b(0) {}"
+        " S::S(int &a, int &b) : a(a), b(b) {}",
+        "2, 7",
+        "s.a * 10 + s.b",
+    ),
+    "const_reference": (
+        "struct S {{ {0} int a; const char *b; }};",
+        "S(const int &a = 0, const char *const &b = 0);",
+        "S::S(const int &a, const char *const &b) : a(a), b(b) {}",
+        '2, "q"',
+        "s.a * 10 + s.b[0]",
+    ),
+    "const_moved_to_the_pointer": (
+        "struct S {{ {0} const char *a; int b; }};",
+        "S(char *const a = nullptr, int b = 0);",
+        "S::S(char *const a, int b) : a(a), b(b) {}",
+        "(const char *)&c, 7",
+        "s.a[0] + s.b",
+    ),
+    "list_and_a_required_argument": (
+        "struct S {{ {0} int a; int b; }};",
+        "S(); S(std::initializer_list<int>, int n);",
+        "S::S() : a(0), b(0) {} S::S(std::initializer_list<int>, int n)"
+        " : a(n), b(n) {}",
+        "2, 7",
+        "s.a * 10 + s.b",
+    ),
     "union": (
         "union S {{ {0} int a; float b; }};",
         "S();",
@@ -232,7 +269,14 @@ _VALUES = {
         "s.x * 10 + s.b",
     ),
 }
-_SAFE = {"in_order", "wider", "union_value", "base_value"}
+_SAFE = {
+    "zero_defaults",
+    "const_reference",
+    "in_order",
+    "wider",
+    "union_value",
+    "base_value",
+}
 
 
 @pytest.mark.integration
