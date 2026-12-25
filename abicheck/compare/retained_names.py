@@ -8,7 +8,7 @@ thing. The removal stays on record and is graded compatible, with the entity
 the name now reaches as its reason.
 
 Only a declaration without an export qualifies, since a moved export has a new
-symbol. The entity reached must be equivalent (:class:`_Equivalence`): a move
+symbol. The entity reached must be equivalent (:class:`Equivalence`): a move
 that also changes a layout, a value or a signature keeps its finding, and so
 does a name that reaches nothing or more than one candidate. A function an
 unqualified call found through its arguments must still be found that way.
@@ -26,7 +26,13 @@ from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
 from ..model.surface_facts import is_binary_exported, is_export_confirmed_absent
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..model.type_identifiers import IDENT_RE
-from .scope_lookup import ScopeLookup, function_name, members_of, scope_lookup
+from .scope_lookup import (
+    ScopeLookup,
+    batch_member_names,
+    function_name,
+    members_of,
+    scope_lookup,
+)
 from .template_signature import accepts_every_call, decode_signatures
 
 if TYPE_CHECKING:
@@ -37,7 +43,7 @@ if TYPE_CHECKING:
     from ..model.fact import Fact
     from ..model.identity import EntityId
 
-__all__ = ["refine_retained_names"]
+__all__ = ["Equivalence", "refine_retained_names", "resolve_type_name"]
 
 _REMOVALS = frozenset(
     {
@@ -74,7 +80,7 @@ def _prefixes(scope: str) -> list[str]:
     return ["::".join(parts[:end]) for end in range(len(parts), -1, -1)]
 
 
-class _Equivalence:
+class Equivalence:
     """Whether an old declaration and the new one its name reaches agree."""
 
     def __init__(self, old: ScopeLookup, new: ScopeLookup, exports: frozenset[str]):
@@ -256,8 +262,8 @@ class _Equivalence:
         )
 
     def _same_name(self, before: str, after: str, old_in: str, new_in: str) -> bool:
-        old_name = _resolve(before, old_in, self.old)
-        new_name = _resolve(after, new_in, self.new)
+        old_name = resolve_type_name(before, old_in, self.old)
+        new_name = resolve_type_name(after, new_in, self.new)
         if old_name is None and new_name is None:
             return before == after
         if old_name is None or new_name is None:
@@ -282,7 +288,9 @@ class _Equivalence:
     def _associated(self, side: ScopeLookup, spelled: str, scope: str) -> set[str]:
         """The namespaces an argument of type *spelled* brings into a call."""
         found: set[str] = set()
-        pending = [_resolve(name, scope, side) for name in IDENT_RE.findall(spelled)]
+        pending = [
+            resolve_type_name(name, scope, side) for name in IDENT_RE.findall(spelled)
+        ]
         seen: set[str] = set()
         while pending:
             name = pending.pop()
@@ -292,7 +300,7 @@ class _Equivalence:
             namespace = name.rpartition("::")[0]
             if name in side.typedefs:
                 pending += [
-                    _resolve(target, namespace, side)
+                    resolve_type_name(target, namespace, side)
                     for target in IDENT_RE.findall(side.typedefs[name])
                 ]
                 continue
@@ -301,7 +309,7 @@ class _Equivalence:
                     *(_values(record.bases_fact) or ()),
                     *(_values(record.virtual_bases_fact) or ()),
                 ]
-                pending += [_resolve(base, name, side) for base in bases]
+                pending += [resolve_type_name(base, name, side) for base in bases]
             while namespace in side.types or namespace in side.template_classes:
                 namespace = namespace.rpartition("::")[0]
             found.add(namespace)
@@ -377,7 +385,7 @@ def _access_list(record: RecordType) -> list[str] | None:
     return [accesses.get(base, "") for names in bases for base in names or ()]
 
 
-def _resolve(name: str, scope: str, side: ScopeLookup) -> str | None:
+def resolve_type_name(name: str, scope: str, side: ScopeLookup) -> str | None:
     """The type *name* means inside *scope*, by unqualified lookup."""
     for prefix in _prefixes(scope):
         written = side.transparent(f"{prefix}::{name}" if prefix else name)
@@ -396,7 +404,7 @@ def _resolve(name: str, scope: str, side: ScopeLookup) -> str | None:
 
 
 class _Retained:
-    def __init__(self, old: AbiSnapshot, new: AbiSnapshot, sides: _Equivalence):
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot, sides: Equivalence):
         self._sides = sides
         self._old, self._new = old, new
         self._old_functions = old.function_map
@@ -493,7 +501,7 @@ class _Retained:
             return None
         found: set[str] = set()
         for base in bases:
-            name = _resolve(base, owner, new) if "<" not in base else None
+            name = resolve_type_name(base, owner, new) if "<" not in base else None
             if name is None or name not in new.types:
                 return None
             # CastXML writes a base by its leaf, which several types can share.
@@ -650,7 +658,7 @@ class _Retained:
         that of the removals it rolls up."""
         if not self._by_name:
             for function in self._old_functions.values():
-                for name in (function.name, function_name(function)):
+                for name in batch_member_names(function):
                     self._by_name.setdefault(name, []).append(function)
         members = [
             self._by_name.get(name) for name in (change.old_value or "").split(", ")
@@ -672,7 +680,7 @@ def _retained(old: AbiSnapshot, new: AbiSnapshot) -> _Retained | None:
     if before is None or after is None:
         return None
     exports = frozenset(s.name for s in old.elf.symbols) if old.elf else frozenset()
-    return _Retained(old, new, _Equivalence(before, after, exports))
+    return _Retained(old, new, Equivalence(before, after, exports))
 
 
 def refine_retained_names(

@@ -13,14 +13,17 @@ importing the library's copy; a snapshot without the rows decides nothing.
 
 from __future__ import annotations
 
+from ..compare.scope_lookup import batch_member_names
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarations import Function
 from ..model.name_decoration.itanium_structors import (
     names_destructor,
     sibling_spellings,
 )
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CLIENT_BODY, MODULE_EXPORT, family_rows
+from ..model.surface_facts import is_export_confirmed_absent
 
 __all__ = ["SYMBOL_LOST_KINDS", "ClientCompiledBodies"]
 
@@ -49,10 +52,32 @@ class ClientCompiledBodies:
         self._symbols = family_rows(table, CLIENT_BODY) if usable else {}
         self._functions = old.function_map
         self._new_exports = new_exports
+        self._named: dict[str, list[Function]] | None = None
 
     def lost_only_a_copy(self, change: Change) -> bool:
-        symbol = change.symbol
-        if change.kind not in SYMBOL_LOST_KINDS or symbol in self._new_exports:
+        if change.kind is ChangeKind.SYMBOL_RENAMED_BATCH:
+            return self._batch_lost_only_copies(change)
+        return change.kind in SYMBOL_LOST_KINDS and self._is_lost_copy(change.symbol)
+
+    def _batch_lost_only_copies(self, batch: Change) -> bool:
+        """Whether each renamed function had no export or only a copy: the
+        roll-up of losses is no worse than the losses."""
+        if not self._symbols:
+            return False
+        if self._named is None:
+            self._named = {}
+            for function in self._functions.values():
+                for name in batch_member_names(function):
+                    self._named.setdefault(name, []).append(function)
+        members = [self._named.get(n) for n in (batch.old_value or "").split(", ")]
+        return all(members) and all(
+            is_export_confirmed_absent(function) or self._is_lost_copy(function.mangled)
+            for member in members
+            for function in member or ()
+        )
+
+    def _is_lost_copy(self, symbol: str) -> bool:
+        if symbol in self._new_exports:
             return False
         # Clang names one variant of a constructor or destructor; a program
         # that calls another one compiles that one too.

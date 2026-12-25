@@ -40,6 +40,8 @@ UNRECORDED: Mapping[str, str] = {
     "c_macro_*": "macros are not in default debug info",
     "c_unnamed_enum_constant_removed": "an enum no code uses is left out",
     "c_constant_enumerator_to_other_value": "an enum no code uses is left out",
+    "c_floating_constant_to_other_macro": "an object of one file is not public there",
+    "c_string_constant_to_other_macro": "an object of one file is not public there",
     "c_constant_macro_to_other_value": "macros are not in default debug info",
     "cxx_public_nested_enum_renumbered": "an enum no code uses is left out",
     "cxx_nested_*_became_*": "GCC records no access on a nested type",

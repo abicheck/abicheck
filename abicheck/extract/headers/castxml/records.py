@@ -61,6 +61,7 @@ from ..scope_segments import flat_names
 from .abi_fundamental import castxml_type_abi_fact
 from .context import CastxmlParserContext
 from .data_size import data_size_bits, pod_for_layout
+from .friend_only_records import friend_only_records
 from .location import (
     access_level,
     decl_is_public,
@@ -127,7 +128,10 @@ def parse_types(ctx: CastxmlParserContext) -> list[RecordType]:
                     typedef_name_for[struct_id] = td_name
 
     types = []
+    unnamed = friend_only_records(ctx)
     for el in ctx.record_els:
+        if el.get("id", "") in unnamed:
+            continue
         if is_public_record_type(ctx, el):
             types.append(build_record_type(ctx, el))
         else:

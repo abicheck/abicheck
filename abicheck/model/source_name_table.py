@@ -56,7 +56,8 @@ TEMPLATE_HEAD = "template-head "
 TEMPLATE_MEMBERS = "template-members "
 #: ``<class template><arguments>`` of a written explicit specialization.
 TEMPLATE_SPECIALIZATION = "template-specialization "
-#: ``<class>`` -> JSON: ``{"members": [name, ...]}`` of an aggregate, or
+#: ``<class>``, or a class template's name -> JSON: ``{"members": [name, ...]}``
+#: of an aggregate (of the pattern, for a template), or
 #: ``{"constructors": true}`` of a class that a declared or inherited
 #: constructor keeps from being one.
 AGGREGATE = "aggregate "
@@ -98,6 +99,9 @@ C_LINKAGE_NAME = "c-linkage-name "
 #: ``<class>::<type>`` -> ``protected`` or ``private``, the narrowest access on
 #: the way to it.
 NONPUBLIC_TYPE = "nonpublic-type "
+#: ``<class>::<enumerator>`` of a protected or private unscoped enumeration ->
+#: its access.
+NONPUBLIC_ENUMERATOR = "nonpublic-enumerator "
 #: ``type <qualified name>`` or ``symbol <mangled name>`` of a private member
 #: that no public declaration, inline body or by-value storage refers to;
 #: ``values <qualified name>`` of an enumeration that only such storage names;

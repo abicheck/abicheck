@@ -637,6 +637,50 @@ def _constant_steps() -> list[Step]:
             )
         )
 
+    for label, declared, literal, other, read in (
+        (
+            "floating",
+            "static const double $_LIMIT = 0.5;",
+            "0.5",
+            "0.25",
+            "r = (int)($_LIMIT * 4);",
+        ),
+        (
+            "string",
+            'static const char $_LIMIT[] = "ab";',
+            '"ab"',
+            '"xb"',
+            "r = $_LIMIT[0];",
+        ),
+    ):
+        for value, suffix in ((literal, "macro"), (other, "other_macro")):
+            same = value == literal
+            out.append(
+                Step(
+                    f"c_{label}_constant_to_{suffix}",
+                    "constant_form",
+                    Form(declared, "", read),
+                    Form(f"#define $_LIMIT {value}"),
+                    "none" if same else "source",
+                    "the name keeps its value and its type in ordinary use"
+                    if same
+                    else "a rebuilt client gets another value",
+                    kinds=("PUBLIC_CONSTANT_FORM_CHANGED",)
+                    if same
+                    else ("CONSTANT_CHANGED CONSTANT_REMOVED VAR_REMOVED",),
+                    verdict=("COMPATIBLE", "COMPATIBLE_WITH_RISK") if same else None,
+                    sibling=f"c_{label}_constant_to_"
+                    + ("other_macro" if same else "macro"),
+                    silent=""
+                    if same
+                    else "old programs keep their copy and old sources compile: only "
+                    "the rebuilt value differs",
+                    constructs=("header_constant",),
+                    fixture=f"c_constant_{label}",
+                    point={"from": label, "to": suffix},
+                )
+            )
+
     def version(text: str) -> Form:
         return Form(
             f'static const char $_VERSION[] = "{text}";',

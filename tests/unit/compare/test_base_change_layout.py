@@ -19,8 +19,9 @@ from abicheck.compare.base_change_layout import grade_base_changes
 from abicheck.model import AbiSnapshot, Fact, RecordType, TypeField
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
 from abicheck.model.entities import DirectBase
-from abicheck.model.source_name_table import AGGREGATE
+from abicheck.model.source_name_table import AGGREGATE, TEMPLATE_SPECIALIZATION
 
 
 def _record(name, fields=(), bases=(), size=64, access="public", **kw) -> RecordType:
@@ -51,8 +52,6 @@ def _grade(old: list[RecordType], new: list[RecordType], **sides) -> str | None:
     ]
     for snap in snaps:
         if snap.elf is None:
-            from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
-
             snap.elf = ElfMetadata(symbols=[ElfSymbol(name="use")])
     change = Change(kind=ChangeKind.TYPE_BASE_CHANGED, symbol="A", description="d")
     (graded,) = grade_base_changes([change], *snaps)
@@ -168,14 +167,92 @@ def test_an_aggregate_keeps_the_places_in_its_initializer(row, after, verdict) -
     assert _grade(old, [after, TAG, HALF], cxx_source_names=table) == verdict
 
 
+TAG2 = _record("Tag2", size=8)
+BOTH = [("Tag", 0), ("Tag2", 0)]
+
+
+@pytest.mark.parametrize(
+    ("aggregate", "before", "after", "verdict"),
+    [
+        (True, BOTH, BOTH[::-1], "API_BREAK"),
+        (False, BOTH, BOTH[::-1], "COMPATIBLE"),
+        (True, BOTH[:1], BOTH, "API_BREAK"),
+        (True, BOTH, BOTH, "COMPATIBLE"),
+    ],
+)
+def test_bases_come_first_in_the_initializer_and_in_order(
+    aggregate, before, after, verdict
+) -> None:
+    row = {"members": [*(b for b, _ in before), "x", "y"]}
+    table = {AGGREGATE + "A": json.dumps(row)} if aggregate else {}
+    old, new = _record("A", X, before), _record("A", X, after)
+    assert _grade([old, TAG, TAG2], [new, TAG, TAG2], cxx_source_names=table) == verdict
+
+
+@pytest.mark.parametrize(
+    ("written", "instances", "verdict"),
+    [
+        # The pattern has no layout: its instances answer for it.
+        ([], ["A<int>"], "API_BREAK"),
+        ([], ["A<int>", "A<long>"], "API_BREAK"),
+        # A written specialization is another class, and none is left to ask.
+        (["A< int >"], ["A<int>"], None),
+        ([], [], None),
+    ],
+)
+def test_a_template_is_graded_by_its_instances(written, instances, verdict) -> None:
+    def side(bases):
+        pattern = RecordType(
+            name="A", kind="struct", bases=[b for b, _ in bases],
+            is_template_pattern=True,
+        )  # fmt: skip
+        return [pattern, *(_record(name, X, bases) for name in instances), TAG]
+
+    table = {AGGREGATE + "A": json.dumps({"members": ["x", "y"]})}
+    table |= {TEMPLATE_SPECIALIZATION + name: "" for name in written}
+    old, new = side([]), side([("Tag", 0)])
+    assert _grade(old, new, cxx_source_names=table) == verdict
+
+
+def test_one_moved_instance_breaks_the_whole_template() -> None:
+    pattern = RecordType(name="A", kind="struct", is_template_pattern=True)
+    moved = _record("A<Tag>", [("x", 32), ("y", 64)], [("Tag", 0)])
+    old = [pattern, _record("A<int>", X), _record("A<Tag>", X), TAG]
+    new = [pattern, _record("A<int>", X, [("Tag", 0)]), moved, TAG]
+    assert _grade(old, new) is None
+
+
+def test_a_base_is_named_from_the_scope_of_its_class() -> None:
+    """``n::Tag`` is an empty class, not bytes with an unknown owner."""
+    after = _record("Tag", size=8)
+    after.qualified_name = "n::Tag"
+    sides = []
+    for bases in ([], [("Tag", 0)]):
+        record = _record("A", X, bases)
+        record.qualified_name = "n::A"
+        record.cxx_direct_bases_fact = Fact.not_collected()
+        elf = ElfMetadata(symbols=[ElfSymbol(name="use")])
+        sides.append(
+            AbiSnapshot(library="l", version="1", types=[record, after], elf=elf)
+        )
+    change = Change(kind=ChangeKind.TYPE_BASE_CHANGED, symbol="A", description="d")
+    (graded,) = grade_base_changes([change], *sides)
+    assert graded.effective_verdict is not None
+
+
+def test_an_empty_class_has_no_data_whatever_size_the_reader_states() -> None:
+    old = _record("A", bases=[("Tag", 0)], size=8, access="private")
+    new = _record("A", size=8)
+    old.data_size_bits = 0
+    assert _grade([old, TAG], [new, TAG]) == "COMPATIBLE"
+
+
 def test_an_unrecorded_aggregate_is_named_in_the_reason() -> None:
     """Debug info alone cannot say whether braces initialized the class."""
     sides = [
         AbiSnapshot(library="l", version="1", types=types)
         for types in ([_record("A", X), TAG], [_record("A", X, [("Tag", 0)]), TAG])
     ]
-    from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
-
     for side in sides:
         side.elf = ElfMetadata(symbols=[ElfSymbol(name="use")])
     change = Change(kind=ChangeKind.TYPE_BASE_CHANGED, symbol="A", description="d")

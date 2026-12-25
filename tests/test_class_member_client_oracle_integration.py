@@ -54,6 +54,157 @@ class Case(NamedTuple):
 
 _E = "struct E {}; "
 _PQ = "struct P { int g(int x) { return x; } }; "
+#: A base with one member of each kind, and bases that repeat ``f``.
+_B = (
+    "struct B { int f(int a) { return a; } typedef int T; "
+    "static constexpr int v = 1; enum { A = 1 }; struct R { int q; }; "
+    "protected: int p(int a) { return a; } }; "
+    "struct B2 { int f(int a) { return a; } }; struct B3 : B2 {}; "
+    "struct B4 { int f(int a) { return a; } }; "
+)
+_TB = (
+    "template <class X> struct TB { X f(X a) { return a; } "
+    "int k() { return 1; } using Q = X *; }; "
+)
+
+
+class Using(NamedTuple):
+    """``class D : private <base>`` that loses ``using <base>::<name>``."""
+
+    name: str
+    #: What the new class has: its bases, then its members.
+    bases: str
+    members: str
+    use: str
+    verdict: str
+    base: str = "B"
+
+
+#: Oracle: the client of each row, built against both headers.
+USINGS = {
+    "own_equal": Using("f", "", "int f(int a) { return a; }", "d.f(1);", RISK),
+    "own_private": Using(
+        "f", "", "private: int f(int a) { return a; }", "d.f(1);", SOURCE
+    ),
+    "own_deleted": Using("f", "", "int f(int) = delete;", "d.f(1);", SOURCE),
+    "own_returns_void": Using("f", "", "void f(int) {}", "int k = d.f(1);", SOURCE),
+    "own_with_a_default": Using(
+        "f", "", "int f(int a, int b = 0) { return a + b; }", "d.f(1);", RISK
+    ),
+    "own_static": Using("f", "", "static int f(int a) { return a; }", "d.f(1);", RISK),
+    "own_beside_a_kept_base": Using(
+        "f", ": private B", "void f(int) {}", "int k = d.f(1);", SOURCE
+    ),
+    "type_equal": Using("T", "", "using T = int;", "D::T t = 1; int *p = &t;", RISK),
+    "type_other": Using("T", "", "typedef long T;", "D::T t = 1; int *p = &t;", SOURCE),
+    "type_private": Using("T", "", "private: typedef int T;", "D::T t = 1;", SOURCE),
+    "class_other": Using(
+        "R", "", "struct R { int q; };", "B::R *r = (D::R *)0;", SOURCE
+    ),
+    "value_equal": Using(
+        "v", "", "static constexpr int v = 1;", "static_assert(D::v == 1);", RISK
+    ),
+    "value_other": Using(
+        "v", "", "static constexpr int v = 2;", "static_assert(D::v == 1);", SOURCE
+    ),
+    "enumerator_equal": Using(
+        "A", "", "enum { A = 1 };", "static_assert(D::A == 1);", RISK
+    ),
+    "enumerator_other": Using(
+        "A", "", "enum K { A = 2 };", "static_assert(D::A == 1);", SOURCE
+    ),
+    "enumerator_private": Using(
+        "A", "", "private: enum { A = 1 };", "static_assert(D::A == 1);", SOURCE
+    ),
+    "enumerator_beside_a_kept_base": Using(
+        "A", ": private B", "", "static_assert(D::A == 1);", SOURCE
+    ),
+    "inherited": Using("f", ": public B2", "", "d.f(1);", RISK),
+    "inherited_twice_removed": Using("f", ": public B3", "", "d.f(1);", RISK),
+    "inherited_privately": Using("f", ": private B2", "", "d.f(1);", SOURCE),
+    "inherited_ambiguously": Using(
+        "f", ": public B2, public B4", "", "d.f(1);", SOURCE
+    ),
+    "taken_from_another_base": Using(
+        "f", ": private B2", "using B2::f;", "d.f(1);", RISK
+    ),
+    "protected_member": Using("p", ": public B", "", "d.p(1);", SOURCE),
+    "template_function_lost": Using("f", "", "", "d.f(1);", SOURCE, "TB<int>"),
+    "template_function_equal": Using(
+        "f", "", "int f(int a) { return a; }", "d.f(1);", RISK, "TB<int>"
+    ),
+    "template_type_lost": Using("Q", "", "", "D::Q q = 0;", SOURCE, "TB<int>"),
+    "template_type_equal": Using(
+        "Q", "", "typedef int *Q;", "D::Q q = 0;", RISK, "TB<int>"
+    ),
+    "template_argument_changed": Using(
+        "k", ": private TB<long>", "using TB<long>::k;", "d.k();", RISK, "TB<int>"
+    ),
+    "self_template_lost": Using("k", "", "", "d.k();", SOURCE, "TB<D>"),
+}
+
+
+def _using_case(row: Using) -> Case:
+    def text(bases: str, members: str) -> str:
+        return f"{_B}{_TB}class D {bases} {{ public: int o(); {members} }};"
+
+    return Case(
+        text(f": private {row.base}", f"using {row.base}::{row.name};"),
+        text(row.bases, row.members),
+        f'D d; {row.use} printf("%d", d.o());',
+        row.verdict,
+        "int D::o() { return 3; }",
+        "int D::o() { return 3; }",
+    )
+
+
+#: How the client gets its object of a final class, and what the class offers.
+#: Oracle: the old program run against the longer table.
+def _final(members: str, defined: str, client: str, verdict: str) -> Case:
+    header = (
+        "struct M { ~M() { x = 0; } int x; }; struct F final { F(); "
+        f"{members} virtual int a(); %s }}; int use(F &f);"
+    )
+    both = f"F::F() {{}} int F::a() {{ return 1; }} {defined} "
+    return Case(
+        header % "",
+        header % "virtual int b();",
+        client + ' printf("%d", use(f));',
+        verdict,
+        both + "int use(F &f) { return f.a(); }",
+        both + "int F::b() { return 1; } "
+        "int use(F &f) { int (F::*volatile m)() = &F::b; return (f.*m)(); }",
+    )
+
+
+FINALS = {
+    "copied_by_the_library": _final(
+        "F(const F &); ~F(); int k;", "F::F(const F &) {} F::~F() {}", "F f;", RISK
+    ),
+    "moved_by_the_library": _final("F(F &&); int k;", "F::F(F &&) {}", "F f;", RISK),
+    "not_copied": _final(
+        "F(const F &) = delete; enum E { x } e; typedef int T; T t[2]; M *p;",
+        "",
+        "F f;",
+        RISK,
+    ),
+    "not_copied_defaulted_destructor": _final(
+        "F(const F &) = delete; ~F() = default; int k;", "", "F f;", RISK
+    ),
+    "copied_implicitly": _final("~F(); int k;", "F::~F() {}", "F g; F f = g;", BREAKS),
+    "copied_by_default": _final(
+        "F(const F &) = default; int k;", "", "F g; F f = g;", BREAKS
+    ),
+    "destroyed_inline": _final(
+        "F(const F &) = delete; ~F() { k = 0; } int k;", "", "F f;", BREAKS
+    ),
+    "member_destroyed_implicitly": _final(
+        "F(const F &) = delete; M m;", "", "F f;", BREAKS
+    ),
+    "member_destroyed_by_default": _final(
+        "F(const F &) = delete; ~F() = default; M m;", "", "F f;", BREAKS
+    ),
+}
 
 CASES = {
     # -- an aggregate and its base list
@@ -74,6 +225,52 @@ CASES = {
         "struct A { int a; }; struct S : A { int b; };",
         'S s{.a = 1, .b = 2}; printf("%d", s.b);',
         SOURCE,
+    ),
+    "aggregate_loses_empty_base": Case(
+        _E + "struct S : E { int a; };",
+        _E + "struct S { int a; };",
+        'S s{E{}, 2}; printf("%d", s.a);',
+        SOURCE,
+    ),
+    "aggregate_bases_swapped": Case(
+        _E + "struct T {}; struct S : E, T { int a; };",
+        _E + "struct T {}; struct S : T, E { int a; };",
+        'S s{E{}, T{}, 2}; printf("%d", s.a);',
+        SOURCE,
+    ),
+    "class_with_constructor_bases_swapped": Case(
+        _E + "struct T {}; struct S : E, T { S() : a(1) {} int a; };",
+        _E + "struct T {}; struct S : T, E { S() : a(1) {} int a; };",
+        'S s; printf("%d", s.a);',
+        RISK,
+    ),
+    "aggregate_template_gains_empty_base": Case(
+        _E + "template <class T> struct S { T a, b; }; int use(S<int> *);",
+        _E + "template <class T> struct S : E { T a, b; }; int use(S<int> *);",
+        'S<int> s{1, 2}; printf("%d", use(&s));',
+        SOURCE,
+        "int use(S<int> *s) { return s->b; }",
+        "int use(S<int> *s) { return s->b; }",
+    ),
+    "namespaced_aggregate_template_gains_empty_base": Case(
+        "namespace n { struct E {}; template <class T> struct S { T a; }; "
+        "int use(S<int> *); }",
+        "namespace n { struct E {}; template <class T> struct S : E { T a; }; "
+        "int use(S<int> *); }",
+        'n::S<int> s{2}; printf("%d", n::use(&s));',
+        SOURCE,
+        "int n::use(S<int> *s) { return s->a; }",
+        "int n::use(S<int> *s) { return s->a; }",
+    ),
+    "template_specialization_with_constructor_gains_empty_base": Case(
+        _E + "template <class T> struct S { T a; }; "
+        "template <> struct S<int> { S() : a(1) {} int a; }; int use(S<int> *);",
+        _E + "template <class T> struct S { T a; }; "
+        "template <> struct S<int> : E { S() : a(1) {} int a; }; int use(S<int> *);",
+        'S<int> s; printf("%d", use(&s));',
+        RISK,
+        "int use(S<int> *s) { return s->a; }",
+        "int use(S<int> *s) { return s->a; }",
     ),
     "class_with_constructor_gains_empty_base": Case(
         _E + "struct S { S() : a(1) {} int a; };",
@@ -116,6 +313,18 @@ CASES = {
         "P::~P() {} P *P::make() { static char s[sizeof(P)]; return (P *)s; }",
         "P::~P() {} P *P::make() { static char s[sizeof(P)]; return (P *)s; }",
     ),
+    "undeclared_friend_dropped": Case(
+        "class P { friend class C; public: int v; };",
+        "class P { public: int v; };",
+        'P p{1}; printf("%d", p.v);',
+        QUIET,
+    ),
+    "declared_class_dropped_with_its_friendship": Case(
+        "class C; class P { friend class C; public: int v; };",
+        "class P { public: int v; };",
+        'C *c = 0; P p{1}; printf("%d", p.v);',
+        SOURCE,
+    ),
     # -- private names and their homonyms
     "private_enum_beside_a_public_homonym": Case(
         "class A { enum K { a = 1 }; public: int v; }; "
@@ -157,7 +366,45 @@ CASES = {
         SOURCE,
         lang="c",
     ),
+    "c_floating_and_string_constants_become_macros": Case(
+        "static const double kHalf = 0.5; static const float kTenth = 0.1f; "
+        'static const char kName[] = "ab"; static const char *const kTag = "t";',
+        '#define kHalf 0.5\n#define kTenth 0.1f\n#define kName "ab"\n#define kTag "t"',
+        'printf("%g %g %s %s", kHalf, kTenth, kName, kTag);',
+        RISK,
+        lang="c",
+    ),
+    "floating_and_string_constants_become_macros": Case(
+        'constexpr double kHalf = 1.0 / 2; static const char kName[] = "ab";',
+        '#define kHalf 0.5\n#define kName "ab"',
+        'printf("%g %s", kHalf, kName);',
+        RISK,
+    ),
+    "string_macro_becomes_a_constant": Case(
+        '#define kName "ab"',
+        'static const char kName[] = "ab";',
+        'printf("%s", "x" kName);',
+        SOURCE,
+    ),
     # -- the library's copy of an inline function
+    "inline_class_renamed": Case(
+        "struct T { T() : x(1) {} ~T() { x = 0; } operator int() const { return x; } "
+        "bool operator==(const T &o) const { return x == o.x; } int x; };",
+        "struct U { U() : x(1) {} ~U() { x = 0; } operator int() const { return x; } "
+        "bool operator==(const U &o) const { return x == o.x; } int x; };",
+        'T t, u; printf("%d %d", t == u, int(t));',
+        SOURCE,
+        "int use() { T t, u; return t == u ? int(t) : 0; }",
+        "int use() { U t, u; return t == u ? int(t) : 0; }",
+    ),
+    "renamed_class_with_a_library_member": Case(
+        "struct T { T() : x(1) {} ~T() { x = 0; } int m(); int x; };",
+        "struct U { U() : x(1) {} ~U() { x = 0; } int m(); int x; };",
+        'T t; printf("%d", t.m());',
+        BREAKS,
+        "int T::m() { return x; }",
+        "int U::m() { return x; }",
+    ),
     "inline_member_replaced": Case(
         "struct L { bool operator()(int a, int b) const { return a < b; } };",
         "struct L { bool less(int a, int b) const { return a < b; } };",
@@ -238,8 +485,10 @@ CASES = {
         "int use(F *f) { int (F::*volatile m)() = &F::b; return (f->*m)(); }",
     ),
     "virtual_appended_to_final_built_by_the_library": Case(
-        "struct F final { F(); virtual int a(); }; int use(F *f);",
-        "struct F final { F(); virtual int a(); virtual int b(); }; int use(F *f);",
+        "struct F final { F(); F(const F &) = delete; virtual int a(); }; "
+        "int use(F *f);",
+        "struct F final { F(); F(const F &) = delete; virtual int a(); "
+        "virtual int b(); }; int use(F *f);",
         'F f; printf("%d", use(&f));',
         RISK,
         "F::F() {} int F::a() { return 1; } int use(F *f) { return f->a(); }",
@@ -256,6 +505,9 @@ CASES = {
         lang="c",
     ),
 }
+
+CASES.update({f"using_{name}": _using_case(row) for name, row in USINGS.items()})
+CASES.update({f"final_{name}": case for name, case in FINALS.items()})
 
 
 def _compiler(case: Case) -> tuple[list[str], str]:

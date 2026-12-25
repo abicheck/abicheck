@@ -163,7 +163,10 @@ def qualify_header_function_changes(
     candidates = [
         change
         for change in changes
-        if change.kind in _HEADER_ONLY_API_KINDS | SYMBOL_LOST_KINDS
+        if change.kind
+        in _HEADER_ONLY_API_KINDS
+        | SYMBOL_LOST_KINDS
+        | {ChangeKind.SYMBOL_RENAMED_BATCH}
         and change.effective_verdict is None
     ]
     if not candidates or not (old.from_headers and new.from_headers):

@@ -691,7 +691,11 @@ def _virtual_steps() -> list[Step]:
         )
     )
 
-    def closed(final: str, members: str, built: str = "$(); ") -> Form:
+    # A client that copies an object names the vtable just as one that creates
+    # an object does, so the harmless case ends the copy too.
+    sealed_copy = "$(); $(const $ &) = delete; "
+
+    def closed(final: str, members: str, built: str = sealed_copy) -> Form:
         extra = "\nint $::extra() { return 7; }" if "extra" in members else ""
         extra += "\n$::$() : v(0) {}" if built else ""
         return Form(
@@ -732,6 +736,21 @@ def _virtual_steps() -> list[Step]:
             constructs=("class_virtual",),
             edit_classes=("class_virtual/vfunc_appended",),
             fixture="cxx_final_class_implicit",
+        ),
+        Step(
+            "cxx_virtual_appended_to_copyable_final",
+            "virtual_added_to_final_class",
+            closed(" final", base, "$(); "),
+            closed(" final", base + " virtual int extra();", "$(); "),
+            "binary",
+            "a program that copies an object names the vtable, and GCC then copies "
+            "the shorter table into the program, which the library uses as well",
+            kinds=("TYPE_VTABLE_CHANGED VTABLE_SLOT_COUNT_CHANGED",),
+            sibling="cxx_virtual_appended_to_final",
+            silent="the client makes no copy",
+            constructs=("class_virtual",),
+            edit_classes=("class_virtual/vfunc_appended",),
+            fixture="cxx_final_class_copyable",
         ),
         Step(
             "cxx_virtual_inserted_in_final",

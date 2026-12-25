@@ -60,6 +60,12 @@ _FINAL = (
     "class A%s{public:static A*mk();virtual ~A();virtual int f();%sprotected:A();};"
     "int call(A*);"
 )
+#: Nor may a client copy it: an implicit copy constructor is client code that
+#: names the vtable.
+_SEALED = _FINAL.replace("protected:A();", "private:A();A(const A&);") % (
+    " final",
+    "%s",
+)
 
 EDITS: dict[str, Edit] = {
     "empty_base_added": Edit(
@@ -227,8 +233,8 @@ EDITS: dict[str, Edit] = {
         breaks=True,
     ),
     "virtual_appended_to_a_final_class": Edit(
-        _FINAL.replace("protected", "private") % (" final", ""),
-        _FINAL.replace("protected", "private") % (" final", "virtual int g();"),
+        _SEALED % "",
+        _SEALED % "virtual int g();",
         "A::A(){}A::~A(){}A*A::mk(){return new A;}int A::f(){return 1;}"
         "int call(A*a){return a->f();}",
         'A*a=A::mk();printf("%d",call(a)+a->f());delete a;',

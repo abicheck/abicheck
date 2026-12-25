@@ -19,10 +19,9 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
-from ..model.specialization_spelling import split_top_level
-from ..name_classification import canonicalize_type_name
 from .aggregate_loss import aggregate_losses
 from .function_evaluation import evaluation_changes
+from .member_replacement import MemberReplacement
 from .overload_ambiguity import callable_key
 from .special_members import lost_special_members
 from .template_class_patterns import (
@@ -129,57 +128,24 @@ def _listed(members: list[Member]) -> str:
     return ", ".join(_spelled(m) for m in members)
 
 
-def _survives(member: Member, new: _Side) -> bool:
+def _survives(member: Member, old: _Side, new: _Side) -> bool:
     """Whether the member itself is still declared (its own removal or
     signature change is another detector's finding)."""
     kind, owner, name, _, symbol, _ = member
     if kind == "function" and name != CONSTRUCTOR:
-        return not symbol or symbol in new.functions
+        pattern = f"{keys.TEMPLATE_FUNCTION}{owner}::{name}"
+        return (
+            not symbol
+            or symbol in new.functions
+            # The headers need not name an instance of a class template.
+            or (pattern in old.table and old.table[pattern] == new.table.get(pattern))
+        )
     return not owner or kind == "variable" or owner in new.types or kind == "type"
 
 
-def _replaced(name: str, member: Member, kept: frozenset[Member], new: _Side) -> bool:
-    """Whether a use of *name* that found *member* finds an equal one: another
-    base's through a using-declaration, or the class's own."""
-    kind, _, _, parameters, _, _ = member
-    if any((m[0], m[3]) == (kind, parameters) for m in kept):
-        return True
-    if kind != "function":
-        owner, _, leaf = name.rpartition("::")
-        return new.declares(name) or any(
-            field.name == leaf for field in new.types[owner].fields
-        )
-    return any(
-        callable_key(f) == name and _parameters(f) == _canonical_list(parameters)
-        for f in new.functions.values()
-    )
-
-
-def _canonical_list(parameters: str) -> tuple[tuple[str, ...], str]:
-    listed, _, qualifiers = parameters.removeprefix("(").rpartition(")")
-    return (
-        tuple(
-            canonicalize_type_name(p.strip())
-            for p in split_top_level(listed, ",")
-            if p.strip()
-        ),
-        " ".join(w for w in qualifiers.split() if not w.startswith("noexcept")),
-    )
-
-
-def _parameters(function: Function) -> tuple[tuple[str, ...], str]:
-    words = [
-        "const" if function.is_const else "",
-        "volatile" if function.is_volatile else "",
-        function.ref_qualifier,
-    ]
-    return (
-        tuple(canonicalize_type_name(p.type) for p in function.params),
-        " ".join(w for w in words if w),
-    )
-
-
-def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
+def _class_using_losses(
+    name: str, value: str, old: _Side, new: _Side, replacement: MemberReplacement
+) -> list[Member]:
     """The members *name*'s using-declaration exposed that lookup no longer
     finds through the class."""
     owner, _, leaf = name.rpartition("::")
@@ -189,16 +155,18 @@ def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
     nonpublic = keys.decode_strings(new.table.get(keys.NONPUBLIC_BASES + owner))
     lost = []
     for member in sorted(keys.decode_members(value)):
-        if member in kept or not _survives(member, new):
+        if any(m[:4] == member[:4] for m in kept) or not _survives(member, old, new):
+            continue
+        served = replacement.serves(name, member)
+        if served:
             continue
         if member[0] == "function" and member[3] in own:
-            continue
-        if any(m[:4] == member[:4] for m in kept):
+            if served is False:
+                lost.append(member)
             continue
         if new.left_base(owner, member[1]):
             # Neither the declaration nor inheritance finds the member now.
-            if not _replaced(name, member, kept, new):
-                lost.append(member)
+            lost.append(member)
             continue
         if (
             leaf == CONSTRUCTOR
@@ -212,14 +180,16 @@ def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
     return lost
 
 
-def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
+def _using_declarations(
+    old: _Side, new: _Side, replacement: MemberReplacement
+) -> Iterator[Change]:
     after = new.rows(keys.USING)
     for name, value in sorted(old.rows(keys.USING).items()):
         owner, _, leaf = name.rpartition("::")
         if owner in old.types:
             if owner not in new.types:
                 continue
-            lost = _class_using_losses(name, value, new)
+            lost = _class_using_losses(name, value, old, new, replacement)
         else:
             if new.declares(name):
                 continue
@@ -634,7 +604,7 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = _side(old, old.cxx_source_names), _side(new, new.cxx_source_names)
     return [
         *_module_exports(before, after),
-        *_using_declarations(before, after),
+        *_using_declarations(before, after, MemberReplacement(old, new)),
         *_namespace_aliases(before, after),
         *_hidden_members(before, after),
         *_deleted_overloads(before, after),

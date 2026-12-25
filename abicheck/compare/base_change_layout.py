@@ -18,9 +18,10 @@ finding by what an old client relies on:
   code already carries the (unchanged) offset, so this is a source break. A
   class with run-time type information keeps the breaking verdict, since
   ``catch`` and ``dynamic_cast`` look the base up by name;
-* the same, but the class was an aggregate and a new base takes a place in its
-  initializer list, or a member left the list for a base: ``S{1, 2}`` or
-  ``S{.a = 1}`` stops compiling, which is a source break;
+* the same, but the class was an aggregate and its bases, which come first in
+  its initializer list, are not the same ones in the same order, or a member
+  left the list for a base: ``S{1, 2}`` or ``S{.a = 1}`` stops compiling, which
+  is a source break;
 * anything else, or anything not known on both sides, keeps the kind's own
   breaking verdict.
 
@@ -40,8 +41,9 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.owner_recovery import itanium_class_metadata_owner
 from ..model.qualified_name_split import split_top_level_scopes
-from ..model.source_name_table import AGGREGATE
+from ..model.source_name_table import AGGREGATE, TEMPLATE_SPECIALIZATION, family_rows
 from .record_lookup import RecordLookup, records_by_qualified_name
+from .template_surface import strip_template_args
 from .unnamed_layout import member_content
 
 __all__ = ["grade_base_changes"]
@@ -75,6 +77,9 @@ _REASONS = {
     ),
 }
 
+#: From the mildest grade to the strongest.
+_ORDER = (Verdict.COMPATIBLE, Verdict.COMPATIBLE_WITH_RISK, Verdict.API_BREAK)
+
 #: The headers say whether the class was an aggregate; debug info does not.
 _AGGREGATE_UNKNOWN = (
     " Whether brace initialization of the class still compiles is not recorded."
@@ -97,6 +102,20 @@ class _Layout:
     public: set[tuple[int, str]] = field(default_factory=set)
     #: base -> (offset, whether a client may convert to it)
     subobjects: dict[str, tuple[int, bool]] = field(default_factory=dict)
+
+
+def _base_record_name(
+    label: str, derived: RecordType, records: Mapping[str, RecordType]
+) -> str:
+    """The recorded class *label* names from *derived*, or *label* itself.
+
+    A base is spelled as the class writes it, so without the enclosing scopes.
+    """
+    scopes = split_top_level_scopes(derived.qualified_name or derived.name)
+    for end in range(len(scopes), 0, -1):
+        if (name := "::".join((*scopes[:end], label))) in records:
+            return name
+    return label
 
 
 def _collect(
@@ -152,7 +171,11 @@ def _collect(
         offset += at
         level = (access or {}).get(label, "public")
         usable = accessible and level != "private"
-        name = resolved[index].identity if resolved is not None else label
+        name = (
+            resolved[index].identity
+            if resolved is not None
+            else _base_record_name(label, record, records)
+        )
         if name in out.subobjects and out.subobjects[name][0] != offset:
             return False  # Two subobjects of one type: the name is not a place.
         known = out.subobjects.get(name, (offset, False))[1]
@@ -190,23 +213,47 @@ def _has_runtime_type(snap: AbiSnapshot, record: RecordType, name: str) -> bool:
     )
 
 
+def _aggregate_row(record: RecordType, table: Mapping[str, str]) -> str | None:
+    """How brace initialization of *record* reads: an instance of a class
+    template has the row of the pattern it was made from."""
+    name = record.qualified_name or record.name
+    if (row := table.get(AGGREGATE + name)) is not None or "<" not in name:
+        return row
+    compact = "".join(name.split())
+    if any(
+        "".join(written.split()) == compact
+        for written in family_rows(table, TEMPLATE_SPECIALIZATION)
+    ):
+        return None  # A class of its own, which the pattern does not describe.
+    return table.get(AGGREGATE + strip_template_args(name))
+
+
+def _base_list(record: RecordType) -> list[str]:
+    resolved = record.cxx_direct_bases_fact
+    if resolved.is_present:
+        return [base.identity for base in resolved.value or ()]
+    return resolved_fact_value(record.bases_fact, [])
+
+
 def _lost_initializer(
     before: RecordType, after: RecordType, old: AbiSnapshot
 ) -> str | None:
-    """The brace initialization of the old aggregate that a new base ends.
+    """The brace initialization of the old aggregate that the new class ends.
 
-    An element with no members of its own cannot be left out of the list
-    ([dcl.init.aggr]), and before C++17 a class with a base is no aggregate.
+    Bases come first in the list, in order, then the members, and an element
+    with no members of its own cannot be left out of it ([dcl.init.aggr]).
+    Before C++17 a class with a base is no aggregate.
     """
-    name = before.qualified_name or before.name
-    row = (old.cxx_source_names or {}).get(AGGREGATE + name)
+    row = _aggregate_row(before, old.cxx_source_names or {})
     elements = json.loads(row).get("members") if row else None
     if not elements:
         return None
-    was, now = (resolved_fact_value(r.bases_fact, []) for r in (before, after))
     kept = {member.name for member in after.fields}
-    if len(now) <= len(was) and all(m.name in kept for m in before.fields):
+    if _base_list(before) == _base_list(after) and all(
+        m.name in kept for m in before.fields
+    ):
         return None
+    name = strip_template_args(before.qualified_name or before.name)
     return f"{split_top_level_scopes(name)[-1]}{{{', '.join(e or '{}' for e in elements)}}}"
 
 
@@ -229,6 +276,34 @@ def _grade(
     return verdict, _REASONS[verdict]
 
 
+def _grade_pattern(
+    name: str,
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    old_records: Mapping[str, RecordType],
+    new_records: Mapping[str, RecordType],
+) -> tuple[Verdict, str] | None:
+    """The grade of a class template's pattern, which has no layout: the worst
+    one of the specializations both headers lay out."""
+    own = family_rows(old.cxx_source_names or {}, TEMPLATE_SPECIALIZATION)
+    written = {"".join(specialization.split()) for specialization in own}
+    grades = [
+        _grade(record, new_records[key], old, new, old_records, new_records)
+        for key, record in old_records.items()
+        if "<" in key
+        and key in new_records
+        and strip_template_args(key) == name
+        and "".join(key.split()) not in written
+        and not record.is_opaque
+    ]
+    if not grades or None in grades:
+        return None
+    return max(
+        (grade for grade in grades if grade is not None),
+        key=lambda grade: _ORDER.index(grade[0]),
+    )
+
+
 def _layout_verdict(
     before: RecordType,
     after: RecordType,
@@ -239,10 +314,11 @@ def _layout_verdict(
 ) -> Verdict | None:
     if before.size_bits != after.size_bits or _slots(before) != _slots(after):
         return None
-    if before.data_size_bits != after.data_size_bits:
-        return None
     was, now = _Layout(), _Layout()
     if not (_collect(before, old_records, was) and _collect(after, new_records, now)):
+        return None
+    # An empty class has no data: the readers give its one byte either way.
+    if before.data_size_bits != after.data_size_bits and (was.members or now.members):
         return None
     if was.members != now.members:
         return None
@@ -301,7 +377,16 @@ def grade_base_changes(
             )
         if before is None or after is None:
             continue
-        graded_as = _grade(before, after, old, new, old_records, new_records)
+        if before.is_template_pattern and after.is_template_pattern:
+            graded_as = _grade_pattern(
+                before.qualified_name or before.name,
+                old,
+                new,
+                old_records,
+                new_records,
+            )
+        else:
+            graded_as = _grade(before, after, old, new, old_records, new_records)
         if graded_as is None:
             continue
         change.effective_verdict, change.modulation_reason = graded_as

@@ -215,6 +215,17 @@ class _Scopes:
                 self._generic.add(owner)
             if name and effective != "private":
                 self._shared.add((owner, name))
+            if kind == "EnumDecl" and effective != "public":
+                self.entries += [
+                    (
+                        f"{keys.NONPUBLIC_ENUMERATOR}{owner}::{c['name']}",
+                        effective,
+                        here,
+                    )
+                    for c in ast_inner(child)
+                    if c.get("kind") == "EnumConstantDecl"
+                    and not child.get("scopedEnumTag")
+                ]
             if name and not child.get("isImplicit"):
                 if kind in _TYPES:
                     if effective != "public":

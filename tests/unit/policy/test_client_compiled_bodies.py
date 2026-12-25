@@ -88,6 +88,33 @@ def test_every_variant_of_a_constructor_is_compiled_with_the_named_one():
     assert not _lost(_DTOR % 0, rows=named, functions=[virtual])
 
 
+@pytest.mark.parametrize(
+    ("symbols", "rows", "exports", "lost"),
+    [
+        (["_ZN1T1mEv", "_ZN1TeqEi"], ["_ZN1T1mEv", "_ZN1TeqEi"], [], True),
+        # One of them was the library's own: a built program needs it.
+        (["_ZN1T1mEv", "_ZN1TeqEi"], ["_ZN1T1mEv"], [], False),
+        (["_ZN1T1mEv", "_ZN1TeqEi"], ["_ZN1T1mEv", "_ZN1TeqEi"], ["_ZN1T1mEv"], False),
+        # A member the headers do not record proves nothing.
+        (["_ZN1T1mEv"], ["_ZN1T1mEv"], [], False),
+    ],
+)
+def test_a_rename_batch_is_no_worse_than_the_losses_in_it(symbols, rows, exports, lost):
+    old = AbiSnapshot(
+        library="l",
+        version="1",
+        functions=[_function(s, is_inline=True) for s in symbols],
+        cxx_source_names={CLIENT_BODY + r: "" for r in rows},
+    )
+    batch = Change(
+        kind=ChangeKind.SYMBOL_RENAMED_BATCH,
+        symbol="batch_rename:T→U",
+        description="d",
+        old_value="T::m, T::{op:eq}",
+    )
+    assert ClientCompiledBodies(old, set(exports)).lost_only_a_copy(batch) is lost
+
+
 _BODY = {"kind": "CompoundStmt"}
 
 

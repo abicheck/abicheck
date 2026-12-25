@@ -67,6 +67,14 @@ def function_name(function: Function) -> str:
     return (render_display_name_or_leaf(entity) if entity else "") or name
 
 
+def batch_member_names(function: Function) -> set[str]:
+    """The spellings a rename batch can list *function* under: a prefix rename
+    uses its own name, a moved scope the parser's (``T::{op:eq}``)."""
+    components = itanium_scope_components(function.mangled)
+    names = {function.name, function_name(function)}
+    return names | {"::".join(components)} if components else names
+
+
 def _literal_operator_components(symbol: str, name: str) -> list[str] | None:
     """The scope and leaf of ``operator""_x``, whose code ``li <source-name>``
     the scope parser does not read."""
