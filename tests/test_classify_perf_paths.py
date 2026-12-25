@@ -139,7 +139,10 @@ class TestMain:
             monkeypatch=monkeypatch,
         )
         assert rc == 0
-        assert gh_output.read_text() == "run=true\n"
+        assert (
+            gh_output.read_text()
+            == "run=true\nmeasure=regression l2-cli header-graph\n"
+        )
 
     def test_stdin_with_only_unrelated_paths_writes_run_false(
         self, capsys, monkeypatch, tmp_path
@@ -153,7 +156,7 @@ class TestMain:
             monkeypatch=monkeypatch,
         )
         assert rc == 0
-        assert gh_output.read_text() == "run=false\n"
+        assert gh_output.read_text() == "run=false\nmeasure=\n"
 
     def test_always_flag_ignores_stdin(self, capsys, monkeypatch, tmp_path) -> None:
         gh_output = tmp_path / "gh_output.txt"
@@ -165,7 +168,10 @@ class TestMain:
             monkeypatch=monkeypatch,
         )
         assert rc == 0
-        assert gh_output.read_text() == "run=true\n"
+        assert (
+            gh_output.read_text()
+            == "run=true\nmeasure=regression l2-cli header-graph\n"
+        )
 
     def test_force_label_in_current_labels_forces_run_true(
         self, capsys, monkeypatch, tmp_path
@@ -195,7 +201,10 @@ class TestMain:
             monkeypatch=monkeypatch,
         )
         assert rc == 0
-        assert gh_output.read_text() == "run=true\n"
+        assert (
+            gh_output.read_text()
+            == "run=true\nmeasure=regression l2-cli header-graph\n"
+        )
 
     def test_force_label_among_several_current_labels_forces_run_true(
         self, capsys, monkeypatch, tmp_path
@@ -217,7 +226,10 @@ class TestMain:
             monkeypatch=monkeypatch,
         )
         assert rc == 0
-        assert gh_output.read_text() == "run=true\n"
+        assert (
+            gh_output.read_text()
+            == "run=true\nmeasure=regression l2-cli header-graph\n"
+        )
 
     def test_force_label_not_in_current_labels_falls_through_to_classification(
         self, capsys, monkeypatch, tmp_path
@@ -231,7 +243,7 @@ class TestMain:
             monkeypatch=monkeypatch,
         )
         assert rc == 0
-        assert gh_output.read_text() == "run=false\n"
+        assert gh_output.read_text() == "run=false\nmeasure=\n"
 
     def test_files_from_file_is_read_instead_of_stdin(
         self, capsys, monkeypatch, tmp_path
@@ -247,7 +259,10 @@ class TestMain:
             monkeypatch=monkeypatch,
         )
         assert rc == 0
-        assert gh_output.read_text() == "run=true\n"
+        assert (
+            gh_output.read_text()
+            == "run=true\nmeasure=regression l2-cli header-graph\n"
+        )
 
     def test_no_github_output_env_prints_to_stdout(self, capsys, monkeypatch) -> None:
         monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
@@ -740,7 +755,7 @@ class TestThePrTrendPointComesFromTheRegressionJob:
 
     def test_trend_job_skips_pull_requests_only(self):
         cond = self._jobs()["header-graph-perf"]["if"]
-        assert "github.event_name != 'pull_request'" in cond
+        assert "needs.classify.outputs.base == ''" in cond
         assert "needs.classify.outputs.run == 'true'" in cond
 
     def test_regression_job_measures_the_same_head_on_both_branches(self):
@@ -850,7 +865,7 @@ class TestTheHeaderGraphGateSharesTheL2RunnerSafely:
         steps = _header_graph_gate_steps(self._job())
         for s in steps:
             cond = str(s.get("if", ""))
-            assert "github.event_name == 'pull_request'" in cond, s["name"]
+            assert "needs.classify.outputs.base != ''" in cond, s["name"]
             assert "always()" in cond or (
                 "success()" in cond and "failure()" in cond
             ), s["name"]

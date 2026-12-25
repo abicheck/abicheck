@@ -1113,6 +1113,7 @@ class TestMemorySizes:
 
     @staticmethod
     def _run(monkeypatch, tmp_path, *extra, memory=100.0):
+        monkeypatch.setattr(sys, "platform", "linux")
         monkeypatch.setattr(hg_gate, "_have", lambda tool: True)
         monkeypatch.setattr(
             hg_gate,
