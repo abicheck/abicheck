@@ -138,6 +138,7 @@ from .public_template_instantiations import (
     admit_public_template_instantiations,
     admitted_template_exports,
 )
+from .pure_virtual_surface import pure_virtual_seeds
 from .rtti_surface_seeds import exported_typeinfo_records
 
 if TYPE_CHECKING:
@@ -270,13 +271,12 @@ def _referenced_identifiers_for_variable(
 def _referenced_identifiers_for_record(
     refs: ReferencedIdentifiers, node_id: str, rec: RecordType
 ) -> set[str]:
-    """The record's referenced types, including exact witnessed base patterns."""
+    """The record's referenced types, including exact witnessed base patterns
+    and the identities the compiler resolved each field to."""
+    idents = {*(rec.instantiated_base_patterns or ()), *field_identities(rec)}
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
-        if rec.instantiated_base_patterns:
-            return cached.union(rec.instantiated_base_patterns)
-        return cached
-    idents = set(rec.instantiated_base_patterns or ())
+        return cached | idents
     for f in rec.fields:
         idents |= _type_identifiers(f.type)
     for base in (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact)):
@@ -586,10 +586,7 @@ def _walk_exact_type_closure(
             surface, rec_node, record_by_name, enum_by_name
         )
         rec_node_id = refs.node_id(rec_node)
-        for ident in (
-            *_referenced_identifiers_for_record(refs, rec_node_id, rec_node),
-            *field_identities(rec_node),
-        ):
+        for ident in _referenced_identifiers_for_record(refs, rec_node_id, rec_node):
             if ident not in seen:
                 queue.append(ident)
 
@@ -763,20 +760,23 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     if not surface.resolvable:
         return surface
 
-    # Transitive closure over the record/typedef graph.
+    # Transitive closure over the record/typedef graph. An identity the compiler
+    # resolved a public slot to is public whatever its spelling resolves to.
+    seed_types |= captured_identity_seeds(snap)
     _walk_type_closure(refs, snap, surface, record_by_name, enum_by_name, seed_types)
     _extend_unknown_origin_through_closure(
         refs, snap, surface, record_by_name, enum_by_name
     )
-    # Separate, ambiguity-vetoing closure -- see its own docstring for why
-    # this can't be folded into the walk above.
-    _walk_exact_type_closure(
-        refs,
+    seed_types |= pure_virtual_seeds(
         snap,
         surface,
-        record_by_name,
-        enum_by_name,
-        seed_types | captured_identity_seeds(snap),
+        lambda fn: _referenced_identifiers_for_function(refs, refs.node_id(fn), fn),
+        lambda t: _walk_type_closure(
+            refs, snap, surface, record_by_name, enum_by_name, t
+        ),
+    )
+    _walk_exact_type_closure(
+        refs, snap, surface, record_by_name, enum_by_name, seed_types
     )
     surface.class_owner_scopes |= declared_class_owner_scopes(
         snap, surface.exact_type_identities
