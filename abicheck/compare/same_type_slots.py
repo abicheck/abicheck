@@ -23,8 +23,10 @@ from collections import Counter
 from collections.abc import Mapping
 
 from ..model import AbiSnapshot, Function
+from ..model.aggregate_spelling import aggregate_spelling
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.entities import EmbeddedAggregate
 from ..model.execution_cache import memoized_property
 from ..model.resolved_type import (
     FIELD_SLOT,
@@ -37,6 +39,12 @@ from ..model.resolved_type import (
     typedef_of_slot,
 )
 from ..name_classification import canonicalize_type_name
+from .embedded_aggregates import shape_changes
+from .unnamed_layout import (
+    canonical_record_text,
+    keeps_member_layout,
+    tells_a_break,
+)
 
 __all__ = [
     "ResolvedSlots",
@@ -205,11 +213,34 @@ class ResolvedSlots:
         if (
             before is None
             or after is None
-            or before == after
+            or canonical_record_text(before) == canonical_record_text(after)
             or canonicalize_type_name(written_old)
             != canonicalize_type_name(written_new)
             or (self.headers and spells_unnamed_record(before + after))
             or not self.changed_aliases.isdisjoint(_IDENTIFIER.findall(written_old))
+        ):
+            return None
+        return before, after
+
+    def record_beyond_members(
+        self,
+        key: str,
+        old: EmbeddedAggregate,
+        new: EmbeddedAggregate,
+    ) -> tuple[str, str] | None:
+        """Both types of a slot whose unnamed record changed in a way that the
+        comparison of its members, *old* and *new*, does not call a break: an
+        attribute that moves them, or a member's type of the same spelling."""
+        before, after = self.old.get(key), self.new.get(key)
+        if (
+            not self.one_producer
+            or before is None
+            or after is None
+            or keeps_member_layout(before, after)
+            or tells_a_break(shape_changes("", old, new))
+            or not self.changed_aliases.isdisjoint(
+                _IDENTIFIER.findall(aggregate_spelling(old))
+            )
         ):
             return None
         return before, after

@@ -18,6 +18,7 @@ so the finding stays, as a source break.
 from __future__ import annotations
 
 from ..model import AbiSnapshot, RecordType
+from ..model.aggregate_spelling import member_type_spellings
 from ..model.execution_cache import memoized_property
 from ..model.type_identifiers import IDENT_RE
 from .typedef_spelling_keys import typedef_spelling_index, typedef_target
@@ -56,7 +57,7 @@ class ValueUses:
         for fn in decls.functions:
             for spelling in (fn.return_type, *(p.type for p in fn.params)):
                 used |= _by_value_names(spelling or "")
-        slots = [f.type for rec in decls.types for f in rec.fields]
+        slots = [t for rec in decls.types for t in member_type_spellings(rec)]
         slots += [v.type for v in decls.variables]
         slots += [*decls.typedefs.values(), *decls.typedefs_qualified.values()]
         for spelling in slots:

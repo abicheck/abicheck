@@ -28,6 +28,7 @@ from ..demangle import demangle_batch, strip_signature
 from ..diff_cxx_rules import owner_class_of
 from ..elf_symbol_filter import FUNCTION_SYMBOL_TYPES
 from ..model import AbiSnapshot, Function
+from ..model.aggregate_spelling import unnamed_member_spellings
 from ..model.change import Change
 from ..model.mangled_name import itanium_scope_components_with_template_positions
 from ..model.qualified_name_split import split_top_level_scopes
@@ -124,6 +125,10 @@ class TypeImpact:
                 typedef_target(snap, key), partial(_enclosing, key), ()
             ):
                 self._users[part].add(node)
+        for node, rec in records:
+            for spelling in unnamed_member_spellings(rec):
+                for part in self._nodes(spelling, partial(record_scope, rec), ()):
+                    self._users[part].add(node)
         for fn in functions.values():
             scope = partial(function_scope, fn.name, fn.mangled)
             reached = self._nodes(

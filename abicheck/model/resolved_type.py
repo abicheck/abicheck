@@ -26,6 +26,7 @@ __all__ = [
     "FIELD_SLOT",
     "RETURN_SLOT",
     "TYPEDEF_SLOT",
+    "UNNAMED_RECORD",
     "VARIABLE_SLOT",
     "RType",
     "Unresolved",
@@ -172,9 +173,10 @@ def render(rtype: RType) -> str:
     return f"{render(rtype[2])}{kind}{cv}"
 
 
-_UNNAMED_RECORD = re.compile(r"\b(?:struct|class|union)(?:\[[^\]]*\])?\{")
+#: The head of a record that is written out by its members.
+UNNAMED_RECORD = re.compile(r"\b(?:struct|class|union)(?:\[[^\]]*\])?\{")
 
 
 def spells_unnamed_record(text: str) -> bool:
     """Whether *text* spells a record by its members, for want of a name."""
-    return _UNNAMED_RECORD.search(text) is not None
+    return UNNAMED_RECORD.search(text) is not None

@@ -37,6 +37,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.owner_recovery import itanium_class_metadata_owner
 from ..model.qualified_name_split import split_top_level_scopes
 from .record_lookup import RecordLookup, records_by_qualified_name
+from .unnamed_layout import member_content
 
 __all__ = ["grade_base_changes"]
 
@@ -74,7 +75,7 @@ _REASONS = {
 class _Layout:
     """The subobjects of one class: what an old client's offsets refer to."""
 
-    #: (offset, name, type) of each member; ``<vptr>`` for a vtable pointer.
+    #: (offset, name, content) of each member; ``<vptr>`` for a vtable pointer.
     members: set[tuple[int, str, str]] = field(default_factory=set)
     #: Members any client may name; a base's access caps its members'.
     public: set[tuple[int, str]] = field(default_factory=set)
@@ -112,7 +113,10 @@ def _collect(
     for member in record.fields:
         if member.offset_bits is None:
             return False
-        out.members.add((at + member.offset_bits, member.name, member.type))
+        content = member_content(record, member)
+        if content is None:
+            return False  # Another type may stand where this one stood.
+        out.members.add((at + member.offset_bits, member.name, content))
         if public and member.access == AccessLevel.PUBLIC:
             out.public.add((at + member.offset_bits, member.name))
     labels = names.value or []

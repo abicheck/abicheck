@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
-from .entities import EmbeddedAggregate, EmbeddedAggregateMember
+from .entities import EmbeddedAggregate, EmbeddedAggregateMember, RecordType
 
 #: The type of a member whose enum has no name. Its enumerators are recorded on
 #: their own (``model/unnamed_enums.py``), so an edit of one is not a new type.
@@ -33,6 +34,28 @@ def aggregate_spelling(aggregate: EmbeddedAggregate) -> str:
         for member in aggregate.members
     ]
     return f"{aggregate.kind} {{ {'; '.join(members)}; }}"
+
+
+def member_type_spellings(record: RecordType) -> Iterator[str]:
+    """Every type spelled in *record*: its members', and those of its members
+    whose own type has no name and so no record that would list them."""
+    yield from (member.type for member in record.fields)
+    yield from unnamed_member_spellings(record)
+
+
+def unnamed_member_spellings(record: RecordType) -> Iterator[str]:
+    """The types spelled inside the unnamed records *record* holds."""
+    for shape in (record.embedded_aggregates or {}).values():
+        yield from _spellings(shape)
+
+
+def _spellings(aggregate: EmbeddedAggregate) -> Iterator[str]:
+    for member in aggregate.members:
+        inner = parse_aggregate(member.type)
+        if inner is None:
+            yield member.type
+        else:
+            yield from _spellings(inner[0])
 
 
 def parse_aggregate(spelling: str) -> tuple[EmbeddedAggregate, str] | None:

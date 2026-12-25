@@ -111,6 +111,7 @@ from ..compare.surface_graph import (
     referenced_identifiers_by_node,
 )
 from ..diff_cxx_rules import owner_class_of
+from ..model.aggregate_spelling import member_type_spellings
 from ..model.availability import FactStatus
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.edge_coverage import EdgeAnswer
@@ -277,10 +278,9 @@ def _referenced_identifiers_for_record(
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
         return cached | idents
-    for f in rec.fields:
-        idents |= _type_identifiers(f.type)
-    for base in (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact)):
-        idents |= _type_identifiers(base)
+    bases = (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact))
+    for spelling in (*member_type_spellings(rec), *bases):
+        idents |= _type_identifiers(spelling)
     return idents
 
 

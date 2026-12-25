@@ -77,6 +77,7 @@ from .compare.typedef_spelling_keys import (
 from .diff_cxx_rules import owner_class_of
 from .elf_symbol_filter import is_abi_relevant_elf_symbol
 from .model import AbiSnapshot, EnumType, Function, RecordType
+from .model.aggregate_spelling import member_type_spellings
 from .model.graph_entity_identity import GraphEntityIdentity
 from .model.graph_join import JoinState
 from .model.namespace_spelling import namespace_suffix_spellings
@@ -1069,10 +1070,9 @@ def _unresolved_type_edges(
             continue
         if (rec.qualified_name or rec.name).startswith(STDLIB_TYPE_NAMESPACE_PREFIXES):
             continue
-        for f in rec.fields:
-            scan(f.type)
-        for base in (*rec.resolved_bases(), *rec.resolved_virtual_bases()):
-            scan(base)
+        bases = (*rec.resolved_bases(), *rec.resolved_virtual_bases())
+        for spelling in (*member_type_spellings(rec), *bases):
+            scan(spelling)
     return frozenset(unresolved)
 
 

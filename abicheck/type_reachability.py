@@ -94,6 +94,7 @@ from typing import TYPE_CHECKING
 
 from .diff_cxx_rules import owner_class_of
 from .model import ScopeOrigin
+from .model.aggregate_spelling import member_type_spellings
 from .model.identity_tiers import SnapshotLocalIdentity, snapshot_local_identity
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 
@@ -893,7 +894,8 @@ def _walk_reached_records(
                 continue
             if exclude_export_only and rec.origin is ScopeOrigin.EXPORT_ONLY:
                 continue
-            texts = [f.type for f in rec.fields] + [
+            texts = [
+                *member_type_spellings(rec),
                 *rec.resolved_bases(),
                 *rec.resolved_virtual_bases(),
             ]

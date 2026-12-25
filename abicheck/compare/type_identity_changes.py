@@ -21,8 +21,10 @@ from ..detector_registry import registry
 from ..diff_helpers import lookup_matched_type, make_change
 from ..diff_types_surface import surface_type_maps
 from ..model import AbiSnapshot, Fact
+from ..model.aggregate_spelling import parse_aggregate
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.entities import EmbeddedAggregate, RecordType
 from ..model.qualified_name_split import skip_template_arguments
 from ..model.resolved_type import (
     FIELD_SLOT,
@@ -135,8 +137,17 @@ def _unnamed_target_changes(
             and spells_unnamed_record(before)
             and spells_unnamed_record(after)
         ):
-            if written_alias(name, old) != written_alias(name, new):
-                continue  # the spelling comparison reports it
+            written = written_alias(name, old), written_alias(name, new)
+            if written[0] != written[1]:
+                # The spelling comparison reports what the members say.
+                read = [parse_aggregate(text or "") for text in written]
+                if (
+                    read[0] is None
+                    or read[1] is None
+                    or read[0][1] != read[1][1]
+                    or not slots.record_beyond_members(key, read[0][0], read[1][0])
+                ):
+                    continue
             yield make_change(
                 ChangeKind.TYPEDEF_BASE_CHANGED,
                 symbol=name,
@@ -246,6 +257,16 @@ def _variable_changes(
             )
 
 
+def _own_shapes(
+    before: RecordType, member: str, after: RecordType
+) -> tuple[EmbeddedAggregate, EmbeddedAggregate] | None:
+    """What the unnamed type of *member* declares, where both sides kept it:
+    that comparison knows an added member from a moved one."""
+    old = (before.embedded_aggregates or {}).get(member)
+    new = (after.embedded_aggregates or {}).get(member)
+    return None if old is None or new is None else (old, new)
+
+
 def _field_changes(
     old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
 ) -> Iterator[Change]:
@@ -259,15 +280,18 @@ def _field_changes(
             peer = fields.get(field.name)
             if peer is None:
                 continue
-            pair = identity_change(
-                field.type,
-                peer.type,
-                field.type_identities_fact,
-                peer.type_identities_fact,
-            ) or slots.resolved_change(
-                slot_key(FIELD_SLOT, before.qualified_name or before.name, field.name),
-                field.type,
-                peer.type,
+            key = slot_key(FIELD_SLOT, before.qualified_name or before.name, field.name)
+            shapes = _own_shapes(before, field.name, after)
+            pair = (
+                slots.record_beyond_members(key, *shapes)
+                if shapes is not None
+                else identity_change(
+                    field.type,
+                    peer.type,
+                    field.type_identities_fact,
+                    peer.type_identities_fact,
+                )
+                or slots.resolved_change(key, field.type, peer.type)
             )
             if pair is not None:
                 yield make_change(
