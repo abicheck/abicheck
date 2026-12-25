@@ -76,13 +76,14 @@ from ..model.fact import replace_with_fact_sync
 from ..model.snapshot import AbiSnapshot
 from .c_fixed_array_spelling import equivalent_c_complex_arrays
 from .cxx_type_identity import FILE_SCOPE, UNSCOPED, Scope
+from .fact_comparison import compare_facts
 from .parameter_facts import (
     ParameterView,
     pointee_qualifier_changes,
     return_pointee_qualifier_changes,
 )
 from .respelled_constructors import drop_respelled_constructors
-from .slot_types import SlotTypes, Written
+from .slot_types import UNREAD_DEFAULT, SlotTypes, Written
 from .typedef_respelling import respelled_typedef_positions
 from .typedef_type_identity import pointer_depth
 
@@ -175,7 +176,8 @@ def _params_retyped(
             return None
         if old_p.type == new_p.type:
             continue
-        if not index.equal(old_slot, new_slot):
+        facts = compare_facts(old_p.type_abi_fact, new_p.type_abi_fact, UNREAD_DEFAULT)
+        if not index.equal(facts, old_p.type, new_p.type):
             return None
         answer = _Slot.EQUIVALENT
     return answer
@@ -192,7 +194,14 @@ def _function_retype(change: Change, index: SlotTypes) -> _Slot | None:
     old_slot, new_slot = _return_slot(old_fn), _return_slot(new_fn)
     if index.same(old_slot, new_slot, index.scopes[change.symbol]):
         return _Slot.SAME
-    return _Slot.EQUIVALENT if index.equal(old_slot, new_slot) else None
+    facts = compare_facts(
+        old_fn.return_type_abi_fact, new_fn.return_type_abi_fact, UNREAD_DEFAULT
+    )
+    return (
+        _Slot.EQUIVALENT
+        if index.equal(facts, old_fn.return_type, new_fn.return_type)
+        else None
+    )
 
 
 def _template_respelling(change: Change, index: SlotTypes) -> bool:
@@ -331,7 +340,8 @@ def _field_retype(
     scope = FILE_SCOPE if index.c_mode else Scope(owner, "<" in owner)
     if index.same(old_slot, new_slot, scope):
         return _Slot.SAME
-    return _Slot.EQUIVALENT if index.equal(old_slot, new_slot) else None
+    facts = compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, UNREAD_DEFAULT)
+    return _Slot.EQUIVALENT if index.equal(facts, old_f.type, new_f.type) else None
 
 
 _TOKEN = re.compile(r"[A-Za-z_][\w:]*|&&|&|\*|\S")
@@ -413,7 +423,12 @@ def _variable_retype(
     old_slot, new_slot = _value_slot(old_var), _value_slot(new_var)
     if index.same(old_slot, new_slot, index.scopes[change.symbol]):
         return _Slot.SAME
-    return _Slot.EQUIVALENT if index.equal_objects(old_slot, new_slot) else None
+    facts = compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, UNREAD_DEFAULT)
+    return (
+        _Slot.EQUIVALENT
+        if index.equal_objects(facts, old_var.type, new_var.type)
+        else None
+    )
 
 
 def _typedef_retype(
@@ -437,7 +452,12 @@ def _typedef_retype(
             return _Slot.SAME
     elif index.c_mode and index.same(old_slot, new_slot, FILE_SCOPE):
         return _Slot.SAME
-    return _Slot.EQUIVALENT if index.equal_objects(old_slot, new_slot) else None
+    facts = compare_facts(old_slot.abi, new_slot.abi, UNREAD_DEFAULT)
+    return (
+        _Slot.EQUIVALENT
+        if index.equal_objects(facts, change.old_value, change.new_value)
+        else None
+    )
 
 
 def _c_record_field_target(

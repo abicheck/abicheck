@@ -62,6 +62,7 @@ _OWNER = {
     "constexpr": "MeCx",
     "template": "MeTmp",
     "private": "MePriv",
+    "reference": "MeRef",
 }
 
 FIXTURES: dict[str, Fixture] = {
@@ -102,6 +103,12 @@ FIXTURES: dict[str, Fixture] = {
         "int MeCalc::get(int v) noexcept { return seed + v; }",
         "MeNoe o; r += o.get(3) + noexcept(o.get(3));",
         "MeNoe",
+    ),
+    "reference": _one(
+        "const int &at(int v);",
+        "const int &MeCalc::at(int v) { static int out; return out = seed + v; }",
+        "MeRef o; r += o.at(3);",
+        "MeRef",
     ),
     "inline": _one(
         "int twice(int v) { return 2 * v + seed; }",
@@ -199,6 +206,18 @@ EDITS: tuple[ApiEdit, ...] = (
         _GET_BODY + "\nint MeCalc::get(int v, int w) { return v + w; }",
         kinds="FUNC_ADDED",
         verdict_max="COMPATIBLE_WITH_RISK",
+    ),
+    _edit(
+        "method_overload_added_tied",
+        "overload_added",
+        "get",
+        "keeps",
+        "rejects",
+        "The old symbol stays; get(3) matches both overloads exactly, and a "
+        "default argument does not rank them ([over.match.best])",
+        _GET + " int get(int v, int w = 1);",
+        _GET_BODY + "\nint MeCalc::get(int v, int w) { return v + w; }",
+        kinds="OVERLOAD_AMBIGUITY_INTRODUCED",
     ),
     _edit(
         "method_overload_dropped",
@@ -339,6 +358,18 @@ EDITS: tuple[ApiEdit, ...] = (
         "The return type is not mangled: the old call reads an address as the value",
         "const int &get(int v);",
         "const int &MeCalc::get(int v) { static int out; return out = seed + v; }",
+        "FUNC_RETURN_CHANGED",
+    ),
+    _edit(
+        "method_return_reference_to_pointer",
+        "return_cv_ref_change",
+        "reference",
+        "keeps",
+        "rejects",
+        "A reference is returned as a pointer: the old call reads the same "
+        "address, and a rebuilt client adds a pointer to an int",
+        "const int *at(int v);",
+        "const int *MeCalc::at(int v) { static int out; out = seed + v; return &out; }",
         "FUNC_RETURN_CHANGED",
     ),
     _edit(

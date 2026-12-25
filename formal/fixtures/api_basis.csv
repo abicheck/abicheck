@@ -6,6 +6,7 @@ method/nonpublic_method_added,method_private_added,keeps,accepts
 method/nonpublic_method_removed,method_private_dropped,keeps,accepts
 method/overload_added,method_overload_added,keeps,accepts
 method/overload_added,deleted_overload_added,keeps,rejects
+method/overload_added,method_overload_added_tied,keeps,rejects
 method/overload_removed,method_overload_dropped,breaks,rejects
 method/param_added,method_param_added,breaks,rejects
 method/param_added_defaulted,method_param_added_defaulted,breaks,accepts
@@ -19,6 +20,7 @@ method/default_argument_removed,method_default_removed,keeps,rejects
 method/default_argument_changed,method_default_changed,keeps,differs
 method/return_retyped,method_return_retyped,breaks,accepts
 method/return_cv_ref_change,method_return_to_reference,breaks,accepts
+method/return_cv_ref_change,method_return_reference_to_pointer,keeps,rejects
 method/const_added,method_const_added,breaks,accepts
 method/const_removed,method_const_removed,breaks,rejects
 method/ref_qualifier_change,method_ref_qualified,breaks,accepts

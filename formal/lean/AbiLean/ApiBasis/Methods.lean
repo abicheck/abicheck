@@ -70,6 +70,8 @@ def edits : List Edit := [
   one "overload_added" "deleted_overload_added" get
     [get, { m "MeCalc" "get" [.char] 0 with placement := .deleted }]
     [call "MeCalc" "get" [{ ty := .char }]],
+  one "overload_added" "method_overload_added_tied" get
+    [get, { m "MeCalc" "get" [.int, .int] 11 with defaults := [1] }] useGet,
   { cls := "method/overload_removed", edit := "method_overload_dropped"
     old := [mix, mixText], new := [mix]
     uses := [call "MeCalc" "mix" [int], call "MeCalc" "mix" [text]] },
@@ -92,6 +94,9 @@ def edits : List Edit := [
   one "return_retyped" "method_return_retyped" get [{ get with ret := .double }] useGet,
   one "return_cv_ref_change" "method_return_to_reference" get
     [{ get with ret := .ref (.const .int) }] useGet,
+  one "return_cv_ref_change" "method_return_reference_to_pointer"
+    { m "MeRef" "at" [.int] 10 with ret := .ref (.const .int) }
+    [{ m "MeRef" "at" [.int] 10 with ret := .ptr (.const .int) }] [call "MeRef" "at" [int]],
   one "const_added" "method_const_added" get [{ get with constQual := true }] useGet,
   one "const_removed" "method_const_removed" { get with constQual := true } [get]
     [call "MeCalc" "get" [int] { isConst := true }],
@@ -158,6 +163,14 @@ theorem return_same_class_keeps (t : Ty) (plain : f.isTemplate = false)
     (eq : t.slot = f.ret.slot) : bound f { f with ret := t } = .keeps :=
   same_symbol_and_contract_keeps f _ placed (return_not_mangled f t plain)
     (by simp [Fn.contract, eq])
+
+/-- So a result that changes between `T &`, `T &&` and `T *` keeps them. -/
+theorem return_reference_pointer_keeps (t u : Ty) (plain : f.isTemplate = false)
+    (was : f.ret.slot = .pointer) (r : Ty) (is : r ∈ [Ty.ref t, .rref t, .ptr u]) :
+    bound f { f with ret := r } = .keeps :=
+  return_same_class_keeps f placed r plain (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at is
+    rcases is with h | h | h <;> simp [h, Ty.slot, was])
 
 /-- `static` added or removed breaks: the name stays, the object pointer moves
 every argument. -/
@@ -230,5 +243,24 @@ theorem lost_template_rejects (e : Edit) (u : Use) (used : u ∈ e.explicit)
   apply ill_formed_rejects
   exact List.mem_append.mpr (.inr (List.mem_map.mpr
     ⟨u, used, explicit_call_needs_template e.new u none⟩))
+
+/-- Two different functions with the same conversion ranks: neither is better
+unless one of them alone is a template. Defaults do not enter. -/
+theorem equal_ranks_tie (ranks : List Nat) (f g : Fn) (same : f.isTemplate = g.isTemplate) :
+    better (ranks, f) (ranks, g) = false := by
+  cases h : g.isTemplate <;> simp [better, same, h]
+
+/-- A call is ill-formed when a new overload ties with the old one: the added
+parameters all have defaults and the others convert alike. For every pair of
+declarations and every call with arguments. -/
+theorem tied_overload_rejects (f g : Fn) (args : List Arg) (o : Option Object)
+    (ranks : List Nat) (c : Bool) (to : Ty) (ne : f ≠ g)
+    (same : f.isTemplate = g.isTemplate) (scope : g.scope = f.scope) (name : g.name = f.name)
+    (old : viable o args f = some ranks) (new : viable o args g = some ranks) :
+    evaluate [f, g] (.call f.scope f.name args o c to) = .none := by
+  have fg := equal_ranks_tie ranks f g same
+  have gf := equal_ranks_tie ranks g f same.symm
+  have ne' : g ≠ f := fun h => ne h.symm
+  simp [evaluate, chosen, choose, scope, name, old, new, fg, gf, ne, ne']
 
 end AbiLean.ApiBasis.Methods

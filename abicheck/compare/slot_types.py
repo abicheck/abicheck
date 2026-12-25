@@ -37,7 +37,7 @@ from .cxx_type_identity import (
     Slot,
     scope_of,
 )
-from .fact_comparison import compare_facts
+from .fact_comparison import FactComparison, compare_facts
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
     const_levels,
@@ -53,7 +53,7 @@ from .typedef_type_identity import (
 
 #: ``compare_facts``'s ``default``. It is read only for a PARTIAL fact's value,
 #: which :meth:`SlotTypes.equal` rejects, so no value is ever taken from it.
-_UNREAD_DEFAULT: AbiFundamental = cast(AbiFundamental, None)
+UNREAD_DEFAULT: AbiFundamental = cast(AbiFundamental, None)
 
 
 class Written(NamedTuple):
@@ -205,7 +205,7 @@ class SlotTypes:
             return False
         if None not in (old.entity, new.entity) and old.entity != new.entity:
             return False
-        facts = compare_facts(old.abi, new.abi, _UNREAD_DEFAULT)
+        facts = compare_facts(old.abi, new.abi, UNREAD_DEFAULT)
         if not facts.is_comparable or facts.degraded:
             if not self.c_mode and not _set_by_option(pair[0]):
                 return True
@@ -258,31 +258,34 @@ class SlotTypes:
             self._spelling_indexes[id(snap)] = aliases
         return aliases
 
-    def equal_objects(self, old: Written, new: Written) -> bool:
+    def equal_objects(
+        self, facts: FactComparison[AbiFundamental], old: str | None, new: str | None
+    ) -> bool:
         """:meth:`equal` for the type of an object that a client can write to.
 
         A ``const`` object is in read-only storage, so gaining or losing the
         qualifier is a change that size and encoding do not show. A name that
         does not resolve proves nothing about it."""
-        if not self.equal(old, new):
+        if not self.equal(facts, old, new):
             return False
         before, after = (
             const_levels(spelling or "", snap, self._aliases(snap))
             for spelling, snap in (
-                (old.spelling, self._old),
-                (new.spelling, self._new),
+                (old, self._old),
+                (new, self._new),
             )
         )
         return before is not None and before == after
 
-    def equal(self, old: Written, new: Written) -> bool:
-        """Whether both types are fundamental with equal recorded ABI facts."""
-        facts = compare_facts(old.abi, new.abi, _UNREAD_DEFAULT)
+    def equal(
+        self, facts: FactComparison[AbiFundamental], old: str | None, new: str | None
+    ) -> bool:
+        """Whether both types are fundamental with equal recorded ABI *facts*."""
         if not facts.is_comparable or facts.degraded:
             return False
         return _values_equal(
-            self._decimal_value(self._old, facts.old_value, old.spelling),
-            self._decimal_value(self._new, facts.new_value, new.spelling),
+            self._decimal_value(self._old, facts.old_value, old),
+            self._decimal_value(self._new, facts.new_value, new),
             sysv_amd64=self.sysv_amd64,
         )
 

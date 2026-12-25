@@ -125,7 +125,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 112: the C type name tokenizer of compare/typedef_type_identity.
     # 117: plus const_levels, which reads the words, pointer levels, template
     # arguments and `::` of a type spelling.
-    "spelling": 117,
+    # 139: plus the C++ type name reader (compare/cxx_type_identity), the names
+    # and qualifiers in a template pattern's signature (pattern_member_types)
+    # and the identifiers of header code (policy/export_surface_changes).
+    "spelling": 139,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -153,9 +156,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # sycl::_V1::detail mangling -- mangling grammar, not a naming guess.
     # LLVM reserved intrinsic names, C++ global qualification, and SPIR-V ABI attribute grammar.
     # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
-    # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
-    # a global function or variable from a scoped or template one.
-    "grammar": 77,
+    # 78: five `_Z` tests that tell a mangled name from a C one (slot_types,
+    # overload_signature, pattern_parameter_defaults, export_surface_changes);
+    # minus three that compare/slot_types replaced with the name's scope.
+    "grammar": 78,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -169,7 +173,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 53: the contract rule's two tests for entity_name_components' own
     # "{ctor}"/"{op:...}" placeholder components.
     # 57: plus source-name row keys and their `=` default marker (source_names, template_pattern_rows).
-    "own_format": 57,
+    # 65: plus the `type-param-N` and using rows of the source name table, the
+    # `=` default marker, and the leaf keys of compare/typedef_type_identity.
+    "own_format": 65,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

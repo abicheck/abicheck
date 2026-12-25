@@ -44,7 +44,9 @@ def with_pattern_defaults(
     patterns: dict[_Key, list[Function]] = {}
     for function in snapshot.declarations.functions:
         if any(p.default is not None for p in function.params):
-            if not function.mangled.startswith("_Z") and (key := _pattern_key(function)):
+            if not function.mangled.startswith("_Z") and (
+                key := _pattern_key(function)
+            ):
                 patterns.setdefault(key, []).append(function)
     if not patterns:
         return functions

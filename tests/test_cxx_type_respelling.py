@@ -276,7 +276,9 @@ def test_the_scope_of_a_symbol(symbol: str) -> None:
     [
         ("Num", Scope("ns::K"), True),
         ("Num", Scope("ns"), True),
-        ("Num", Scope("ns::Box<int>", in_template=True), False),  # a parameter?
+        ("Num", Scope("ns::Box", in_template=True), False),  # a parameter?
+        # An instantiation is spelled with its arguments in place.
+        ("Num", Scope("ns::Box<int>", in_template=True), True),
         ("ns::Num", Scope(""), True),
         ("::Num", Scope("ns::K"), True),
         ("Num", Scope(None), False),  # two aliases, no scope to choose by
