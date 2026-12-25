@@ -489,6 +489,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "symbol_elf_visibility_changed",
         "symbol_leaked_from_dependency_changed",
         "symbol_moved_version_node",
+        "symbol_rebound",
         "symbol_renamed_batch",
         "symbol_size_changed",
         "symbol_size_changed_const_object",

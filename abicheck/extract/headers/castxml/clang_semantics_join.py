@@ -75,8 +75,13 @@ from .callable_alias_suffixes import (
 )
 from .callback_noexcept import has_callback_parameters, resolve_callback_noexcept
 from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
+from .declaration_links import declaration_rows, with_declaration_rows
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
-from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
+from .preprocessed_text import (
+    PreprocessedText,
+    read_preprocessed_text,
+    spelled_locally,
+)
 from .transfer_constructors import clang_transfer_key
 from .variable_alignment import natural_alignment_candidates
 from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
@@ -93,7 +98,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v115"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -154,39 +159,12 @@ def _mention_files(root: Element, headers: Iterable[Path]) -> frozenset[str]:
     return frozenset(out)
 
 
-def _table_spells_alignment(table: PreprocessedText, name: str, real: str) -> bool:
-    """Whether the preprocessed table spells an alignment in castxml's file *name*.
-
-    The table keys the path as the preprocessing run named it; castxml reports
-    the resolved path (macOS /var -> /private/var, any symlinked directory). An
-    entry matches when it is *name* or resolves to *real*. An unrecorded table
-    counts as spelling one (``spells_alignment``).
-    """
-    if table.spells_alignment(name):
-        return True
-    if table.alignment_files is None:
-        return False
-    target = file_key(real)
-    return any(file_key(os.path.realpath(f)) == target for f in table.alignment_files)
-
-
 def _spells_alignment_locally(
     root: Element, headers: Iterable[Path], table: PreprocessedText
 ) -> bool:
     """Whether a file local to *headers* spells an alignment specifier in its
-    preprocessed code. A system header a dependency pulls in (its own
-    ``alignas``/``aligned``) is not the library's surface and never triggers the
-    clang parse, which would otherwise run on every castxml dump."""
-    files, dirs = _local_roots(headers)
-    for el in root.iter("File"):
-        name = el.get("name") or ""
-        if not name or name.startswith("<"):
-            continue
-        real = os.path.realpath(name)
-        local = real in files or any(real.startswith(d) for d in dirs)
-        if local and _table_spells_alignment(table, name, real):
-            return True
-    return False
+    preprocessed code (:func:`.preprocessed_text.spelled_locally`)."""
+    return spelled_locally(root, *_local_roots(headers), table.alignment_files)
 
 
 def special_member_key(tag: str, class_name: str, params: Iterable[object]) -> str:
@@ -465,6 +443,9 @@ def join_clang_semantics(
     wants_alignment = spelled is not None and _spells_alignment_locally(
         root, headers, spelled
     )
+    wants_declaration_facts = spelled is not None and spelled_locally(
+        root, *_local_roots(headers), spelled.declaration_fact_files
+    )
     mention_files = _mention_files(root, headers) if cxx else frozenset()
     # A template with no constraint is recorded too (the empty set), so the
     # baseline of a requires-clause added later is modelled: any template
@@ -539,6 +520,7 @@ def join_clang_semantics(
         not mention_files
         and not wants_cpp_semantics
         and not wants_alignment
+        and not wants_declaration_facts
         and not wants_traits
         and not wants_inline_reach
         and not wants_bases
@@ -571,6 +553,7 @@ def join_clang_semantics(
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
         assert isinstance(payload, dict)
         root = restore_deferred_type_spellings(root, payload.get("deferred_types"))
+        root = with_declaration_rows(root, payload.get("declaration_rows"))
         (
             noexcept,
             concepts,
@@ -719,12 +702,14 @@ def join_clang_semantics(
         else None
     )
     deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}
+    links = declaration_rows(clang_root, cxx=cxx)
     if handoff is not None and stored_as and not _streaming_prune_enabled():
         handoff.offer(
             ast_cache_store(stored_as[0], "clang").path(stored_as[0]), clang_root
         )
     del clang_root
     root = restore_deferred_type_spellings(root, deferred_types)
+    root = with_declaration_rows(root, links)
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(
@@ -732,6 +717,7 @@ def join_clang_semantics(
             {
                 "noexcept": noexcept,
                 "deferred_types": deferred_types,
+                "declaration_rows": links,
                 "concepts": [list(e) for e in concepts],
                 "deduction_guides": guides,
                 "witnessed_base_members": base_members,

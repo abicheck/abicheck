@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (493 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (494 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -839,6 +839,14 @@ A symbol the new library still exports is no longer defined at a version the old
 - **Maintainer:** Keep the old version node defined, with compat aliases (.symver) for the symbols it carried.
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
+
+### symbol_rebound
+
+A symbol that stays exported is the linker name of a different declaration now (its `asm` label changed). A caller built against the old header asks for one function or object and reaches the other.
+
+- **Maintainer:** Keep each declaration bound to the symbol it had, and give a new implementation a new symbol.
+- **Consumer:** Consumers must rebuild against the new version.
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### symbol_renamed_batch
 
@@ -2234,7 +2242,7 @@ A function gained the inline attribute. Becoming inline does not by itself break
 
 ### func_contract_attribute_added
 
-The function gained a semantic contract attribute (nonnull, noreturn, format, alloc_size, malloc, returns_nonnull, warn_unused_result, sentinel, ...). The compiler now optimizes callers and the callee under the new contract — e.g. a NULL argument that used to be handled becomes undefined behaviour, or code after a call is deleted as unreachable.
+The function gained a semantic contract attribute (nonnull, noreturn, format, alloc_size, malloc, returns_nonnull, const, pure, warn_unused_result, sentinel, ...). The compiler now optimizes callers and the callee under the new contract — e.g. a NULL argument that used to be handled becomes undefined behaviour, or code after a call is deleted as unreachable. One that gained `unavailable` or `error` is a source break instead: built callers keep working, but a caller no longer compiles.
 
 - **Maintainer:** State the contract change in the documentation and release notes; keep the old contract if callers may rely on it.
 - **Consumer:** Consumers should check how they use it.
@@ -2242,7 +2250,7 @@ The function gained a semantic contract attribute (nonnull, noreturn, format, al
 
 ### func_contract_attribute_removed
 
-The function lost a semantic contract attribute callers may rely on (e.g. returns_nonnull dropped means callers that skipped NULL checks are now wrong; noreturn dropped means the function can return into code compiled as unreachable).
+The function lost a semantic contract attribute callers may rely on (e.g. returns_nonnull dropped means callers that skipped NULL checks are now wrong; noreturn dropped means the function can return into code compiled as unreachable; const or pure dropped means a caller may reuse an earlier result). A function that only lost `unavailable` can be called again, which is compatible.
 
 - **Maintainer:** State the contract change in the documentation and release notes; keep the old contract if callers may rely on it.
 - **Consumer:** Consumers should check how they use it.

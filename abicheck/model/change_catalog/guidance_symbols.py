@@ -38,6 +38,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.REBUILD,
+        "Keep each declaration bound to the symbol it had, and give a new implementation a new symbol.",
+        ("symbol_rebound",),
+    ),
+    (
+        Do.REBUILD,
         "Keep the old signature exported and add the new one under a different name, or bump the SONAME.",
         (
             "func_params_changed",

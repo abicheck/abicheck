@@ -96,6 +96,12 @@ _RULE_CONSEQUENCE: Mapping[str, str] = MappingProxyType(
             "still exports the symbol. Built consumers keep working; source that "
             "uses it no longer compiles."
         ),
+        "signature.old_version_kept": (
+            "The new signature is a new default symbol version, and the old "
+            "version is still defined. Built consumers keep working; source "
+            "that uses the function meets the new signature when it is compiled "
+            "again."
+        ),
     }
 )
 _RULE_REMEDY: Mapping[str, str] = MappingProxyType(
@@ -103,6 +109,10 @@ _RULE_REMEDY: Mapping[str, str] = MappingProxyType(
         "func_removed.export_kept": (
             "Put the declaration back in the public header, marked deprecated, "
             "until the next major version."
+        ),
+        "signature.old_version_kept": (
+            "Keep the old version defined for as long as built consumers use it, "
+            "and mention the new signature in the release notes."
         ),
     }
 )

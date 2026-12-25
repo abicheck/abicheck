@@ -203,6 +203,7 @@ class ChangeKind(StrEnum):
     UNRESOLVED_EXPORT_RATIO_INCREASED = 'unresolved_export_ratio_increased'
     FORTRAN_MODULE_PROCEDURE_CHANGED = 'fortran_module_procedure_changed'
     EXPORTED_OBJECT_ALIAS_CHANGED = 'exported_object_alias_changed'
+    SYMBOL_REBOUND = 'symbol_rebound'
     FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED = 'fortran_module_generic_members_changed'
     FORTRAN_MODULE_RECORD_COMPONENTS_CHANGED = 'fortran_module_record_components_changed'
     SYCL_SPIRV_BUILTIN_STORAGE_CLASS_CHANGED = 'sycl_spirv_builtin_storage_class_changed'

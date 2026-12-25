@@ -314,6 +314,12 @@ and exception-handler behavior with identical export names.
 **Status (2026-11-04): OPEN.** Since ADR-079 (#1914) every binary dump writes the `binary` section's `abicheck.export_read` extension fact (`{}` when every export table was read completely). Absent means `unrecorded`, so the writer cannot leave it out. A snapshot loaded from disk keeps the fact in `WireExtensions.header_extras`, and `storage/wire_extensions.flattening_loses` counts any header extra as lossy, so `snapshot_to_dict` refuses every reloaded binary snapshot written since ADR-079 (an older one without another carrier still flattens). Since extractor generation 49 a dump that read DWARF also writes the `debug` section's `abicheck.cu_stack_protector` census, so the refusal names both sections. The frozen gen35 extractor corpus is the first fixture to carry the fact. Its flat-document differentials (`test_snapshot_section_decode.py`, `test_snapshot_lazy_decode.py`) assert that refusal and compare every other observed value, until the flat document can carry an understood extension fact, or `flattening_loses` exempts one the flat path can round-trip. Owner: `storage/wire_extensions.py`, `storage/extension_facts.py`.
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_reloaded_binary_snapshot_refuses_to_flatten -->
 
+#### Some C declaration facts stay unknown in a header-only lane (2026-12-25)
+
+**Status (2026-12-25): PARTIAL.** CastXML writes no `asm("...")` label and no attribute for a C function, so its lane takes them from clang; without clang on `PATH` they are not compared. The clang lane derives a variable's alignment from its type for builtins, arrays, pointers, typedefs and plain records. For a packed record, a record with a bit-field, base class or virtual function, a template instance and an enum it is unknown, so an `aligned` attribute added to such a variable is not compared there; CastXML reports it.
+`false-clean` — an attribute change on such a declaration is missed by the lane named.
+<!-- canary: tests/test_c_declaration_facts_by_lane.py::test_alignment_of_an_enum_is_unknown_to_clang -->
+
 #### A cached header parse does not see a newly reachable system header that its depfile never named (2026-11-01)
 
 **Status (2026-11-01): OPEN, narrow.** The header-AST and whole-snapshot caches fold the compiler's system include directories by spelling and validate an entry by the files the parse read (`extract/cache_dep_manifest.py`, ADR-062 D11 implementation note). Three changes are not seen. (a) A file created where a `__has_include` probe or a failed `#include_next` search would now find it: the depfile lists only files that were opened, so a probe that answered "absent" records nothing. (b) Shadowing is checked lexically: a recorded header's relative name is checked absent in every *earlier* search directory by path spelling, so a directory reached through a symlink under a different spelling is not covered. (c) A frontend run that writes no depfile (a DPC++ multi-pass `-fsycl` run, or an injected test runner) records an empty manifest: its system headers are keyed by directory spelling only, as before ADR-062 D11, so an in-place system-header edit is not seen for that run. Hashing every file under the system directories instead walked whole SDK trees on each lookup (the Windows SDK and MSVC include dirs), which timed out Windows dumps. ccache's direct mode has the same (a) and (b). Each case is a stale hit only after a system-header installation that adds files without changing any file the parse read.
@@ -602,6 +608,12 @@ extraction profile, compared on both sides.
 **Status (2026-12-25): OPEN.** Integral constants and whole template defaults are compared by value. A class-type constant, an alias inside a compound type default, and a project's own dependent alias are compared as text.
 `false-positive` — an equal respelling of one of these reads `API_BREAK`. [Full write-up](known-gaps/some-equal-header-values-are-compared-by-spelling.md)
 <!-- canary: tests/test_known_gap_canaries_header_values.py::test_equal_values_that_are_compared_as_text -->
+
+#### A type changed together with a new symbol version still gates as a break (2026-12-25)
+
+**Status (2026-12-25): PARTIAL.** A changed function signature is a source break when the new library keeps the old default version (`f@V1` beside `f@@V2`) as a provably different function (`compare/retained_versions.py`). A layout change of a type, and a versioned variable, keep their own grade: no fact links the type to the version that uses it. Two versions that match in size, address alignment and code also keep the break, because the export table records no address.
+`false-positive` — a record that only `f@@V2` uses in its new layout reads `BREAKING`.
+<!-- canary: tests/test_retained_symbol_versions.py::test_a_type_behind_a_new_version_keeps_its_break -->
 
 #### An inline variable without `const` is not known to be header-only (2026-12-25)
 

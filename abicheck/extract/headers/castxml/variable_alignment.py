@@ -50,6 +50,7 @@ from xml.etree.ElementTree import Element
 from ....model.fact import Fact
 from ..clang.var_alignment import NaturalAlignment
 from .context import CastxmlParserContext
+from .declaration_links import ASM_LABEL_ATTR
 from .location import optional_int_attr
 
 __all__ = ["natural_alignment_candidates", "variable_alignment_fact"]
@@ -150,7 +151,7 @@ def _join_keys(ctx: CastxmlParserContext, var_el: Any) -> tuple[str, ...]:
     different variable). Anything else has no key, so the join states nothing.
     """
     mangled = var_el.get("mangled") or ""
-    if mangled:
+    if mangled and not var_el.get(ASM_LABEL_ATTR):
         return (mangled,)
     scope = ctx.resolve(var_el.get("context", "")) if var_el.get("context") else None
     if scope is not None and scope.get("name") == "::" and var_el.get("name"):

@@ -577,6 +577,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "module_reexports": "only compare interfaces with observations on both sides"
         },
     ),
+    "linkage_names": _NONE,
     "function_presence": _NONE,
     # The ELF export table decides; a declared record only vetoes (lost vtable).
     "type_visibility": DetectorInputs(

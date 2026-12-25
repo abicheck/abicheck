@@ -922,7 +922,7 @@ class _ClangAstParser:
         aggregates = variable_embedded_aggregates(
             self._records, self._variables, self._bit_width
         )
-        align = variable_alignment(self._variables, self._typedefs, self.builtin_abi)
+        align = variable_alignment(self._typedefs, self._records, self.builtin_abi)
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
             node = entry.node
@@ -944,41 +944,20 @@ class _ClangAstParser:
             raw_mangled = node.get("mangledName")
             # Darwin decoration stripping also uses this linkage evidence.
             #
-            # The plain `raw_mangled == name` case stays UNGATED -- it
-            # holds on every platform for a plain-C declaration clang
-            # mangles as its own bare name, with no leading-underscore
-            # stripping involved at all. The Darwin-gated `symbol_
-            # candidates` de-prefixing is a SEPARATE, additional fallback
-            # layered on top: a genuinely plain-C compilation unit has no
-            # `LinkageSpecDecl` at all, so `entry.extern_c` never becomes
-            # True for it, and Darwin's linker prepends a leading
-            # underscore to clang's own `mangledName` that castxml's own
-            # "pure" convention never carries. `entry.scope` gates that
-            # fallback the same way `entry.extern_c`/`raw_mangled == name`
-            # already implicitly are for a real extern-"C" block, which
-            # also preserves a genuine, distinct `asm("_foo")` label's
-            # own identity: see `functions.parse_functions`'s comment for
-            # the full multi-round account of why each gate is load-
-            # bearing. ALSO gated on NOT (`has_asm_label` AND `self._is_cxx`)
-            # (Codex review, fresh evidence, two rounds, mirroring the
-            # identical fix in `functions.parse_functions`): a single-
-            # underscore explicit `asm("_foo")` label is exactly as
-            # `symbol_candidates`-matchable as genuine extern-C decoration,
-            # and in C++ mode it still reached `entity_id_for_variable`'s
-            # `is_extern_c` branch even though the mangled name itself
-            # stays preserved -- but a plain-C `asm(...)` label carries no
-            # such implication (C has no mangling to override), so an
-            # unconditional gate wrongly forced a genuinely plain-C
-            # declaration down the mangled-identity path, breaking
-            # self-comparison of an unchanged plain-C header.
+            # See `functions.parse_functions` for the C++ gates. In C every
+            # variable has C linkage, whatever linker name a label gives it.
             has_asm_label = _clang_context.has_explicit_asm_label(node)
-            is_extern_c = entry.extern_c or _macho.is_c_linkage_mangling(
-                raw_mangled,
-                name,
-                self._target_triple,
-                unscoped=not entry.scope,
-                has_asm_label=has_asm_label,
-                is_cxx=self._is_cxx,
+            is_extern_c = (
+                entry.extern_c
+                or not self._is_cxx
+                or _macho.is_c_linkage_mangling(
+                    raw_mangled,
+                    name,
+                    self._target_triple,
+                    unscoped=not entry.scope,
+                    has_asm_label=has_asm_label,
+                    is_cxx=self._is_cxx,
+                )
             )
             mangled = _macho.strip_darwin_itanium_decoration(  # see its docstring
                 raw_mangled,
@@ -991,7 +970,7 @@ class _ClangAstParser:
             if not mangled:
                 continue
             type_name = _qualtype(node)
-            lookup = _clang_context.export_lookup(mangled, name)
+            lookup = _clang_context.export_lookup(mangled, name, has_asm_label)
             bound = bind_export(lookup, self._exports)
             variables.append(
                 variable := Variable(

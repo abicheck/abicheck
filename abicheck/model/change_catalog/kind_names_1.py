@@ -644,6 +644,11 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ("FORTRAN_MODULE_PROCEDURE_CHANGED", "fortran_module_procedure_changed", None),
     ("EXPORTED_OBJECT_ALIAS_CHANGED", "exported_object_alias_changed", None),
     (
+        "SYMBOL_REBOUND",
+        "symbol_rebound",
+        "a retained symbol is the linker name of another declaration now → BREAKING",
+    ),
+    (
         "FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED",
         "fortran_module_generic_members_changed",
         None,

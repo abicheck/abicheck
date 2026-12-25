@@ -52,6 +52,7 @@ from .calling_convention import (
 from .clang_semantics_join import function_decl_key, special_member_key
 from .context import VIRTUAL_CAPABLE_TAGS, CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
+from .declaration_links import ASM_LABEL_ATTR
 from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_declarations
 from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
@@ -503,11 +504,12 @@ def parse_function_element(
     # parser records both outcomes (``SpellingChoice``) so bind() can make it
     # for another export table without the AST.
     guessed = mangled
+    labelled = el.get(ASM_LABEL_ATTR) == "1"
     spelling_lookup = SpellingLookup(
         guessed=guessed,
         bare_name=name,
         file=el.get("file", ""),
-        candidate=el.tag == "Function" and is_global_scope(ctx, el),
+        candidate=el.tag == "Function" and not labelled and is_global_scope(ctx, el),
     )
     override = bind_spelling(spelling_lookup, ctx.exports, cxx_only_files(ctx))
 
@@ -632,7 +634,7 @@ def parse_function_element(
     unnamed_special = el.tag in ("Constructor", "Destructor") and not raw_mangled
     lookup = ExportLookup(
         candidates=(raw_mangled,) if raw_mangled else (),
-        bare_name=name,
+        bare_name="" if labelled else name,
         linker_spelling=mangled,
         public_without_export=unnamed_special
         and access == AccessLevel.PUBLIC

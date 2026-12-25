@@ -15,15 +15,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **493**
-- Kinds with at least one real source: **491**
+- Total kinds: **494**
+- Kinds with at least one real source: **492**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 412
+- Kinds per source: catalog 162, field_shapes 11, integration 414
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 199 | 0 |
-| L1 | 100 | 0 |
+| L1 | 101 | 0 |
 | L2 | 138 | 2 |
 | L3 | 22 | 0 |
 | L4 | 14 | 0 |
@@ -88,9 +88,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_added` | COMPATIBLE | 9 | 2 | 14 |
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 1 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
-| `func_language_linkage_changed` | BREAKING | 1 | 0 | 0 |
+| `func_language_linkage_changed` | BREAKING | 1 | 0 | 1 |
 | `func_likely_renamed` | BREAKING | 0 | 0 | 1 |
-| `func_removed` | BREAKING | 15 | 1 | 34 |
+| `func_removed` | BREAKING | 15 | 1 | 36 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 6 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
@@ -154,7 +154,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `runtime_symbol_provider_changed` | RISK | 0 | 0 | 1 |
 | `runtime_weak_resolution_changed` | RISK | 0 | 0 | 1 |
 | `sanitizer_runtime_required` | BREAKING | 0 | 0 | 5 |
-| `soname_bump_recommended` | COMPATIBLE | 0 | 0 | 4 |
+| `soname_bump_recommended` | COMPATIBLE | 0 | 0 | 5 |
 | `soname_bump_unnecessary` | COMPATIBLE | 0 | 0 | 2 |
 | `soname_changed` | RISK | 1 | 0 | 1 |
 | `soname_missing` | COMPATIBLE | 1 | 0 | 0 |
@@ -221,7 +221,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_added` | COMPATIBLE | 1 | 1 | 1 |
 | `var_added_elf_only` | COMPATIBLE | 0 | 0 | 1 |
 | `var_export_added` | COMPATIBLE | 0 | 0 | 1 |
-| `var_removed` | BREAKING | 1 | 0 | 2 |
+| `var_removed` | BREAKING | 1 | 0 | 3 |
 | `var_removed_elf_only` | BREAKING | 0 | 0 | 2 |
 | `var_value_changed` | COMPATIBLE | 0 | 0 | 2 |
 | `var_visibility_changed` | BREAKING | 0 | 0 | 1 |
@@ -279,9 +279,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 1 |
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
-| `func_params_changed` | BREAKING | 5 | 1 | 32 |
+| `func_params_changed` | BREAKING | 5 | 1 | 34 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
-| `func_return_changed` | BREAKING | 5 | 0 | 22 |
+| `func_return_changed` | BREAKING | 5 | 0 | 23 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
@@ -309,6 +309,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `struct_size_changed` | BREAKING | 1 | 0 | 2 |
 | `suppression_reachability_unknown` | RISK | 0 | 0 | 1 |
 | `suppression_would_hide_public_break` | RISK | 0 | 0 | 1 |
+| `symbol_rebound` | BREAKING | 0 | 0 | 2 |
 | `template_param_type_changed` | BREAKING | 0 | 0 | 2 |
 | `template_return_type_changed` | BREAKING | 0 | 0 | 2 |
 | `time64_abi_changed` | BREAKING | 0 | 0 | 1 |
@@ -483,7 +484,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `using_declaration_removed` | API_BREAK | 0 | 0 | 2 |
 | `var_access_changed` | API_BREAK | 0 | 0 | 3 |
 | `var_access_widened` | COMPATIBLE | 0 | 0 | 3 |
-| `var_alignment_changed` | BREAKING | 0 | 0 | 4 |
+| `var_alignment_changed` | BREAKING | 0 | 0 | 5 |
 | `var_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
 | `var_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `variable_template_pattern_changed` | RISK | 0 | 0 | 1 |
