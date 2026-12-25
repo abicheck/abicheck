@@ -24,12 +24,11 @@ import json
 from collections.abc import Iterable, Mapping
 from dataclasses import astuple, dataclass
 from functools import cache
-from pathlib import Path
 
 from abiforge import goal
 from abiforge.model.api_variants import schedule
 from abiforge.model.api_variants.core import Instance
-from abiforge.model.config import STANDARD_BY_NAME, Toolchain, default_config
+from abiforge.model.config import Toolchain, default_config
 from abiforge.model.expect import VERDICT_RANK
 
 ROWS = goal.ROOT / "formal/fixtures/api_variants.csv"
@@ -194,6 +193,27 @@ def share(track: str, among: Iterable[str]) -> float:
     return done / sum(weight[c] for c in rows)
 
 
+@dataclass(frozen=True)
+class Cause:
+    """Why some instances are open, and which: values an instance must have."""
+
+    reason: str
+    classes: tuple[str, ...]
+    where: Mapping[str, tuple[str, ...]]
+
+    def explains(self, inst: Instance) -> bool:
+        return inst.cls in self.classes and all(
+            getattr(inst, factor) in values for factor, values in self.where.items()
+        )
+
+
+CAUSES: tuple[Cause, ...] = ()
+
+
+def cause_of(inst: Instance) -> str:
+    return next((c.reason for c in CAUSES if c.explains(inst)), "")
+
+
 def report() -> str:
     """One line per construct, then the classes with open instances."""
     groups: dict[str, list[str]] = {}
@@ -205,7 +225,10 @@ def report() -> str:
         "| Construct | Weight | Instances | Generator | Lean | Checker |",
         "|---|---:|---:|---:|---:|---:|",
     ]
-    for name, members in [*((g, groups[g]) for g in order), ("**all**", list(goal.classes()))]:
+    for name, members in [
+        *((g, groups[g]) for g in order),
+        ("**all**", list(goal.classes())),
+    ]:
         cells = " | ".join(f"{share(t, members):.1%}" for t in TRACKS)
         count = sum(len(scheduled()[c]) for c in members)
         total = sum(weight[c] for c in members)
@@ -223,15 +246,13 @@ def report() -> str:
     return "\n".join(lines)
 
 
-def known_standard(name: str) -> bool:
-    return name in STANDARD_BY_NAME
-
-
 __all__ = [
     "Computed",
     "RECEIPTS",
     "ROWS",
+    "CAUSES",
     "bounds",
+    "cause_of",
     "computed",
     "covered",
     "digest",
@@ -244,7 +265,3 @@ __all__ = [
     "why_not",
     "written",
 ]
-
-
-def _receipt_path(construct: str) -> Path:
-    return RECEIPTS / f"{construct}.json"

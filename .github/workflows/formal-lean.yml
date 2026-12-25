@@ -347,6 +347,8 @@ jobs:
           diff -u ../fixtures/overload_choice.csv "$RUNNER_TEMP/overload_choice.csv"
           lake env lean --run ApiWitnessesExport.lean > "$RUNNER_TEMP/api_witnesses.csv"
           diff -u ../fixtures/api_witnesses.csv "$RUNNER_TEMP/api_witnesses.csv"
+          lake env lean --run ApiVariantsExport.lean > "$RUNNER_TEMP/api_variants.csv"
+          diff -u ../fixtures/api_variants.csv "$RUNNER_TEMP/api_variants.csv"
 
       - name: No sorry, admit or axiom in the Lean sources
         run: |
@@ -1307,6 +1309,44 @@ jobs:
         with:
           name: api-goal-${{ matrix.shard }}
           path: ${{ runner.temp }}/api-goal.json
+          if-no-files-found: warn
+
+  api-variants:
+    name: API goal, variants of every class (${{ matrix.shard }}/8)
+    # About 13000 library pairs, each with gcc, clang and both header backends:
+    # 90 minutes on four cores. A pull request checks the receipts and the
+    # schedule (tests/test_api_variants.py) and a sample of the pairs.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          # g++-14: the first GCC that has C++26.
+          packages: gcc g++ g++-14 clang binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Lean outcomes against the compilers and the checker
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m abiforge.run.api_variants measure "$RUNNER_TEMP/api-variants.jsonl" \
+            --shard "$SHARD/8" --jobs 4 --known
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: api-variants-${{ matrix.shard }}
+          path: ${{ runner.temp }}/api-variants.jsonl
           if-no-files-found: warn
 
   e16-full:

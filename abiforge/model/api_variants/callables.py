@@ -314,7 +314,12 @@ def _shared(inst: Instance, a: Param, b: Param) -> dict[str, tuple[Release, Rele
         "param_added": ((bare,), (first,)),
         "param_added_defaulted": (
             (bare,),
-            (Fn((_K, replace(a, default=default_of(inst.operand, inst.position))), checks=("k",)),),
+            (
+                Fn(
+                    (_K, replace(a, default=default_of(inst.operand, inst.position))),
+                    checks=("k",),
+                ),
+            ),
         ),
         "param_removed": ((one,), (bare,)),
         "param_retyped": ((one,), (other,)),

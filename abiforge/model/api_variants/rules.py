@@ -305,7 +305,11 @@ def _place_problem(inst: Instance) -> str:
             return "[class.union]/4: a union is no base class"
         if t.name == "rref" and place in ("parameter", "result"):
             return "[class.copy.ctor]/10: an rvalue reference member deletes the copy"
-        if inst.edit.endswith("_opaque") and place not in ("object", "parameter", "result"):
+        if inst.edit.endswith("_opaque") and place not in (
+            "object",
+            "parameter",
+            "result",
+        ):
             return "the header itself needs the definition there"
         if inst.edit in ("record_kind_change",) and place == "base":
             return "[class.union]/4: a union is no base class"
@@ -389,7 +393,9 @@ def _edit_problem(inst: Instance) -> str:
             return "both parameters have the same type"
     if edit == "callback_noexcept_change" and inst.std in ("c++11", "c++14"):
         return "[except.spec]: noexcept is part of a type since C++17"
-    if edit.startswith("union_member_added_") or edit.startswith("union_member_removed_"):
+    if edit.startswith("union_member_added_") or edit.startswith(
+        "union_member_removed_"
+    ):
         fits = max(t.size, t.align) <= 4
         if fits != edit.endswith("_absorbed"):
             return "the member's size puts the edit into the sibling class"

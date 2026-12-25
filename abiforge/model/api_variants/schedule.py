@@ -29,7 +29,7 @@ from abiforge.model.api_variants.objects import (
     typedef_pair,
 )
 from abiforge.model.api_variants.records import struct_pair, union_pair
-from abiforge.model.api_variants.types import C, CXX
+from abiforge.model.api_variants.types import CXX, C
 
 #: Libraries (plus one) from which a class gets every pair of values.
 PAIRWISE_FROM = 15
@@ -80,7 +80,11 @@ def cover(
             return ((name,), (value,)) in missing
         at = names.index(name)
         return sum(
-            (((n, name), (v, value)) if names.index(n) < at else ((name, n), (value, v)))
+            (
+                ((n, name), (v, value))
+                if names.index(n) < at
+                else ((name, n), (value, v))
+            )
             in missing
             for n, v in chosen.items()
         )

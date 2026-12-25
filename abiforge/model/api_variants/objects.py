@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from abiforge.model.api_variants.callables import K, sent
-from abiforge.model.api_variants.callables import Param as _Param
+from abiforge.model.api_variants.callables import K, Param as _Param, sent
 from abiforge.model.api_variants.core import Instance, Pair, includes
 from abiforge.model.api_variants.records import const, copy_of
 from abiforge.model.api_variants.shapes import at_position, lines, operand
@@ -83,7 +82,12 @@ def object_pair(inst: Instance) -> Pair:
         new = _object(inst, None)
     elif edit == "variable_renamed":
         new = _object(inst, a, "v_renamed")
-    elif edit in ("retyped_same_size", "size_grows", "size_shrinks", "variable_retyped"):
+    elif edit in (
+        "retyped_same_size",
+        "size_grows",
+        "size_shrinks",
+        "variable_retyped",
+    ):
         new = _object(inst, b)
     elif edit == "cv_change":
         first = const(a)
@@ -106,7 +110,9 @@ def object_pair(inst: Instance) -> Pair:
         client = f"r += {path}v_seen();"
     else:
         name = f"{path}v_object"
-        client = f"{copy_of(first, name, 'x')} r += {first.test('x')} + 2 * {path}v_seen();"
+        client = (
+            f"{copy_of(first, name, 'x')} r += {first.test('x')} + 2 * {path}v_seen();"
+        )
         if edit == "variable_cv_change":
             item = "[0]" if a.category == "array" else ""
             client += f" {name}{item} = x{item}; r += 4;"
@@ -185,13 +191,16 @@ def callback_pair(inst: Instance) -> Pair:
     space = inst.scope
     qualified = "" if space.reopen else space.path
 
-    def side(params: tuple[_Param, ...], ret: VType | None, quals: str = "",
-             typedef: bool = True, more: str = "") -> tuple[str, str]:
+    def side(
+        params: tuple[_Param, ...],
+        ret: VType | None,
+        quals: str = "",
+        typedef: bool = True,
+        more: str = "",
+    ) -> tuple[str, str]:
         args = ", ".join(p.type.unit for p in params)
         pointer = f"(*{{}})({args}){quals}"
-        declared = (
-            ret.declare(pointer) if ret else f"int {pointer}"
-        )
+        declared = ret.declare(pointer) if ret else f"int {pointer}"
         alias = f"typedef {declared.replace('{}', 'v_callback')};" if typedef else ""
         taken = f"{qualified}v_callback h" if typedef else declared.replace("{}", "h")
         run = f"int v_run({taken})"
@@ -251,7 +260,11 @@ def callback_pair(inst: Instance) -> Pair:
     if inst.context == "extern_c":
         handler = f'extern "C" {{ {handler} }}'
     ns = space.path if space.reopen else ""
-    named = "" if edit == "callback_typedef_added" else f"{space.path}v_callback h = v_mine; "
+    named = (
+        ""
+        if edit == "callback_typedef_added"
+        else f"{space.path}v_callback h = v_mine; "
+    )
     target = "h" if named else "v_mine"
     return Pair(
         (f"{support}\n{old[0]}", f"{support}\n{new[0]}"),

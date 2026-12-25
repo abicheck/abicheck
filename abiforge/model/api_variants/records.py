@@ -247,7 +247,8 @@ def _read_all(body: Body, reads: Sequence[str], at: str, weight: int) -> str:
 def copy_of(t: VType, expr: str, name: str) -> str:
     """A variable *name* of type *t* made from *expr*."""
     if t.category == "array":
-        return f"{t.declare(name)} = {{{expr}[0], {expr}[1]}};"
+        # Assignments: list initialization would refuse a narrowing conversion.
+        return f"{t.declare(name)}; {name}[0] = {expr}[0]; {name}[1] = {expr}[1];"
     if t.bind == "&&":
         expr = f"static_cast<{t.unit}>({expr})"
     return f"{t.declare(name)} = {expr};"
@@ -313,10 +314,10 @@ _ALIGNED = "#define V_ALIGNED(n) __attribute__((aligned(n)))"
 
 def _repeated(t: VType, count: int) -> VType:
     """An array of *count* of *t*, every element holding the value."""
-    tests = " && ".join(t.holds.replace("{}", "{}[%d]" % k) for k in range(count))
+    tests = " && ".join(t.holds.replace("{}", f"{{}}[{k}]") for k in range(count))
     return replace(
         t,
-        decl=t.decl.format("{}[%d]" % count),
+        decl=t.decl.format(f"{{}}[{count}]"),
         value="{" + ", ".join([t.value] * count) + "}",
         holds=f"({tests})",
         category="repeated",
@@ -422,7 +423,10 @@ def _whole(inst: Instance, body: Body, added: bool) -> Pair:
         client = f"r += {space.path}v_version();"
         return Pair((without[0], holding[0]), (without[1], holding[1]), client)
     return Pair(
-        (holding[0], without[0]), (holding[1], without[1]), full.client, full.client_decl
+        (holding[0], without[0]),
+        (holding[1], without[1]),
+        full.client,
+        full.client_decl,
     )
 
 
@@ -463,7 +467,7 @@ def union_pair(inst: Instance) -> Pair:
     if inst.edit == "union_packing_change":
         # One byte more than the operand: the alignment rounds the size up.
         size = max(4, inst.operand.size) + 1
-        pad = VType("s", "char {}[%d]" % size, "{0}", "1")
+        pad = VType("s", f"char {{}}[{size}]", "{0}", "1")
         old = _union(A, Field("s", pad), m)
         packed = replace(old, attrs="__attribute__((packed))")
         return record_pair(inst, old, packed, reads=("m",))

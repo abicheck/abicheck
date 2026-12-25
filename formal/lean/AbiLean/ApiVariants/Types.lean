@@ -192,9 +192,12 @@ def Ty.unspecified : Ty → Bool
   | _ => false
 
 /-- What another client may see of an edit from `a` to `b` whose contract holds
-for the clients here: one that kept something else behind the pointer breaks. -/
+for the clients here. One that kept something else behind the pointer breaks,
+and one that takes the address of the declaration, or deduces its type, names
+another type now. -/
 def elsewhere (a b : Ty) : String :=
-  if a ≠ b && (a.unspecified || b.unspecified) then "breaks" else "accepts"
+  if a = b then "accepts"
+  else if a.unspecified || b.unspecified then "breaks" else "rejects"
 
 def Num.integral : Num → Bool
   | .sint _ | .uint _ | .flag => true

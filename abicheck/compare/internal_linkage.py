@@ -34,9 +34,9 @@ from __future__ import annotations
 import dataclasses
 from collections import defaultdict
 
+from ..model.availability import FactStatus
 from ..model.declarations import Function
 from ..model.export_entity_name import entity_name_components, split_qualified
-from ..model.availability import FactStatus
 from ..model.member_kind import MemberKind
 from ..model.type_label import qualified_spelling
 
@@ -84,10 +84,13 @@ def align_internal_linkage(
 
 
 def _names(written: tuple[str, ...], full: tuple[str, ...]) -> bool:
-    """Whether *written* is *full* with some scopes left out: castxml omits
-    every inline namespace, and a mangled name spells it."""
+    """Whether *written* is *full* with scopes left out inside a namespace both
+    name: castxml omits every inline namespace, and a mangled name spells it.
+    A function at global scope is not taken for one of some namespace."""
     rest = iter(full)
-    return all(part in rest for part in written)
+    return (
+        len(written) > 1 and written[0] == full[0] and all(p in rest for p in written)
+    )
 
 
 def _aligned(

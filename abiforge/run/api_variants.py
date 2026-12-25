@@ -70,7 +70,10 @@ class Side:
 def driver(family: str, std: str) -> str | None:
     """The compiler of *family* that builds *std*, or ``None``."""
     is_cxx = std.startswith("c++")
-    name = {"gcc": "g++" if is_cxx else "gcc", "clang": "clang++" if is_cxx else "clang"}
+    name = {
+        "gcc": "g++" if is_cxx else "gcc",
+        "clang": "clang++" if is_cxx else "clang",
+    }
     newer = _NEWER.get(std, {}).get(family)
     return shutil.which(name[family] + (f"-{newer}" if newer else ""))
 
@@ -79,9 +82,7 @@ def _command(compiler: str, std: str) -> list[str]:
     return [compiler, f"-std={_SPELLED.get(std, std)}"]
 
 
-def build(
-    pair: Pair, side: int, where: Path, compiler: str, std: str
-) -> Side:
+def build(pair: Pair, side: int, where: Path, compiler: str, std: str) -> Side:
     where.mkdir(parents=True)
     ext = "cpp" if std.startswith("c++") else "c"
     header = where / "lib.h"
@@ -261,6 +262,11 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--sample", type=int, default=1)
     m.add_argument("--shard", default="0/1")
     m.add_argument("--jobs", type=int, default=1)
+    m.add_argument(
+        "--known",
+        action="store_true",
+        help="fail only on an instance the receipts do not list as open",
+    )
     r = sub.add_parser("receipts", help="join raw rows into the receipts")
     r.add_argument("rows", type=Path, nargs="+")
     sub.add_parser("report")
@@ -278,6 +284,11 @@ def main(argv: list[str] | None = None) -> int:
     chosen = selected(args.only, args.sample, args.shard)
     rows = measure_all([i.key for i in chosen], args.out, args.jobs)
     bad = problems(rows)
+    if args.known:
+        listed = {
+            k for c in variant_goal.scheduled() for k in variant_goal.open_cells(c)
+        }
+        bad = {key: reason for key, reason in bad.items() if key not in listed}
     for key, reason in bad.items():
         print(f"{key}: {reason}")
     print(f"{len(rows)} instances, {len(bad)} not passing", file=sys.stderr)

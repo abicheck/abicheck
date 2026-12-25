@@ -281,7 +281,7 @@ def Case.record (c : Case) (a b : Ty) : Option Outcome :=
   | _ => (if c.construct = "union" then c.unionEdit a b else c.recordEdit a b).map
       fun (old, new, reads, writes) =>
         let o := changed c.cxx c.position old new reads writes
-        if o.others = "breaks" then o else
-          { o with others := if elsewhere a b = "breaks" then "breaks" else o.others }
+        if o.others = "breaks" || elsewhere a b = "accepts" then o
+        else { o with others := elsewhere a b }
 
 end AbiLean.ApiVariants
