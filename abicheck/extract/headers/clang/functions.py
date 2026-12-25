@@ -81,9 +81,9 @@ from .return_type import (
     C_TYPEOF_RETURN_KEY,
     return_type as _return_type,
     return_type_facts,
-    trailing_return_arrow_end,
 )
 from .template_param_indexes import _source_span_reader
+from .trailing_return import trailing_return_arrow_end
 from .type_identity import TypeIdentityIndex
 
 #: Evaluates a param's default-argument initializer to its snapshot value

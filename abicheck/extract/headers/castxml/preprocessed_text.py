@@ -37,6 +37,7 @@ from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement
 
 from ..macro_constants import MACRO_TABLE, observe
+from .typedef_attributes import read_marks
 
 log = logging.getLogger(__name__)
 
@@ -317,6 +318,7 @@ def resolve_preprocessed_text(
     files_out: dict[str, set[int]] | None = None,
     defined_out: set[str] | None = None,
     macro_header: Path | None = None,
+    typedef_marks_out: dict[str, str] | None = None,
 ) -> PreprocessedText | None:
     """Run the ``-E -dD`` sibling of *castxml_cmd* and keep the declaration
     windows of *root* that matter; ``None`` on any failure.
@@ -324,7 +326,8 @@ def resolve_preprocessed_text(
     *files_out*, when given, receives every file's surviving line numbers
     (``{file_key: lines}``) and *defined_out* every macro the run defined --
     the evidence :mod:`abicheck.extract.headers.preprocessor_branches`
-    reads."""
+    reads. *typedef_marks_out* receives the attributes written on typedefs
+    (:mod:`.typedef_attributes`)."""
     out_path = work_dir / "preprocessed.txt"
     cmd = preprocess_command(castxml_cmd, out_path)
     if cmd is None:
@@ -342,6 +345,8 @@ def resolve_preprocessed_text(
         files_out.update({key: set(by_line) for key, by_line in files.items()})
     if defined_out is not None:
         defined_out.update(defined)
+    if typedef_marks_out is not None:
+        typedef_marks_out.update(read_marks(root, files, file_key))
     return PreprocessedText(
         declaration_windows(root, files, has_cc),
         target_default_convention(defined),

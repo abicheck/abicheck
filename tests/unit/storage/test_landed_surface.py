@@ -127,6 +127,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.record_extension_values",
     "abicheck.storage.record_reexports",
     "abicheck.storage.header_extension_tables",
+    "abicheck.storage.resolved_slot_types",
     "abicheck.storage.fact_codec_dwarf_declarations",
     "abicheck.storage.fortran_module_facts",
     "abicheck.storage.llvm_bitcode_facts",

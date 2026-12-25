@@ -83,6 +83,7 @@ from .record_extension_values import (
     VARIABLE_EMBEDDED_AGGREGATES,
 )
 from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
+from .resolved_slot_types import RESOLVED_SLOT_TYPES
 from .standalone_module_facts import STANDALONE_MODULE_FACTS
 from .sycl_extension_facts import ELF_SYCL_FACTS
 
@@ -751,6 +752,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         ENUM_USING_BINDINGS,
         MODULE_REEXPORTS,
         PUBLIC_RECORD_REEXPORTS,
+        RESOLVED_SLOT_TYPES,
         CXX_CONCEPT_HEADER_SCAN,
         CASTXML_SOURCE_CONTRACTS,
         PUBLIC_MACRO_CONSTANTS,

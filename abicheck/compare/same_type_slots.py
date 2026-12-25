@@ -1,0 +1,273 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The one decision whether a declaration slot still has the same type.
+
+Detectors compare written spellings. ``L`` and ``n::L``, ``uint8_t *`` and
+``unsigned char *``, or an alias and its target are different texts for one
+type, while ``A::T`` and ``B::T`` can be one text for two. A producer that
+resolved every name records the type itself
+(``AbiSnapshot.resolved_slot_types``), and this module reads both answers:
+
+* :func:`drop_same_type_respellings` removes a retype finding whose slots
+  resolve to equal types on both sides;
+* :func:`resolved_change` gives the two types of a slot that kept its spelling
+  and changed its type.
+
+A slot either side could not resolve keeps whatever the spelling comparison
+said about it.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Mapping
+
+from ..model import AbiSnapshot, Function
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
+from ..model.execution_cache import memoized_property
+from ..model.resolved_type import (
+    FIELD_SLOT,
+    RETURN_SLOT,
+    TYPEDEF_SLOT,
+    VARIABLE_SLOT,
+    parameter_slot,
+    slot_key,
+    spells_unnamed_record,
+)
+from ..name_classification import canonicalize_type_name
+
+__all__ = [
+    "ResolvedSlots",
+    "drop_same_type_respellings",
+    "same_alias_target",
+    "written_alias",
+]
+
+_FUNCTION_KINDS = frozenset(
+    {
+        ChangeKind.FUNC_PARAMS_CHANGED,
+        ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
+        ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
+        ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED,
+    }
+)
+_RETURN_KINDS = frozenset(
+    {
+        ChangeKind.FUNC_RETURN_CHANGED,
+        ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
+        ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED,
+    }
+)
+_FIELD_KINDS = frozenset(
+    {
+        ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+        ChangeKind.UNION_FIELD_TYPE_CHANGED,
+        ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
+    }
+)
+_KINDS = (
+    _FUNCTION_KINDS
+    | _RETURN_KINDS
+    | _FIELD_KINDS
+    | {ChangeKind.VAR_TYPE_CHANGED, ChangeKind.TYPEDEF_BASE_CHANGED}
+)
+#: Words a written type carries that its resolved text leaves out.
+_UNRESOLVED_WORDS = re.compile(r"\b(?:noexcept|restrict|__restrict|_Atomic)\b")
+#: The outermost bound of an array that ends its record.
+_OPEN_BOUND = re.compile(r"(?<=[^\]])\[0\](?=(?:\[\d+\])*$)")
+_IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
+
+
+def _extra_words(spelling: str) -> list[str]:
+    return sorted(w.strip("_") for w in _UNRESOLVED_WORDS.findall(spelling))
+
+
+class ResolvedSlots:
+    """Both sides' resolved slot types."""
+
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
+        self.old: Mapping[str, str] = old.resolved_slot_types or {}
+        self.new: Mapping[str, str] = new.resolved_slot_types or {}
+        self._sides = (old, new)
+        self.headers = old.from_headers
+        #: Two producers may write one type two ways, so only one producer's
+        #: texts prove a difference.
+        self.one_producer = (
+            old.from_headers == new.from_headers
+            and old.ast_producer == new.ast_producer
+        )
+
+    @memoized_property
+    def functions(self) -> tuple[dict[str, Function], dict[str, Function]]:
+        old, new = (
+            {f.mangled or f.name: f for f in side.declarations.functions}
+            for side in self._sides
+        )
+        return old, new
+
+    @memoized_property
+    def changed_aliases(self) -> frozenset[str]:
+        """Bare names of the aliases that no longer name the same type."""
+        prefix = slot_key(TYPEDEF_SLOT, "")
+        return frozenset(
+            key.rpartition("\t")[2].rpartition("::")[2]
+            for key in self.old.keys() | self.new.keys()
+            if key.startswith(prefix)
+            and key in self.old
+            and key in self.new
+            and self.old[key] != self.new[key]
+        )
+
+    def same(self, key: str, written_old: str, written_new: str) -> bool:
+        """Whether the slot provably has one type on both sides."""
+        before = self.old.get(key)
+        return (
+            before is not None
+            and before == self.new.get(key)
+            and _extra_words(written_old) == _extra_words(written_new)
+        )
+
+    def same_alias(self, name: str, written_old: str, written_new: str) -> bool:
+        """:meth:`same` for an alias, which a finding may name without its scope.
+        Then every alias of that bare name has to agree."""
+        key = slot_key(TYPEDEF_SLOT, name)
+        keys = [key]
+        if key not in self.old and "::" not in name:
+            prefix = slot_key(TYPEDEF_SLOT, "")
+            keys = [
+                k
+                for k in self.old.keys() | self.new.keys()
+                if k.startswith(prefix) and k.endswith(f"::{name}")
+            ]
+        return bool(keys) and all(self.same(k, written_old, written_new) for k in keys)
+
+    def same_open_array(self, key: str) -> bool:
+        """``T d[0]`` and ``T d[]`` both add no size and name the same storage."""
+        texts = {
+            None if text is None else _OPEN_BOUND.sub("[]", text)
+            for text in (self.old.get(key), self.new.get(key))
+        }
+        return len(texts) == 1 and None not in texts
+
+    def same_parameters(self, symbol: str) -> bool:
+        pair = tuple(side.get(symbol) for side in self.functions)
+        if pair[0] is None or pair[1] is None:
+            return False
+        before, after = pair[0].params, pair[1].params
+        if (
+            len(before) != len(after)
+            or pair[0].is_variadic != pair[1].is_variadic
+            or any(
+                not self.same(slot_key(parameter_slot(i), symbol), p.type, q.type)
+                and (
+                    canonicalize_type_name(p.type) != canonicalize_type_name(q.type)
+                    or self.known(slot_key(parameter_slot(i), symbol))
+                )
+                for i, (p, q) in enumerate(zip(before, after, strict=True))
+            )
+        ):
+            return False
+        # A finding about equal spellings was made from other evidence.
+        return any(p.type != q.type for p, q in zip(before, after, strict=True))
+
+    def hides_parameter_change(self, symbol: str) -> bool:
+        """Whether a parameter kept its spelling and provably changed its type,
+        so the list cannot be judged by the spellings that differ."""
+        before, after = (side.get(symbol) for side in self.functions)
+        return (
+            before is not None
+            and after is not None
+            and any(
+                self.resolved_change(
+                    slot_key(parameter_slot(i), symbol), p.type, q.type
+                )
+                for i, (p, q) in enumerate(zip(before.params, after.params))
+            )
+        )
+
+    def written_parameters(self, symbol: str) -> str | None:
+        function = self.functions[0].get(symbol)
+        return None if function is None else ", ".join(p.type for p in function.params)
+
+    def known(self, key: str) -> bool:
+        return key in self.old and key in self.new
+
+    def resolved_change(
+        self, key: str, written_old: str, written_new: str
+    ) -> tuple[str, str] | None:
+        """Both types of a slot whose one spelling names two types.
+
+        ``None`` too when an alias the spelling mentions was itself retargeted:
+        that is reported once, on the alias. A header declares every unnamed
+        record it uses, so its members are compared there; DWARF may keep
+        nothing but the slot."""
+        if not self.one_producer:
+            return None
+        before, after = self.old.get(key), self.new.get(key)
+        if (
+            before is None
+            or after is None
+            or before == after
+            or canonicalize_type_name(written_old)
+            != canonicalize_type_name(written_new)
+            or (self.headers and spells_unnamed_record(before + after))
+            or not self.changed_aliases.isdisjoint(_IDENTIFIER.findall(written_old))
+        ):
+            return None
+        return before, after
+
+
+def _respelled(change: Change, slots: ResolvedSlots) -> bool:
+    symbol = change.symbol
+    before, after = change.old_value or "", change.new_value or ""
+    if change.kind in _FUNCTION_KINDS:
+        return slots.same_parameters(symbol)
+    if change.kind in _RETURN_KINDS:
+        return slots.same(slot_key(RETURN_SLOT, symbol), before, after)
+    if change.kind is ChangeKind.VAR_TYPE_CHANGED:
+        return slots.same(slot_key(VARIABLE_SLOT, symbol), before, after)
+    if change.kind is ChangeKind.TYPEDEF_BASE_CHANGED:
+        return slots.same_alias(change.qualified_name or symbol, before, after)
+    owner, field = change.qualified_name or symbol, change.field_name
+    if change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED:
+        head, _, member = symbol.rpartition("::")
+        field = field or member
+        outer, _, leaf = owner.rpartition("::")
+        owner = outer if leaf == member else owner or head
+    if not field:
+        return False
+    key = slot_key(FIELD_SLOT, owner, field)
+    return slots.same(key, before, after) or slots.same_open_array(key)
+
+
+def same_alias_target(name: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """Whether the alias *name* provably names one type on both sides."""
+    key = slot_key(TYPEDEF_SLOT, name)
+    before = (old.resolved_slot_types or {}).get(key)
+    return before is not None and before == (new.resolved_slot_types or {}).get(key)
+
+
+def written_alias(name: str, snapshot: AbiSnapshot) -> str | None:
+    declared = snapshot.declarations
+    return declared.typedefs_qualified.get(name, declared.typedefs.get(name))
+
+
+def drop_same_type_respellings(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """*changes* without the retypes whose slots kept their type."""
+    if not old.resolved_slot_types or not new.resolved_slot_types:
+        return changes
+    slots = ResolvedSlots(old, new)
+    kept = [c for c in changes if c.kind not in _KINDS or not _respelled(c, slots)]
+    told = Counter(c.symbol for c in kept if c.kind is ChangeKind.FUNC_PARAMS_CHANGED)
+    # One list told twice: the finding with the resolved types says more.
+    return [
+        c
+        for c in kept
+        if c.kind is not ChangeKind.FUNC_PARAMS_CHANGED
+        or told[c.symbol] == 1
+        or c.old_value != slots.written_parameters(c.symbol)
+        or not slots.hides_parameter_change(c.symbol)
+    ]

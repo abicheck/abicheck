@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .compare.callable_alias_targets import equivalent_callable_aliases
+from .compare.same_type_slots import same_alias_target
 from .idioms import (
     AntiPattern,
     Idiom,
@@ -448,7 +449,7 @@ def _emit_lost_invariants(
                 old.declarations.typedefs,
                 new.declarations.typedefs,
             )
-        if alias in equivalent_aliases:
+        if alias in equivalent_aliases or same_alias_target(alias, old, new):
             continue
         key = (ChangeKind.HANDLE_TYPE_CHANGED, alias)
         if key in existing:

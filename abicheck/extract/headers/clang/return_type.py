@@ -37,31 +37,13 @@ from abicheck.model.return_evidence import CLANG_CONTEXTUAL_RETURN
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
 from .ast_inner import ast_inner
 from .context import qualtype_desugared
+from .trailing_return import literal_end_at, trailing_return_arrow_end
 from .type_identity import TypeIdentityIndex
 
 C_TYPEOF_RETURN_KEY = "_abicheck_c_typeof_return"
 C_TYPEOF_RETURN_BASE_KEY = "_abicheck_c_typeof_return_base"
 
-__all__ = ["return_type", "trailing_return_arrow_end", "typedef_return_fact"]
-
-
-def _literal_end_at(literal_spans: list[tuple[int, int]], i: int) -> int | None:
-    """The end index of a quoted-literal span in *literal_spans* starting
-    exactly at *i*, or ``None``. A quoted C++ string/char literal is opaque
-    data, not declarator structure -- a literal like ``"("`` legitimately
-    contains an unbalanced paren character that isn't a real group boundary
-    (confirmed by direct compilation: ``template<class T> decltype("(")
-    f(T);``'s qualType is ``'decltype("(") (T)'``, whose bracket-depth scan
-    below, without this skip, never sees its counting return to zero and
-    swallows the real trailing ``(T)`` parameter-list group along with it --
-    CodeRabbit review, PR #943, on a later round).
-    """
-    for start, end in literal_spans:
-        if start == i:
-            return end
-        if start > i:
-            break
-    return None
+__all__ = ["return_type", "typedef_return_fact"]
 
 
 def _top_level_paren_spans(s: str) -> list[tuple[int, int]]:
@@ -105,7 +87,7 @@ def _top_level_paren_spans(s: str) -> list[tuple[int, int]]:
     i = 0
     n = len(s)
     while i < n:
-        literal_end = _literal_end_at(literal_spans, i)
+        literal_end = literal_end_at(literal_spans, i)
         if literal_end is not None:
             i = literal_end
             continue
@@ -138,53 +120,6 @@ _LEADING_EXCEPTION_SPEC_RE = re.compile(r"^\s*\b(?:noexcept|throw)\b")
 _TYPE_OPERATOR_OPERAND_RE = re.compile(
     r"\b(?:decltype|typeof|typeof_unqual|__typeof|__typeof__|__typeof_unqual__)\s*$"
 )
-
-
-def trailing_return_arrow_end(s: str) -> int | None:
-    """Index just past a top-level ``->`` in *s* (paren depth 0 AND
-    bracket depth 0), or ``None``. The first arrow at this depth belongs
-    to the function being parsed. A returned callable can spell another
-    arrow at the same depth, as in ``auto () -> auto (*)(int) -> int``.
-    Parenthesized expressions and quoted literals may also contain arrows.
-
-    Bracket depth is only ever tracked while paren depth is ALSO zero, for
-    the identical reason :func:`_top_level_paren_spans` tracks the two
-    together -- confirmed by direct compilation that a parameter whose
-    dependent type contains a paren-wrapped relational operator, e.g.
-    ``auto f(std::enable_if_t<(sizeof(T) < 4), int>) -> T;``'s qualType
-    ``"auto (std::enable_if_t<(sizeof(T) < 4), int>) -> T"``, left the
-    OLD version's bracket counter stuck above zero for the rest of the
-    string (the relational ``<`` reached with bracket already 1 from
-    ``enable_if_t<``, with only one real ``>`` left to close it), so the
-    real trailing ``-> T`` was never found at all -- the identical
-    corruption CodeRabbit's review found in the sibling paren-span
-    scanner, here for the arrow search instead (PR #943, on a later
-    round).
-    """
-    literal_spans = quoted_literal_spans(s)
-    bracket = 0
-    paren = 0
-    i = 0
-    n = len(s)
-    while i < n:
-        literal_end = _literal_end_at(literal_spans, i)
-        if literal_end is not None:
-            i = literal_end
-            continue
-        ch = s[i]
-        if ch == "(":
-            paren += 1
-        elif ch == ")":
-            paren = max(0, paren - 1)
-        elif paren == 0:
-            if ch in "<[":
-                bracket += 1
-            elif ch in ">]":
-                bracket = max(0, bracket - 1)
-            elif ch == "-" and i + 1 < n and s[i + 1] == ">" and bracket == 0:
-                return i + 2
-        i += 1
-    return None
 
 
 def _is_spiral_wrapper_prefix(interior: str, leading: str) -> bool:

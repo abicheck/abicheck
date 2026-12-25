@@ -143,6 +143,7 @@ def _adopt(
     store.typedef_entity_ids = found.typedef_entity_ids
     snap.elf_only_mode = False
     snap.typedef_abi_facts = found.typedef_abi_facts
+    snap.resolved_slot_types = found.resolved_slot_types
     if store.debug_layout is not None:
         store.debug_layout.function_signatures = capture_dwarf_function_signatures(
             found.functions

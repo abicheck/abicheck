@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..extract.headers.clang.macro_qualifier import strip_macro_qualifiers
 from ..model.execution_cache import memoized
 
 #: Fundamental/standard-library scalar spellings excluded from
@@ -158,7 +159,8 @@ def _base_type_name(qual_type: str) -> str:
             if s.startswith(pre):
                 s = s[len(pre) :]
                 changed = True
-    return s.strip()
+    # ``CB int (*)(int)``: Clang prints the macro that wrote a type attribute.
+    return strip_macro_qualifiers(s.strip(), " ")
 
 
 #: Keywords a fundamental type is spelled from. Producers spell the same
