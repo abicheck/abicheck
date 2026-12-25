@@ -129,6 +129,23 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="extraction.fact_of_one_source_dropped_beside_another",
+        invariant=(
+            "A fact only the debug information states reaches the declaration "
+            "when headers are given too. The slot of a virtual did not, so a "
+            "method moved by its base's layout was never named."
+        ),
+        fixed_by=(2426,),
+        seed_tests=(
+            "tests/test_header_vtable_slots.py",
+            "tests/test_vtable_inherited_destructor_slot.py",
+        ),
+        axes={
+            "frontend": ("castxml", "clang"),
+            "moved_by": ("primary base", "declaration order", "base method", "none"),
+        },
+    ),
+    BugClass(
         id="extraction.one_of_two_spellings_read",
         invariant=(
             "A fact the file format can state in two ways is read from both. "

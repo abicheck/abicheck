@@ -224,10 +224,9 @@ def test_a_moved_destructor_of_its_own_is_reported(tmp_path: Path, cxx: str) -> 
     assert "D" in {c["symbol"] for c in changes if c["kind"] == "type_vtable_changed"}
 
 
-@pytest.mark.known_gap_canary
 @pytest.mark.integration
 @pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
-def test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers(
+def test_a_slot_moved_by_a_new_primary_base_is_named(
     tmp_path: Path,
 ) -> None:
     """Without its field the virtual base is nearly empty and becomes primary,
@@ -261,4 +260,4 @@ def test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers(
         named[lane] = "_ZN1D1gEl" in {
             c["symbol"] for c in report["changes"] if c["kind"] == "type_vtable_changed"
         }
-    assert named == {"debug": True, "headers": False}
+    assert named == {"debug": True, "headers": True}

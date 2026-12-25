@@ -3,7 +3,7 @@
     "files": {
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "f8343acc02714aea39a6c278a4560189831352d9e6d9fdd49e7c4c33b0284f25",
-      "abicheck/dumper.py": "3cbc8b9dd0646045fd074435444ff0496684a75b302c4a5cb38e96607b0ff71d",
+      "abicheck/dumper.py": "19db70714c9cdd8d8da542af5a4be30fcb82b81f55444d13dfbc44e0cf7aec64",
       "abicheck/dumper_clang.py": "ca47a0cab5601704c1d14f60ff934378826f596bc23d94762229ade4c99d8fd6",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
       "abicheck/dwarf_metadata.py": "fcd29a15ade9cc0219900b1f2e5723a0baef075c52e82916cf71befcabf4c55b",
@@ -61,7 +61,7 @@
       "abicheck/extract/dwarf_definition_view.py": "90fcdf95d43783a64d41b69d5324ba99209ec9e68e146ebfffb4d43867dc4113",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
       "abicheck/extract/dwarf_from_sections.py": "100658af17c4ac86a56eef1b55f57950f389571dab7070557486caa630390f8d",
-      "abicheck/extract/dwarf_layout_backfill.py": "97d3854d4fa6e455a053c55699fd59fe452b74c909a1718afc2b4255583f1efb",
+      "abicheck/extract/dwarf_layout_backfill.py": "9788eb481928b989f79b897916e35ef74078625696b982030a21c1f2fbd1c0dd",
       "abicheck/extract/dwarf_linked.py": "9b172dae1ed6bab704d0ec44739659fc0d2003f02cc71afbba47787af7b0a85d",
       "abicheck/extract/dwarf_linked_forms.py": "a7027bc1e75655e6747df2f46531d024b6d9e35835467488584cdfb48d8e19ed",
       "abicheck/extract/dwarf_location.py": "c914fce3d7e0a121b5ea610179f5541afeaa6cb8f9ff813c09c4d01e018559f4",
@@ -391,10 +391,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "705901deabc9399a26fb6444335d9fa4da548428427031be6e9d333de432e0e0",
+    "fingerprint": "854d15ca727aaf1e467e521a56c0da829f30e77a8f397a601054576cc66244dc",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states"
   },
   "resolver": {
     "files": {

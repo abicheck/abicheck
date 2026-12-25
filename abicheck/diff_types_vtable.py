@@ -723,7 +723,7 @@ def _moved_entries(
     not the methods whose slots an old client now calls through. Only a
     pure reorder (same entries) is split: an added or removed entry has its
     own finding, and every later entry's place shifting is not a reorder of
-    it. A method whose index either side records is left to the indexed
+    it. A method whose index both sides record is left to the indexed
     path, so no method is reported twice; an entry naming no function on
     either side stays with the class finding.
     """
@@ -741,7 +741,7 @@ def _moved_entries(
             # Names no function either side declares: the class finding
             # already covers it, and a row naming nothing cannot be placed.
             continue
-        if (f_old is not None and f_old.vtable_index is not None) or (
+        if (f_old is not None and f_old.vtable_index is not None) and (
             f_new is not None and f_new.vtable_index is not None
         ):
             continue

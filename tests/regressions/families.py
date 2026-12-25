@@ -893,6 +893,7 @@ _F14 = (
     "extraction.declared_entity_dropped_with_its_definition",
     "extraction.known_build_option_not_told_to_debug_reader",
     "compare.bare_alias_pairs_two_typedefs",
+    "extraction.fact_of_one_source_dropped_beside_another",
     "extraction.one_of_two_spellings_read",
     "extraction.compatibility_shim_adds_declarations",
     "extraction.compiler_identity_includes_its_install_path",
