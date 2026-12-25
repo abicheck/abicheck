@@ -50,33 +50,33 @@ def in_shared_vocabulary(
     layout = vocabulary_gaps(old) ^ vocabulary_gaps(new)
     declared = _declaration_gaps(old) ^ _declaration_gaps(new)
     atomics = [AtomicTypedefs(), AtomicTypedefs()]
-    if ATOMIC in declared | layout:
+    if {ATOMIC, ATOMIC_TYPEDEFS} & (declared | layout):
         atomics = AtomicTypedefs.of(old, new)
     before = _reworded(old, declared, layout, atomics[0])
     after = _reworded(new, declared, layout, atomics[1])
     if declared & {NAMESPACE, FRONT_END}:
         before, after = _told_apart(before, after)
-    one_sided = before.declarations.typedefs.keys() ^ after.declarations.typedefs
-    if ATOMIC in declared:
-        names = set[str]().union(
-            *(a.targets.keys() | (a.behind & one_sided) for a in atomics)
+    if declared & {ATOMIC, ATOMIC_TYPEDEFS}:
+        before, after = _with_shared_atomic_typedefs(
+            before, after, atomics, reworded=ATOMIC in declared
         )
-        before, after = (
-            _without_typedefs(before, names),
-            _without_typedefs(after, names),
-        )
-    elif ATOMIC_TYPEDEFS in declared:
-        lost = {
-            name
-            for side in AtomicTypedefs.of(old, new)
-            for name in side.targets.keys() | side.behind
-        }
-        before = _without_typedefs(before, lost & one_sided)
-        after = _without_typedefs(after, lost & one_sided)
     return without_one_sided_definitions(
         with_undecided_alignments(after, before),
         with_undecided_alignments(before, after),
     )
+
+
+def _with_shared_atomic_typedefs(
+    old: AbiSnapshot, new: AbiSnapshot, atomics: list[AtomicTypedefs], reworded: bool
+) -> tuple[AbiSnapshot, AbiSnapshot]:
+    """*old* and *new* without the typedefs of atomic types one of them lost;
+    without any, once their uses are *reworded*."""
+    one_sided = old.declarations.typedefs.keys() ^ new.declarations.typedefs
+    names = set[str]()
+    for side in atomics:
+        names |= side.targets.keys() if reworded else side.targets.keys() & one_sided
+        names |= side.behind & one_sided
+    return _without_typedefs(old, names), _without_typedefs(new, names)
 
 
 def _declaration_gaps(snap: AbiSnapshot) -> frozenset[str]:

@@ -9,24 +9,18 @@ view that spells the type out in place of ``T`` reads the same from both.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Container, Mapping
 from dataclasses import dataclass, field
 
 from ..model import AbiSnapshot
-from ..model.atomic_spelling import without_atomics
+from ..model.atomic_spelling import (
+    is_atomic_spelling,
+    leading_qualifiers,
+    with_typedefs_expanded,
+    without_atomics,
+)
 
 __all__ = ["AtomicTypedefs"]
-
-_CV = re.compile(r"^((?:const |volatile )*)(.*)$", re.S)
-_REPEATED = re.compile(r"\b(const|volatile)(?: \1\b)+")
-
-
-def _is_atomic(spelling: str) -> bool:
-    """Whether *spelling* is an atomic type, not a pointer to one."""
-    if spelling.startswith("_Atomic("):
-        return spelling.endswith(")")
-    return spelling.startswith("_Atomic ") and not re.search(r"[*\[(]", spelling)
 
 
 @dataclass(frozen=True)
@@ -58,20 +52,11 @@ class AtomicTypedefs:
     def respell(self, spelling: str) -> str:
         """*spelling* as a producer with no word for ``_Atomic`` writes it."""
         for _ in range(8):  # a typedef's target may name another
-            text = without_atomics(spelling)
-            if self.targets:
-                text = self._names.sub(lambda m: self.targets[m[0]], text)
-                text = _REPEATED.sub(r"\1", text)
+            text = with_typedefs_expanded(without_atomics(spelling), self.targets)
             if text == spelling:
                 break
             spelling = text
         return spelling
-
-    @property
-    def _names(self) -> re.Pattern[str]:
-        return re.compile(
-            r"(?<![\w:])(?:" + "|".join(map(re.escape, self.targets)) + r")(?![\w:])"
-        )
 
 
 def _resolved(
@@ -84,11 +69,9 @@ def _resolved(
     atomic = name in atomics
     while name in typedefs and name not in behind:
         behind.add(name)
-        found = _CV.match(typedefs[name])
-        assert found is not None  # every part is optional
-        cv, name = found[1], found[2]
+        cv, name = leading_qualifiers(typedefs[name])
         if not atomic or name in atomics:
             qualifiers += cv
-        if _is_atomic(name):
+        if is_atomic_spelling(name):
             atomic, name = True, without_atomics(name)
     return (qualifiers + name, behind) if atomic else None

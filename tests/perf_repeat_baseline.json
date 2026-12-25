@@ -18,8 +18,7 @@
     "abicheck/compare/debug_layout_view.py(_layout_channel)": 140,
     "abicheck/compare/debug_layout_view.py(debug_layout_view)": 140,
     "abicheck/compare/debug_vocabulary.py(_declaration_gaps)": 28,
-    "abicheck/compare/debug_vocabulary.py(_reworded)": 28,
-    "abicheck/compare/debug_vocabulary.py(_without)": 98,
+    "abicheck/compare/debug_vocabulary.py(_without)": 56,
     "abicheck/compare/debug_vocabulary.py(in_shared_vocabulary)": 14,
     "abicheck/compare/declined_comparisons.py(declined_scope)": 957,
     "abicheck/compare/dedup_key.py(hashable_value)": 1661,
@@ -355,5 +354,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 236612
+  "total": 236542
 }
