@@ -23,7 +23,7 @@ from ..model.header_only_definition import (
     qualified_source_name,
 )
 from ..model.identity import InlineNamespace, Namespace, Record
-from ..model.public_macro_values import CONTEXT_KEYS
+from ..model.public_macro_values import is_integer_value, macro_names
 from ..model.resolved_constants import resolved_constant_values
 from ..model.snapshot import AbiSnapshot
 from ..model.source_contract_evidence import public_reachability
@@ -75,9 +75,10 @@ class _Forms:
             self.values[name] = (form, value)
 
         if macros:
-            for name, text in (snapshot.public_macro_constants or {}).items():
-                if name not in CONTEXT_KEYS and text.isdecimal():
-                    record(name, _MACRO, int(text))
+            inventory = snapshot.public_macro_constants or {}
+            for name in macro_names(inventory):
+                if is_integer_value(inventory[name]):
+                    record(name, _MACRO, int(inventory[name]))
         for enum in snapshot.declarations.enums:
             constant = _enumerator_name(enum.qualified_name or enum.name)
             if constant is not None and len(enum.members) == 1:
@@ -110,23 +111,23 @@ class _Forms:
         return self._symbols.get(change.symbol, change.symbol)
 
 
-def _macros_comparable(old: AbiSnapshot, new: AbiSnapshot) -> bool:
-    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
-    return all(left.get(key) and left[key] == right.get(key) for key in CONTEXT_KEYS)
-
-
 def join_constant_forms(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* with each moved constant's removal and addition as one."""
     if not any(change.kind in _TRIGGERS for change in changes):
         return changes
-    macros = _macros_comparable(old, new)
+    # Local: this module is imported while the detector registry loads.
+    from .public_macro_constants import environment_differs, incomparable_context
+
+    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
+    macros = not incomparable_context(left, right)
     before, after = (_Forms(side, macros=macros) for side in (old, new))
     moved = {
         name
         for name in before.values.keys() & after.values.keys()
         if before.values[name][0] != after.values[name][0]
+        and not environment_differs(name, left, right)
     }
     if not moved:
         return changes
