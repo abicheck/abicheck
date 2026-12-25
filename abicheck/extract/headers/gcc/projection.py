@@ -221,6 +221,19 @@ def project(
         trait = record.get("trivial_for_calls") if record else None
         return Fact.present(trait) if isinstance(trait, bool) else None
 
+    def returns_record(r: Any) -> Fact[bool] | None:
+        """Whether *r* returns a record by value (castxml's
+        ``castxml_return_by_value_fact``); ``None`` when undetermined. A scalar,
+        an enumeration, a pointer and a reference carry an ABI fact; a record
+        carries none and joins to its own row."""
+        if r.get("return_abi") is not None or r.get("return_pointer_depth"):
+            return Fact.present(False)
+        identity = resolved_identity(r.get("return_identity")).value
+        record = by_name.get(clean(identity[0])) if identity else None
+        if record is None:
+            return None
+        return Fact.present(record["kind"] in ("record_type", "union_type"))
+
     retained = set()
     pending: list[str] = []
 
@@ -426,6 +439,7 @@ def project(
                 exception_spec=r.get("exception_spec"),
                 return_type_identities_fact=resolved_identity(r["return_identity"]),
                 return_type_abi_fact=abi(r.get("return_abi")),
+                return_by_value_fact=returns_record(r),
                 is_inline=protocol_flag(r, "inline", language),
                 is_hidden_friend=r.get("uid") in friend_owner
                 if language == "c++"

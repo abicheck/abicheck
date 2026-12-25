@@ -1,0 +1,96 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""Bug classes the scheduled lanes (edit corpus, real libraries, catalog) found."""
+
+from __future__ import annotations
+
+from .bug_class_schema import BugClass
+
+__all__ = ["SCHEDULED_LANE_BUG_CLASSES"]
+
+
+SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
+    BugClass(
+        id="compare.declaration_order_read_as_vtable_order",
+        invariant=(
+            "A class's vtable changed only when a slot did. Virtuals listed in "
+            "source order are compared by the slot the debug info states, and an "
+            "override of a primary base's virtual takes that base's slot whatever "
+            "namespace the base is in and wherever the class declares it. The "
+            "defect shape: declaring an implicit destructor moved it to the front "
+            "of the list, and a base joined by leaf name was not recognised."
+        ),
+        fixed_by=(2424,),
+        seed_tests=("tests/test_vtable_inherited_destructor_slot.py",),
+        public_surfaces=("cli",),
+        axes={
+            "compiler": ("g++", "clang++"),
+            "base": ("direct", "through a middle class", "after a plain base"),
+            "slot": ("recorded", "one unrecorded", "several unrecorded"),
+        },
+    ),
+    BugClass(
+        id="policy.build_option_scored_over_the_result_it_controls",
+        invariant=(
+            "An option that only decides what a binary contains is not a risk of "
+            "its own once both binaries were read for it: the result is compared "
+            "directly, and the option's finding stays recorded with the rule that "
+            "lowered it. With either result unread, partial, or of an unknown "
+            "target, the option keeps its verdict."
+        ),
+        fixed_by=(2424,),
+        seed_tests=("tests/test_export_policy_evidence.py",),
+        public_surfaces=("cli",),
+        axes={
+            "export table": ("read", "partly read", "unread"),
+            "target": ("known", "unknown"),
+        },
+    ),
+    BugClass(
+        id="tests.gate_rescores_a_finding_from_its_kind",
+        invariant=(
+            "A gate over reports counts a finding as the report scored it. One "
+            "that a named policy rule lowered is not a break, one lowered "
+            "without a rule still is, and both stay in the counts the baseline "
+            "watches."
+        ),
+        fixed_by=(2424,),
+        seed_tests=("tests/test_real_library_corpus_matrix.py",),
+        axes={
+            "decision": ("compatible", "risk", "api_break", "breaking", "absent"),
+            "rule": ("named", "absent"),
+        },
+    ),
+    BugClass(
+        id="abiforge.coverage_floor_left_to_the_draw",
+        invariant=(
+            "A kind the nightly tier must reach is reached under every seed. A "
+            "floor over randomly drawn cells is met by adding a fixed cell for "
+            "each kind drawn too rarely, never by hoping for the seed."
+        ),
+        fixed_by=(2424,),
+        seed_tests=("tests/test_edit_corpus_floor_guards.py",),
+    ),
+    BugClass(
+        id="abiforge.expectation.secondary_effect_of_an_edit",
+        invariant=(
+            "An edit licenses every fact it changes in the compiled binary, read "
+            "from the binary itself: a retyped object can also lose alignment, "
+            "and its report is then expected, not surprising."
+        ),
+        fixed_by=(2424,),
+        seed_tests=("tests/test_abiforge_binary_licence.py",),
+    ),
+)

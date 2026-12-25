@@ -1608,6 +1608,7 @@ The value of a macro constant in a public header changed (e.g. FOO_SIZE). Source
 - **Maintainer:** Do not change released constants that consumers build in; add a new constant, or expose the value through a function.
 - **Consumer:** Consumers must recompile to pick up the change.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Examples:** [case214](examples/case214_calling_convention_macro_redefined_after_use.md) ([safe redesign](examples/case214_calling_convention_macro_redefined_after_use.md#safe-redesign))
 
 ### public_typedef_removed
 

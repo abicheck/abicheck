@@ -61,11 +61,11 @@
       "abicheck/extract/dwarf_definition_view.py": "90fcdf95d43783a64d41b69d5324ba99209ec9e68e146ebfffb4d43867dc4113",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
       "abicheck/extract/dwarf_from_sections.py": "100658af17c4ac86a56eef1b55f57950f389571dab7070557486caa630390f8d",
-      "abicheck/extract/dwarf_layout_backfill.py": "04e51e77d004ca9a383d207764ebeb5c71805d5c997574b8c93a6bd3b72a3dd5",
+      "abicheck/extract/dwarf_layout_backfill.py": "97d3854d4fa6e455a053c55699fd59fe452b74c909a1718afc2b4255583f1efb",
       "abicheck/extract/dwarf_linked.py": "9b172dae1ed6bab704d0ec44739659fc0d2003f02cc71afbba47787af7b0a85d",
       "abicheck/extract/dwarf_linked_forms.py": "a7027bc1e75655e6747df2f46531d024b6d9e35835467488584cdfb48d8e19ed",
       "abicheck/extract/dwarf_location.py": "c914fce3d7e0a121b5ea610179f5541afeaa6cb8f9ff813c09c4d01e018559f4",
-      "abicheck/extract/dwarf_member_functions.py": "b15b01eeb37cb8a69ca7048d0b42b4cdb4353e7230a030877ff77361ad24bb1f",
+      "abicheck/extract/dwarf_member_functions.py": "d0e6ecb7fae0a87a6d2e3ebc59d958aca2df1e82459f24690900b5a8b29f3b6d",
       "abicheck/extract/dwarf_member_pointer.py": "afcd9d0fde5db2abae8f241b9e6ec65ef71072705d0411ffebdd1d364272283e",
       "abicheck/extract/dwarf_producer.py": "414e1f6809c9996ca161a36b342c77f297ee4fda80e9e292a9dbf454139274d0",
       "abicheck/extract/dwarf_records.py": "47d49f29eaf01c4caeaf8189e2d0493557387b8f1361f59f7aaa9f19635f997c",
@@ -291,7 +291,7 @@
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
       "abicheck/extract/headers/gcc/gcc_facts.cc": "727cc445bf54e3e2a7cd18b954c0f51a6f2a275041320b85baae146dadbcc839",
       "abicheck/extract/headers/gcc/named_specializations.py": "dfb2101b6ab1ce984255fd1bd75117b7c757e33511738fb378d0a8a2af9676b1",
-      "abicheck/extract/headers/gcc/projection.py": "0a8463b47d2ba499f8d7f70dfb2afdaae04781ba7ff7305bdf30bca03b8008c9",
+      "abicheck/extract/headers/gcc/projection.py": "c34020757983e6545040f0a2a6b0406da3d9433c094a2842ad68f86bf24e7a14",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "f4b054a7a28ef0a897d7f62f9c2cd190f1e0470ab16acbf604bd386e58f0b28a",
       "abicheck/extract/headers/manifest.py": "c9c39dca21e05d551496e13cae4796ef0fdc0b6ebab7f730d517d5ffb0ea704b",
@@ -390,10 +390,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "03f39024a299a8e0a5c1c2d94008a970aa0876e4c20a59933bc86a2bbf761507",
+    "fingerprint": "06a845add17bc226cd465c6c1a629a913351ba05beef7ebd3be35a81ad539cb5",
     "generation": 150,
     "pending_release": true,
-    "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct. Refuse a unit whose entries end early and a reference broken inside its unit. Record C++20 module exports, whole template return types and the layouts of named class-template specializations. Header cache keys skip a selected temporary snapshot directory inside an include root. The clang frontend records the ABI fact of a const or volatile qualified builtin or pointer type, and header guards are marked as such. Header cache keys skip a selected temporary snapshot directory inside an include root. Retain concrete typedef targets and inline reach evidence. ELF symbols marked by SHN_COMMON are common symbols. Header backends record C++20 module exports, whole template return types and the layouts of named class-template specializations. GCC CTF is read from its compact section. A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. An ELF section too large to read is a recorded read failure instead of a traceback. Concrete typedef targets and inline reach evidence are retained. Members of unnamed records are recorded with their own offsets, and a Clang pointer member takes the size of the target address."
+    "reason": "Read parameters of LTO instances, record return_by_value in the GCC backend, and take packed bit-field layout from DWARF when header and binary compilers differ"
   },
   "resolver": {
     "files": {

@@ -19,10 +19,10 @@ Use this catalog to:
 | Verdict | Count | What it means |
 |---------|-------|---------------|
 | 🔴 [BREAKING](by-verdict/breaking.md) | 119 | ABI breaks: existing consumers will fail at runtime. |
-| 🟠 [API_BREAK](by-verdict/api-break.md) | 26 | Source-level / API-only breaks; recompilation fails or behavior shifts. |
+| 🟠 [API_BREAK](by-verdict/api-break.md) | 27 | Source-level / API-only breaks; recompilation fails or behavior shifts. |
 | 🟡 [COMPATIBLE_WITH_RISK](by-verdict/compatible-risk.md) | 37 | Backward-compatible at the symbol level but with behavioral risk. |
 | 🟢 [COMPATIBLE](by-verdict/compatible.md) | 33 | Backward-compatible changes (additions or quality-only). |
-| ✅ [NO_CHANGE](by-verdict/no-change.md) | 17 | Identical ABI/API — baseline control cases. |
+| ✅ [NO_CHANGE](by-verdict/no-change.md) | 16 | Identical ABI/API — baseline control cases. |
 
 ## How to read a case page
 
@@ -42,11 +42,11 @@ Source files (`v1.*`, `v2.*`, `app.*`, `CMakeLists.txt`) are listed at the botto
 | Category | Cases | What it covers |
 |----------|-------|----------------|
 | [Breaking](by-category/breaking.md) | 115 | Expected verdict `BREAKING` — a runtime ABI break for existing consumers. |
-| [API Break](by-category/api_break.md) | 26 | Listed in `API_BREAK_KINDS` — source/API-level break. |
+| [API Break](by-category/api_break.md) | 27 | Listed in `API_BREAK_KINDS` — source/API-level break. |
 | [Risk](by-category/risk.md) | 36 | Listed in `RISK_KINDS` — symbol-compatible but behaviorally risky. |
 | [Addition (Compatible)](by-category/addition.md) | 12 | Listed in `ADDITION_KINDS` — backward-compatible additions. |
 | [Quality (Compatible)](by-category/quality.md) | 21 | Listed in `QUALITY_KINDS` — metadata/quality issues, not ABI breaks. |
-| [No Change](by-category/no_change.md) | 17 | Identical ABI/API — sanity-check baselines. |
+| [No Change](by-category/no_change.md) | 16 | Identical ABI/API — sanity-check baselines. |
 | [Bundle (Multi-library)](by-category/bundle.md) | 5 | Multi-library release cohorts — the break is between libraries in one bundle, not inside any single one. |
 
 ## Browse by rule
@@ -94,9 +94,9 @@ The weakest evidence source that reaches this case's verdict — see [Evidence a
 |----------|-------|---------------|
 | [L0 — binary only](by-evidence/l0.md) | 65 | Detectable from the shipped binary's symbol table alone. |
 | [L1 — + debug info](by-evidence/l1.md) | 83 | Needs debug information on top of the binary. |
-| [L2 — + headers](by-evidence/l2.md) | 51 | Needs the public headers parsed alongside the binary. |
+| [L2 — + headers](by-evidence/l2.md) | 50 | Needs the public headers parsed alongside the binary. |
 | [L3 — + build evidence](by-evidence/l3.md) | 11 | Needs the build's own configuration and flags. |
-| [L4 — + source replay](by-evidence/l4.md) | 5 | Needs the sources replayed through a source-level ABI extraction. |
+| [L4 — + source replay](by-evidence/l4.md) | 6 | Needs the sources replayed through a source-level ABI extraction. |
 | [L5 — + source graph](by-evidence/l5.md) | 17 | Needs the derived semantic source graph. |
 | [Not currently detectable](by-evidence/none.md) | 0 | No evidence tier currently reaches this case's canonical verdict — a known detector gap, kept in the catalog as calibration. |
 
@@ -328,7 +328,7 @@ The weakest evidence source that reaches this case's verdict — see [Evidence a
 | [case211_return_pointee_gained_const](case211_return_pointee_gained_const.md) | Return Pointee Gained `const` | 🟠 API_BREAK | API Break |
 | [case212_calling_convention_macro_undefined_after_use](case212_calling_convention_macro_undefined_after_use.md) | Calling Convention Macro `#undef`'d After Use | 🔴 BREAKING | Breaking |
 | [case213_calling_convention_function_like_macro_changed](case213_calling_convention_function_like_macro_changed.md) | Calling Convention via a Function-Like Macro | 🔴 BREAKING | Breaking |
-| [case214_calling_convention_macro_redefined_after_use](case214_calling_convention_macro_redefined_after_use.md) | Convention Macro Redefined After Use (Negative Control) | ✅ NO_CHANGE | No Change |
+| [case214_calling_convention_macro_redefined_after_use](case214_calling_convention_macro_redefined_after_use.md) | Convention Macro Redefined After Use (Negative Control) | 🟠 API_BREAK | API Break |
 | [case215_return_double_pointer_lost_const](case215_return_double_pointer_lost_const.md) | Returned Double Pointer Lost `const` | 🟠 API_BREAK | API Break |
 | [case216_overload_added_beside_initializer_list](case216_overload_added_beside_initializer_list.md) | Overload Added Beside an `initializer_list` Overload | 🟢 COMPATIBLE | Addition (Compatible) |
 | [case217_export_loss_weak_binding_demoted](case217_export_loss_weak_binding_demoted.md) | WEAK export loss demoted to a risk by a `binding: weak` rule | 🔴 BREAKING | Breaking |

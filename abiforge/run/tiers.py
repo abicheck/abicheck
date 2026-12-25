@@ -61,6 +61,7 @@ from abiforge.operators.api_names import API_NAME_OPERATORS
 from abiforge.operators.build_data import BUILD_DATA_OPERATORS
 from abiforge.operators.source_evidence import SOURCE_EVIDENCE_OPERATORS
 from abiforge.operators.source_tree import SOURCE_TREE_OPERATORS
+from abiforge.run.floor_guards import floor_guards
 from abiforge.run.toolchains import (
     CONSUMER_TOOLCHAIN_ENV,
     TOOLCHAIN_ENV,
@@ -806,8 +807,15 @@ def nightly_cells(seed: int | None = None) -> list[Cell]:
     rows = pairwise(
         _factors(toolchains, users), nightly_seed() if seed is None else seed
     )
-    cells = [row_to_cell(r, toolchains, users) for r in rows]
-    return shard([c for c in cells if c is not None])
+    cells = [c for r in rows if (c := row_to_cell(r, toolchains, users)) is not None]
+    newest = [_newest(f, toolchains) for f in sorted({t.family for t in toolchains})]
+    guards = floor_guards(
+        [(c.op, c.config) for c in cells],
+        matrix(),
+        [tc for tc in newest if tc is not None],
+        lambda lang, tc: [s for s in stds(lang) if std_flag(tc, s) is not None],
+    )
+    return shard([*cells, *(Cell(*guard) for guard in guards)])
 
 
 def shard_spec() -> tuple[int, int]:

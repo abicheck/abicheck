@@ -605,3 +605,43 @@ def test_variadic_is_read_from_an_unspecified_parameters_child(variadic: bool) -
     params, got = members.parameters_and_variadic(fn, cu)
     assert [p.offset for p in params] == [51]
     assert got is variadic
+
+
+# GCC -flto writes instances of one function that differ in what they list: the
+# out-of-line one carries every parameter, a stub beside it carries none, and an
+# optimized instance may leave out one it dropped. The oracle is DWARF 5 section
+# 3.3.8.2: an instance omits what its abstract origin already says.
+@pytest.mark.parametrize("listed", [0, 1, 2, 3])
+@pytest.mark.parametrize("variadic", [False, True])
+@pytest.mark.parametrize("hops", [1, 2])
+def test_an_instance_takes_the_parameters_its_origin_declares(
+    listed: int, variadic: bool, hops: int
+) -> None:
+    cu = _CU()
+    declared = [_die(cu, 200 + i, "DW_TAG_formal_parameter") for i in range(3)]
+    tail = [_die(cu, 210, "DW_TAG_unspecified_parameters")] if variadic else []
+    _die(cu, 100, "DW_TAG_subprogram", children=(*declared, *tail))
+    if hops == 2:
+        _die(cu, 101, "DW_TAG_subprogram", {"DW_AT_abstract_origin": _Ref(100)})
+    own = tuple(
+        _die(
+            cu, 300 + i, "DW_TAG_formal_parameter", {"DW_AT_abstract_origin": _Ref(200)}
+        )
+        for i in range(listed)
+    )
+    instance = _die(
+        cu,
+        50,
+        "DW_TAG_subprogram",
+        {"DW_AT_abstract_origin": _Ref(99 + hops)},
+        children=own,
+    )
+    params, got = members.parameters_and_variadic(instance, cu)
+    assert len(params) == 3
+    assert got is variadic
+
+
+def test_a_definition_with_no_origin_keeps_its_own_empty_list() -> None:
+    cu = _CU()
+    fn = _die(cu, 50, "DW_TAG_subprogram")
+    assert members.parameters_and_variadic(fn, cu) == ([], False)

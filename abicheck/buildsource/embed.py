@@ -47,7 +47,7 @@ from .pack_io import to_ref
 from .pack_load import load_inputs_pack_or_raise, load_pack_or_raise
 from .snapshot_exports import exported_symbols_from_snapshot
 from .source_inputs import build_evidence_collected_live
-from .target_scope import attribute_library, library_file_names, operator_advisories
+from .target_scope import attribute_pack, operator_advisories
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -343,10 +343,7 @@ def embed_build_source(
                 merged.manifest, coverage=coverage, artifacts=[]
             ),
         )
-    if merged.build_evidence is not None and attribute_library(
-        merged.build_evidence, library_file_names(snap)
-    ):
-        merged.manifest.artifacts = []  # digests of the evidence before marking
+    attribute_pack(merged, snap)
     # The source-read licence for *this pack's* recorded paths, decided here
     # because this is the one place that knows where each contribution came
     # from (see source_inputs.build_evidence_collected_live). Runtime-only: it

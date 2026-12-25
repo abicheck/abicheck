@@ -691,7 +691,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         owner="Function",
         field="return_by_value",
         value_type="bool",
-        producing_backends=("castxml", "clang"),
+        producing_backends=("castxml", "clang", "gcc-experimental"),
         persisted=True,
         identity_relevant=False,
         comparable=False,
@@ -702,7 +702,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
             "abicheck.compare.record_return_convention:returned_by_value_records",
         ),
         notes=(
-            "Schema v70: whether the return type is a record passed by value, read from the declared type (castxml's type graph; clang's desugared return QualType resolved through the TU's record/enum declarations). A pointer or reference return is False; an unresolved or template-instance return is unset. Only a PRESENT True feeds the SysV return-convention gate (STRUCT_RETURN_CONVENTION_CHANGED)."
+            "Schema v70: whether the return type is a record passed by value, read from the declared type (castxml's type graph; clang's desugared return QualType resolved through the TU's record/enum declarations; the GCC plugin's return row joined to its record). A pointer or reference return is False; an unresolved or template-instance return is unset. Only a PRESENT True feeds the SysV return-convention gate (STRUCT_RETURN_CONVENTION_CHANGED)."
         ),
     ),
     _E(

@@ -3,7 +3,7 @@
 
 Listed in `API_BREAK_KINDS` — source/API-level break.
 
-_26 case(s)._ [← back to all examples](../index.md)
+_27 case(s)._ [← back to all examples](../index.md)
 
 | Case | Title | Verdict | Category |
 |------|-------|---------|----------|
@@ -28,6 +28,7 @@ _26 case(s)._ [← back to all examples](../index.md)
 | [case158_public_typedef_removed](../case158_public_typedef_removed.md) | Public Typedef Removed | 🟠 API_BREAK | API Break |
 | [case163_python_kwarg_renamed](../case163_python_kwarg_renamed.md) | Python Keyword Argument Renamed (Stub-Only API Break) | 🟠 API_BREAK | API Break |
 | [case211_return_pointee_gained_const](../case211_return_pointee_gained_const.md) | Return Pointee Gained `const` | 🟠 API_BREAK | API Break |
+| [case214_calling_convention_macro_redefined_after_use](../case214_calling_convention_macro_redefined_after_use.md) | Convention Macro Redefined After Use (Negative Control) | 🟠 API_BREAK | API Break |
 | [case215_return_double_pointer_lost_const](../case215_return_double_pointer_lost_const.md) | Returned Double Pointer Lost `const` | 🟠 API_BREAK | API Break |
 | [case223_header_only_template_default_changed](../case223_header_only_template_default_changed.md) | Header-Only Template Default Changed | 🟠 API_BREAK | API Break |
 | [case225_header_only_template_default_removed](../case225_header_only_template_default_removed.md) | Header-Only Template Default Removed | 🟠 API_BREAK | API Break |

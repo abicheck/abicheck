@@ -15,14 +15,14 @@
 
 """C++-specific ABI-rule helpers shared by the symbol/type diff passes.
 
-Kept as a leaf module (depending only on the data model and result types) so
-``diff_symbols`` can import it without creating an import cycle.
+Kept free of ``diff_symbols``, which imports it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
+from .compare.base_class_diff import primary_base_chain_reaches
 from .compare.vtable_evidence import (
     vtable_fact_declined,
     vtable_transition_is_evidenced,
@@ -795,7 +795,7 @@ def _owner_descends_from(
     otherwise a mixed snapshot where both ``ns1::Base`` and ``ns2::Base``
     exist could match a base list that only ever meant one specific one.
     """
-    if owner == ancestor:
+    if owner == ancestor or primary_base_chain_reaches(owner, ancestor, types):
         return True
     leaf_owner = owner.rsplit("::", 1)[-1]
     leaf_ancestor = ancestor.rsplit("::", 1)[-1]

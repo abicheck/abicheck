@@ -66,6 +66,7 @@ from .manifest_measurement import MEASUREMENT_BUG_CLASSES
 from .manifest_performance import PERFORMANCE_BUG_CLASSES
 from .manifest_platform import PLATFORM_BUG_CLASSES
 from .manifest_report import REPORT_BUG_CLASSES
+from .manifest_scheduled_lanes import SCHEDULED_LANE_BUG_CLASSES
 from .manifest_serialization import SERIALIZATION_BUG_CLASSES
 from .manifest_source_evidence import SOURCE_EVIDENCE_BUG_CLASSES
 from .manifest_test_harness import TEST_HARNESS_BUG_CLASSES
@@ -103,6 +104,7 @@ BUG_CLASSES: tuple[BugClass, ...] = (
     + MEASUREMENT_BUG_CLASSES
     + LIFECYCLE_BUG_CLASSES
     + SOURCE_EVIDENCE_BUG_CLASSES
+    + SCHEDULED_LANE_BUG_CLASSES
 )
 
 _BY_ID: dict[str, BugClass] = {bc.id: bc for bc in BUG_CLASSES}

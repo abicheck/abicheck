@@ -25,7 +25,10 @@ pair, and gates the run:
   ``compatibility_evaluation_status: NOT_EVALUATED`` (contract relevance
   unproven, ``gate_contribution`` 0) is still counted, under
   ``<kind> (not evaluated)``, but as a non-breaking count: re-deriving a
-  break from the kind alone overrules the product's own decision;
+  break from the kind alone overrules the product's own decision. The same
+  holds for a finding a named policy rule lowered (``modulation_rule`` with a
+  ``compatibility_decision`` below a break), counted under
+  ``<kind> (demoted)``;
 * a known-**incompatible** pair fails unless a BREAKING finding is reported
   (and every documented ``expected_break_kinds`` entry appears);
 * a pair that could not be evaluated fails -- a run that compared nothing is
@@ -72,6 +75,8 @@ EXPECTATIONS = ("COMPATIBLE", "BREAKING")
 #: A finding policy did not score (ADR-049 D9): recorded, never a break.
 NOT_EVALUATED = "NOT_EVALUATED"
 NOT_EVALUATED_SUFFIX = " (not evaluated)"
+#: A finding a recorded policy rule scored below a break.
+DEMOTED_SUFFIX = " (demoted)"
 REQUIRED_PAIR_FIELDS = (
     "pair",
     "library",
@@ -181,6 +186,20 @@ def _kind_category(kind: str) -> str:
     return "other"
 
 
+def _is_demoted(change: dict) -> bool:
+    """Whether a named rule scored this intrinsically breaking finding lower.
+
+    Both halves are required: a decision without its rule is unexplained, and
+    stays a break here.
+    """
+    return bool(
+        _kind_category(change["kind"]) != "other"
+        and change.get("modulation_rule")
+        and change.get("compatibility_decision")
+        in ("COMPATIBLE_WITH_RISK", "COMPATIBLE")
+    )
+
+
 def summarize_report(report: dict) -> dict:
     """Reduce one ``abicheck compare`` JSON to verdict + counts by kind."""
     changes = report.get("changes") or report.get("findings") or []
@@ -190,6 +209,8 @@ def summarize_report(report: dict) -> dict:
             key = c["kind"]
             if c.get("compatibility_evaluation_status") == NOT_EVALUATED:
                 key += NOT_EVALUATED_SUFFIX
+            elif _is_demoted(c):
+                key += DEMOTED_SUFFIX
             counts[key] = counts.get(key, 0) + 1
     verdict = report.get("verdict") or (report.get("summary") or {}).get("verdict")
     out: dict[str, Any] = {

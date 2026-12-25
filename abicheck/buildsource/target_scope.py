@@ -50,6 +50,7 @@ from .target_members import Members, split_units
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
+    from .pack import BuildSourcePack
     from .source_abi import SourceAbiTu
 
 #: What the collectors prefix a note about the user's own input with.
@@ -122,6 +123,27 @@ def library_file_names(snap: AbiSnapshot) -> list[str]:
     if snap.macho is not None:
         names.append(snap.macho.install_name)
     return [n for n in names if n]
+
+
+def attribute_pack(
+    pack: BuildSourcePack | None, snap: AbiSnapshot | None
+) -> BuildSourcePack | None:
+    """*pack*, marked with the target of its build evidence that *snap* is.
+
+    A dump does it for the evidence it embeds; evidence given to ``compare``
+    beside the snapshot was collected without a binary and needs it as well.
+    Evidence already marked is left alone.
+    """
+    evidence = pack.build_evidence if pack is not None else None
+    if (
+        pack is not None
+        and snap is not None
+        and evidence is not None
+        and not evidence.library_targets
+        and attribute_library(evidence, library_file_names(snap))
+    ):
+        pack.manifest.artifacts = []  # digests of the evidence before marking
+    return pack
 
 
 def attribute_library(ev: BuildEvidence, names: Iterable[str]) -> bool:

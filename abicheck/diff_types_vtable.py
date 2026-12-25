@@ -565,6 +565,32 @@ def _without_inherited_overrides(
     return kept
 
 
+def _only_declaration_order_differs(
+    old_vtable: list[str],
+    new_vtable: list[str],
+    old_funcs: Mapping[str, Function],
+    new_funcs: Mapping[str, Function],
+) -> bool:
+    """Whether the same virtuals are declared in another order at the same slots.
+
+    DWARF states each virtual's slot, which outranks the source order the list
+    was read in. Compilers leave out a destructor's: with every other slot
+    unchanged there is nowhere for that single entry to have moved.
+    """
+    if Counter(old_vtable) != Counter(new_vtable):
+        return False
+    unknown = 0
+    for entry in set(old_vtable):
+        before, after = old_funcs.get(entry), new_funcs.get(entry)
+        old_slot = before.vtable_index if before is not None else None
+        new_slot = after.vtable_index if after is not None else None
+        if old_slot is None or new_slot is None:
+            unknown += 1
+        elif old_slot != new_slot:
+            return False
+    return unknown <= 1 < len(set(old_vtable))
+
+
 def _diff_type_vtable(
     name: str,
     t_old: RecordType,
@@ -638,6 +664,8 @@ def _diff_type_vtable(
     if _without_inherited_overrides(
         name, old_vtable, old_funcs, old_types
     ) == _without_inherited_overrides(name, new_vtable, new_funcs, new_types):
+        return []
+    if _only_declaration_order_differs(old_vtable, new_vtable, old_funcs, new_funcs):
         return []
     description = (
         f"vtable reordered: {name}"

@@ -170,20 +170,28 @@ def is_unemitted_structor(
 
 
 def parameters_and_variadic(die: Any, CU: Any) -> tuple[list[Any], bool]:
-    """``parameter_dies`` and whether *die* takes ``...``, in one pass over its
-    children (a ``DW_TAG_unspecified_parameters`` child; every producer emits it
-    for a prototyped variadic function, on the definition DIE too, so its
-    absence is a real "fixed arity").
+    """*die*'s declared parameters, and whether it takes ``...``
+    (a ``DW_TAG_unspecified_parameters`` child).
+
+    GCC's link-time optimizer writes instances with no children beside the one
+    that has the code, and an optimized instance may leave out a parameter it
+    dropped. The function still takes it: the DIE an instance links to says so.
+    An instance's list is therefore read together with its chain's, and the
+    longest one is the declaration's.
     """
+    params: list[Any] = []
     variadic = False
 
-    def note(child: Any) -> bool:
+    def note(child: Any) -> None:
         nonlocal variadic
         if child.tag == "DW_TAG_unspecified_parameters":
             variadic = True
-        return True
 
-    params = list(parameter_dies(die, CU, observe=note))
+    linked = "DW_AT_abstract_origin" in die.attributes
+    for source in link_chain(die, CU) if linked else (die,):
+        listed = list(parameter_dies(source, CU, observe=note))
+        if len(listed) > len(params):
+            params = listed
     return params, variadic
 
 

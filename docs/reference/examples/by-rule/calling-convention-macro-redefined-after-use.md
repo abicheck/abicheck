@@ -7,5 +7,5 @@ _Canonical rule slug:_ `calling-convention-macro-redefined-after-use`. [← back
 
 ## Canonical demonstration
 
-- [case214_calling_convention_macro_redefined_after_use](../case214_calling_convention_macro_redefined_after_use.md) — Convention Macro Redefined After Use (Negative Control) (✅ NO_CHANGE)
+- [case214_calling_convention_macro_redefined_after_use](../case214_calling_convention_macro_redefined_after_use.md) — Convention Macro Redefined After Use (Negative Control) (🟠 API_BREAK)
 
