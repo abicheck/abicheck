@@ -129,6 +129,18 @@ def test_a_standard_library_record_is_a_dependency_by_name() -> None:
     assert ChangeKind.TYPE_REMOVED in _kinds(*libstdcxx)
 
 
+@pytest.mark.parametrize("origin", [PUBLIC, ScopeOrigin.PRIVATE_HEADER, SYSTEM])
+@pytest.mark.parametrize("name", ["std::hash<K>", "std::formatter<K>"])
+def test_a_specialization_the_library_writes_is_its_own(
+    name: str, origin: ScopeOrigin
+) -> None:
+    """A program may specialize a standard template for its own type, and the
+    header that does so owns the result whatever namespace it is in."""
+    using = _snap(functions=[_anchor(f"{name} &")], types=[_record(name, origin)])
+    owned = origin is not SYSTEM
+    assert (ChangeKind.TYPE_REMOVED in _kinds(using, _snap())) is owned
+
+
 # -- an unmeasured specialization ---------------------------------------------
 
 

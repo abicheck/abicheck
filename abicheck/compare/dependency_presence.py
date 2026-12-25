@@ -16,7 +16,8 @@ reaches the library's slots.
 Ownership comes from the recorded header origin. A name whose origin is
 unknown (a debug-info snapshot, a header found only under a ``-I`` root, an older
 baseline) keeps its presence finding, except that a record of the standard
-library's own namespaces says who owns it by name.
+library's own namespaces says who owns it by name. A recorded origin wins over
+the name: ``std::hash<K>`` in the library's header is the library's own.
 """
 
 from __future__ import annotations
@@ -44,9 +45,9 @@ class DependencyPresence:
         self._origins = [s.typedef_origins or {} for s in (old, new)]
 
     def owns(self, declaration: RecordType | EnumType) -> bool:
-        """Whether *declaration* comes from a system header."""
-        if declaration.origin is ScopeOrigin.SYSTEM_HEADER:
-            return True
+        """Whether *declaration* is a dependency's, by origin or namespace."""
+        if declaration.origin is not ScopeOrigin.UNKNOWN:
+            return declaration.origin is ScopeOrigin.SYSTEM_HEADER
         identity = declaration.qualified_name or declaration.name
         return self._exclude_stdlib and identity.startswith(
             STDLIB_TYPE_NAMESPACE_PREFIXES
@@ -55,7 +56,9 @@ class DependencyPresence:
     def owns_alias(self, alias: str) -> bool:
         """Whether typedef *alias* is a dependency's, by origin or namespace."""
         return alias in self.typedef_aliases or (
-            self._exclude_stdlib and alias.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
+            self._exclude_stdlib
+            and not any(alias in origins for origins in self._origins)
+            and alias.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
         )
 
     @cached_property

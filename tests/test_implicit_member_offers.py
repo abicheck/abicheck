@@ -106,13 +106,20 @@ def _removals(old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
     [(False, False), (True, True), (True, False)],
     ids=["never", "kept", "lost"],
 )
+@pytest.mark.parametrize("stamped", [True, False], ids=["stamped", "table-only"])
 def test_a_spelled_member_is_removed_only_with_its_operation_or_its_symbol(
-    operation: str, now: str | None, was_exported: bool, still_exported: bool
+    operation: str,
+    now: str | None,
+    was_exported: bool,
+    still_exported: bool,
+    stamped: bool,
 ) -> None:
+    """*stamped*: the declaration says itself whether it is exported (the hybrid
+    front end leaves that to the export table)."""
     symbol = _OPERATIONS[operation][0]
     old = _clang_side(
         {operation: "declared"},
-        [_member(operation, was_exported)],
+        [_member(operation, was_exported if stamped else None)],
         (symbol,) if was_exported else (),
     )
     new = _clang_side(
@@ -290,7 +297,7 @@ def test_an_operation_nothing_serves_is_still_lost(operation: str) -> None:
     assert ChangeKind.INLINE_FUNCTION_REMOVED in {c.kind for c in result.changes}
 
 
-@pytest.mark.parametrize("names", itertools.permutations(["", "v1", "v2"], 2))
+@pytest.mark.parametrize("names", list(itertools.permutations(["", "v1", "v2"], 2)))
 def test_a_class_crossing_an_inline_namespace_keeps_its_implicit_members(
     names: tuple[str, str],
 ) -> None:

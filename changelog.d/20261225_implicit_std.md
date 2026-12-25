@@ -14,6 +14,10 @@
   of a system header that only one side uses is no longer `typedef_removed` or
   `type_removed`, and a `std::` specialization that one side only names is not
   compared with the complete one, which read `type_base_changed`.
+- **A library's own header under `/usr/include` is not a system header** — with
+  `-H /usr/include/foo/api.h`, changes to declarations of
+  `/usr/include/foo/types.h` were set aside as system-header changes. They are
+  now compared.
 - **A return type that became `std::string` is `func_return_changed`** — it was
   reported as a `_GLIBCXX_USE_CXX11_ABI` flip (`glibcxx_dual_abi_changed`,
   `abi_tag_changed`) that did not happen.

@@ -68,6 +68,17 @@ _EDITS = {
         True,
         {"typedef_removed": True},
     ),
+    "own_specialization_of_a_standard_template_dropped": Edit(
+        "#include <functional>\nint count(int);\nstruct K { int a; };\n"
+        "namespace std { template <> struct hash<K> { unsigned long "
+        "operator()(const K &k) const { return k.a; } }; }",
+        "#include <functional>\nint count(int);\nstruct K { int a; };",
+        _COUNT,
+        _COUNT,
+        _CALL,
+        True,
+        {"inline_function_removed": True},
+    ),
     "system_record_no_longer_used": Edit(
         "#include <ctime>\nint count(int);\ninline int year(const tm &t)"
         " { return t.tm_year; }",
