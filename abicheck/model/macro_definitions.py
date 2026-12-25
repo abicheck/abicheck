@@ -10,7 +10,7 @@ the same inventory ([C11 6.10.3]), the ones a client may not name included.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
 from .public_macro_values import (
@@ -20,16 +20,36 @@ from .public_macro_values import (
     UNMODELLED_VALUE,
 )
 
-__all__ = ["Definition", "MacroTable", "Meaning", "decode", "encode"]
+__all__ = ["Definition", "MacroTable", "Meaning", "decode", "encode", "tokens_of"]
 
 _TOKEN = re.compile(
     r"""(?P<string>(?:u8|[uUL])?"(?:\\.|[^"\\])*")
     |(?P<char>(?:u8|[uUL])?'(?:\\.|[^'\\])*')
     |(?P<number>\.?\d(?:[eEpP][+-]|['\w.])*)
     |(?P<name>[A-Za-z_]\w*)
-    |(?P<punct>\#\#|\.\.\.|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||::|\S)""",
+    |(?P<punct>%:%:|%:|<%|%>|:>|<:(?!:(?![:>]))|\#\#|\.\.\.|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||::|\S)""",
     re.VERBOSE,
 )
+#: C++ [lex.digraph]: these are the operators under another name.
+_OPERATORS = {"%:": "#", "%:%:": "##"}
+#: These differ from the token they stand for only in what ``#`` makes of them.
+_ALTERNATIVES = {
+    "<%": "{",
+    "%>": "}",
+    "<:": "[",
+    ":>": "]",
+    "and": "&&",
+    "and_eq": "&=",
+    "bitand": "&",
+    "bitor": "|",
+    "compl": "~",
+    "not": "!",
+    "not_eq": "!=",
+    "or": "||",
+    "or_eq": "|=",
+    "xor": "^",
+    "xor_eq": "^=",
+}
 _DEFINE_TAIL = re.compile(r"\((?P<params>[^()]*)\)(?P<body>.*)")
 #: Replacements past this length are recorded as not modelled.
 _MAX_LENGTH = 4096
@@ -40,8 +60,13 @@ class _Unmodelled(Exception):
     """The text cannot be expanded here."""
 
 
-def _tokens(text: str) -> tuple[str, ...]:
-    return tuple(m[0] for m in _TOKEN.finditer(text))
+def tokens_of(text: str) -> tuple[str, ...]:
+    """*text* as preprocessing tokens."""
+    return tuple(_OPERATORS.get(m[0], m[0]) for m in _TOKEN.finditer(text))
+
+
+def _primary(tokens: Iterable[str]) -> tuple[str, ...]:
+    return tuple(_ALTERNATIVES.get(t, t) for t in tokens)
 
 
 @dataclass(frozen=True)
@@ -100,12 +125,12 @@ def encode(tail: str) -> str:
     if len(tail) > _MAX_LENGTH:
         return UNMODELLED_VALUE
     if not tail.startswith("("):
-        return "=" + " ".join(_tokens(tail))
+        return "=" + " ".join(tokens_of(tail))
     match = _DEFINE_TAIL.fullmatch(tail)
     if match is None:
         return UNMODELLED_VALUE
     params = ",".join("".join(p.split()) for p in match["params"].split(","))
-    return f"({params})=" + " ".join(_tokens(match["body"]))
+    return f"({params})=" + " ".join(tokens_of(match["body"]))
 
 
 def decode(entry: str) -> Definition | None:
@@ -113,12 +138,12 @@ def decode(entry: str) -> Definition | None:
     if entry in NON_INTEGER_VALUES:
         return None
     if entry.startswith("="):
-        return Definition(None, _tokens(entry[1:]))
+        return Definition(None, tokens_of(entry[1:]))
     head, found, body = entry.partition(")=")
     if found and head.startswith("("):
         params = tuple(filter(None, head[1:].split(",")))
-        return Definition(params, _tokens(body))
-    return Definition(None, _tokens(entry))
+        return Definition(params, tokens_of(body))
+    return Definition(None, tokens_of(entry))
 
 
 @dataclass(frozen=True)
@@ -192,9 +217,10 @@ class MacroTable:
         try:
             out = _Expansion(self._macros, opaque).run(d, body, opaque | {name})
         except _Unmodelled:
-            return Meaning(body, self._closure(body, opaque | {name}))
+            return Meaning(_primary(body), self._closure(body, opaque | {name}))
         left = {t for t, hidden in out if t not in hidden}
-        return Meaning(tuple(t for t, _ in out), self._closure(left, opaque | {name}))
+        spelled = _primary(t for t, _ in out)
+        return Meaning(spelled, self._closure(left, opaque | {name}))
 
     def _closure(
         self, tokens: Collection[str], hidden: frozenset[str]
@@ -208,8 +234,9 @@ class MacroTable:
             if d is None or name in hidden or name in found:
                 continue
             head = "" if d.params is None else f"({d.fixed}{'...' * d.variadic})"
-            found[name] = (head, *d.slotted())
-            todo += found[name]
+            body = d.slotted()
+            found[name] = (head, *_primary(body))
+            todo += body
         return frozenset(found.items())
 
 

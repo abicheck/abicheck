@@ -7,7 +7,7 @@ lifecycle: active
 generated: false
 ---
 
-# Six edits of a template are not graded as the caller meets them
+# Seven edits of a template are not graded as the caller meets them
 
 Index: [Known gaps](../known-gaps.md).
 
@@ -22,6 +22,7 @@ library and compiled again.
 | `template<class A> int f(A) noexcept` loses `noexcept` | `int (*p)(int) noexcept = f<int>;` does not compile | clang `func_noexcept_removed`; CastXML `NO_CHANGE` |
 | `concept C = sizeof(T) <= 8` becomes `sizeof(T) == 4` | `f(1.0)` does not compile | `concept_constraint_changed`, `COMPATIBLE_WITH_RISK` |
 | `#define E explicit(sizeof(T) > 4)` before a constructor template becomes `sizeof(T) > 2` | `Box<int> b = 1;` does not compile | `public_macro_expansion_changed`, `COMPATIBLE_WITH_RISK` |
+| `using P = A<T, sizeof(int)>` becomes `A<T, 4>` | nothing changes | `typedef_base_changed`, `API_BREAK` |
 | `int f(auto a, auto b)` becomes `int f(auto... a)` | nothing changes | `header_only_function_params_changed`, `API_BREAK` |
 
 **What each fix needs.**
@@ -40,6 +41,9 @@ library and compiled again.
   name.
 - The proof that a pack takes every old use (`compare/template_functions.py`) does
   not cover an abbreviated function template.
+- A constant argument of a pattern is compared by value only when it is made of
+  literals (`extract/headers/clang/constant_arguments.py`). `sizeof(int)` needs
+  the target's sizes there.
 
 `false-clean` and `false-break` — five source or binary breaks read as a risk or as
-nothing, and one compatible edit reads as an API break.
+nothing, and two compatible edits read as API breaks.

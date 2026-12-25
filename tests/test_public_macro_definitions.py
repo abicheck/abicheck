@@ -439,3 +439,41 @@ def test_one_finding_for_a_macro_that_became_a_declaration(kind: ChangeKind) -> 
 def test_the_entry_is_json_text() -> None:
     entry = encode(' "a\\"b" /**/ + 1')
     assert json.loads(json.dumps({"A": entry}))["A"] == entry
+
+
+#: A replacement in the primary tokens, and the same one in the other tokens
+#: C++ has for them ([lex.digraph]).
+_SPELLED_TWICE = (
+    ("(x) #x", "(x) %:x"),
+    ("(a, b) a##b", "(a, b) a%:%:b"),
+    ("(v) v[0]", "(v) v<:0:>"),
+    (" {1, 2}", " <%1, 2%>"),
+    ("(a, b) (a && !b || ~a)", "(a, b) (a and not b or compl a)"),
+    ("(a, b) (a & b | a ^ b)", "(a, b) (a bitand b bitor a xor b)"),
+)
+
+
+@pytest.mark.parametrize("sides", _SPELLED_TWICE)
+def test_an_alternative_token_is_the_token_it_stands_for(sides) -> None:
+    written, respelled = (MacroTable({"M": encode(tail)}) for tail in sides)
+    assert written.meaning("M") == respelled.meaning("M")
+    # The other entries stay different from it, in either spelling.
+    for others in _SPELLED_TWICE:
+        for tail in others:
+            same = MacroTable({"M": encode(tail)}).meaning("M") == written.meaning("M")
+            assert same is (others is sides), (sides, tail)
+
+
+def test_an_alternative_token_keeps_its_spelling_in_a_string() -> None:
+    uses = {
+        name: MacroTable({"S": encode("(x) #x"), "M": encode(f" S({name})")})
+        for name in ("and", "&&", "<:", "[")
+    }
+    assert {n: t.expansion("M") for n, t in uses.items()} == {
+        n: (f'"{n}"',) for n in uses
+    }
+
+
+def test_a_scope_after_an_angle_bracket_is_no_digraph() -> None:
+    assert encode(" A<::B>") == "=A < :: B >"
+    assert encode(" A<:::B:>") == "=A <: :: B :>"

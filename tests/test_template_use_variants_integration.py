@@ -415,6 +415,14 @@ _GAPS = {
         "B<int> b = 1; r = b.n;",
         std="c++20",
     ),
+    "size_as_a_constant": Case(
+        "template <class T, int N> struct A { T a[N]; };\n"
+        "template <class T> using P = A<T, sizeof(int)>;",
+        "template <class T, int N> struct A { T a[N]; };\n"
+        "template <class T> using P = A<T, 4>;",
+        "P<int> v; v.a[0] = 1; r = v.a[0];",
+        control=True,
+    ),
     "abbreviated_pack": Case(
         "inline int f(auto a, auto b) { return 1; }",
         "inline int f(auto... a) { return 1; }",

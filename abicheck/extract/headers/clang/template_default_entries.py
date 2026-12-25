@@ -37,6 +37,7 @@ from .concept_constraints import (
     _type_param_names,
     _without_auto_constraints,
 )
+from .constant_arguments import with_constant_values
 from .context import is_builtin_file, node_file
 from .specialization_arguments import (
     _specialization_spelling,
@@ -110,8 +111,9 @@ def positional_spelling(spelling: str, levels: tuple[tuple[str, ...], ...]) -> s
     enclosing list *d* levels out becomes ``type-param-<d>-<i>``. One combined
     pass, so a replacement is never rescanned. C++ forbids a member template
     to reuse an enclosing parameter's name, so the innermost binding is the
-    only one.
+    only one. A constant is spelled by its value.
     """
+    spelling = with_constant_values(spelling)
     tokens: dict[str, str] = {}
     for depth, names in enumerate(levels):
         for index, name in enumerate(names):

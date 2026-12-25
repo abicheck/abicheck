@@ -202,6 +202,7 @@
       "abicheck/extract/headers/clang/concept_constraints.py": "e117cdda886d3df81246295bd3a9dc9cf467778930366ce20dbe6660692dddff",
       "abicheck/extract/headers/clang/concrete_template_arguments.py": "89f5624083cf1335d5cf684837524c8186a1bf94d2f9a5bcbe9399354a32d6e5",
       "abicheck/extract/headers/clang/conditional_explicit.py": "f5aa3a4192779283da001bdb389dccc6b61ec06a7c1511051b1155d44ddaf8d9",
+      "abicheck/extract/headers/clang/constant_arguments.py": "b84b8b7f79781425115b02bc232ebadb7869606d8895551fecf79d783f7237ea",
       "abicheck/extract/headers/clang/constraint_capture.py": "ec1a486faf54be24a7f8b5b4eb1f01347651dc4d17576ccb9701b3cf85a8db48",
       "abicheck/extract/headers/clang/constraints.py": "e6fb1811d5bede33bebf20db3fcbbada1c06afa8d1d9323c8979b7a499a167b6",
       "abicheck/extract/headers/clang/context.py": "dff57beb554952568c12053a620cb344b7f23ed327664646e213cff5e2afbf76",
@@ -276,7 +277,7 @@
       "abicheck/extract/headers/clang/string_literal_bytes.py": "2b49f622c6efb0545c42e41bc96ff455e56c3a8ef404292614055ae51ac69ee4",
       "abicheck/extract/headers/clang/template_base_probe.py": "9b02622b1ba617ef28b7f05f7f7a8dc96b151e8869751b432bd503aa6623972e",
       "abicheck/extract/headers/clang/template_decl_walk.py": "2d420a40ea22f3ce39439e3d3a2848139110afbadc6875e00f10ed94e28657cb",
-      "abicheck/extract/headers/clang/template_default_entries.py": "67ec23919c5a0682335801ea1e6bc09f92621ca251dda465b4aa7d8d05059427",
+      "abicheck/extract/headers/clang/template_default_entries.py": "4bd2f3d64b25e7d0b9ccd8c1a8627e83810c8bef9203b15dcc363e8c91639760",
       "abicheck/extract/headers/clang/template_default_spelling.py": "aee49f3bf9bf4a96a3cc062c8b56b5cb5033f29fe9f8b92c11f5421043ae14bd",
       "abicheck/extract/headers/clang/template_instances.py": "3cba5fb7428864c7f1c82e8ce1ffe9c58f3251b76d89824a84a4164751b14930",
       "abicheck/extract/headers/clang/template_layout.py": "1c47810b77ff02037d117ee1818ba2be9277d3ecfde26de54ff45aa304d01798",
@@ -398,7 +399,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "48d5e823fb086af4df442c31ffd5d31301cb9a70dcfe6553f35d4248260a9dee",
+    "fingerprint": "2b6c7ca88ddfe09bd0070de6952c714e3ddc731f5aa9c11f2129f061e8626b63",
     "generation": 150,
     "pending_release": true,
     "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Keep the members of an unnamed aggregate that carries an attribute in clang. Source-name rows for inline namespaces, friend classes and more contract attributes, on both backends and for C; CastXML drops implicit members of private nested classes. Inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code. The Clang backend finds a result's typedef in the base classes. The header graph records the bodies of inline functions, and public macros carry their definitions. Record friend function templates and the friends of class templates, the layout of a class in an inline namespace beside its namesake, the members CastXML hides of a private class that a public member hands out, attributes behind the macros of sys/cdefs.h, and the heads, layouts, instances and specializations of templates; conditional explicit specifiers of member templates and partial specializations"
