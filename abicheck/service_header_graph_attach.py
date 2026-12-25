@@ -305,7 +305,7 @@ def acquire_header_graph_ast(
     headers and compile context, never the snapshot it is later attached to.
 
     *projection_lock* holds the cross-process lock on the projection sidecar
-    from its first lookup until it is stored, so a forked sibling over the
+    from its lookup until it is stored, so a forked sibling over the
     same AST waits and reads the sidecar instead of re-streaming the AST.
     """
     with ExitStack() as lock:
@@ -443,7 +443,6 @@ def _acquire_header_graph_ast(
     # of the two happened, and storing unconditionally would rewrite an
     # identical sidecar on every warm run.
     streamed_paths: list[Path] = []
-    projection_locked: list[bool] = []
     handoff = current_ast_handoff()  # shares clang's AST with the dump
 
     def _projection_for(
@@ -466,11 +465,12 @@ def _acquire_header_graph_ast(
         """
         if handoff is not None and (answer := handoff.first_offer(ast_path)):
             return load_cached_projection(ast_path) or answer[0]
-        if not projection_locked and ast_path == derived_projection.cache_path:
-            # The cache entry is offered first, cold or warm: lock its
-            # sidecar before reading it, held until it is stored
-            # (`storage.cross_process_lock`).
-            projection_locked.append(True)
+        if (
+            derived_projection.lock is None
+            and ast_path == derived_projection.cache_path
+        ):
+            # Lock the entry's sidecar before reading it, until it is stored.
+            derived_projection.lock = projection_lock
             projection_lock.enter_context(
                 single_flight(f"projection:{projection_sidecar_path(ast_path)}")
             )
