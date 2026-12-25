@@ -364,6 +364,16 @@ PROBES: dict[str, Probe] = {
         "int use(Box<char, char>* b) { return b->t; }",
         header_reaches=False,  # producer is the clang header parse (ADR-085), not castxml
     ),
+    "template_param_list_changed": _inline(
+        "template <int N> struct Vec { int v[N]; };\nint use(int*);",
+        "template <class T> struct Vec { T v[2]; };\nint use(int*);",
+        "int use(int* p) { return *p; }",
+    ),
+    "aggregate_initialization_lost": _inline(
+        "struct P { int x, y; };\nint use(P*);",
+        "struct P { int x, y; P() : x(0), y(0) {} };\nint use(P*);",
+        "int use(P* p) { return p->x; }",
+    ),
     "using_declaration_removed": _inline(
         "namespace a { struct T { int v; }; }\nnamespace b { using a::T; }\nint use(a::T*);",
         "namespace a { struct T { int v; }; }\nnamespace b {}\nint use(a::T*);",

@@ -14,6 +14,7 @@ anonymous namespace, an inline one).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 
 from ..detector_registry import registry
@@ -22,6 +23,7 @@ from ..diff_types_surface import surface_type_maps
 from ..model import AbiSnapshot, Fact
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.qualified_name_split import skip_template_arguments
 from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
 from ..name_classification import canonicalize_type_name
@@ -31,6 +33,7 @@ from .public_surface import (
     reconciled_function_surfaces,
     reconciled_variable_surfaces,
 )
+from .template_surface import strip_template_args
 
 __all__ = ["identity_change"]
 
@@ -59,6 +62,8 @@ def identity_change(
         return None
     old_path, new_path = split_top_level(before, "::"), split_top_level(after, "::")
     leaf = old_path[-1]
+    if (stem := leaf.partition("<")[0]) != leaf and leaf != new_path[-1]:
+        return _completed_change(old_type, new_type, before, after, stem)
     if leaf != new_path[-1] or [*map(canonicalize_type_name, old_path)] == [
         *map(canonicalize_type_name, new_path)
     ]:
@@ -66,6 +71,27 @@ def identity_change(
     if leaf not in old_type or leaf not in new_type:
         return None  # spelled through an alias, which keeps its own meaning
     return old_type.replace(leaf, before, 1), new_type.replace(leaf, after, 1)
+
+
+def _completed_change(
+    old_type: str, new_type: str, before: str, after: str, stem: str
+) -> tuple[str, str] | None:
+    """One written ``Small<int>`` that its defaults complete to two types.
+
+    A specialization *stem* spelled through an alias is left to the alias.
+    """
+    if strip_template_args(before) != strip_template_args(
+        after
+    ) or canonicalize_type_name(before) == canonicalize_type_name(after):
+        return None
+    spelled = []
+    for written, full in ((old_type, before), (new_type, after)):
+        match = re.search(rf"(?:\w+::)*\b{re.escape(stem)}\s*(?=<)", written)
+        if match is None:
+            return None
+        end = skip_template_arguments(written, match.end())
+        spelled.append(f"{written[: match.start()]}{full}{written[end:]}")
+    return spelled[0], spelled[1]
 
 
 @registry.detector("type_identities")

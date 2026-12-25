@@ -130,6 +130,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED: (
         "compiler-confirmed header aggregate declaration order"
     ),
+    ChangeKind.AGGREGATE_INITIALIZATION_LOST: "header class definitions (compare/aggregate_loss)",
     ChangeKind.CLASS_TEMPLATE_FRIEND_REMOVED: "class-template friend grants declared in the header",
     ChangeKind.CONCEPT_TIGHTENED: (
         "header constraint tables (compare/concept_constraints) or L4 source replay"
@@ -165,6 +166,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.PARAM_DEFAULT_VALUE_REMOVED: (
         "header default-argument spellings (parameter_facts) or L4 source replay"
     ),
+    ChangeKind.TEMPLATE_PARAM_LIST_CHANGED: "header template parameter lists (compare/template_heads)",
     ChangeKind.TEMPLATE_PARAM_DEFAULT_CHANGED: "header template-parameter defaults (compare/template_param_defaults, compare/template_default_table)",
 }
 

@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from abicheck.compare.template_default_evidence import heads_modelled
 from abicheck.compare.template_surface import qualified_name_lookup, strip_template_args
 from abicheck.model.availability import FactStatus
 from abicheck.model.execution_cache import memoized
@@ -105,6 +106,9 @@ class ArityObservations:
     )
     # Which declaration kinds ("function"/"type") contributed each identity.
     sources: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
+    # Whether the public headers' template heads were recorded: then a stem's
+    # own declaration answers, and what one use spells is no evidence.
+    heads_known: bool = False
     is_public: ContractEvidenceByName = field(default_factory=ContractEvidenceByName)
 
     def add(self, stem: str, kind: ArityEvidence, arity: int, source: str) -> None:
@@ -122,7 +126,7 @@ def collect_arity_observations(
     snap: AbiSnapshot, funcs: list[Function]
 ) -> ArityObservations:
     """Every template arity *snap* witnesses, keyed by qualified template stem."""
-    obs = ArityObservations()
+    obs = ArityObservations(heads_known=heads_modelled(snap))
     name_of, hdr = qualified_name_lookup(snap), bool(snap.from_headers)
     for f in funcs:
         qname = name_of(f)
@@ -163,7 +167,9 @@ def comparable_min_arities(
     sides recorded, or ``None`` when the sides share none (unknown, not a break).
 
     A pattern's mandatory count is preferred: a growing instantiation minimum
-    can also mean only that the library stopped exporting its smallest use.
+    can also mean only that the library stopped exporting its smallest use, or
+    that a use site wrote one more argument (``map<K, V, greater<K>>``). So it is
+    not read at all when both sides recorded their template heads (*heads_known*).
     """
     old_kinds, new_kinds = old.arities.get(stem, {}), new.arities.get(stem, {})
     for kind in (
@@ -171,6 +177,8 @@ def comparable_min_arities(
         ArityEvidence.PATTERN,
         ArityEvidence.INSTANTIATION,
     ):
+        if old.heads_known and new.heads_known and kind is ArityEvidence.INSTANTIATION:
+            break
         if old_kinds.get(kind) and new_kinds.get(kind):
             return min(old_kinds[kind]), min(new_kinds[kind])
     return None

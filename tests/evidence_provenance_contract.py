@@ -190,6 +190,8 @@ PROVENANCE_UNVERIFIED = frozenset(
         "default_argument_changed",
         "default_template_arg_changed",
         "template_param_default_changed",
+        "template_param_list_changed",
+        "aggregate_initialization_lost",
         "dt_relr_introduced",
         "dt_relr_removed",
         "dwarf_info_missing",

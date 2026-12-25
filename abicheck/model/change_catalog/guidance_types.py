@@ -241,6 +241,16 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHANGE_SOURCE,
+        "Keep the old template parameters and add only defaulted ones or a pack after them, or publish the new form under a new name.",
+        ("template_param_list_changed",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Keep the class an aggregate and offer the new way to build it as a factory function.",
+        ("aggregate_initialization_lost",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
         "Restore the old default, or add a new alias for the new one, so existing spellings keep their meaning.",
         ("template_param_default_changed",),
     ),

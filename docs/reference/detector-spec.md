@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (489 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -11,6 +11,7 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `abi_surface_explosion` | quality | `COMPATIBLE` | `warning` | L0 | `abi_surface_explosion` | — |
 | `abi_tag_changed` | breaking | `BREAKING` | `error` | L0 | `abi_tag_changed` | [case113](examples/case113_abi_tag_changed.md) |
 | `aggregate_designator_order_changed` | api_break | `API_BREAK` | `warning` | L2 | `aggregate_designator_order_changed` | — |
+| `aggregate_initialization_lost` | api_break | `API_BREAK` | `warning` | L2 | `aggregate_initialization_lost` | — |
 | `allocator_replacement_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `allocator_replacement_added` | — |
 | `allocator_replacement_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `allocator_replacement_removed` | — |
 | `anon_field_changed` | breaking | `BREAKING` | `error` | L1 | `anon_field_changed` | — |
@@ -408,6 +409,7 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `target_isa_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `target_isa_changed` | — |
 | `template_body_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `template_body_changed` | — |
 | `template_param_default_changed` | api_break | `API_BREAK` | `warning` | L2 | `template_param_default_changed` | [case223](examples/case223_header_only_template_default_changed.md), [case225](examples/case225_header_only_template_default_removed.md), [case227](examples/case227_nested_namespace_template_default_changed.md), [case228](examples/case228_nontype_template_param_default_changed.md) |
+| `template_param_list_changed` | api_break | `API_BREAK` | `warning` | L2 | `template_param_list_changed` | — |
 | `template_param_type_changed` | breaking | `BREAKING` | `error` | L1 | `template_param_type_changed` | — |
 | `template_return_type_changed` | breaking | `BREAKING` | `error` | L1 | `template_return_type_changed` | — |
 | `text_relocation_introduced` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `text_relocation_introduced` | — |

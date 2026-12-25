@@ -80,7 +80,6 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "link_export_policy_changed",
         "lto_mode_changed",
         "macos_deployment_target_raised",
-        "mandatory_template_param_added",
         "musllinux_glibc_dependency_detected",
         "numpy_abi_major_incompatible",
         "numpy_capi_consumption_added",

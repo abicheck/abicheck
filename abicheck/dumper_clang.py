@@ -1003,8 +1003,10 @@ class _ClangAstParser:
                     mangled=mangled,
                     type=type_name,
                     type_abi_fact=clang_var_type_abi_fact(node, self.builtin_abi),
-                    # The shared binding rule (extract/header_binding.py).
-                    visibility=bound.visibility,
+                    type_identities_fact=self._type_identities.resolve(
+                        type_name, entry.scope
+                    ),
+                    visibility=bound.visibility,  # extract/header_binding.py
                     **bound.surface_facts("clang"),
                     is_const=is_const_variable(node, type_name),
                     access=self._access_level(entry.access),  # castxml parity
@@ -1014,9 +1016,7 @@ class _ClangAstParser:
                     source_location=self._source_location(entry),
                     alignment_bits=align(node),
                     deprecated=_clang_deprecated_message(node),
-                    # See Variable.is_static's own comment -- mirrors
-                    # `parse_functions`'s identical `storageClass ==
-                    # "static"` read on the AST-JSON node.
+                    # See Variable.is_static's own comment.
                     is_static=node.get("storageClass") == "static",
                     embedded_aggregate=aggregates.get(id(node)),
                     explicit_instantiation_fact=self.explicit_instantiations.get(

@@ -454,6 +454,8 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "param_default_value_changed": "L2",
     "param_default_value_removed": "L2",
     "template_param_default_changed": "L2",
+    "template_param_list_changed": "L2",
+    "aggregate_initialization_lost": "L2",
     "deduction_guide_set_changed": "L2",
     "using_declaration_removed": "L2",
     "module_export_removed": "L2",
