@@ -882,6 +882,12 @@ CXX_FIXTURES: dict[str, Fixture] = {
         "CtLogger *l = nullptr; r += ct_level() + (l == nullptr);",
         "int ct_level() { return 3; }",
     ),
+    "slot": Fixture(
+        "typedef",
+        "typedef int CtSlot;\nint ct_slot_at(CtSlot slot);",
+        "CtSlot s = 4; r += ct_slot_at(s);",
+        "int ct_slot_at(CtSlot slot) { return static_cast<int>(slot) + 10; }",
+    ),
 }
 
 CXX_EDITS: tuple[ApiEdit, ...] = (
@@ -916,6 +922,18 @@ CXX_EDITS: tuple[ApiEdit, ...] = (
         "rejects",
         "An incomplete type has no layout and no symbol; the client names it",
         header="int ct_level();",
+    ),
+    ApiEdit(
+        "typedef_slot_became_unsigned",
+        ("typedef/retarget_same_size",),
+        "slot",
+        "breaks",
+        "accepts",
+        "The mangled name holds the type behind the typedef: ct_slot_at(int) is "
+        "gone, and a rebuilt call links to ct_slot_at(unsigned)",
+        header="typedef unsigned CtSlot;\nint ct_slot_at(CtSlot slot);",
+        kinds=("TYPEDEF_BASE_CHANGED",),
+        any_of=(("FUNC_PARAMS_CHANGED", "FUNC_REMOVED"),),
     ),
 )
 

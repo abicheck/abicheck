@@ -76,6 +76,7 @@ typedef/retarget_pointee,typedef_out_pointee_widened,breaks,rejects
 typedef/retarget_size_change,typedef_len_widened,breaks,accepts
 typedef/typedef_removed,typedef_count_dropped,keeps,rejects
 typedef/typedef_renamed,typedef_count_renamed,keeps,rejects
+typedef/retarget_same_size,typedef_slot_became_unsigned,breaks,accepts
 typedef/retarget_same_size,typedef_retargeted_same_size,breaks,accepts
 typedef/retarget_same_size,typedef_unary_transform_retargeted,breaks,accepts
 typedef/retarget_pointee,handle_typedef_retargeted,keeps,accepts

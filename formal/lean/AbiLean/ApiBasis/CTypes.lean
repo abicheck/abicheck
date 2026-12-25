@@ -23,6 +23,16 @@ theorem typedef_transparent (r s : Release) (f g : Fn) (name : f.name = g.name)
   unfold Release.fnFacts
   rw [type, name, linkage, void, void, roles]
 
+/-- C++: once every overload of `n` in the new library takes other types than
+the client passed, its symbol is gone, whatever the headers call the types. -/
+theorem remangled_breaks (needs : List (Key × Fact)) (new : Library Key Fact)
+    (n : String) (ps : List DTy) (used : (.sym n (some ps), .symbol) ∈ needs)
+    (others : ∀ e ∈ new, e.1 ≠ .sym n (some ps)) : oldClient needs new = .breaks := by
+  refine missing_symbol_breaks needs new _ used ?_
+  have none : new.find? (fun e => decide (e.1 = Key.sym n (some ps))) = none :=
+    List.find?_eq_none.mpr fun e he => by simpa using others e he
+  simp [bind, none]
+
 theorem noexcept_moves_nothing (f : FnTy) (b : Bool) (args : List (String × CTy)) :
     { f with noexcept := b }.places args = f.places args := rfl
 
@@ -58,6 +68,15 @@ theorem other_class_moves_nothing (gp sse : Nat) (k : Kind) (ks : List Kind)
       exact ih (fun m hm => ints m (List.mem_cons_of_mem _ hm)) _
   simp only [placeFrom, hk, Bool.false_eq_true, if_false, if_true, List.tail_cons]
   exact shift ks ints _ _ _
+
+/-- An argument that falls into the ellipsis arrives as itself unless it is a
+float or narrower than an int. -/
+theorem ellipsis_keeps_or_promotes (t : CTy) :
+    t.promoted = t ∨ t = .float ∨ t = .char ∨ t = .short := by
+  cases t <;> simp [CTy.promoted]
+
+theorem promoted_float_changes_kind : CTy.float.promoted.kind ≠ CTy.float.kind := by
+  decide
 
 theorem convention_changes_every_call (f : FnTy) (args : List (String × CTy)) :
     { f with ms := !f.ms }.places args ≠ f.places args := by
@@ -476,7 +495,8 @@ private def typedefEdits : List Edit := [
     (typed [] "ct_next" (.data .int)) countUses,
   typedefEdit "typedef_renamed" "typedef_count_renamed" (count "ct_count") (count "ct_number")
     countUses,
-  -- Operators of the `cxx_more` seed: C++ mangles the type a typedef names.
+  -- C++ mangles the type a typedef names. The rest are operators of `cxx_more`.
+  retyped "retarget_same_size" "typedef_slot_became_unsigned" "CtSlot" "ct_slot_at" .int .uint,
   retyped "retarget_same_size" "typedef_retargeted_same_size" "TdS" "tds_use" .int .uint,
   retyped "retarget_same_size" "typedef_unary_transform_retargeted" "TdUnary" "td_unary"
     .short .ushort,
