@@ -419,7 +419,7 @@
     "fingerprint": "38deef0e945286760d789b9eafd94286d91784faa921cf841840df2dd4f3b197",
     "generation": 10,
     "pending_release": true,
-    "reason": "The audit row of generation 150 names Clang specializations; no resolution changed."
+    "reason": "The audit row of generation 150 names Clang templates; no resolution changed."
   },
   "source": {
     "files": {
