@@ -394,7 +394,7 @@ class DetectorRegistry:
         # A retype no call and no stored value can notice is a source break
         # (compare/source_only_retarget.py).
         changes = grade_source_only_retargets(changes, old, new)
-        refine_same_address_returns(changes)
+        refine_same_address_returns(changes, old, new)
         record_preserved_calls(changes, old, new)
         return changes, results
 

@@ -290,6 +290,13 @@ The frozen client in `tests/test_base_access_runtime.py` verifies cross-cast
 and exception-handler behavior with identical export names.
 
 
+#### An alias that means another type is not seen where the frontend records neither its scope nor its value (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** `T` can mean another type without a change of its spelling. `compare/alias_meaning.py` reports it from the recorded size and encoding of the slot, or from the record or enum the slot names. Two shapes record neither. CastXML prints `p::T *` and `q::T *` both as `T*`, and for a pointer or a reference it records only the size of the address. The Clang AST prints a result as `T` with no resolved form when a using-declaration, a using-directive or a namespace alias supplies the name, so the change is only reported on that declaration, as an API break. The other backend reports each shape as breaking. Closing the gap needs the pointee's fundamental type in the CastXML snapshot and the result's canonical type in the Clang one.
+<!-- canary: tests/test_one_spelling_two_types.py::test_canary_a_type_that_one_backend_does_not_record -->
+
+`false-clean` — one backend misses a retyped pointee, or grades a retyped result as a source break, when the alias keeps its spelling.
+
 #### A castxml base whose bare leaf two records share is not resolved by the leak walk (2026-11-05)
 
 **Status (2026-11-05): OPEN, narrow.** castxml writes a base class as its bare leaf (`Base`) and, unlike a field or signature slot, records no `type_identities_fact` for it. When two records share that leaf (`lib::detail::Base` and `other::Base`) and C++ name lookup from the derived class's scope does not find the one meant (the base lives in a sibling namespace), the leak walk (`model/type_spelling_resolve.py`) keeps the spelling unresolved rather than guess, so a layout change to that internal base reports no `internal_type_leaks_via_public_api`. The clang backend writes the base as the header did and is unaffected. Closing it needs castxml base identities in the snapshot. `tests/test_detector_frontend_spelling.py` pins the resolved shapes.

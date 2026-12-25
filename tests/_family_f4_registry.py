@@ -192,6 +192,13 @@ HEURISTICS: dict[str, str] = {
     "abicheck.diff_cxx_rules::virtual_signature_key::affix.startswith:'~'": "spelling",
     # Delimiters, tags and literal bounds in C declarators are C type spelling.
     "abicheck.compare.typedef_type_identity::<module>::re:'\\\\s*(\\\\.\\\\.\\\\.|[A-Za-z_]\\\\w*|\\\\d+|[*()\\\\[\\\\],])'": "spelling",
+    "abicheck.compare.alias_meaning::<module>::re:'(?:::)?[A-Za-z_]\\\\w*(?:::[A-Za-z_]\\\\w*)*'": "spelling",
+    "abicheck.compare.alias_meaning::<module>::re:'[({@$?]|\\\\b(?:lambda|unnamed|anonymous)\\\\b'": "spelling",
+    "abicheck.compare.alias_meaning::<module>::re:'\\\\b(?:auto|decltype|typeof|__typeof__)\\\\b'": "spelling",
+    "abicheck.compare.alias_meaning::AliasMeanings._reported::affix.removeprefix:'::'": "spelling",
+    "abicheck.compare.covariant_return::_record::affix.removeprefix:'::'": "spelling",
+    "abicheck.compare.covariant_return::_records_named::affix.endswith:f'::{name}'": "spelling",
+    "abicheck.compare.overload_exact_match::tie_of::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.cxx_type_identity::<module>::re:'(0|[1-9]\\\\d*|0[xX][0-9a-fA-F]+)[uUlLzZ]*'": "spelling",
     "abicheck.compare.cxx_type_identity::<module>::re:'\\\\s*(\\\\.\\\\.\\\\.|::|&&|[A-Za-z_]\\\\w*|\\\\d\\\\w*|[-*&()\\\\[\\\\],<>])'": "spelling",
     "abicheck.compare.cxx_type_identity::<module>::re:'__param_(\\\\d+)'": "own_format",
