@@ -266,7 +266,9 @@ _JUDGED: dict[str, Row] = {
     ),
     "GENERATED_HEADER_CHANGED": Row(L4_ONLY, note="generated-header provenance"),
     "INLINE_BODY_CHANGED": Row(
-        L4_ONLY, note="body fingerprint; DWARF/symbols carry no body"
+        L4_ONLY,
+        note="body fingerprint; the header tier emits the kind from "
+        "compare/header_body_change, outside the L2 modules read here",
     ),
     "INLINE_FUNCTION_REMOVED": Row(
         DUPLICATE,
@@ -274,10 +276,19 @@ _JUDGED: dict[str, Row] = {
         "_check_removed_function (export confirmed absent) both emit it",
     ),
     "ODR_SOURCE_CONFLICT": Row(L4_ONLY, note="ODR check across source definitions"),
-    "PUBLIC_MACRO_REMOVED": Row(L4_ONLY, note="macros are not in the L2 model"),
-    "PUBLIC_MACRO_VALUE_CHANGED": Row(
-        L4_ONLY, note="macro replacement text; L2 has no macro kind"
-    ),
+    **{
+        kind: Row(
+            L4_ONLY,
+            note="macro definition; the header tier emits the kind from "
+            "compare/public_macro_constants, outside the L2 modules read here",
+        )
+        for kind in (
+            "PUBLIC_MACRO_EXPANSION_CHANGED",
+            "PUBLIC_MACRO_REMOVED",
+            "PUBLIC_MACRO_VALUE_CHANGED",
+            "PUBLIC_MACRO_VERSION_CHANGED",
+        )
+    },
     "PUBLIC_TYPEDEF_REMOVED": Row(
         NEAR_DUPLICATE, "TYPEDEF_REMOVED", "public typedef removed from the headers"
     ),

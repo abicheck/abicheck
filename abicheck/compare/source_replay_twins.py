@@ -73,6 +73,7 @@ SOURCE_REPLAY_EVIDENCE = "source_only"
 #: two producers ``evidence_report`` tags ``source_only``.
 REPLAY_EMITTER_MODULES: tuple[str, ...] = (
     "abicheck/buildsource/source_diff.py",
+    "abicheck/compare/macro_definition_change.py",
     "abicheck/buildsource/default_arguments.py",
     "abicheck/buildsource/concept_diff.py",
     "abicheck/buildsource/template_signature.py",
@@ -216,9 +217,31 @@ class DistinctFacet:
 
 
 REPLAY_TWINS: tuple[ReplayTwin, ...] = (
+    # Both tiers judge two macro definitions with one function
+    # (``compare.macro_definition_change``).
     ReplayTwin(
         ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
         frozenset({ChangeKind.PUBLIC_MACRO_VALUE_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
+        frozenset({ChangeKind.PUBLIC_MACRO_VERSION_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+    # A macro that became a declaration: the header tier also compares its
+    # value and its arguments, so it may state more.
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+        frozenset(
+            {
+                ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+                ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+                ChangeKind.PUBLIC_MACRO_REMOVED,
+            }
+        ),
         _symbol,
         _symbol,
     ),
@@ -241,6 +264,19 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
     ReplayTwin(
         ChangeKind.INLINE_FUNCTION_REMOVED,
         frozenset({ChangeKind.INLINE_FUNCTION_REMOVED}),
+        _inline_removal_name,
+        _inline_removal_name,
+    ),
+    # A public inline body, fingerprinted by both tiers. The dependency kind
+    # reports the same edit when the body also calls or reads something else.
+    ReplayTwin(
+        ChangeKind.INLINE_BODY_CHANGED,
+        frozenset(
+            {
+                ChangeKind.INLINE_BODY_CHANGED,
+                ChangeKind.PUBLIC_CONSUMER_COMPILED_DEPENDENCY_CHANGED,
+            }
+        ),
         _inline_removal_name,
         _inline_removal_name,
     ),
@@ -348,7 +384,6 @@ DISTINCT_FACETS: tuple[DistinctFacet, ...] = (
 #: Each reason is one line; a kind moves out of here once a counterpart exists.
 REPLAY_ONLY: dict[ChangeKind, str] = {
     ChangeKind.GENERATED_HEADER_CHANGED: "generated-header content is diffed only by the replay",
-    ChangeKind.INLINE_BODY_CHANGED: "inline body fingerprints exist only in the replay",
     ChangeKind.ODR_SOURCE_CONFLICT: "cross-TU source ODR disagreement has no header-tier kind",
     ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE: "replay bookkeeping about its own coverage, not an ABI fact",
     ChangeKind.BUILD_OPTION_REACHES_PUBLIC_SYMBOL: "L5 graph reachability fact; the header tier has no graph",

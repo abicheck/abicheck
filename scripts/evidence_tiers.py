@@ -551,7 +551,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # macro/inline/typedef leaves no artifact footprint, and a constexpr function
     # body change alters only compile-time evaluation — all L4-only.
     "public_macro_removed": "L4",
-    # An integer value is read from the headers; see CASE_TIER_FLOOR for others.
+    # Read from two headers of one name; see CASE_TIER_FLOOR for others.
     "public_macro_value_changed": "L2",
     "inline_function_removed": "L4",
     "public_typedef_removed": "L4",
@@ -695,7 +695,7 @@ KINDLESS_CASE_TIER: dict[str, str] = {
 
 # Cases whose instance of a kind needs more evidence than the kind's minimum.
 CASE_TIER_FLOOR: dict[str, str] = {
-    # The macro expands to an attribute, which only source replay records.
+    # The two headers have different names, so only source replay compares macros.
     "case214_calling_convention_macro_redefined_after_use": "L4",
 }
 

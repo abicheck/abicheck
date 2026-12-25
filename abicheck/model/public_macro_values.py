@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Context keys and non-integer values of a public macro inventory."""
+"""Context keys and markers of a public macro inventory.
+
+An inventory maps each macro name to its definition: a plain decimal integer up
+to 32767 as such, every other one in the form of ``macro_definitions.encode``.
+"""
 
 from __future__ import annotations
 
-#: A replacement the header pass does not evaluate: an expression, a suffixed
-#: or large literal, text, or a function-like macro. A header guard in a
-#: snapshot written before :data:`GUARD_VALUE` existed also reads this way.
+#: A definition the header pass did not record. Without :data:`NAMES_KEY` that
+#: is every one that is no plain integer, and possibly a header guard.
 UNMODELLED_VALUE = "?"
 #: The name guards the header; its replacement is not part of the contract.
 GUARD_VALUE = "?guard"
@@ -20,3 +23,7 @@ PRODUCER_KEY = "@producer"
 HEADER_KEY = "@header"
 ENVIRONMENT_KEY = "@environment"
 CONTEXT_KEYS = (PRODUCER_KEY, HEADER_KEY, ENVIRONMENT_KEY)
+#: Present when the inventory has every public name and definition. An older
+#: one has names in capitals only, so a name it lacks may still be defined.
+NAMES_KEY = "@names"
+ALL_NAMES = "all"

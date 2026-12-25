@@ -68,6 +68,8 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "tests/test_template_declarations_integration.py",
             "tests/unit/compare/test_template_declarations.py",
             "tests/test_api_names_integration.py",
+            "tests/test_public_macro_definitions.py",
+            "tests/test_header_body_change.py",
         ),
         public_surfaces=("cli",),
         axes={
@@ -86,6 +88,8 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "inline namespace",
                 "nested class",
                 "member initializer",
+                "object-like and function-like macro",
+                "inline, constexpr, static and member function body",
             ),
         },
     ),

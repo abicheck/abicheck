@@ -117,10 +117,10 @@ def test_only_active_owned_constants(tmp_path: Path) -> None:
     assert {n: v for n, v in table.items() if not n.startswith("@")} == {
         "GUARD": "?guard",
         "VALUE": "10",
-        "EXPR": "?",
-        "CALL": "?",
-        "LARGE": "?",
-        "FLAG": "?",
+        "EXPR": "=( 1 + 3 )",
+        "CALL": "(x)=2",
+        "LARGE": "=65535",
+        "FLAG": "=1U",
     }
     changed = observe(begin.replace("BUILD 8", "BUILD 9") + end, header)
     assert changed and json.loads(changed)["@environment"] != table["@environment"]
@@ -193,15 +193,17 @@ _LICENSE = "/* Copyright.\n   #ifndef OTHER */\n// one line\n"
             "?guard",
         ),
         # Something of the header is outside it, so it is a default value.
-        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
-        ("int f;\n#ifndef OPT_A\n#define OPT_A 1\nint g;\n#endif\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\n#if X\nint f;\n#endif\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#else\nint f;\n#endif\n", "?"),
-        ("#if !defined(OPT_A) && X\n#define OPT_A 1\nint f;\n#endif\n", "?"),
-        ("#ifndef API_H\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n#endif\n", "?"),
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "1"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "1"),
+        ("int f;\n#ifndef OPT_A\n#define OPT_A 1\nint g;\n#endif\n", "1"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\n#if X\nint f;\n#endif\n", "1"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#else\nint f;\n#endif\n", "1"),
+        ("#if !defined(OPT_A) && X\n#define OPT_A 1\nint f;\n#endif\n", "1"),
+        ("#ifndef API_H\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n#endif\n", "1"),
+        # A guard's name decides when the test does not span the header.
+        ("#ifndef API_H\n#define API_H 1\n#endif\nint f;\n", "?"),
         # A header of nothing but one default, such as a configuration header.
-        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n", "?"),
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n", "1"),
     ],
 )
 def test_only_a_conditional_around_the_header_is_its_guard(
@@ -209,6 +211,7 @@ def test_only_a_conditional_around_the_header_is_its_guard(
 ) -> None:
     header = tmp_path / "api.h"
     header.write_text(source)
-    text = f'# 1 "a.c"\n# 1 "{header}" 1\n#define OPT_A 1\n# 2 "a.c" 2\n'
+    name = "OPT_A" if "OPT_A" in source else "API_H"
+    text = f'# 1 "a.c"\n# 1 "{header}" 1\n#define {name} 1\n# 2 "a.c" 2\n'
     table = json.loads(observe(text, header) or "{}")
-    assert table["OPT_A"] == value
+    assert table[name] == value

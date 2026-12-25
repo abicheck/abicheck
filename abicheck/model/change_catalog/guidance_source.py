@@ -116,6 +116,16 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHECK_USAGE,
+        "Compile a client that uses the macro against both headers and compare what it does; ask consumers to rebuild if the difference is meant.",
+        ("public_macro_expansion_changed",),
+    ),
+    (
+        Do.NONE,
+        "Nothing to fix: a new release has a new version number.",
+        ("public_macro_version_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
         "Compare the before and after values, and decide whether consumers can observe the difference.",
         ("unclassified_surface_change",),
     ),

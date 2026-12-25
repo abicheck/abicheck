@@ -273,6 +273,7 @@ ROWS: tuple[GuidanceRow, ...] = (
             "type_added",
             "concept_added",
             "constant_added",
+            "public_macro_added",
             "typedef_added",
             "hidden_friend_added",
             "type_field_added_compatible",

@@ -4657,7 +4657,7 @@
     "func_return_changed"
    ],
    "min_evidence": "L4",
-   "known_gap": "L0-L2 scans record no value for a macro that expands to an attribute, so they cannot observe the change. Their NO_CHANGE verdict is a missed API_BREAK finding caused by insufficient evidence, not a lane-specific expectation.",
+   "known_gap": "L0-L2 scans compare the macros of one public header with those of a header of the same name. The fixture headers are v1.h and v2.h, so the change is not observed. Their NO_CHANGE verdict is a missed API_BREAK finding caused by insufficient evidence, not a lane-specific expectation.",
    "known_gap_observed": [
     "NO_CHANGE"
    ],

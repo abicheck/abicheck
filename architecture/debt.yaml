@@ -47,7 +47,7 @@
     },
     {
       "path": "abicheck/buildsource/call_graph.py",
-      "baseline_lines": 941,
+      "baseline_lines": 915,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -168,7 +168,7 @@
     },
     {
       "path": "abicheck/buildsource/source_diff.py",
-      "baseline_lines": 945,
+      "baseline_lines": 911,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

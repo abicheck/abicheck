@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Observe active integer macros in a single installed header.
+"""Observe the active macros of a single installed header.
 
 The preprocessing stream supplies activity and ownership. Do not promote an
 include guard or a command line definition into the public source contract.
-An unmodelled spelling still blocks an inference of removal.
+A name with a leading underscore is reserved or internal and is left out. A
+definition that was not recorded still blocks an inference of removal.
 """
 
 from __future__ import annotations
@@ -15,10 +16,13 @@ import re
 from pathlib import Path
 from xml.etree.ElementTree import Element
 
+from ...model.macro_definitions import encode
 from ...model.public_macro_values import (
+    ALL_NAMES,
     ENVIRONMENT_KEY,
     GUARD_VALUE,
     HEADER_KEY,
+    NAMES_KEY,
     PRODUCER_KEY,
     SELF_VALUE,
     UNMODELLED_VALUE,
@@ -29,7 +33,8 @@ from ..declaration_provenance import classify_origin
 MACRO_TABLE = "_abicheck_integer_macros"
 _MARKER = re.compile(r'^#\s*(?:line\s+)?\d+\s+"((?:\\.|[^"\\])*)"')
 _DIRECTIVE = re.compile(r"^#(define|undef)\s+([A-Za-z_]\w*)(.*)$")
-_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+_NAME = re.compile(r"[A-Za-z]\w*")
+_GUARD_NAME = re.compile(r"(?i)\w*_(?:H|HH|HPP|HXX|INC|INL|INCLUDED|GUARD)_*")
 _GUARD = re.compile(
     r"(?m)^[ \t]*#\s*(?:ifndef\s+|if\s*!\s*defined\s*\(?\s*)([A-Za-z_]\w*)"
 )
@@ -41,17 +46,16 @@ _INTEGER = re.compile(r"0[xX][a-fA-F0-9]+|0[0-7]*|[1-9][0-9]*")
 
 
 def _value(tail: str) -> str:
-    if not tail or not tail[0].isspace():
-        return UNMODELLED_VALUE
-    value = tail.strip()
-    if len(value) > 128:
-        return UNMODELLED_VALUE
+    """The entry of ``#define NAME<tail>``: decimal digits for a small plain
+    integer, however it is written, and the definition for everything else."""
+    value = tail.strip() if tail[:1].isspace() else ""
     while value.startswith("(") and value.endswith(")"):
         value = value[1:-1].strip()
-    if not _INTEGER.fullmatch(value) or len(value) > 16:
-        return UNMODELLED_VALUE
-    number = int(value, 8 if value.startswith("0") and value.isdigit() else 0)
-    return str(number) if number <= 32767 else UNMODELLED_VALUE
+    if _INTEGER.fullmatch(value) and len(value) <= 16:
+        number = int(value, 8 if value.startswith("0") and value.isdigit() else 0)
+        if number <= 32767:
+            return str(number)
+    return encode(tail)
 
 
 def _include_guard(source: str) -> str | None:
@@ -91,7 +95,10 @@ def _entry(name: str, tail: str, guards: set[str], include_guard: str | None) ->
         not tail.strip() or (name == include_guard and tail.strip() == "1")
     ):
         return GUARD_VALUE
-    return UNMODELLED_VALUE if name in guards else _value(tail)
+    # One whose test does not span the header is told by its name alone.
+    if name in guards and tail.strip() == "1" and _GUARD_NAME.fullmatch(name):
+        return UNMODELLED_VALUE
+    return _value(tail)
 
 
 def observe(text: str, header: Path) -> str | None:
@@ -144,6 +151,7 @@ def observe(text: str, header: Path) -> str | None:
     if not parent or not returned:
         return None
     table[ENVIRONMENT_KEY] = external.hexdigest()
+    table[NAMES_KEY] = ALL_NAMES
     table["@path"] = path
     return json.dumps(table, sort_keys=True)
 
