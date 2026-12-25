@@ -24,7 +24,7 @@ from abiforge.run import sycl_device_cells, sycl_device_clients, sycl_device_sdk
 
 _KERNEL = "_ZTS1K"
 #: Covered cells of each lane. Raise a floor when a run records more.
-FLOORS = {"binary": 0, "headers": 0, "sdk": 0}
+FLOORS = {"binary": 12510, "headers": 919, "sdk": 11670}
 #: A part of each large family that has every kind of answer.
 SAMPLES = {
     "arguments": (

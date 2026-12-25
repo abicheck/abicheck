@@ -82,27 +82,42 @@ so the measure does not see them.
 
 | Family | Use | Cells | sdk | castxml | clang |
 |---|---:|---:|---:|---:|---:|
-| runtime | 41.5% | 2188 | 2188 | 2188 | 2188 |
-| enumeration | 18.1% | 2670 | 2670 | 2670 | 2670 |
-| usm | 17.0% | 492 | 492 | 492 | 492 |
-| dependencies | 14.9% | 270 | 270 | 270 | 270 |
-| buffer | 5.9% | 534 | 534 | 534 | 534 |
-| element | 1.3% | 256 | 256 | 256 | 256 |
-| span | 1.2% | 174 | 174 | 174 | 174 |
-| index | 0.0% | 2188 | 2188 | 2188 | 2188 |
-| accessor | 0.0% | 894 | 894 | 894 | 894 |
-| multi_ptr | 0.0% | 534 | 534 | 534 | 534 |
-| allocator | 0.0% | 174 | 174 | 174 | 174 |
-| atomic_ref | 0.0% | 270 | 270 | 270 | 270 |
-| bundle | 0.0% | 270 | 270 | 270 | 270 |
-| device_data | 0.0% | 154 | 154 | 154 | 154 |
-| host_accessor | 0.0% | 270 | 270 | 270 | 270 |
-| image | 0.0% | 894 | 894 | 894 | 894 |
-| local_accessor | 0.0% | 270 | 270 | 270 | 270 |
-| vector | 0.0% | 894 | 894 | 894 | 894 |
-| **All** | 100% | 13396 | 100.00% (100.00% by use) | 100.00% (100.00% by use) | 100.00% (100.00% by use) |
+| runtime | 41.5% | 4164 | 4164 | 4164 | 4164 |
+| enumeration | 18.1% | 5310 | 5310 | 5310 | 5310 |
+| usm | 17.0% | 954 | 954 | 954 | 954 |
+| dependencies | 14.9% | 490 | 490 | 490 | 490 |
+| buffer | 5.9% | 996 | 996 | 996 | 996 |
+| element | 1.3% | 476 | 476 | 476 | 476 |
+| span | 1.2% | 306 | 306 | 306 | 306 |
+| index | 0.0% | 4190 | 4190 | 4190 | 4190 |
+| accessor | 0.0% | 1686 | 1686 | 1686 | 1686 |
+| command_group | 0.0% | 710 | 710 | 710 | 710 |
+| multi_ptr | 0.0% | 996 | 996 | 996 | 996 |
+| allocator | 0.0% | 306 | 306 | 306 | 306 |
+| annotated | 0.0% | 690 | 690 | 690 | 690 |
+| atomic_ref | 0.0% | 490 | 490 | 490 | 490 |
+| bindless | 0.0% | 1318 | 1318 | 1318 | 1318 |
+| bundle | 0.0% | 490 | 490 | 490 | 490 |
+| completion | 0.0% | 1318 | 1318 | 1318 | 1318 |
+| container | 0.0% | 1686 | 1686 | 1686 | 1686 |
+| device_data | 0.0% | 276 | 276 | 276 | 276 |
+| error | 0.0% | 710 | 710 | 710 | 710 |
+| graph | 0.0% | 984 | 984 | 984 | 984 |
+| host_accessor | 0.0% | 490 | 490 | 490 | 490 |
+| image | 0.0% | 1686 | 1686 | 1686 | 1686 |
+| info | 0.0% | 1282 | 1282 | 1282 | 1282 |
+| local_accessor | 0.0% | 490 | 490 | 490 | 490 |
+| matrix | 0.0% | 974 | 974 | 974 | 974 |
+| memory | 0.0% | 1656 | 1656 | 1656 | 1656 |
+| ownership | 0.0% | 710 | 710 | 710 | 710 |
+| property | 0.0% | 996 | 996 | 996 | 996 |
+| reduction_operator | 0.0% | 996 | 996 | 996 | 996 |
+| selector | 0.0% | 482 | 482 | 482 | 482 |
+| vector | 0.0% | 1686 | 1686 | 1686 | 1686 |
+| work_group_memory | 0.0% | 996 | 996 | 996 | 996 |
+| **All** | 100% | 40990 | 100.00% (100.00% by use) | 100.00% (100.00% by use) | 100.00% (100.00% by use) |
 
-Covered cells whose report is more severe than the least that the model proves: 3298 (castxml), 3462 (clang).
+Covered cells whose report is more severe than the least that the model proves: 13666 (castxml), 13918 (clang).
 
 No cell is a recorded exception. A slot that no mangled name encodes is compared
 by the canonical type that both header parsers record for it, so a respelling
@@ -180,7 +195,21 @@ The lanes of `abiforge/run/sycl_device_cells.py`:
   the DPC++ libraries. The open DPC++ package cannot build the `spir64_gen` and
   `nvptx64` images, so their cells do not count.
 
-TABLE
+| Family | Cells | binary | headers | sdk |
+|---|---:|---:|---:|---:|
+| arguments | 5256 | 5040 | 370 | 5040 |
+| names | 132 | 132 | 69 | 132 |
+| images | 870 | 870 | 0 | 30 |
+| launch | 5112 | 5112 | 228 | 5112 |
+| constant | 1056 | 864 | 224 | 864 |
+| function | 420 | 420 | 20 | 420 |
+| global | 72 | 72 | 8 | 72 |
+| **All** | 12918 | 12510 (96.84%) | 919 (7.11%) | 11670 (90.33%) |
+
+The `headers` lane needs only the 919 cells that the library does not decide. It
+reports each of the 408 breaks that `binary` hides, so the two lanes together cover
+all 12,918 cells. In `sdk`, 840 cells of `images` need another vendor's compiler and
+408 are the same hidden breaks.
 
 `python -m abiforge.run.sycl_device_clients OUT` runs frozen clients on the OpenCL
 CPU device and compares each run with the model. It covers the host client, kernel
@@ -219,7 +248,17 @@ kept function address or a class that overrides it: 1,099 clients.
 
 `clients` and `sdk` count clients. `castxml` and `clang` count cells.
 
-@TABLE@
+| Function | Cells | Clients | clients | sdk | castxml | clang |
+|---|---:|---:|---:|---:|---:|---:|
+| free | 43 | 138 | 138 | 138 | 43 | 43 |
+| method | 45 | 144 | 144 | 144 | 45 | 45 |
+| static | 43 | 138 | 138 | 138 | 43 | 43 |
+| constructor | 41 | 90 | 90 | 90 | 41 | 41 |
+| virtual | 45 | 234 | 234 | 234 | 45 | 45 |
+| template | 43 | 138 | 138 | 138 | 43 | 43 |
+| header_only | 40 | 129 | 129 | 129 | 40 | 40 |
+| c_linkage | 28 | 88 | 88 | 88 | 28 | 28 |
+| **All** | 328 | 1099 | 100.00% | 100.00% | 100.00% | 100.00% |
 
 What this goal does not cover: 32-bit and non-Itanium ABIs, arguments passed on
 the stack, clients built with optimization, and two edits at once.

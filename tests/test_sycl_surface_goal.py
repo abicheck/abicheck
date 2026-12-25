@@ -17,7 +17,7 @@ from abiforge.run import sycl_host_slots, sycl_surface_census
 
 SPACE = {cell.name: cell for cell in cells()}
 #: Covered cells of each lane. Raise a floor when a run records more.
-FLOORS = {"sdk": 13396, "castxml": 13396, "clang": 13396}
+FLOORS = {"sdk": 40990, "castxml": 40990, "clang": 40990}
 
 
 def test_every_lane_ran_the_whole_space() -> None:
