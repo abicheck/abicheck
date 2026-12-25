@@ -44,6 +44,7 @@ from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
 from ..clang.specialization_arguments import _specialization_spelling
 from ..clang.typedefs import pack_index_alias_target
 from .context import CastxmlParserContext
+from .macro_function_types import MACRO_FUNCTION, function_under_declarator
 from .unary_transforms import (
     dependent_cv_aliases,
     dependent_cv_key,
@@ -82,6 +83,7 @@ UNEXPRESSIBLE_TYPE_CLASSES: frozenset[str] = frozenset(
         "TypeOfExpr",
         "VariableArray",
         "UnaryTransform",
+        MACRO_FUNCTION,
     }
 )
 
@@ -277,6 +279,11 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
     keyed: list[tuple[str, str]] = []
     unary: dict[str, set[str]] = {}
 
+    def macro_function(key: str, node: dict[str, Any]) -> None:
+        text = (node.get("type") or {}).get("qualType", "")
+        if function := function_under_declarator(text):
+            keyed.append((f"macro:{key}", function))
+
     def walk(
         node: Any, scope: list[str], function: str | None, qualified: bool = True
     ) -> None:
@@ -294,6 +301,8 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
             for alias, line in dependent_cv_aliases(node):
                 keyed.append((dependent_cv_key(primary, alias, line), "remove_cv"))
         if kind in {"TypeAliasDecl", "TypedefDecl"} and name:
+            if qualified:
+                macro_function(f"typedef:{_clang_qualified(scope, name)}", node)
             if (
                 qualified
                 and function is None
@@ -311,6 +320,7 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
                     typedefs[name] = spelling
                     keyed.append((f"typedef:{name}", spelling))
         elif kind == "FieldDecl" and name and function is None:
+            macro_function(f"field:{_clang_qualified(scope, '')}::{name}", node)
             qual_type = (node.get("type") or {}).get("qualType", "")
             spelling = _typeof_node_spelling(node) or _declared_spelling(
                 qual_type, typedefs
@@ -318,6 +328,7 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
             if spelling is not None and qual_type not in typedefs:
                 keyed.append((f"field:{_clang_qualified(scope, '')}::{name}", spelling))
         elif kind == "VarDecl" and name and function is None:
+            macro_function(f"var:{_clang_qualified(scope, name)}", node)
             if spelling := _typeof_node_spelling(node):
                 keyed.append((f"var:{_clang_qualified(scope, name)}", spelling))
         elif kind == "FunctionDecl" and name:
@@ -329,6 +340,7 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
             index = 0
             for child in inner:
                 if isinstance(child, dict) and child.get("kind") == "ParmVarDecl":
+                    macro_function(f"param:{fn_key}#{index}", child)
                     qual_type = (child.get("type") or {}).get("qualType", "")
                     spelling = _typeof_node_spelling(child) or _declared_spelling(
                         qual_type, typedefs
@@ -489,6 +501,8 @@ def castxml_declaration_keys(root: Element) -> dict[str, list[str]]:
             if pack_key is None:
                 return
             key = pack_key
+        if index[node].get("type_class") == MACRO_FUNCTION:
+            key = "macro:" + (pack_key or key).removeprefix("pack:")
         if index[node].get("type_class") == "VariableArray":
             key = f"vla:{key}"
         found = keys.setdefault(node, [])

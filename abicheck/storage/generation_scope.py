@@ -203,6 +203,12 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
     "abicheck/compatibility_evaluation_resolver.py": (
         "verdict resolution over results already derived (policy layer)"
     ),
+    "abicheck/model/resolved_type.py": (
+        "constructors and text of a type; the extractors decide what they build"
+    ),
+    "abicheck/storage/resolved_slot_types.py": (
+        "stores a table an extractor resolved; decides no name itself"
+    ),
     "abicheck/model/entity_resolver.py": (
         "entity-id lookup used to match old and new entities, not a derived "
         "resolution graph"

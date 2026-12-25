@@ -63,6 +63,7 @@ from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
 from .compare.retained_names import refine_retained_names
+from .compare.same_type_slots import drop_same_type_respellings
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
 from .compare.template_pattern_rows import defer_to_pattern_rows
 from .detectors import DetectorResult
@@ -394,6 +395,7 @@ class DetectorRegistry:
         # from the slot facts both sides carry, once every detector has emitted
         # (compare/abi_equivalent_retype.py). It reads both declarations, so it
         # runs here, after the detectors, and never inside one.
+        changes = drop_same_type_respellings(changes, old, new)
         changes = refine_abi_equivalent_retypes(changes, old, new)
         changes = defer_to_pattern_rows(changes, old, new)
         changes = join_constant_forms(changes, old, new)

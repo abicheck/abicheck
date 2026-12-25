@@ -64,6 +64,9 @@ _CANONICAL = (
     "optional canonical occurrences: None falls back to the declaration "
     "store, exactly as for any snapshot no normalizer ran on"
 )
+_RESOLVED_SLOTS = (
+    "a slot no producer resolved is judged by its written spelling, as before"
+)
 _FROM_HEADERS = (
     "a provenance flag the binary projection sets to the projected view's "
     "own truth (no header evidence), not an emptied input"
@@ -239,6 +242,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "silences the detector",
             "declarations.enums": "cleared only with from_headers, which already "
             "silences the detector",
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "func_final_specifier": DetectorInputs(
@@ -542,6 +546,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "concept_constraints": DetectorInputs(

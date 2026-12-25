@@ -92,6 +92,7 @@ from .parameter_facts import (
     pointee_qualifier_changes,
     return_pointee_qualifier_changes,
 )
+from .same_type_slots import ResolvedSlots
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
     const_levels,
@@ -226,6 +227,8 @@ def _function_retype(change: Change, index: _Index) -> bool:
             old_fn.return_type,
             new_fn.return_type,
         )
+    if index.slots.hides_parameter_change(change.symbol):
+        return False
     return _params_retyped_only(old_fn.params, new_fn.params, index, c_types=c_types)
 
 
@@ -437,6 +440,7 @@ class _Index:
         self._sysv_amd64: bool | None = None
         self._old = old
         self._new = new
+        self.slots = ResolvedSlots(old, new)
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
         self._c_names: tuple[CTypeNames, CTypeNames] | None = None
         #: Whether both sides were parsed as C.
@@ -777,6 +781,10 @@ def refine_abi_equivalent_retypes(
             )
         elif (
             change.kind in _SIGNATURE_KINDS
+            and not (
+                change.kind is ChangeKind.FUNC_PARAMS_CHANGED
+                and index.slots.hides_parameter_change(change.symbol)
+            )
             and (found := _qualifier_only_respelling(change, index)) is not None
         ):
             result.extend(found)

@@ -158,6 +158,7 @@ class DwarfDeclarations:
     extraction_limitations: tuple[str, ...] = ()
     #: Records the debug info names but never defines.
     undefined_records: tuple[str, ...] = ()
+    resolved_slot_types: dict[str, str] | None = None
 
 
 def extract_dwarf_declarations(
@@ -187,6 +188,7 @@ def extract_dwarf_declarations(
         undefined_records=tuple(
             sorted(builder._declaration_only.keys() - builder._record_by_qualified_name)
         ),
+        resolved_slot_types=builder._identities.slot_types(builder),
         functions=builder.functions,
         variables=builder.variables,
         types=builder.types,
@@ -241,7 +243,7 @@ class _DwarfSnapshotBuilder:
     intersection.
     """
 
-    # Pure-virtual evidence (per library; empty for a builder made without __init__).
+    # Per library; empty for a builder made without __init__.
     _pv = PureVirtualEvidence()
 
     def __init__(self, elf_path: Path, elf_meta: ElfMetadata) -> None:
@@ -277,7 +279,6 @@ class _DwarfSnapshotBuilder:
             demangled_map = demangle_batch(cpp_names)
             self._demangled_exports = set(demangled_map.values())
 
-        # Results
         self.functions: list[Function] = []
         self.variables: list[Variable] = []
         self.types: list[RecordType] = []
@@ -293,7 +294,6 @@ class _DwarfSnapshotBuilder:
         # Type resolution cache: (cu_offset, die_offset) -> (name, byte_size)
         self._type_cache: dict[tuple[int, int], tuple[str, int]] = {}
 
-        # Qualified names of the types each slot names (dwarf_type_identities).
         self._identities = _ti.TypeIdentities()
         self._alignments = _RecordAlignments()
 
@@ -303,7 +303,6 @@ class _DwarfSnapshotBuilder:
         self._seen_func_mangles: set[str] = set()
         self._seen_var_mangles: set[str] = set()
 
-        # FIX-I: throttle duplicate-type/enum debug messages to first occurrence
         self._logged_type_dups: set[str] = set()
         self._logged_enum_dups: set[str] = set()
 
@@ -1455,8 +1454,8 @@ class _DwarfSnapshotBuilder:
             except Exception:  # noqa: BLE001
                 log.debug("Failed to process typedef target for %s", qualified)
 
-        # ADR-063 Phase 2. EntityId sidecar keyed like self.typedefs (mirrors
-        # dumper_castxml.py's/dumper_clang.py's parse_typedef_entity_ids).
+        self._identities.types.typedef(qualified, die, CU)
+        # ADR-063 Phase 2. EntityId sidecar keyed like self.typedefs.
         self.typedef_entity_ids[qualified] = entity_id_for_typedef(scope_path, name)
 
         if qualified not in self.typedef_abi_facts:

@@ -436,11 +436,11 @@ def _strip_header_and_above_evidence(
     snap.surface_graph = None
     # Header-scan facts (concept scan, export-table fallback) describe the
     # headers this projection excludes, so no gap they name applies below it.
-    snap.class_template_min_args = None
-    snap.class_template_defined = None
+    snap.class_template_min_args = snap.class_template_defined = None
     snap.cxx_witnessed_base_members = None
     snap.cxx_inline_reach = None
     snap.module_reexports = snap.public_record_reexports = None
+    snap.resolved_slot_types = snap.resolved_slot_types if dwarf_sourced else None
     snap.castxml_source_contracts = None
     snap.public_macro_constants = None
     snap.cxx_concept_header_scan = None

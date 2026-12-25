@@ -106,6 +106,7 @@ def _full_snapshot(version: str, *, pack: bool) -> AbiSnapshot:
     snap.cxx_template_defaults = {"class Box": (None, "int")}
     snap.std_reexports = {"lib::abs": "std::abs"}
     snap.public_record_reexports = {"lib::S": "S"}
+    snap.resolved_slot_types = {"typedef\tt": "int"}
     snap.cxx_witnessed_base_members = {"Box<int>": ("_ZN3BoxIiE1fEv",)}
     snap.cxx_inline_reach = InlineReach({"lib::detail::f": "lib::g"})
     snap.module_reexports = {"facade": ("base",)}

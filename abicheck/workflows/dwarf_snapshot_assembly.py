@@ -83,6 +83,7 @@ def build_snapshot_from_dwarf(
         typedefs=decls.typedefs,
         typedef_entity_ids=decls.typedef_entity_ids,
         typedef_abi_facts=decls.typedef_abi_facts,
+        resolved_slot_types=decls.resolved_slot_types,
         elf=elf_meta,
         dwarf=dwarf_meta,
         dwarf_advanced=dwarf_adv,

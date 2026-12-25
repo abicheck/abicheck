@@ -173,3 +173,19 @@ def test_every_fundamental_spelling_is_excluded(spelling: str) -> None:
 )
 def test_record_and_typedef_names_are_not_excluded(name: str) -> None:
     assert not _is_excluded_type(name)
+
+
+@pytest.mark.parametrize(
+    ("spelling", "base"),
+    [
+        ("CB int (*)(int)", "int"),
+        ("CB(ms_abi) n::L *(*)(int)", "n::L"),
+        ("Widget const &", "Widget"),
+        ("detail::Impl ()", "detail::Impl"),
+        ("unnamed struct at lib.h:1:9", "unnamed struct at lib.h:1:9"),
+    ],
+)
+def test_the_base_name_leaves_out_a_macro_and_nothing_else(
+    spelling: str, base: str
+) -> None:
+    assert _base_type_name(spelling) == base

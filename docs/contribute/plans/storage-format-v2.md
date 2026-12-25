@@ -1425,6 +1425,7 @@ satisfies for the one domain type it actually sections today
 | `abicheck/storage/pack_index_parameters.py` | `PackIndexTable`, `capture_pack_index_types`, `restore_pack_index_types`, `capture_pack_index_returns`, `restore_pack_index_returns` — Capture and restore resolved pack-index parameters by C-linkage symbol and position, and resolved return types by function symbol. |
 | `abicheck/storage/record_extension_values.py` | `CXX_DESIGNATOR_ORDERS`, `CXX_DIRECT_BASES`, `RECORD_CALL_TRAITS`, `EMBEDDED_AGGREGATES`, `VARIABLE_EMBEDDED_AGGREGATES`, `RECORD_EXTENSION_FIELDS`, `capture_record_values`, `capture_variable_aggregates`, `decode_embedded_aggregate` — Persist record and variable declaration facts, including aggregate groups and compiler-observed layout traits. |
 | `abicheck/storage/record_reexports.py` | `PUBLIC_RECORD_REEXPORTS`, `ENUM_USING_BINDINGS` — Persist public record re-exports and resolved enum imports. |
+| `abicheck/storage/resolved_slot_types.py` | `RESOLVED_SLOT_TYPES` — The type each declaration slot names, with every alias resolved. |
 | `abicheck/storage/header_extension_tables.py` | `HEADER_TABLES` — Map header evidence fields to their stored extension facts. |
 | `abicheck/storage/fact_codec_dwarf_declarations.py` | `decode_dwarf_function_signatures`, `decode_dwarf_variable_signatures` — Decode stored DWARF callable and object declarations. |
 | `abicheck/storage/fortran_module_facts.py` | `FORTRAN_MODULE` — Persist standalone GNU and Intel Fortran module evidence. |

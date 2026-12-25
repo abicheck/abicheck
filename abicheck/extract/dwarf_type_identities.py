@@ -20,6 +20,7 @@ from ..model.entities import (
 from ..model.specialization_spelling import split_top_level
 from .dwarf_access import access_from_dwarf, default_member_access_for_tag
 from .dwarf_refs import resolve_die_ref
+from .dwarf_slot_types import SlotTypes
 
 __all__ = [
     "TypeIdentities",
@@ -65,6 +66,8 @@ class TypeIdentities:
         self._names: dict[int, str] = {}
         self._targets: dict[int, int | None] = {}
         self._slots: list[tuple[Any, str, int]] = []
+        #: The full type of the same slots.
+        self.types = SlotTypes()
         self._bases: list[tuple[RecordType, list[tuple[int, bool, AccessLevel]]]] = []
 
     def name(self, die: Any, qualified: str) -> None:
@@ -74,6 +77,7 @@ class TypeIdentities:
 
     def slot(self, owner: Any, fact: str, die: Any, cu: Any) -> None:
         """Fill *owner*'s *fact* with what *die*'s ``DW_AT_type`` names."""
+        self.types.note(owner, fact, die, cu)
         target = self._target(die, cu)
         if target is not None:
             self._slots.append((owner, fact, target))
@@ -118,6 +122,10 @@ class TypeIdentities:
             found.append((target, virtual, access))
         if found:
             self._bases.append((record, found))
+
+    def slot_types(self, walk: Any) -> dict[str, str]:
+        """``AbiSnapshot.resolved_slot_types`` of the finished *walk*."""
+        return self.types.table(self._names, walk.functions, walk.variables, walk.types)
 
     def finalize(self) -> None:
         """Turn every noted target into the name the walk gave it."""

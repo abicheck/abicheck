@@ -38,6 +38,8 @@ merely assumed.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
@@ -46,6 +48,7 @@ from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import EnumType, RecordType
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
+from .packed_absorption import grows_when_packed
 from .pointer_layout import pointer_layout_risks
 
 __all__ = [
@@ -117,7 +120,9 @@ def short_enum_width(values: list[int]) -> int:
     return 8
 
 
-def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
+def _record_change(
+    old_rec: RecordType, new_rec: RecordType, slots: Mapping[str, str]
+) -> str | None:
     if old_rec.is_opaque or new_rec.is_opaque or old_rec.kind == "union":
         return None
     if old_rec.size_bits is None or old_rec.size_bits != new_rec.size_bits:
@@ -130,7 +135,10 @@ def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
     added = [
         f.name
         for f in new_rec.fields
-        if f.name and f.name not in old_names and f.offset_bits not in old_offsets
+        if f.name
+        and f.name not in old_names
+        and f.offset_bits not in old_offsets
+        and grows_when_packed(f, old_rec, new_rec, slots)
     ]
     if not added:
         return None
@@ -179,7 +187,7 @@ def build_config_sensitive_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[C
         old_rec = old_recs.get(key)
         if old_rec is None:
             continue
-        why = _record_change(old_rec, new_rec)
+        why = _record_change(old_rec, new_rec, old.resolved_slot_types or {})
         if why:
             changes.append(
                 make_change(

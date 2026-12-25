@@ -24,6 +24,15 @@ from ..model import AbiSnapshot, Fact
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.qualified_name_split import skip_template_arguments
+from ..model.resolved_type import (
+    FIELD_SLOT,
+    RETURN_SLOT,
+    TYPEDEF_SLOT,
+    VARIABLE_SLOT,
+    parameter_slot,
+    slot_key,
+    spells_unnamed_record,
+)
 from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
 from ..name_classification import canonicalize_type_name
@@ -34,6 +43,7 @@ from .public_surface import (
     reconciled_function_surfaces,
     reconciled_variable_surfaces,
 )
+from .same_type_slots import ResolvedSlots, written_alias
 from .template_surface import strip_template_args
 
 __all__ = ["identity_change"]
@@ -99,11 +109,41 @@ def _completed_change(
 def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if old.from_headers != new.from_headers:
         return []
+    slots = ResolvedSlots(old, new)
     return [
-        *_function_changes(old, new),
-        *_variable_changes(old, new),
-        *_field_changes(old, new),
+        *_function_changes(old, new, slots),
+        *_variable_changes(old, new, slots),
+        *_field_changes(old, new, slots),
+        *_unnamed_target_changes(old, new, slots),
     ]
+
+
+def _unnamed_target_changes(
+    old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
+) -> Iterator[Change]:
+    """An alias of a pointer to, or array of, a record that has no other name:
+    its members are part of the alias, and nothing else compares them."""
+    prefix = slot_key(TYPEDEF_SLOT, "")
+    if not slots.one_producer:
+        return
+    for key in sorted(slots.old.keys() & slots.new.keys()):
+        before, after = slots.old[key], slots.new[key]
+        if (
+            key.startswith(prefix)
+            and before != after
+            and spells_unnamed_record(before)
+            and spells_unnamed_record(after)
+        ):
+            name = key.removeprefix(prefix)
+            if written_alias(name, old) != written_alias(name, new):
+                continue  # the spelling comparison reports it
+            yield make_change(
+                ChangeKind.TYPEDEF_BASE_CHANGED,
+                symbol=name,
+                name=name,
+                old=before,
+                new=after,
+            )
 
 
 def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
@@ -115,7 +155,9 @@ def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
     )
 
 
-def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+def _function_changes(
+    old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
+) -> Iterator[Change]:
     old_enums, new_enums = _enum_names(old), _enum_names(new)
     for symbol, before, after in iter_matched_function_pairs(
         *reconciled_function_surfaces(old, new)
@@ -126,6 +168,8 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             after.return_type,
             before.return_type_identities_fact,
             after.return_type_identities_fact,
+        ) or slots.resolved_change(
+            slot_key(RETURN_SLOT, symbol), before.return_type, after.return_type
         )
         if returned is not None and not (
             contextual_return_spelling(before) and contextual_return_spelling(after)
@@ -155,7 +199,10 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             identity_change(
                 p.type, q.type, p.type_identities_fact, q.type_identities_fact
             )
-            for p, q in zip(before.params, after.params, strict=True)
+            or slots.resolved_change(
+                slot_key(parameter_slot(i), symbol), p.type, q.type
+            )
+            for i, (p, q) in enumerate(zip(before.params, after.params, strict=True))
         ]
         if any(pairs):
             yield make_change(
@@ -174,7 +221,9 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             )
 
 
-def _variable_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+def _variable_changes(
+    old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
+) -> Iterator[Change]:
     old_variables, new_variables = reconciled_variable_surfaces(old, new)
     for symbol in sorted(old_variables.keys() & new_variables.keys()):
         before, after = old_variables[symbol], new_variables[symbol]
@@ -183,6 +232,8 @@ def _variable_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             after.type,
             before.type_identities_fact,
             after.type_identities_fact,
+        ) or slots.resolved_change(
+            slot_key(VARIABLE_SLOT, symbol), before.type, after.type
         )
         if pair is not None:
             yield make_change(
@@ -195,7 +246,9 @@ def _variable_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             )
 
 
-def _field_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+def _field_changes(
+    old: AbiSnapshot, new: AbiSnapshot, slots: ResolvedSlots
+) -> Iterator[Change]:
     old_types, new_types = surface_type_maps(old, new)
     for before in old_types.values():
         after = lookup_matched_type(old_types, new_types, before)
@@ -211,6 +264,10 @@ def _field_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
                 peer.type,
                 field.type_identities_fact,
                 peer.type_identities_fact,
+            ) or slots.resolved_change(
+                slot_key(FIELD_SLOT, before.qualified_name or before.name, field.name),
+                field.type,
+                peer.type,
             )
             if pair is not None:
                 yield make_change(

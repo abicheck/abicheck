@@ -707,6 +707,8 @@ def merge_snapshots(castxml_snap: AbiSnapshot, clang_snap: AbiSnapshot) -> AbiSn
         if castxml_snap.module_reexports is not None
         else clang_snap.module_reexports,
         public_record_reexports=clang_snap.public_record_reexports,
+        # The merged declarations are CastXML's.
+        resolved_slot_types=castxml_snap.resolved_slot_types,
         # Only clang models concepts; its table (None when not modelled) wins.
         cxx_concept_constraints=clang_snap.cxx_concept_constraints,
         cxx_deduction_guides=clang_snap.cxx_deduction_guides,
