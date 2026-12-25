@@ -33,7 +33,10 @@ from .compare.declaration_facts import (
     deprecation_changes,
     records_variable_access,
 )
-from .compare.declaration_removed_export_kept import finish_function_changes
+from .compare.declaration_removed_export_kept import (
+    finish_function_changes,
+    grade_variable_removed_export_kept,
+)
 from .compare.declared_renames import declared_prefix_renames
 from .compare.edge_query import export_table_covered
 from .compare.elf_only_demangle import (
@@ -648,7 +651,7 @@ def _diff_variables(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     old_types = variable_type_index_for(old, old_vars.values())
     new_types = variable_type_index_for(new, _reconciled_new_vars.values())
     not_an_addition = _export_transition.not_an_addition(old)
-    return diff_by_key(
+    changes = diff_by_key(
         SymbolIdentityIndex.for_variables(old_vars),
         new_vars_index,
         on_removed=removed_variable(TemplateInstanceAbsence(new, old), old),
@@ -662,6 +665,7 @@ def _diff_variables(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             cv_facts_reliable=cv_facts_reliable,
         ),
     )
+    return grade_variable_removed_export_kept(changes, old, new)
 
 
 def _parameter_view_pairs(

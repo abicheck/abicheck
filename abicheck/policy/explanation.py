@@ -96,11 +96,20 @@ _RULE_CONSEQUENCE: Mapping[str, str] = MappingProxyType(
             "still exports the symbol. Built consumers keep working; source that "
             "uses it no longer compiles."
         ),
+        "var_removed.export_kept": (
+            "The declaration is gone from the public headers, but the library "
+            "still exports an object of the same kind and size. Built consumers "
+            "keep working; source that names the variable no longer compiles."
+        ),
     }
 )
 _RULE_REMEDY: Mapping[str, str] = MappingProxyType(
     {
         "func_removed.export_kept": (
+            "Put the declaration back in the public header, marked deprecated, "
+            "until the next major version."
+        ),
+        "var_removed.export_kept": (
             "Put the declaration back in the public header, marked deprecated, "
             "until the next major version."
         ),
