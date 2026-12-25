@@ -22,6 +22,11 @@ from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
 from .special_members import lost_special_members
+from .template_signature import (
+    TemplateSignature as Signature,
+    accepts_every_call,
+    decode_signatures,
+)
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -339,25 +344,6 @@ def _attributes(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
-Signature = tuple[str, tuple[str, ...], str]
-
-
-def _signatures(value: str) -> list[Signature]:
-    return [(str(r), tuple(map(str, p)), str(q)) for r, p, q in json.loads(value)]
-
-
-def _accepts(old: Signature, new: Signature) -> bool:
-    """Whether every call of *old* is still a call of *new*: the same types,
-    with only defaulted parameters or a wider qualifier added."""
-    if old[0] != new[0] or old[2] not in ("", new[2]) or len(new[1]) < len(old[1]):
-        return False
-    return all(
-        after.removesuffix("=") == before.removesuffix("=")
-        and (after.endswith("=") or not before.endswith("="))
-        for before, after in zip(old[1], new[1], strict=False)
-    ) and all(extra.endswith("=") for extra in new[1][len(old[1]) :])
-
-
 def _signature_text(name: str, signature: Signature) -> str:
     result, params, qualifiers = signature
     text = f"{name}({', '.join(p.removesuffix('=') for p in params)})"
@@ -365,8 +351,8 @@ def _signature_text(name: str, signature: Signature) -> str:
 
 
 def _template_function(name: str, before: str, after: str | None) -> Change | None:
-    old_set, new_set = _signatures(before), _signatures(after or "[]")
-    lost = [s for s in old_set if not any(_accepts(s, n) for n in new_set)]
+    old_set, new_set = decode_signatures(before), decode_signatures(after or "[]")
+    lost = [s for s in old_set if not any(accepts_every_call(s, n) for n in new_set)]
     if not lost:
         return None
     gained = [n for n in new_set if n not in old_set]
@@ -430,6 +416,8 @@ def _template_layouts(old: _Side, new: _Side) -> Iterator[Change]:
         if name in seen or value == after.get(name):
             continue
         if name not in after:
+            if f"{keys.NONPUBLIC_TYPE}{name}" in new.table:
+                continue  # still there: type_access_changed reports it
             yield _finding(
                 ChangeKind.TYPE_REMOVED,
                 name,

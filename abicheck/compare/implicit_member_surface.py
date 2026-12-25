@@ -84,10 +84,16 @@ def _maybe_present(own: frozenset[str], other: frozenset[str]) -> frozenset[str]
     """Names in *own*'s spelling that *other* may declare, by full name or leaf.
 
     A record without a recorded scope may be the namespaced one of the same
-    leaf. A homonym both sides declare is a record of its own and says nothing.
+    leaf; two scoped names never are (``a::S`` moved to ``b::S``). A homonym
+    both sides declare is a record of its own and says nothing.
     """
-    loose = {name.rsplit("::", 1)[-1] for name in other - own}
-    return other | {n for n in own if n.rsplit("::", 1)[-1] in loose}
+    loose = other - own
+    leaves = {name.rsplit("::", 1)[-1] for name in loose}
+    return other | {
+        n
+        for n in own
+        if (n in leaves if "::" not in n else n.rsplit("::", 1)[-1] in loose)
+    }
 
 
 def is_unexported_implicit_member(f: Function) -> bool:

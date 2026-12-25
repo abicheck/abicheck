@@ -926,6 +926,11 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 <!-- canary: tests/test_pe_noheader_export_identity.py::test_canary_lld_undecorated_i686_stdcall_leaf_is_not_decoded -->
 
+### Moves and private members the headers do not prove harmless (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** `compare/retained_names.py` and `policy/unused_private_members.py` keep a finding whenever the header facts leave a doubt, so these compatible edits are still reported as `API_BREAK` or `BREAKING`: an inline method pulled up to a virtual or template base, or to a base whose class name several namespaces declare; on CastXML, an inline function moved to a sibling namespace when a parameter type is found only in its old one, because CastXML spells the type without its scope; and a private member whose name also appears as a word in some public declaration or inline body. In the other direction, a class moved to another namespace takes argument-dependent lookup of unconstrained templates left behind (`template<class T> bool operator==(T, T)`) with it, and that source break is not reported; functions and templates that name the class in a parameter are. Without headers, a renamed or moved name that has no symbol is not visible at all.
+<!-- no-canary: the reported edits are conservative answers, and the template case has no finding to pin before a detector for unconstrained templates exists -->
+
 ## Do not re-attempt
 
 Approaches that were tried, measured or reviewed and did not help. Their value is stopping a re-attempt; read the write-up before trying anything similar.

@@ -123,10 +123,10 @@ NEVER_FILTER_KIND_NAMES: frozenset[str] = frozenset(
         # by construction outside the declared public surface, which is the
         # thing it exists to say.
         "exported_not_public",
-        # Constants and C++20 constraints: the ``symbol`` names neither an
-        # export nor a reachable type (an uninstantiated template has none),
-        # and both are recorded only when declared in a PUBLIC_HEADER, so they
-        # are public by construction (clang/concept_constraints.py, constants).
+        # Constants, C++20 constraints and nested-type access are recorded only
+        # when declared in a PUBLIC_HEADER, so they are public by construction.
+        "type_access_changed",
+        "type_access_widened",
         "constant_changed",
         "constant_removed",
         "constant_added",

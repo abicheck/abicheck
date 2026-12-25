@@ -60,6 +60,7 @@ from .compare.covariant_return import refine_covariant_returns
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
+from .compare.retained_names import refine_retained_names
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
 from .compare.template_pattern_rows import defer_to_pattern_rows
 from .detectors import DetectorResult
@@ -126,6 +127,7 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.value_passing",
     "abicheck.compare.deduction_guides",
     "abicheck.compare.source_names",
+    "abicheck.compare.source_scopes",
     "abicheck.compare.module_reexports",
     "abicheck.compare.virtual_slot_removal",
     "abicheck.compare.type_visibility",
@@ -252,6 +254,7 @@ class DetectorRegistry:
         "abicheck.compare.concept_constraints",
         "abicheck.compare.deduction_guides",
         "abicheck.compare.source_names",
+        "abicheck.compare.source_scopes",
         "abicheck.compare.module_reexports",
         "abicheck.compare.virtual_slot_removal",
         "abicheck.compare.type_visibility",
@@ -387,6 +390,8 @@ class DetectorRegistry:
         # An offset-0 covariant return narrowing keeps the returned address
         # (compare/covariant_return.py); it too reads both sides after detection.
         changes = refine_covariant_returns(changes, old, new)
+        # A header-only removal whose old name still reaches the same entity.
+        changes = refine_retained_names(changes, old, new)
         record_preserved_calls(changes, old, new)
         return changes, results
 

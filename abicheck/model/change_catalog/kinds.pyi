@@ -373,6 +373,8 @@ class ChangeKind(StrEnum):
     BUILD_CONFIG_LAYOUT_HAZARD = 'build_config_layout_hazard'
     USING_DECLARATION_REMOVED = 'using_declaration_removed'
     MODULE_EXPORT_REMOVED = 'module_export_removed'
+    TYPE_ACCESS_CHANGED = 'type_access_changed'
+    TYPE_ACCESS_WIDENED = 'type_access_widened'
     NAMESPACE_ALIAS_CHANGED = 'namespace_alias_changed'
     BASE_MEMBER_HIDDEN = 'base_member_hidden'
     DELETED_OVERLOAD_ADDED = 'deleted_overload_added'

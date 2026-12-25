@@ -158,6 +158,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CONSTANT_CHANGED: "header macro and constant data (compare/constants)",
     ChangeKind.CONSTANT_REMOVED: "header macro and constant data (compare/constants)",
     ChangeKind.USING_DECLARATION_REMOVED: "header source-name table (compare/source_names)",
+    ChangeKind.TYPE_ACCESS_CHANGED: "header source-name table (compare/source_scopes)",
     ChangeKind.MODULE_EXPORT_REMOVED: "header source-name table (compare/source_names)",
     ChangeKind.NAMESPACE_ALIAS_CHANGED: "header source-name table (compare/source_names)",
     ChangeKind.BASE_MEMBER_HIDDEN: "header source-name table (compare/source_names)",

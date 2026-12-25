@@ -15,16 +15,16 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **487**
-- Kinds with at least one real source: **487**
+- Total kinds: **489**
+- Kinds with at least one real source: **489**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 404
+- Kinds per source: catalog 162, field_shapes 11, integration 406
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
 | L0 | 199 | 0 |
 | L1 | 97 | 0 |
-| L2 | 135 | 0 |
+| L2 | 137 | 0 |
 | L3 | 22 | 0 |
 | L4 | 14 | 0 |
 | L5 | 20 | 0 |
@@ -461,6 +461,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `tail_padding_reuse_changed` | RISK | 0 | 0 | 1 |
 | `template_param_default_changed` | API_BREAK | 4 | 0 | 3 |
 | `tls_constant_initialization_lost` | BREAKING | 0 | 0 | 1 |
+| `type_access_changed` | API_BREAK | 0 | 0 | 1 |
+| `type_access_widened` | COMPATIBLE | 0 | 0 | 1 |
 | `type_added` | COMPATIBLE | 0 | 1 | 2 |
 | `type_became_final` | API_BREAK | 1 | 0 | 0 |
 | `type_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |

@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (489 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -420,6 +420,8 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `toolchain_flag_drift` | quality | `COMPATIBLE` | `warning` | L1 | `toolchain_flag_drift` | [case103](examples/case103_toolchain_flag_drift.md) |
 | `toolchain_version_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `toolchain_version_changed` | — |
 | `trivially_copyable_lost` | breaking | `BREAKING` | `error` | L1 | `trivially_copyable_lost` | — |
+| `type_access_changed` | api_break | `API_BREAK` | `warning` | L2 | `type_access_changed` | — |
+| `type_access_widened` | quality | `COMPATIBLE` | `warning` | L2 | `type_access_widened` | — |
 | `type_added` | addition | `COMPATIBLE` | `warning` | L2 | `type_added` | — |
 | `type_alignment_changed` | breaking | `BREAKING` | `error` | L1 | `type_alignment_changed` | [case42](examples/case42_type_alignment_changed.md) |
 | `type_base_changed` | breaking | `BREAKING` | `error` | L1 | `type_base_changed` | [case188](examples/case188_public_class_private_base_class.md), [case37](examples/case37_base_class.md), [case72](examples/case72_covariant_return_changed.md) |

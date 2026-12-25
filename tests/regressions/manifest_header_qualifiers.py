@@ -62,7 +62,12 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "or an equivalent spelling is no change."
         ),
         fixed_by=(2408,),
-        seed_tests=("tests/test_source_names_integration.py",),
+        seed_tests=(
+            "tests/test_source_names_integration.py",
+            "tests/test_name_scopes_integration.py",
+            "tests/unit/compare/test_source_scopes.py",
+            "tests/unit/policy/test_unused_private_members.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang"),
@@ -73,6 +78,10 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "deleted overload",
                 "class, function, variable and alias template",
                 "lambda call operator",
+                "entity moved to another scope with its old name kept or lost",
+                "nested type access",
+                "private member no consumer refers to",
+                "literal operator",
                 "attribute",
             ),
         },

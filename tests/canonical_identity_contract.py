@@ -250,6 +250,8 @@ UNVERIFIED = frozenset(
         "exported_symbol_source_owner_changed",
         "field_access_changed",
         "field_access_widened",
+        "type_access_changed",
+        "type_access_widened",
         "field_became_const",
         "field_became_mutable",
         "field_became_volatile",

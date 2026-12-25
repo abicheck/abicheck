@@ -533,6 +533,15 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "deduction_guides": DetectorInputs(requires=frozenset({"cxx_deduction_guides"})),
     "array_cookie": DetectorInputs(requires=frozenset({"declarations.types"})),
+    "source_scopes": DetectorInputs(
+        requires=frozenset({"cxx_source_names"}),
+        tolerates={
+            "declarations.constants": _LOOKUP,
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.types": _LOOKUP,
+        },
+    ),
     "source_names": DetectorInputs(
         requires=frozenset({"cxx_source_names"}),
         tolerates={

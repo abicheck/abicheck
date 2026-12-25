@@ -528,6 +528,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "variable_template_pattern_changed",
             }
         ),
+        "source_scopes": frozenset(
+            {"type_access_changed", "type_access_widened", "using_declaration_removed"}
+        ),
         "standalone_spirv": frozenset(
             {
                 "sycl_device_export_removed",
