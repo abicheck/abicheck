@@ -169,6 +169,12 @@ reporting stages (see [Coverage beyond `compare()`](#coverage-beyond-compare)).
 runs the scaling benchmark and the `slow` performance tests. Now that every
 `compare()` scenario is linear, the lane is **gating**:
 
+- The three PR-vs-base measurements (`compare()` time and memory, the full CLI
+  with its scaling gate, the header-graph attach) take turns: a
+  performance-sensitive pull request runs one by its number, and any whose
+  harness it changes. The labels `performance` and `ci:full` run all three.
+  Every day all three compare `main` with the commit of the previous daily run,
+  so a slowdown that a pull request's own turn did not measure shows there.
 - Triggers: weekly schedule, manual `workflow_dispatch` (with size / budget
   inputs), and every PR (`opened`/`reopened`/`synchronize`/`labeled`) — but
   the expensive jobs (`scaling` and `header-graph-perf` —

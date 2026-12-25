@@ -41,6 +41,7 @@ failed to import that way, dropping five slow tests).
 from __future__ import annotations
 
 import ast
+import os
 import sys
 from pathlib import Path
 
@@ -57,6 +58,21 @@ def add_option(parser) -> None:
             "(e.g. `-m slow --collect-mentioning=slow`); see tests/pytest_marker_prefilter.py."
         ),
     )
+
+
+def share_trees(config) -> None:
+    """A run that collects only ``repo_scan`` tests reads trees and nothing
+    else, so it can share them; see ``scripts/shared_ast.py``. The trees of the
+    repository take 2.3 GB in each worker, so not on a machine without it."""
+    if config.getoption(OPTION) != "repo_scan":
+        return
+    from abicheck.process_resources import available_mem_gib
+
+    workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
+    if (available_mem_gib() or 0) / workers >= 3:
+        from scripts import shared_ast
+
+        shared_ast.install(collect=True)
 
 
 def should_ignore(path: Path, text: str | None) -> bool:

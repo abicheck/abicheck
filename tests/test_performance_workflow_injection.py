@@ -131,11 +131,10 @@ class TestTheStepReadsTheShaAsData:
         # of it: it names the regression precisely when it happens.
         body = _step()["run"]
         assert "github.event.pull_request.base.sha" not in body
+        assert "${{" not in body
         assert '"$BASE_SHA"' in body
 
     def test_the_sha_is_declared_as_step_env(self):
         env = _step().get("env") or {}
         assert "BASE_SHA" in env, env
-        assert re.search(
-            r"github\.event\.pull_request\.base\.sha", str(env["BASE_SHA"])
-        )
+        assert re.search(r"needs\.classify\.outputs\.base", str(env["BASE_SHA"]))

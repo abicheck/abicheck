@@ -755,7 +755,9 @@ def _make_git_hermetic() -> None:
 
 def pytest_configure(config: pytest.Config) -> None:
     from tests._abiforge_pytest import apply_pytest_options
+    from tests.pytest_marker_prefilter import share_trees
 
+    share_trees(config)
     if spec := config.getoption(partition.OPTION):
         if config.getoption("--shard"):
             raise pytest.UsageError(
