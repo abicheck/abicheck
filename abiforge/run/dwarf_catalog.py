@@ -186,6 +186,8 @@ def _run(cmd: Sequence[object], cwd: Path) -> subprocess.CompletedProcess[str]:
         )
     except subprocess.TimeoutExpired as exc:
         raise Unavailable(f"{Path(str(cmd[0])).name} did not finish") from exc
+    except OSError as exc:
+        raise Unavailable(f"{Path(str(cmd[0])).name} did not start: {exc}") from exc
 
 
 def _says(pattern: re.Pattern[str], cmd: Sequence[object]) -> bool:

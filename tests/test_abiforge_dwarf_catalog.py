@@ -419,3 +419,17 @@ def test_a_recording_is_stale_once_its_switches_change() -> None:
     switched = next(c for c in CONSTRUCTS if c.switches[0] != c.switches[1])
     reverse = replace(switched, switches=switched.switches[::-1])
     assert _digest([switched]) != _digest([reverse])
+
+
+def test_a_compiler_that_does_not_start_leaves_its_cell_unavailable(
+    tmp_path: Path,
+) -> None:
+    """A tool can disappear, or lose its interpreter, after it was found."""
+    gone = tmp_path / "gone-cc"
+    unrunnable = tmp_path / "bad-cc"
+    unrunnable.write_text("#!/nonexistent/interpreter\n", encoding="utf-8")
+    unrunnable.chmod(0o755)
+    for cc in (gone, unrunnable):
+        with pytest.raises(dwarf_catalog.Unavailable, match="did not start"):
+            dwarf_catalog._run([cc, "-c"], tmp_path)
+        assert not dwarf_catalog._says(re.compile(""), [cc, "-c"])

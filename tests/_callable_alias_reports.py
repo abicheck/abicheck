@@ -15,6 +15,15 @@ from abiforge.run.single_factors import run
 from abiforge.run.toolchains import _identify, std_flag_for_driver
 from tests._abicheck_subprocess import abicheck_command
 
+# The "reference" cell replays every row to certify the "lean" selection, so only
+# the weekly full matrix (or a ``ci:full`` pull request) runs it.
+REFERENCE_AND_LEAN = [
+    pytest.param(
+        False, id="reference", marks=pytest.mark.sparse_matrix(full_only=True)
+    ),
+    pytest.param(True, id="lean"),
+]
+
 
 def require_modern_clang(tmp_path, monkeypatch):
     """Use the same supported Clang for the compiled oracle and the checker."""

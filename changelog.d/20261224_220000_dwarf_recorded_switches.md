@@ -1,6 +1,6 @@
 ### Fixed
 
-- A rebuild that moves a by-value `__m256` or `__m512` between a register and memory (`-mavx`, `-mavx512f`, `-march=`) is now reported as `value_abi_trait_changed` on x86-64, x32, i386 and, for Clang, Windows. The place is read from the switches each unit records. When they are not recorded, the JSON report lists the function as declined. A function only one side has a place for, such as against an older baseline, is not compared and not listed.
+- A rebuild that moves a by-value `__m256` or `__m512` between a register and memory (`-mavx`, `-mavx512f`, `-march=`) is now reported as `value_abi_trait_changed` on x86-64, x32, i386 and, for Clang, Windows. The place is read from the switches each unit records. When they are not recorded, the JSON report lists the function as declined. A function only one side has a place for, such as against an older baseline, is not compared and not listed. DWARF does not record a `target` attribute on a function, so such a function is judged by the switches of its unit and can be reported although it did not move.
 - The compiler switches Clang records for Apple targets (`DW_AT_APPLE_flags`) are now read.
 - Clang units built with `-g1` or `-gline-tables-only` and recorded switches are now disclosed as reduced debug info. They were read as complete.
 - When the DWARF line table does not name a declaration's file, the snapshot now records the limitation. A directory index past the table is no longer taken for the compilation directory.
