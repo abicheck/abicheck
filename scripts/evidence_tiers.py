@@ -375,6 +375,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "typedef_added": "L1",
     "typedef_removed": "L1",
     "union_field_removed": "L1",
+    "union_first_member_changed": "L1",
     "field_bitfield_changed": "L1",
     "field_renamed": "L1",
     "aggregate_designator_order_changed": "L2",

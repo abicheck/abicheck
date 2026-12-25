@@ -61,6 +61,7 @@ from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
+from .compare.source_only_retarget import grade_source_only_retargets
 from .compare.template_pattern_rows import defer_to_pattern_rows
 from .detectors import DetectorResult
 
@@ -387,6 +388,9 @@ class DetectorRegistry:
         # An offset-0 covariant return narrowing keeps the returned address
         # (compare/covariant_return.py); it too reads both sides after detection.
         changes = refine_covariant_returns(changes, old, new)
+        # A retype no call and no stored value can notice is a source break
+        # (compare/source_only_retarget.py).
+        changes = grade_source_only_retargets(changes, old, new)
         record_preserved_calls(changes, old, new)
         return changes, results
 

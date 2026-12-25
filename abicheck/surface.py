@@ -212,6 +212,7 @@ TYPE_LEVEL_KIND_NAMES: frozenset[str] = frozenset(
         "union_field_added",
         "union_field_removed",
         "union_field_type_changed",
+        "union_first_member_changed",
         "struct_size_changed",
         "struct_field_offset_changed",
         "struct_field_removed",
@@ -230,11 +231,10 @@ TYPE_LEVEL_KIND_NAMES: frozenset[str] = frozenset(
         "type_visibility_changed",
         "type_became_final",
         "type_lost_final",
-        # Fine-grained class-layout descriptor findings (layout-closure work):
-        # each carries the owner *type* name in Change.symbol, so they must take
-        # the type-level surface path (reclassify by type reachability) rather
-        # than being read as a function/variable symbol and demoted as
-        # not-exported (Codex review #345).
+        # Class-layout descriptor findings (layout-closure work): each carries
+        # the owner *type* name in Change.symbol, so they must be reclassified by
+        # type reachability, not read as a function/variable symbol and demoted
+        # as not-exported (Codex review #345).
         "base_class_offset_changed",
         "vptr_introduced",
         "trivially_copyable_lost",

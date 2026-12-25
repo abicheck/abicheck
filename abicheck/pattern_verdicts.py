@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .compare.callable_alias_targets import equivalent_callable_aliases
+from .compare.source_only_retarget import retargets_a_handle
 from .idioms import (
     AntiPattern,
     Idiom,
@@ -463,6 +464,9 @@ def _emit_lost_invariants(
         # header-based scan merely happened to see. Tagging it would
         # reintroduce the reverted "no reliable signal" heuristic bug (see
         # MANDATORY_TEMPLATE_PARAM_ADDED's identical reasoning).
+        # A token whose old and new target clients never saw a definition of
+        # keeps its value and its use: only code naming the target notices.
+        unseen = retargets_a_handle(alias, old_target, new_target, old, new)
         change = Change(
             kind=ChangeKind.HANDLE_TYPE_CHANGED,
             symbol=alias,
@@ -472,6 +476,7 @@ def _emit_lost_invariants(
             ),
             old_value=old_target,
             new_value=new_target,
+            effective_verdict=Verdict.API_BREAK if unseen else None,
             modulation_reason="handle-token-changed",
             modulation_rule="handle-token-changed",
         )
@@ -483,7 +488,9 @@ def _emit_lost_invariants(
                 PatternModulation(
                     symbol=alias,
                     original_category=_verdict_label(Verdict.COMPATIBLE),
-                    new_category=_verdict_label(Verdict.BREAKING),
+                    new_category=_verdict_label(
+                        Verdict.API_BREAK if unseen else Verdict.BREAKING
+                    ),
                     rule_id="handle-token-changed",
                     reason="handle-token-changed",
                     evidence_tier=tier,

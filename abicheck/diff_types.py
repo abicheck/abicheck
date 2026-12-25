@@ -32,6 +32,12 @@ from .compare.flexible_array import (
 )
 from .compare.l2_evidence import enum_path_pair, enum_value_change
 from .compare.live_member_scopes import removal_unconfirmed
+from .compare.member_moves import (
+    NO_MOVES,
+    MemberMoves,
+    member_move_changes,
+    member_moves,
+)
 from .compare.method_qualifiers import diff_method_qualifiers
 from .compare.public_surface import (
     reconciled_function_surfaces,
@@ -53,6 +59,7 @@ from .compare.typedefs import (
     is_version_stamped_typedef as is_version_stamped_typedef,
     typedef_index_pair,
 )
+from .compare.unions import union_member_changes
 from .detector_registry import registry
 from .diff_cxx_rules import itanium_qualified_name
 from .diff_helpers import (
@@ -342,7 +349,9 @@ def _diff_type_pair(
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
     changes.extend(embedded_aggregate_changes(name, t_old, t_new))
     if not t_old.is_union:
-        changes.extend(_diff_type_fields(name, t_old, t_new))
+        moves = member_moves(t_old, t_new, *layout_indexes)
+        changes.extend(member_move_changes(name, t_old, t_new, moves))
+        changes.extend(_diff_type_fields(name, t_old, t_new, moves))
     changes.extend(_diff_type_bases(name, t_old, t_new))
     changes.extend(
         _diff_type_vtable(
@@ -688,11 +697,14 @@ def _added_field_changes(
     return changes
 
 
-def _diff_type_fields(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
-    """Diff the field lists of two record types, emitting field-level changes."""
+def _diff_type_fields(
+    name: str, t_old: RecordType, t_new: RecordType, moves: MemberMoves = NO_MOVES
+) -> list[Change]:
+    """Diff the field lists of two record types, emitting field-level changes
+    for the members *moves* does not already account for."""
     changes: list[Change] = []
-    old_fields = {f.name: f for f in t_old.fields}
-    new_fields = {f.name: f for f in t_new.fields}
+    old_fields = {f.name: f for f in t_old.fields if f.name not in moves.old}
+    new_fields = {f.name: f for f in t_new.fields if f.name not in moves.new}
     # Same qualified-identity stamp as compare.record_layout.record_layout_changes
     # above, threaded down to the field-level emitters (Codex review).
     qualified = t_new.qualified_name or t_old.qualified_name
@@ -1004,53 +1016,9 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
         if t_new is None:
             continue  # covered by TYPE_REMOVED
-        # Bare, not the qualified matching key — see _diff_types's comment.
-        name = t_old.name
-        old_fields = {f.name: f for f in t_old.fields}
-        new_fields = {f.name: f for f in t_new.fields}
-
-        for fname, f_old in old_fields.items():
-            if fname not in new_fields:
-                changes.append(
-                    make_change(
-                        ChangeKind.UNION_FIELD_REMOVED,
-                        symbol=name,
-                        name=name,
-                        detail=fname,
-                        field_name=fname,
-                        old_value=f_old.type,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
-                )
-            elif _field_type_genuinely_changed(
-                f_old.type, new_fields[fname].type, cv_facts_reliable=cv_facts_reliable
-            ):
-                changes.append(
-                    make_change(
-                        ChangeKind.UNION_FIELD_TYPE_CHANGED,
-                        symbol=name,
-                        name=name,
-                        detail=fname,
-                        field_name=fname,
-                        old_value=f_old.type,
-                        new_value=new_fields[fname].type,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
-                )
-
-        for fname, f_new in new_fields.items():
-            if fname not in old_fields:
-                changes.append(
-                    make_change(
-                        ChangeKind.UNION_FIELD_ADDED,
-                        symbol=name,
-                        name=name,
-                        detail=fname,
-                        field_name=fname,
-                        new_value=f_new.type,
-                        entity_id=t_old.entity_id or t_new.entity_id,
-                    )
-                )
+        changes.extend(
+            union_member_changes(t_old, t_new, cv_facts_reliable=cv_facts_reliable)
+        )
 
     return changes
 

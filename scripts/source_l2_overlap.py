@@ -200,6 +200,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "UNION_FIELD_ADDED",
         "UNION_FIELD_REMOVED",
         "UNION_FIELD_TYPE_CHANGED",
+        "UNION_FIRST_MEMBER_CHANGED",
         "USED_RESERVED_FIELD",
         "VAR_ACCESS_CHANGED",
         "VAR_ACCESS_WIDENED",

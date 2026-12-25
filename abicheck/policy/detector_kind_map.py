@@ -40,7 +40,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "wchar_model_changed",
             }
         ),
-        "anon_fields": frozenset({"anon_field_changed"}),
+        "anon_fields": frozenset({"anon_field_changed", "union_first_member_changed"}),
         "array_cookie": frozenset({"array_cookie_changed"}),
         "atomic_qualifier": frozenset({"atomic_qualifier_changed"}),
         "bit_int_width": frozenset({"bit_int_width_changed"}),
@@ -124,6 +124,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "union_field_added",
                 "union_field_removed",
                 "union_field_type_changed",
+                "union_first_member_changed",
                 "used_reserved_field",
             }
         ),
@@ -626,6 +627,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "union_field_added",
                 "union_field_removed",
                 "union_field_type_changed",
+                "union_first_member_changed",
                 "used_reserved_field",
             }
         ),
@@ -640,7 +642,13 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "unions": frozenset(
-            {"union_field_added", "union_field_removed", "union_field_type_changed"}
+            {
+                "field_renamed",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
+                "union_first_member_changed",
+            }
         ),
         "unnamed_types": frozenset({"unnamed_type_in_public_abi"}),
         "value_passing": frozenset({"value_abi_trait_changed"}),

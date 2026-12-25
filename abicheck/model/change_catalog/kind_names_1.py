@@ -168,6 +168,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ("UNION_FIELD_ADDED", "union_field_added", "Union field changes"),
     ("UNION_FIELD_REMOVED", "union_field_removed", None),
     ("UNION_FIELD_TYPE_CHANGED", "union_field_type_changed", None),
+    ("UNION_FIRST_MEMBER_CHANGED", "union_first_member_changed", None),
     ("TYPEDEF_BASE_CHANGED", "typedef_base_changed", "Typedef changes"),
     ("FIELD_BITFIELD_CHANGED", "field_bitfield_changed", "Bitfield changes"),
     (

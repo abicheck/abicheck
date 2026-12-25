@@ -347,7 +347,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.diff_elf_layout::_sized_rtti::affix.startswith:prefix": "platform",
     "abicheck.diff_filtering::_embedded_stdlib_fields::affix.endswith:'&'": "spelling",
     "abicheck.diff_filtering::_embedded_stdlib_fields::affix.endswith:'*'": "spelling",
-    "abicheck.diff_filtering::_filter_reserved_field_renames::affix.startswith:f'{struct_name}::'": "own_format",
     "abicheck.diff_helpers::<module>::re:'<\\\\s*(?:unnamed|anonymous)(?:\\\\s+(union|struct|class|enum)\\\\b)?'": "spelling",
     "abicheck.diff_helpers::_normalize_type_spelling::re:'[\\\\s*&]+$'": "spelling",
     "abicheck.diff_helpers::_normalize_type_spelling::re:'\\\\s*([*&])\\\\s*'": "spelling",

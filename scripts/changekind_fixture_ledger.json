@@ -1726,6 +1726,7 @@
     "tls_constant_initialization_lost",
     "toolchain_version_changed",
     "unclassified_surface_change",
+    "union_first_member_changed",
     "virtual_method_added",
     "wheel_closure_dependency_violation",
     "wheel_rpath_not_portable",

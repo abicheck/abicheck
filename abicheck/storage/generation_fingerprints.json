@@ -208,7 +208,7 @@
       "abicheck/extract/headers/clang/deleted_comparisons.py": "66ad60a7fd313c38474f708c429d15f743938c648f69e3a8c64bb13e4977cb2a",
       "abicheck/extract/headers/clang/dependent_references.py": "9b7d20271a7be0b46c281619caa80f54146a7dc76e0c4231cb4fd883c316841e",
       "abicheck/extract/headers/clang/dependent_width_arguments.py": "d3594b9b89a2bd1bccbb2faa57a81d2982c125a6ea2e340af4d8f176a88fe7f3",
-      "abicheck/extract/headers/clang/embedded_aggregates.py": "c1c08eb6b55c2ae7be542ae495d2d6c6d3499327849b90be862ad76b12aaa4b5",
+      "abicheck/extract/headers/clang/embedded_aggregates.py": "8a2c4f048bd829d4478b3a25f555d1f394848433c288fc27d0e33685fb1c6311",
       "abicheck/extract/headers/clang/enum_probe.py": "a18abf33db3df7608636b97e1ab70e702551cadbfbf1b3d7e273d7055056365c",
       "abicheck/extract/headers/clang/enums.py": "8ac1a0a67bd08ca2b01e0975fc35fe0b643774edd99f2b00d262b3579a96fcb3",
       "abicheck/extract/headers/clang/error_header_retry.py": "02ffcb788934a1f25e88f480c5ba31605a8a55991afd867f780a2e377fedadd9",
@@ -390,10 +390,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "ebcf7a4f187773419581b0da6727a8b45c769987ae72c5e57a553f8640b2d98e",
+    "fingerprint": "d9411610ec21333ede199c0eb7f8a8daa2a92bbb11fb696c4c6b378f3a73d975",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and keep the members of an unnamed aggregate that carries an attribute in clang"
   },
   "resolver": {
     "files": {

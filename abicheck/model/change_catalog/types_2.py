@@ -515,6 +515,16 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(_OBS_DH,),
     ),
     _E(
+        "union_first_member_changed",
+        _R,
+        impact="Another member is now declared first in the union. Every member still starts at offset 0, so built consumers are unaffected. A consumer that is rebuilt and writes `{value}` without naming a member initializes the new first member, with a conversion or other bits.",
+        description_template="First member of {name} changed: {old} → {new}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_DH,),
+    ),
+    _E(
         "unnamed_type_in_public_abi",
         _R,
         observable_at=(_OBS_B_ELF,),

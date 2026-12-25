@@ -38,6 +38,9 @@ merely assumed.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import cache
+
 from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
@@ -46,7 +49,9 @@ from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import EnumType, RecordType
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
+from .member_moves import member_moves
 from .pointer_layout import pointer_layout_risks
+from .record_layout import RecordLayoutIndex, record_layout_index
 
 __all__ = [
     "LAYOUT_KINDS",
@@ -117,7 +122,33 @@ def short_enum_width(values: list[int]) -> int:
     return 8
 
 
-def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
+#: The members of the new record that keep bytes the old one had.
+_KeptBytes = Callable[[RecordType, RecordType], frozenset[str]]
+
+
+def _kept_bytes(old: AbiSnapshot, new: AbiSnapshot) -> _KeptBytes:
+    """:func:`~.member_moves.member_moves` over the two snapshots, whose layout
+    indexes are built only when a record needs them."""
+
+    @cache
+    def indexes() -> tuple[RecordLayoutIndex, RecordLayoutIndex]:
+        before, after = (
+            record_layout_index(
+                side.canonical_ir,
+                side.declarations.types,
+                side.elf,
+                side.declarations.functions,
+            )
+            for side in (old, new)
+        )
+        return before, after
+
+    return lambda before, after: member_moves(before, after, *indexes()).new
+
+
+def _record_change(
+    old_rec: RecordType, new_rec: RecordType, kept_bytes: _KeptBytes
+) -> str | None:
     if old_rec.is_opaque or new_rec.is_opaque or old_rec.kind == "union":
         return None
     if old_rec.size_bits is None or old_rec.size_bits != new_rec.size_bits:
@@ -132,6 +163,9 @@ def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
         for f in new_rec.fields
         if f.name and f.name not in old_names and f.offset_bits not in old_offsets
     ]
+    if added:
+        moved = kept_bytes(old_rec, new_rec)
+        added = [name for name in added if name not in moved]
     if not added:
         return None
     return (
@@ -173,13 +207,14 @@ def build_config_sensitive_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[C
     if not layout_config_unverified(old, new):
         return []
     changes = pointer_layout_risks(old, new)
+    kept_bytes = _kept_bytes(old, new)
     old_recs = {r.qualified_name or r.name: r for r in old.declarations.types}
     for new_rec in new.declarations.types:
         key = new_rec.qualified_name or new_rec.name
         old_rec = old_recs.get(key)
         if old_rec is None:
             continue
-        why = _record_change(old_rec, new_rec)
+        why = _record_change(old_rec, new_rec, kept_bytes)
         if why:
             changes.append(
                 make_change(
