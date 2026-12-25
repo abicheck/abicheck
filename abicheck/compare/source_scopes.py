@@ -137,10 +137,15 @@ def _inline_namespaces(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
         )
 
 
-@registry.detector("source_scopes")
+def _names_moved(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
+    moved = old.cxx_source_names != new.cxx_source_names
+    return moved, None if moved else "requires a changed source name table"
+
+
+@registry.detector(
+    "source_scopes", requires_support=_names_moved, support_is_trigger=True
+)
 def diff_source_scopes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    if old.cxx_source_names == new.cxx_source_names:
-        return []
     before, after = scope_lookup(old), scope_lookup(new)
     if before is None or after is None:
         return []

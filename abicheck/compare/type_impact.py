@@ -16,7 +16,9 @@ every record or typedef that contains it. The edges are the ones
 
 A name that several declarations share is resolved by the scope it is written
 in, or by the identity the compiler recorded for the slot. When neither
-settles it every candidate is kept, so an affected symbol is never lost.
+settles it every candidate is kept, so an affected symbol is never lost. A
+candidate the identity rules out is no candidate, also when the type it does
+name was not recorded.
 """
 
 from __future__ import annotations
@@ -25,10 +27,12 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 
 from ..demangle import demangle_batch, strip_signature
-from ..diff_cxx_rules import owner_class_of
-from ..elf_symbol_filter import FUNCTION_SYMBOL_TYPES
-from ..model import AbiSnapshot, Function
+from ..diff_cxx_rules import owner_of_name
+from ..model import AbiSnapshot, Function, Param, RecordType, TypeField, Variable
+from ..model.aggregate_spelling import unnamed_member_spellings
+from ..model.availability import FactStatus
 from ..model.change import Change
+from ..model.execution_cache import memoized
 from ..model.mangled_name import itanium_scope_components_with_template_positions
 from ..model.qualified_name_split import split_top_level_scopes
 from ..model.special_member_identity import split_demangled_signature
@@ -36,14 +40,13 @@ from ..model.surface_facts import present_identities
 from ..model.synthetic_key import is_synthetic_ctor_key
 from ..model.type_identifiers import IDENT_RE, TYPE_NOISE
 from .finding_redundancy import root_type_name
-from .public_surface import observed_exports, public_variables
-from .surface_graph import fact_list
+from .public_surface import exported_surface
 from .type_symbol_disambiguation import function_scope, record_scope
-from .typedef_spelling_keys import typedef_spelling_index, typedef_target
 
 __all__ = ["TypeImpact", "add_indirect_users", "changed_type_namer"]
 
 
+@memoized(maxsize=65536)
 def _compact(text: str) -> str:
     return "".join(text.split())
 
@@ -68,6 +71,32 @@ def _tails(name: str) -> Iterable[str]:
             yield name[at + 2 :]
 
 
+def _may_name(name: str, identity: str) -> bool:
+    """Whether a type of the same leaf as *identity* can be that type: the
+    scopes agree, but for inline or unnamed ones that a side leaves out."""
+    a, b = split_top_level_scopes(name), split_top_level_scopes(identity)
+    if a[-1:] != b[-1:]:
+        return True  # An alias or another part of the spelling.
+    shorter, longer = sorted((a, b), key=len)
+    rest = iter(longer)
+    return all(part in rest for part in shorter)
+
+
+#: A written type and the identities the compiler gave it.
+_Slot = tuple[str, tuple[str, ...]]
+
+
+def _slot(entry: Param | TypeField | Variable) -> _Slot:
+    fact = entry.type_identities_fact
+    return entry.type, () if fact is None else present_identities(fact)
+
+
+def _bases(record: RecordType) -> Iterable[str]:
+    for fact in (record.bases_fact, record.virtual_bases_fact):
+        if fact is not None and fact.status is FactStatus.PRESENT:
+            yield from fact.value or ()
+
+
 def _no_scope() -> tuple[str, ...]:
     return ()
 
@@ -80,6 +109,7 @@ class TypeImpact:
         snap: AbiSnapshot,
         functions: Mapping[str, Function],
         labels: Iterable[str] = (),
+        new: AbiSnapshot | None = None,
     ) -> None:
         self._names: list[str] = []
         self._by_tail: dict[str, list[int]] = {}
@@ -87,11 +117,14 @@ class TypeImpact:
         self._templates: dict[str, list[int]] = {}
         #: node -> the nodes built out of it
         self._users: list[set[int]] = []
+        #: The nodes that are typedefs: one may share the leaf of its target.
+        self._aliases: set[int] = set()
         #: node -> bit set of the symbols that name it
         self._direct: list[int] = []
         self._symbols: list[tuple[str, str]] = []
         self._candidates_of: dict[str, tuple[tuple[int, ...], ...]] = {}
         self._reach: dict[int, int] = {}
+        self._of_owner: dict[str, set[int]] = {}
 
         declarations = snap.declarations
         records = [
@@ -100,60 +133,53 @@ class TypeImpact:
         ]
         for enum in declarations.enums:
             self._add(enum.qualified_name or enum.name, enum.name)
-        index = typedef_spelling_index(snap)
-        aliases = [
-            (self._add(key), key) for key in sorted(index.qualified | index.bare)
-        ]
+        named = {**declarations.typedefs, **declarations.typedefs_qualified}
+        aliases = [(self._add(key), key) for key in sorted(named) if named[key]]
+        self._aliases.update(node for node, _ in aliases)
         for label in labels:
             # A type a detector named but *snap* records no declaration of.
             if _compact(label) not in self._by_tail:
                 self._add(label)
         for node, rec in records:
             scope = partial(record_scope, rec)
-            slots: list[tuple[str, tuple[str, ...]]] = [
-                (fld.type, present_identities(fld.type_identities_fact))
-                for fld in rec.fields
-            ]
-            slots += [(b, ()) for b in fact_list(rec.bases_fact)]
-            slots += [(b, ()) for b in fact_list(rec.virtual_bases_fact)]
+            slots: dict[_Slot, None] = dict.fromkeys(map(_slot, rec.fields))
+            slots.update(((base, ()), None) for base in _bases(rec))
             for spelling, identities in slots:
                 for part in self._nodes(spelling, scope, identities):
                     self._users[part].add(node)
         for node, key in aliases:
-            for part in self._nodes(
-                typedef_target(snap, key), partial(_enclosing, key), ()
-            ):
+            for part in self._nodes(named[key], partial(_enclosing, key), ()):
                 self._users[part].add(node)
+        for node, rec in records:
+            for spelling in unnamed_member_spellings(rec):
+                for part in self._nodes(spelling, partial(record_scope, rec), ()):
+                    self._users[part].add(node)
         for fn in functions.values():
             scope = partial(function_scope, fn.name, fn.mangled)
-            reached = self._nodes(
+            returned = fn.return_type_identities_fact
+            result = (
                 fn.return_type,
-                scope,
-                present_identities(fn.return_type_identities_fact),
+                () if returned is None else present_identities(returned),
             )
-            for param in fn.params:
-                reached |= self._nodes(
-                    param.type, scope, present_identities(param.type_identities_fact)
-                )
+            reached: set[int] = set()
+            for spelling, identities in {result, *map(_slot, fn.params)}:
+                reached |= self._nodes(spelling, scope, identities)
             if not fn.is_static:
                 # ``this``: a member function reads and writes its own class.
                 reached |= self._owner(fn)
             self._add_symbol((fn.name, fn.mangled), reached)
-        for mangled, var in public_variables(snap).items():
+        exports, variables = exported_surface(snap, new)
+        for mangled, var in variables.items():
+            spelling, identities = _slot(var)
             self._add_symbol(
                 (var.name, mangled),
                 self._nodes(
-                    var.type,
-                    partial(function_scope, var.name, mangled),
-                    present_identities(var.type_identities_fact),
+                    spelling, partial(function_scope, var.name, mangled), identities
                 ),
             )
 
         self._add_undeclared_members(
-            sorted(
-                observed_exports(snap, FUNCTION_SYMBOL_TYPES).names
-                - {mangled for _, mangled in self._symbols}
-            )
+            sorted(exports - {mangled for _, mangled in self._symbols})
         )
 
     def _add_undeclared_members(self, exports: list[str]) -> None:
@@ -206,13 +232,15 @@ class TypeImpact:
 
     def _owner(self, fn: Function) -> set[int]:
         """The class *fn* is a member of; a namespace names no node."""
-        owner = owner_class_of(fn)
+        owner = owner_of_name(fn.name, fn.mangled)
         if owner is None:
             return set()
         parsed = itanium_scope_components_with_template_positions(fn.mangled)
         if parsed and len(parsed[0]) - 2 in parsed[1]:
             owner = "::".join(function_scope(fn.name, fn.mangled))
-        return self._nodes(owner, _no_scope, ())
+        if owner not in self._of_owner:
+            self._of_owner[owner] = self._nodes(owner, _no_scope, ())
+        return self._of_owner[owner]
 
     def _add_symbol(self, names: tuple[str, str], nodes: Iterable[int]) -> None:
         bit = 1 << len(self._symbols)
@@ -222,9 +250,6 @@ class TypeImpact:
 
     def _candidates(self, spelling: str) -> tuple[tuple[int, ...], ...]:
         """For each type name in *spelling*, the nodes it may stand for."""
-        known = self._candidates_of.get(spelling)
-        if known is not None:
-            return known
         out: list[list[int]] = []
         text = _compact(spelling) if "<" in spelling else spelling
         for match in IDENT_RE.finditer(text):
@@ -263,7 +288,17 @@ class TypeImpact:
             if self._names[node] == identity
         }
         out = set(exact)
-        for candidates in self._candidates(spelling):
+        named = self._candidates_of.get(spelling)
+        if named is None:
+            named = self._candidates(spelling)
+        for candidates in named:
+            if resolved and not exact:
+                candidates = tuple(
+                    node
+                    for node in candidates
+                    if node in self._aliases
+                    or any(_may_name(self._names[node], one) for one in resolved)
+                )
             if len(candidates) > 1:
                 if exact.intersection(candidates):
                     continue
@@ -335,6 +370,7 @@ class TypeImpact:
         return self._reach[root]
 
 
+@memoized(maxsize=4096)
 def _enclosing(name: str) -> tuple[str, ...]:
     return tuple(split_top_level_scopes(name)[:-1])
 
@@ -356,11 +392,12 @@ def changed_type_namer(
     for snap in snapshots:
         if snap is None:
             continue
-        for rec in snap.declarations.types:
+        declared = snap.declarations
+        for rec in declared.types:
             known.update((rec.name, rec.qualified_name or rec.name))
-        for enum in snap.declarations.enums:
+        for enum in declared.enums:
             known.update((enum.name, enum.qualified_name or enum.name))
-        known.update(snap.declarations.typedefs, snap.declarations.typedefs_qualified)
+        known.update(declared.typedefs, declared.typedefs_qualified)
     artifacts = demangle_batch(
         sorted({c.symbol for c in changes if c.symbol.startswith(_CLASS_ARTIFACTS)})
     )
@@ -382,6 +419,7 @@ def changed_type_namer(
 def add_indirect_users(
     affected_types: Iterable[str],
     old: AbiSnapshot,
+    new: AbiSnapshot | None,
     functions: Mapping[str, Function],
     names: Mapping[str, set[str]],
     linker_names: Mapping[str, set[str]],
@@ -389,7 +427,7 @@ def add_indirect_users(
     """Add to *names*/*linker_names*, per affected type, every symbol of *old*
     that reaches the type."""
     labels = sorted(affected_types)
-    impact = TypeImpact(old, functions, labels)
+    impact = TypeImpact(old, functions, labels, new)
     for label in labels:
         for name, mangled in impact.symbols_for(label):
             names[label].add(name)

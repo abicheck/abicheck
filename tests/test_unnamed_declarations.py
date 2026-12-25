@@ -151,6 +151,27 @@ ROWS = {
     "member_becomes_a_pointer": _in_record(
         "struct { void *a; } m;", "struct { void *a; } *m;", BREAK
     ),
+    # No member list of the record is kept where only a callback or a pointer
+    # to an empty record leads to it: the slot's own type tells.
+    "callback_result_reordered": (
+        "struct S@ { struct { int a; int b; } *(*get)(int); }; int f@(struct S@ *);",
+        "struct S@ { struct { int b; int a; } *(*get)(int); }; int f@(struct S@ *);",
+        BREAK, "c",
+    ),
+    "empty_record_filled": _in_record("struct { } *m;", "struct { int a; } *m;", BREAK, "c"),
+    # What moves the members without another declaration of any of them.
+    "padding_widened": _in_record(
+        "struct { int a : 3; int : 5; int b : 4; } m;",
+        "struct { int a : 3; int : 6; int b : 4; } m;", BREAK
+    ),
+    "inline_record_packed": _in_record(
+        "struct { char a; int b; } m; int y[3];",
+        "struct { char a; int b; } __attribute__((packed)) m; int y[3];", BREAK
+    ),
+    "packed_member_named": _in_record(
+        "struct { char a; int b; } __attribute__((packed)) m; int y[3];",
+        "struct M@ { char a; int b; } m; int y[3];", BREAK
+    ),
     "variant_added": _in_record(
         "union { struct { int a; int b; } m; } u;",
         "union { struct { int a; int b; } m; int k; } u;", SAME
@@ -318,12 +339,25 @@ def test_internal_and_private_enums_are_no_contract(tmp_path):
 
 
 @pytest.mark.known_gap_canary
-def test_the_width_of_unnamed_padding_is_not_compared(tmp_path):
-    """No producer records it: GCC writes nothing for it into debug information."""
-    text = S.format("struct { int a : 3; int : 5; int b : 4; } m;")
+def test_clang_does_not_state_a_pack_pragma(tmp_path):
+    """Its AST prints that there is one, and not the value."""
+    text = S.format("struct { char a; int b; } m; int y[3];")
+    packed = text.replace(
+        "struct { char a; int b; } m;",
+        "\n#pragma pack(push, 1)\nstruct { char a; int b; } m;\n#pragma pack(pop)\n",
+    )
     old, new = (
         _library(tmp_path / side, [edited], "c", True)
-        for side, edited in (("old", text), ("new", text.replace(": 5", ": 6")))
+        for side, edited in (("old", text), ("new", packed))
     )
-    result = run_compare_request(CompareRequest(old, new, lang="c")).diff
-    assert result.changes == []
+    found = {
+        lane: {
+            change.kind.value
+            for change in run_compare_request(
+                CompareRequest(old, new, lang="c", frontend=lane)
+            ).diff.changes
+        }
+        for lane in ("castxml", "clang")
+    }
+    assert "type_field_type_changed" in found["castxml"]
+    assert found["clang"] <= {"declaration_coordinates_shifted"}

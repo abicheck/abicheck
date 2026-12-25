@@ -57,6 +57,7 @@ from enum import StrEnum
 
 from .abi_fundamental import AbiFundamental, FundamentalEncoding
 from .availability import FactStatus
+from .execution_cache import memoized
 from .fact import Fact
 
 __all__ = [
@@ -285,6 +286,7 @@ _REGISTER_RESULTS = frozenset(
 )
 
 
+@memoized(maxsize=4096)
 def returns_scalar_register(
     abi_fact: Fact[AbiFundamental] | None, spelling: str
 ) -> bool:
@@ -298,7 +300,9 @@ def returns_scalar_register(
     """
     if abi_fact is None and spelling in ("bool", "_Bool"):
         return True
-    fact = _present(abi_fact)
+    if abi_fact is None or abi_fact.status is not FactStatus.PRESENT:
+        return False
+    fact = abi_fact.value
     return (
         fact is not None
         and not fact.lanes

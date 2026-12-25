@@ -371,6 +371,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _DWARF_SCOPE,
             "declarations.types": _DWARF_SCOPE,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "elf_deleted_fallback": _NONE,
@@ -478,6 +479,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _LOOKUP,
             "from_headers": _FROM_HEADERS,
             "surface_graph": _GRAPH,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "overload_additions": DetectorInputs(
@@ -489,7 +491,6 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "enums": DetectorInputs(
         requires=frozenset(["declarations.enums"]),
         tolerates={
-            "public_macro_constants": "only pairs the constant of an unnamed enum with the macro that replaced it; that pairing needs header evidence on both sides, which the binary projection clears together with it",
             "build_source": "optional graph evidence for public inline enum arguments",
             "canonical_ir": _CANONICAL,
             "declarations.typedefs": _LOOKUP,
@@ -507,6 +508,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "typedefs": DetectorInputs(

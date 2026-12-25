@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from typing import Any, Protocol, cast
 from xml.etree.ElementTree import Element
 
 from ...model import EnumType, RecordType, ScopeOrigin
 from ...model.resolved_type import FIELD_SLOT, slot_key
-from ..builtin_abi import builtin_type_fact
+from ..builtin_abi import BuiltinAbi, builtin_type_fact
 from ..declaration_provenance import classify_origin, is_system_header
 from .castxml.context import CastxmlParserContext
 from .castxml.resolved_slots import resolved_slot_types as castxml_slot_types
@@ -17,8 +18,28 @@ from .clang.resolved_slots import resolved_slot_types as clang_slot_types
 __all__ = ["header_resolved_slots", "state_enum_field_facts"]
 
 
+class _CastxmlParse(Protocol):
+    """What only the CastXML parser carries."""
+
+    _ctx: CastxmlParserContext
+
+
+class _ClangParse(Protocol):
+    """What only the clang parser carries: its walk of the AST.
+
+    Read directly, so a renamed attribute fails instead of reading as empty."""
+
+    builtin_abi: BuiltinAbi | None
+    _functions: list[Any]
+    _variables: list[Any]
+    _records: list[Any]
+    _explicit_specializations: list[Any]
+    _typedefs: list[Any]
+
+
 def state_enum_field_facts(
     parser: object,
+    producer: str,
     types: Iterable[RecordType],
     enums: Iterable[EnumType],
     slots: Mapping[str, str] | None,
@@ -27,8 +48,10 @@ def state_enum_field_facts(
 
     CastXML and DWARF state it; Clang's field text names only the enum, so the
     slot's resolved type finds it here."""
-    abi = getattr(parser, "builtin_abi", None)
-    if not slots or abi is None:
+    if producer != "clang" or not slots:
+        return
+    abi = cast(_ClangParse, parser).builtin_abi
+    if abi is None:
         return
     underlying = {e.qualified_name or e.name: e.underlying_type for e in enums}
     for record in types:
@@ -53,10 +76,7 @@ def _platform_convention(triple: str | None) -> str:
 def header_resolved_slots(parser: object, producer: str) -> dict[str, str] | None:
     root = getattr(parser, "_root", None)
     if producer == "castxml" and isinstance(root, Element):
-        context = getattr(parser, "_ctx", None)
-        if not isinstance(context, CastxmlParserContext):
-            return None
-        return castxml_slot_types(context)
+        return castxml_slot_types(cast(_CastxmlParse, parser)._ctx)
     if producer != "clang" or not isinstance(root, dict):
         return None
     headers = getattr(parser, "_pub_header_segs", [])
@@ -74,15 +94,16 @@ def header_resolved_slots(parser: object, producer: str) -> dict[str, str] | Non
             )
         return verdicts[file]
 
+    walked = cast(_ClangParse, parser)
     return clang_slot_types(
         root,
-        getattr(parser, "_functions", ()),
-        getattr(parser, "_variables", ()),
+        walked._functions,
+        walked._variables,
         [
-            *((entry, "") for entry in getattr(parser, "_records", ())),
-            *getattr(parser, "_explicit_specializations", ()),
+            *((entry, "") for entry in walked._records),
+            *walked._explicit_specializations,
         ],
-        getattr(parser, "_typedefs", ()),
+        walked._typedefs,
         foreign,
         _platform_convention(getattr(parser, "_target_triple", None)),
     )

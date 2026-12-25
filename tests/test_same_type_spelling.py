@@ -298,7 +298,12 @@ def test_an_unnamed_record_is_its_members(
     _build(tmp_path, headers, (source, source))
     kinds = {str(c["kind"]) for c in _compare(tmp_path, lane)}
     # DWARF drops an alias whose only use decayed; the slot then tells.
-    told = kinds & {"typedef_base_changed", "func_params_changed"}
+    # Where the members are recorded, the one that changed is named.
+    told = kinds & {
+        "typedef_base_changed",
+        "func_params_changed",
+        "type_field_type_changed",
+    }
     assert bool(told) is changed
     assert changed or kinds <= {"declaration_coordinates_shifted"}
 

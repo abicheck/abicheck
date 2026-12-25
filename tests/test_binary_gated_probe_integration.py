@@ -171,6 +171,11 @@ PROBES: dict[str, Probe] = {
         header_flags=("--set", "compile.std=c++20"),
     ),
     "method_access_changed": Probe(case="case34_access_level"),
+    "type_access_changed": _inline(
+        "struct S { struct O {}; int a; };\nint use(S*);",
+        "struct S { private: struct O {}; public: int a; };\nint use(S*);",
+        "int use(S* s) { return s->a; }",
+    ),
     "var_access_changed": _inline(
         "class S { public: static int v; int get(); };\nint use(S*);",
         "class S { public: int get(); private: static int v; };\nint use(S*);",
@@ -180,6 +185,12 @@ PROBES: dict[str, Probe] = {
         "constexpr int f(){return 1;}\nint anchor();",
         "inline int f(){return 1;}\nint anchor();",
         "int anchor(){return f();}",
+    ),
+    "func_became_consteval": _inline(
+        "constexpr int f(){return 1;}\nint anchor();",
+        "consteval int f(){return 1;}\nint anchor();",
+        "int anchor(){return f();}",
+        header_flags=("--set", "compile.std=c++20"),
     ),
     "ctor_explicit_added": Probe(case="case106_ctor_became_explicit"),
     "func_became_final": _inline(

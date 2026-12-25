@@ -4,11 +4,14 @@
 ``template <class T> struct Box { T v; };`` spells the field's type ``T``. No
 declaration has that name, and renaming the parameter changes nothing a caller
 can see, so an edge to a type node ``T`` would only make ``T -> U`` read as a
-renamed type.
+renamed type. The declaration itself still exists: a template that mentions
+nothing but its parameters keeps an edge without a target, so that the graph
+goes on listing it.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from .type_graph_index import _TEMPLATE_DECL_KINDS, _TEMPLATE_PARM_DECL_KINDS
@@ -37,8 +40,19 @@ def without_parameters(node: dict[str, Any], edges: list[TypeEdge]) -> list[Type
     }
     if not names:
         return edges
-    return [
-        edge
-        for edge in edges
-        if edge.dst.removeprefix("typename ").partition("::")[0] not in names
-    ]
+    kept = []
+    for edge in edges:
+        if edge.dst.removeprefix("typename ").partition("::")[0] in names:
+            is_type = edge.kind.startswith("TYPE_")
+            edge = replace(
+                edge,
+                dst="",
+                kind="TYPE_HAS_FIELD_TYPE" if is_type else "DECL_HAS_TYPE",
+                role="",
+                dst_file="",
+                resolution="",
+                dst_tu_local=False,
+                argument_callees=(),
+            )
+        kept.append(edge)
+    return kept

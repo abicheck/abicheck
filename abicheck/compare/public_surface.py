@@ -43,6 +43,7 @@ from ..elf_symbol_filter import (
     is_abi_relevant_elf_symbol,
 )
 from ..model import is_cxx_runtime_library
+from ..model.execution_cache import MISSING, request_key
 from ..model.surface_facts import (
     is_abi_visible,
     is_export_table_only_record,
@@ -60,6 +61,7 @@ from .implicit_member_surface import (
 from .linkage_flip import join_function_linkage_flips, join_variable_linkage_flips
 from .structor_variants import admit_exported_metadata, admit_exported_variants
 from .surface_reconcile import (
+    PAIR_MEMO,
     RECONCILED_FUNCTIONS,
     RECONCILED_VARIABLES,
     cached_reconciliation,
@@ -69,6 +71,11 @@ from .surface_reconcile import (
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, Variable
+
+
+#: What reconciling a pair read of its old side, for later readers of the pair.
+_OLD_EXPORTS = request_key(slot="old_exported_functions")
+_OLD_VARIABLES = request_key(slot="old_public_variables")
 
 
 def should_filter_transitive_runtime_symbols(snap: AbiSnapshot) -> bool:
@@ -181,6 +188,20 @@ def impact_candidate_functions(snap: AbiSnapshot) -> dict[str, Function]:
     }
 
 
+def exported_surface(
+    old: AbiSnapshot, new: AbiSnapshot | None = None
+) -> tuple[frozenset[str], dict[str, Variable]]:
+    """The exported function names and the public variables of *old*, read once
+    where *old* was already reconciled with *new*."""
+    exports = PAIR_MEMO.peek(old, _OLD_EXPORTS, pin=new)
+    if exports is MISSING:
+        exports = observed_exports(old, FUNCTION_SYMBOL_TYPES)
+    variables = PAIR_MEMO.peek(old, _OLD_VARIABLES, pin=new)
+    if variables is MISSING:
+        variables = public_variables(old)
+    return exports.names, variables
+
+
 def _full_map_alias_resolver(
     full_map: dict[str, Function],
 ) -> Callable[[str, Function], Function | None]:
@@ -238,6 +259,7 @@ def reconciled_function_surfaces(
         return cached
     old_exported = observed_exports(old, FUNCTION_SYMBOL_TYPES)
     new_exported = observed_exports(new, FUNCTION_SYMBOL_TYPES)
+    PAIR_MEMO.put(old, _OLD_EXPORTS, old_exported, pin=new)
     result = reconcile_surfaces(
         public_functions(old),
         public_functions(new),
@@ -299,9 +321,10 @@ def reconciled_variable_surfaces(
         return cached
     old_exported = observed_exports(old, VARIABLE_SYMBOL_TYPES)
     new_exported = observed_exports(new, VARIABLE_SYMBOL_TYPES)
+    old_variables = PAIR_MEMO.put(old, _OLD_VARIABLES, public_variables(old), pin=new)
     result = admit_exported_metadata(
         *reconcile_surfaces(
-            public_variables(old),
+            old_variables,
             public_variables(new),
             old_all=old.variable_map,
             new_all=new.variable_map,

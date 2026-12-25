@@ -111,6 +111,7 @@ from ..compare.surface_graph import (
     referenced_identifiers_by_node,
 )
 from ..diff_cxx_rules import owner_class_of
+from ..model.aggregate_spelling import member_type_spellings
 from ..model.availability import FactStatus
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.edge_coverage import EdgeAnswer
@@ -259,9 +260,8 @@ def _referenced_identifiers_for_function(
 def _referenced_identifiers_for_variable(
     refs: ReferencedIdentifiers, node_id: str, var: Variable
 ) -> set[str]:
-    """*var*'s own referenced type identifiers -- see
-    :func:`_referenced_identifiers_for_function`'s docstring for the same
-    collision-fallback rationale, applied to a variable's own type."""
+    """*var*'s own referenced type identifiers, by the collision fallback of
+    :func:`_referenced_identifiers_for_function`."""
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
         return cached
@@ -271,16 +271,16 @@ def _referenced_identifiers_for_variable(
 def _referenced_identifiers_for_record(
     refs: ReferencedIdentifiers, node_id: str, rec: RecordType
 ) -> set[str]:
-    """The record's referenced types, including exact witnessed base patterns
-    and the identities the compiler resolved each field to."""
-    idents = {*(rec.instantiated_base_patterns or ()), *field_identities(rec)}
+    """The types *rec* refers to, with its base patterns and field identities."""
+    idents = set(rec.instantiated_base_patterns or ())
+    if any(f.type_identities_fact is not None for f in rec.fields):
+        idents.update(field_identities(rec))
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
         return cached | idents
-    for f in rec.fields:
-        idents |= _type_identifiers(f.type)
-    for base in (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact)):
-        idents |= _type_identifiers(base)
+    bases = (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact))
+    for spelling in (*member_type_spellings(rec), *bases):
+        idents |= _type_identifiers(spelling)
     return idents
 
 

@@ -19,8 +19,16 @@ _NAMED_AFTER_CLASS = ("Constructor", "Destructor")
 def name_typedef_owned_records(
     typedefs: Iterable[Element], id_map: Mapping[str, Element]
 ) -> None:
-    """Name each unnamed record after the first typedef that declares it."""
+    """Name each unnamed record after the first typedef that declares it.
+
+    Not where C, whose tags have a name space of their own (C17 6.2.3), gives
+    that name to another tag: the two types would share it."""
     named = set()
+    tags = {
+        (element.get("context"), element.get("name"))
+        for element in id_map.values()
+        if element.tag in (*_RECORDS, "Enumeration") and element.get("name")
+    }
     for typedef in typedefs:
         name = typedef.get("name")
         target = id_map.get(typedef.get("type", ""))
@@ -33,6 +41,7 @@ def name_typedef_owned_records(
             target = id_map.get(target.get("type", ""))
         if (
             name
+            and (typedef.get("context"), name) not in tags
             and target is not None
             and target.tag in _RECORDS
             and target.get("name") == ""
@@ -42,10 +51,12 @@ def name_typedef_owned_records(
             named.add(target.get("id", ""))
     if not named:
         return
-    for element in id_map.values():
+    # Only elements with an id are in the map: a record or its constructor belongs
+    # to one place, unlike an ``Argument``, which several functions share.
+    for structor in id_map.values():
         if (
-            element.tag in _NAMED_AFTER_CLASS
-            and not element.get("name")
-            and element.get("context") in named
+            structor.tag in _NAMED_AFTER_CLASS
+            and not structor.get("name")
+            and structor.get("context") in named
         ):
-            element.set("name", id_map[element.get("context", "")].get("name", ""))
+            structor.set("name", id_map[structor.get("context", "")].get("name", ""))

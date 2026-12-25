@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING
 from ..elf_symbol_filter import VARIABLE_SYMBOL_TYPES, exported_symbol_names
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.execution_cache import memoized
 from ..name_classification import canonicalize_type_name, func_signature_cv_only_differ
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -140,6 +141,7 @@ def _closing(tokens: Sequence[str], start: int) -> int:
     return len(tokens)
 
 
+@memoized(maxsize=65536)
 def qualifiers_differ_behind_pointer(old: str | None, new: str | None) -> bool:
     """Whether two types differ, and only in qualifiers behind an indirection."""
     if not old or not new or old == new or "?" in old + new:
@@ -175,6 +177,7 @@ def _void_pointer_grade(
     return Verdict.COMPATIBLE_WITH_RISK if relaxed else None
 
 
+@memoized(maxsize=65536)
 def _slot_grade(
     old: str, new: str, functions: frozenset[str] | None, *, result: bool
 ) -> tuple[Verdict, str] | None:

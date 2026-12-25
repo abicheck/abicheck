@@ -35,7 +35,8 @@ from ....model.resolved_type import (
     slot_key,
 )
 from ..convention_macros import stored_convention_macros
-from .ast_inner import ast_inner
+from .ast_inner import ast_inner, stated_flag
+from .member_layout import layout_attributes
 from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
 from .var_alignment import alias_alignment_bits
@@ -86,8 +87,7 @@ _DEFAULT_CONVENTIONS = frozenset({"cdecl"})
 _MAX_DEPTH = 64
 #: How Clang prints a member's unnamed class or enum, and the word that stands for it.
 _UNNAMED_TEXT = re.compile(
-    r"(?:struct|union|class|enum) \((?:unnamed|anonymous)[^()]*\)|"
-    r"\((?:unnamed|anonymous)[^()]*\)"
+    r"(?:(?:struct|union|class|enum) )?(?:\w+::)*\((?:unnamed|anonymous)[^()]*\)"
 )
 _UNNAMED = "abicheck_unnamed_member"
 
@@ -186,7 +186,7 @@ class _Resolver(NameLookup):
         if convention not in self.default_conventions:
             suffix += f" __attribute__(({convention}))"
         types = [self.tree(child, depth + 1) for child in children]
-        return function(types[0], types[1:], bool(node.get("variadic")), suffix)
+        return function(types[0], types[1:], stated_flag(node, "variadic"), suffix)
 
     def _declared(self, node: dict[str, Any], depth: int) -> RType:
         entity = self.scopes.by_id.get(str((node.get("decl") or {}).get("id")))
@@ -263,40 +263,51 @@ class _Resolver(NameLookup):
         if (
             depth > _MAX_DEPTH
             or not node.get("completeDefinition")
-            or _attributes(node)
             or node.get("bases")
         ):
             raise Unresolved
+        stated = layout_attributes(node)
+        head = f"[{stated}]" if stated else ""
         members = []
         scope = self.scopes.record_scopes.get(str(node.get("id")), entity.scope)
-        nested: dict[str, str] = {}
+        unnamed: dict[str, Any] | None = None
         for child in ast_inner(node):
             if not isinstance(child, dict):
                 continue
             if child.get("kind") in ("CXXRecordDecl", "RecordDecl", "EnumDecl"):
                 if not child.get("name"):
-                    member = self.scopes.by_id[str(child.get("id"))]
-                    shape = leaf(self._shape(member, depth + 1))
-                    nested = {_UNNAMED: self.argument_text(shape)}
+                    unnamed = child
                 continue
             if child.get("kind") != "FieldDecl":
                 continue
-            if _attributes(child):
-                raise Unresolved
             width = ""
             if child.get("isBitfield"):
                 values = [c.get("value") for c in ast_inner(child) if c]
                 width = str(values[0]) if values else "?"
-            info = child.get("type") or {}
-            written = str(info.get("qualType"))
-            if "(unnamed" in written or "(anonymous" in written:
-                written = _UNNAMED_TEXT.sub(_UNNAMED, written)
-                rtype = parse_type(written, scope, self, bindings=nested)
-            else:
-                rtype = self.slot(info, scope, self.scopes.positions[id(child)])
-            text = render(rtype)
-            members.append(f"{child.get('name', '')}:{width}:{text};")
-        return f"{node.get('tagUsed', 'struct')}{{{''.join(members)}}}"
+            text = render(self.member(child, scope, unnamed, depth))
+            placed = width + layout_attributes(child, text)
+            members.append(f"{child.get('name', '')}:{placed}:{text};")
+        return f"{node.get('tagUsed', 'struct')}{head}{{{''.join(members)}}}"
+
+    def member(
+        self,
+        node: dict[str, Any],
+        scope: Scope,
+        unnamed: dict[str, Any] | None,
+        depth: int = 0,
+    ) -> RType:
+        """The type of a data member; *unnamed* is the class or enum without a
+        name declared last before it, which its type text can only point at."""
+        info = node.get("type") or {}
+        written = str(info.get("qualType"))
+        if "(unnamed" not in written and "(anonymous" not in written:
+            return self.slot(info, scope, self.scopes.positions[id(node)])
+        if unnamed is None:
+            raise Unresolved
+        declared = self.scopes.by_id[str(unnamed.get("id"))]
+        shape = self.argument_text(leaf(self._shape(declared, depth + 1)))
+        written = _UNNAMED_TEXT.sub(_UNNAMED, written)
+        return parse_type(written, scope, self, bindings={_UNNAMED: shape})
 
     def arguments(self, entity: Entity) -> tuple[str, ...]:
         """A specialization's canonical arguments, defaults included."""
@@ -651,8 +662,9 @@ def _added_qualifiers(written: str, alias: Entity) -> list[str]:
 
 def _fields(
     scopes: TypeScopes, record: dict[str, Any], depth: int = 0
-) -> Iterator[tuple[dict[str, Any], Scope]]:
-    """The named fields, those of unnamed members included."""
+) -> Iterator[tuple[dict[str, Any], Scope, dict[str, Any] | None]]:
+    """The named fields, those of unnamed members included, each with the last
+    class or enum without a name declared before it."""
     scope = scopes.record_scopes.get(str(record.get("id")))
     if scope is None or depth > 16:
         return
@@ -660,12 +672,12 @@ def _fields(
     for child in ast_inner(record):
         if not isinstance(child, dict):
             continue
-        if child.get("kind") in ("CXXRecordDecl", "RecordDecl"):
+        if child.get("kind") in ("CXXRecordDecl", "RecordDecl", "EnumDecl"):
             if not child.get("name"):
                 unnamed = child
         elif child.get("kind") == "FieldDecl":
             if child.get("name"):
-                yield child, scope
+                yield child, scope, unnamed
             elif child.get("isImplicit") and unnamed is not None:
                 yield from _fields(scopes, unnamed, depth + 1)
 
@@ -689,10 +701,19 @@ def resolved_slot_types(
     conflicts: set[str] = set()
 
     def record(
-        key: str, node: Any, info: Any, scope: Scope, *, adjust: bool = False
+        key: str,
+        node: Any,
+        info: Any,
+        scope: Scope,
+        *,
+        adjust: bool = False,
+        unnamed: dict[str, Any] | None = None,
     ) -> None:
         try:
-            rtype = resolver.slot(info, scope, scopes.positions[id(node)])
+            if unnamed is None:
+                rtype = resolver.slot(info, scope, scopes.positions[id(node)])
+            else:
+                rtype = resolver.member(node, scope, unnamed)
         except (Unresolved, RecursionError):
             conflicts.add(key)
             return
@@ -744,9 +765,9 @@ def resolved_slot_types(
             )
         except Unresolved:
             continue
-        for child, scope in _fields(scopes, entry.node):
+        for child, scope, unnamed in _fields(scopes, entry.node):
             key = slot_key(FIELD_SLOT, owner, str(child["name"]))
-            record(key, child, child.get("type"), scope)
+            record(key, child, child.get("type"), scope, unnamed=unnamed)
     for entry in aliases:
         entity = scopes.by_id.get(str(entry.node.get("id")))
         if entity is None or entry.in_template or foreign(entry.file):

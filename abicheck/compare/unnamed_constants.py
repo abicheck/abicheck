@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pair the constants of unnamed enums with what declares them on the other side.
 
-``enum { MAX = 16 };`` gives source one name, ``MAX``. Naming the enum, or
-defining ``MAX`` as a macro, keeps that name and its value, so a constant is
-paired with whatever still declares it instead of reading as removed.
+``enum { MAX = 16 };`` gives source one name, ``MAX``. Naming the enum keeps
+that name and its value, so a constant is paired with the enum that still
+declares it instead of reading as removed. A constant that is no enumerator any
+more is a changed form, which ``compare/constant_forms`` alone answers for.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 
 from ..model.entities import EnumMember, EnumType
+from ..model.execution_cache import memoized
 from ..model.snapshot import AbiSnapshot
 from ..model.unnamed_enums import (
     ENUMERATOR_PREFIX,
@@ -59,7 +61,7 @@ def _shared(side: list[EnumType], other: Iterable[EnumType]) -> list[EnumType]:
 def _declared_elsewhere(
     side: list[EnumType], other: list[EnumType], snapshot: AbiSnapshot
 ) -> list[EnumType]:
-    """The unnamed constants of *other* that *side* declares in another way."""
+    """The unnamed constants of *other* that a named enum of *side* declares."""
     keys = {_key(e) for e in side}
     wanted = [e for e in other if is_unnamed_enumerator(e) and _key(e) not in keys]
     if not wanted:
@@ -72,21 +74,14 @@ def _declared_elsewhere(
         scope = "" if in_c else _scope(enum)
         for member in enum.members:
             named[scope, member.name] = member.value, enum
-    macros = snapshot.public_macro_constants or {}
     found = []
     for enum in wanted:
         constant, scope = enum.members[0].name, _scope(enum)
         declared = named.get((scope, constant))
-        if declared is not None:
-            value, owner = declared
-            width = owner.underlying_type
-        else:
-            macro = _integer(macros.get(constant)) if not scope else None
-            if macro is None:
-                continue
-            value, width = macro, enum.underlying_type
-        if enum.underlying_type == "?":
-            width = "?"
+        if declared is None:
+            continue
+        value, owner = declared
+        width = "?" if enum.underlying_type == "?" else owner.underlying_type
         found.append(
             replace(enum, members=[EnumMember(constant, value)], underlying_type=width)
         )
@@ -97,17 +92,11 @@ def _scope(enum: EnumType) -> str:
     return _key(enum).rpartition("::")[0]
 
 
-def _integer(text: str | None) -> int | None:
-    try:
-        return int((text or "").strip("() "), 0)
-    except ValueError:
-        return None
-
-
-def record_owner(enum: EnumType) -> str | None:
-    """The record whose member has the unnamed enum of *enum* as its type.
+@memoized(maxsize=4096)
+def record_owner(enum_name: str) -> str | None:
+    """The record whose member has the unnamed enum *enum_name* as its type.
 
     Debug information names no other declaration that leads to the constant.
     """
-    scope, found, _ = enum.name.rpartition("::" + ENUMERATOR_PREFIX)
+    scope, found, _ = enum_name.rpartition("::" + ENUMERATOR_PREFIX)
     return scope if found else None

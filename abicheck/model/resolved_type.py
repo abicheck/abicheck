@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .execution_cache import memoized
 from .int_spelling import canonical_int_spelling
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "FIELD_SLOT",
     "RETURN_SLOT",
     "TYPEDEF_SLOT",
+    "UNNAMED_RECORD",
     "VARIABLE_SLOT",
     "RType",
     "Unresolved",
@@ -79,6 +81,7 @@ def typedef_of_slot(key: str) -> str | None:
     return alias if separator and slot == TYPEDEF_SLOT else None
 
 
+@memoized(maxsize=1024)
 def parameter_slot(index: int) -> str:
     return f"param{index}"
 
@@ -172,9 +175,10 @@ def render(rtype: RType) -> str:
     return f"{render(rtype[2])}{kind}{cv}"
 
 
-_UNNAMED_RECORD = re.compile(r"\b(?:struct|class|union)(?:\[[^\]]*\])?\{")
+#: The head of a record that is written out by its members.
+UNNAMED_RECORD = re.compile(r"\b(?:struct|class|union)(?:\[[^\]]*\])?\{")
 
 
 def spells_unnamed_record(text: str) -> bool:
     """Whether *text* spells a record by its members, for want of a name."""
-    return _UNNAMED_RECORD.search(text) is not None
+    return UNNAMED_RECORD.search(text) is not None

@@ -618,6 +618,7 @@ class TestSupportPredicateSemantics:
             "castxml_source_contracts",
             "public_macro_constants",
             "public_macro_enumerators",
+            "source_scopes",
         }
 
         gated = {

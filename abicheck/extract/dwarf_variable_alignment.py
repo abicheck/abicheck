@@ -187,6 +187,26 @@ def record_alignment(die: Any) -> int:
     return known.of(die)
 
 
+def alignment_beyond_members(die: Any) -> int:
+    """The alignment in bytes the record *die* states if the types of its
+    members do not already give it, ``0`` otherwise."""
+    own = attr_int(die, "DW_AT_alignment")
+    if own <= 0:
+        return 0
+    held = [
+        _member_type(child, getattr(die, "cu", None))
+        for child in die.iter_children()
+        if child.tag == "DW_TAG_member"
+    ]
+    given = [
+        record_alignment(target)
+        if target is not None and target.tag in _RECORDS
+        else _type_bytes(target)
+        for target in held
+    ]
+    return own if 0 in given or own > max(given, default=1) else 0
+
+
 def _extends_alignment(cu: Any) -> bool | None:
     """:func:`_states_alignments` for a unit before DWARF 5 that names its
     producer, ``None`` for one that does not."""

@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 import pytest
 
+from abicheck.checker_policy import API_BREAK_KINDS, BREAKING_KINDS
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 pytestmark = [
@@ -348,6 +349,12 @@ _MEMBERS = {
 }
 
 
+def _gating(found: dict[str, set[str]]) -> set[str]:
+    """The kinds of *found* that are a break wherever they are reported."""
+    breaking = {kind.value for kind in BREAKING_KINDS | API_BREAK_KINDS}
+    return breaking & found.keys()
+
+
 @pytest.mark.parametrize("frontend", [*FRONTENDS, "hybrid"])
 @pytest.mark.parametrize("name", _MEMBERS)
 def test_lost_special_member_is_a_break_only_if_the_client_fails(
@@ -367,13 +374,32 @@ def test_lost_special_member_is_a_break_only_if_the_client_fails(
             ).returncode
             == 0
         )
+    # A constructor also ends member-wise initialization, with a finding of its own.
+    aggregate = [
+        subprocess.run(
+            ["g++", "-std=c++17", "-fsyntax-only", "-x", "c++", "-"],
+            input=f'#include "{tmp_path / side / "api.h"}"\n#include <type_traits>\n'
+            "static_assert(std::is_aggregate_v<S>);\n",
+            check=False,
+            capture_output=True,
+            text=True,
+        ).returncode
+        == 0
+        for side in ("old", "new")
+    ]
     # The library is the same on both sides; only what the header offers moves.
     shutil.copy(tmp_path / "old/liba.so", tmp_path / "new/liba.so")
 
-    verdict, _ = _compare(tmp_path, frontend)
+    verdict, found = _compare(tmp_path, frontend)
 
     assert compiles[0]
-    assert (verdict in {"API_BREAK", "BREAKING"}) is not compiles[1]
+    loses_members = aggregate == [True, False] and compiles[1]
+    if loses_members:
+        assert found.pop("aggregate_initialization_lost") == {"S"}
+        assert verdict == "API_BREAK"
+        assert not _gating(found), found
+    else:
+        assert (verdict in {"API_BREAK", "BREAKING"}) is not compiles[1]
 
 
 @pytest.mark.parametrize("frontend", FRONTENDS)

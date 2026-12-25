@@ -25,7 +25,7 @@ from .compare.exported_by_mangled import (
     dual_abi_function_churn,
     exported_functions_by_mangled,
 )
-from .compare.nameless_types import respelled_members
+from .compare.named_inline_members import respelled_members
 from .compare.naming_conventions import INLINE_NAMESPACE_MOVE, _strip_inline_ns
 from .compare.platform_export_delta import (
     both_export_tables_read as _both_export_tables_read,

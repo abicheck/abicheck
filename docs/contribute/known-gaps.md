@@ -213,10 +213,10 @@ dependency walk and debug roots to every member. No open gap remains.
 
 #### An unnamed record keeps no offsets, and a few declarations of one are still read by name (2026-12-25)
 
-**Status (2026-12-25): OPEN.** Every producer records the members of an unnamed record as kind, order, types and bit widths, which decides every reorder, retype, addition and removal. It does not record offsets, so an edit that moves members through anything else is not seen: the width of an unnamed padding bit-field, or a packing or alignment attribute that leaves the outer record's size and offsets as they were. Two CastXML and DWARF limits remain beside it.
+**Status (2026-12-25): OPEN.** Every producer records the members of an unnamed record as kind, order, types and bit widths, which decides every reorder, retype, addition and removal; the resolved type of the slot decides an edit that moves members without another declaration. clang does not print the value of `aligned` or `#pragma pack`, so such an edit is not seen from clang headers alone. One CastXML limit remains beside it.
 
-`false-clean` — an unnamed record's padding width and packing are not compared; CastXML in C drops the members of a named record that only a pointer member reaches. The other residuals keep a finding. [Full write-up](known-gaps/unnamed-records-keep-no-offsets.md)
-<!-- canary: tests/test_unnamed_declarations.py::test_the_width_of_unnamed_padding_is_not_compared -->
+`false-clean` — an alignment attribute or pack pragma on an unnamed record is not compared from clang headers alone; CastXML in C drops the members of a named record that only a pointer member reaches. The other residuals keep a finding. [Full write-up](known-gaps/unnamed-records-keep-no-offsets.md)
+<!-- canary: tests/test_unnamed_declarations.py::test_clang_does_not_state_a_pack_pragma -->
 
 #### The standing-inventory headline folds observed compatible findings into one clause (2026-10-28)
 

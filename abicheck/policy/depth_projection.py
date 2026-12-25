@@ -120,9 +120,7 @@ reads back out of them), ``kabi``/``sycl``/``python_ext``/``numpy_capi``,
 ``dependency_info``, ``fact_provenance``/``ast_*``/entity-id maps, and
 ``elf_only_mode`` (left exactly as resolved except where the no-DWARF
 branch sets it ``True`` itself, matching the reference implementation's
-identical choice at its own L0). A future extension of this module's scope
-is real, separately-justified work, not a residual of this docstring's own
-account.
+identical choice at its own L0).
 """
 
 from __future__ import annotations
@@ -143,6 +141,7 @@ from .depth_projection_declarations import (
     align_projected_dwarf_signatures,
     binary_level_declarations,
     declared_functions_kept,
+    dwarf_slot_types,
     exported_or_pure_claimed,
     pair_layout_scope,
 )
@@ -429,6 +428,8 @@ def _strip_header_and_above_evidence(
     # cleared unconditionally alongside it, not gated on `dwarf_sourced`,
     # matching `constants`' own unconditional clear two lines up.
     snap.declarations.constant_entity_ids = {}
+    if snap.from_headers and not dwarf_sourced:
+        snap.resolved_slot_types = dwarf_slot_types(snap)
     snap.from_headers = False
     snap.python_api = None
     # `_attach_header_graph`'s own docstring: "the header-only (L2) semantic graph" -- an L2 fact like the others above,
@@ -440,12 +441,10 @@ def _strip_header_and_above_evidence(
     snap.cxx_witnessed_base_members = None
     snap.cxx_inline_reach = None
     snap.module_reexports = snap.public_record_reexports = None
-    snap.resolved_slot_types = snap.resolved_slot_types if dwarf_sourced else None
     snap.castxml_source_contracts = None
     snap.public_macro_constants = None
     snap.cxx_concept_header_scan = None
-    snap.scope_fallback = None
-    snap.cxx_deduction_guides = None
+    snap.scope_fallback = snap.cxx_deduction_guides = None
     snap.cxx_source_names = None
     snap.cxx_concept_constraints = snap.cxx_template_defaults = snap.std_reexports = (
         None

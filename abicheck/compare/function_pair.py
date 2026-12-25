@@ -178,7 +178,10 @@ def compare_function_pair(
         )
     old = signatures[0].signature_for(f_old)
     new = signatures[1].signature_for(f_new)
-    if is_same_implicit_transfer(mangled, f_old, f_new):
+    if (old.param_types, old.param_kinds) != (
+        new.param_types,
+        new.param_kinds,
+    ) and is_same_implicit_transfer(mangled, f_old, f_new):
         new = replace(new, param_types=old.param_types, param_kinds=old.param_kinds)
     if snapshots is not None:
         old, new = _contextual_gcc_calling_abi(mangled, old, new, snapshots)
@@ -220,7 +223,9 @@ def compare_function_pair(
                 change = i386_transport_change(mangled, f_old, f_new, *snapshots)
         if change is not None:
             changes.append(change)
-    if is_internal_free_function(f_old) or is_internal_free_function(f_new):
+    if any(c.kind == ChangeKind.FUNC_LANGUAGE_LINKAGE_CHANGED for c in changes) and (
+        is_internal_free_function(f_old) or is_internal_free_function(f_new)
+    ):
         # Language linkage names an external symbol; this side has none.
         changes = [
             c for c in changes if c.kind != ChangeKind.FUNC_LANGUAGE_LINKAGE_CHANGED

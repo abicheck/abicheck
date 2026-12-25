@@ -20,11 +20,14 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
+from ..diff_helpers import unplaced_unnamed
 from ..model import AbiSnapshot, Function
+from ..model.aggregate_spelling import aggregate_type_spellings
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.entities import EmbeddedAggregate
 from ..model.execution_cache import memoized_property
 from ..model.resolved_type import (
     FIELD_SLOT,
@@ -33,10 +36,16 @@ from ..model.resolved_type import (
     VARIABLE_SLOT,
     parameter_slot,
     slot_key,
-    spells_unnamed_record,
     typedef_of_slot,
 )
+from ..model.source_name_table import INLINE_NAMESPACE, family_rows
 from ..name_classification import canonicalize_type_name
+from .embedded_aggregates import shape_changes
+from .unnamed_layout import (
+    canonical_record_text,
+    keeps_member_layout,
+    tells_a_break,
+)
 
 __all__ = [
     "ResolvedSlots",
@@ -80,6 +89,11 @@ _OPEN_BOUND = re.compile(r"(?<=[^\]])\[0\](?=(?:\[\d+\])*$)")
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
 
 
+def _written(spelling: str) -> str:
+    """*spelling* without the place of a type that has no name in it."""
+    return canonicalize_type_name(unplaced_unnamed(spelling))
+
+
 def _extra_words(spelling: str) -> list[str]:
     return sorted(w.strip("_") for w in _UNRESOLVED_WORDS.findall(spelling))
 
@@ -91,7 +105,6 @@ class ResolvedSlots:
         self.old: Mapping[str, str] = old.resolved_slot_types or {}
         self.new: Mapping[str, str] = new.resolved_slot_types or {}
         self._sides = (old, new)
-        self.headers = old.from_headers
         #: Two producers may write one type two ways, so only one producer's
         #: texts prove a difference.
         self.one_producer = (
@@ -116,6 +129,30 @@ class ResolvedSlots:
             if self.old[key] != self.new[key]
             and (alias := typedef_of_slot(key)) is not None
         )
+
+    @memoized_property
+    def _inline_namespaces(self) -> tuple[list[str], list[str]]:
+        """Each side's inline namespaces, a nested one before its own scope."""
+        old, new = (
+            sorted(
+                family_rows(side.cxx_source_names or {}, INLINE_NAMESPACE),
+                key=len,
+                reverse=True,
+            )
+            for side in self._sides
+        )
+        return old, new
+
+    def _comparable(self, text: str, other: int) -> str:
+        """*text* without the namespaces that are inline on side *other*.
+
+        CastXML leaves out a namespace that is inline, so one type is ``a::S``
+        while ``a::v1`` is inline and ``a::v1::S`` once it is not."""
+        for name in self._inline_namespaces[other]:
+            if name in text:
+                scope, found, _ = name.rpartition("::")
+                text = re.sub(rf"(?<![\w:]){re.escape(name)}::", scope + found, text)
+        return text
 
     def same(self, key: str, written_old: str, written_new: str) -> bool:
         """Whether the slot provably has one type on both sides."""
@@ -171,14 +208,14 @@ class ResolvedSlots:
     def hides_parameter_change(self, symbol: str) -> bool:
         """Whether a parameter kept its spelling and provably changed its type,
         so the list cannot be judged by the spellings that differ."""
+        if not self.old or not self.new:
+            return False
         before, after = (side.get(symbol) for side in self.functions)
         return (
             before is not None
             and after is not None
             and any(
-                self.resolved_change(
-                    slot_key(parameter_slot(i), symbol), p.type, q.type
-                )
+                self.resolved_change((parameter_slot(i), symbol), p.type, q.type)
                 for i, (p, q) in enumerate(zip(before.params, after.params))
             )
         )
@@ -191,25 +228,54 @@ class ResolvedSlots:
         return key in self.old and key in self.new
 
     def resolved_change(
-        self, key: str, written_old: str, written_new: str
+        self, slot: tuple[str, ...], written_old: str, written_new: str
     ) -> tuple[str, str] | None:
-        """Both types of a slot whose one spelling names two types.
+        """Both types of a slot (:func:`slot_key`'s arguments) whose one spelling
+        names two types.
 
         ``None`` too when an alias the spelling mentions was itself retargeted:
-        that is reported once, on the alias. A header declares every unnamed
-        record it uses, so its members are compared there; DWARF may keep
-        nothing but the slot."""
-        if not self.one_producer:
+        that is reported once, on the alias. A slot whose unnamed record both
+        sides kept the members of is :meth:`record_beyond_members`' to answer."""
+        if not self.one_producer or not self.old or not self.new:
             return None
+        key = slot_key(*slot)
         before, after = self.old.get(key), self.new.get(key)
         if (
             before is None
             or after is None
-            or before == after
-            or canonicalize_type_name(written_old)
-            != canonicalize_type_name(written_new)
-            or (self.headers and spells_unnamed_record(before + after))
+            or canonical_record_text(before) == canonical_record_text(after)
+            or self._comparable(before, 1) == self._comparable(after, 0)
+            or _written(written_old) != _written(written_new)
             or not self.changed_aliases.isdisjoint(_IDENTIFIER.findall(written_old))
+        ):
+            return None
+        return before, after
+
+    def record_beyond_members(
+        self,
+        key: str,
+        old: EmbeddedAggregate,
+        new: EmbeddedAggregate,
+        respelled: Callable[[str], bool] = lambda _path: False,
+    ) -> tuple[str, str] | None:
+        """Both types of a slot whose unnamed record changed in a way that the
+        comparison of its members, *old* and *new*, does not call a break: an
+        attribute that moves them, or a member's type of the same spelling.
+        *respelled* says that the member at a path only got or lost a name."""
+        before, after = self.old.get(key), self.new.get(key)
+        if (
+            not self.one_producer
+            or before is None
+            or after is None
+            or keeps_member_layout(before, after)
+            or tells_a_break(
+                c
+                for c in shape_changes("", old, new)
+                if not respelled(c.field_name or "")
+            )
+            or not self.changed_aliases.isdisjoint(
+                _IDENTIFIER.findall(" ".join(aggregate_type_spellings(old)))
+            )
         ):
             return None
         return before, after
@@ -228,6 +294,8 @@ def _respelled(change: Change, slots: ResolvedSlots) -> bool:
         return slots.same_alias(change.qualified_name or symbol, before, after)
     owner, field = change.qualified_name or symbol, change.field_name
     if change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED:
+        if before == after:
+            return False  # one type, whose size in the debug information changed
         head, _, member = symbol.rpartition("::")
         field = field or member
         outer, _, leaf = owner.rpartition("::")
@@ -254,6 +322,8 @@ def drop_same_type_respellings(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without the retypes whose slots kept their type."""
+    if not any(change.kind in _KINDS for change in changes):
+        return changes
     if not old.resolved_slot_types or not new.resolved_slot_types:
         return changes
     slots = ResolvedSlots(old, new)
