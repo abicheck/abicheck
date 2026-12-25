@@ -133,7 +133,7 @@ _DEFAULT_CHAR_SIGNED: dict[str, bool] = {
 }
 
 
-def _char_signedness(meta: AdvancedDwarfMetadata) -> tuple[bool, str] | None:
+def char_signedness(meta: AdvancedDwarfMetadata) -> tuple[bool, str] | None:
     """(plain char is signed, label) for one side, or None when unknown.
 
     Prefer the observed plain-char base type. Mixed encodings or a conflicting
@@ -180,7 +180,7 @@ def _diff_char_signedness(
     sign, with no symbol-level signal. Reported only when both sides' setting
     is known (explicit, or the target's default).
     """
-    old, new = _char_signedness(old_meta), _char_signedness(new_meta)
+    old, new = char_signedness(old_meta), char_signedness(new_meta)
     if old is None or new is None or old[0] == new[0]:
         return []
     return [

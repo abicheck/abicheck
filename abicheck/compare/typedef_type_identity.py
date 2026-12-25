@@ -23,7 +23,7 @@ of the slot; and the C and POSIX library names, whose meaning a header may not
 change.
 
 Every other doubt (an ambiguous or scoped name, a cycle, a name that is both a
-tag and an unrelated typedef, C++ or attribute syntax) gives ``None``: no
+tag and an unrelated typedef, template or attribute syntax) gives ``None``: no
 proof, and the caller keeps its finding.
 """
 
@@ -39,19 +39,23 @@ if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
 
 #: A type as nested tuples, outermost derivation first:
-#: ``("*", cv, pointee)``, ``("[]", bound, element)``,
+#: ``("*", cv, pointee)`` and, for a reference, ``"&"`` or ``"&&"``, ``("[]", bound, element)``,
 #: ``("()", parameters, variadic, result)``, ``("leaf", cv, name)`` or
 #: ``("alias", cv, name, target)``.
 CType = tuple[Any, ...]
 
-_TOKEN = re.compile(r"\s*(\.\.\.|[A-Za-z_]\w*|\d+|[*()\[\],])")
+_TOKEN = re.compile(r"\s*(\.\.\.|[A-Za-z_]\w*|\d+|&&|[*&()\[\],])")
 _RESTRICT = frozenset({"restrict", "__restrict", "__restrict__"})
 _CV = frozenset({"const", "volatile"})
+#: Derivations that store an address: a pointer and the C++ references.
+ADDRESSES = frozenset({"*", "&", "&&"})
 _TAGS = frozenset({"struct", "union", "enum"})
 _ARITHMETIC = frozenset(
     "void char short int long signed unsigned float double _Bool bool "
     "_Complex __int128".split()
 )
+#: The words that mean one type in every scope.
+_KEYWORDS = _ARITHMETIC | _CV | _RESTRICT
 #: Specifiers with an operand of their own, outside this grammar.
 _OPERATORS = frozenset(
     "_Atomic _BitInt _ExtInt typeof __typeof __typeof__ typeof_unqual decltype".split()
@@ -224,7 +228,9 @@ class CTypeNames:
             raise _Unproven
         tokens = _tokens(spelling)
         outer = self._derivations
-        self._derivations += sum(token in ("*", "[", "(") for token in tokens)
+        self._derivations += sum(
+            token in ADDRESSES or token in ("[", "(") for token in tokens
+        )
         if self._derivations > _MAX_DERIVATIONS:
             raise _Unproven
         parser = _Parser(self, tokens, open_names)
@@ -338,16 +344,22 @@ class _Parser:
         return self._declarator(_qualified(base, frozenset(cv)))
 
     def _declarator(self, base: CType) -> CType:
-        while self.tokens[self.at] == "*":
-            self._take()
-            base = ("*", self._qualifiers(), base)
+        while self.tokens[self.at] in ADDRESSES:
+            if base[0] in ("&", "&&"):
+                raise _Unproven  # nothing derives from a reference
+            base = (self._take(), self._qualifiers(), base)
         group: int | None = None
-        if self.tokens[self.at] == "(" and self.tokens[self.at + 1] in ("*", "("):
+        if self.tokens[self.at] == "(" and (
+            self.tokens[self.at + 1] in ADDRESSES or self.tokens[self.at + 1] == "("
+        ):
             group = self.at + 1
             self._skip_group()
         base = self._suffixes(base)
         if group is None:
-            return base
+            # Frontends print a pointer to an array as ``long[2]*``. No C type
+            # name has a star after a bound, so the postfix form is unambiguous.
+            again = self.tokens[self.at] in ADDRESSES
+            return self._declarator(base) if again else base
         end, self.at = self.at, group
         base = self._declarator(base)
         self._take(")")
@@ -397,6 +409,13 @@ class _Parser:
         if found == [("leaf", _NO_CV, "void")]:
             found = []
         return tuple(found), False
+
+
+def names_no_scope(spelling: str) -> bool:
+    """Whether the type is spelled from keywords alone, so that it means the same
+    in a namespace, a class or a template as at file scope."""
+    words = filter(str.isidentifier, _TOKEN.findall(spelling))
+    return _KEYWORDS.issuperset(words)
 
 
 def pointer_depth(ctype: CType) -> int:

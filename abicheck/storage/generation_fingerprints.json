@@ -361,7 +361,7 @@
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
       "abicheck/extract/tar_layout.py": "eb1450c6a7dabf3c868cdb66320e1819d90760fba71d9757ca8732c0b6e9053d",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
-      "abicheck/extract/target_platform_probe.py": "44c3f96ecdf48ed431bf5de9086efe506f8a6d6853d9a2a483e8b3a3738623ba",
+      "abicheck/extract/target_platform_probe.py": "de9d7eb01230cdd3836f5f3d921bacf4c6646f6abfc667e82934fab6c26a12f8",
       "abicheck/extract/toolchain_identity.py": "a695a96ce37cc859a048d7cde13d2b28ca5b2509c0a800d238cb268248cf1d1f",
       "abicheck/extract/tu_jobs.py": "6ed530395738f83bc46664a6ae9e91fa7286a2a6bb81e4fbb723447f6524b070",
       "abicheck/extract/unparseable_header_fallback.py": "f67ec8d1f757f168b0ff8e9af6fc28665c14f72329fd2ae38e8d2549a810ae2d",
@@ -390,10 +390,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "e9e7d63ab8dbacf17ca1605b6cde9992e1b74edc5c1ae7592807e15ae0047b0c",
+    "fingerprint": "691aac07990a643e21d1ec1b23f09f7ea87610ee52d257337cba34cd17b79b39",
     "generation": 150,
     "pending_release": true,
-    "reason": "Release the projection lock before acquiring an AST; the facts read are unchanged. Preserve ordinary qualified aliases and resolve proven unary transforms."
+    "reason": "The C++ header target now also records the sign of a plain char (ast_toolchain sysv_plain_char_encoding), as the C one does."
   },
   "resolver": {
     "files": {

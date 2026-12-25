@@ -119,6 +119,6 @@ def record_preserved_calls(
     for change in changes:
         symbol = change.symbol
         if symbol in proven:
-            change.call_preserved = change.kind is proven[symbol] or _same_slot(
+            change.binary_preserved = change.kind is proven[symbol] or _same_slot(
                 change, old.function_map[symbol], new.function_map[symbol]
             )

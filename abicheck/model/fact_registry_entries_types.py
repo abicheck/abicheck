@@ -320,7 +320,7 @@ TYPE_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.abi_equivalent_retype:_field_retype",),
+        consumed_by=("abicheck.compare.abi_equivalent_retype:_field_relation",),
         notes=(
             "Schema v69: the ABI fact (size, alignment, register class) of a "
             "fundamental type. abi_equivalent_retype reads it: a retype between "

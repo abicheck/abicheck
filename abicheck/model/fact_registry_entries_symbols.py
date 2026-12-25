@@ -83,7 +83,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.abi_equivalent_retype:_variable_retype",),
+        consumed_by=("abicheck.compare.abi_equivalent_retype:_variable_relation",),
         notes=(
             "Schema v69: the ABI fact (size, alignment, register class) of a "
             "fundamental type. abi_equivalent_retype reads it: a retype between "
@@ -176,7 +176,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.abi_equivalent_retype:_function_retype",),
+        consumed_by=("abicheck.compare.abi_equivalent_retype:_function_relation",),
         notes=(
             "Schema v69: the ABI fact (size, alignment, register class) of a "
             "fundamental type. abi_equivalent_retype reads it: a retype between "
@@ -489,7 +489,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.abi_equivalent_retype:_params_retyped_only",),
+        consumed_by=("abicheck.compare.abi_equivalent_retype:_params_relation",),
         notes=(
             "Schema v69: the ABI fact (size, alignment, register class) of a "
             "fundamental type. abi_equivalent_retype reads it: a retype between "

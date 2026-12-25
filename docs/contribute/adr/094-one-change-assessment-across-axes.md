@@ -19,6 +19,20 @@ gate. The existing `call_axis_shadow` report remains an explanation of
 the call and effective verdict. No report is read back as proof.
 See the [upgrade notes](../../start/upgrading-to-0.9.md) for the exit change.
 
+**2026-12-25 amendment.** The `data` axis gets its first evaluator, for a
+retype behind a pointer or reference, in an array or in a callback, such as
+`long *` to `long long *`. An old binary reads both types alike when they are
+built by the same derivations, with equal qualifiers and bounds, and each pair
+of scalars has the same size, alignment and sign
+(`compare/slot_reading.py`, proved in `formal/lean/AbiLean/SlotReading.lean`).
+The type is still another type in source: C++ rejects the old argument. So D4
+gives `API_BREAK` (exit 2) instead of `BREAKING` (exit 4), and the finding
+keeps its kind. This needs ELF x86-64 on both sides. Two different typedef
+names, or a plain `char` of unknown sign, keep the break. Without header or
+source evidence, the ADR-084 gate lowers the remaining source claim to
+`COMPATIBLE_WITH_RISK`. `Change.binary_preserved` carries the proof for this
+evaluator and for the call evaluator above.
+
 Governed by and extending:
 
 - [ADR-009](009-verdict-system-and-exit-codes.md): verdicts and exit codes, whose mapping is unchanged.

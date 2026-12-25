@@ -23,6 +23,24 @@ CLAIM_VERIFICATION_BUG_CLASSES = (
         },
     ),
     BugClass(
+        id="classification.slot_rule_stops_at_a_derivation",
+        invariant=(
+            "Whether an old binary reads two types alike does not depend on "
+            "where the changed scalar is. The rule for a direct parameter or "
+            "field also decides a pointee, a referent, an array element and a "
+            "callback's arguments and result, in every scope."
+        ),
+        fixed_by=(2438,),
+        seed_tests=("tests/test_scalar_slot_rule.py", "tests/test_slot_reading.py"),
+        public_surfaces=("cli",),
+        axes={
+            "derivation": ("none", "pointer", "reference", "array", "callback"),
+            "carrier": ("parameter", "return", "field", "variable"),
+            "difference": ("name only", "sign", "size"),
+            "language": ("C", "C++ file scope", "C++ namespace"),
+        },
+    ),
+    BugClass(
         id="classification.redundancy_absorbs_independent_edit",
         invariant=(
             "A finding is folded under a changed root type only when that "

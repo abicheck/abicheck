@@ -28,7 +28,9 @@ test in ``tests/test_binary_gated_contract.py`` fails on an unclassified kind):
   in :func:`demote_unproven_binary_api_breaks` keeps such a finding as
   ``API_BREAK`` only when a header or source producer observed its subject
   (:func:`~abicheck.model.source_contract_evidence.has_observed_source_contract_evidence`).
-  Otherwise it is demoted to ``COMPATIBLE_WITH_RISK`` and disclosed.
+  Otherwise it is demoted to ``COMPATIBLE_WITH_RISK`` and disclosed. The gate
+  treats a breaking kind whose finding is proved harmless to old binaries
+  (``Change.binary_preserved``) the same way: only its source claim is left.
 * :data:`HEADER_OR_SOURCE_GATED` -- the producer consumes only header, source
   or build data, so a binary-only run never produces the kind. Not demoted.
   Each entry in :data:`NON_BINARY_REASONS` names the input it needs.
@@ -290,8 +292,8 @@ def demote_unproven_binary_api_breaks(
 ) -> list[Change]:
     """Demote each ``BINARY_GATED`` ``API_BREAK`` finding without source evidence.
 
-    A candidate is a finding whose intrinsic kind is in :data:`BINARY_GATED`
-    and that carries no per-finding ``effective_verdict`` yet (a pipeline
+    A candidate is a finding whose intrinsic kind is in :data:`BINARY_GATED`,
+    or that has a proof that old binaries keep working, and that carries no per-finding ``effective_verdict`` yet (a pipeline
     modulation that already decided its category keeps it). Its subject is
     resolved on either side; the finding stays ``API_BREAK`` when that
     declaration, or an L4 source pack's public-header entity, has observed
@@ -305,7 +307,9 @@ def demote_unproven_binary_api_breaks(
     index: _SubjectIndex | None = None
     for change in changes:
         kind = getattr(change, "kind", None)
-        if kind not in BINARY_GATED or kind not in API_BREAK_KINDS:
+        if getattr(change, "binary_preserved", None) is not True and (
+            kind not in BINARY_GATED or kind not in API_BREAK_KINDS
+        ):
             continue
         if getattr(change, "effective_verdict", None) is not None:
             continue

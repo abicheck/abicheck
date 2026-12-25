@@ -169,7 +169,7 @@ def test_resolution_agrees_with_the_compiler_for_every_pair(tmp_path: Path) -> N
         "clash *",
         "ns::handle_t",
         "std::vector<int> *",
-        "int &",
+        "int &&&",
         "_Atomic(int) *",
         "int (*)(int) __attribute__((ms_abi))",
         "int (*)[N]",
@@ -913,3 +913,20 @@ def test_an_option_that_changes_a_type_is_not_called_equivalent(
     kinds = {c["kind"] for c in json.loads(out.read_text())["changes"]}
     assert ("func_params_changed" in kinds) is narrow
     assert ("abi_equivalent_type_changed" in kinds) is not narrow
+
+
+@pytest.mark.parametrize(
+    ("postfix", "abstract"),
+    [
+        ("long int[2]*", "long (*)[2]"),
+        ("long[2]**", "long (**)[2]"),
+        ("const long[2][3] *", "const long (*)[2][3]"),
+        ("long[2]&", "long (&)[2]"),
+        ("long *&", "long int *&"),
+    ],
+)
+def test_the_spelling_of_a_pointer_to_an_array(postfix: str, abstract: str) -> None:
+    """Frontends print ``T[N]*``; C writes ``T (*)[N]``. Both name one type."""
+    types = CTypeNames(_snapshot()).types
+    assert types[postfix, False] == types[abstract, False] is not None
+    assert types[postfix, False] != types[postfix.replace("2", "9") + "*", False]

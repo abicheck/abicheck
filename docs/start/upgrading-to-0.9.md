@@ -78,6 +78,12 @@ with only a declaration can also qualify the reported assurance. See
   introducing a hidden return buffer can still break old binaries.
   The JSON `call_axis_shadow` entry explains the call classification.
   Check the report's exit decision, including any independent breaks.
+- On Linux x86-64, a type behind a pointer or reference, in an array or in a
+  callback can now change its name with exit 2 instead of 4, when old binaries
+  read it alike. Examples are `long *` to `long long *` and `char[8]` to
+  `signed char[8]`. Without headers the exit code is 0, with the finding
+  shown as a risk. A sign change, such as `long *` to `unsigned long *`, is
+  still a break.
 
 A CI job that previously stopped only on exit 4 should also handle exit 2
 if it promises source compatibility. To keep the older gate for signature

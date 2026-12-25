@@ -51,9 +51,14 @@ direct spelling gives. A ``RETURN_POINTER_LEVEL_CHANGED`` that only counted
 the stars of an unresolved alias is dropped when both resolved types have the
 same depth. All of this needs file-scope declarations: C, or in a C++ parse
 functions with C linkage and global functions that are not template instances.
-Elsewhere a name's meaning depends on a scope that the spelling does not state.
+Elsewhere a name's meaning depends on a scope that the spelling does not state,
+and only a type spelled from keywords alone (``long *``) is resolved.
 A complete type behind a pointer or array keeps its break when it is respelled
 through a typedef, because no frontend records the attributes of a typedef.
+
+Any other change whose slots an old binary reads alike
+(:mod:`abicheck.compare.slot_reading`: ``long *`` -> ``long long *``) keeps its
+kind and gets ``Change.binary_preserved``: a source break, not an ABI break.
 
 It never raises a verdict. A slot without a fact on either side (a pointer, a
 struct, a pre-v69 document, a producer that did not record one) keeps its
@@ -64,10 +69,13 @@ types.
 
 from __future__ import annotations
 
+import operator
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from typing import cast
+from enum import IntEnum
+from functools import cached_property, partial
+from typing import NamedTuple, cast
 
 from ..model.abi_fundamental import (
     AbiFundamental,
@@ -81,7 +89,6 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function, Param, Variable
 from ..model.entities import RecordType, TypeField
-from ..model.execution_cache import memoized
 from ..model.fact import Fact, replace_with_fact_sync
 from ..model.snapshot import AbiSnapshot
 from .c_fixed_array_spelling import equivalent_c_complex_arrays
@@ -92,6 +99,8 @@ from .parameter_facts import (
     pointee_qualifier_changes,
     return_pointee_qualifier_changes,
 )
+from .renamed_pointee import pointee_renamed
+from .slot_reading import plain_char_sign, reads_alike
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
     const_levels,
@@ -102,6 +111,7 @@ from .typedef_type_identity import (
     Computed,
     CType,
     CTypeNames,
+    names_no_scope,
     pointer_depth,
     pointer_spellings,
 )
@@ -161,72 +171,68 @@ def _values_equal(
     return abi_equivalent(old, new)
 
 
-def _params_retyped_only(
+def _params_relation(
     old_params: Sequence[Param],
     new_params: Sequence[Param],
     index: _Index,
     *,
-    c_types: bool,
-) -> bool:
-    """Whether the parameter lists differ only in slots ABI-equal by fact.
+    file_scope: bool,
+) -> _Relation:
+    """The weakest relation among the slots whose spelling differs.
 
     Requires equal length, and that at least one slot's spelling differs (a
     change with no differing spelling is not a retype and is left alone).
     """
     if len(old_params) != len(new_params) or not old_params:
-        return False
-    differing = False
+        return _Relation.UNPROVEN
+    found: list[_Relation] = []
     for old_p, new_p in zip(old_params, new_params):
-        if (
-            c_types
-            and old_p.type != new_p.type
-            and index.same_type[
-                (old_p.type, new_p.type, True), old_p.type_abi_fact, new_p.type_abi_fact
-            ]
-        ):
-            differing = True
-            continue
-        if old_p.kind != new_p.kind:
-            return False
+        same_kind = old_p.kind == new_p.kind
         if old_p.type == new_p.type:
+            if not same_kind:
+                return _Relation.UNPROVEN
             continue
-        if not index.equal(
-            compare_facts(old_p.type_abi_fact, new_p.type_abi_fact, _UNREAD_DEFAULT),
-            old_p.type,
-            new_p.type,
-        ):
-            return False
-        differing = True
-    return differing
+        found.append(
+            index.relation[
+                _Retype(
+                    (old_p.type, new_p.type, True),
+                    compare_facts(
+                        old_p.type_abi_fact, new_p.type_abi_fact, _UNREAD_DEFAULT
+                    ),
+                    (old_p.type_abi_fact, new_p.type_abi_fact),
+                    file_scope=file_scope,
+                    by_fact=same_kind,
+                )
+            ]
+        )
+        if found[-1] is _Relation.UNPROVEN:
+            break
+    return min(found, default=_Relation.UNPROVEN)
 
 
-def _function_retype(change: Change, index: _Index) -> bool:
+def _function_relation(change: Change, index: _Index) -> _Relation:
     old_fn, new_fn = index.functions[change.symbol]
     if old_fn is None or new_fn is None:
-        return False
-    c_types = index.c_functions[change.symbol]
-    if change.kind is ChangeKind.FUNC_RETURN_CHANGED:
-        if old_fn.return_type == new_fn.return_type:
-            return False
-        if (
-            c_types
-            and index.same_type[
-                (old_fn.return_type, new_fn.return_type, False),
-                old_fn.return_type_abi_fact,
-                new_fn.return_type_abi_fact,
-            ]
-        ):
-            return True
-        return index.equal(
+        return _Relation.UNPROVEN
+    file_scope = index.c_functions[change.symbol]
+    if change.kind is not ChangeKind.FUNC_RETURN_CHANGED:
+        return _params_relation(
+            old_fn.params, new_fn.params, index, file_scope=file_scope
+        )
+    if old_fn.return_type == new_fn.return_type:
+        return _Relation.UNPROVEN
+    return index.relation[
+        _Retype(
+            (old_fn.return_type, new_fn.return_type, False),
             compare_facts(
                 old_fn.return_type_abi_fact,
                 new_fn.return_type_abi_fact,
                 _UNREAD_DEFAULT,
             ),
-            old_fn.return_type,
-            new_fn.return_type,
+            (old_fn.return_type_abi_fact, new_fn.return_type_abi_fact),
+            file_scope=file_scope,
         )
-    return _params_retyped_only(old_fn.params, new_fn.params, index, c_types=c_types)
+    ]
 
 
 def _global_function(mangled: str) -> bool:
@@ -269,7 +275,9 @@ def _qualifier_only_respelling(change: Change, index: _Index) -> list[Change] | 
         if old_p.type == new_p.type:
             continue
         slot = (old_p.type, new_p.type, True)
-        if index.same_type[slot, old_p.type_abi_fact, new_p.type_abi_fact]:
+        facts = old_p.type_abi_fact, new_p.type_abi_fact
+        compared = compare_facts(*facts, _UNREAD_DEFAULT)
+        if index.same_type[slot, compared, facts]:
             continue
         texts = index.pointer_texts[slot]
         if texts is None:
@@ -314,9 +322,9 @@ def _false_return_depth(change: Change, index: _Index) -> bool:
     )
 
 
-def _field_retype(
+def _field_relation(
     change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
-) -> bool:
+) -> _Relation:
     # TYPE_FIELD_TYPE_CHANGED names the record in ``symbol``; the DWARF layout tier's
     # STRUCT_FIELD_TYPE_CHANGED names ``record::field`` there.
     name = change.qualified_name or change.symbol
@@ -325,105 +333,62 @@ def _field_retype(
     old_rec: RecordType | None = old.type_by_name(name)
     new_rec: RecordType | None = new.type_by_name(name)
     if old_rec is None or new_rec is None or not change.field_name:
-        return False
+        return _Relation.UNPROVEN
     old_f = index.field(old_rec, change.field_name)
     new_f = index.field(new_rec, change.field_name)
     if old_f is None or new_f is None or old_f.type == new_f.type:
-        return False
-    if _pointee_renamed(old_f, new_f, old, new):
-        return True
+        return _Relation.UNPROVEN
+    if pointee_renamed(old_f, new_f, old, new):
+        return _Relation.SAME
     # C++ is read only at file scope and outside a template. A typedef member of
-    # such a record makes the lookup ambiguous, so it proves nothing.
+    # such a record makes the lookup ambiguous, so its names prove nothing.
     file_scope = index.c_mode or all(
         (r.qualified_name or r.name).isidentifier() for r in (old_rec, new_rec)
     )
-    if (
-        file_scope
-        and index.same_type[
-            (old_f.type, new_f.type, False), old_f.type_abi_fact, new_f.type_abi_fact
-        ]
-    ):
-        return True
-    return index.equal(
-        compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, _UNREAD_DEFAULT),
-        old_f.type,
-        new_f.type,
-    )
-
-
-_TOKEN = re.compile(r"[A-Za-z_][\w:]*|&&|&|\*|\S")
-_QUALIFIERS = frozenset({"const", "volatile"})
-_TAGS = frozenset({"struct", "class", "union"})
-_INDIRECTIONS = frozenset({"*", "&", "&&"})
-
-
-@memoized(maxsize=4096)
-def _split_indirect(spelling: str) -> tuple[str, str] | None:
-    """(pointee name, normalized shape) of a pointer/reference spelling.
-
-    Tokenized rather than matched by one regex: a repeated alternation of
-    ``&&`` and ``&`` backtracks exponentially on a long ``&&`` run.
-    """
-    tokens = _TOKEN.findall(spelling)
-    lead: list[str] = []
-    i = 0
-    while i < len(tokens) and tokens[i] in _QUALIFIERS:
-        lead.append(tokens[i])
-        i += 1
-    if i < len(tokens) and tokens[i] in _TAGS:
-        i += 1
-    if i >= len(tokens) or not re.fullmatch(r"[A-Za-z_][\w:]*", tokens[i]):
-        return None
-    name = tokens[i]
-    if name in _QUALIFIERS or name in _TAGS:
-        return None
-    tail = tokens[i + 1 :]
-    if any(tok not in _INDIRECTIONS and tok not in _QUALIFIERS for tok in tail):
-        return None
-    shape = lead + tail
-    if not any(tok in _INDIRECTIONS for tok in shape):
-        return None
-    return name, " ".join(shape)
-
-
-def _same_layout(a: RecordType, b: RecordType) -> bool:
-    if a.is_opaque and b.is_opaque:
-        return True
-    if a.size_bits is None or a.size_bits != b.size_bits:
-        return False
-    if a.alignment_bits != b.alignment_bits or len(a.fields) != len(b.fields):
-        return False
-    return all(
-        fa.offset_bits is not None
-        and fa.offset_bits == fb.offset_bits
-        and fa.bitfield_bits == fb.bitfield_bits
-        for fa, fb in zip(a.fields, b.fields)
-    )
-
-
-def _pointee_renamed(
-    old_f: TypeField, new_f: TypeField, old: AbiSnapshot, new: AbiSnapshot
-) -> bool:
-    """Whether a pointer/reference field's pointee record was only renamed."""
-    if old_f.offset_bits is None or old_f.offset_bits != new_f.offset_bits:
-        return False
-    if old_f.is_bitfield or new_f.is_bitfield:
-        return False
-    o, n = _split_indirect(old_f.type), _split_indirect(new_f.type)
-    if o is None or n is None or o[1] != n[1] or o[0] == n[0]:
-        return False
-    old_pointee, new_pointee = old.type_by_name(o[0]), new.type_by_name(n[0])
-    if old_pointee is None or new_pointee is None:
-        return False
-    if new.type_by_name(o[0]) is not None or old.type_by_name(n[0]) is not None:
-        return False
-    return _same_layout(old_pointee, new_pointee)
+    return index.relation[
+        _Retype(
+            (old_f.type, new_f.type, False),
+            compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, _UNREAD_DEFAULT),
+            (old_f.type_abi_fact, new_f.type_abi_fact),
+            file_scope=file_scope,
+        )
+    ]
 
 
 _Slot = tuple[str, str, bool]
 _SlotFact = Fact[AbiFundamental] | None
+_SlotFacts = tuple[_SlotFact, _SlotFact]
+#: Whether a slot holds a relation, given the ABI fact of each side.
+_Proof = Mapping[tuple[_Slot, FactComparison[AbiFundamental], _SlotFacts], bool]
+
+
+class _Relation(IntEnum):
+    """What is proven about the two types of a slot, weakest first."""
+
+    UNPROVEN = 0
+    #: Two types in source, one reading for an old binary.
+    READS_ALIKE = 1
+    #: One type, or two names of one value.
+    SAME = 2
+
+
 #: A side with one of these has, or should have, an ABI fact for the slot.
 _STATED = frozenset({FactStatus.PRESENT, FactStatus.PARTIAL, FactStatus.FAILED})
+
+
+class _Retype(NamedTuple):
+    """One slot whose spelling changed, as a declaration carries it."""
+
+    slot: _Slot
+    facts: FactComparison[AbiFundamental]
+    #: The two facts themselves, for a pair that cannot be compared.
+    each: _SlotFacts
+    #: Otherwise only a spelling from keywords alone is resolved.
+    file_scope: bool
+    #: Whether two scalars with equal ABI facts are the same.
+    by_fact: bool = True
+    #: The slot is an object that clients can write to.
+    written_by_clients: bool = False
 
 
 class _Index:
@@ -434,11 +399,11 @@ class _Index:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._fields: dict[int, dict[str, TypeField]] = {}
         self._typedefs: dict[int, dict[str, str | None]] = {}
-        self._sysv_amd64: bool | None = None
         self._old = old
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
         self._c_names: tuple[CTypeNames, CTypeNames] | None = None
+        self._char_signs: tuple[FundamentalEncoding | None, ...] | None = None
         #: Whether both sides were parsed as C.
         self.c_mode = old.language_profile == new.language_profile == "c"
         #: Both sides' function for a symbol.
@@ -447,8 +412,13 @@ class _Index:
         self.c_functions = Computed(self._is_c_function)
         #: Tables keyed by ``(old spelling, new spelling, is a parameter)``.
         self.c_types = Computed(self._c_types)
+        #: Whether a spelling means the same in every scope.
+        self.keywords = Computed(names_no_scope)
+        self.relation = Computed(self._relate)
         #: Keyed by the slot and the ABI fact of each side.
-        self.same_type = Computed(self._same_type)
+        self.same_type: _Proof = Computed(partial(self._proven, operator.eq))
+        #: The same keys, for types that an old binary cannot tell apart.
+        self.reads_alike: _Proof = Computed(partial(self._proven, self._alike))
         self.pointer_texts = Computed(self._pointer_texts)
 
     def _functions(self, symbol: str) -> tuple[Function | None, Function | None]:
@@ -474,21 +444,28 @@ class _Index:
         after = self._c_names[1].types[slot[1], slot[2]]
         return None if before is None or after is None else (before, after)
 
-    def _same_type(self, key: tuple[_Slot, _SlotFact, _SlotFact]) -> bool:
-        """Whether both spellings name one type and no recorded fact denies it.
+    def _alike(self, before: CType, after: CType) -> bool:
+        if not self.sysv_amd64:
+            return False
+        if self._char_signs is None:
+            self._char_signs = plain_char_sign(self._old), plain_char_sign(self._new)
+        return reads_alike(before, after, *self._char_signs)
+
+    def _proven(
+        self,
+        holds: Callable[[CType, CType], bool],
+        key: tuple[_Slot, FactComparison[AbiFundamental], _SlotFacts],
+    ) -> bool:
+        """Whether *holds* is true of both types and no recorded fact denies it.
 
         An option such as ``-mlong-double-64`` changes what one name means. A
         fact that only one side states in full leaves that open."""
-        slot, old_fact, new_fact = key
+        slot, facts, each = key
         pair = self.c_types[slot]
-        if pair is None or pair[0] != pair[1]:
+        if pair is None or not holds(*pair):
             return False
-        facts = compare_facts(old_fact, new_fact, _UNREAD_DEFAULT)
         if not facts.is_comparable or facts.degraded:
-            stated = (
-                f is not None and f.status in _STATED for f in (old_fact, new_fact)
-            )
-            return not any(stated)
+            return not any(f is not None and f.status in _STATED for f in each)
         old = self._decimal_value(self._old, facts.old_value, slot[0])
         new = self._decimal_value(self._new, facts.new_value, slot[1])
         return old is None or new is None or abi_equivalent(old, new)
@@ -497,11 +474,9 @@ class _Index:
         pair = self.c_types[slot]
         return pointer_spellings(*pair) if pair else None
 
-    @property
+    @cached_property
     def sysv_amd64(self) -> bool:
-        if self._sysv_amd64 is None:
-            self._sysv_amd64 = abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
-        return self._sysv_amd64
+        return abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
 
     def _decimal_value(
         self, snap: AbiSnapshot, value: AbiFundamental | None, spelling: str | None
@@ -533,6 +508,21 @@ class _Index:
             aliases = typedef_spelling_index(snap)
             self._spelling_indexes[id(snap)] = aliases
         return aliases
+
+    def _relate(self, asked: _Retype) -> _Relation:
+        """The one answer for a slot, whatever declaration carries it."""
+        slot = asked.slot
+        key = (slot, asked.facts, asked.each)
+        named = asked.file_scope or all(self.keywords[name] for name in slot[:2])
+        if named and self.same_type[key]:
+            return _Relation.SAME
+        if asked.by_fact:
+            equal = self.equal_objects if asked.written_by_clients else self.equal
+            if equal(asked.facts, slot[0], slot[1]):
+                return _Relation.SAME
+        if named and self.reads_alike[key]:
+            return _Relation.READS_ALIKE
+        return _Relation.UNPROVEN
 
     def equal_objects(
         self,
@@ -594,24 +584,24 @@ class _Index:
         return by_bare.get(bare)
 
 
-def _variable_retype(
+def _variable_relation(
     change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
-) -> bool:
+) -> _Relation:
     old_var: Variable | None = old.var_by_mangled(change.symbol)
     new_var: Variable | None = new.var_by_mangled(change.symbol)
     if old_var is None or new_var is None or old_var.type == new_var.type:
-        return False
-    if (index.c_mode or not change.symbol.startswith("_Z")) and index.same_type[
-        (old_var.type, new_var.type, False),
-        old_var.type_abi_fact,
-        new_var.type_abi_fact,
-    ]:
-        return True
-    return index.equal_objects(
-        compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, _UNREAD_DEFAULT),
-        old_var.type,
-        new_var.type,
-    )
+        return _Relation.UNPROVEN
+    return index.relation[
+        _Retype(
+            (old_var.type, new_var.type, False),
+            compare_facts(
+                old_var.type_abi_fact, new_var.type_abi_fact, _UNREAD_DEFAULT
+            ),
+            (old_var.type_abi_fact, new_var.type_abi_fact),
+            file_scope=index.c_mode or not change.symbol.startswith("_Z"),
+            written_by_clients=True,
+        )
+    ]
 
 
 def _typedef_fact(
@@ -627,31 +617,22 @@ def _typedef_fact(
     return (snap.typedef_abi_facts or {}).get(name)
 
 
-def _typedef_retype(
+def _typedef_relation(
     change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
-) -> bool:
+) -> _Relation:
     if change.old_value == change.new_value:
-        return False
-    if (
-        change.old_value
-        and change.new_value
-        and (index.c_mode or index.file_scope_typedef(change.symbol))
-        and index.same_type[
-            (change.old_value, change.new_value, False),
-            _typedef_fact(old, change.symbol, index),
-            _typedef_fact(new, change.symbol, index),
-        ]
-    ):
-        return True
-    return index.equal_objects(
-        compare_facts(
-            _typedef_fact(old, change.symbol, index),
-            _typedef_fact(new, change.symbol, index),
-            _UNREAD_DEFAULT,
-        ),
-        change.old_value,
-        change.new_value,
-    )
+        return _Relation.UNPROVEN
+    before = _typedef_fact(old, change.symbol, index)
+    after = _typedef_fact(new, change.symbol, index)
+    return index.relation[
+        _Retype(
+            (change.old_value or "", change.new_value or "", False),
+            compare_facts(before, after, _UNREAD_DEFAULT),
+            (before, after),
+            file_scope=index.c_mode or index.file_scope_typedef(change.symbol),
+            written_by_clients=True,
+        )
+    ]
 
 
 def _c_record_field_target(
@@ -705,21 +686,25 @@ def _c_field_typedef_respelling(
     )
 
 
-def _retyped(change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index) -> bool:
+def _relation(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot, index: _Index
+) -> _Relation:
+    if change.kind not in _RETYPE_KINDS:
+        return _Relation.UNPROVEN
     if change.kind is ChangeKind.TYPEDEF_BASE_CHANGED:
-        return _typedef_retype(change, old, new, index)
+        return _typedef_relation(change, old, new, index)
     if change.kind in (
         ChangeKind.FUNC_PARAMS_CHANGED,
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         ChangeKind.FUNC_RETURN_CHANGED,
     ):
-        return _function_retype(change, index)
+        return _function_relation(change, index)
     if change.kind in (
         ChangeKind.TYPE_FIELD_TYPE_CHANGED,
         ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
     ):
-        return _field_retype(change, old, new, index)
-    return _variable_retype(change, old, new, index)
+        return _field_relation(change, old, new, index)
+    return _variable_relation(change, old, new, index)
 
 
 def refine_abi_equivalent_retypes(
@@ -746,7 +731,8 @@ def refine_abi_equivalent_retypes(
             and _false_return_depth(change, index)
         ):
             continue
-        if change.kind in _RETYPE_KINDS and _retyped(change, old, new, index):
+        relation = _relation(change, old, new, index)
+        if relation is _Relation.SAME:
             symbol, field = change.symbol, change.field_name
             qualified = change.qualified_name
             if change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED:
@@ -781,5 +767,13 @@ def refine_abi_equivalent_retypes(
         ):
             result.extend(found)
         else:
+            # Old binaries keep working. The source sees another type, so the
+            # finding keeps its kind and policy scores it as a source break.
+            if relation is _Relation.READS_ALIKE:
+                change.binary_preserved = True
+                change.description += (
+                    " (an old binary reads both types alike; only source code "
+                    "sees the change)"
+                )
             result.append(change)
     return result

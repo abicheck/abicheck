@@ -231,16 +231,12 @@ def test_the_sign_of_plain_char_is_the_targets() -> None:
 
 
 @pytest.mark.parametrize("carrier", ["enum", "parameter", "field"])
-@pytest.mark.parametrize("name", ["char", "short", "int"])
+@pytest.mark.parametrize("name", ["char", "short", "int", "long long"])
 @pytest.mark.parametrize("flipped", [False, True], ids=["to_unsigned", "to_signed"])
 def test_a_sign_change_has_one_verdict_for_every_carrier(
     carrier: str, name: str, flipped: bool
 ) -> None:
-    """An old client that passes -1 is read wrongly in all three places.
-
-    An 8-byte parameter or field is left out: `abi_equivalent` still calls its
-    sign change compatible.
-    """
+    """An old client that passes -1 is read wrongly in all three places."""
     signed, unsigned = f"signed {name}", f"unsigned {name}"
     if name != "char":
         signed = name
@@ -249,6 +245,7 @@ def test_a_sign_change_has_one_verdict_for_every_carrier(
         "char": ctypes.c_byte,
         "short": ctypes.c_short,
         "int": ctypes.c_int,
+        "long long": ctypes.c_longlong,
     }[name](-1)
     size = ctypes.sizeof(raw)
     assert int.from_bytes(bytes(raw), "little") == 256**size - 1 != raw.value
