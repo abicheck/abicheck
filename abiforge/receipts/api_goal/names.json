@@ -121,7 +121,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [gcc13-c++17-O0]: error: cannot derive from \u2018final\u2019 base \u2018Widget\u2019 in derived type \u2018MyWidget\u2019; source classes [gcc13-c++17-O0+pic]: error: cannot derive from \u2018final\u2019 base \u2018Widget\u2019 in derived type \u2018MyWidget\u2019",
+  "signals": "source classes [gcc14-c++17-O0]: error: cannot derive from \u2018final\u2019 base \u2018Widget\u2019 in derived type \u2018MyWidget\u2019; source classes [gcc14-c++17-O0+pic]: error: cannot derive from \u2018final\u2019 base \u2018Widget\u2019 in derived type \u2018MyWidget\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -135,7 +135,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [clang18-c++17-O0]: error: base 'Widget' is marked 'final'; source classes [clang18-c++17-O0+nopic]: error: base 'Widget' is marked 'final'",
+  "signals": "source classes [clang19-c++17-O0]: error: base 'Widget' is marked 'final'; source classes [clang19-c++17-O0+nopic]: error: base 'Widget' is marked 'final'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -177,7 +177,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -191,7 +191,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8na_spendRK7NaToken)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -205,7 +205,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [gcc13-c++17-O0]: error: cannot declare variable \u2018o\u2019 to be of abstract type \u2018NaSink\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [gcc13-c++17-O0+pic]: er",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [gcc14-c++17-O0]: error: cannot declare variable \u2018o\u2019 to be of abstract type \u2018NaSink\u2019; run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [gcc14-c++17-O0+pic]: er",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -219,7 +219,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [clang18-c++17-O0]: error: variable type 'NaSink' is an abstract class; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [clang18-c++17-O0+nopic]: error:",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [clang19-c++17-O0]: error: variable type 'NaSink' is an abstract class; run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6NaSink5writeEi); source uses [clang19-c++17-O0+nopic]: error:",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -317,7 +317,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -331,7 +331,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6na_old6Reader4nextEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -345,7 +345,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source friendt [gcc13-c++17-O0]: error: \u2018int NmFr::v\u2019 is private within this context; source friendt [gcc13-c++17-O0+pic]: error: \u2018int NmFr::v\u2019 is private within this context",
+  "signals": "source friendt [gcc14-c++17-O0]: error: \u2018int NmFr::v\u2019 is private within this context; source friendt [gcc14-c++17-O0+pic]: error: \u2018int NmFr::v\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -359,7 +359,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source friendt [clang18-c++17-O0]: error: 'v' is a private member of 'NmFr'; source friendt [clang18-c++17-O0+nopic]: error: 'v' is a private member of 'NmFr'",
+  "signals": "source friendt [clang19-c++17-O0]: error: 'v' is a private member of 'NmFr'; source friendt [clang19-c++17-O0+nopic]: error: 'v' is a private member of 'NmFr'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -457,7 +457,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [gcc13-c++17-O0]: error: \u2018na_perim\u2019 was not declared in this scope; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [gcc13-c++17-O0+pic]: error: \u2018na_per",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [gcc14-c++17-O0]: error: \u2018na_perim\u2019 was not declared in this scope; run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [gcc14-c++17-O0+pic]: error: \u2018na_per",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -471,7 +471,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [clang18-c++17-O0]: error: use of undeclared identifier 'na_perim'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [clang18-c++17-O0+nopic]: erro",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [clang19-c++17-O0]: error: use of undeclared identifier 'na_perim'; run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8na_perimRK7NaShape); source uses [clang19-c++17-O0+nopic]: erro",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -485,7 +485,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [gcc13-c++17-O0]: error: \u2018int Calc::field\u2019 is private within this context; source classes [gcc13-c++17-O0+pic]: error: \u2018int Calc::field\u2019 is private within this context",
+  "signals": "source classes [gcc14-c++17-O0]: error: \u2018int Calc::field\u2019 is private within this context; source classes [gcc14-c++17-O0+pic]: error: \u2018int Calc::field\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -499,7 +499,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [clang18-c++17-O0]: error: 'field' is a private member of 'Calc'; source classes [clang18-c++17-O0+nopic]: error: 'field' is a private member of 'Calc'",
+  "signals": "source classes [clang19-c++17-O0]: error: 'field' is a private member of 'Calc'; source classes [clang19-c++17-O0+nopic]: error: 'field' is a private member of 'Calc'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -597,7 +597,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const int*\u2019 to \u2018int*\u2019 [-fpermissive]; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018const int*\u2019 to \u2018int*\u2019 [-fpermissive]",
+  "signals": "source uses [gcc14-c++17-O0]: error: invalid conversion from \u2018const int*\u2019 to \u2018int*\u2019 [-fpermissive]; source uses [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018const int*\u2019 to \u2018int*\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -611,7 +611,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [clang18-c++17-O0]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'const int *'; source uses [clang18-c++17-O0+nopic]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'const int *'",
+  "signals": "source uses [clang19-c++17-O0]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'const int *'; source uses [clang19-c++17-O0+nopic]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'const int *'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -625,7 +625,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [gcc13-c++17-O0]: output frame=17 -> frame=10; run uses [gcc13-c++17-O0+pic]: output frame=17 -> frame=10",
+  "signals": "run uses [gcc14-c++17-O0]: output frame=17 -> frame=10; run uses [gcc14-c++17-O0+pic]: output frame=17 -> frame=10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -639,7 +639,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [clang18-c++17-O0]: output frame=17 -> frame=10; run uses [clang18-c++17-O0+nopic]: output frame=17 -> frame=10",
+  "signals": "run uses [clang19-c++17-O0]: output frame=17 -> frame=10; run uses [clang19-c++17-O0+nopic]: output frame=17 -> frame=10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -653,7 +653,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [gcc13-c++17-O0]: error: assignment of member \u2018NaQuota::hits\u2019 in read-only object; source uses [gcc13-c++17-O0+pic]: error: assignment of member \u2018NaQuota::hits\u2019 in read-only object",
+  "signals": "source uses [gcc14-c++17-O0]: error: assignment of member \u2018NaQuota::hits\u2019 in read-only object; source uses [gcc14-c++17-O0+pic]: error: assignment of member \u2018NaQuota::hits\u2019 in read-only object",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -667,7 +667,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [clang18-c++17-O0]: error: cannot assign to variable 'q' with const-qualified type 'const NaQuota'; source uses [clang18-c++17-O0+nopic]: error: cannot assign to variable 'q' with const-qualified type 'const NaQuota'",
+  "signals": "source uses [clang19-c++17-O0]: error: cannot assign to variable 'q' with const-qualified type 'const NaQuota'; source uses [clang19-c++17-O0+nopic]: error: cannot assign to variable 'q' with const-qualified type 'const NaQuota'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -681,7 +681,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018volatile int*\u2019 to \u2018int*\u2019 [-fpermissive]; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018volatile int*\u2019 to \u2018int*\u2019 [-fpermissive]",
+  "signals": "source uses [gcc14-c++17-O0]: error: invalid conversion from \u2018volatile int*\u2019 to \u2018int*\u2019 [-fpermissive]; source uses [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018volatile int*\u2019 to \u2018int*\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -695,7 +695,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [clang18-c++17-O0]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'volatile int *'; source uses [clang18-c++17-O0+nopic]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'volatile int *'",
+  "signals": "source uses [clang19-c++17-O0]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'volatile int *'; source uses [clang19-c++17-O0+nopic]: error: cannot initialize a variable of type 'int *' with an rvalue of type 'volatile int *'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -765,7 +765,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018int NaCache::count\u2019 is private within this context; source uses [gcc13-c++17-O0+pic]: error: \u2018int NaCache::count\u2019 is private within this context",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018int NaCache::count\u2019 is private within this context; source uses [gcc14-c++17-O0+pic]: error: \u2018int NaCache::count\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -779,7 +779,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [clang18-c++17-O0]: error: 'count' is a private member of 'NaCache'; source uses [clang18-c++17-O0+nopic]: error: 'count' is a private member of 'NaCache'",
+  "signals": "source uses [clang19-c++17-O0]: error: 'count' is a private member of 'NaCache'; source uses [clang19-c++17-O0+nopic]: error: 'count' is a private member of 'NaCache'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -905,7 +905,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -919,7 +919,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6na_fmt5parseEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -933,7 +933,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -947,7 +947,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_api_names",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN6na_out2v14emitEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1017,7 +1017,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [gcc13-c++17-O0]: error: no match for \u2018operator==\u2019 (operand types are \u2018Eq\u2019 and \u2018Eq\u2019); source classes [gcc13-c++17-O0+pic]: error: no match for \u2018operator==\u2019 (operand types are \u2018Eq\u2019 and \u2018Eq\u2019)",
+  "signals": "source classes [gcc14-c++17-O0]: error: no match for \u2018operator==\u2019 (operand types are \u2018Eq\u2019 and \u2018Eq\u2019); source classes [gcc14-c++17-O0+pic]: error: no match for \u2018operator==\u2019 (operand types are \u2018Eq\u2019 and \u2018Eq\u2019)",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1031,7 +1031,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source classes [clang18-c++17-O0]: error: invalid operands to binary expression ('Eq' and 'Eq'); source classes [clang18-c++17-O0+nopic]: error: invalid operands to binary expression ('Eq' and 'Eq')",
+  "signals": "source classes [clang19-c++17-O0]: error: invalid operands to binary expression ('Eq' and 'Eq'); source classes [clang19-c++17-O0+nopic]: error: invalid operands to binary expression ('Eq' and 'Eq')",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1045,7 +1045,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source inherit [gcc13-c++17-O0]: error: no matching function for call to \u2018NmId::NmId(int)\u2019; source inherit [gcc13-c++17-O0+pic]: error: no matching function for call to \u2018NmId::NmId(int)\u2019",
+  "signals": "source inherit [gcc14-c++17-O0]: error: no matching function for call to \u2018NmId::NmId(int)\u2019; source inherit [gcc14-c++17-O0+pic]: error: no matching function for call to \u2018NmId::NmId(int)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1059,7 +1059,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source inherit [clang18-c++17-O0]: error: no matching constructor for initialization of 'NmId'; source inherit [clang18-c++17-O0+nopic]: error: no matching constructor for initialization of 'NmId'",
+  "signals": "source inherit [clang19-c++17-O0]: error: no matching constructor for initialization of 'NmId'; source inherit [clang19-c++17-O0+nopic]: error: no matching constructor for initialization of 'NmId'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1073,7 +1073,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei); run classes [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei)",
+  "signals": "run classes [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei); run classes [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1087,7 +1087,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei); run classes [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei)",
+  "signals": "run classes [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei); run classes [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN3lib2v12f2Ei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1269,7 +1269,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source alias [gcc13-c++17-O0]: error: \u2018nm_al\u2019 has not been declared; source alias [gcc13-c++17-O0+pic]: error: \u2018nm_al\u2019 has not been declared",
+  "signals": "source alias [gcc14-c++17-O0]: error: \u2018nm_al\u2019 has not been declared; source alias [gcc14-c++17-O0+pic]: error: \u2018nm_al\u2019 has not been declared",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1283,7 +1283,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source alias [clang18-c++17-O0]: error: use of undeclared identifier 'nm_al'; source alias [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'nm_al'",
+  "signals": "source alias [clang19-c++17-O0]: error: use of undeclared identifier 'nm_al'; source alias [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'nm_al'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1325,7 +1325,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source alias [gcc13-c++17-O0]: error: \u2018Al\u2019 is not a member of \u2018nm_al\u2019; did you mean \u2018Bl\u2019?; source alias [gcc13-c++17-O0+pic]: error: \u2018Al\u2019 is not a member of \u2018nm_al\u2019; did you mean \u2018Bl\u2019?",
+  "signals": "source alias [gcc14-c++17-O0]: error: \u2018Al\u2019 is not a member of \u2018nm_al\u2019; did you mean \u2018Bl\u2019?; source alias [gcc14-c++17-O0+pic]: error: \u2018Al\u2019 is not a member of \u2018nm_al\u2019; did you mean \u2018Bl\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1339,7 +1339,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source alias [clang18-c++17-O0]: error: no type named 'Al' in namespace 'nm_other'; did you mean 'nm_impl::Al'?; source alias [clang18-c++17-O0+nopic]: error: no type named 'Al' in namespace 'nm_other'; did you mean 'nm_impl::Al'?",
+  "signals": "source alias [clang19-c++17-O0]: error: no type named 'Al' in namespace 'nm_other'; did you mean 'nm_impl::Al'?; source alias [clang19-c++17-O0+nopic]: error: no type named 'Al' in namespace 'nm_other'; did you mean 'nm_impl::Al'?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1353,7 +1353,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source nsusing [gcc13-c++17-O0]: error: \u2018Tok\u2019 is not a member of \u2018nm_dst\u2019; did you mean \u2018nm_src::Tok\u2019?; source nsusing [gcc13-c++17-O0+pic]: error: \u2018Tok\u2019 is not a member of \u2018nm_dst\u2019; did you mean \u2018nm_src::Tok\u2019?",
+  "signals": "source nsusing [gcc14-c++17-O0]: error: \u2018Tok\u2019 is not a member of \u2018nm_dst\u2019; did you mean \u2018nm_src::Tok\u2019?; source nsusing [gcc14-c++17-O0+pic]: error: \u2018Tok\u2019 is not a member of \u2018nm_dst\u2019; did you mean \u2018nm_src::Tok\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1367,7 +1367,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source nsusing [clang18-c++17-O0]: error: no type named 'Tok' in namespace 'nm_dst'; did you mean 'nm_src::Tok'?; source nsusing [clang18-c++17-O0+nopic]: error: no type named 'Tok' in namespace 'nm_dst'; did you mean 'nm_src::Tok'?",
+  "signals": "source nsusing [clang19-c++17-O0]: error: no type named 'Tok' in namespace 'nm_dst'; did you mean 'nm_src::Tok'?; source nsusing [clang19-c++17-O0+nopic]: error: no type named 'Tok' in namespace 'nm_dst'; did you mean 'nm_src::Tok'?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1409,7 +1409,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018Entry\u2019 is not a member of \u2018NaMap\u2019; source uses [gcc13-c++17-O0+pic]: error: \u2018Entry\u2019 is not a member of \u2018NaMap\u2019",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018Entry\u2019 is not a member of \u2018NaMap\u2019; source uses [gcc14-c++17-O0+pic]: error: \u2018Entry\u2019 is not a member of \u2018NaMap\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1423,7 +1423,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [clang18-c++17-O0]: error: no type named 'Entry' in 'NaMap'; source uses [clang18-c++17-O0+nopic]: error: no type named 'Entry' in 'NaMap'",
+  "signals": "source uses [clang19-c++17-O0]: error: no type named 'Entry' in 'NaMap'; source uses [clang19-c++17-O0+nopic]: error: no type named 'Entry' in 'NaMap'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1521,7 +1521,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source hide [gcc13-c++17-O0]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]; source hide [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]",
+  "signals": "source hide [gcc14-c++17-O0]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]; source hide [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1535,7 +1535,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source hide [clang18-c++17-O0]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'; source hide [clang18-c++17-O0+nopic]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'",
+  "signals": "source hide [clang19-c++17-O0]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'; source hide [clang19-c++17-O0+nopic]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1605,7 +1605,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source using [gcc13-c++17-O0]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]; source using [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]",
+  "signals": "source using [gcc14-c++17-O0]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]; source using [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018int\u2019 to \u2018const char*\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1619,7 +1619,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source using [clang18-c++17-O0]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'; source using [clang18-c++17-O0+nopic]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'",
+  "signals": "source using [clang19-c++17-O0]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'; source using [clang19-c++17-O0+nopic]: error: cannot initialize a parameter of type 'const char *' with an rvalue of type 'int'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1633,7 +1633,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source directive [gcc13-c++17-O0]: error: \u2018nm_dir\u2019 is not a member of \u2018nm_api\u2019; did you mean \u2018nm_v1::nm_dir\u2019?; source directive [gcc13-c++17-O0+pic]: error: \u2018nm_dir\u2019 is not a member of \u2018nm_api\u2019; did you mean \u2018nm_v1::nm_dir\u2019?",
+  "signals": "source directive [gcc14-c++17-O0]: error: \u2018nm_dir\u2019 is not a member of \u2018nm_api\u2019; did you mean \u2018nm_v1::nm_dir\u2019?; source directive [gcc14-c++17-O0+pic]: error: \u2018nm_dir\u2019 is not a member of \u2018nm_api\u2019; did you mean \u2018nm_v1::nm_dir\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1647,7 +1647,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "source directive [clang18-c++17-O0]: error: no member named 'nm_dir' in namespace 'nm_api'; did you mean 'nm_v1::nm_dir'?; source directive [clang18-c++17-O0+nopic]: error: no member named 'nm_dir' in namespace 'nm_api'; did you mean 'nm_v1::nm_dir'?",
+  "signals": "source directive [clang19-c++17-O0]: error: no member named 'nm_dir' in namespace 'nm_api'; did you mean 'nm_v1::nm_dir'?; source directive [clang19-c++17-O0+nopic]: error: no member named 'nm_dir' in namespace 'nm_api'; did you mean 'nm_v1::nm_dir'?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1661,7 +1661,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018load\u2019 is not a member of \u2018na_io\u2019; did you mean \u2018na_io::v1::load\u2019?; source uses [gcc13-c++17-O0+pic]: error: \u2018load\u2019 is not a member of \u2018na_io\u2019; did you mean \u2018na_io::v1::load\u2019?",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018load\u2019 is not a member of \u2018na_io\u2019; did you mean \u2018na_io::v1::load\u2019?; source uses [gcc14-c++17-O0+pic]: error: \u2018load\u2019 is not a member of \u2018na_io\u2019; did you mean \u2018na_io::v1::load\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1675,7 +1675,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_api_names",
-  "signals": "source uses [clang18-c++17-O0]: error: no member named 'load' in namespace 'na_io'; did you mean 'na_io::v1::load'?; source uses [clang18-c++17-O0+nopic]: error: no member named 'load' in namespace 'na_io'; did you mean 'na_io::v1::load'?",
+  "signals": "source uses [clang19-c++17-O0]: error: no member named 'load' in namespace 'na_io'; did you mean 'na_io::v1::load'?; source uses [clang19-c++17-O0+nopic]: error: no member named 'load' in namespace 'na_io'; did you mean 'na_io::v1::load'?",
   "std": "c++17",
   "verdict": "API_BREAK"
  }

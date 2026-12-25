@@ -37,7 +37,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output input=14 -> input=11; source uses [gcc13-c17-O0]: error: \u2018struct ct_input\u2019 has no member named \u2018ratio\u2019; run uses [gcc13-c17-O0+pic]: output input=14 -> input=11; source uses [gcc13-c17-O0+pic]: error: \u2018struct ct_input\u2019 has no member named \u2018ratio\u2019",
+  "signals": "run uses [gcc14-c17-O0]: output input=14 -> input=11; source uses [gcc14-c17-O0]: error: \u2018struct ct_input\u2019 has no member named \u2018ratio\u2019; run uses [gcc14-c17-O0+pic]: output input=14 -> input=11; source uses [gcc14-c17-O0+pic]: error: \u2018struct ct_input\u2019 has no member named \u2018ratio\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -51,7 +51,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output input=14 -> input=11; source uses [clang18-c17-O0]: error: no member named 'ratio' in 'struct ct_input'; run uses [clang18-c17-O0+nopic]: output input=14 -> input=11; source uses [clang18-c17-O0+nopic]: error: no member named 'ratio' in 'struct ct_input'",
+  "signals": "run uses [clang19-c17-O0]: output input=14 -> input=11; source uses [clang19-c17-O0]: error: no member named 'ratio' in 'struct ct_input'; run uses [clang19-c17-O0+nopic]: output input=14 -> input=11; source uses [clang19-c17-O0+nopic]: error: no member named 'ratio' in 'struct ct_input'",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -65,7 +65,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: \u2018struct ct_item\u2019 has no member named \u2018n\u2019; source uses [gcc13-c17-O0+pic]: error: \u2018struct ct_item\u2019 has no member named \u2018n\u2019",
+  "signals": "source uses [gcc14-c17-O0]: error: \u2018struct ct_item\u2019 has no member named \u2018n\u2019; source uses [gcc14-c17-O0+pic]: error: \u2018struct ct_item\u2019 has no member named \u2018n\u2019",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -79,7 +79,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: no member named 'n' in 'struct ct_item'; source uses [clang18-c17-O0+nopic]: error: no member named 'n' in 'struct ct_item'",
+  "signals": "source uses [clang19-c17-O0]: error: no member named 'n' in 'struct ct_item'; source uses [clang19-c17-O0+nopic]: error: no member named 'n' in 'struct ct_item'",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -93,7 +93,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: \u2018struct ct_event\u2019 has no member named \u2018pos\u2019; source uses [gcc13-c17-O0+pic]: error: \u2018struct ct_event\u2019 has no member named \u2018pos\u2019",
+  "signals": "source uses [gcc14-c17-O0]: error: \u2018struct ct_event\u2019 has no member named \u2018pos\u2019; source uses [gcc14-c17-O0+pic]: error: \u2018struct ct_event\u2019 has no member named \u2018pos\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -107,7 +107,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: no member named 'pos' in 'struct ct_event'; source uses [clang18-c17-O0+nopic]: error: no member named 'pos' in 'struct ct_event'",
+  "signals": "source uses [clang19-c17-O0]: error: no member named 'pos' in 'struct ct_event'; source uses [clang19-c17-O0+nopic]: error: no member named 'pos' in 'struct ct_event'",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -121,7 +121,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output msg=1650 -> msg=6000; run uses [gcc13-c17-O0+pic]: output msg=1650 -> msg=6000",
+  "signals": "run uses [gcc14-c17-O0]: output msg=1650 -> msg=6000; run uses [gcc14-c17-O0+pic]: output msg=1650 -> msg=6000",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -135,7 +135,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output msg=1650 -> msg=6001; run uses [clang18-c17-O0+nopic]: output msg=1650 -> msg=6001",
+  "signals": "run uses [clang19-c17-O0]: output msg=1650 -> msg=6001; run uses [clang19-c17-O0+nopic]: output msg=1650 -> msg=6001",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -149,7 +149,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_ctypes",
-  "signals": "source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018int (*)(int)\u2019 to \u2018CtExitFn\u2019 {aka \u2018int (*)(int) noexcept\u2019} [-fpermissive]; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018int (*)(int)\u2019 to \u2018CtExitFn\u2019 {aka \u2018int (*)(int) noexcept\u2019} [-fpermissive]",
+  "signals": "source uses [gcc14-c++17-O0]: error: invalid conversion from \u2018int (*)(int)\u2019 to \u2018CtExitFn\u2019 {aka \u2018int (*)(int) noexcept\u2019} [-fpermissive]; source uses [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018int (*)(int)\u2019 to \u2018CtExitFn\u2019 {aka \u2018int (*)(int) noexcept\u2019} [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -163,7 +163,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_ctypes",
-  "signals": "source uses [clang18-c++17-O0]: error: no matching function for call to 'ct_at_exit'; source uses [clang18-c++17-O0+nopic]: error: no matching function for call to 'ct_at_exit'",
+  "signals": "source uses [clang19-c++17-O0]: error: no matching function for call to 'ct_at_exit'; source uses [clang19-c++17-O0+nopic]: error: no matching function for call to 'ct_at_exit'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -177,7 +177,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output order=1006 -> order=-1434505388; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc13-c17-O0+pic]: output order=1006 -> order=62189396; source uses [gcc13-c17-O0+pic]: error: \u2018_Gene",
+  "signals": "run uses [gcc14-c17-O0]: output order=1006 -> order=-585805996; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output order=1006 -> order=1815809876; source uses [gcc14-c17-O0+pic]: error: \u2018_Gen",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -191,7 +191,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output order=1006 -> order=610; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang18-c17-O0+nopic]: output order=1006 -> order=610; source uses [clang18-c17-O0+nopic]: error",
+  "signals": "run uses [clang19-c17-O0]: output order=1006 -> order=610; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output order=1006 -> order=610; source uses [clang19-c17-O0+nopic]: error",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -205,7 +205,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_ctypes",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018int (*)(int)\u2019 to \u2018CtWaitFn\u2019 {aka \u2018int (*)(int) noexcept\u2019} [-fpermissive]; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); so",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); source uses [gcc14-c++17-O0]: error: invalid conversion from \u2018int (*)(int)\u2019 to \u2018CtWaitFn\u2019 {aka \u2018int (*)(int) noexcept\u2019} [-fpermissive]; run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); so",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -219,7 +219,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_ctypes",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); source uses [clang18-c++17-O0]: error: no matching function for call to 'ct_wait'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); source uses [clang18-c++17-O0+nopic]: error: no m",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); source uses [clang19-c++17-O0]: error: no matching function for call to 'ct_wait'; run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z7ct_waitiPFiiE); source uses [clang19-c++17-O0+nopic]: error: no m",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -233,7 +233,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output trace=124 -> trace=118; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(const char *, float)\u2019 is not compatible with any association; run uses [gcc13-c17-O0+pic]: output trace=124 -> trace=118; source uses [gcc13-c17-O0+pic]: error: \u2018_Generic\u2019 ",
+  "signals": "run uses [gcc14-c17-O0]: output trace=124 -> trace=118; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(const char *, float)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output trace=124 -> trace=118; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 ",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -247,7 +247,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output trace=124 -> trace=118; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(const char *, float)' not compatible with any generic association type; run uses [clang18-c17-O0+nopic]: output trace=124 -> trace=118; source uses [clang18-c17-O0+nopi",
+  "signals": "run uses [clang19-c17-O0]: output trace=124 -> trace=118; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(const char *, float)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output trace=124 -> trace=118; source uses [clang19-c17-O0+nopi",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -261,7 +261,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output map=107 -> map=704; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc13-c17-O0+pic]: output map=107 -> map=704; source uses [gcc13-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018",
+  "signals": "run uses [gcc14-c17-O0]: output map=107 -> map=704; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output map=107 -> map=704; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -275,7 +275,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output map=107 -> map=704; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang18-c17-O0+nopic]: output map=107 -> map=704; source uses [clang18-c17-O0+nopic]: error: controll",
+  "signals": "run uses [clang19-c17-O0]: output map=107 -> map=704; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output map=107 -> map=704; source uses [clang19-c17-O0+nopic]: error: controll",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -289,7 +289,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: exit 0 -> -11; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  void *)\u2019 is not compatible with any association; run uses [gcc13-c17-O0+pic]: exit 0 -> -11; source uses [gcc13-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  void *)",
+  "signals": "run uses [gcc14-c17-O0]: exit 0 -> -11; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  void *)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: exit 0 -> -11; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  void *)",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -303,7 +303,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: exit 0 -> -11; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(int, void *)' not compatible with any generic association type; run uses [clang18-c17-O0+nopic]: exit 0 -> -11; source uses [clang18-c17-O0+nopic]: error: controlling expression type '",
+  "signals": "run uses [clang19-c17-O0]: exit 0 -> -11; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(int, void *)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: exit 0 -> -11; source uses [clang19-c17-O0+nopic]: error: controlling expression type '",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -317,7 +317,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(char *)\u2019 is not compatible with any association; source uses [gcc13-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(char *)\u2019 is not compatible with any association",
+  "signals": "source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(char *)\u2019 is not compatible with any association; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(char *)\u2019 is not compatible with any association",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -331,7 +331,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(char *)' not compatible with any generic association type; source uses [clang18-c17-O0+nopic]: error: controlling expression type 'int (*)(char *)' not compatible with any generic association type",
+  "signals": "source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(char *)' not compatible with any generic association type; source uses [clang19-c17-O0+nopic]: error: controlling expression type 'int (*)(char *)' not compatible with any generic association type",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -345,7 +345,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output copy=408 -> copy=-837048033; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc13-c17-O0+pic]: output copy=408 -> copy=389609759; source uses [gcc13-c17-O0+pic]: error: \u2018_Generic\u2019 s",
+  "signals": "run uses [gcc14-c17-O0]: output copy=408 -> copy=2086414623; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output copy=408 -> copy=1349421343; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 ",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -359,7 +359,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output copy=408 -> copy=-1478664256; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang18-c17-O0+nopic]: output copy=408 -> copy=4202544; source uses [clang18-c17-O0+nopic]:",
+  "signals": "run uses [clang19-c17-O0]: output copy=408 -> copy=-1600741440; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output copy=408 -> copy=4202544; source uses [clang19-c17-O0+nopic]:",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -373,7 +373,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output score=3014 -> score=0; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int)\u2019 is not compatible with any association; run uses [gcc13-c17-O0+pic]: output score=3014 -> score=0; source uses [gcc13-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018",
+  "signals": "run uses [gcc14-c17-O0]: output score=3014 -> score=0; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output score=3014 -> score=0; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -387,7 +387,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output score=3014 -> score=0; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(int)' not compatible with any generic association type; run uses [clang18-c17-O0+nopic]: output score=3014 -> score=0; source uses [clang18-c17-O0+nopic]: error: control",
+  "signals": "run uses [clang19-c17-O0]: output score=3014 -> score=0; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(int)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output score=3014 -> score=0; source uses [clang19-c17-O0+nopic]: error: control",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -429,7 +429,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: unknown type name \u2018ct_hook_fn\u2019; did you mean \u2018ct_done_fn\u2019?; source uses [gcc13-c17-O0+pic]: error: unknown type name \u2018ct_hook_fn\u2019; did you mean \u2018ct_done_fn\u2019?",
+  "signals": "source uses [gcc14-c17-O0]: error: unknown type name \u2018ct_hook_fn\u2019; did you mean \u2018ct_done_fn\u2019?; source uses [gcc14-c17-O0+pic]: error: unknown type name \u2018ct_hook_fn\u2019; did you mean \u2018ct_done_fn\u2019?",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -443,7 +443,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: use of undeclared identifier 'ct_hook_fn'; did you mean 'ct_hook_cb'?; source uses [clang18-c17-O0+nopic]: error: use of undeclared identifier 'ct_hook_fn'; did you mean 'ct_hook_cb'?",
+  "signals": "source uses [clang19-c17-O0]: error: use of undeclared identifier 'ct_hook_fn'; did you mean 'ct_hook_cb'?; source uses [clang19-c17-O0+nopic]: error: use of undeclared identifier 'ct_hook_fn'; did you mean 'ct_hook_cb'?",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -485,7 +485,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source aliases [gcc13-c++17-O0]: error: invalid conversion from \u2018khandle\u2019 {aka \u2018void*\u2019} to \u2018KHC*\u2019 [-fpermissive]; source aliases [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018khandle\u2019 {aka \u2018void*\u2019} to \u2018KHC*\u2019 [-fpermissive]",
+  "signals": "source aliases [gcc14-c++17-O0]: error: invalid conversion from \u2018khandle\u2019 {aka \u2018void*\u2019} to \u2018KHC*\u2019 [-fpermissive]; source aliases [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018khandle\u2019 {aka \u2018void*\u2019} to \u2018KHC*\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -499,7 +499,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_more",
-  "signals": "source aliases [clang18-c++17-O0]: error: cannot initialize a variable of type 'KHC *' with an rvalue of type 'khandle' (aka 'void *'); source aliases [clang18-c++17-O0+nopic]: error: cannot initialize a variable of type 'KHC *' with an rvalue of type 'khandle' (aka 'void *')",
+  "signals": "source aliases [clang19-c++17-O0]: error: cannot initialize a variable of type 'KHC *' with an rvalue of type 'khandle' (aka 'void *'); source aliases [clang19-c++17-O0+nopic]: error: cannot initialize a variable of type 'KHC *' with an rvalue of type 'khandle' (aka 'void *')",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -513,7 +513,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_ctypes",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018CtLogger\u2019 was not declared in this scope; source uses [gcc13-c++17-O0+pic]: error: \u2018CtLogger\u2019 was not declared in this scope",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018CtLogger\u2019 was not declared in this scope; source uses [gcc14-c++17-O0+pic]: error: \u2018CtLogger\u2019 was not declared in this scope",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -527,7 +527,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_ctypes",
-  "signals": "source uses [clang18-c++17-O0]: error: unknown type name 'CtLogger'; source uses [clang18-c++17-O0+nopic]: error: unknown type name 'CtLogger'",
+  "signals": "source uses [clang19-c++17-O0]: error: unknown type name 'CtLogger'; source uses [clang19-c++17-O0+nopic]: error: unknown type name 'CtLogger'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -625,7 +625,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: exit 0 -> -11; run uses [gcc13-c17-O0+pic]: exit 0 -> -11; layout sizeof(ct_driver): 16 -> 24",
+  "signals": "run uses [gcc14-c17-O0]: exit 0 -> -11; run uses [gcc14-c17-O0+pic]: exit 0 -> -11; layout sizeof(ct_driver): 16 -> 24",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -639,7 +639,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: exit 0 -> -11; run uses [clang18-c17-O0+nopic]: exit 0 -> -11; layout sizeof(ct_driver): 16 -> 24",
+  "signals": "run uses [clang19-c17-O0]: exit 0 -> -11; run uses [clang19-c17-O0+nopic]: exit 0 -> -11; layout sizeof(ct_driver): 16 -> 24",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -653,7 +653,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output codec=59 -> codec=911; run uses [gcc13-c17-O0+pic]: output codec=59 -> codec=911; layout offsetof(ct_codec,decode): 8 -> 16; layout offsetof(ct_codec,reset): 16 -> 24; layout sizeof(ct_codec): 24 -> 32",
+  "signals": "run uses [gcc14-c17-O0]: output codec=59 -> codec=911; run uses [gcc14-c17-O0+pic]: output codec=59 -> codec=911; layout offsetof(ct_codec,decode): 8 -> 16; layout offsetof(ct_codec,reset): 16 -> 24; layout sizeof(ct_codec): 24 -> 32",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -667,7 +667,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output codec=59 -> codec=911; run uses [clang18-c17-O0+nopic]: output codec=59 -> codec=911; layout offsetof(ct_codec,decode): 8 -> 16; layout offsetof(ct_codec,reset): 16 -> 24; layout sizeof(ct_codec): 24 -> 32",
+  "signals": "run uses [clang19-c17-O0]: output codec=59 -> codec=911; run uses [clang19-c17-O0+nopic]: output codec=59 -> codec=911; layout offsetof(ct_codec,decode): 8 -> 16; layout offsetof(ct_codec,reset): 16 -> 24; layout sizeof(ct_codec): 24 -> 32",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -681,7 +681,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: exit 0 -> -11; source uses [gcc13-c17-O0]: error: \u2018const struct ct_codec\u2019 has no member named \u2018decode\u2019; did you mean \u2018encode\u2019?; run uses [gcc13-c17-O0+pic]: exit 0 -> -11; source uses [gcc13-c17-O0+pic]: error: \u2018const struct ct_codec\u2019 has no member named \u2018decode\u2019; did you me",
+  "signals": "run uses [gcc14-c17-O0]: exit 0 -> -11; source uses [gcc14-c17-O0]: error: \u2018const struct ct_codec\u2019 has no member named \u2018decode\u2019; did you mean \u2018encode\u2019?; run uses [gcc14-c17-O0+pic]: exit 0 -> -11; source uses [gcc14-c17-O0+pic]: error: \u2018const struct ct_codec\u2019 has no member named \u2018decode\u2019; did you me",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -695,7 +695,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: exit 0 -> -11; source uses [clang18-c17-O0]: error: no member named 'decode' in 'struct ct_codec'; did you mean 'encode'?; run uses [clang18-c17-O0+nopic]: exit 0 -> -11; source uses [clang18-c17-O0+nopic]: error: no member named 'decode' in 'struct ct_codec'; did you mean",
+  "signals": "run uses [clang19-c17-O0]: exit 0 -> -11; source uses [clang19-c17-O0]: error: no member named 'decode' in 'struct ct_codec'; did you mean 'encode'?; run uses [clang19-c17-O0+nopic]: exit 0 -> -11; source uses [clang19-c17-O0+nopic]: error: no member named 'decode' in 'struct ct_codec'; did you mean",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -709,7 +709,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output codec=59 -> codec=44; run uses [gcc13-c17-O0+pic]: output codec=59 -> codec=44",
+  "signals": "run uses [gcc14-c17-O0]: output codec=59 -> codec=44; run uses [gcc14-c17-O0+pic]: output codec=59 -> codec=44",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -723,7 +723,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output codec=59 -> codec=44; run uses [clang18-c17-O0+nopic]: output codec=59 -> codec=44",
+  "signals": "run uses [clang19-c17-O0]: output codec=59 -> codec=44; run uses [clang19-c17-O0+nopic]: output codec=59 -> codec=44",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -793,7 +793,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?; source uses [gcc13-c17-O0+pic]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?",
+  "signals": "source uses [gcc14-c17-O0]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?; source uses [gcc14-c17-O0+pic]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -807,7 +807,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: expected ';' after expression; source uses [clang18-c17-O0+nopic]: error: expected ';' after expression",
+  "signals": "source uses [clang19-c17-O0]: error: expected ';' after expression; source uses [clang19-c17-O0+nopic]: error: expected ';' after expression",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -821,7 +821,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?; source uses [gcc13-c17-O0+pic]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?",
+  "signals": "source uses [gcc14-c17-O0]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?; source uses [gcc14-c17-O0+pic]: error: unknown type name \u2018ct_count\u2019; did you mean \u2018ct_out\u2019?",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -835,7 +835,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: expected ';' after expression; source uses [clang18-c17-O0+nopic]: error: expected ';' after expression",
+  "signals": "source uses [clang19-c17-O0]: error: expected ';' after expression; source uses [clang19-c17-O0+nopic]: error: expected ';' after expression",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -849,7 +849,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output len=-5 -> len=2147483643; run uses [gcc13-c17-O0+pic]: output len=-5 -> len=2147483643",
+  "signals": "run uses [gcc14-c17-O0]: output len=-5 -> len=2147483643; run uses [gcc14-c17-O0+pic]: output len=-5 -> len=2147483643",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -863,7 +863,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output len=-5 -> len=2147483643; run uses [clang18-c17-O0+nopic]: output len=-5 -> len=2147483643",
+  "signals": "run uses [clang19-c17-O0]: output len=-5 -> len=2147483643; run uses [clang19-c17-O0+nopic]: output len=-5 -> len=2147483643",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -877,7 +877,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output out=38 -> out=31; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int *\u2019 is not compatible with any association; run uses [gcc13-c17-O0+pic]: output out=38 -> out=31; source uses [gcc13-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018int *\u2019 is not com",
+  "signals": "run uses [gcc14-c17-O0]: output out=38 -> out=31; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int *\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output out=38 -> out=31; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 selector of type \u2018int *\u2019 is not com",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -891,7 +891,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output out=38 -> out=31; source uses [clang18-c17-O0]: error: controlling expression type 'int *' not compatible with any generic association type; run uses [clang18-c17-O0+nopic]: output out=38 -> out=31; source uses [clang18-c17-O0+nopic]: error: controlling expression t",
+  "signals": "run uses [clang19-c17-O0]: output out=38 -> out=31; source uses [clang19-c17-O0]: error: controlling expression type 'int *' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output out=38 -> out=31; source uses [clang19-c17-O0+nopic]: error: controlling expression t",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -933,7 +933,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run aliases [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tds_usei); run aliases [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z7tds_usei)",
+  "signals": "run aliases [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tds_usei); run aliases [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z7tds_usei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -947,7 +947,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run aliases [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tds_usei); run aliases [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z7tds_usei)",
+  "signals": "run aliases [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z7tds_usei); run aliases [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z7tds_usei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -961,7 +961,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_ctypes",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -975,7 +975,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_ctypes",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z10ct_slot_ati)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -989,7 +989,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run hier [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8td_unarys); run hier [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8td_unarys)",
+  "signals": "run hier [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8td_unarys); run hier [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8td_unarys)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1003,7 +1003,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run hier [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8td_unarys); run hier [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8td_unarys)",
+  "signals": "run hier [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8td_unarys); run hier [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8td_unarys)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1073,7 +1073,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output sample=6 -> sample=1; source uses [gcc13-c17-O0]: error: \u2018union ct_sample\u2019 has no member named \u2018value\u2019; run uses [gcc13-c17-O0+pic]: output sample=6 -> sample=1; source uses [gcc13-c17-O0+pic]: error: \u2018union ct_sample\u2019 has no member named \u2018value\u2019",
+  "signals": "run uses [gcc14-c17-O0]: output sample=6 -> sample=1; source uses [gcc14-c17-O0]: error: \u2018union ct_sample\u2019 has no member named \u2018value\u2019; run uses [gcc14-c17-O0+pic]: output sample=6 -> sample=1; source uses [gcc14-c17-O0+pic]: error: \u2018union ct_sample\u2019 has no member named \u2018value\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1087,7 +1087,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output sample=6 -> sample=1; source uses [clang18-c17-O0]: error: no member named 'value' in 'union ct_sample'; run uses [clang18-c17-O0+nopic]: output sample=6 -> sample=1; source uses [clang18-c17-O0+nopic]: error: no member named 'value' in 'union ct_sample'",
+  "signals": "run uses [clang19-c17-O0]: output sample=6 -> sample=1; source uses [clang19-c17-O0]: error: no member named 'value' in 'union ct_sample'; run uses [clang19-c17-O0+nopic]: output sample=6 -> sample=1; source uses [clang19-c17-O0+nopic]: error: no member named 'value' in 'union ct_sample'",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1101,7 +1101,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output real=4 -> real=-2147483648; run uses [gcc13-c17-O0+pic]: output real=4 -> real=-2147483648",
+  "signals": "run uses [gcc14-c17-O0]: output real=4 -> real=-2147483648; run uses [gcc14-c17-O0+pic]: output real=4 -> real=-2147483648",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1115,7 +1115,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output real=4 -> real=-2147483648; run uses [clang18-c17-O0+nopic]: output real=4 -> real=-2147483648",
+  "signals": "run uses [clang19-c17-O0]: output real=4 -> real=-2147483648; run uses [clang19-c17-O0+nopic]: output real=4 -> real=-2147483648",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1129,7 +1129,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019; source uses [gcc13-c17-O0+pic]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019",
+  "signals": "source uses [gcc14-c17-O0]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019; source uses [gcc14-c17-O0+pic]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -1143,7 +1143,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: no member named 'f' in 'union ct_value'; source uses [clang18-c17-O0+nopic]: error: no member named 'f' in 'union ct_value'",
+  "signals": "source uses [clang19-c17-O0]: error: no member named 'f' in 'union ct_value'; source uses [clang19-c17-O0+nopic]: error: no member named 'f' in 'union ct_value'",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -1157,7 +1157,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output cell=21 -> cell=1; run uses [gcc13-c17-O0+pic]: output cell=21 -> cell=1",
+  "signals": "run uses [gcc14-c17-O0]: output cell=21 -> cell=1; run uses [gcc14-c17-O0+pic]: output cell=21 -> cell=1",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1171,7 +1171,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output cell=21 -> cell=1073741825; run uses [clang18-c17-O0+nopic]: output cell=21 -> cell=1073741825",
+  "signals": "run uses [clang19-c17-O0]: output cell=21 -> cell=1073741825; run uses [clang19-c17-O0+nopic]: output cell=21 -> cell=1073741825",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1213,7 +1213,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output pack=21 -> pack=335544321; run uses [gcc13-c17-O0+pic]: output pack=21 -> pack=335544321",
+  "signals": "run uses [gcc14-c17-O0]: output pack=21 -> pack=335544321; run uses [gcc14-c17-O0+pic]: output pack=21 -> pack=335544321",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1227,7 +1227,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output pack=21 -> pack=335544321; run uses [clang18-c17-O0+nopic]: output pack=21 -> pack=335544321",
+  "signals": "run uses [clang19-c17-O0]: output pack=21 -> pack=335544321; run uses [clang19-c17-O0+nopic]: output pack=21 -> pack=335544321",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1241,7 +1241,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: variable \u2018b\u2019 has initializer but incomplete type; source uses [gcc13-c17-O0+pic]: error: variable \u2018b\u2019 has initializer but incomplete type",
+  "signals": "source uses [gcc14-c17-O0]: error: variable \u2018b\u2019 has initializer but incomplete type; source uses [gcc14-c17-O0+pic]: error: variable \u2018b\u2019 has initializer but incomplete type",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -1255,7 +1255,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: variable has incomplete type 'union ct_buf'; source uses [clang18-c17-O0+nopic]: error: variable has incomplete type 'union ct_buf'",
+  "signals": "source uses [clang19-c17-O0]: error: variable has incomplete type 'union ct_buf'; source uses [clang19-c17-O0+nopic]: error: variable has incomplete type 'union ct_buf'",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -1269,7 +1269,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: storage size of \u2018b\u2019 isn\u2019t known; source uses [gcc13-c17-O0+pic]: error: storage size of \u2018b\u2019 isn\u2019t known",
+  "signals": "source uses [gcc14-c17-O0]: error: storage size of \u2018b\u2019 isn\u2019t known; source uses [gcc14-c17-O0+pic]: error: storage size of \u2018b\u2019 isn\u2019t known",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -1283,7 +1283,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: variable has incomplete type 'union ct_bits'; source uses [clang18-c17-O0+nopic]: error: variable has incomplete type 'union ct_bits'",
+  "signals": "source uses [clang19-c17-O0]: error: variable has incomplete type 'union ct_bits'; source uses [clang19-c17-O0+nopic]: error: variable has incomplete type 'union ct_bits'",
   "std": "c17",
   "verdict": "API_BREAK"
  },
@@ -1297,7 +1297,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [gcc13-c17-O0]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019; source uses [gcc13-c17-O0+pic]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019",
+  "signals": "source uses [gcc14-c17-O0]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019; source uses [gcc14-c17-O0+pic]: error: \u2018union ct_value\u2019 has no member named \u2018f\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1311,7 +1311,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "source uses [clang18-c17-O0]: error: no member named 'f' in 'union ct_value'; source uses [clang18-c17-O0+nopic]: error: no member named 'f' in 'union ct_value'",
+  "signals": "source uses [clang19-c17-O0]: error: no member named 'f' in 'union ct_value'; source uses [clang19-c17-O0+nopic]: error: no member named 'f' in 'union ct_value'",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1325,7 +1325,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output cell=21 -> cell=1; run uses [gcc13-c17-O0+pic]: output cell=21 -> cell=1",
+  "signals": "run uses [gcc14-c17-O0]: output cell=21 -> cell=1; run uses [gcc14-c17-O0+pic]: output cell=21 -> cell=1",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1339,7 +1339,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output cell=21 -> cell=1; run uses [clang18-c17-O0+nopic]: output cell=21 -> cell=1",
+  "signals": "run uses [clang19-c17-O0]: output cell=21 -> cell=1; run uses [clang19-c17-O0+nopic]: output cell=21 -> cell=1",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1353,7 +1353,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output wide=321 -> wide=21; source uses [gcc13-c17-O0]: error: \u2018union ct_wide\u2019 has no member named \u2018d\u2019; run uses [gcc13-c17-O0+pic]: output wide=321 -> wide=21; source uses [gcc13-c17-O0+pic]: error: \u2018union ct_wide\u2019 has no member named \u2018d\u2019",
+  "signals": "run uses [gcc14-c17-O0]: output wide=321 -> wide=21; source uses [gcc14-c17-O0]: error: \u2018union ct_wide\u2019 has no member named \u2018d\u2019; run uses [gcc14-c17-O0+pic]: output wide=321 -> wide=21; source uses [gcc14-c17-O0+pic]: error: \u2018union ct_wide\u2019 has no member named \u2018d\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1367,7 +1367,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output wide=321 -> wide=21; source uses [clang18-c17-O0]: error: no member named 'd' in 'union ct_wide'; run uses [clang18-c17-O0+nopic]: output wide=321 -> wide=21; source uses [clang18-c17-O0+nopic]: error: no member named 'd' in 'union ct_wide'",
+  "signals": "run uses [clang19-c17-O0]: output wide=321 -> wide=21; source uses [clang19-c17-O0]: error: no member named 'd' in 'union ct_wide'; run uses [clang19-c17-O0+nopic]: output wide=321 -> wide=21; source uses [clang19-c17-O0+nopic]: error: no member named 'd' in 'union ct_wide'",
   "std": "c17",
   "verdict": "BREAKING"
  }
