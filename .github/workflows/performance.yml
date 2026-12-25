@@ -1,4 +1,6 @@
 name: Performance
+# The daily run finds the one before it by this title.
+run-name: ${{ github.event.schedule == '12 5 * * *' && 'Performance, daily comparison' || '' }}
 
 # Performance tracking for the comparison pipeline.
 #
@@ -40,6 +42,11 @@ on:
   schedule:
     # Weekly, Monday 06:42 UTC — offset from other scheduled jobs.
     - cron: "42 6 * * 1"
+    # Daily: `main` against the commit of the previous daily run, with every PR-vs-base
+    # measurement. A pull request takes one of them in turn, so this is where a
+    # slowdown that its own turn did not measure shows. GitHub starts it late,
+    # by up to 20 hours.
+    - cron: "12 5 * * *"
   pull_request:
     types: [opened, reopened, synchronize, labeled]
     # No `paths:` filter here (deliberately removed — see the `classify` job
@@ -86,8 +93,15 @@ jobs:
     name: Classify changed paths
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # to find the previous daily run
     outputs:
       run: ${{ steps.classify.outputs.run }}
+      # Which of the PR-vs-base measurements run, and against which commit.
+      # `base` is empty for the weekly and the manual run: they compare nothing.
+      measure: ${{ steps.classify.outputs.measure }}
+      base: ${{ steps.classify.outputs.base }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -119,6 +133,9 @@ jobs:
           CURRENT_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CRON: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -133,10 +150,38 @@ jobs:
             # path, --no-renames printed both). Disabling detection reports
             # a rename as a plain delete+add, so both paths always appear.
             git diff --no-renames --name-only "${BASE_SHA}...${HEAD_SHA}" \
-              | python scripts/classify_perf_paths.py \
+              | python scripts/classify_perf_paths.py --pr-number "$PR_NUMBER" \
                   --force-label performance --current-labels "${CURRENT_LABELS:-}"
+            echo "base=${BASE_SHA}" >> "$GITHUB_OUTPUT"
+          elif [ "$CRON" = "12 5 * * *" ]; then
+            # From the commit that the previous daily run compared, however
+            # late either run started: scheduled runs here start up to 20
+            # hours late, so a window of time would leave commits out. A run
+            # that failed counts only if its last steps found every comparison.
+            base=
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/performance.yml/runs?event=schedule&branch=main&status=completed&per_page=50" \
+              | jq -r --argjson own "$GITHUB_RUN_ID" '.workflow_runs | sort_by(-.id)[]
+                  | select(.display_title == "Performance, daily comparison" and .id < $own
+                           and (.conclusion == "success" or .conclusion == "failure"))
+                  | "\(.id) \(.conclusion) \(.head_sha)"')
+            while read -r id conclusion sha; do
+              if [ "$conclusion" = "failure" ] && ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
+                | jq -e '[.jobs[].steps[] | select(.name == "Daily run: every comparison was made"
+                          and .conclusion == "success")] | length == 2' > /dev/null
+              then
+                continue
+              fi
+              base=$sha
+              break
+            done <<< "$runs"
+            if [ -z "$base" ]; then  # the first daily run
+              base=$(git rev-list -1 --first-parent --before=25.hours HEAD)
+            fi
+            git diff --no-renames --name-only "$base" HEAD \
+              | python scripts/classify_perf_paths.py
+            echo "base=${base}" >> "$GITHUB_OUTPUT"
           else
-            # schedule / workflow_dispatch: no PR base to diff against.
+            # weekly / workflow_dispatch: nothing to diff against.
             python scripts/classify_perf_paths.py --always
           fi
 
@@ -147,7 +192,7 @@ jobs:
   scaling:
     name: Comparison scaling benchmark
     needs: classify
-    if: github.event_name != 'pull_request' && needs.classify.outputs.run == 'true'
+    if: needs.classify.outputs.base == '' && needs.classify.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Gating: every compare() scenario is linear (fixes #8/#9), so a generous
@@ -298,14 +343,14 @@ jobs:
   regression:
     name: Baseline regression (PR vs base, time + memory)
     needs: classify
-    if: github.event_name == 'pull_request' && needs.classify.outputs.run == 'true'
+    if: needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'regression')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - name: Checkout base
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.classify.outputs.base }}
           path: base
           persist-credentials: false
 
@@ -376,7 +421,7 @@ jobs:
           # this at the root instead of accepting it as comparison noise.
           ./base_env/bin/python head/scripts/benchmark_scaling.py \
             --sizes 1000 2000 --repeat 5 --no-memory \
-            --meta git_sha=${{ github.event.pull_request.base.sha }} \
+            --meta git_sha=${{ needs.classify.outputs.base }} \
             --meta side=base \
             --meta os_image=${ImageOS:-unknown} \
             --json-out base.json
@@ -390,10 +435,10 @@ jobs:
           set -euo pipefail
           ./head_env/bin/python head/scripts/benchmark_scaling.py \
             --sizes 1000 2000 --repeat 5 --no-memory \
-            --meta git_sha=${{ github.event.pull_request.head.sha }} \
+            --meta git_sha=${{ github.event.pull_request.head.sha || github.sha }} \
             --meta side=head \
             --meta os_image=${ImageOS:-unknown} \
-            --baseline base.json \
+            --baseline base.json --json-out head.json \
             --regress-tolerance 0.15 --regress-min-delta-seconds 0.1 \
             | tee regression.txt
 
@@ -437,7 +482,7 @@ jobs:
           # be compared against itself.
           ./base_env/bin/python head/scripts/benchmark_scaling.py \
             --sizes 2000 --repeat 1 \
-            --meta git_sha=${{ github.event.pull_request.base.sha }} \
+            --meta git_sha=${{ needs.classify.outputs.base }} \
             --meta side=base \
             --meta os_image=${ImageOS:-unknown} \
             --json-out base-memory.json
@@ -450,10 +495,10 @@ jobs:
           set -euo pipefail
           ./head_env/bin/python head/scripts/benchmark_scaling.py \
             --sizes 2000 --repeat 1 \
-            --meta git_sha=${{ github.event.pull_request.head.sha }} \
+            --meta git_sha=${{ github.event.pull_request.head.sha || github.sha }} \
             --meta side=head \
             --meta os_image=${ImageOS:-unknown} \
-            --baseline base-memory.json \
+            --baseline base-memory.json --json-out head-memory.json \
             --regress-tolerance 100 \
             --regress-memory-tolerance 0.20 --regress-min-delta-mb 4 \
             | tee memory-regression.txt
@@ -485,6 +530,16 @@ jobs:
             memory-regression.txt
           if-no-files-found: warn
 
+      # The next daily run starts from this commit only if this step passes. Each
+      # harness writes its report after it has read the base, so a set-up that
+      # broke, or a base that could not be measured, leaves none.
+      - name: "Daily run: every comparison was made"
+        if: always() && github.event_name == 'schedule' && needs.classify.outputs.base != ''
+        run: |
+          for report in head.json head-memory.json; do
+            [ -s "$report" ] || { echo "::error::$report was not written"; exit 1; }
+          done
+
   # G31 Phase D: the header-only (L2) semantic graph's always-on attach cost
   # (service._attach_header_graph, unconditional since G31 Phase A). Report-only
   # on schedule/dispatch (there is no stable committed baseline yet — a fixed
@@ -507,7 +562,7 @@ jobs:
     # --require-castxml, --repeat 5 rather than this job's 3), writes the same
     # --json-out report and uploads it under this job's artifact name, so a
     # second runner re-measuring head here bought nothing a PR reads.
-    if: github.event_name != 'pull_request' && needs.classify.outputs.run == 'true'
+    if: needs.classify.outputs.base == '' && needs.classify.outputs.run == 'true'
     # Pinned, not `ubuntu-latest`: this job runs the checksum-pinned
     # CastXML Superbuild, which hard-fails on any Ubuntu release it has no
     # asset for. The floating alias silently moves between releases, so it
@@ -584,7 +639,7 @@ jobs:
   l2-cli-perf:
     name: L2 perf, full-CLI + header-graph attach (PR gate)
     needs: classify
-    if: needs.classify.outputs.run == 'true'
+    if: contains(needs.classify.outputs.measure, 'l2-cli') || (needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph'))
     # Pinned for the same reason as the header-graph jobs: the checksum-pinned
     # CastXML Superbuild has no asset for an arbitrary Ubuntu release.
     runs-on: ubuntu-24.04
@@ -615,7 +670,7 @@ jobs:
 
       - name: Measure head
         # A pull request measures its head in the next step, after the base.
-        if: github.event_name != 'pull_request'
+        if: needs.classify.outputs.base == ''
         run: |
           set -euo pipefail
           mkdir -p reports/perf
@@ -628,7 +683,7 @@ jobs:
             --markdown | tee reports/perf/l2_cli_head.txt
 
       - name: Measure base and gate head against it
-        if: github.event_name == 'pull_request'
+        if: needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'l2-cli')
         # The base sha reaches the shell as an ENVIRONMENT VALUE, never as a
         # `${{ }}` expansion inside the script. GitHub substitutes an expression
         # textually before bash ever parses the line, so an interpolated value
@@ -640,7 +695,7 @@ jobs:
         # #758 had to follow (tests/test_performance_workflow_injection.py
         # executes this step against a hostile value instead).
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ needs.classify.outputs.base }}
         run: |
           set -euo pipefail
           mkdir -p reports/perf
@@ -717,7 +772,7 @@ jobs:
       # the other's. Budgets and the measured library-axis superlinearity:
       # docs/contribute/performance.md, "L2 scaling gate".
       - name: L2 scaling gate (headers x libraries)
-        if: success() || failure()
+        if: (success() || failure()) && contains(needs.classify.outputs.measure, 'l2-cli')
         run: |
           set -euo pipefail
           mkdir -p reports/perf
@@ -775,22 +830,22 @@ jobs:
       # needs no bootstrap period the way a committed number would.
 
       - name: "Header-graph: Checkout base"
-        if: (success() || failure()) && github.event_name == 'pull_request'
+        if: (success() || failure()) && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.classify.outputs.base }}
           path: base
           persist-credentials: false
 
       - name: "Header-graph: Checkout head"
-        if: (success() || failure()) && github.event_name == 'pull_request'
+        if: (success() || failure()) && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           path: head
           persist-credentials: false
 
       - name: "Header-graph: set up Python 3.14"
-        if: (success() || failure()) && github.event_name == 'pull_request'
+        if: (success() || failure()) && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         # A second setup-python, AFTER every L2 step above: from here on
         # `python` is 3.14, the interpreter this gate has always measured
         # on; the L2 steps keep measuring on 3.13. Neither gate changes
@@ -800,14 +855,14 @@ jobs:
           python-version: "3.14"
 
       - name: "Header-graph: Install toolchain"
-        if: (success() || failure()) && github.event_name == 'pull_request'
+        if: (success() || failure()) && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         # Run from head/ (this gate's own checkout), as the standalone job did.
         env:
           INPUT_PACKAGES: clang g++
         run: bash head/.github/actions/install-system-deps/install.sh
 
       - name: "Header-graph: Measure base branch"
-        if: (success() || failure()) && github.event_name == 'pull_request'
+        if: (success() || failure()) && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         run: |
           set -euo pipefail
           python -m venv hg_base_env
@@ -863,7 +918,7 @@ jobs:
           fi
 
       - name: "Header-graph: Measure head and compare to base"
-        if: (success() || failure()) && github.event_name == 'pull_request'
+        if: (success() || failure()) && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         run: |
           set -euo pipefail
           python -m venv hg_head_env
@@ -924,7 +979,7 @@ jobs:
           fi
 
       - name: "Header-graph: Write job summary"
-        if: always() && github.event_name == 'pull_request'
+        if: always() && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         run: |
           {
             echo "## Header-graph L2 dump+attach regression (PR vs base)"
@@ -940,7 +995,7 @@ jobs:
         # measurement (a superset of that job's: repeat 5 vs 3) is the trend
         # data point instead. Same artifact name, so a consumer keyed on it is
         # unaffected.
-        if: always() && github.event_name == 'pull_request'
+        if: always() && needs.classify.outputs.base != '' && contains(needs.classify.outputs.measure, 'header-graph')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: performance-header-graph
@@ -948,6 +1003,16 @@ jobs:
             reports/perf/header_graph.json
             header_graph_regression.txt
           if-no-files-found: warn
+
+      # The next daily run starts from this commit only if this step passes. Each
+      # harness writes its report after it has read the base, so a set-up that
+      # broke, or a base that could not be measured, leaves none.
+      - name: "Daily run: every comparison was made"
+        if: always() && github.event_name == 'schedule' && needs.classify.outputs.base != ''
+        run: |
+          for report in reports/perf/l2_cli_gated.json base_header_graph.json reports/perf/header_graph.json; do
+            [ -s "$report" ] || { echo "::error::$report was not written"; exit 1; }
+          done
 
   # The extended axis sweep: shape, header count (1/8/32 over a shared
   # dependency closure), library count (1/2/5, shared and distinct header
@@ -957,7 +1022,7 @@ jobs:
   # regression shows up on the PR lane's own fixture too).
   l2-cli-extended:
     name: Full-CLI L2 perf (extended axes)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '42 6 * * 1'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

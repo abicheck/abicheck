@@ -81,8 +81,8 @@ so the measure does not see them.
 | host_accessor | 0.0% | 270 | 270 | 270 | 260 |
 | image | 0.0% | 894 | 894 | 894 | 894 |
 | local_accessor | 0.0% | 270 | 270 | 270 | 260 |
-| vector | 0.0% | 894 | 894 | 886 | 884 |
-| **All** | 100% | 13396 | 100.00% (100.00% by use) | 99.71% (99.99% by use) | 99.26% (99.66% by use) |
+| vector | 0.0% | 894 | 894 | 884 | 884 |
+| **All** | 100% | 13396 | 100.00% (100.00% by use) | 99.70% (99.99% by use) | 99.26% (99.66% by use) |
 
 Covered cells whose report is more severe than the least that the model proves: 3298 (castxml), 3462 (clang).
 

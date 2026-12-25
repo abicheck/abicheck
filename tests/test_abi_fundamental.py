@@ -52,8 +52,11 @@ def _oracle(a: AbiFundamental, b: AbiFundamental) -> bool:
     if cls != _class_of(b):
         return False
     if cls == "general":
-        # Below 8 bytes a caller extends the value by the type's signedness.
-        return a.encoding is b.encoding or a.size >= 8
+        # A client stores -1. Do both declarations read the same number back?
+        bits = b"\xff" * a.size
+        return int.from_bytes(bits, "little", signed=a.encoding is _S) == (
+            int.from_bytes(bits, "little", signed=b.encoding is _S)
+        )
     if cls == "vector":
         # One register, but the callee reads the caller's lanes as its own
         # element type: a float4 passed where an int4 is read is wrong values.
@@ -107,9 +110,9 @@ def test_equivalence_is_symmetric_and_reflexive_over_the_domain() -> None:
         (
             AbiFundamental(_S, 8, 8),
             AbiFundamental(_U, 8, 8),
-            True,
+            False,
         ),  # long/unsigned long
-        (AbiFundamental(_S, 16, 16), AbiFundamental(_U, 16, 16), True),  # __int128
+        (AbiFundamental(_S, 16, 16), AbiFundamental(_U, 16, 16), False),  # __int128
         (AbiFundamental(_S, 1, 1), AbiFundamental(_S, 1, 1), True),  # char/signed char
         (AbiFundamental(_U, 4, 4), AbiFundamental(_U, 4, 4), True),  # enum -> unsigned
         # One vector register, but the callee reads the lanes as its own type:
@@ -117,7 +120,7 @@ def test_equivalence_is_symmetric_and_reflexive_over_the_domain() -> None:
         (AbiFundamental(_F, 8, 8, 2), AbiFundamental(_F, 8, 8), False),
         (AbiFundamental(_S, 16, 16, 4), AbiFundamental(_F, 16, 16, 4), False),
         (AbiFundamental(_S, 16, 16, 4), AbiFundamental(_S, 16, 16, 8), False),
-        # Sign at 4 or 1 or 2 bytes changes how a caller extends it: a break.
+        # A changed sign reads a stored -1 as another number: a break at every size.
         (AbiFundamental(_S, 4, 4), AbiFundamental(_U, 4, 4), False),  # int/unsigned
         (
             AbiFundamental(_S, 1, 1),

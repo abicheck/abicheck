@@ -1,6 +1,6 @@
 ### Added
 
-- **Seven change kinds for C++ rules that were compared by nothing.** `array_cookie_changed` and `tls_constant_initialization_lost` are binary breaks. `using_declaration_removed`, `namespace_alias_changed`, `base_member_hidden`, `deleted_overload_added` and `enum_underlying_signedness_changed` are source breaks.
+- **Seven change kinds for C++ rules that were compared by nothing.** `array_cookie_changed`, `tls_constant_initialization_lost` and `enum_underlying_signedness_changed` are binary breaks. `using_declaration_removed`, `namespace_alias_changed`, `base_member_hidden` and `deleted_overload_added` are source breaks.
 - **Templates and lambdas are compared as written.** Changes to a class, function, variable or alias template that no header instantiates, and to the call operator of a variable that holds a lambda, are reported with both header backends. Renaming a template parameter is not a change.
 - **C++20 module interfaces.** `module_export_removed` reports a type, variable, alias, enumeration, concept or template that a module interface stops exporting. A type the interface declares without exporting counts as private.
 - **Contract attributes** (`nodiscard`, `noreturn`, `pure`, `const`) are compared for C++ functions.

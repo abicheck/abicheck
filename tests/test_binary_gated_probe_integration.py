@@ -386,11 +386,6 @@ PROBES: dict[str, Probe] = {
         "int f(double);\nint f(int) = delete;",
         "int f(double x) { return x > 0; }",
     ),
-    "enum_underlying_signedness_changed": _inline(
-        "enum class E : int { a = 1 };\nint use(E);",
-        "enum class E : unsigned { a = 1 };\nint use(E);",
-        "int use(E e) { return e == E::a; }",
-    ),
     "module_export_removed": _inline(
         "export module m;\nexport struct P { int x; };",
         "export module m;\nstruct P { int x; };",

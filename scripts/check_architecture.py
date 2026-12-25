@@ -26,6 +26,7 @@ from typing import Any
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shared_ast  # noqa: E402, I001
 from architecture_graph import find_cycle  # noqa: E402, I001 -- sibling leaf, see that module
 from architecture_kind_relations import kind_relation_table_messages  # noqa: E402
 from architecture_names import GENERIC_NAMES, GENERIC_SUFFIXES, generic_owner_messages  # noqa: E402
@@ -1716,4 +1717,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(shared_ast.install() or main())

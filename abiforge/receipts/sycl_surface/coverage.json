@@ -343,8 +343,10 @@
   },
   "castxml": {
    "cells": 894,
-   "agree": 886,
+   "agree": 884,
    "known": [
+    "vector_alias_0to1_cell",
+    "vector_alias_1to0_cell",
     "vector_constructor_0to1_cell",
     "vector_constructor_1to0_cell",
     "vector_field_0to1_cell",
