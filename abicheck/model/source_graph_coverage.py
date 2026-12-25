@@ -260,7 +260,9 @@ _BODY_KINDS: frozenset[str] = frozenset({"DECL_CALLS_DECL", "DECL_REFERENCES_DEC
 
 def same_header_body(before: str, after: str) -> bool:
     """Whether two fingerprints are of one body: written or compiled alike."""
-    return any(a == b for a, b in zip(before.split(":"), after.split(":"), strict=False))
+    return any(
+        a == b for a, b in zip(before.split(":"), after.split(":"), strict=False)
+    )
 
 
 def pass_for_edge_kind(edge_kind: str) -> str | None:

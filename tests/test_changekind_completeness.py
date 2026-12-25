@@ -174,6 +174,9 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.PUBLIC_TYPEDEF_TARGET_CHANGED,
     # L4 source-replay removals / constexpr body — tests/test_l3l4l5_new_kinds.py.
     ChangeKind.PUBLIC_MACRO_REMOVED,
+    ChangeKind.PUBLIC_MACRO_ADDED,
+    ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+    ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
     ChangeKind.INLINE_FUNCTION_REMOVED,
     ChangeKind.PUBLIC_TYPEDEF_REMOVED,
     # ADR-038 C.8 fact-set/coverage — tests/test_fact_set.py.

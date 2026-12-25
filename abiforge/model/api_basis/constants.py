@@ -494,8 +494,7 @@ CXX_EDITS: tuple[ApiEdit, ...] = (
         "The mangled name has no type: the old client reads four bytes of a double",
         "class CsTotal { public: static double total; static int bump(); };",
         "VAR_TYPE_CHANGED",
-        "double CsTotal::total = 3;\n"
-        "int CsTotal::bump() { return (int)(total += 1); }",
+        "double CsTotal::total = 3;\nint CsTotal::bump() { return (int)(total += 1); }",
     ),
     _cxx(
         "static_constant_raised",

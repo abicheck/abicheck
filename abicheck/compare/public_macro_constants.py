@@ -144,10 +144,6 @@ def _expansion_changed(name: str, before: str, after: str, what: str) -> Change:
     )
 
 
-def _shown(entry: str, d: Definition | None) -> str:
-    return entry if d is None else d.spelling()
-
-
 @registry.detector(
     "public_macro_constants", requires_support=_comparable, support_is_trigger=True
 )
@@ -299,22 +295,30 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
         return []
     left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
     before, after = MacroTable(left), MacroTable(right)
+    old_values, new_values = selector_values(old), selector_values(new)
+    constants = {**new.declarations.constants, **_enumerators(new)}
+    functions: dict[str, set[int]] = {}
+    for f in new.declarations.functions:
+        if is_header_declared(f):
+            functions.setdefault(f.name, set()).add(len(f.params))
     changes = []
     for name in sorted(left.keys() - right.keys()):
         d = before.get(name)
         if name.isidentifier() and d is not None:
-            changes.append(_taken_over(name, d, old, new) or _removed(name, _shown("", d)))
-    declared, values = declared_names(old), selector_values(old)
+            changes.append(
+                _became_constant(name, d, old_values[name], constants)
+                or _became_function(name, d, functions.get(name, set()))
+                or _removed(name, d.spelling())
+            )
+    declared = declared_names(old)
     for name in sorted(right.keys() - left.keys()):
         d = after.get(name)
         if not name.isidentifier() or d is None:
             continue
         shown = d.spelling()
-        if name in values:
-            now = selector_values(new)[name]
-            if _is_integer(now):
-                continue  # Compared by value above.
-        if name in declared or name in values:
+        if name in old_values and _is_integer(new_values[name]):
+            continue  # An enumerator's value: the detector above.
+        if name in declared or name in old_values:
             what = (
                 f"New public macro {name!r} replaces the declaration of that name. "
                 "Rebuilt code gets the macro; built code keeps the declaration."
@@ -333,34 +337,36 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
     return changes
 
 
-def _taken_over(
-    name: str, d: Definition, old: AbiSnapshot, new: AbiSnapshot
+def _became_constant(
+    name: str, d: Definition, before: str, constants: dict[str, str]
 ) -> Change | None:
-    """The finding for a removed macro whose old uses a declaration now serves."""
-    before = selector_values(old)[name]
-    after = _enumerators(new).get(name) if d.params is None else None
-    if after is None and d.params is None:
-        after = new.declarations.constants.get(name)
-    if after is not None:
-        if _is_integer(before) and _is_integer(after) and before != after:
-            what = f"Public macro {name!r} became a constant of value {after}, not {before}."
-            return _value_changed(name, before, after, what)
+    """The finding for a macro whose uses now read a declared constant."""
+    after = constants.get(name)
+    if d.params is not None or after is None:
+        return None
+    if _is_integer(before) and _is_integer(after) and before != after:
         what = (
-            f"Public macro {name!r} became a declared constant. A client that tests "
-            "it in #if or #ifdef takes another branch."
+            f"Public macro {name!r} became a constant of value {after}, not {before}."
         )
-        return _expansion_changed(name, d.spelling(), after, what)
-    called = d.params is not None or _names_one(d)
-    for f in new.declarations.functions:
-        if f.name != name or not is_header_declared(f):
-            continue
-        if called and (d.params is None or len(f.params) == d.fixed):
-            what = (
-                f"Public macro {name!r} became a function. Its arguments convert to "
-                "the parameter types, and a call is no longer an expansion."
-            )
-            return _expansion_changed(name, d.spelling(), "function", what)
-    return None
+        return _value_changed(name, before, after, what)
+    what = (
+        f"Public macro {name!r} became a declared constant. A client that tests "
+        "it in #if or #ifdef takes another branch."
+    )
+    return _expansion_changed(name, d.spelling(), after, what)
+
+
+def _became_function(name: str, d: Definition, arities: set[int]) -> Change | None:
+    """The finding for a macro whose calls now go to a declared function."""
+    if d.fixed not in arities if d.params is not None else not _names_one(d):
+        return None
+    if not arities:
+        return None
+    what = (
+        f"Public macro {name!r} became a function. Its arguments convert to "
+        "the parameter types, and a call is no longer an expansion."
+    )
+    return _expansion_changed(name, d.spelling(), "function", what)
 
 
 def declared_names(snapshot: AbiSnapshot) -> set[str]:

@@ -83,7 +83,7 @@ from __future__ import annotations
 import contextvars
 import os
 import threading
-from collections.abc import Callable, Hashable, Iterator, Sequence
+from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -104,8 +104,6 @@ from ..model.graph_facts import (
     _type_node_id,
 )
 from ..model.source_graph_coverage import (
-    HEADER_BODY_ATTR,
-    HEADER_BODY_HASH_ATTR,
     HEADER_CALL_GRAPH_PASS as _HEADER_CALL_GRAPH_PASS,
     HEADER_DECLARATIONS_PASS,
     HEADER_TYPE_GRAPH_PASS as _HEADER_TYPE_GRAPH_PASS,
@@ -117,7 +115,7 @@ from .call_graph import (
     augment_graph_with_calls,
     parse_clang_ast_calls,
 )
-from .header_bodies import collect_function_bodies
+from .header_bodies import collect_function_bodies, mark_seen_bodies
 from .inline_graph_fold import _mark_role_coverage
 from .semantic_fact_folds import (
     SemanticFacts,
@@ -567,7 +565,7 @@ def seed_ast_graph(
         )
     augment_graph_with_types(graph, type_edges)
     augment_graph_with_calls(graph, call_edges)
-    _mark_seen_bodies(graph, projection.function_bodies)
+    mark_seen_bodies(graph, projection.function_bodies)
     if projection.semantic_facts is not None:
         # After the call and type edges, which the virtual-dispatch and
         # callback joins read -- the same order the L5 folds run in.
@@ -619,29 +617,6 @@ def degrade_header_type_pass(graph: SourceGraphSummary) -> None:
                 _role_coverage_key(HEADER_TYPE_GRAPH_PASS, edge_kind, role), None
             )
     graph.degraded_passes[HEADER_TYPE_GRAPH_PASS] = True
-
-
-def _mark_seen_bodies(graph: SourceGraphSummary, bodies: Mapping[str, str]) -> None:
-    """Record per-declaration body coverage (ADR-077 D5) on each already
-    seeded ``decl://`` node whose body this header parse saw in full. A
-    declaration with no node has no public role and no edge, so it can carry
-    no body-dependent finding; it is not minted just to hold the mark."""
-    for identity, fingerprint in sorted(bodies.items()):
-        node_id = _decl_node_id(identity)
-        if graph.has_node(node_id):
-            graph.add_node(
-                GraphNode(
-                    id=node_id,
-                    kind="source_decl",
-                    label=identity,
-                    provenance=_PROVENANCE,
-                    confidence=CONF_HIGH,
-                    attrs={
-                        HEADER_BODY_ATTR: True,
-                        **({HEADER_BODY_HASH_ATTR: fingerprint} if fingerprint else {}),
-                    },
-                )
-            )
 
 
 class MemoizedParseFailure(SnapshotError):

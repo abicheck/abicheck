@@ -201,6 +201,10 @@ class ReplayTwin:
     #: candidate under it (no overload to confuse it with) and only when the
     #: replay key itself carries no finer identity than this one.
     fallback_key: KeyOf | None = None
+    #: The header copy survives a stronger replay kind too. For a pair where
+    #: both tiers read one definition and the replay compares it as text, while
+    #: the header tier says what the difference means.
+    header_decides: bool = False
 
 
 @dataclass(frozen=True)
@@ -220,12 +224,12 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
             {
                 ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
                 ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
-                # The replay compares text; the header tier says what it proves.
                 ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
             }
         ),
         _symbol,
         _symbol,
+        header_decides=True,
     ),
     ReplayTwin(
         ChangeKind.PUBLIC_MACRO_REMOVED,
@@ -239,6 +243,7 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
         ),
         _symbol,
         _symbol,
+        header_decides=True,
     ),
     # The header-tier constant owns a constexpr value change (qualified name on
     # both sides). L4 emits CONSTEXPR_VALUE_CHANGED only for C++ constexpr
@@ -394,7 +399,7 @@ def _pair_one_twin(
     Returns ``(dropped, survivor)`` pairs. The header copy survives, unless the
     replay copy states a strictly more severe default verdict: a twin never
     weakens the verdict, so the stronger copy is the one kept. Equal severity
-    keeps the header copy.
+    keeps the header copy, and so does :attr:`ReplayTwin.header_decides`.
     """
     header_by_key: dict[str, list[int]] = {}
     header_by_fallback: dict[str, list[int]] = {}
@@ -434,7 +439,7 @@ def _pair_one_twin(
         j = candidates[0]
         used.add(j)
         replay_wins = twin.owner == "replay" or (
-            _severity(c.kind) > _severity(changes[j].kind)
+            not twin.header_decides and _severity(c.kind) > _severity(changes[j].kind)
         )
         if replay_wins:
             pairs.append((changes[j], c))

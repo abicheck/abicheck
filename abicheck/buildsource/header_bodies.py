@@ -21,16 +21,26 @@ and one the compiler wrote.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
+from ..demangle import demangle
 from ..extract.declaration_provenance import is_system_header
+from ..model.graph_facts import CONF_HIGH, GraphNode, _decl_node_id
+from ..model.source_graph_coverage import HEADER_BODY_ATTR, HEADER_BODY_HASH_ATTR
 from .call_graph import (
     _FUNCTION_DECL_KINDS,
     _SCOPE_DECL_KINDS,
     _function_identity,
     _has_function_body,
 )
+from .export_obligation_linkage import has_internal_linkage
 from .source_extractors.clang_nodes import _node_file, _param_ids, _subtree_hash
+
+if TYPE_CHECKING:
+    from ..model.source_graph import SourceGraphSummary
+
+_PROVENANCE = "header_ast_l2"
 
 #: Hex digits kept of each hash. Fingerprints are compared for one declaration
 #: at a time, so 64 bits leave no realistic collision.
@@ -168,3 +178,40 @@ def collect_function_bodies(node: Any) -> dict[str, str]:
     bodies = FunctionBodies()
     bodies.add(node)
     return bodies.found
+
+
+def mark_seen_bodies(graph: SourceGraphSummary, bodies: Mapping[str, str]) -> None:
+    """Record each body on its already seeded ``decl://`` node. A declaration
+    with no node has no public role and no edge, so it can carry no
+    body-dependent finding; it is not minted just to hold the mark."""
+    local: dict[str, set[str]] = {}
+    for identity, fingerprint in sorted(bodies.items()):
+        attrs: dict[str, Any] = {HEADER_BODY_ATTR: True}
+        if fingerprint:
+            attrs[HEADER_BODY_HASH_ATTR] = fingerprint
+        if not _mark(graph, identity, attrs) and has_internal_linkage(identity):
+            name = (demangle(identity) or "").split("(", 1)[0].rpartition("::")[2]
+            local.setdefault(name, set()).add(fingerprint)
+    # castxml gives a namespace-scope ``static`` function no linkage name, so its
+    # node has the bare one. The body's edges are not on that node: it gets the
+    # fingerprint, when one function has the name, and no coverage claim.
+    for name, fingerprints in local.items():
+        if len(fingerprints) == 1 and (fingerprint := next(iter(fingerprints))):
+            _mark(graph, name, {HEADER_BODY_HASH_ATTR: fingerprint})
+
+
+def _mark(graph: SourceGraphSummary, identity: str, attrs: dict[str, Any]) -> bool:
+    node_id = _decl_node_id(identity)
+    if not graph.has_node(node_id):
+        return False
+    graph.add_node(
+        GraphNode(
+            id=node_id,
+            kind="source_decl",
+            label=identity,
+            provenance=_PROVENANCE,
+            confidence=CONF_HIGH,
+            attrs=attrs,
+        )
+    )
+    return True

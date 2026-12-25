@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import struct
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from .public_macro_values import NON_INTEGER_VALUES, UNMODELLED_VALUE
@@ -58,7 +58,7 @@ class Definition:
 
     @property
     def variadic(self) -> bool:
-        return bool(self.params) and self.params[-1].endswith("...")
+        return bool(self.params and self.params[-1].endswith("..."))
 
     @property
     def fixed(self) -> int:
@@ -252,6 +252,7 @@ class _Int:
     rank: int  # 0 int, 1 long, 2 long long
     unsigned: bool
     value: int
+    narrow: str = ""  # The type of a cast to one below int, until it promotes.
 
 
 #: LP64. Both sides of a comparison are read alike, so a target with another
@@ -311,7 +312,7 @@ def evaluate(tokens: tuple[str, ...], *, cxx: bool) -> Constant | None:
     if parser.at != len(tokens):
         return None
     sign = "unsigned " if result.unsigned else ""
-    return Constant(sign + _RANKS[result.rank], result.value)
+    return Constant(result.narrow or sign + _RANKS[result.rank], result.value)
 
 
 def _closing_or(tokens: tuple[str, ...]) -> int:
@@ -481,8 +482,10 @@ def _convert(x: _Int, bits: int, unsigned: bool) -> _Int:
     value = x.value % (1 << bits)
     if not unsigned and value >= 1 << (bits - 1):
         value -= 1 << bits
-    # A narrower type promotes to int in every use (C11 6.3.1.1p2).
-    return _Int(1 if bits == 64 else 0, unsigned and bits >= 32, value)
+    # A narrower type promotes to int in every operator (C11 6.3.1.1p2).
+    sign = "unsigned" if unsigned else "signed"
+    narrow = f"{sign} {bits}-bit" if bits < 32 else ""
+    return _Int(1 if bits == 64 else 0, unsigned and bits >= 32, value, narrow)
 
 
 def _common(a: _Int, b: _Int) -> tuple[int, bool]:
@@ -515,7 +518,7 @@ def _quotient(x: int, y: int) -> int:
     return q if (x < 0) == (y < 0) else -q
 
 
-_COMPARE = {
+_COMPARE: dict[str, Callable[[int, int], bool]] = {
     "==": lambda x, y: x == y,
     "!=": lambda x, y: x != y,
     "<": lambda x, y: x < y,
@@ -523,7 +526,7 @@ _COMPARE = {
     "<=": lambda x, y: x <= y,
     ">=": lambda x, y: x >= y,
 }
-_ARITHMETIC = {
+_ARITHMETIC: dict[str, Callable[[int, int], int]] = {
     "+": lambda x, y: x + y,
     "-": lambda x, y: x - y,
     "*": lambda x, y: x * y,
