@@ -84,7 +84,23 @@ A pair passes when, with each header backend,
 
 The weight of a pair is the number of surveyed libraries whose last release step made both edits (`research/standard-space/release-edits/together.csv`).
 
-@@NUMBERS@@
+Reached so far:
+
+| Track | Pairs of classes (of 30,250 that can interact) | Of these, seen together in a release (of 7,464) | Share by weight |
+|---|---:|---:|---:|
+| Generator, Lean | 13,601 | 5,934 | 85.7 % |
+| Checker | 4,663 | 4,639 | 79.2 % |
+
+The checker's row rests on 4,652 pair cells and 310 single edits, each measured with both header backends; none fails.
+
+This goal is **not** complete. What is open:
+
+* 1,530 pairs seen in a release have no cell, because the release holds no declaration on which both edits meet. The heaviest was seen in 12 libraries; together they are 14.3 % of the weight.
+* 1,295 pairs seen in a release have a cell that was not measured. Each was seen in one library; together they are 6.5 % of the weight.
+* 22,762 pairs were never seen together. 15,119 have no cell and 7,643 have one that was not measured.
+* Most rows were measured before the detector fixes merged last. All single edits and a sample of 385 pairs were measured again after them, and passed. The weekly CI step repeats the 2,000 heaviest pairs.
+
+`tests/test_api_pairs.py` holds these shares as a floor.
 
 ## What 100 % means, and what it does not
 

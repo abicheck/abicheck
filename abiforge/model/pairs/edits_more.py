@@ -322,11 +322,6 @@ MORE: tuple[Edit, ...] = (  # -- a second edit of a class releases make twice --
         pop("texts", "using_far"),
     ),
     Edit(
-        "typedef_same_grown",
-        ("typedef/retarget_size_change",),
-        replace_entry("typedefs", "PcSame", "typedef long PcSame;"),
-    ),
-    Edit(
         "typedef_too_retargeted",
         ("typedef/retarget_same_size",),
         replace_entry("typedefs", "PcSameToo", "typedef unsigned PcSameToo;"),

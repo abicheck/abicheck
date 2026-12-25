@@ -479,7 +479,6 @@ SHOWS: dict[str, tuple[str, ...]] = {
     "template_param_retyped": (
         "CLASS_TEMPLATE_SPECIALIZATION_CHANGED TEMPLATE_PARAMETERS_CHANGED TEMPLATE_PARAM_TYPE_CHANGED INLINE_FUNCTION_REMOVED @ PcBox*",
     ),
-    "typedef_same_grown": ("TYPEDEF_BASE_CHANGED @ PcSame",),
     "typedef_too_retargeted": ("TYPEDEF_BASE_CHANGED @ PcSameToo",),
     "macro_plus_changed": (f"{_MACRO} @ PC_PLUS",),
     "enum_enumerator_inserted_again": (

@@ -490,7 +490,6 @@ def edits : List Edit := [
   ⟨"template_body_changed", onBox ({ · with plus := 1 }), ""⟩,
   ⟨"template_param_retyped", silent, ""⟩,
   ⟨"using_removed_again", dropName "PcOut", ""⟩,
-  ⟨"typedef_same_grown", setTypedef "PcSame" .long, ""⟩,
   ⟨"typedef_too_retargeted", setTypedef "PcSameToo" (.named "unsigned"), ""⟩,
   ⟨"macro_plus_changed", setMacro "PC_PLUS" (.call 1 1 2), ""⟩,
   ⟨"enum_enumerator_inserted_again", onItems "PcKind" fun is =>

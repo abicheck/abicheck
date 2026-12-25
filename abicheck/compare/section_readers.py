@@ -136,6 +136,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "binary",
             "debug",
             "declarations",
+            "graph",
             "layout",
             "provenance",
             "semantic_ir",

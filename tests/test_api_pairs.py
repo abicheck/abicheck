@@ -27,9 +27,9 @@ BY_NAME = {e.name: e for e in EDITS}
 #: What each track covers at least: pairs of classes, and their share of the
 #: weight. A number goes up when more pairs are covered and never down.
 REACHED = {
-    "generator": (0, 0.0),
-    "lean": (0, 0.0),
-    "checker": (0, 0.0),
+    "generator": (13_601, 0.8565),
+    "lean": (13_601, 0.8565),
+    "checker": (4_663, 0.7916),
 }
 
 
