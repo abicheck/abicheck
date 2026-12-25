@@ -43,6 +43,7 @@ from ..clang.context import C_TYPEOF_DECLARATOR_BASE_KEY
 from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
 from ..clang.specialization_arguments import _specialization_spelling
 from ..clang.typedefs import pack_index_alias_target
+from ..convention_macros import stored_convention_macros
 from .context import CastxmlParserContext
 from .macro_function_types import MACRO_FUNCTION, function_under_declarator
 from .unary_transforms import (
@@ -278,10 +279,11 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
     typedefs: dict[str, str] = {}
     keyed: list[tuple[str, str]] = []
     unary: dict[str, set[str]] = {}
+    conventions = stored_convention_macros(clang_root)
 
     def macro_function(key: str, node: dict[str, Any]) -> None:
         text = (node.get("type") or {}).get("qualType", "")
-        if function := function_under_declarator(text):
+        if function := function_under_declarator(text, conventions):
             keyed.append((f"macro:{key}", function))
 
     def walk(

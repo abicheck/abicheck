@@ -338,6 +338,46 @@ def test_a_renamed_convention_macro_changes_nothing(tmp_path: Path, lane: str) -
     assert _compare(tmp_path, lane) == []
 
 
+@pytest.mark.parametrize("lane", ["castxml", "clang"])
+@pytest.mark.parametrize(
+    ("old", "new", "changed"),
+    [
+        ("#define CB __attribute__((ms_abi))", None, False),
+        ("#define X __attribute__((__ms_abi__))\n#define CB X", None, False),
+        ("#define CB __attribute__((sysv_abi))", "#define CB", False),
+        ("#define CB __attribute__((ms_abi))", "#define CB", True),
+        (
+            "#define CB __attribute__((ms_abi))",
+            "#define CB __attribute__((sysv_abi))",
+            True,
+        ),
+    ],
+)
+def test_a_c_convention_macro_reads_as_its_attribute(
+    tmp_path: Path, lane: str, old: str, new: str | None, changed: bool
+) -> None:
+    """A C field names only the macro; its definition tells the convention.
+    ``None`` spells the attribute out. GCC writes no convention into DWARF."""
+    body = "struct S { int (%s *h)(int); };\nint use(struct S *s, int (%s *p)(int));\n"
+    attribute = "CB" if new is not None else "__attribute__((ms_abi))"
+    headers = (
+        f"{old}\n{body % ('CB', 'CB')}",
+        f"{new or ''}\n{body % (attribute, attribute)}",
+    )
+    # The definition repeats each side's own parameter type.
+    sources = tuple(
+        f'#include "lib.h"\nint use(struct S *s, int ({spelling} *p)(int))\n'
+        "{ return s->h(1) + p(2); }\n"
+        for spelling in ("CB", attribute)
+    )
+    _build(tmp_path, headers, (sources[0], sources[1]), language="c")
+    kinds = {str(c["kind"]) for c in _compare(tmp_path, lane, language="c")}
+    told = kinds & {"type_field_type_changed", "func_params_changed"}
+    assert told == (
+        {"type_field_type_changed", "func_params_changed"} if changed else set()
+    )
+
+
 @pytest.mark.parametrize("lane", _LANES)
 @pytest.mark.parametrize(
     ("spelling", "changed"),
