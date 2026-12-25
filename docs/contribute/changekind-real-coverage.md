@@ -277,7 +277,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 1 |
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
-| `func_params_changed` | BREAKING | 5 | 1 | 35 |
+| `func_params_changed` | BREAKING | 5 | 1 | 36 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
 | `func_return_changed` | BREAKING | 5 | 0 | 26 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
@@ -322,7 +322,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 29 |
 | `type_field_removed` | BREAKING | 0 | 0 | 4 |
-| `type_field_type_changed` | BREAKING | 3 | 0 | 18 |
+| `type_field_type_changed` | BREAKING | 3 | 0 | 17 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `type_removed` | API_BREAK | 5 | 1 | 8 |
 | `type_size_changed` | BREAKING | 19 | 1 | 19 |
@@ -434,7 +434,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 1 |
 | `public_constant_form_changed` | RISK | 0 | 0 | 1 |
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
-| `public_macro_value_changed` | API_BREAK | 1 | 0 | 3 |
+| `public_macro_value_changed` | API_BREAK | 1 | 0 | 4 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
 | `public_surface_grew` | COMPATIBLE | 0 | 0 | 1 |
 | `public_surface_shrank` | COMPATIBLE | 0 | 0 | 1 |

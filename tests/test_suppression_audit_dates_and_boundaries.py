@@ -147,27 +147,28 @@ class TestAuditHighRiskClassification:
         assert [c.kind for _s, c in before.high_risk_matches] == [ChangeKind.FUNC_ADDED]
 
 
-class TestPersistentHygieneUsesTheCompatibleSet:
-    def test_a_compatible_only_kind_is_not_excluded(self) -> None:
-        """A persistent finding whose kind is only in the compatible set
-        resolves to COMPATIBLE, not COMPATIBLE_WITH_RISK, so it is not
-        excluded -- the category has to be decided against all four sets."""
+class TestPersistentHygieneUsesAllFourSets:
+    @pytest.mark.parametrize(
+        ("category", "excluded"),
+        [
+            ("breaking", False),
+            ("api_break", False),
+            ("compatible", True),
+            ("risk", True),
+        ],
+    )
+    def test_the_category_is_decided_against_every_set(
+        self, category: str, excluded: bool
+    ) -> None:
+        """A problem that is the same on both sides is no change of this
+        release, unless it breaks something."""
         change = _change(ChangeKind.FUNC_ADDED)
         change.cross_source_evolution = CrossSourceEvolution.PERSISTENT
-        empty: frozenset[ChangeKind] = frozenset()
-
-        assert not excluded_from_verdict_as_persistent_hygiene(
-            change, empty, empty, frozenset({ChangeKind.FUNC_ADDED}), empty
-        )
-
-    def test_a_risk_kind_is_excluded(self) -> None:
-        change = _change(ChangeKind.FUNC_ADDED)
-        change.cross_source_evolution = CrossSourceEvolution.PERSISTENT
-        empty: frozenset[ChangeKind] = frozenset()
-
-        assert excluded_from_verdict_as_persistent_hygiene(
-            change, empty, empty, empty, frozenset({ChangeKind.FUNC_ADDED})
-        )
+        kinds = {
+            name: frozenset({ChangeKind.FUNC_ADDED} if name == category else ())
+            for name in ("breaking", "api_break", "compatible", "risk")
+        }
+        assert excluded_from_verdict_as_persistent_hygiene(change, **kinds) is excluded
 
 
 def test_a_finding_id_rule_matches_at_the_callers_date() -> None:

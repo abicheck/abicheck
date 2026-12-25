@@ -19,6 +19,7 @@ from abicheck.compare.base_change_layout import grade_base_changes
 from abicheck.model import AbiSnapshot, Fact, RecordType, TypeField
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.change_catalog.registry import Verdict
 from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
 from abicheck.model.entities import DirectBase
 from abicheck.model.source_name_table import AGGREGATE, TEMPLATE_SPECIALIZATION
@@ -237,7 +238,7 @@ def test_a_base_is_named_from_the_scope_of_its_class() -> None:
         )
     change = Change(kind=ChangeKind.TYPE_BASE_CHANGED, symbol="A", description="d")
     (graded,) = grade_base_changes([change], *sides)
-    assert graded.effective_verdict is not None
+    assert graded.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
 
 
 def test_an_empty_class_has_no_data_whatever_size_the_reader_states() -> None:
