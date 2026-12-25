@@ -20,10 +20,10 @@ _LINES = {
     "-fno-pack-struct -fpack-struct": True,
     "-fpack-struct=2 -fno-pack-struct": True,
     "-fpack-struct=2 -O2 -fno-pack-struct -g": True,
-    # Quotes join and are removed, as the compiler driver's caller does.
-    "-DMSG='a -fpack-struct=1 b'": False,
+    # Double quotes: Windows takes a single quote as text.
+    '-DMSG="a -fpack-struct=1 b"': False,
     '-DMSG="-fpack-struct -g"': False,
-    "'-fpack-struct=1' -g": True,
+    '"-fpack-struct=1" -g': True,
 }
 
 
