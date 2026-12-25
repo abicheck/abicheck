@@ -41,6 +41,7 @@ import os
 from concurrent.futures import Future
 from contextlib import ExitStack
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -347,12 +348,14 @@ def _acquire_header_graph_ast(
         load_cached_projection,
         projection_sidecar_path,
         store_cached_projection,
+        store_tree_projection,
     )
     from .extract.headers.clang.abi_target import binary_abi_tokens
     from .extract.headers.clang.backend import clang_header_dump
     from .extract.headers.clang.streaming import suppress_streaming_prune
     from .extract.headers.toolchain import _resolve_force_cpp
     from .extract.unparseable_header_fallback import attribute_failing_headers
+    from .storage.ast_handoff import DEFERRED, current_ast_handoff
     from .storage.cross_process_lock import single_flight
     from .storage.derived_ast import DerivedAstArtifact, derived_ast_scope
 
@@ -435,13 +438,13 @@ def _acquire_header_graph_ast(
     # when the clang acquisition raises. An empty artifact reads as "no
     # cache, nothing to store", which is exactly right for both.
     derived_projection = DerivedAstArtifact()
-    # Set when the projection below was computed by *streaming* an AST
-    # document rather than read from a sidecar, which is the one case that
-    # still owes a cache write. `derived_projection.used` cannot say which
+    # Set when the projection below was *streamed* from an AST document, not
+    # read from a sidecar: the one case that still owes a cache write. `derived_projection.used` cannot say which
     # of the two happened, and storing unconditionally would rewrite an
     # identical sidecar on every warm run.
     streamed_paths: list[Path] = []
     projection_locked: list[bool] = []
+    handoff = current_ast_handoff()  # shares clang's AST with the dump
 
     def _projection_for(
         ast_path: Path, *, tree_in_hand: bool = False
@@ -461,6 +464,8 @@ def _acquire_header_graph_ast(
         unreadable document, a truncated one, a shape the scanner does not
         recognise.
         """
+        if handoff is not None and (answer := handoff.first_offer(ast_path)):
+            return load_cached_projection(ast_path) or answer[0]
         if not projection_locked and ast_path == derived_projection.cache_path:
             # The cache entry is offered first, cold or warm: lock its
             # sidecar before reading it, held until it is stored
@@ -471,8 +476,7 @@ def _acquire_header_graph_ast(
             )
         cached = load_cached_projection(ast_path)
         if cached is not None or tree_in_hand:
-            # With the tree already parsed (the clang-frontend memo handoff),
-            # projecting it beats streaming the same document off disk.
+            # Projecting the clang-frontend memo's tree beats streaming.
             return cached
         try:
             if ast_path.stat().st_size < _STREAM_MIN_BYTES:
@@ -577,7 +581,8 @@ def _acquire_header_graph_ast(
             memory_trace.phase("dump.header_graph.clang_ast"),
             derived_ast_scope(_projection_for) as derived_projection,
         ):
-            ast_root, _resolved_kind, resolved_force_cpp = clang_header_dump(
+            _dump_ast = partial(
+                clang_header_dump,
                 resolved_headers,
                 eff_includes,
                 compiler="cc" if _is_c else "c++",
@@ -605,6 +610,10 @@ def _acquire_header_graph_ast(
                 # popped) above; only the write-back on a miss is suppressed.
                 memoize=False,
             )
+            ast_root, _resolved_kind, resolved_force_cpp = _dump_ast()
+            if handoff is not None and derived_projection.value is DEFERRED:
+                handoff.hand_over(derived_projection, store_tree_projection)
+                ast_root, _resolved_kind, resolved_force_cpp = _dump_ast()
     except (SnapshotError, ValidationError) as exc:
         # The mode it attempted (`clang_header_dump`'s own decision), so the
         # attach re-parses only a parse that tried C.

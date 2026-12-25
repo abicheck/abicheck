@@ -138,7 +138,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "61b938ab25b173c622d0803995e8084e2d25bb5f442da56262022d231745d486",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "5df67678491f21bb1f538e58e34c16fe977ac97e59a4efafd0516c8f54147979",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "0321da3f094f93a31142a0ff0a280b746c32438fde30a62c73aeabffdf6b304f",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "70c20325c7af8360318b19817172c3788d947e8136c3372acf2806a4e1092cea",
       "abicheck/extract/headers/castxml/context.py": "b07677ada8f3077f15ff1d5e13549cd32124ab243b7039c446e0aba8e85ac3db",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
@@ -190,7 +190,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "f695f5bb01048fa924a1b67acbbcc29630c871607f1a3b4329ec781133f296f8",
       "abicheck/extract/headers/clang/attributes.py": "8b516279ac712b3d2764b5c6c71886a886c97b653740b38817f67dabfe30ace9",
-      "abicheck/extract/headers/clang/backend.py": "b31b464aac18db3bc851693d41d1bfa906aee6e1d474e8d4765abd6b9e169bd6",
+      "abicheck/extract/headers/clang/backend.py": "15ca50d906e14191a4a84164f17d434e78b62c1220634f338e95c97cc02a2455",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/c_target_vector_probe.py": "fc57cfb30f6bae4855e8743cc53669589f47962c2c238cc6d117347f884af300",
       "abicheck/extract/headers/clang/c_typeof_probe.py": "e324776d2807fadff544367c79e2df6212ee56a3e57855cc50c0754e37317787",
@@ -241,7 +241,7 @@
       "abicheck/extract/headers/clang/module_exports.py": "b07871a723f60a1f10aad29ade5e4b0296e3c27c589af59cb0b1c3f225197a90",
       "abicheck/extract/headers/clang/module_import_targets.py": "a4dbaeff5b7f1e6741a0df22cfc5787cdcf320c81b67dc81344b69304fba88d6",
       "abicheck/extract/headers/clang/module_reexports.py": "59ec48c05f10f20d113799a75a77e8079397612bd781383dc46839c8ee200b01",
-      "abicheck/extract/headers/clang/named_specializations.py": "f9a4765651dbb63c3e63d2207dd3ade1ee33e38c2cd1bcb0778cda559ce8106f",
+      "abicheck/extract/headers/clang/named_specializations.py": "6271230fc30013f94b437dc68cf32d28d33866018a8973ee919c4c9dca18a3b3",
       "abicheck/extract/headers/clang/nested_callable_aliases.py": "415c862d945e1fbf17c6facab20b8e4d4df14049c01349272dff509b555171b4",
       "abicheck/extract/headers/clang/nested_partial_arguments.py": "ad28cc0c45852e40300d6421e5bda56b1c8c155aa31ea589559fcc205fefc1df",
       "abicheck/extract/headers/clang/noexcept_observations.py": "146361e06072b96000378141e4c0d7c8df8cad55fa4564b7c55ca85ffb8b6b85",
@@ -390,10 +390,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "638c04cc042ae427ca184472d88e86dbae9c4a75ee99e10e13166e0d60ba312b",
+    "fingerprint": "d750b8208aa4de0b2faf4a5fe9f4fc86d346be299a46b5c99bb345f20cae39c7",
     "generation": 150,
     "pending_release": true,
-    "reason": "Preserve alias spelling and resolve confirmed unary transforms on current main"
+    "reason": "Complete named specializations regardless of Clang AST read order, preserve ordinary qualified aliases, and resolve proven unary transforms"
   },
   "resolver": {
     "files": {

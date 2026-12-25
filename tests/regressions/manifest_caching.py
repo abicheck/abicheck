@@ -69,6 +69,9 @@ CACHING_BUG_CLASSES: tuple[BugClass, ...] = (
             # a stale or mis-shaped cache entry, but a walk that loses the
             # state clang's format carries across sibling declarations.
             "tests/test_header_graph_ast_stream.py",
+            # A streamed projection has no tree to complete, and the entry
+            # it left behind was read as if it had one.
+            "tests/test_ast_handoff.py",
         ),
         # `()` deliberately, per this field's own contract: "cli" needs a
         # real Click/`CliRunner` invocation and "python-api" a call through
