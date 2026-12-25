@@ -144,6 +144,18 @@ def collect_vector_places(snap: Any) -> dict[str, str]:
     return advanced.vector_places if advanced is not None else {}
 
 
+def refuse_flat_vector_places(snap: Any) -> None:
+    """Refuse a flat document of a snapshot with vector places: it has no field
+    for them, and would read back as "not collected"."""
+    if collect_vector_places(snap):
+        raise SnapshotError(
+            "Snapshot holds the places of wide vectors (extension fact "
+            f"{DWARF_VECTOR_PLACES.name}), which a flat snapshot_to_dict document "
+            "cannot carry. Write the AbiSnapshot instead: save_snapshot or "
+            "write_snapshot (abicheck dump -o does the same)."
+        )
+
+
 def restore_vector_places(snap: Any, places: dict[str, str]) -> None:
     advanced = snap.declarations.debug_advanced
     if advanced is None:

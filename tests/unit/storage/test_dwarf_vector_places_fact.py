@@ -11,11 +11,19 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.errors import SnapshotError
+from abicheck.extract.dwarf_vector_passing import _REGISTERS, _Target
 from abicheck.model import AbiSnapshot, Function
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.dwarf_facts import AdvancedDwarfMetadata
-from abicheck.serialization import load_snapshot, save_snapshot
+from abicheck.project_snapshot_legacy import write_legacy_snapshot_package
+from abicheck.serialization import (
+    SCHEMA_VERSION,
+    load_snapshot,
+    save_snapshot,
+    snapshot_to_dict,
+)
 from abicheck.storage.extension_fact_catalog import DWARF_VECTOR_PLACES
+from abicheck.workflows.project_package_input import resolve_project_package
 
 _PLACES = {"f": "ret@vector:register|p10@vector:unknown", "g": "p0@vector:memory"}
 
@@ -107,3 +115,47 @@ def test_a_value_that_is_no_place_is_refused(bad: object, tmp_path: Path) -> Non
     (tmp_path / "s.json").write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(SnapshotError):
         load_snapshot(tmp_path / "s.json")
+
+
+_SWITCHES = ("", " -mavx", " -mavx512f", " -msse", " -mno-sse")
+_PRODUCERS = ("GNU C17 13", "clang version 18 -grecord-command-line")
+
+
+@pytest.mark.parametrize("arch", sorted(_REGISTERS))
+def test_every_place_the_extractor_can_state_is_saved(
+    arch: str, tmp_path: Path
+) -> None:
+    """The codec refuses a word it does not know, and with it the whole save."""
+    places = {
+        f"f{at}": f"p0@vector:{place}"
+        for at, place in enumerate(sorted(_stated_places(arch)))
+    }
+    assert len(places) > 1
+    save_snapshot(_snap(places), tmp_path / "s.json")
+    assert _advanced(load_snapshot(tmp_path / "s.json")).vector_places == places
+
+
+def _stated_places(arch: str) -> set[str]:
+    found = set()
+    for producer in _PRODUCERS:
+        for switches in _SWITCHES:
+            for width in (32, 64):
+                target = _Target(arch, producer + switches)
+                found |= {target.place(width, (n, n)) for n in range(10)}
+    return found
+
+
+def test_a_flat_document_is_refused_and_a_package_keeps_the_places(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(SnapshotError, match=DWARF_VECTOR_PLACES.name):
+        snapshot_to_dict(_snap(_PLACES))
+    snapshot_to_dict(_snap({}))
+    write_legacy_snapshot_package(
+        _snap(_PLACES),
+        tmp_path / "package",
+        artifact_id="l",
+        max_known_schema_version=SCHEMA_VERSION,
+    )
+    loaded = resolve_project_package(tmp_path / "package")
+    assert _advanced(loaded).vector_places == _PLACES

@@ -36,7 +36,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from abiforge.checkers.abicheck import CHECKER, extraction_disclosures, snapshot
+from abiforge.checkers.abicheck import (
+    CHECKER,
+    extraction_disclosures,
+    round_trip_snapshot,
+    snapshot,
+)
 from abiforge.model.config import Toolchain
 from abiforge.model.dwarf_catalog import (
     CONSTRUCTS,
@@ -545,6 +550,13 @@ def judge_cell(
         )
         findings = _judge(old, new)
         drift = _judge(ref, old)
+        with TemporaryDirectory(prefix="dwarf-saved-") as kept:
+            saved = [
+                round_trip_snapshot(snap, Path(kept) / f"{at}.abi.json")
+                for at, snap in enumerate((old, new))
+            ]
+        if set(_judge(*saved)) != set(findings):
+            raise ValueError("saved snapshots compare differently from fresh ones")
     except Exception as exc:  # noqa: BLE001 - any checker failure is the cell's answer
         result.status, result.reason = "error", f"{type(exc).__name__}: {exc}"[:600]
         return result

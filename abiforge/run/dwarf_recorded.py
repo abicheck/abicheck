@@ -83,7 +83,13 @@ def record(cell: str, directory: Path) -> CellResult:
         names = [c.name for c in CONSTRUCTS if c.name not in result.unsupported]
         usable = [c for c in CONSTRUCTS if c.name in names]
         manifest = json.dumps(
-            {"cell": cell, "constructs": names, "sources": _digest(usable)}, indent=1
+            {
+                "cell": cell,
+                "constructs": names,
+                "left_out": result.unsupported,
+                "sources": _digest(usable),
+            },
+            indent=1,
         ).encode()
         with tarfile.open(directory / archive_name(cell), "w:xz") as archive:
             _add(archive, _MANIFEST, manifest)
@@ -110,6 +116,7 @@ def judge(archive: Path, work: Path) -> CellResult:
     usable = [by_name[n] for n in manifest["constructs"] if n in by_name]
     producer, _, name = manifest["cell"].partition("/")
     result = CellResult(producer, name)
+    result.unsupported = list(manifest.get("left_out", ()))
     if len(usable) != len(manifest["constructs"]) or (
         _digest(usable) != manifest["sources"]
     ):

@@ -191,12 +191,29 @@ def test_a_recorded_cell_is_judged_by_its_producers_rules(
     used: list[Encoding] = []
     monkeypatch.setattr(dwarf_catalog, "snapshot", lambda *_, **__: None)
     monkeypatch.setattr(dwarf_catalog, "extraction_disclosures", lambda _: ())
+    monkeypatch.setattr(dwarf_catalog, "round_trip_snapshot", lambda s, _: s)
     monkeypatch.setattr(dwarf_catalog, "_judge", lambda *_: ())
     monkeypatch.setattr(dwarf_catalog, "_score", lambda _, e, *__: used.append(e))
     for producer in ("gcc13", *encoding.reduced_by):
         result = dwarf_catalog.CellResult(producer, encoding.name)
         dwarf_catalog.judge_cell(result, encoding, (), tmp_path)
         assert used[-1].reduced == (encoding.reduced or producer != "gcc13")
+
+
+@pytest.mark.parametrize("loses", [False, True])
+def test_a_cell_whose_saved_snapshots_compare_differently_fails(
+    loses: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(dwarf_catalog, "snapshot", lambda *_, **__: "fresh")
+    monkeypatch.setattr(dwarf_catalog, "extraction_disclosures", lambda _: ())
+    kept = "saved" if loses else "fresh"
+    monkeypatch.setattr(dwarf_catalog, "round_trip_snapshot", lambda *_: kept)
+    monkeypatch.setattr(dwarf_catalog, "_judge", lambda *sides: sides)
+    monkeypatch.setattr(dwarf_catalog, "_score", lambda *_: None)
+    result = dwarf_catalog.CellResult("gcc13", "dwarf5")
+    dwarf_catalog.judge_cell(result, ENCODINGS[0], (), tmp_path)
+    assert result.status == ("error" if loses else "ok")
+    assert not list(tmp_path.iterdir())  # a recording archives this directory
 
 
 @pytest.mark.parametrize(

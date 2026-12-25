@@ -62,10 +62,9 @@ DWARF_QUALIFIED_MEMBER_TYPES: ExtensionFact[list[list[Any]]] = ExtensionFact(
 )
 
 
-_VECTOR_PLACES = re.compile(
-    r"(?:ret|p\d+)@vector:(?:register|memory|unknown)"
-    r"(?:\|(?:ret|p\d+)@vector:(?:register|memory|unknown))*"
-)
+#: One place per slot; ``N parts`` is a vector split over several registers.
+_VECTOR_PLACE = r"(?:ret|p\d+)@vector:(?:register|memory|unknown|[1-9]\d* parts)"
+_VECTOR_PLACES = re.compile(rf"{_VECTOR_PLACE}(?:\|{_VECTOR_PLACE})*")
 
 
 def _vector_places(value: Any) -> dict[str, str]:

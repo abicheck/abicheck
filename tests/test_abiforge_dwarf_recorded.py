@@ -57,13 +57,17 @@ def test_a_recording_of_other_sources_is_stale(tmp_path: Path) -> None:
 def test_a_new_recording_holds_the_judged_attempt(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, attempts: int
 ) -> None:
+    left_out = CONSTRUCTS[0].name
+
     def run_cell(tc: object, encoding: object, constructs: object, work: Path):
         for attempt in range(attempts):
             for side in ("old", "new", "ref"):
                 home = work / str(attempt) / side
                 home.mkdir(parents=True)
                 (home / dwarf_catalog.LIBRARY).write_text(f"{attempt} {side}")
-        return dwarf_catalog.CellResult("gcc13", "dwarf5", checked=len(CONSTRUCTS))
+        return dwarf_catalog.CellResult(
+            "gcc13", "dwarf5", checked=len(CONSTRUCTS), unsupported=[left_out]
+        )
 
     def judge_cell(result, encoding, usable, work: Path):
         read = [
@@ -80,4 +84,5 @@ def test_a_new_recording_holds_the_judged_attempt(
     monkeypatch.setattr(dwarf_catalog, "judge_cell", judge_cell)
     dwarf_recorded.record("gcc13/dwarf5", tmp_path)
     archive = tmp_path / dwarf_recorded.archive_name("gcc13/dwarf5")
-    assert dwarf_recorded.judge(archive, tmp_path / "work").status == "ok"
+    replayed = dwarf_recorded.judge(archive, tmp_path / "work")
+    assert (replayed.status, replayed.unsupported) == ("ok", [left_out])
