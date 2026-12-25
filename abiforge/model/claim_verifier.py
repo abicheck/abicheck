@@ -606,6 +606,13 @@ class _Verifier:
                     assert target is not None
                     for named in slots:
                         reported[target, named].add(claim.kind)
+            if claim.kind == "type_vtable_changed":
+                # It may name the moved method. That accounts for the table of
+                # the class that declares the method, and for no other table.
+                for side in (self.old, self.new):
+                    method = side.values.get(Key(claim.entity, "function.name"))
+                    if isinstance(method, str) and "::" in method:
+                        reported[method.rpartition("::")[0], ""].add(claim.kind)
         out = []
         for key in sorted(self.old.values.keys() | self.new.values.keys()):
             if key in self.conflicts or (

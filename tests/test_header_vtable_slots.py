@@ -97,3 +97,23 @@ def test_every_moved_slot_names_its_method(
         if change.kind.value == "type_vtable_changed" and "→" in change.description
     ]
     assert sorted(found) == sorted(moved)
+
+
+def test_bases_that_trade_places_move_each_others_virtuals(tmp_path: Path) -> None:
+    """Each method keeps the slot its own class gives it. The table of the class
+    that inherits both changes, and castxml lists it."""
+    if not shutil.which("castxml"):
+        pytest.skip("needs castxml")
+    header = (
+        "struct A {{ virtual int f(); }};\nstruct B {{ virtual int g(); }};\n"
+        "struct C : {} {{ int m; }};"
+    )
+    code = "int A::f() { return 1; }\nint B::g() { return 2; }\nC c;"
+    old = _dump(tmp_path, "o", header.format("A, B"), code, "castxml")
+    new = _dump(tmp_path, "n", header.format("B, A"), code, "castxml")
+    found = {
+        change.symbol
+        for change in compare(old, new).changes
+        if change.kind.value == "type_vtable_changed"
+    }
+    assert found == {"C"}

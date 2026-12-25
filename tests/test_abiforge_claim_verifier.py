@@ -823,3 +823,15 @@ def test_a_renamed_export_is_not_refuted_by_equal_parameter_sizes(
     equal = "insufficient_evidence" if renamed else "contradicted"
     expected = equal if new == ("signed:8",) else "independently_checked"
     assert _status(evidence, claim) == [expected]
+
+
+def test_a_moved_method_accounts_for_the_table_of_its_own_class() -> None:
+    """A finding that names ``C::f`` states a change of ``C``'s table only."""
+    sides = _both(_table("C::f", "C::g"), _table("C::g", "C::f"))
+    claim = Claim("type_vtable_changed", "_ZN1C1fEv", decision="BREAKING")
+    assert verify(sides, (claim,)).omissions == ()
+    assert [o.key.entity for o in verify(sides, ()).omissions] == ["C"]
+    inherited = _both(
+        _table("C::f", "C::g", name="D"), _table("C::g", "C::f", name="D")
+    )
+    assert [o.key.entity for o in verify(inherited, (claim,)).omissions] == ["D"]
