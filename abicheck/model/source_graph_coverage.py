@@ -63,6 +63,7 @@ __all__ = [
     "SOURCE_ABI_PASS",
     "graph_records_passes",
     "HEADER_BODY_ATTR",
+    "HEADER_BODY_HASH_ATTR",
     "HEADER_CALL_GRAPH_PASS",
     "HEADER_FULL_VISIBILITY_KINDS",
     "HEADER_INCLUDE_GRAPH_PASS",
@@ -247,10 +248,19 @@ HEADER_INLINE_BODIES = "header_inline_bodies"
 #: (ADR-077 D5). Read through :func:`bodies_seen`.
 HEADER_BODY_ATTR = "header_body"
 
+#: The fingerprint of such a body, ``"<as written>:<as compiled>"``. Absent for
+#: a body the pass does not compare. Read through :func:`same_header_body`.
+HEADER_BODY_HASH_ATTR = "header_body_hash"
+
 L5_EDGE_KINDS: frozenset[str] = frozenset().union(*PASS_EDGE_KINDS.values())
 
 #: The kinds a header pass sees only inside a header-written body.
 _BODY_KINDS: frozenset[str] = frozenset({"DECL_CALLS_DECL", "DECL_REFERENCES_DECL"})
+
+
+def same_header_body(before: str, after: str) -> bool:
+    """Whether two fingerprints are of one body: written or compiled alike."""
+    return any(a == b for a, b in zip(before.split(":"), after.split(":"), strict=False))
 
 
 def pass_for_edge_kind(edge_kind: str) -> str | None:

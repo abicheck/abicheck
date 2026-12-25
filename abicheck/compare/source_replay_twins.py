@@ -256,6 +256,19 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
         _inline_removal_name,
         _inline_removal_name,
     ),
+    # A public inline body, fingerprinted by both tiers. The dependency kind
+    # reports the same edit when the body also calls or reads something else.
+    ReplayTwin(
+        ChangeKind.INLINE_BODY_CHANGED,
+        frozenset(
+            {
+                ChangeKind.INLINE_BODY_CHANGED,
+                ChangeKind.PUBLIC_CONSUMER_COMPILED_DEPENDENCY_CHANGED,
+            }
+        ),
+        _inline_removal_name,
+        _inline_removal_name,
+    ),
     # A template removed from the headers with no instantiation in any binary.
     # The header tier reports the same removal as a hidden (inline) function,
     # which is not what was removed, so the replay's kind survives.
@@ -349,7 +362,6 @@ DISTINCT_FACETS: tuple[DistinctFacet, ...] = (
 #: Each reason is one line; a kind moves out of here once a counterpart exists.
 REPLAY_ONLY: dict[ChangeKind, str] = {
     ChangeKind.GENERATED_HEADER_CHANGED: "generated-header content is diffed only by the replay",
-    ChangeKind.INLINE_BODY_CHANGED: "inline body fingerprints exist only in the replay",
     ChangeKind.ODR_SOURCE_CONFLICT: "cross-TU source ODR disagreement has no header-tier kind",
     ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE: "replay bookkeeping about its own coverage, not an ABI fact",
     ChangeKind.BUILD_OPTION_REACHES_PUBLIC_SYMBOL: "L5 graph reachability fact; the header tier has no graph",

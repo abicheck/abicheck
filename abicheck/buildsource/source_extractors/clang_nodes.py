@@ -47,7 +47,11 @@ from ...model.name_decoration.macho_underscore import (
     is_c_linkage_mangling,
     strip_darwin_itanium_decoration,
 )
-from .clang_fingerprint_norm import _closure_ordinals, template_pattern
+from .clang_fingerprint_norm import (
+    _closure_ordinals,
+    position_literal,
+    template_pattern,
+)
 from .clang_labels import Position, normalize_labels
 from .clang_lambda_scope import (
     CAPTURE_ALIAS_PREFIX,
@@ -341,6 +345,8 @@ def _canonical(
                 value = binding_names.get(value, value)
             elif key == "name" and isinstance(value, str):
                 value = checkout_stable_spelling(value)
+            elif key == "value":
+                value = position_literal(node) or value
             out[key] = value
     type_obj = node.get("type")
     if isinstance(type_obj, dict) and "qualType" in type_obj:
