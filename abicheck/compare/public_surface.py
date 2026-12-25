@@ -56,6 +56,7 @@ from .implicit_member_surface import (
     drop_orphan_implicit_members,
     is_unexported_implicit_member,
 )
+from .internal_linkage import align_internal_linkage
 from .structor_variants import admit_exported_metadata, admit_exported_variants
 from .surface_reconcile import (
     RECONCILED_FUNCTIONS,
@@ -250,6 +251,7 @@ def reconciled_function_surfaces(
     # Implicit members of a record only one side declares are entailed by
     # that record's TYPE_ADDED/TYPE_REMOVED, not API findings (#1713).
     result = align_header_overloads(*result, old, new)
+    result = align_internal_linkage(*result)
     result = drop_orphan_implicit_members(*result, old, new)
     return store_reconciliation(old, new, RECONCILED_FUNCTIONS, result)
 

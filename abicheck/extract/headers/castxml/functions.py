@@ -525,7 +525,14 @@ def parse_function_element(
     base_extern_c = (
         linkage == "C"
         if linkage in {"C", "C++"}
-        else el.get("extern") == "1" or (not raw_mangled and el.tag == "Function")
+        else el.get("extern") == "1"
+        or (
+            not raw_mangled
+            and el.tag == "Function"
+            # castxml names no function with internal linkage. In a namespace
+            # that is a C++ function, not one with C linkage.
+            and not (el.get("static") == "1" and scope_path(ctx, el))
+        )
     )
 
     source_loc, loc_el = function_source_location(ctx, el)
@@ -587,7 +594,12 @@ def parse_function_element(
             entity_id=entity_id_for_function(
                 scope_path(ctx, el),
                 name,
-                mangled_name=None if is_extern_c else spelling,
+                # A function castxml gives no name to is known by its scope.
+                mangled_name=(
+                    None
+                    if is_extern_c or (el.tag == "Function" and not raw_mangled)
+                    else spelling
+                ),
                 is_extern_c=is_extern_c,
                 param_types=tuple(p.type for p in params),
                 is_const=is_const,

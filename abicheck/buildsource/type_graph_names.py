@@ -243,8 +243,10 @@ def _matching_close_paren(s: str, open_idx: int) -> int:
 #: list ``"(detail::Impl)"`` — and only the second is the real parameter
 #: list (Codex review).
 _DECLARATOR_ONLY_RE = re.compile(
-    r"^(?:\*|&|(?:\*\s*(?:(?:const|volatile)\b\s*)*)?"
-    r"(?P<owner>[\w:]+)::\*\s*(?:(?:const|volatile)\b\s*)*(?:&&?|\*)?)?$"
+    # Any number of operators, each with its qualifiers: ``"*const"`` and
+    # ``"**"`` wrap a callback as ``"*"`` does.
+    r"^(?:(?:(?P<owner>[\w:]+)::)?\*|&&?|\^|\s+"
+    r"|(?:const|volatile|restrict|__restrict(?:__)?)\b)*$"
 )
 
 #: A pointer-to-*member-data* spelling (no parens at all — distinct from a

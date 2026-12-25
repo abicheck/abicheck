@@ -26,6 +26,7 @@ from .header_removal_evidence import (
     header_removal_evidence,
     unverified_legacy_header_occurrence,
 )
+from .internal_linkage import has_internal_linkage
 from .parameter_facts import ParameterView
 from .template_surface import reconciled_public_functions
 
@@ -57,6 +58,7 @@ def is_header_pattern(fn: Function) -> bool:
         eid is not None
         and eid.extra[:1] == ("sig",)
         and fn.mangled == eid.leaf_name
+        and not has_internal_linkage(fn)
         and fn.access == AccessLevel.PUBLIC
         and has_observed_contract_evidence(fn)
         and is_export_confirmed_absent(fn)

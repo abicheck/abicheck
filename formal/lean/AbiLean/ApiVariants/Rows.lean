@@ -1,0 +1,55 @@
+import AbiLean.ApiBasis
+import AbiLean.ApiVariants.Objects
+import AbiLean.ApiVariants.Scope
+
+/-!
+# The scheduled instances
+
+`abiforge.model.api_variants.schedule` lists the instances; this file computes
+the outcomes of each. A row whose type is `-` carries the basis edit named in
+the next column into another scope or standard, and by
+`scope_keeps_outcome` takes its outcomes from the basis row. The standards in
+which the language itself decides otherwise are `Case.standard`.
+-/
+namespace AbiLean.ApiVariants
+open AbiLean.ApiBasis (OldClient Rebuilt)
+
+def parse (line : String) : Option Case :=
+  match line.splitOn "," with
+  | c :: t :: n :: p :: x :: s :: d :: _ => some ⟨c, t, n, p, x, s, d⟩
+  | _ => none
+
+/-- Where a standard gives the basis edit another outcome than its row has. -/
+def Case.standard (_ : Case) (o : Outcome) : Outcome := o
+
+def Case.carried (c : Case) : Option Outcome :=
+  (AbiLean.ApiBasis.rows.find? fun r => r.cls = c.cls && r.edit = c.newType).map
+    fun r => c.standard { old := r.old, rebuilt := r.rebuilt }
+
+def Case.outcome (c : Case) : Option Outcome := do
+  if c.type = "-" then c.carried
+  else
+    let bare ← named c.type
+    let other ← if c.newType = "-" then some bare else named c.newType
+    if c.construct = "struct" || c.construct = "union" then c.record bare other
+    else
+      let a ← place c.position bare
+      let b ← place c.position other
+      match c.construct with
+      | "function" | "method" | "special_member" => c.callable a b
+      | "variable" | "static_member" => c.object a b
+      | "typedef" => c.typedef a b
+      | "callback" => c.callback a b
+      | _ => none
+
+/-- The row with its outcomes; empty ones for a case no rule covers. -/
+def answer (line : String) : Option String := do
+  let c ← parse line
+  let key := String.intercalate ","
+    [c.cls, c.type, c.newType, c.position, c.context, c.spelling, c.std]
+  return key ++ match c.outcome with
+    | none => ",,,,"
+    | some o =>
+      s!",{o.old.text},{o.rebuilt.text},{if o.shown then "yes" else "may"},{o.others}"
+
+end AbiLean.ApiVariants
