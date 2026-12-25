@@ -137,6 +137,4 @@ class TestTheStepReadsTheShaAsData:
     def test_the_sha_is_declared_as_step_env(self):
         env = _step().get("env") or {}
         assert "BASE_SHA" in env, env
-        assert re.search(
-            r"needs\.classify\.outputs\.base", str(env["BASE_SHA"])
-        )
+        assert re.search(r"needs\.classify\.outputs\.base", str(env["BASE_SHA"]))
