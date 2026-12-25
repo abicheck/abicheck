@@ -32,17 +32,17 @@ python -m abiforge.run.api_goal report
 | Part | Where |
 |---|---|
 | Classes (the denominator) | `abiforge/model/edit_model.py`, `edit_model_api.py` |
-| Weights | `research/standard-space/release-edits/classes.csv`: how many of 62 surveyed libraries made the edit in one release step, plus one |
+| Weights | `research/standard-space/release-edits/classes.csv`: how many of 198 surveyed libraries made the edit in a release step, plus one |
 | Generated edits | `abiforge/model/api_basis/` and the older operators |
 | Lean model and rows | `formal/lean/AbiLean/ApiBasis/`, exported to `formal/fixtures/api_basis.csv` |
 | Measured cells | `abiforge/receipts/api_goal/` |
 | Declarations beside the rows | `abiforge/model/api_witnesses.py`, judged by `AbiLean/ApiBasis/Witnesses.lean` and exported to `formal/fixtures/api_witnesses.csv` |
 
-The classes come from the rules of the languages and of the Itanium C++ ABI, not from the operators. The survey is a second, independent source: each of the 336 kinds of edit it saw in released headers must map to a class (`tests/test_api_goal.py`).
+The classes come from the rules of the languages and of the Itanium C++ ABI, not from the operators. The survey is a second, independent source: each of the 493 kinds of edit it saw in released headers must map to a class or to a written reason (`tests/test_api_goal.py`). 135 of its libraries were chosen after the model was written, to test it; they led to 32 of the classes. `constructs.csv` beside it does the same for every production of the C++ grammar and the newer C23 and C++ features.
 
 A row counts only when its client names a declaration that the edit changes: `abiforge/goal.py` reads those names from the changed text. A client of something else keeps and is accepted whatever the edit does.
 
-One row shows one instance of a rule, and a model can compute it for the wrong reason. The witnesses are about 80 other declaration pairs of the same rules: which base lends its tail padding, which vtables a derived class copies, which overload a call picks. gcc and clang must show what Lean computes for each (`python -m abiforge.run.api_witnesses`).
+One row shows one instance of a rule, and a model can compute it for the wrong reason. The witnesses are about 90 other declaration pairs of the same rules: which base lends its tail padding, which vtables a derived class copies, which overload a call picks. gcc and clang must show what Lean computes for each (`python -m abiforge.run.api_witnesses`).
 
 `tests/test_api_goal.py` is a ratchet. It lists the classes still open per track, and a class that leaves the list cannot return. The weekly `api-goal` job of `formal-lean.yml` measures the whole matrix again.
 

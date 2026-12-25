@@ -1,6 +1,6 @@
 # Which declaration edits do library releases make?
 
-abiforge needs an order in which to cover edits of a C or C++ header, and a denominator that does not come from its own operators. This survey reads the public headers of 62 released libraries (37 C, 25 C++) in two distribution releases, Ubuntu 22.04 and 24.04, and names every difference between the two sides.
+abiforge needs an order in which to cover edits of a C or C++ header, and a denominator that does not come from its own operators. This survey reads the public headers of released libraries in two distribution releases and names every difference between the two sides. It began with 63 libraries, Ubuntu 22.04 to 24.04. A [held-out survey](held-out/README.md) added 135 libraries that the model was not written from, and the step from 24.04 to 26.04 for 107 of them.
 
 ## Method
 
@@ -10,21 +10,23 @@ Only headers present and parsed on both sides are compared, at most 60 per libra
 
 | File | Content |
 |---|---|
-| [`edits.csv`](edits.csv) | 336 observed labels: libraries, occurrences, one example |
+| [`edits.csv`](edits.csv) | 493 observed labels: libraries, occurrences, one example |
+| [`constructs.csv`](constructs.csv) | every production of the C++ grammar and every C23 and C++ feature a public header can use: its edit classes, or the reason it has none |
 | [`patterns.csv`](patterns.csv) | how common each kind of declaration is |
 | [`labels.csv`](labels.csv) | the edit classes (`abiforge.model.edit_model`) each label belongs to, or the reason it has none |
 | [`classes.csv`](classes.csv) | libraries and occurrences per edit class: the weights of the [API goal](../../../docs/contribute/plans/abiforge-language-goal.md) |
 
 ## Result
 
-The most widespread edits are a macro's value changing (43 libraries, mostly version numbers), a function added (40), a macro added (35), a typedef added (26), a record added (25), a forward declaration added (19), and members, enumerators and function-like macros added (17 each). For C++ the first are a member function added (16), a constructor or other overload added (14 and 13), a friend declared (13), and a member function's parameter retyped or the function removed (12 each).
+The three tables count 198 libraries. The most widespread edits are a macro's value changing (mostly version numbers), a function added, a macro added, an include added, a record or typedef added, a header file added and an include removed; `classes.csv` lists them in order.
 
-Before this survey 27 constructs of the edit model, member functions, constructors, macros, callbacks and unions among them, had one class, `any`. An operator that touched such a construct once counted as covering it.
+Before the first survey 27 constructs of the edit model, member functions, constructors, macros, callbacks and unions among them, had one class, `any`. An operator that touched such a construct once counted as covering it.
 
 ## Limits
 
-* Two releases of one distribution. A package whose upstream version did not change between them contributes nothing.
+* Releases of one distribution. A package whose upstream version did not change between them contributes nothing.
 * The scan sees declarations, not layouts, so a member inserted counts for both the class where later members move and the one where padding absorbs it.
+* A member of an unnamed structure nested in a union, and a change of a body or of a preprocessor condition alone, has no label.
 * Weights order the work. A class the survey never saw is still in the denominator, with weight one.
 
 ## Reproduce
@@ -38,5 +40,5 @@ python survey.py scan OLD NEW scan0.json --packages packages.txt --shard 0/4
 Run the other shards the same way, then:
 
 ```bash
-python survey.py diff scan?.json --edits edits.csv --patterns patterns.csv --labels labels.csv --classes classes.csv
+python survey.py diff scan*.json --edits edits.csv --patterns patterns.csv --labels labels.csv --classes classes.csv
 ```
