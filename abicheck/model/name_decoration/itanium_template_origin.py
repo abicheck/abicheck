@@ -20,6 +20,8 @@ existing runtime attribution rather than being reclassified on a guess.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from typing import ClassVar
 
 #: Source-names that open a runtime-owned scope as a nested-name's first part.
 _RUNTIME_SCOPES = frozenset(
@@ -56,7 +58,9 @@ _EXPRESSION_OPERATORS = frozenset(
 )
 
 
-def _expression_step(name: str, i: int, stack: list[tuple[str, bool]]) -> int | None:
+def _expression_step(
+    name: str, i: int, stack: list[tuple[str, bool | None]]
+) -> int | None:
     """Read one token of a ``decltype`` expression at *i*; ``None`` if it is not
     modelled. The template's author wrote the expression, in terms of its
     parameters, so a name in it says nothing about the template arguments."""
@@ -96,7 +100,7 @@ def _skip_seq_id(name: str, i: int, terminator: str) -> int | None:
     return None
 
 
-def _type_done(stack: list[tuple[str, bool]]) -> None:
+def _type_done(stack: list[tuple[str, bool | None]]) -> None:
     """Mark an open literal's type as consumed, so its value comes next."""
     if stack and stack[-1] == ("L", False):
         stack[-1] = ("L", True)
@@ -129,171 +133,213 @@ def _scan(name: str) -> bool | None:
     """
     if name.startswith("_ZZ"):
         return _scan_local_lambda(name[3:])
-    # vtable / VTT / typeinfo / typeinfo-name of a std type: the rest of the
-    # name is that type's encoding, scanned exactly like a function's.
-    body = name[4:] if name.startswith(("_ZTV", "_ZTT", "_ZTI", "_ZTS")) else name[2:]
     if not name.startswith("_Z"):
         return None
-    stack: list[tuple[str, bool]]
-    if nested := _STD_NESTED_NAME.match(body):
-        i = len(name) - len(body) + nested.end()
+    # vtable / VTT / typeinfo / typeinfo-name of a std type: the rest of the
+    # name is that type's encoding, scanned exactly like a function's.
+    start = 4 if name.startswith(("_ZTV", "_ZTT", "_ZTI", "_ZTS")) else 2
+    if nested := _STD_NESTED_NAME.match(name, start):
         # Outer nested-name chain is std-scoped.
-        stack = [("N", True)]
-    elif body.startswith("St"):
-        i = len(name) - len(body) + 2
-        stack = []
-    else:
-        return None
-    # ``prev_std`` marks "the previous token was St", which scopes the next
-    # source-name into std even outside an N chain (``St14default_delete``).
-    prev_std = True
-    # Whether the next source-name begins a fresh nested-name (first part).
-    n = len(name)
-    found = False
-    while i < n:
-        c = name[i]
-        if stack and stack[-1] == ("L", True):
-            # The literal's type is done; what follows is its value.
-            while i < n and name[i] != "E":
-                if not (name[i].isalnum() or name[i] == "_"):
-                    return None
-                i += 1
-            if i >= n:
+        return _Scanner(name, nested.end(), [("N", True)]).run()
+    if name.startswith("St", start):
+        return _Scanner(name, start + 2, []).run()
+    return None
+
+
+class _Scanner:
+    """One left-to-right read of an encoding, from its std prefix on.
+
+    Each ``_read_*`` step consumes one construct at ``self.i`` and answers
+    ``False`` for one the scanner does not model.
+    """
+
+    def __init__(
+        self, name: str, start: int, stack: list[tuple[str, bool | None]]
+    ) -> None:
+        self.name = name
+        self.i = start
+        self.stack = stack
+        # "The previous token was St", which scopes the next source-name into
+        # std even outside an N chain (``St14default_delete``).
+        self.prev_std = True
+        self.found = False
+
+    def run(self) -> bool | None:
+        while self.i < len(self.name):
+            if not self._step():
                 return None
-            stack.pop()  # the literal's closing E
-            i += 1
-            _type_done(stack)
-            continue
-        if stack and stack[-1][0] == "X":
-            step = _expression_step(name, i, stack)
-            if step is None:
-                return None
-            i, prev_std = step, False
-            continue
+        return None if self.stack else self.found
+
+    def _step(self) -> bool:
+        if self.stack and self.stack[-1] == ("L", True):
+            return self._read_literal_value()
+        if self.stack and self.stack[-1][0] == "X":
+            return self._read_expression()
+        c = self.name[self.i]
         if c.isdigit():
-            j = i
-            while j < n and name[j].isdigit():
-                j += 1
-            length = int(name[i:j])
-            if length <= 0 or j + length > n:
-                return None
-            ident = name[j : j + length]
-            i = j + length
-            if stack and stack[-1][0] == "N":
-                kind, scoped = stack[-1]
-                if scoped is None:  # type: ignore[comparison-overlap]
-                    scoped = prev_std or ident in _RUNTIME_SCOPES
-                    stack[-1] = (kind, scoped)
-                if not scoped:
-                    found = True
-            else:
-                if not prev_std and ident not in _RUNTIME_SCOPES:
-                    found = True
-                _type_done(stack)
-            prev_std = False
-            continue
-        if c == "N":
-            stack.append(("N", None))  # type: ignore[arg-type]
-            i += 1
-            # cv-qualifiers on a member function's nested-name.
-            while i < n and name[i] in "rVKRO":
-                i += 1
-            if name.startswith("St", i):
-                stack[-1] = ("N", True)
-                i += 2
-                prev_std = True
-                continue
-            prev_std = False
-            continue
-        if c in "IJ":
-            stack.append((c, False))
-            i += 1
-            prev_std = False
-            continue
-        if c == "L":
-            # <expr-primary>: L <type> <value> E, or L _Z <encoding> E.
-            stack.append(("L", False))
-            i += 1
-            if name.startswith("_Z", i):
-                return None
-            continue
-        if c == "E":
-            if not stack:
-                return None
-            closed = stack.pop()
-            i += 1
-            prev_std = False
-            if closed[0] == "N":
-                _type_done(stack)
-            continue
-        if c == "S":
-            two = name[i : i + 2]
-            if two in _STD_SUBSTITUTIONS:
-                i += 2
-                prev_std = two == "St"
-                if stack and stack[-1][0] == "N" and stack[-1][1] is None:
-                    stack[-1] = ("N", True)
-                continue
-            nxt = _skip_seq_id(name, i + 1, "_")
-            if nxt is None:
-                return None
-            # A back-reference to an earlier component; its foreignness was
-            # already judged where it first appeared. Opening a nested name
-            # with one leaves that chain's scope unknown here, so its later
-            # parts are never counted as evidence (treated as runtime-owned).
-            if stack and stack[-1][0] == "N" and stack[-1][1] is None:
-                stack[-1] = ("N", True)
-            i = nxt
-            prev_std = False
-            continue
-        if c == "T":
-            nxt = _skip_seq_id(name, i + 1, "_")
-            if nxt is None:
-                return None
-            i = nxt
-            prev_std = False
-            continue
-        if c == "C" and i + 1 < n and name[i + 1] in "12345I":
-            i += 2  # constructor name
-            continue
-        if c == "C":
-            i += 1  # complex-type prefix
-            continue
-        if c == "D":
-            if i + 1 < n and name[i + 1] in "012345":
-                i += 2  # destructor name
-                continue
-            if i + 1 < n and name[i + 1] == "p":
-                i += 2  # pack expansion prefix, like a pointer qualifier
-                continue
-            if i + 1 < n and name[i + 1] in "Tt":
-                stack.append(("X", False))  # decltype(<expression>)
-                i += 2
-                continue
-            # Dn (nullptr_t), Di/Ds/Du/Dh/Df/Dd/De/Da/Dc builtins.
-            if i + 1 < n and name[i + 1] in "nisuhfdeac":
-                _type_done(stack)
-                i += 2
-                prev_std = False
-                continue
-            return None
-        if stack and stack[-1][0] == "N" and name.startswith(("aSE", "aSI"), i):
-            i += 2  # operator=, followed by the end of the name or template arguments.
-            continue
-        if c in _SKIP_CHARS:
-            i += 1
-            if c not in "PRKVO":
-                prev_std = False
-                _type_done(stack)
-            continue
-        if c == "F":
-            stack.append(("F", False))
-            i += 1
-            continue
-        return None
-    if stack:
-        return None
-    return found
+            return self._read_source_name()
+        if reader := self._READERS.get(c):
+            return reader(self)
+        return self._read_plain()
+
+    def _open(self, kind: str, width: int = 1) -> None:
+        self.stack.append((kind, False))
+        self.i += width
+
+    def _own_open_scope(self) -> None:
+        """Scope a nested name whose first part was just read into the runtime."""
+        if self.stack and self.stack[-1] == ("N", None):
+            self.stack[-1] = ("N", True)
+
+    def _read_literal_value(self) -> bool:
+        # The literal's type is done; what follows is its value.
+        end = self.name.find("E", self.i)
+        value = self.name[self.i : end]
+        if end < 0 or not all(c.isalnum() or c == "_" for c in value):
+            return False
+        self.stack.pop()
+        self.i = end + 1
+        _type_done(self.stack)
+        return True
+
+    def _read_expression(self) -> bool:
+        step = _expression_step(self.name, self.i, self.stack)
+        if step is None:
+            return False
+        self.i, self.prev_std = step, False
+        return True
+
+    def _read_source_name(self) -> bool:
+        start = self.i
+        while self.name[start : start + 1].isdigit():
+            start += 1
+        end = start + int(self.name[self.i : start])
+        if end == start or end > len(self.name):
+            return False
+        runtime = self.prev_std or self.name[start:end] in _RUNTIME_SCOPES
+        self.i = end
+        if self.stack and self.stack[-1][0] == "N":
+            if self.stack[-1][1] is None:
+                self.stack[-1] = ("N", runtime)
+            self.found |= not self.stack[-1][1]
+        else:
+            self.found |= not runtime
+            _type_done(self.stack)
+        self.prev_std = False
+        return True
+
+    def _read_nested(self) -> bool:
+        self.stack.append(("N", None))
+        self.i += 1
+        # cv-qualifiers on a member function's nested-name.
+        while self.name[self.i : self.i + 1] in ("r", "V", "K", "R", "O"):
+            self.i += 1
+        self.prev_std = self.name.startswith("St", self.i)
+        if self.prev_std:
+            self._own_open_scope()
+            self.i += 2
+        return True
+
+    def _read_arguments(self) -> bool:
+        self._open(self.name[self.i])
+        self.prev_std = False
+        return True
+
+    def _read_literal(self) -> bool:
+        # <expr-primary>: L <type> <value> E, or L _Z <encoding> E.
+        self._open("L")
+        return not self.name.startswith("_Z", self.i)
+
+    def _read_end(self) -> bool:
+        if not self.stack:
+            return False
+        kind, _ = self.stack.pop()
+        self.i += 1
+        self.prev_std = False
+        if kind == "N":
+            _type_done(self.stack)
+        return True
+
+    def _read_substitution(self) -> bool:
+        two = self.name[self.i : self.i + 2]
+        if two in _STD_SUBSTITUTIONS:
+            after: int | None = self.i + 2
+        else:
+            after = _skip_seq_id(self.name, self.i + 1, "_")
+        if after is None:
+            return False
+        # A back-reference names an earlier component; its foreignness was
+        # already judged where it first appeared. Opening a nested name with one
+        # leaves that chain's scope unknown here, so its later parts are never
+        # counted as evidence (treated as runtime-owned).
+        self._own_open_scope()
+        self.i = after
+        self.prev_std = two == "St"
+        return True
+
+    def _read_parameter(self) -> bool:
+        after = _skip_seq_id(self.name, self.i + 1, "_")
+        if after is None:
+            return False
+        self.i = after
+        self.prev_std = False
+        return True
+
+    def _read_constructor(self) -> bool:
+        # A constructor name, else the complex-type prefix.
+        code = self.name[self.i + 1 : self.i + 2]
+        self.i += 2 if code and code in "12345I" else 1
+        return True
+
+    def _read_d(self) -> bool:
+        code = self.name[self.i + 1 : self.i + 2]
+        if not code:
+            return False
+        if code in "Tt":
+            self._open("X", 2)  # decltype(<expression>)
+            return True
+        # A destructor name, or a pack expansion prefix, which is like a
+        # pointer qualifier; else the Dn (nullptr_t), Di/Ds/Du/Dh/Df/Dd/De/Da/Dc
+        # builtins.
+        if code not in "012345p":
+            if code not in "nisuhfdeac":
+                return False
+            _type_done(self.stack)
+            self.prev_std = False
+        self.i += 2
+        return True
+
+    def _read_function_type(self) -> bool:
+        self._open("F")
+        return True
+
+    def _read_plain(self) -> bool:
+        in_nested = bool(self.stack) and self.stack[-1][0] == "N"
+        if in_nested and self.name.startswith(("aSE", "aSI"), self.i):
+            # operator=, followed by the end of the name or template arguments.
+            self.i += 2
+            return True
+        c = self.name[self.i]
+        if c not in _SKIP_CHARS:
+            return False
+        self.i += 1
+        if c not in "PRKVO":
+            self.prev_std = False
+            _type_done(self.stack)
+        return True
+
+    _READERS: ClassVar[dict[str, Callable[[_Scanner], bool]]] = {
+        "N": _read_nested,
+        "I": _read_arguments,
+        "J": _read_arguments,
+        "L": _read_literal,
+        "E": _read_end,
+        "S": _read_substitution,
+        "T": _read_parameter,
+        "C": _read_constructor,
+        "D": _read_d,
+        "F": _read_function_type,
+    }
 
 
 def _scan_local_lambda(body: str) -> bool | None:

@@ -431,7 +431,8 @@ def test_the_real_gcc_guard_skips_only_for_a_non_gcc(
 @pytest.mark.parametrize(
     ("rewrite", "loads"),
     [
-        (("--prefix=", "--prefix=/relocated"), True),
+        (("PREFIX", "/relocated"), True),
+        (("configure ", "configure --with-sysroot=/another "), False),
         (("--enable-languages=", "--enable-languages=ada,"), False),
         (("configure ", "configure --enable-checking=yes "), False),
     ],
@@ -454,8 +455,11 @@ def test_a_relocated_gcc_is_the_same_build(
     shutil.copytree(sdk, headers)
     stamp = headers / "configargs.h"
     text = stamp.read_text(encoding="utf-8")
-    assert rewrite[0] in text
-    stamp.write_text(text.replace(*rewrite), encoding="utf-8")
+    before, after = rewrite
+    if before == "PREFIX":
+        before = text.split(" --prefix=", 1)[1].split(" ", 1)[0]
+    assert before in text
+    stamp.write_text(text.replace(before, after), encoding="utf-8")
     module = "abicheck.extract.headers.gcc.build"
     args = ("--compiler", compiler, "--headers", headers, "--output", tmp_path / "out")
     subprocess.run(abicheck_module_command(module, *args), cwd=ROOT, check=True)

@@ -19,6 +19,7 @@ import pytest
 from abicheck.checker import compare
 from abicheck.model import AbiSnapshot, FactStatus, Function
 from abicheck.serialization import snapshot_from_dict, snapshot_to_json
+from abicheck.storage.destructor_noexcept_migration import migrate_destructor_noexcept
 
 _NAMES = {"special-members W": '{"destroy": "declared"}'}
 _NOEXCEPT_KINDS = {
@@ -107,3 +108,20 @@ def test_a_stored_baseline_reports_only_what_it_observed(
     # ``run`` is no destructor, so its change is always seen.
     everything = {"_ZN1W3runEv", "_ZN1WD1Ev", "_ZN2ns1VD1Ev"}
     assert reported == ({"_ZN1W3runEv"} if names is None else everything)
+
+
+@pytest.mark.parametrize("producer", ["clang", "hybrid", "castxml"])
+@pytest.mark.parametrize(
+    ("generation", "stale"), [(149, True), (150, True), (151, False), (400, False)]
+)
+def test_a_later_generation_always_states_the_specification(
+    producer: str, generation: int, stale: bool
+) -> None:
+    """A dump that names no public header has no source names in any generation."""
+    document = {
+        "ast_producer": producer,
+        "functions": [{"name": "~W", "is_noexcept": False}],
+    }
+    read, notices = migrate_destructor_noexcept(document, generation, None)
+    assert read["functions"][0]["is_noexcept"] is (None if stale else False)
+    assert bool(notices) is stale

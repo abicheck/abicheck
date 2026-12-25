@@ -169,6 +169,13 @@ dependency walk and debug roots to every member. No open gap remains.
 <!-- canary: tests/test_rebuild_toolchain_drift_integration.py::test_gcc_dwarf_loses_a_definition_only_alignas -->
 `false-clean` — From a GCC-built DWARF snapshot, an exported object whose definition-only `alignas` is dropped reports the address reduction demoted to COMPATIBLE; a header specifier change is missed only when the new placement still satisfies both sides.
 
+#### An enum that new debug info only declares reads as having lost its enumerators (2026-12-25)
+
+**Status (2026-12-25): OPEN.** When every unit of the new library holds only `enum class E : int;`, a debug-info-only comparison reports each old enumerator as `enum_member_removed` (BREAKING). The declaration does not say that the enumerators are gone. Before 2026-12-25 the whole enum read as `type_removed`. Owner: `dwarf_snapshot.py`.
+
+`false-positive` — a snapshot has no way to state that an enum's enumerators were not observed. [Full write-up](known-gaps/declaration-only-debug-enum-reads-as-emptied.md)
+<!-- canary: tests/test_dwarf_opaque_enum.py::test_unobserved_enumerators_read_as_removed -->
+
 #### `dumper.dump()` never runs the clang record-layout pass (2026-11-05)
 
 **Status (2026-11-05): OPEN.** `attach_clang_layout` is called from `workflows/dump/native.py`, which the CLI and `abicheck.service.run_dump` reach; the legacy in-process `abicheck.dumper.dump()` does not call it, so a clang-frontend dump through it carries no record size or offset unless DWARF supplies one (observed on catalog case07/case09 with debug info stripped). The catalog harness dumps through `run_dump`. The in-tree callers of `dumper.dump()` are tests (`test_example_autodiscovery.py`, `test_depth_metamorphic_examples.py`), so a clang-frontend run of those reads less layout than the CLI would. Owner: `dumper.py` (route through the workflow, or retire it).

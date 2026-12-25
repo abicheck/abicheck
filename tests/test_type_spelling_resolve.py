@@ -290,3 +290,17 @@ def test_a_recorded_identity_may_state_defaulted_arguments(
     resolver = TypeResolver([_rec(identity)])
     expected = identity if named else spelling
     assert resolver.resolve(spelling, "Owner", (identity,)) == expected
+
+
+@pytest.mark.parametrize("scope", [None, "api::Owner", "detail::Owner"])
+@pytest.mark.parametrize("recorded", [True, False])
+def test_a_nested_specialization_is_not_the_slots_outer_type(
+    scope: str | None, recorded: bool
+) -> None:
+    """The slot records only its outer type; its argument has the same leaf."""
+    outer, inner = "api::Box<int, detail::Box<int>>", "detail::Box<int>"
+    names = [outer, inner] if recorded else [outer]
+    resolver = TypeResolver([_rec(name) for name in names])
+    assert resolver.resolve(inner, scope, (outer,)) == inner
+    assert resolver.resolve(outer, scope, (outer,)) == outer
+    assert resolver.resolve("api::Box<int>", scope, (outer,)) == outer

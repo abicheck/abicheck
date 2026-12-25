@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import shlex
+
 import pytest
 
 from abicheck.extract import dwarf_variable_alignment as alignment
@@ -18,6 +20,10 @@ _LINES = {
     "-fno-pack-struct -fpack-struct": True,
     "-fpack-struct=2 -fno-pack-struct": True,
     "-fpack-struct=2 -O2 -fno-pack-struct -g": True,
+    # Quotes join and are removed, as the compiler driver's caller does.
+    "-DMSG='a -fpack-struct=1 b'": False,
+    '-DMSG="-fpack-struct -g"': False,
+    "'-fpack-struct=1' -g": True,
 }
 
 
@@ -38,7 +44,7 @@ def test_the_options_of_the_dump_hold_for_its_units(line: str, as_tokens: bool) 
         return alignment._packs_records(_Unit())
 
     options = (
-        {"gcc_option_tokens": tuple(line.split())}
+        {"gcc_option_tokens": tuple(shlex.split(line))}
         if as_tokens
         else {"gcc_options": line}
     )

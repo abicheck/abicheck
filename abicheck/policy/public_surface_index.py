@@ -44,10 +44,10 @@ This module itself imports nothing from ``surface.py``/``export_surface.py``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from ..model.elf_facts import SymbolType
+from ..model.execution_cache import per_object
 from ..model.export_index import build_raw_export_index, macho_callable_names
 from ..model.name_decoration.itanium_structors import plain_complete_destructor
 from ..model.vocabulary import AccessLevel, ScopeOrigin
@@ -241,12 +241,12 @@ def exports_function(snap: AbiSnapshot) -> Callable[[str], bool]:
             for item in aliases.get(symbol, ())
         )
 
-    @cache  # few surfaces ask at all
-    def names() -> frozenset[str]:
-        index = build_raw_export_index(snap)
+    def names(side: AbiSnapshot) -> frozenset[str]:
+        index = build_raw_export_index(side)
         return macho_callable_names(index) if index else frozenset()
 
-    return lambda symbol: symbol in names()
+    exported = per_object(names)  # on demand: few surfaces ask at all
+    return lambda symbol: symbol in exported(snap)
 
 
 def observed_complete_destructor(

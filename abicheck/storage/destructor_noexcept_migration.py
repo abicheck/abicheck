@@ -24,8 +24,10 @@ now store the deduced ``True``, so an unchanged destructor would compare as
 
 The change landed inside extractor generation 150, whose stamp therefore does
 not tell the two apart. The same readers began recording the source names
-(``AbiSnapshot.cxx_source_names``) in the same commit, so a snapshot without
-them holds the old value. Its ``False`` destructors load as not observed: the
+(``AbiSnapshot.cxx_source_names``) in the same commit, so a snapshot of that
+generation without them is read as holding the old value: a dump that names no
+public header has none either, and cannot be told from it. A later generation
+always deduces. An old snapshot's ``False`` destructors load as not observed: the
 noexcept detector declines them and the assurance rollup names the gap.
 """
 
@@ -40,6 +42,9 @@ from .reader_compatibility import GENERATION_DRIFT_NOTICE_MARKER
 from .wire_extensions import WireExtensions
 
 __all__ = ["migrate_destructor_noexcept"]
+
+#: The last generation whose readers may have left the specification out.
+_LAST_UNDEDUCED_GENERATION = 150
 
 _PRODUCERS = frozenset({"clang", "hybrid", "castxml"})
 
@@ -73,6 +78,7 @@ def migrate_destructor_noexcept(
     producer = document.get("ast_producer")
     if (
         producer not in _PRODUCERS
+        or extractor_generation > _LAST_UNDEDUCED_GENERATION
         or (
             producer == "castxml" and extractor_generation < CASTXML_NOEXCEPT_GENERATION
         )

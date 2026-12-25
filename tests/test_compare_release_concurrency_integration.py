@@ -45,6 +45,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.deadline import run_bounded
 from abicheck.workflows.release_members import (
     ReleaseMemberContext,
     release_parent_request,
@@ -711,8 +712,8 @@ class TestProcessFanOutMatchesThreads:
             out = {f: tmp_path / f"{mode}.{f}" for f in ("json", "md", "forked")}
             # A process of its own: this one may hold threads that earlier
             # tests started, and a child forked beside them can wait forever
-            # on a lock one of them held.
-            done = subprocess.run(
+            # on a lock one of them held. On a timeout its members die with it.
+            done = run_bounded(
                 [
                     sys.executable, "-c", _COUNT_FORKED_MEMBERS, str(out["forked"]),
                     "compare", str(old_dir), str(new_dir),

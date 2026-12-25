@@ -35,7 +35,9 @@ def measure(seed):
     with TemporaryDirectory() as temp:
         root = Path(temp)
         old = build_library(seed, config, root / "old")
-        clients = build_consumers(seed, config.consumer_set[0], old, root / "clients")
+        clients = build_consumers(
+            seed, config.consumer_set[0], old, root / "clients", config.std.year
+        )
         for name, op in sorted(OP_BY_NAME.items()):
             if not op.applies_to(seed):
                 continue

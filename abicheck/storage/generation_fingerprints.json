@@ -6,7 +6,7 @@
       "abicheck/dumper.py": "19db70714c9cdd8d8da542af5a4be30fcb82b81f55444d13dfbc44e0cf7aec64",
       "abicheck/dumper_clang.py": "ca47a0cab5601704c1d14f60ff934378826f596bc23d94762229ade4c99d8fd6",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
-      "abicheck/dwarf_metadata.py": "fcd29a15ade9cc0219900b1f2e5723a0baef075c52e82916cf71befcabf4c55b",
+      "abicheck/dwarf_metadata.py": "66169662f3cc87b82a69582b65ff61397d4e5c0e1619dfe8d149fc88ae6b467b",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "c0a5843880998041dd2ba5d12b29502a71e81e5254ee2566dc6149dae0f7b5c3",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
@@ -83,7 +83,7 @@
       "abicheck/extract/dwarf_units.py": "3c27079090dd323b2cf43cedbf1c4601c3a1e8d1521c6c79ab6d7a893e463d74",
       "abicheck/extract/dwarf_unnamed_records.py": "c86b57aed70514ea46b84d89ea1d137bd72700e698dcca6c4f37f796ee24067e",
       "abicheck/extract/dwarf_value_abi_trait.py": "8e267721de59192b610d835d597c09a66e1e0369338e59a950e8b79c54692af2",
-      "abicheck/extract/dwarf_variable_alignment.py": "af0b60f4ab0ae000b40ca5c491d10e90e2456ef3024bf19bbd6013e3235f5f79",
+      "abicheck/extract/dwarf_variable_alignment.py": "006c8cc2bc7c91fa1ad9bd5608ca35ff0e32e97171ac1ca7c26aa1e37af57364",
       "abicheck/extract/dwarf_vptr_resolution.py": "756dfe22e692c77de3b06fa3d86959b4e1c1bdd0d3729fae66743e923bbc2a68",
       "abicheck/extract/dwarf_vtable_completeness.py": "dc79514f133a5368be0b04bb31e3863337b876c1ba017c4b3023eb1609e1a4c2",
       "abicheck/extract/elf_abi_flags.py": "426d6d97328e32071a84422c130bdefebe31cee85a91146efe8c01f7ce97d87f",
@@ -290,7 +290,7 @@
       "abicheck/extract/headers/gcc/build.py": "10e4bcbe5b0e9233775773d847213fffb40fd5a3597dcb4aa16161efb82663a1",
       "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
-      "abicheck/extract/headers/gcc/gcc_facts.cc": "1ed157b1fc696e6aa7a100a68a5374b277be7475678bc94ec34aceaf19b0c0b1",
+      "abicheck/extract/headers/gcc/gcc_facts.cc": "3ddb97c3ab1a98404fee6a2b17cdd3c0c5366e03cef34672462051acffcc1190",
       "abicheck/extract/headers/gcc/named_specializations.py": "680795668ce7da01a54ab5a4c2ed8f4578bcda5a0ddd4ad91572788f7d0793b1",
       "abicheck/extract/headers/gcc/projection.py": "c34020757983e6545040f0a2a6b0406da3d9433c094a2842ad68f86bf24e7a14",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
@@ -391,10 +391,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "7d4784c3494ccb8c72bc7c16a5471e7818521aac6792313aadf19e9f75ad18af",
+    "fingerprint": "f8e3161810aca5ecaee4133d48baf42f703cd7298e0978c039e216bb6051eb57",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states and read decltype expressions in standard names and collapse standard instances over lambdas  Dependency scoping also keeps the record a slot's recorded identity names, and a build-packing decorator parameter was renamed (no fact changes there).  Probe files are written and read as UTF-8 on every host. a record keeps its own scope when a member's mangling is read too deep; the header graph takes the binary's ABI from the export table"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph and select libstdc++'s own Clang branches under CastXML, and accept a GCC plugin built for a relocated compiler and read DT_SYMBOLIC as well as DF_SYMBOLIC and give header virtuals the vtable slot DWARF states and read decltype expressions in standard names and collapse standard instances over lambdas  Dependency scoping also keeps the record a slot's recorded identity names, and a build-packing decorator parameter was renamed (no fact changes there).  Probe files are written and read as UTF-8 on every host. a record keeps its own scope when a member's mangling is read too deep; the header graph takes the binary's ABI from the export table A nested specialization resolves to its own record, quoted options are not packing options, an empty enum definition is not a declaration, and only the installation prefix may differ between a GCC and its plugin headers."
   },
   "resolver": {
     "files": {
@@ -406,7 +406,7 @@
       "abicheck/compare/export_owner_resolution.py": "24bd917230a6884653e8f14f089686d95cc2cbe828f6ec145939466745412a53",
       "abicheck/debug_resolver.py": "e747b71b44a2f8e8e67ca23e4a3600821db8339f07b4ad18660cbd1241518127",
       "abicheck/model/fundamental_type.py": "c97bb2038bafedf3f21e5819df1d8e1be5bf97adbbb0fca5a16f49287b0aec0a",
-      "abicheck/model/type_spelling_resolve.py": "cac8d7d3d155596b9fb30fa4e88cde73cd994a6329d1ea5c7cbc3200544c663c",
+      "abicheck/model/type_spelling_resolve.py": "6d87f8f9e817e10f554bc3084e8af4851095b5ecc91bd63572f55b19c04f2aac",
       "abicheck/policy/use_case_reachability.py": "e21d1b32773ce42e458ec8dfe34d86c3a5c48732a829b4e985ec739cae594bc1",
       "abicheck/post_processing_reachability.py": "b19dfdf1d77e7bd3b5ae08e57243f57d329dbd3ee290bc778962d754cc96a0aa",
       "abicheck/storage/native_identity_aliases.py": "061e634659b371f1688cfcd4845fdcbe6147b9c2cfddaa4285dd34c757ca80ef",
@@ -416,10 +416,10 @@
       "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
       "abicheck/workflows/elf_dependency_resolver.py": "424a473307d861f64e09b274f9676bd30f85e0bb3da3b4e0febc12f1bdcb33e4"
     },
-    "fingerprint": "38deef0e945286760d789b9eafd94286d91784faa921cf841840df2dd4f3b197",
+    "fingerprint": "711407ad4c736fa6de1e7421070d8b0f87fbc4ce76381fba6c448a9971c8fcf2",
     "generation": 10,
     "pending_release": true,
-    "reason": "The audit row of generation 150 names Clang templates; no resolution changed."
+    "reason": "The audit row of generation 150 names Clang templates; no resolution changed. A nested specialization resolves to its own record."
   },
   "source": {
     "files": {

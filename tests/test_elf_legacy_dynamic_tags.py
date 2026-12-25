@@ -34,7 +34,7 @@ def test_a_dynamic_fact_is_read_from_either_spelling(
     tmp_path: Path, fact: str | None, dtags: str
 ) -> None:
     # An address stored in the code needs a text relocation.
-    address = '__asm__(".text\\n.quad f");\n' if fact == "has_textrel" else ""
+    address = '__asm__(".text\\n.dc.a f");\n' if fact == "has_textrel" else ""
     (tmp_path / "a.c").write_text(f"int f(void) {{ return 0; }}\n{address}")
     library = tmp_path / "liba.so"
     options = [f"-Wl,{dtags}", *([f"-Wl,{_FACTS[fact]}"] if fact else ["-Wl,-z,lazy"])]

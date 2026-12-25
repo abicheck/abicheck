@@ -115,6 +115,7 @@ def _run(exe: Path, lib_dir: Path, args: Sequence[str] = ()) -> RunResult:
 class ConsumerSet:
     exes: dict[str, Path]
     baseline: dict[str, RunResult]
+    library_year: int
 
 
 def build_consumers(
@@ -167,7 +168,7 @@ def build_consumers(
             )
         exes[shape] = exe
         baseline[shape] = first
-    return ConsumerSet(exes, baseline)
+    return ConsumerSet(exes, baseline, library_year)
 
 
 # --- layout probe ----------------------------------------------------------
@@ -476,7 +477,14 @@ class ExecutionOracle:
             cmd = compile_cmd(
                 consumer.toolchain, consumer.std, consumer.flags, debug=False
             )
-            cmd += ["-w", "-fsyntax-only", "-I", str(new.dir), str(src)]
+            cmd += [
+                "-w",
+                "-fsyntax-only",
+                f"-DEDIT_LIBRARY_STD={consumers.library_year}",
+                "-I",
+                str(new.dir),
+                str(src),
+            ]
             proc = _compile(cmd, f"new-header compile of {shape} {tag}")
             if compiler_crashed(proc):
                 # A crashed or killed compiler says nothing about the source.

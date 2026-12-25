@@ -102,7 +102,7 @@ def test_a_failed_old_side_probe_is_retried_not_half_cached(
 
     def consumers(*a: object) -> ex.ConsumerSet:
         calls["consumers"] += 1
-        return ex.ConsumerSet({}, {})
+        return ex.ConsumerSet({}, {}, 2017)
 
     def probe(*a: object) -> dict[str, str]:
         calls["probe"] += 1
@@ -871,13 +871,38 @@ def test_libstdcxx_probe_distinguishes_absent_other_library_and_broken(
         tcs.uses_libstdcxx.cache_clear()
 
 
+@pytest.mark.parametrize("year", [2014, 2017, 2020])
+def test_the_new_header_compile_is_told_the_librarys_standard(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, year: int
+) -> None:
+    """A client's text can depend on it, so both compiles must read one program."""
+    (tmp_path / "call.c").write_text("", encoding="utf-8")
+    consumers = ex.ConsumerSet(
+        {"call": tmp_path / "call"}, {"call": RunResult(0, "", "")}, year
+    )
+    commands: list[list[str]] = []
+
+    def compiled(cmd: list[str], what: str) -> object:
+        commands.append(cmd)
+        return _proc(0)
+
+    monkeypatch.setattr(ex.ExecutionOracle, "_old", lambda self, *a: (consumers, {}))
+    monkeypatch.setattr(ex, "_run", lambda exe, lib: RunResult(0, "", ""))
+    monkeypatch.setattr(ex, "run_probe", lambda *a: {})
+    monkeypatch.setattr(ex, "execution_unavailable", lambda config: None)
+    monkeypatch.setattr(ex, "_compile", compiled)
+    built = Built(tmp_path, tmp_path / "libedit.so", tmp_path / "edit_seed.h", None)
+    ExecutionOracle(tmp_path).truth(C_SEED, _cfg(), built, built, {}, Flags(), "t")
+    assert commands and all(f"-DEDIT_LIBRARY_STD={year}" in cmd for cmd in commands)
+
+
 def test_a_crashed_new_header_compile_is_a_harness_error_not_a_source_break(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     src = tmp_path / "call.c"
     src.write_text("int main(void) { return 0; }\n", encoding="utf-8")
     consumers = ex.ConsumerSet(
-        {"call": tmp_path / "call"}, {"call": RunResult(0, "", "")}
+        {"call": tmp_path / "call"}, {"call": RunResult(0, "", "")}, 2017
     )
     monkeypatch.setattr(ex.ExecutionOracle, "_old", lambda self, *a: (consumers, {}))
     monkeypatch.setattr(ex, "_run", lambda exe, lib: RunResult(0, "", ""))

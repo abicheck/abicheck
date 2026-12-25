@@ -514,17 +514,19 @@ static void finish(void *,void *) {
         q(format).c_str(), (long long)size);
   }
 fprintf(out,"{\"kind\":\"end\",\"errors\":%d}\n",errorcount);fclose(out);}
-// The configure options without the directories GCC was installed to.
+// The configure options, with the installation prefix left out of every path.
 static std::string configured(const char *text) {
-  std::string kept;
-  while(*text){
-    const std::string word(text,strcspn(text," "));text+=word.size();
-    kept+=word.substr(0,word.find("=/"))+" ";text+=strspn(text," ");
-  }
+  std::string kept(text);
+  const char *option=strstr(text," --prefix=/");
+  if(!option)return kept;
+  option+=strlen(" --prefix=");
+  const std::string prefix(option,strcspn(option," "));
+  for(size_t at=0;(at=kept.find(prefix,at))!=std::string::npos;)kept.erase(at,prefix.size());
   return kept;
 }
 // plugin_default_version_check, but a relocated GCC is the same build: conda
-// writes its own prefix into the plugin headers and not into cc1plus.
+// writes its own prefix into the plugin headers and not into cc1plus. Every
+// directory under the prefix moves with it, the sysroot included.
 static bool same_gcc_build(const plugin_gcc_version *a,const plugin_gcc_version *b) {
   return a&&!strcmp(a->basever,b->basever)&&!strcmp(a->datestamp,b->datestamp)
     &&!strcmp(a->devphase,b->devphase)&&!strcmp(a->revision,b->revision)

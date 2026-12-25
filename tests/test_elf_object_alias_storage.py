@@ -145,15 +145,20 @@ _MOVED = "int pad[9] = {1};\n" + _ALIASED
 def test_a_split_alias_is_breaking_on_every_target(tmp_path: Path, target: str) -> None:
     if shutil.which("clang") is None or shutil.which("ld.lld") is None:
         pytest.skip("requires clang and ld.lld")
+    cmd = ["clang", f"--target={target}", "-g", "-fPIC", "-shared", "-nostdlib"]
+    cmd.append("-fuse-ld=lld")
+    probe = tmp_path / "probe.c"
+    probe.write_text("int probe = 1;\n")
+    if subprocess.run([*cmd, str(probe), "-o", str(tmp_path / "p.so")]).returncode:
+        pytest.skip(f"clang cannot build for {target}")
     libs = {}
     for name, text in (("aliased", _ALIASED), ("split", _SPLIT), ("moved", _MOVED)):
         src = tmp_path / f"{name}.c"
         src.write_text(text)
         libs[name] = str(tmp_path / f"lib{name}.so")
-        cmd = ["clang", f"--target={target}", "-g", "-fPIC", "-shared", "-nostdlib"]
-        built = subprocess.run([*cmd, "-fuse-ld=lld", str(src), "-o", libs[name]])
-        if built.returncode:
-            pytest.skip(f"clang cannot build for {target}")
+        build = [*cmd, str(src), "-o", libs[name]]
+        built = subprocess.run(build, capture_output=True, text=True)
+        assert built.returncode == 0, f"{build}\n{text}\n{built.stderr}"
     named = {}
     for new in ("split", "moved"):
         out = tmp_path / f"{new}.json"

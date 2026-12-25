@@ -41,6 +41,22 @@ def test_a_declaration_never_hides_a_definition(order: tuple[bool, ...]) -> None
     assert not meta.enum_odr_conflicts
 
 
+@pytest.mark.parametrize(
+    "units", [u for n in (2, 3) for u in product(["opaque", "", "A"], repeat=n)]
+)
+def test_an_empty_definition_is_not_a_declaration(units: tuple[str, ...]) -> None:
+    """``enum class E : int {}`` conflicts with ``{ A }`` in either unit order."""
+    meta = DwarfMetadata(has_dwarf=True)
+    for unit in units:
+        attrs: dict[str, object] = {"DW_AT_name": "E", "DW_AT_byte_size": 4}
+        if unit == "opaque":
+            attrs["DW_AT_declaration"] = 1
+        value = {"DW_AT_name": "A", "DW_AT_const_value": 0}
+        members = [_Die("DW_TAG_enumerator", value)] if unit == "A" else []
+        _process_enum(_Die("DW_TAG_enumeration_type", attrs, members), meta)
+    assert bool(meta.enum_odr_conflicts) is ({"", "A"} <= set(units))
+
+
 def _library(tmp_path: Path, compiler: str, name: str, units: tuple[str, ...]) -> str:
     sources = []
     for i, enum in enumerate(units):
@@ -53,21 +69,9 @@ def _library(tmp_path: Path, compiler: str, name: str, units: tuple[str, ...]) -
     return str(lib)
 
 
-@pytest.mark.integration
-@pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
-@pytest.mark.parametrize("compiler", ["g++", "clang++"])
-@pytest.mark.parametrize(
-    ("units", "expected"),
-    [
-        ((DEFINED, DEFINED), set()),
-        ((OPAQUE, DEFINED), set()),
-        ((DEFINED, OPAQUE), set()),
-        ((OPAQUE, OPAQUE), {"E::A", "E::B", "E::C"}),
-    ],
-)
-def test_enumerators_are_gone_only_when_no_unit_defines_them(
-    tmp_path: Path, compiler: str, units: tuple[str, ...], expected: set[str]
-) -> None:
+def _enumerators_gone(
+    tmp_path: Path, compiler: str, units: tuple[str, ...]
+) -> set[str]:
     if shutil.which(compiler) is None:
         pytest.skip(f"requires {compiler}")
     old = _library(tmp_path, compiler, "old", (DEFINED, DEFINED))
@@ -75,6 +79,27 @@ def test_enumerators_are_gone_only_when_no_unit_defines_them(
     out = tmp_path / "r.json"
     CliRunner().invoke(main, ["compare", old, new, "-o", f"json={out}"])
     changes = json.loads(out.read_text(encoding="utf-8"))["changes"]
-    gone = {c["symbol"] for c in changes if c["kind"] == "enum_member_removed"}
-    assert gone == expected
     assert "type_removed" not in {c["kind"] for c in changes}
+    return {c["symbol"] for c in changes if c["kind"] == "enum_member_removed"}
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
+@pytest.mark.parametrize("compiler", ["g++", "clang++"])
+@pytest.mark.parametrize(
+    "units", [(DEFINED, DEFINED), (OPAQUE, DEFINED), (DEFINED, OPAQUE)]
+)
+def test_one_defining_unit_keeps_the_enumerators(
+    tmp_path: Path, compiler: str, units: tuple[str, ...]
+) -> None:
+    assert _enumerators_gone(tmp_path, compiler, units) == set()
+
+
+@pytest.mark.integration
+@pytest.mark.known_gap_canary
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
+@pytest.mark.parametrize("compiler", ["g++", "clang++"])
+def test_unobserved_enumerators_read_as_removed(tmp_path: Path, compiler: str) -> None:
+    """Known gap: a declaration does not say that the enumerators are gone."""
+    gone = _enumerators_gone(tmp_path, compiler, (OPAQUE, OPAQUE))
+    assert gone == {"E::A", "E::B", "E::C"}

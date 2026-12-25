@@ -37,8 +37,9 @@ python() {
   # `||`, and the failure would go unreported.
   {
     set +e
-    command python "$@"
-    (( $? == 0 )) || printf 'python %s\n' "$*" >> "$witness_failures"
+    if ! command python "$@"; then
+      printf 'python %s\n' "$*" >> "$witness_failures"
+    fi
   } &
 }
 

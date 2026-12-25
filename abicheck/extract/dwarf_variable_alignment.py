@@ -66,6 +66,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
+from .._compiler_options import split_gcc_options
 from ..dwarf_utils import attr_int, decode_member_location, resolve_type_die
 from ..model.fact import Fact
 from .dwarf_abi_fact import dwarf_fundamental, dwarf_type_abi_fact
@@ -179,7 +180,7 @@ def _packs(gcc_options: str | None, tokens: Iterable[str]) -> bool:
     """
     spelled = [
         option
-        for option in (*(gcc_options or "").split(), *tokens)
+        for option in (*split_gcc_options(gcc_options or ""), *tokens)
         if option.startswith(("-fpack-struct", "-fno-pack-struct"))
     ]
     if any(option.startswith("-fpack-struct=") for option in spelled):

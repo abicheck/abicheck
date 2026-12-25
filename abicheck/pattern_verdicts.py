@@ -328,8 +328,8 @@ def _emit_new_antipatterns(
     return out
 
 
-def _one_alias_changed(
-    old: AbiSnapshot, new: AbiSnapshot, alias: str, old_target: str
+def _token_changed(
+    old: AbiSnapshot, new: AbiSnapshot, alias: str, old_target: str, new_target: str
 ) -> bool:
     """Whether one typedef named *alias* stopped meaning *old_target*.
 
@@ -338,6 +338,10 @@ def _one_alias_changed(
     The qualified names tell a changed typedef from two different ones. A side
     without them (an old baseline) leaves the bare comparison as it is.
     """
+    if canonicalize_literal_exception_suffix(
+        old_target
+    ) == canonicalize_literal_exception_suffix(new_target):
+        return False
     before = old.declarations.typedefs_qualified
     after = new.declarations.typedefs_qualified
     if not before or not after:
@@ -458,11 +462,7 @@ def _emit_lost_invariants(
             continue
         old_target = old.declarations.typedefs[alias].strip()
         new_target = new.declarations.typedefs[alias].strip()
-        if canonicalize_literal_exception_suffix(
-            old_target
-        ) == canonicalize_literal_exception_suffix(new_target):
-            continue
-        if not _one_alias_changed(old, new, alias, old_target):
+        if not _token_changed(old, new, alias, old_target, new_target):
             continue
         if equivalent_aliases is None:
             equivalent_aliases = equivalent_callable_aliases(

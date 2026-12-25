@@ -99,12 +99,16 @@ def _stem(component: str) -> str:
     return component.split("<", 1)[0].strip()
 
 
-def _leaf_names(spelled: str, recorded: str) -> bool:
-    """Whether the leaf *spelled* is the recorded leaf, which can also state
-    the defaulted template arguments the source leaves out (``vector<int>``
-    for ``vector<int, std::allocator<int>>``)."""
-    if spelled == recorded:
-        return True
+def _abbreviates(spelling: str, identity: str) -> bool:
+    """Whether *spelling* is *identity* without the defaulted template arguments
+    the source leaves out (``vector<int>`` for
+    ``std::vector<int, std::allocator<int>>``). A scope it writes must be one of
+    the identity's: ``detail::Box<int>`` is not ``api::Box<int, X>``."""
+    *scope, spelled = split_components(spelling) or [""]
+    *outer, recorded = split_components(identity) or [""]
+    enclosing = iter([_stem(part) for part in outer])
+    if not all(_stem(part) in enclosing for part in scope):
+        return False
     if not (spelled.endswith(">") and recorded.endswith(">")):
         return False
     head, _, given = spelled[:-1].partition("<")
@@ -230,8 +234,9 @@ class TypeResolver:
         norm = normalize_spelling(spelling.removeprefix("::"))
         leaf = split_components(norm)[-1] if norm else norm
         for ident in identities:
-            if ident in self.records and _leaf_names(
-                leaf, normalize_spelling(split_components(ident)[-1])
+            if (
+                ident in self.records
+                and normalize_spelling(split_components(ident)[-1]) == leaf
             ):
                 return ident
         if scope and not rooted:
@@ -253,6 +258,11 @@ class TypeResolver:
             return self._normalized[qualified]
         if norm in self._normalized:
             return self._normalized[norm]
+        # Only now: the slot's identity is its outer type, and *spelling* can be
+        # a type nested in its arguments, which the lookups above find.
+        for ident in identities:
+            if ident in self.records and _abbreviates(norm, normalize_spelling(ident)):
+                return ident
         if not rooted and len(split_components(norm)) == 1 and "<" not in norm:
             owners = self._by_leaf.get(norm, [])
             if len(owners) == 1:
