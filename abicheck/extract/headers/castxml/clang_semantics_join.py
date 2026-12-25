@@ -65,6 +65,7 @@ from ..clang.template_default_entries import (
 from ..clang.type_identity import record_call_traits
 from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
+from ..scope_segments import castxml_scope
 from ..using_enum import EnumUsingRows, enum_using_rows
 from .abi_fundamental import probe_target_triple
 from .callable_alias_suffixes import (
@@ -308,7 +309,7 @@ def clang_noexcept_map(
         if kind in _SCOPES and name:
             # A template's own pattern record repeats the template's name.
             if not (kind == "CXXRecordDecl" and scope and scope[-1] == name):
-                child_scope = (*scope, name)
+                child_scope = castxml_scope(scope, node)
         walk(ast_inner(node), child_scope)
 
     walk(ast_inner(clang_root), ())

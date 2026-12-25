@@ -50,6 +50,7 @@ from xml.etree.ElementTree import Element
 from ....model.fact import Fact
 from ..clang.var_alignment import NaturalAlignment
 from .context import CastxmlParserContext
+from .cxx_header_evidence import is_itanium_global_variable_guess
 from .location import optional_int_attr
 
 __all__ = ["natural_alignment_candidates", "variable_alignment_fact"]
@@ -63,6 +64,16 @@ _LOWER_BOUND = (
     "this declaration's file (or a typedef's) spells one: the type's natural "
     "alignment is a lower bound"
 )
+
+
+def _object_name(var: Element) -> str:
+    """The name of the object the linker sees. CastXML writes ``_Z4lane`` on an
+    ``extern "C"`` variable ``lane``: a C++ variable at global scope gets no
+    mangled name, so that spelling only ever stands for the plain one."""
+    name, mangled = var.get("name") or "", var.get("mangled") or ""
+    if mangled and not is_itanium_global_variable_guess(mangled, name):
+        return mangled
+    return name
 
 
 def natural_alignment_candidates(
@@ -83,7 +94,7 @@ def natural_alignment_candidates(
     found: dict[str, NaturalAlignment] = {}
     seen: set[str] = set()
     for var in root.iter("Variable"):
-        name = var.get("mangled") or var.get("name")
+        name = _object_name(var)
         if not name:
             continue
         if name in seen:
@@ -144,14 +155,14 @@ def _declaring_files(ctx: CastxmlParserContext, var_el: Any) -> list[str]:
 def _join_keys(ctx: CastxmlParserContext, var_el: Any) -> tuple[str, ...]:
     """The clang join keys of a castxml variable, mirroring the clang side.
 
-    A namespace or class member carries castxml's mangled name, which is the key.
+    A namespace or class member carries castxml's mangled name, which is the key,
+    and an ``extern "C"`` object is keyed by its plain name in every scope.
     A file-scope variable carries none: its plain name is the key, and only when
     its context is the global namespace (a plain name in another scope could be a
     different variable). Anything else has no key, so the join states nothing.
     """
-    mangled = var_el.get("mangled") or ""
-    if mangled:
-        return (mangled,)
+    if var_el.get("mangled"):
+        return (_object_name(var_el),)
     scope = ctx.resolve(var_el.get("context", "")) if var_el.get("context") else None
     if scope is not None and scope.get("name") == "::" and var_el.get("name"):
         return (var_el.get("name", ""),)

@@ -43,14 +43,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from ..model import Function
+from ..model import Function, Variable
 from ..model.export_entity_name import _NESTED_QUALIFIERS_RE, _read_decimal_length
+from ..model.identity import Record
 from ..model.mangled_name_template_args import skip_substitution, skip_template_args
 from .export_accounting import _entity_owner_is_internal
 
 __all__ = [
     "has_internal_linkage",
     "inline_declared_symbols",
+    "is_internal_object",
     "is_static_member_symbol",
     "owner_in_internal_namespace",
 ]
@@ -139,6 +141,13 @@ def is_static_member_symbol(mangled: str) -> bool:
         return False
     rest = _NESTED_QUALIFIERS_RE.sub("", rest[1:], count=1)
     return not _itanium_nested_has_internal_linkage(rest)
+
+
+def is_internal_object(var: Variable) -> bool:
+    """Whether *var* is a ``static`` object of a namespace: each unit that
+    reads the header has its own. A ``static`` data member is one object."""
+    scope = var.entity_id.scope if var.entity_id is not None else ()
+    return var.is_static and not (scope and isinstance(scope[-1], Record))
 
 
 def owner_in_internal_namespace(mangled: str) -> bool:

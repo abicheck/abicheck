@@ -85,6 +85,34 @@ def test_a_nested_class_is_judged_by_its_layout(
     assert bool(_LAYOUT_BREAKS & found.keys()) == moved, found
 
 
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
+@pytest.mark.skipif(not shutil.which("g++"), reason="needs g++")
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.parametrize("result", ["{}", "{} *", "const {} &"])
+def test_a_nested_class_the_header_never_completes(
+    tmp_path: Path, result: str, frontend: str
+) -> None:
+    """A signature alone does not instantiate ``Host<int>::Rec``: clang shows
+    it as declared there. Its template defines it, so a client can use it and
+    a new size breaks that client; only a class without a body is opaque."""
+    spelling = result.format("Host<int>::Rec")
+    kinds = {}
+    for body in ("{ char s; @ int m; }", ""):
+        root = tmp_path / ("defined" if body else "declared")
+        for side, extra in (("old", ""), ("new", "long more;")):
+            where = root / side
+            where.mkdir(parents=True)
+            (where / "api.h").write_text(
+                f"template <class T> struct Host {{ struct Rec {body}; T v; }};\n"
+                f"{spelling} make();\n".replace("@", extra)
+            )
+            build(where, "extern int anchor; int anchor = 1;")
+        kinds[bool(body)] = _LAYOUT_BREAKS & compare(root, frontend=frontend).keys()
+    assert kinds[True]
+    assert not kinds[False]
+
+
 def _record(name: str, *fields: tuple[str, str], size: int | None = None) -> RecordType:
     return RecordType(
         name=name.rsplit("::", 1)[-1],

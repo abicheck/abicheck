@@ -178,9 +178,14 @@ def callable_pointer_qualifiers(proto: dict[str, Any]) -> CallableQualifiers | N
 
 
 def named_aliases(
-    node: dict[str, Any], scope: tuple[str, ...] = ()
+    node: dict[str, Any],
+    scope: tuple[str, ...] = (),
+    *,
+    inline_namespaces: bool = True,
 ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
-    return named_type_declarations(node, scope)
+    """Aliases with their scoped names; without *inline_namespaces*, as CastXML
+    scopes them: it gives a member of ``n::v1`` the context ``n``."""
+    return named_type_declarations(node, scope, inline_namespaces=inline_namespaces)
 
 
 def named_type_declarations(
@@ -189,6 +194,7 @@ def named_type_declarations(
     *,
     include_records: bool = False,
     include_unnamed_namespaces: bool = False,
+    inline_namespaces: bool = True,
 ) -> Iterator[tuple[tuple[str, ...], dict[str, Any]]]:
     """Walk named types, optionally marking unnamed namespace components as empty."""
     for child in ast_inner(node):
@@ -216,11 +222,13 @@ def named_type_declarations(
             or local
             and (kind in _SCOPES or include_records and kind == "RecordDecl")
         ):
+            named = inline_namespaces or not child.get("isInline")
             yield from named_type_declarations(
                 child,
-                (*scope, name),
+                (*scope, name) if named or kind != "NamespaceDecl" else scope,
                 include_records=include_records,
                 include_unnamed_namespaces=include_unnamed_namespaces,
+                inline_namespaces=inline_namespaces,
             )
         elif kind in _LINKAGE:
             yield from named_type_declarations(
@@ -228,6 +236,7 @@ def named_type_declarations(
                 scope,
                 include_records=include_records,
                 include_unnamed_namespaces=include_unnamed_namespaces,
+                inline_namespaces=inline_namespaces,
             )
 
 

@@ -29,7 +29,7 @@ from collections.abc import Iterator
 from ..model import source_name_table as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.identity import EntityId, Namespace, Record
+from ..model.identity import EntityId, scope_names
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CONSTRUCTOR
 from .template_declarations import incomparable_classes
@@ -55,11 +55,7 @@ _KINDS = _CHANGED | _RESPELLED_ONLY | _ALIASES | _LAYOUTS
 
 
 def _scope(entity: EntityId) -> list[str]:
-    return [
-        part.name.partition("<")[0]
-        for part in entity.scope
-        if isinstance(part, (Namespace, Record)) and part.name
-    ]
+    return [name.partition("<")[0] for name in scope_names(entity.scope)]
 
 
 def _row_key(change: Change) -> str | None:
@@ -100,11 +96,7 @@ def _patterns_around(change: Change) -> Iterator[str]:
     the rows spell them."""
     if (entity := change.entity_id) is None:
         return
-    path = [
-        part.name
-        for part in entity.scope
-        if isinstance(part, (Namespace, Record)) and part.name
-    ] + [entity.leaf_name or ""]
+    path = [*scope_names(entity.scope), entity.leaf_name or ""]
     for index, name in enumerate(path):
         if "type-parameter-" in name:
             own = name.replace("type-parameter-0-", "type-param-")

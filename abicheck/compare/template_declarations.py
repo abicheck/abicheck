@@ -17,7 +17,7 @@ from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.export_entity_name import entity_name_components
-from ..model.identity import Namespace, Record
+from ..model.identity import scope_names
 from ..model.type_contract_spelling import without_qualifiers
 from ..model.type_identifiers import type_identifiers
 from .scope_names import finding
@@ -314,12 +314,7 @@ def record_name(function: Function) -> str:
     entity = function.entity_id
     if entity is None or not entity.leaf_name:
         return ""
-    scope = [
-        part.name
-        for part in entity.scope
-        if isinstance(part, (Namespace, Record)) and part.name
-    ]
-    return "::".join((*scope, entity.leaf_name))
+    return "::".join((*scope_names(entity.scope), entity.leaf_name))
 
 
 def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:

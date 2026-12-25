@@ -111,6 +111,10 @@ def bounds(cls: str, c: Computed) -> tuple[int, int, bool]:
         low = high = rank["API_BREAK"]
     elif c.rebuilt == "differs":
         low, high = rank["COMPATIBLE"], rank["API_BREAK"]
+    if cls.endswith("became_inline"):
+        # A client now compiles the body into itself and stops following the
+        # library's own, also where the library still exports the function.
+        high = max(high, rank["COMPATIBLE_WITH_RISK"])
     if c.others != "accepts":
         high = max(high, rank["BREAKING" if c.others == "breaks" else "API_BREAK"])
     stated, named = _stated(cls).get((c.old_client, c.rebuilt), (0, False))

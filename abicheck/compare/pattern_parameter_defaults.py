@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from ..model.declarations import Function
 from ..model.export_entity_name import strip_template_args
 from ..model.fact import replace_with_fact_sync
-from ..model.identity import Namespace, Record
+from ..model.identity import Record, scope_names
 from ..model.snapshot import AbiSnapshot
 
 #: The qualified name without template arguments, and the parameter count.
@@ -25,12 +25,7 @@ def _pattern_key(function: Function) -> _Key | None:
     entity = function.entity_id
     if entity is None or not any(isinstance(part, Record) for part in entity.scope):
         return None
-    scope = [
-        part.name
-        for part in entity.scope
-        if isinstance(part, (Namespace, Record)) and part.name
-    ]
-    name = "::".join([*scope, entity.leaf_name])
+    name = "::".join([*scope_names(entity.scope), entity.leaf_name])
     return strip_template_args(name), len(function.params)
 
 

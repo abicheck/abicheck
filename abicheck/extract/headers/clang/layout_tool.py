@@ -419,6 +419,10 @@ def _apply_record_facts(t: RecordType, facts: dict[str, Any]) -> RecordType:
     for attr in _LAYOUT_SCALAR_FIELDS:
         if getattr(t, attr) is None and facts.get(attr) is not None:
             updates[attr] = facts[attr]
+    if t.is_opaque and updates.get("size_bits") is not None:
+        # Only a complete type has a size: the member class of a specialization
+        # nobody completed yet is declared there and defined by its template.
+        updates["is_opaque"] = False
 
     if not t.base_offsets:
         base_facts = facts.get("bases")

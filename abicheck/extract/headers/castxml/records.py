@@ -75,8 +75,8 @@ from .names import (
     _vt_sort_key,
 )
 from .native_record_layout import native_call_trait, native_layout
-from .record_traits import standard_layout, trivially_copyable
 from .object_cv import object_cv
+from .record_traits import standard_layout, trivially_copyable
 from .scope import scope_path
 from .specialization import specialization_declared
 from .specialization_names import complete_specialization_leaf
@@ -171,7 +171,10 @@ def _direct_bases(ctx: CastxmlParserContext, el: Any) -> Fact[tuple[DirectBase, 
             return Fact.not_collected()
         bases.append(
             DirectBase(
-                "::".join(path), base.get("virtual") == "1", base.get("access", "")
+                # As the base record names itself, inline namespaces included.
+                qualified_type_name(ctx, target) or "::".join(path),
+                base.get("virtual") == "1",
+                base.get("access", ""),
             )
         )
     return Fact.present(tuple(bases)) if bases else Fact.not_collected()

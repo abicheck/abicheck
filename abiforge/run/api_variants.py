@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -57,13 +58,21 @@ _CONSTRAINTS = {
 
 
 #: Every C++ library uses the runtime from the start, as real ones do: without
-#: it, the first virtual function would also be the first import of libstdc++.
+#: it, the first virtual function or the first non-throwing one would also be
+#: the first import of libstdc++.
 _RUNTIME = """
 namespace {
 struct VBase { virtual ~VBase() {} virtual int get() = 0; };
 struct VNext : VBase { int get() { return 1; } };
-struct VLast : virtual VNext {};
-__attribute__((used)) VBase *volatile v_kept = new VLast;
+struct VLast : virtual VNext { VLast() {} };
+__attribute__((used)) int v_kept(VBase *a) {
+  struct Held { VBase *b; ~Held() { b->get(); } } held = {new VLast};
+  try { if (a->get()) throw a->get(); } catch (int e) { delete held.b; return e; }
+  return 0;
+}
+#if __cplusplus >= 201103L
+__attribute__((used)) int v_quiet(VBase *a) noexcept { return a->get(); }
+#endif
 }
 """
 
@@ -106,9 +115,6 @@ def build(pair: Pair, side: int, where: Path, compiler: str, std: str) -> Side:
     )
     so = where / "libv.so"
     cmd = [*_command(compiler, std), "-O2", "-w", "-shared", "-fPIC", "-s"]
-    # A noexcept function that calls back would import the exception runtime:
-    # an effect of the body, not of the declaration under test.
-    cmd += ["-fno-exceptions"] if ext == "cpp" else []
     done = _compile([*cmd, "-Wl,-soname,libv.so", "-o", str(so), str(source)], "lib")
     if done.returncode:
         raise BuildProblem(f"release {side}: {done.stderr}")
@@ -199,6 +205,10 @@ def measure(inst: Instance) -> dict[str, str]:
     return row
 
 
+def _own_cache(where: str) -> None:
+    os.environ["XDG_CACHE_HOME"] = where
+
+
 def _cell(key: str) -> tuple[str, dict[str, str]]:
     return key, measure(Instance.parse(key))
 
@@ -215,11 +225,19 @@ def measure_all(keys: Sequence[str], out: Path, jobs: int) -> dict[str, dict[str
     """Measure *keys* and append each row to *out*; rows it has already stay."""
     rows = read_rows(out)
     todo = [k for k in keys if k not in rows]
-    with ProcessPoolExecutor(max_workers=jobs) as pool, out.open("a") as f:
-        for key, row in pool.map(_cell, todo, chunksize=2):
-            rows[key] = row
-            f.write(json.dumps([key, row]) + "\n")
-            f.flush()
+    # A cache of this run's own: abicheck keys what it derived from a header by
+    # its release, so a stale entry would answer for an edited working tree.
+    with tempfile.TemporaryDirectory(prefix="api-variants-cache-") as cache:
+        with (
+            ProcessPoolExecutor(
+                jobs, initializer=_own_cache, initargs=(cache,)
+            ) as pool,
+            out.open("a", encoding="utf-8") as f,
+        ):
+            for key, row in pool.map(_cell, todo, chunksize=2):
+                rows[key] = row
+                f.write(json.dumps([key, row]) + "\n")
+                f.flush()
     return {k: rows[k] for k in keys}
 
 

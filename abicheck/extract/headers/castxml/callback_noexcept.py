@@ -21,6 +21,7 @@ from ..clang.ast_inner import ast_inner
 from ..clang.callable_alias import callable_alias_target
 from ..clang.context import has_explicit_asm_label
 from ..clang.member_pointer_references import MemberPointerReferences
+from ..scope_segments import castxml_scope
 from .vector_spellings import _castxml_function_key, _castxml_scope
 
 if TYPE_CHECKING:
@@ -36,7 +37,10 @@ def _clang_parameters(
     target_triple: str | None,
     references: MemberPointerReferences | None,
     scope: tuple[str, ...] = (),
+    xml_scope: tuple[str, ...] = (),
 ) -> Iterator[tuple[ParameterKey, CallableQualifier | None]]:
+    """*scope* names every namespace; *xml_scope* omits the inline ones, as the
+    context CastXML gives a function does."""
     for node in ast_inner(root):
         if not isinstance(node, dict):
             continue
@@ -53,7 +57,7 @@ def _clang_parameters(
                 is_extern_c=mangled == f"_{name}",
                 has_asm_label=has_explicit_asm_label(node),
             )
-            owner = "::".join(scope)
+            owner = "::".join(xml_scope)
             key = f"{owner}::{name}" if mangled == name and owner else mangled
             params = (p for p in ast_inner(node) if p.get("kind") == "ParmVarDecl")
             for i, param in enumerate(params):
@@ -111,7 +115,12 @@ def _clang_parameters(
                     yield slot, spec[1] if spec is not None else None
         elif kind in {"NamespaceDecl", "LinkageSpecDecl", "ExternCContextDecl"}:
             yield from _clang_parameters(
-                node, keys, target_triple, references, (*scope, name) if name else scope
+                node,
+                keys,
+                target_triple,
+                references,
+                (*scope, name) if name else scope,
+                castxml_scope(xml_scope, node) if name else xml_scope,
             )
 
 
