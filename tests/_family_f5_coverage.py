@@ -26,6 +26,9 @@ COVERAGE: dict[str, str] = {
             "test_member_moves.py": [
                 "layout_build_config::memoized_property::_KeptBytes._indexes"
             ],
+            "test_public_header_files.py": [
+                "header_files::memoized_property::_Tree.files"
+            ],
             "test_one_spelling_two_types.py": [
                 "alias_meaning::memoized_property::AliasMeanings._names_moved"
             ],
