@@ -371,11 +371,12 @@ unambiguous namespace-scope classes and structs. Both versions must have
 a known inventory for `CLASS_TEMPLATE_FRIEND_REMOVED`. Re-dump older
 snapshots to collect this evidence.
 
-A C++20 constructor can also change which implicit conversions compile.
+A C++20 constructor or conversion function can also change which implicit conversions compile.
 For example, changing `explicit(sizeof(T) > 4)` to `explicit(sizeof(T) > 2)`
 rejects copy initialization when `sizeof(T) == 4`. Clang and the optional
 Clang pass for CastXML can read the written condition on a public constructor
-of a namespace-scope record or primary class template. They need both
+or conversion function of a namespace-scope record or primary class template,
+constructor and conversion templates included. They need both
 versions of the public header and an unambiguous matching signature.
 `CTOR_EXPLICIT_CONDITION_CHANGED` reports a source break.
 It does not evaluate the condition for every possible instantiation, so only

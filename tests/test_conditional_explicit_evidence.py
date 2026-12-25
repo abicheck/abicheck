@@ -84,7 +84,7 @@ def test_uninstantiated_conversion(tmp_path: Path, backend: str) -> None:
     assert not compare(snapshots["old"], snapshots["control"]).changes
 
 
-_ARGUMENTS = ("char", "short", "int", "long", "long double")
+_ARGUMENTS = ("char", "short", "int", "long", "Nine", "long double")
 
 
 def _implicit_conversions(condition: str, wide: str = "int") -> set[str]:
@@ -94,6 +94,7 @@ def _implicit_conversions(condition: str, wide: str = "int") -> set[str]:
         #include <cstdio>
         #include <type_traits>
         using W = {wide};
+        struct Nine {{ char c[9]; }};
         template<class T> struct Box {{ explicit({condition}) Box(T) {{}} }};
         template<class T> void ask(const char *name) {{
           if (std::is_convertible_v<T, Box<T>>) std::puts(name);
@@ -151,6 +152,8 @@ def _condition_change(old: str, new: str) -> Verdict:
         ("sizeof(T)>2&&alignof(T)>4", "sizeof(T)>2", False),
         # Looser only by arithmetic the comparison does not do: not proven.
         ("sizeof(T)>2", "sizeof(T)>2+2", False),
+        # An octal bound, below the decimal one it looks above.
+        ("sizeof(T)>9", "sizeof(T)>010", False),
         ("sizeof(T)>2", "sizeof(T)>4", True),
         ("sizeof(T)>=4", "sizeof(T)>4", True),
         ("sizeof(T)<8", "sizeof(T)<=4", True),
@@ -305,3 +308,82 @@ def test_partial_table_never_substitutes_for_native_inventory() -> None:
     )
     assert not diff_castxml_source_contracts(mixed, partial)
     assert not diff_castxml_source_contracts(partial, mixed)
+
+
+_CTOR = "template<class T> struct Box {{ {} Box(T, std::size_t = 0) {{}} }};"
+_MEMBER = "struct Box {{ template<class T> {} Box(T, std::size_t = 0) {{}} }};"
+_CONVERSION = (
+    "struct Box {{ template<class T> {} operator T() const {{ return T(); }} }};"
+)
+_TIGHT = "explicit(sizeof(T) > 2)"
+_WIDE = "explicit(sizeof(T) > 4)"
+_TRAIT = "explicit(!std::is_integral<T>::value)"
+_NO_TRAIT = "explicit(std::is_integral<T>::value)"
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    platform.system() != "Linux"
+    or not all(shutil.which(tool) for tool in ("g++", "castxml", "clang++")),
+    reason="Requires Linux, GCC C++20 and both header frontends",
+)
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize(
+    ("shape", "use", "old", "new"),
+    [
+        (_CTOR, "Box<int> b = 1;", _WIDE, _TIGHT),
+        (_CTOR, "Box<int> b = 1;", _TRAIT, _NO_TRAIT),
+        (_CTOR, "Box<int> b = 1;", "", _TIGHT),
+        (_CTOR, "Box<int> b = 1;", "explicit(false)", _TIGHT),
+        (_CTOR, "Box<int> b = 1;", _WIDE, "explicit"),
+        (_CTOR, "Box<int> b = 1;", "", "explicit"),
+        (_MEMBER, "Box b = 1;", _WIDE, _TIGHT),
+        (_MEMBER, "Box b = 1;", "", "explicit"),
+        (_CONVERSION, "int i = Box{};", _WIDE, _TIGHT),
+        (_CONVERSION, "int i = Box{};", "", "explicit"),
+    ],
+)
+def test_a_lost_conversion_of_a_template_is_a_source_break(
+    tmp_path: Path, backend: str, shape: str, use: str, old: str, new: str
+) -> None:
+    """g++ decides that the client is lost and, with the sides exchanged, kept.
+
+    ``<type_traits>`` and ``std::size_t`` put system names beside the finding,
+    which must not make it a finding about a system header.
+    """
+    snapshots, compiles = [], []
+    for side, specifier in (("old", old), ("new", new)):
+        root = tmp_path / side
+        root.mkdir()
+        header = root / "api.hpp"
+        header.write_text(
+            "#include <cstddef>\n#include <type_traits>\n"
+            f'{shape.format(specifier)}\nextern "C" int value();\n',
+            encoding="utf-8",
+        )
+        compiler = ["g++", "-std=c++20", "-x", "c++", "-"]
+        lib = root / "libvalue.so"
+        subprocess.run(
+            [*compiler, "-s", "-shared", "-fPIC", "-o", lib],
+            input='#include "api.hpp"\nint value() { return 42; }',
+            cwd=root,
+            text=True,
+            check=True,
+            timeout=30,
+        )
+        client = subprocess.run(
+            [*compiler, "-fsyntax-only"],
+            input=f'#include "api.hpp"\nint main() {{ {use} }}',
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        compiles.append(client.returncode == 0)
+        snapshots.append(
+            dump(lib, [header], header_backend=backend, gcc_options="-std=c++20")
+        )
+    assert compiles == [True, False]
+    assert compare(*snapshots).verdict == Verdict.API_BREAK
+    if _TRAIT not in (old, new):
+        assert compare(*reversed(snapshots)).verdict == Verdict.COMPATIBLE_WITH_RISK

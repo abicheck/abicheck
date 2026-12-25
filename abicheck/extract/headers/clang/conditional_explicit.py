@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Written C++20 constructor conditions absent from Clang's JSON AST.
+"""Written C++20 `explicit` conditions absent from Clang's JSON AST.
 
 An AST declaration pins the subject, access, file and exact specifier range.
-This records a changed spelling as a risk. It never decides whether the
-expression evaluates to true for a particular specialization.
+It never decides whether the expression evaluates to true for a particular
+specialization. A template's unconditional functions are read too, because
+one version can write a condition where the other has none.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -27,11 +29,36 @@ _TEMPLATE_PARAMETERS = {
 }
 
 
+_SUBJECTS = {"CXXConstructorDecl", "CXXConversionDecl"}
+#: ``T () const``, the type of ``operator T() const``.
+_CONVERSION_TYPE = re.compile(r"([^()]*[^() ]) ?(\(\).*)")
+
+
+def _declarator(node: dict[str, Any], record: str) -> str | None:
+    """``Box(T, int)`` or ``operator T() const``, or None when not read."""
+    if node.get("kind") == "CXXConversionDecl":
+        spelling = (node.get("type") or {}).get("qualType", "")
+        written = _CONVERSION_TYPE.fullmatch(spelling)
+        return f"operator {written[1]}{written[2]}" if written else None
+    args = [
+        (arg.get("type") or {}).get("qualType", "")
+        for arg in ast_inner(node)
+        if arg.get("kind") == "ParmVarDecl"
+    ]
+    if not all(isinstance(t, str) and t for t in args):
+        return None
+    if node.get("variadic"):
+        args.append("...")
+    return f"{record}({', '.join(args)})"
+
+
 def _condition(
     ctor: dict[str, Any],
     name: str,
     file: str,
     span: Callable[[str, int, int], str | None],
+    *,
+    unconditional: bool,
 ) -> str | None:
     begin = (ctor.get("range") or {}).get("begin") or {}
     loc = ctor.get("loc") or {}
@@ -43,20 +70,21 @@ def _condition(
     ):
         return None
     start, stop = begin.get("offset"), loc.get("offset")
-    if not isinstance(start, int) or not isinstance(stop, int) or start >= stop:
+    if not isinstance(start, int) or not isinstance(stop, int) or start > stop:
         return None
     if span(file, stop, stop + len(name.encode())) != name:
         return None
-    text = span(file, start, stop)
+    # Nothing is written before the name of a plain `Box(T);`.
+    text = span(file, start, stop) if start < stop else ""
     # The narrow specifier lexer does not handle literals, continuations
     # or preprocessor directives. Never compare unselected branches.
-    if not text or any(c in text for c in ('"', "'", "#", "\\", "\ufffd")):
+    if text is None or any(c in text for c in ('"', "'", "#", "\\", "\ufffd")):
         return None
     tokens = _tokens(text)
-    if (
-        tokens.count("explicit") != 1
-        or classify_specifier_tokens(tokens) != "dependent"
-    ):
+    decided = classify_specifier_tokens(tokens)
+    if unconditional and isinstance(decided, bool):
+        return "explicit" if decided else "implicit"
+    if tokens.count("explicit") != 1 or decided != "dependent":
         return None
     i = tokens.index("explicit") + 1
     end = _balanced(tokens, i, "(", ")")
@@ -71,6 +99,14 @@ def _condition(
     return f"explicit({''.join(expr)})"
 
 
+def _template_parameters(template: dict[str, Any]) -> tuple[str, ...]:
+    return tuple(
+        str(p.get("name") or "")
+        for p in ast_inner(template)
+        if p.get("kind") in _TEMPLATE_PARAMETERS
+    )
+
+
 def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, str]]:
     """Read named namespace-scope records, including primary class templates.
 
@@ -81,7 +117,10 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
     seen: dict[str, tuple[str, str] | None] = {}
 
     def record(
-        node: dict[str, Any], scope: tuple[str, ...], params: tuple[str, ...], file: str
+        node: dict[str, Any],
+        scope: tuple[str, ...],
+        class_params: tuple[str, ...],
+        file: str,
     ) -> None:
         name = node.get("name")
         if (
@@ -96,19 +135,21 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
             file = _loc_file(child, file)
             if child.get("kind") == "AccessSpecDecl":
                 public = child.get("access") == "public"
-            if child.get("kind") != "CXXConstructorDecl" or child.get("isImplicit"):
+            params = class_params
+            if child.get("kind") == "FunctionTemplateDecl":
+                params = (*params, *_template_parameters(child))
+                # The pattern comes first; its instantiations follow it.
+                child = next(
+                    (d for d in ast_inner(child) if d.get("kind") in _SUBJECTS), child
+                )
+            if child.get("kind") not in _SUBJECTS or child.get("isImplicit"):
                 continue
-            args = [
-                (arg.get("type") or {}).get("qualType", "")
-                for arg in ast_inner(child)
-                if arg.get("kind") == "ParmVarDecl"
-            ]
-            if not all(isinstance(t, str) and t for t in args):
+            declared = _declarator(child, name)
+            if declared is None:
                 continue
-            if child.get("variadic"):
-                args.append("...")
-            signature = canonicalize_type_param_references(", ".join(args), params)
-            subject = "::".join((*scope, name, name)) + f"({signature})"
+            subject = "::".join(
+                (*scope, name, canonicalize_type_param_references(declared, params))
+            )
             if (
                 subject in seen
                 or not public
@@ -117,7 +158,10 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
             ):
                 seen[subject] = None
                 continue
-            expression = _condition(child, name, file, span)
+            token = name if child["kind"] == "CXXConstructorDecl" else "operator"
+            expression = _condition(
+                child, token, file, span, unconditional=bool(params)
+            )
             seen[subject] = (
                 (canonicalize_type_param_references(expression, params), file)
                 if expression
@@ -139,13 +183,8 @@ def conditional_explicit_entries(root: dict[str, Any]) -> list[tuple[str, str, s
             elif kind == "CXXRecordDecl":
                 record(child, scope, (), file)
             elif kind == "ClassTemplateDecl":
-                fields = ast_inner(child)
-                params = tuple(
-                    str(p.get("name") or "")
-                    for p in fields
-                    if p.get("kind") in _TEMPLATE_PARAMETERS
-                )
-                for field in fields:
+                params = _template_parameters(child)
+                for field in ast_inner(child):
                     if field.get("kind") == "CXXRecordDecl":
                         record(field, scope, params, _loc_file(field, file))
 

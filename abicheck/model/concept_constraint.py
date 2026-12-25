@@ -228,7 +228,7 @@ def written_bound_implies(stated: str, wanted: str) -> bool:
 
     def atom(text: str) -> str:
         match = re.fullmatch(
-            r"((?:sizeof|alignof)\s*\(type-param(?:-\d+)+\))\s*([<>]=?)\s*(\d+)",
+            r"((?:sizeof|alignof)\s*\(type-param(?:-\d+)+\))\s*([<>]=?)\s*(0|[1-9]\d*)",
             text.strip(),
         )
         if match is None:

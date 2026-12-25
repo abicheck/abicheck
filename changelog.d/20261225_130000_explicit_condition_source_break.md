@@ -1,3 +1,3 @@
 ### Fixed
 
-- **A changed `explicit(condition)` constructor is now a source break.** `CTOR_EXPLICIT_CONDITION_CHANGED` was `COMPATIBLE_WITH_RISK` even when copy-initialization such as `Box<int> b = 1;` stopped compiling. It is now `API_BREAK`. A condition proven only looser, such as `sizeof(T) > 2` to `sizeof(T) > 4`, stays a risk.
+- **A changed `explicit(condition)` constructor is now a source break.** `CTOR_EXPLICIT_CONDITION_CHANGED` was `COMPATIBLE_WITH_RISK` even when copy-initialization such as `Box<int> b = 1;` stopped compiling. It is now `API_BREAK`. A condition proven only looser, such as `sizeof(T) > 2` to `sizeof(T) > 4`, stays a risk. The change is now also found on constructor templates, on conversion functions, when one side of a template has no condition, and when the header includes a standard header such as `<type_traits>`. CastXML comparisons now report a plain `explicit` added to a template's constructor.
