@@ -17,6 +17,7 @@ slots that use the alias are compared on their own.
 from __future__ import annotations
 
 import re
+from functools import cached_property
 from typing import TYPE_CHECKING, NamedTuple
 
 from ..model.abi_fundamental import AbiFundamental, Indirection, abi_equivalent
@@ -122,11 +123,11 @@ class AliasMeanings:
         )
         before, after = results
         if (
-            before.spelling != after.spelling
+            not self._names_moved
+            or before.spelling != after.spelling
             or any(m.abi is not None and m.abi.is_present for m in (before, after))
             or before.entity() is not None
             or after.entity() is not None
-            or not self._names_moved()
             or len(names := _names(before.spelling)) != 1
         ):
             return before, after
@@ -143,6 +144,7 @@ class AliasMeanings:
             identities=stated[1]
         )
 
+    @cached_property
     def _names_moved(self) -> bool:
         """Whether the two headers import other names into their namespaces."""
         tables = [side.cxx_source_names for side in self._sides]

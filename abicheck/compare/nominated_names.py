@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from ..model import source_name_table as keys
+from ..model.comparison_memo import comparison_memoized
 from .scope_lookup import ScopeLookup, join_scope
 
 if TYPE_CHECKING:
@@ -31,6 +32,11 @@ class NominatedNames(NamedTuple):
 
 
 def nominated_names(snap: AbiSnapshot) -> NominatedNames:
+    """What *snap* offers this way, looked up once per comparison."""
+    return comparison_memoized("nominated_names", snap, lambda: _nominated(snap))
+
+
+def _nominated(snap: AbiSnapshot) -> NominatedNames:
     found = NominatedNames({}, {}, {})
     table = snap.cxx_source_names or {}
     aliases = keys.family_rows(table, keys.NAMESPACE_ALIAS)

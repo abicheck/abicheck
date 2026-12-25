@@ -342,8 +342,9 @@ class _Constructors:
         )
 
 
-def _constructors(side: AbiSnapshot) -> Callable[[str], _Constructors]:
-    declared = _declared_constructors(side)
+def _constructors(
+    side: AbiSnapshot, declared: Mapping[str, Sequence[Function]]
+) -> Callable[[str], _Constructors]:
     templated = _with_constructor_template(side)
     rows = family_rows(side.cxx_source_names or {}, OWN_CONSTRUCTORS)
     special = family_rows(side.cxx_source_names or {}, SPECIAL_MEMBERS)
@@ -361,8 +362,9 @@ def lost_aggregate_initialization(
     if not (old.from_headers and new.from_headers):
         return
     reported: set[str] = set()
-    before, after = _constructors(old), _constructors(new)
     declared = _declared_constructors(old)
+    before = _constructors(old, declared)
+    after = _constructors(new, _declared_constructors(new))
     current = _public_records(new.declarations.types)
     leaves = _by_leaf(old.declarations.types)
     years = _standard_years(old, new)
