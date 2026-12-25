@@ -34,6 +34,7 @@ from .template_rows import (
     CLASS_SPECIALIZATIONS,
     merge_parameters,
     parameter_kinds,
+    public_member_names,
     template_body,
     written_specialization,
 )
@@ -117,6 +118,7 @@ class _Collector:
         self._functions: dict[str, tuple[list[Any], str]] = {}
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
         self._specializations: dict[str, tuple[dict[str, str], str]] = {}
+        self._members: dict[str, tuple[dict[str, list[str]], str]] = {}
         self._bodies: dict[str, tuple[dict[str, str], str]] = {}
         self._parameters: dict[str, tuple[list[str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
@@ -129,6 +131,10 @@ class _Collector:
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
         for name, (parameters, file) in self._parameters.items():
             self._add(keys.TEMPLATE_PARAMETERS + name, json.dumps(parameters), file)
+        for name, (names, file) in self._members.items():
+            self._add(
+                keys.TEMPLATE_MEMBERS + name, json.dumps(names, sort_keys=True), file
+            )
         for family, tables in (
             (keys.TEMPLATE_VARIABLE, self._variables),
             (keys.TEMPLATE_SPECIALIZATIONS, self._specializations),
@@ -204,6 +210,7 @@ class _Collector:
             if (written := written_specialization(node, levels, file)) is not None:
                 table, _ = self._specializations.setdefault(qualified, ({}, file))
                 table[written[0]] = written[1]
+                self._member_names(qualified, written[0], node, file)
             return off
         if kind in {"UsingShadowDecl", "ConstructorUsingShadowDecl"}:
             self._usings.append((owner, node, file, access))
@@ -388,6 +395,13 @@ class _Collector:
             if isinstance(base, dict)
         ]
         self._add(keys.TEMPLATE_CLASS + qualified, json.dumps([bases, fields]), file)
+        self._member_names(qualified, "", pattern, file)
+
+    def _member_names(
+        self, qualified: str, arguments: str, node: dict[str, Any], file: str
+    ) -> None:
+        names, _ = self._members.setdefault(qualified, ({}, file))
+        names[arguments] = public_member_names(node)
 
     def _remember(
         self,

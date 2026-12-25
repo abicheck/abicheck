@@ -28,6 +28,7 @@ __all__ = [
     "CLASS_SPECIALIZATIONS",
     "merge_parameters",
     "parameter_kinds",
+    "public_member_names",
     "template_body",
     "written_specialization",
 ]
@@ -201,6 +202,56 @@ def _member(node: dict[str, Any], levels: Levels, file: str) -> list[list[str]]:
             [["body", f"{name} {spelled}", body]] if body else []
         )
     return []
+
+
+_NAMED_MEMBERS = frozenset(
+    {
+        "FieldDecl",
+        "IndirectFieldDecl",
+        "VarDecl",
+        "CXXMethodDecl",
+        "CXXConversionDecl",
+        "FunctionTemplateDecl",
+        "EnumDecl",
+        "TypeAliasDecl",
+        "TypedefDecl",
+        "TypeAliasTemplateDecl",
+        "CXXRecordDecl",
+        "ClassTemplateDecl",
+        "VarTemplateDecl",
+        "UsingDecl",
+    }
+)
+
+
+def public_member_names(node: dict[str, Any]) -> list[str]:
+    """What a client may name in the class definition *node*; ``""`` stands for
+    the members its bases bring."""
+    out = {""} if node.get("bases") else set()
+    access = "private" if node.get("tagUsed") == "class" else "public"
+    for child in ast_inner(node):
+        if not isinstance(child, dict):
+            continue
+        kind = child.get("kind")
+        if kind == "AccessSpecDecl":
+            access = str(child.get("access") or access)
+        if (
+            kind not in _NAMED_MEMBERS
+            or access != "public"
+            or child.get("explicitlyDeleted")
+            or (child.get("isImplicit") and kind != "IndirectFieldDecl")
+        ):
+            continue
+        out.add(str(child.get("name") or "").rpartition("::")[2])
+        if kind == "EnumDecl" and not child.get("scopedEnumTag"):
+            out |= {
+                str(c.get("name"))
+                for c in ast_inner(child)
+                if isinstance(c, dict) and c.get("kind") == "EnumConstantDecl"
+            }
+    if not node.get("bases"):
+        out.discard("")
+    return sorted(out)
 
 
 def written_specialization(

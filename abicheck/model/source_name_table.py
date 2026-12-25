@@ -11,7 +11,9 @@ template pattern with their parameters spelled by position. A key is
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping
+from typing import NamedTuple
 
 #: ``<scope>::<name>`` -> JSON list of the :func:`encode_member` targets.
 USING = "using "
@@ -50,6 +52,10 @@ TEMPLATE_PARAMETERS = "template-params "
 #: explicit specializations the headers define; members are a JSON list of
 #: ``[kind, name, spelling]``.
 TEMPLATE_SPECIALIZATIONS = "template-specializations "
+#: ``<class template>`` -> JSON ``{arguments: names}``: the public member names
+#: of its own definition, under ``""``, and of each written specialization.
+#: The name ``""`` stands for what a definition's bases bring.
+TEMPLATE_MEMBERS = "template-members "
 #: ``<function or member of a template>`` -> JSON ``{parameters: fingerprint}``
 #: of each overload the headers define.
 TEMPLATE_BODIES = "template-bodies "
@@ -94,9 +100,42 @@ def decode_mapping(value: str | None) -> dict[str, str]:
     return {str(k): str(v) for k, v in json.loads(value or "{}").items()}
 
 
-def decode_parameters(value: str) -> list[str]:
+def decode_member_names(value: str | None) -> dict[str, frozenset[str]]:
+    """A :data:`TEMPLATE_MEMBERS` row."""
+    rows = json.loads(value or "{}").items()
+    return {str(k): frozenset(map(str, names)) for k, names in rows}
+
+
+_POSITION = re.compile(r"\btype-param(?:-\d+)+")
+
+
+class Parameter(NamedTuple):
+    """One item of a template's parameter list, or of a function's."""
+
+    form: str
+    pack: bool
+    defaulted: bool
+
+    @property
+    def optional(self) -> bool:
+        return self.pack or self.defaulted
+
+    @property
+    def shape(self) -> str:
+        """The form without the positions of the parameters it names."""
+        return _POSITION.sub("type-param", self.form)
+
+
+def decode_parameter(text: str) -> Parameter:
+    """``int=`` has a default and ``type...`` is a pack."""
+    form = text.removesuffix("=")
+    pack = form.endswith("...")
+    return Parameter(form.removesuffix("..."), pack, form != text)
+
+
+def decode_parameters(value: str) -> list[Parameter]:
     """A :data:`TEMPLATE_PARAMETERS` row, in declaration order."""
-    return [str(item) for item in json.loads(value)]
+    return [decode_parameter(str(item)) for item in json.loads(value)]
 
 
 def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:

@@ -17,8 +17,10 @@ from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.fundamental_type import holds_every_value
 from ..model.identity import Namespace, Record
 from ..model.source_contract_evidence import public_reachability
+from ..model.type_identifiers import type_identifiers
 
 if TYPE_CHECKING:
     from ..model import Function
@@ -46,6 +48,9 @@ class TemplateSide(Protocol):
 
     @property
     def types(self) -> Collection[str]: ...
+
+    @property
+    def enums(self) -> Collection[str]: ...
 
     @property
     def functions(self) -> Mapping[str, Function]: ...
@@ -86,32 +91,37 @@ def _bare(name: str) -> str:
 # -- parameter lists
 
 
-def _kind(parameters: list[str], index: int) -> str | None:
+def _kind(parameters: list[keys.Parameter], index: int) -> str | None:
     """What the argument at *index* has to be; a pack takes the rest."""
     if index < len(parameters):
-        return parameters[index].removesuffix("=").removesuffix("...")
-    if parameters and parameters[-1].endswith("..."):
-        return parameters[-1].removesuffix("...")
+        return parameters[index].form
+    if parameters and parameters[-1].pack:
+        return parameters[-1].form
     return None
 
 
-def _lost_parameter(old: list[str], new: list[str]) -> tuple[bool, bool]:
-    """``(rejects, retypes)``: whether an argument list *old* accepted fits no
-    use of *new*, and whether a constant argument only gets another type.
+def _lost_parameter(
+    old: list[keys.Parameter], new: list[keys.Parameter]
+) -> tuple[bool, bool, bool]:
+    """``(unfit, narrowed, retyped)``: whether no argument list *old* accepted
+    fits *new*, whether a constant argument gets a type that excludes some of
+    its values, and whether it only gets another type.
 
     A list that is only too short is ``mandatory_template_param_added``'s.
     """
-    unbounded = bool(old) and old[-1].endswith("...")
-    rejects = retypes = False
+    unbounded = bool(old) and old[-1].pack
+    unfit = narrowed = retyped = False
     for index in range(max(len(old), len(new) + 1) if unbounded else len(old)):
         was, now = _kind(old, index), _kind(new, index)
         if was == now:
             continue
-        if now is None or {was, now} & {"type", "template"}:
-            rejects = True
+        if was is None or now is None or {was, now} & {"type", "template"}:
+            unfit = True
+        elif holds_every_value(now, was) is False:
+            narrowed = True
         else:
-            retypes = True
-    return rejects, retypes
+            retyped = True
+    return unfit, narrowed, retyped
 
 
 def incomparable_classes(
@@ -132,7 +142,7 @@ def incomparable_classes(
         if name not in after or after[name] == value:
             continue
         before, now = map(keys.decode_parameters, (value, after[name]))
-        mandatory = any(not p.endswith(("=", "...")) for p in now[len(before) :])
+        mandatory = any(not p.optional for p in now[len(before) :])
         if mandatory or _lost_parameter(before, now)[0]:
             out.add(name)
     return frozenset(out)
@@ -145,22 +155,24 @@ def parameter_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
         if name not in after or after[name] == value:
             continue
         before, now = map(keys.decode_parameters, (value, after[name]))
-        rejects, retypes = _lost_parameter(before, now)
-        if not rejects and not retypes:
+        unfit, narrowed, retyped = _lost_parameter(before, now)
+        if not (unfit or narrowed or retyped):
             continue
-        spelled = [f"{name}<{', '.join(p)}>" for p in (before, now)]
+        spelled = [
+            f"{name}<{', '.join(json.loads(row))}>" for row in (value, after[name])
+        ]
         change = finding(
             ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
             name,
             f"Template parameters of {name} changed: {spelled[0]} -> {spelled[1]}",
             *spelled,
         )
-        if not rejects:
+        if not (unfit or narrowed):
             change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
             change.modulation_rule = "template_parameter_list_changed.constant_type"
             change.modulation_reason = (
-                "Only the type of a constant parameter changed: an argument both "
-                "types can hold is still accepted."
+                "Only the type of a constant parameter changed, and the new type "
+                "is not known to exclude a value of the old one."
             )
         yield change
 
@@ -184,6 +196,29 @@ def _members(value: str | None) -> str | None:
     )
 
 
+def _definitions(
+    names: Mapping[str, frozenset[str]], written: Mapping[str, str], arguments: str
+) -> list[frozenset[str]]:
+    """Member names of each definition *arguments* may select: the one written
+    for them, else the template's own and every partial one."""
+    if arguments in written:
+        return [names.get(arguments, frozenset())]
+    return [
+        members for form, members in names.items() if not form or "type-param-" in form
+    ]
+
+
+def _lost_names(old: list[frozenset[str]], new: list[frozenset[str]]) -> frozenset[str]:
+    """What every old definition had and no new one has, bases included."""
+    if not old or not new or any("" in names for names in new):
+        return frozenset()
+    return frozenset.intersection(*old) - frozenset().union(*new)
+
+
+def _leaves(side: TemplateSide) -> frozenset[str]:
+    return frozenset(n.rpartition("::")[2] for n in (*side.types, *side.enums))
+
+
 def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
     """Written specializations of a class template both sides declare."""
     before, after = (side.rows(keys.TEMPLATE_SPECIALIZATIONS) for side in (old, new))
@@ -193,12 +228,18 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
     )
     defined = new.rows(keys.TEMPLATE_CLASS)
     instantiated = {_bare(t) for side in (old, new) for t in side.types if "<" in t}
+    members = [side.rows(keys.TEMPLATE_MEMBERS) for side in (old, new)]
+    fresh, stale = _leaves(new) - _leaves(old), _leaves(old) - _leaves(new)
     for name in sorted((before.keys() | after.keys()) & kept):
         was, now = (keys.decode_mapping(rows.get(name)) for rows in (before, after))
+        names = [keys.decode_member_names(rows.get(name)) for rows in members]
         for arguments in sorted(was.keys() | now.keys()):
             old_body, new_body = was.get(arguments), now.get(arguments)
             if old_body == new_body:
                 continue
+            unshared = fresh if old_body is None else stale if new_body is None else ()
+            if type_identifiers(arguments).intersection(unshared):
+                continue  # one side cannot name these arguments
             symbol = f"{name}<{arguments}>"
             if new_body is None and name not in defined:
                 if name in instantiated:
@@ -216,6 +257,7 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
                 old_body is not None
                 and new_body is not None
                 and name in instantiated
+                and "type-param-" not in arguments
                 and not _differs_only_in_values(old_body, new_body)
             ):
                 continue  # its record's fields, bases and members are compared
@@ -226,14 +268,29 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
                 if new_body is None
                 else "changed"
             )
-            yield finding(
+            lost = _lost_names(
+                _definitions(names[0], was, arguments),
+                _definitions(names[1], now, arguments),
+            )
+            without = f" without {', '.join(sorted(lost))}" if lost else ""
+            change = finding(
                 ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED,
                 symbol,
                 f"Specialization {symbol} {verb}: those arguments now select "
-                "another definition",
+                f"another definition{without}",
                 _members(old_body),
                 _members(new_body),
             )
+            if lost:
+                change.effective_verdict = Verdict.API_BREAK
+                change.modulation_rule = (
+                    "class_template_specialization_changed.lost_member"
+                )
+                change.modulation_reason = (
+                    "A use of a member the selected definition lacks no longer "
+                    "compiles."
+                )
+            yield change
 
 
 # -- bodies

@@ -127,7 +127,7 @@ def _required_parameters(snap: AbiSnapshot) -> dict[str, int]:
     """Per class or alias template, the arguments every use has to spell."""
     rows = family_rows(snap.cxx_source_names or {}, TEMPLATE_PARAMETERS)
     return {
-        name: sum(not p.endswith(("=", "...")) for p in decode_parameters(value))
+        name: sum(not p.optional for p in decode_parameters(value))
         for name, value in rows.items()
     }
 

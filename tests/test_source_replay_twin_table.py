@@ -90,10 +90,18 @@ def test_every_replay_kind_is_classified_and_no_stale_entry_remains() -> None:
 
 
 def test_each_kind_has_exactly_one_role() -> None:
+    """A kind may duplicate one header kind and be another facet of a second:
+    a body fingerprint has a header copy and also moves with a default. No pair
+    of kinds is both, no kind has two twin rows, and replay-only excludes both.
+    """
     twins = [t.replay for t in REPLAY_TWINS]
     facets = [f.replay for f in DISTINCT_FACETS]
-    roles = twins + facets + list(REPLAY_ONLY)
-    assert sorted(k.name for k in roles if roles.count(k) > 1) == []
+    for roles in (twins, facets):
+        assert sorted(k.name for k in roles if roles.count(k) > 1) == []
+    assert not REPLAY_ONLY.keys() & {*twins, *facets}
+    paired = {(t.replay, header) for t in REPLAY_TWINS for header in t.header}
+    distinct = {(f.replay, header) for f in DISTINCT_FACETS for header in f.header}
+    assert not paired & distinct
 
 
 @pytest.mark.parametrize("twin", REPLAY_TWINS, ids=lambda t: t.replay.name)

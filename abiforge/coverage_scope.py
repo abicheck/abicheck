@@ -526,6 +526,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "namespace_alias_changed",
                 "tls_constant_initialization_lost",
                 "using_declaration_removed",
+                "concept_added",
                 "concept_constraint_changed",
                 "concept_tightened",
                 "concept_removed",

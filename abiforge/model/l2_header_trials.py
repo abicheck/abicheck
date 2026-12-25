@@ -50,6 +50,25 @@ def _designators() -> HeaderTrial:
 # A diagnostic that needs source replay remains unconfirmed on B+H.
 TRIALS = {
     "AGGREGATE_DESIGNATOR_ORDER_CHANGED": _designators(),
+    "CLASS_TEMPLATE_SPECIALIZATION_CHANGED": HeaderTrial(
+        "Rank<type-param-0 *>",
+        "template<class T> struct Rank { enum { n = 0 }; }; template<class T> struct Rank<T *> { enum { n = 1 }; };",
+        "template<class T> struct Rank { enum { n = 0 }; };",
+        "int main(){return Rank<int *>::n - 1;}",
+        new="255",
+    ),
+    "CONCEPT_ADDED": HeaderTrial(
+        "Sized",
+        "",
+        "template<class T> concept Sized = sizeof(T)>2;",
+        "template<class T> constexpr bool Sized = true; static_assert(Sized<int>); int main() {}",
+    ),
+    "TEMPLATE_PARAMETER_LIST_CHANGED": HeaderTrial(
+        "Pair",
+        "template<class A, class B> struct Pair { int id; };",
+        "template<class A> struct Pair { int id; };",
+        "int main(){return Pair<int, int>{}.id;}",
+    ),
     "CLASS_TEMPLATE_FRIEND_REMOVED": HeaderTrial(
         "Box",
         "template<class T> struct Reader; struct Box { private: int x; template<class> friend struct Reader; };",

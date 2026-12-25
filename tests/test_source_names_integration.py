@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import pytest
 
@@ -338,8 +338,8 @@ def _compiles(directory: Path, header: str, client: str) -> bool:
     )
 
 
-def compare(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, set[str]]:
-    """``{kind: symbols}`` for the built ``old``/``new`` trees under *root*."""
+def report(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, Any]:
+    """The JSON report on the built ``old``/``new`` trees under *root*."""
     config = root / f"{frontend}.yml"
     config.write_text(f"compile:\n  std: {std}\n  frontend: {frontend}\n")
     done = subprocess.run(
@@ -353,8 +353,14 @@ def compare(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, set[s
         check=False,
     )
     assert done.stdout.startswith("{"), done.stderr
+    parsed: dict[str, Any] = json.loads(done.stdout)
+    return parsed
+
+
+def compare(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, set[str]]:
+    """``{kind: symbols}`` of the :func:`report`."""
     found: dict[str, set[str]] = {}
-    for change in json.loads(done.stdout)["changes"]:
+    for change in report(root, frontend=frontend, std=std)["changes"]:
         found.setdefault(change["kind"], set()).add(change["symbol"])
     return found
 
