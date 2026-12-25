@@ -80,6 +80,7 @@ from .compare.public_surface import (
     reconciled_variable_surfaces,
     should_filter_transitive_runtime_symbols,
 )
+from .compare.pure_virtual_peers import pure_virtual_pair_changes
 from .compare.template_instance_absence import TemplateInstanceAbsence, measured_types
 from .compare.type_map_pair import TypeMap, type_map_key
 from .compare.value_parameter_convention import call_boundary_changes
@@ -413,10 +414,8 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     }
     old_all = old.function_map
     old_virtual_sigs = old_virtual_signatures(old_all.values())
-    # Mirrors diff_types.py's own identical computation for the same pair of
-    # snapshots -- see virtual_method_addition's own docstring for why it
-    # needs this to decide whether TYPE_VTABLE_CHANGED would decline for a
-    # reason unrelated to evidence (a legacy pre-v21 direct-clang snapshot).
+    # As diff_types.py computes it: virtual_method_addition's docstring says why
+    # it must know that TYPE_VTABLE_CHANGED declines (a pre-v21 clang snapshot).
     vtable_facts_reliable = family_reliable(old, "clang_vtable") and family_reliable(
         new, "clang_vtable"
     )
@@ -468,6 +467,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
 
+    changes.extend(pure_virtual_pair_changes(old, new, old_map, is_llp64))
     not_an_addition = _export_transition.not_an_addition(old)
     for mangled, f_new in new_map.items():
         if mangled in ctor_dtor_consumed_new or not_an_addition(f_new):

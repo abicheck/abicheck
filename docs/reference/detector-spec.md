@@ -90,17 +90,17 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `elf_init_fini_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `elf_init_fini_changed` | — |
 | `elf_machine_changed` | breaking | `BREAKING` | `error` | L0 | `elf_machine_changed` | — |
 | `elf_osabi_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `elf_osabi_changed` | — |
-| `enum_became_scoped` | api_break | `API_BREAK` | `warning` | L2 | `enum_became_scoped` | — |
+| `enum_became_scoped` | api_break | `API_BREAK` | `warning` | L1 | `enum_became_scoped` | — |
 | `enum_deprecated_added` | quality | `COMPATIBLE` | `warning` | L2 | `enum_deprecated_added` | — |
 | `enum_deprecated_removed` | quality | `COMPATIBLE` | `warning` | L2 | `enum_deprecated_removed` | — |
 | `enum_last_member_value_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `enum_last_member_value_changed` | [case41](examples/case41_type_changes.md) |
-| `enum_lost_scoped` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `enum_lost_scoped` | — |
+| `enum_lost_scoped` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `enum_lost_scoped` | — |
 | `enum_member_added` | addition | `COMPATIBLE` | `warning` | L1 | `enum_member_added` | [case25](examples/case25_enum_member_added.md), [case41](examples/case41_type_changes.md) |
 | `enum_member_removed` | breaking | `BREAKING` | `error` | L1 | `enum_member_removed` | [case19](examples/case19_enum_member_removed.md) |
 | `enum_member_renamed` | api_break | `API_BREAK` | `warning` | L1 | `enum_member_renamed` | [case31](examples/case31_enum_rename.md) |
 | `enum_member_value_changed` | breaking | `BREAKING` | `error` | L1 | `enum_member_value_changed` | [case08](examples/case08_enum_value_change.md), [case20](examples/case20_enum_member_value_changed.md) |
 | `enum_size_flag_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `enum_size_flag_changed` | [case152](examples/case152_enum_size_flag_flip.md) |
-| `enum_underlying_signedness_changed` | api_break | `API_BREAK` | `warning` | L2 | `enum_underlying_signedness_changed` | — |
+| `enum_underlying_signedness_changed` | api_break | `API_BREAK` | `warning` | L1 | `enum_underlying_signedness_changed` | — |
 | `enum_underlying_size_changed` | breaking | `BREAKING` | `error` | L1 | `enum_underlying_size_changed` | [case57](examples/case57_enum_underlying_size_changed.md) |
 | `evidence_required_missing` | api_break | `API_BREAK` | `warning` | L0 | `evidence_required_missing` | — |
 | `exceptions_mode_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `exceptions_mode_changed` | [case130](examples/case130_exceptions_mode_flip.md) |

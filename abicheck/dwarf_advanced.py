@@ -64,9 +64,14 @@ from .extract.dwarf_type_alignment import (
     _unwrap_qualifiers,
 )
 from .extract.dwarf_value_abi_trait import (
+    VALUE_ABI_TRAIT_UNKNOWN,
+    aggregate_part,
     comparable_traits,
+    copies_only_deleted,
     declared_triviality,
+    has_undefined_part,
     is_copy_or_move_ctor,
+    is_user_provided,
     ret_component as _ret_component,
     returns_in_registers as _returns_in_registers,
 )
@@ -278,16 +283,12 @@ def _is_nontrivial_aggregate(
 ) -> bool:
     """Detect non-trivial-for-calls aggregate per Itanium C++ ABI §3.1.2.
 
-    Non-trivial if ANY of:
-    1. User-defined (non-defaulted, non-artificial) destructor present.
-    2. User-declared copy or move constructor (C1E/C2E in linkage name).
-    3. Any DW_TAG_inheritance child (base class) — conservative: base
-       triviality is not recursively resolved.
-    4. Any DW_TAG_member whose resolved type is itself non-trivial (e.g.
-       ``struct Outer { std::string s; }`` — no explicit dtor, but std::string
-       has one, making Outer non-trivial for calls too).
-       Member type resolution requires a CU reference; if CU is None, member
-       types are not checked (safe degradation — no false positives).
+    Non-trivial if ANY of: a user-provided destructor, copy or move
+    constructor; every copy and move constructor deleted; a virtual function
+    or virtual base; a base or data member of a non-trivial type. Bases and
+    members need *CU* to be resolved. Without one members are not checked and
+    a base counts as non-trivial. ``has_undefined_part`` says whether a
+    "trivial" answer rests on a base or member this unit only declares.
     """
     key = getattr(type_die, "offset", None)
     if cache is not None and key is not None and key in cache:
@@ -322,7 +323,7 @@ def _check_children_nontrivial(
     return any(
         _child_is_nontrivial(ch, type_die, class_name, cache, CU)
         for ch in type_die.iter_children()
-    )
+    ) or copies_only_deleted(type_die, class_name, CU)
 
 
 def _child_is_nontrivial(
@@ -334,28 +335,24 @@ def _child_is_nontrivial(
 ) -> bool:
     """Whether one child DIE of a struct/class makes that type non-trivial."""
     if ch.tag == "DW_TAG_inheritance":
-        # Any base class -> conservatively non-trivial
-        return True
+        return (
+            CU is None
+            or _attr_int(ch, "DW_AT_virtuality") != 0
+            or _member_type_is_nontrivial(ch, cache, CU)
+        )
     if ch.tag == "DW_TAG_member":
         return _member_type_is_nontrivial(ch, cache, CU)
     if ch.tag == "DW_TAG_subprogram":
-        return _is_user_defined_special_member(ch, type_die, class_name, CU)
+        return _attr_int(
+            ch, "DW_AT_virtuality"
+        ) != 0 or _is_user_defined_special_member(ch, type_die, class_name, CU)
     return False
 
 
 def _member_type_is_nontrivial(ch: Any, cache: dict[int, bool] | None, CU: Any) -> bool:
-    """Whether a data member's aggregate type is itself non-trivial."""
-    if CU is None:
-        return False
-    member_type_die = _resolve_type_die(ch, CU)
+    """Whether a data member's or base's aggregate type is itself non-trivial."""
+    member_type_die = aggregate_part(ch, CU)
     if member_type_die is None:
-        return False
-    member_tag = getattr(member_type_die, "tag", "")
-    if member_tag not in (
-        "DW_TAG_structure_type",
-        "DW_TAG_class_type",
-        "DW_TAG_union_type",
-    ):
         return False
     return _is_nontrivial_aggregate(member_type_die, cache=cache, CU=CU)
 
@@ -366,11 +363,7 @@ def _is_user_defined_special_member(
     """Whether a subprogram DIE is a user-declared destructor, copy or move ctor."""
     name = _attr_str(ch, "DW_AT_name") or ""
     linkage = _attr_str(ch, "DW_AT_linkage_name") or ""
-    defaulted = ch.attributes.get("DW_AT_defaulted")
-    artificial = ch.attributes.get("DW_AT_artificial")
-    if (defaulted is not None and int(defaulted.value) != 0) or (
-        artificial is not None and int(artificial.value) != 0
-    ):
+    if not is_user_provided(ch):
         return False
     if name.startswith("~") or any(p in linkage for p in ("D0Ev", "D1Ev", "D2Ev")):
         return True
@@ -420,7 +413,9 @@ def _value_abi_trait_for_type(
         if _is_nontrivial_aggregate(t, cache=nontrivial_cache, CU=CU)
         else "trivial"
     )
-    return triviality  # "trivial" or "nontrivial"
+    if triviality == "trivial" and has_undefined_part(t, CU):
+        return VALUE_ABI_TRAIT_UNKNOWN
+    return triviality
 
 
 def _aggregate_byte_size_for_typed_die(

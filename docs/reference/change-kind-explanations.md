@@ -941,7 +941,7 @@ Exported thread-local (TLS) variable size changed; consumers using copy relocati
 
 ### trivially_copyable_lost
 
-A type stopped being trivially copyable (e.g. a user-declared copy/move constructor, destructor, or a non-trivial member was added). Non-trivially-copyable types are passed and returned by value differently (via a hidden reference / not in registers), so the calling convention for any function taking or returning it by value changes.
+A type stopped being trivially copyable (e.g. a user-declared copy/move constructor, destructor, or a non-trivial member was added). A type with a non-trivial copy or move constructor or destructor is passed and returned by value through a hidden reference instead of in registers, so every function that takes or returns it by value changes. When no signature uses the type by value, or only an assignment operator made the difference, calls are unchanged and only source that requires the trait (`std::atomic<T>`, `std::bit_cast`) stops compiling.
 
 - **Maintainer:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -958,7 +958,7 @@ Misaligned access can cause bus errors on strict architectures or silent data co
 
 ### type_base_changed
 
-Base class layout change shifts derived member offsets and vtable pointers; this-pointer arithmetic breaks.
+The base list changed. A base that takes space moves the derived members and vtable pointers, so already-built consumers use wrong offsets. When every member and existing base is recorded at its old offset, as with an added empty base, already-built consumers are unaffected; losing an accessible base still breaks source that converts to it.
 
 - **Maintainer:** Keep the base-class list, its order and its virtual-ness; use composition for new behaviour, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -1345,7 +1345,7 @@ A plain enum became a scoped `enum class`/`enum struct`. Unqualified enumerator 
 
 - **Maintainer:** Keep the unscoped enum, or provide constants with the old names, until the next major version.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### enum_member_renamed
 
@@ -1362,7 +1362,7 @@ An enumeration's fixed underlying type changed between signed and unsigned at th
 
 - **Maintainer:** Keep the signedness of the underlying type, or add a new enum with the new type.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### evidence_required_missing
 
@@ -2097,7 +2097,7 @@ A scoped `enum class`/`enum struct` became a plain enum. Existing qualified-name
 
 - **Maintainer:** Check that no consumer relied on the scoped enum to reject integer conversions.
 - **Consumer:** Consumers should check how they use it.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### enum_size_flag_changed
 

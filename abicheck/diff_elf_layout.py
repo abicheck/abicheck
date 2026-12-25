@@ -76,6 +76,8 @@ from __future__ import annotations
 import re
 from collections.abc import Collection
 
+from .compare.base_change_layout import grade_base_changes
+from .compare.final_class_vtable import grade_final_class_appends
 from .compare.platform_export_delta import both_export_tables_read
 from .demangle import demangle
 from .detector_registry import registry
@@ -563,4 +565,4 @@ def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # ── Thunk offset / set drift (_ZTh / _ZTv / _ZTc) ────────────────────────
     changes.extend(_diff_thunks(old, new, skip_runtime=skip_runtime))
 
-    return changes
+    return grade_final_class_appends(grade_base_changes(changes, old, new), old, new)

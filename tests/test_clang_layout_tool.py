@@ -455,6 +455,33 @@ class TestBareBaseName:
 
 
 class TestApplyRecordFacts:
+    @pytest.mark.parametrize(
+        ("listed", "laid_out"),
+        [
+            ("Eq<A>", "Eq<struct A>"),
+            ("ns::Eq<ns::A *, int>", "ns::Eq<class ns::A *,int>"),
+            ("Eq<Box<A>>", "Eq<struct Box<struct A> >"),
+            ("structured<A>", "structured<struct A>"),
+            ("Plain", "ns::Plain"),
+        ],
+    )
+    def test_a_base_offset_is_keyed_as_the_base_list_spells_it(self, listed, laid_out):
+        t = RecordType(name="D", kind="struct", bases=[listed])
+        facts = {"bases": [{"name": laid_out, "offset_bits": 64}]}
+        assert _apply_record_facts(t, facts).base_offsets == {
+            listed.removeprefix("ns::"): 64
+        }
+
+    def test_two_specializations_keep_their_own_offsets(self):
+        t = RecordType(name="D", kind="struct", bases=["Eq<A>", "Eq<B>"])
+        facts = {
+            "bases": [
+                {"name": "Eq<struct B>", "offset_bits": 32},
+                {"name": "Eq<struct A>", "offset_bits": 0},
+            ]
+        }
+        assert _apply_record_facts(t, facts).base_offsets == {"Eq<A>": 0, "Eq<B>": 32}
+
     def test_backfills_only_none_scalar_fields(self):
         t = RecordType(
             name="Foo",

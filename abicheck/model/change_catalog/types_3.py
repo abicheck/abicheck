@@ -163,7 +163,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "enum_deprecated_added",
@@ -210,7 +210,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "enum_member_added",

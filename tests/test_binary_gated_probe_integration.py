@@ -413,9 +413,10 @@ UNPROBED: dict[str, str] = {}
 #: the kind (probed with gcc at -O0 -g). Since extractor generation 46 a
 #: binary-only dump records C++ member and namespace-scope functions from
 #: their debug declarations, so a method's access, ``explicit``, const
-#: overload and namespace are read from DWARF too. The other ``BINARY_GATED``
+#: overload and namespace are read from DWARF too, and an enum's scope and sign
+#: from ``DW_AT_enum_class`` and ``DW_AT_type``. The other ``BINARY_GATED``
 #: probes reach their kind only with headers: DWARF does not carry ``final``,
-#: ``mutable``, a GCC ``= 0``, enum scoping or access of a static member. Their
+#: ``mutable``, a GCC ``= 0`` or access of a static member. Their
 #: ``BINARY_GATED`` placement is therefore conservative (a binary-only run
 #: never produces them, so the gate never acts) and is kept: moving a kind out
 #: needs proof that *no* binary-only input produces it, which one fixture
@@ -424,7 +425,9 @@ REACHED_BINARY_ONLY: frozenset[str] = frozenset(
     {
         "base_class_access_narrowed",
         "ctor_explicit_added",
+        "enum_became_scoped",
         "enum_member_renamed",
+        "enum_underlying_signedness_changed",
         "experimental_removed_without_replacement",
         "field_access_changed",
         "field_became_const",

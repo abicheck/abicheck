@@ -69,6 +69,7 @@ from .extract.dwarf_declaration_signatures import (
     pointer_depth as _pointer_depth,
 )
 from .extract.dwarf_definition_view import definition_view
+from .extract.dwarf_enum_type import enum_type_facts
 from .extract.dwarf_records import (
     admit_subprogram as _admit_subprogram,
     backfill_variable_alignment as _backfill_variable_alignment,
@@ -1389,11 +1390,7 @@ class _DwarfSnapshotBuilder:
             return
         self._seen_enum_names.add(qualified)
 
-        # Underlying type
-        underlying = "int"
-        if "DW_AT_type" in die.attributes:
-            underlying, _ = self._resolve_type(die, CU)
-
+        underlying, scoped = enum_type_facts(die, CU, self._resolve_type)
         members: list[EnumMember] = []
         kids = children if children is not None else die.iter_children()
         for child in kids:
@@ -1408,6 +1405,7 @@ class _DwarfSnapshotBuilder:
                 name=qualified,
                 members=members,
                 underlying_type=underlying,
+                is_scoped=scoped,
                 source_location=self._resolve_decl_file(die, CU),
                 entity_id=entity_id_for_enum(scope_path, leaf_name),
             )
