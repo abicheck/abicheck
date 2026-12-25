@@ -7,7 +7,8 @@ One row per edit class of ``abiforge.model.edit_model``, one column per track:
   computed from declarations by ``formal/lean/AbiLean/ApiBasis``;
 * ``checker``: for every such row, ``receipts/api_goal/<family>.json`` holds a passing
   cell at stripped binary plus headers for each header backend, and the
-  outcomes the compilers showed equal the ones Lean computed.
+  outcomes the compilers showed equal the ones Lean computed, for a client
+  that uses what the edit changes.
 
 The weight of a class is the number of surveyed libraries whose last release
 step made such an edit (``research/standard-space/release-edits/classes.csv``)
@@ -30,9 +31,11 @@ from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.config import Config
 from abiforge.model.edit_model import all_model_classes
 from abiforge.model.edit_model_api import FAMILIES
+from abiforge.model.edit_names import edited_names, identifiers
 from abiforge.model.expect import VERDICT_RANK
 from abiforge.model.seeds import SEEDS, Seed
 from abiforge.operators import OP_BY_NAME, EditOp
+from abiforge.run.consumers import CONSUMERS
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAN_ROWS = ROOT / "formal/fixtures/api_basis.csv"
@@ -42,7 +45,11 @@ RECEIPTS = ROOT / "abiforge/receipts/api_goal"
 TRACKS = ("generator", "lean", "checker")
 #: The two readings of a header a class must pass under.
 BACKENDS = ("castxml", "clang")
-PASSING = frozenset({"agree", "non-observable"})
+
+#: Edits whose break by rule no run on this platform shows, each with what
+#: hides it. A client that never uses the edited declaration is no reason: it
+#: gets a client that does. Empty: every row's client shows what Lean says.
+HIDDEN: dict[str, str] = {}
 
 
 @dataclass(frozen=True)
@@ -116,6 +123,28 @@ def seed_of(op: EditOp) -> Seed:
     return next(s for s in SEEDS if op.applies_to(s))
 
 
+def unused(op: EditOp) -> str:
+    """Why *op*'s clients say nothing about it: they name none of the
+    declarations it changes. ``""`` when one does, or when there is nothing to
+    name: an edit of a build option, or one that adds to an empty text."""
+    seed = seed_of(op)
+    new = op.edit(seed.roles)
+    sides = [
+        [
+            (seed.roles[role][side], new[role][side])
+            for role in new
+            if not role.startswith("build.")
+        ]
+        for side in (0, 1)
+    ]
+    # A name the header does not change is one the source does.
+    names = edited_names(sides[0]) or edited_names(sides[1])
+    clients = CONSUMERS[seed.name].values()
+    if not names or any(names & identifiers(text) for text in clients):
+        return ""
+    return f"no client names any of {', '.join(sorted(names))}"
+
+
 def conflict(op: EditOp, row: LeanRow, config: Config) -> str:
     """How *op*'s expectation contradicts the outcomes Lean computed, or ``""``."""
     exp = op.expect(config)
@@ -140,18 +169,20 @@ def why_not(row: dict[str, str], lean: Iterable[LeanRow] | None = None) -> str:
     """Why a receipt row does not support its class, or ``""`` when it does."""
     if row["digest"] != digest(operator(row["edit"])):
         return "the edit changed since it was measured"
-    if row["cell"] not in PASSING:
+    hidden = row["cell"] == "non-observable" and row["edit"] in HIDDEN
+    if row["cell"] != "agree" and not hidden:
         return f"{row['cell']}: {row['detail']}"
+    if problem := unused(operator(row["edit"])):
+        return problem
     computed = [
         r for r in (lean_rows() if lean is None else lean) if r.edit == row["edit"]
     ]
     if not computed:
         return "no Lean row"
     for r in computed:
-        # A contract the platform happens to honour (an int result widened in
-        # its register) is a break by rule that no run on this machine shows.
-        unseen = row["cell"] == "non-observable" and r.old_client == "breaks"
-        if row.get("old_client") != r.old_client and not unseen:
+        if row.get("old_client") != r.old_client and not (
+            hidden and r.old_client == "breaks"
+        ):
             return f"old client: Lean {r.old_client}, measured {row.get('old_client')}"
         if row.get("rebuilt") != r.rebuilt:
             return f"rebuilt: Lean {r.rebuilt}, measured {row.get('rebuilt')}"

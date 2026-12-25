@@ -292,6 +292,29 @@ int main() {
 }
 """
 
+# Names the other clients of cxx_more leave out: two typedefs that functions
+# take, a handle read as what it points to, an override, exported objects, and
+# a class with a private static member.
+_MORE_ALIASES = r"""#include <cstdio>
+#include "edit_seed.h"
+int main() {
+  TdS s = 3;
+  TdR t = 4;
+  std::printf("typedefs=%d,%d\n", tds_use(s), tdr_use(t));
+  khandle handle = kh_new();
+  KHC* object = kh_new();
+  std::printf("handles=%d,%d\n", handle != nullptr, object != nullptr);
+  ODer derived;
+  OBase* base = &derived;
+  std::printf("override=%d,%d\n", derived.h(), base->h());
+  std::printf("objects=%d,%d,%d,%lld\n", g_vinl + vinl_get(), g_vweak,
+              (int)g_vsame, (long long)g_vshr);
+  Cfg cfg;
+  std::printf("config=%d\n", cfg.sum());
+  return 0;
+}
+"""
+
 _ALT_DATA = r"""#include <stdio.h>
 #include "edit_seed.h"
 int main(void) {
@@ -478,6 +501,7 @@ CONSUMERS: dict[str, dict[str, str]] = {
         "classes": _MORE_CLASSES,
         "hier": _MORE_HIER,
         "symbols": _MORE_SYMBOLS,
+        "aliases": _MORE_ALIASES,
     },
     "cxx_sycl": {"call": _SQ_CALL},
     "cxx_alt": {"call": _XA_CALL},

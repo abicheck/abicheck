@@ -156,9 +156,14 @@ cell: `goal.py` joins the three, `tests/test_api_goal.py` holds them, and
 `docs/contribute/plans/abiforge-language-goal.md` states the goal. A new class
 or an edit of a class goes in `model/api_basis/<family>.py` and
 `formal/lean/AbiLean/ApiBasis/<Family>.lean`; state its two outcomes
-(`old_client`, `rebuilt`) from the language and ABI rules. Then regenerate:
+(`old_client`, `rebuilt`) from the language and ABI rules. Its client must
+name a declaration the edit changes and use the property it changes. A new
+rule of the Lean model also gets sibling pairs in `model/api_witnesses.py`,
+which gcc and clang judge (`python -m abiforge.run.api_witnesses`). Then
+regenerate:
 
 - `(cd formal/lean && lake env lean --run ApiBasisExport.lean > ../fixtures/api_basis.csv)`
+- `(cd formal/lean && lake env lean --run ApiWitnessesExport.lean > ../fixtures/api_witnesses.csv)`
 - `python -m abiforge.run.api_goal measure abiforge/receipts/api_goal/<family>.json --family <family> --jobs 4`
 
 `python -m abiforge.run.api_goal report` prints the matrix and every gap. A

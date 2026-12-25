@@ -6,11 +6,12 @@ from the Itanium C++ ABI. The execution oracle checks each one: the client of
 the edited fixture compiles against the old header and must (or must not)
 compile against the new one.
 
-Four template edits (an assertion, an ``explicit`` condition, a deduction
-guide, a specialization) break only a client whose own argument the changed
-expression answers differently for. The library alone cannot say which, so
-their ground truth is COMPATIBLE_WITH_RISK, and the pinned client uses an
-argument that survives.
+Three template edits (an assertion, a deduction guide, a specialization)
+break only a client whose own argument the changed expression answers
+differently for. The library alone cannot say which, so their ground truth is
+COMPATIBLE_WITH_RISK, and the pinned client uses an argument that survives. An
+``explicit`` condition that makes more types explicit rejects a client of each
+of them, and the pinned client is one.
 
 Every edit is visible in the public header text, so the evidence floor is the
 primary ``{B,H}`` configuration; nothing here needs debug info or sources.
@@ -239,7 +240,7 @@ _LOOKUP = (
         _swap("dtor", "~NmDt();", "~NmDt() noexcept(false);"),
         "FUNC_NOEXCEPT_REMOVED",
         "a destructor is non-throwing unless declared otherwise "
-        "([except.spec]/8): a client's noexcept(NmDt()) flips and a class with "
+        "([except.spec]/8): a client's noexcept(dt.~NmDt()) flips and a class with "
         "an NmDt member loses its non-throwing destructor",
         source=FIXTURES["dtor"].source.replace(
             "NmDt::~NmDt()", "NmDt::~NmDt() noexcept(false)"
@@ -436,7 +437,7 @@ _TEMPLATES = (
         "CTOR_EXPLICIT_CONDITION_CHANGED",
         "copy-initializing NmEx from a 3 or 4 byte value needs an explicit "
         "conversion now",
-        **_RISK,
+        **_SOURCE_BREAK,
         constructs=("special_member",),
         edit_classes=("special_member/explicit_added",),
     ),

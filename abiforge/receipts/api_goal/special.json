@@ -931,7 +931,7 @@
   "edit": "destructor_became_throwing",
   "kinds": "FUNC_NOEXCEPT_REMOVED",
   "old_client": "keeps",
-  "rebuilt": "accepts",
+  "rebuilt": "differs",
   "seed": "cxx_names",
   "signals": "",
   "std": "c++17",
@@ -945,7 +945,7 @@
   "edit": "destructor_became_throwing",
   "kinds": "FUNC_NOEXCEPT_REMOVED",
   "old_client": "keeps",
-  "rebuilt": "accepts",
+  "rebuilt": "differs",
   "seed": "cxx_names",
   "signals": "",
   "std": "c++17",
@@ -1099,11 +1099,11 @@
   "edit": "explicit_condition_tightened",
   "kinds": "CTOR_EXPLICIT_CONDITION_CHANGED",
   "old_client": "keeps",
-  "rebuilt": "accepts",
+  "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "",
+  "signals": "source explicit [gcc13-c++20-O0]: error: conversion from \u2018int\u2019 to non-scalar type \u2018NmEx<int>\u2019 requested",
   "std": "c++20",
-  "verdict": "COMPATIBLE_WITH_RISK"
+  "verdict": "API_BREAK"
  },
  {
   "backend": "clang",
@@ -1113,11 +1113,11 @@
   "edit": "explicit_condition_tightened",
   "kinds": "CTOR_EXPLICIT_CONDITION_CHANGED",
   "old_client": "keeps",
-  "rebuilt": "accepts",
+  "rebuilt": "rejects",
   "seed": "cxx_names",
-  "signals": "",
+  "signals": "source explicit [clang18-c++20-O0]: error: no viable conversion from 'int' to 'NmEx<int>'",
   "std": "c++20",
-  "verdict": "COMPATIBLE_WITH_RISK"
+  "verdict": "API_BREAK"
  },
  {
   "backend": "castxml",
