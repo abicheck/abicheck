@@ -125,8 +125,9 @@ class _Resolver:
             return member_pointer(
                 self._owner(el, depth), self.type_of(inner, depth + 1)
             )
-        if tag in ("FunctionType", "MethodType"):
+        if tag == "FunctionType" or (tag == "MethodType" and el.get("ref_qualifier")):
             return self._function(el, depth)
+        # CastXML writes ``int (C::*)() &`` like ``int (C::*)()``.
         raise Unresolved
 
     def _owner(self, el: Any, depth: int) -> str:

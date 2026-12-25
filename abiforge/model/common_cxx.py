@@ -1307,14 +1307,14 @@ def _function_type_steps() -> list[Step]:
     )
     sign = Form(
         "enum $_e : int { $_A, $_B };\nint $($_e v);",
-        "int $($_e v) { return (int)v; }",
-        "r = ($_B - 2) < 0; r += $($_A);",
+        "int $($_e v) { return (long)v < 0; }",
+        "r = ($_B - 2) < 0; r += 2 * $(static_cast<$_e>(-1));",
     )
     scoped = Form(
         "enum class $_e : int { $_A, $_B };\nint $($_e v);",
-        "int $($_e v) { return (int)v; }",
+        "int $($_e v) { return (long)v < 0; }",
         "r = (static_cast<__underlying_type($_e)>($_e::$_B) - 2) < 0; "
-        "r += $($_e::$_A);",
+        "r += 2 * $(static_cast<$_e>(-1));",
     )
     copyable = Form(
         "struct $ { $(); $($ &&) noexcept; $(const $ &); int v; };",
@@ -1411,9 +1411,9 @@ def _function_type_steps() -> list[Step]:
             "enum_signedness",
             sign,
             Form(sign.header.replace(": int", ": unsigned"), sign.source),
-            "source",
-            "arithmetic on the enumerators promotes to unsigned: a rebuilt client "
-            "computes another value",
+            "binary",
+            "the library widens the negative value an old client passes as a "
+            "positive one",
             kinds=("ENUM_UNDERLYING_SIGNEDNESS_CHANGED",),
             sibling="cxx_unscoped_enum_type_respelled",
             constructs=("enum_fixed_underlying",),
@@ -1437,9 +1437,9 @@ def _function_type_steps() -> list[Step]:
             "enum_signedness",
             scoped,
             Form(scoped.header.replace(": int", ": unsigned"), scoped.source),
-            "source",
-            "same size; a rebuilt client that reads the underlying value computes "
-            "another result",
+            "binary",
+            "same size and mangled name, but the library widens the negative value "
+            "an old client passes as a positive one",
             kinds=("ENUM_UNDERLYING_SIGNEDNESS_CHANGED",),
             sibling="cxx_scoped_enum_type_respelled",
             constructs=("enum_class",),

@@ -641,7 +641,7 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_templates(before, after),
         *_variable_templates(before, after),
         *_special_members(before, after),
-        *aggregate_losses(before.table, after.table),
+        *aggregate_losses(before.table, after.table, after.types),
         *evaluation_changes(old, new),
         *constant_expression_losses(
             before.rows(keys.CONSTANT_VARIABLE),

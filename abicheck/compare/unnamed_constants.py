@@ -14,7 +14,6 @@ from dataclasses import replace
 
 from ..model.entities import EnumMember, EnumType
 from ..model.execution_cache import memoized
-from ..model.identity import entity_id_for_enum
 from ..model.snapshot import AbiSnapshot
 from ..model.unnamed_enums import (
     ENUMERATOR_PREFIX,
@@ -51,7 +50,7 @@ def _unscoped(enums: list[EnumType]) -> list[EnumType]:
             e,
             qualified_name=None,
             qualified_name_fact=None,
-            entity_id=entity_id_for_enum((), e.name),
+            entity_id=replace(e.entity_id, scope=()) if e.entity_id else None,
         )
         if is_unnamed_enumerator(e)
         else e

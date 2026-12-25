@@ -71,17 +71,23 @@ def grade_variable_removed_export_kept(
     must export one of the same symbol type (data or thread-local) and size: a
     copy relocation takes the size the client was linked with. A client may be
     bound to any version of the name, so each one OLD exports must qualify."""
-    if old.elf is None or new.elf is None or not export_table_covered(new, "elf"):
+    removed = [
+        change
+        for change in changes
+        if change.kind is ChangeKind.VAR_REMOVED and change.effective_verdict is None
+    ]
+    if (
+        not removed
+        or old.elf is None
+        or new.elf is None
+        or not export_table_covered(new, "elf")
+    ):
         return changes
     new_exports = exported_symbol_names(new.elf, VARIABLE_SYMBOL_TYPES)
-    for change in changes:
-        if (
-            change.kind is not ChangeKind.VAR_REMOVED
-            or change.effective_verdict is not None
-            or change.symbol not in new_exports
+    for change in removed:
+        if change.symbol in new_exports and _same_object(
+            old.elf, new.elf, change.symbol
         ):
-            continue
-        if _same_object(old.elf, new.elf, change.symbol):
             _grade(change, "var_removed.export_kept")
     return changes
 

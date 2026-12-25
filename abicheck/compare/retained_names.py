@@ -404,19 +404,23 @@ def refine_retained_names(
 
     Mutates the matching changes in place and returns the same list.
     """
-    kinds = _RESPELLED
-    if old.cxx_source_names is not None and new.cxx_source_names is not None:
-        # Debug information does not show all that a caller could name.
-        kinds |= _REMOVALS | {ChangeKind.SYMBOL_RENAMED_BATCH}
+    kinds = _RESPELLED | _REMOVALS | {ChangeKind.SYMBOL_RENAMED_BATCH}
     candidates = [
         change
         for change in changes
         if change.kind in kinds and change.effective_verdict is not Verdict.COMPATIBLE
     ]
-    if kinds is _RESPELLED and not any(
-        "::" in f"{change.old_value}{change.new_value}" for change in candidates
-    ):
-        return changes  # no type of these findings stands in a scope
+    if not candidates:
+        return changes
+    if old.cxx_source_names is None or new.cxx_source_names is None:
+        # Debug information does not show all that a caller could name, and a
+        # type that stands in no scope kept its name.
+        candidates = [
+            change
+            for change in candidates
+            if change.kind in _RESPELLED
+            and "::" in f"{change.old_value}{change.new_value}"
+        ]
     if not candidates or (retained := _retained(old, new)) is None:
         return changes
     for change in candidates:

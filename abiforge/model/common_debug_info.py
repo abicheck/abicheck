@@ -93,6 +93,8 @@ MAY_BE_HARMLESS: Mapping[str, str] = {
     "cxx_public_static_constant_retyped": "GCC records no access on a constexpr member",
     "c_variable_alignment_record_raised": "the address of the old object allows 64 "
     "bytes, and GCC records no alignment that only a definition states",
+    "cxx_version_namespace_left_a_name_behind": "the new version may declare the "
+    "name as an uncalled inline function, which is left out",
     "c_variable_became_accessor_*": "the variable may have been private already",
 }
 

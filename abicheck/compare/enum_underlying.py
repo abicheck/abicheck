@@ -145,8 +145,11 @@ def _signedness_change(e_old: EnumType, e_new: EnumType) -> list[Change]:
 
     A scoped enum's underlying type is always fixed. An unscoped one without
     ``: type`` gets a type its enumerators determine, so its sign can only move
-    with them and their own findings report that; a sign that moved while every
-    enumerator kept its value was written in the declaration.
+    with them and their own findings report that. Between two unscoped enums, a
+    sign that moved while every enumerator kept its value was written in the
+    declaration. An enum that became scoped may have had no ``: type``: when its
+    sign is the one the compiler picks for its enumerators, no value it could
+    hold reads differently, and nothing shows a written type.
     """
     if not (e_old.is_scoped and e_new.is_scoped) and _values(e_old) != _values(e_new):
         return []
@@ -154,6 +157,11 @@ def _signedness_change(e_old: EnumType, e_new: EnumType) -> list[Change]:
     new_unsigned = _is_unsigned(e_new.underlying_type)
     if None in (old_unsigned, new_unsigned) or old_unsigned == new_unsigned:
         return []
+    if bool(e_old.is_scoped) != bool(e_new.is_scoped):
+        unscoped = e_new if e_old.is_scoped else e_old
+        picked = all(value >= 0 for value in _values(unscoped).values())
+        if _is_unsigned(unscoped.underlying_type) == picked:
+            return []
     return [
         make_change(
             ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,

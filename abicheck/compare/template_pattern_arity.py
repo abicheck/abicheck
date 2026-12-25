@@ -23,7 +23,9 @@ ADR-085 D1) are the only witness of how many arguments a use must spell.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -224,6 +226,14 @@ def comparable_min_arities(
     return None
 
 
+def _takes_a_pack(stem: str, sides: Iterable[Iterable[Function]]) -> bool:
+    """Whether a symbol shows that *stem* takes a parameter pack (``J...E``), so
+    the arguments one use writes count no parameters."""
+    leaf = stem.rpartition("::")[2]
+    pack = re.compile(rf"(?<!\d){len(leaf)}{re.escape(leaf)}I[a-z]*J")
+    return any(pack.search(f.mangled or "") for side in sides for f in side)
+
+
 def detect_mandatory_template_param_added(
     old: AbiSnapshot,
     new: AbiSnapshot,
@@ -255,6 +265,10 @@ def detect_mandatory_template_param_added(
         if new_min <= old_min or (
             kind is ArityEvidence.INSTANTIATION
             and strip_inline_abi_namespaces(stem) in elided
+        ):
+            continue
+        if kind is ArityEvidence.INSTANTIATION and _takes_a_pack(
+            stem, (reconciled_old, reconciled_new)
         ):
             continue
         # ADR-044 D1 / ADR-084: public only with header/source evidence.

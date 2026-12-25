@@ -21,9 +21,11 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping
+from itertools import chain
 
 from ..diff_helpers import unplaced_unnamed
 from ..model import AbiSnapshot, Function
+from ..model.abi_fundamental import AbiFundamental
 from ..model.aggregate_spelling import aggregate_type_spellings
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -85,8 +87,11 @@ _KINDS = (
     | _FIELD_KINDS
     | {ChangeKind.VAR_TYPE_CHANGED, ChangeKind.TYPEDEF_BASE_CHANGED}
 )
-#: Words a written type carries that its resolved text leaves out.
-_UNRESOLVED_WORDS = re.compile(r"\b(?:noexcept|restrict|__restrict|_Atomic)\b")
+#: Words a written type carries that its resolved text leaves out. The operand
+#: ``false`` says the same as no ``noexcept`` at all.
+_UNRESOLVED_WORDS = re.compile(
+    r"\bnoexcept\b(?!\s*\(\s*(?:false|0)\s*\))|\b(?:restrict|__restrict|_Atomic)\b"
+)
 #: The outermost bound of an array that ends its record.
 _OPEN_BOUND = re.compile(r"(?<=[^\]])\[0\](?=(?:\[\d+\])*$)")
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
@@ -98,8 +103,35 @@ def _written(spelling: str) -> str:
     return canonicalize_type_name(unplaced_unnamed(spelling))
 
 
-def _extra_words(spelling: str) -> list[str]:
-    return sorted(w.strip("_") for w in _UNRESOLVED_WORDS.findall(spelling))
+def _extra_words(spelling: str) -> list[tuple[str, int]]:
+    """Each such word with the number of parentheses around it: ``noexcept`` of
+    a function and ``noexcept`` of its callback parameter are two types."""
+    found = []
+    for match in _UNRESOLVED_WORDS.finditer(spelling):
+        before = spelling[: match.start()]
+        depth = before.count("(") - before.count(")")
+        found.append((match[0].strip("_"), depth))
+    return sorted(found)
+
+
+_Written = dict[str, AbiFundamental | None]
+
+
+def _types_written(side: AbiSnapshot) -> _Written:
+    found: _Written = {}
+    names = side.declarations
+    slots = chain(
+        ((f.return_type, f.return_type_abi_fact) for f in names.functions),
+        ((p.type, p.type_abi_fact) for f in names.functions for p in f.params),
+        ((v.type, v.type_abi_fact) for v in names.variables),
+        ((f.type, f.type_abi_fact) for t in names.types for f in t.fields),
+        ((t, None) for t in names.typedefs.values()),
+        ((t, None) for t in names.typedefs_qualified.values()),
+    )
+    for written, fact in slots:
+        if found.get(written) is None:
+            found[written] = fact.value if fact is not None else None
+    return found
 
 
 class ResolvedSlots:
@@ -124,6 +156,22 @@ class ResolvedSlots:
             for side in self._sides
         )
         return old, new
+
+    @memoized_property
+    def _written_types(self) -> tuple[_Written, _Written]:
+        """Every type each side's declarations write, with its format where a
+        slot of that type records one."""
+        old, new = (_types_written(side) for side in self._sides)
+        return old, new
+
+    def _are_types(self, before: str, after: str) -> bool:
+        """Whether *before* and *after* are types their sides write, in one
+        format. A finding about the format of a ``long double`` or the kind of a
+        lambda's call operator states what the resolved type leaves out."""
+        old, new = self._written_types
+        if before not in old or after not in new:
+            return False
+        return None in (old[before], new[after]) or old[before] == new[after]
 
     def pairs_two_versions(self, symbol: str) -> bool:
         """Whether *symbol* is CastXML's key of a constructor whose class is
@@ -241,6 +289,7 @@ class ResolvedSlots:
             before is not None
             and before == (after := self.new.get(key))
             and self._one_type(before, after)
+            and self._are_types(written_old, written_new)
             and _extra_words(written_old) == _extra_words(written_new)
         )
 
@@ -416,7 +465,12 @@ def same_alias_target(name: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
     """Whether the alias *name* provably names one type on both sides."""
     key = slot_key(TYPEDEF_SLOT, name)
     before = (old.resolved_slot_types or {}).get(key)
-    return before is not None and before == (new.resolved_slot_types or {}).get(key)
+    return (
+        before is not None
+        and before == (new.resolved_slot_types or {}).get(key)
+        and _extra_words(written_alias(name, old) or "")
+        == _extra_words(written_alias(name, new) or "")
+    )
 
 
 def written_alias(name: str, snapshot: AbiSnapshot) -> str | None:

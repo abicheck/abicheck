@@ -477,7 +477,8 @@ def test_cli_live_and_stored_agree(tmp_path: Path, backend: str, slot: str) -> N
             *("-o", root / "snapshot.json"),
         )
     for side, code, kinds in (
-        ("same", 0, {"abi_equivalent_type_changed"}),
+        # ``void *`` and an alias of it are one type: nothing changed.
+        ("same", 0, set()),
         ("bad", 4, None),
     ):
         old, new = tmp_path / "old", tmp_path / side
@@ -912,4 +913,4 @@ def test_an_option_that_changes_a_type_is_not_called_equivalent(
     assert result.exit_code == (4 if narrow else 0), result.output
     kinds = {c["kind"] for c in json.loads(out.read_text())["changes"]}
     assert ("func_params_changed" in kinds) is narrow
-    assert ("abi_equivalent_type_changed" in kinds) is not narrow
+    assert "abi_equivalent_type_changed" not in kinds

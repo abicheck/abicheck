@@ -207,22 +207,17 @@ def test_the_library_break_alone_gates(compared) -> None:
         assert report["exit"]["code"] == 0
         return
     assert report["verdict"] == "BREAKING"
-    # Exactly the library's own break: State and the vector it holds. The
-    # record carries its defaulted ABI argument, spelled as the header writes
-    # it, as both header backends name it (extractor generation 132).
-    vec = "basic_vec<float, fakesimd::native_abi>"
+    # Exactly the library's own break: the macro it sets, the State whose vector
+    # it resizes, and the function that takes the vector. The two vectors are
+    # different types, ``fixed_size_abi<8, ..>`` and ``fixed_size_abi<16, ..>``,
+    # so neither is a changed form of the other.
+    scale = "_ZN3lib5scaleEN8fakesimd9basic_vecIfNS0_14fixed_size_abiILi8ENS0_12x86_avx2_tagEEEEEf"
     assert gating == {
         ("type_size_changed", "State"),
         ("type_field_offset_changed", "State"),
-        ("type_size_changed", vec),
-        ("type_field_type_changed", vec),
+        ("public_macro_value_changed", "FAKESIMD_STORAGE"),
+        ("func_params_changed", scale),
     }
-    # The re-mangled lib::scale(V, float) is a consequence of that layout
-    # change: folded into the root finding (ADR-067: a disposition, not a
-    # deletion), it is listed among the root's affected symbols.
-    scale = "_ZN3lib5scaleEN8fakesimd9basic_vecIfNS0_14fixed_size_abiILi8ENS0_12x86_avx2_tagEEEEEf"
-    roots = [c for c in report["changes"] if c["symbol"] == vec]
-    assert any(scale in (c.get("affected_symbols") or []) for c in roots)
     for change in report["changes"]:
         if (change["kind"], change["symbol"]) in gating:
             assert change["contract_relevance"] == "IN_CONTRACT", change["kind"]

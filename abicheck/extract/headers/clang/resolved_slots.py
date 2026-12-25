@@ -320,6 +320,8 @@ class _Resolver(NameLookup):
             yield str(node["value"])
         elif node.get("isPack") or not node.get("isExpr") and "type" not in node:
             packed = [c for c in ast_inner(node) if isinstance(c, dict)]
+            if not packed and not node.get("isPack"):
+                raise Unresolved  # a template argument, which Clang does not name
             if not all(c.get("kind") == "TemplateArgument" for c in packed):
                 raise Unresolved
             for child in packed:

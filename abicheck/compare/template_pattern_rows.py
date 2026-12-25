@@ -89,7 +89,7 @@ _FRIENDS = _CHANGED | {
     ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
     ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
 }
-_EQUIVALENT = ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED
+_SAME_TYPE = ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED
 _KINDS = (
     _CLASSES
     | _MEMBERS
@@ -97,7 +97,7 @@ _KINDS = (
     | _RESPELLED_ONLY
     | _ALIASES
     | {
-        _EQUIVALENT,
+        _SAME_TYPE,
         ChangeKind.TYPE_REMOVED,
         ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,
     }
@@ -127,7 +127,7 @@ def _row_key(change: Change, table: Mapping[str, str]) -> str | None:
     if (
         change.kind in _CLASSES
         or change.kind is ChangeKind.TYPE_REMOVED
-        or (change.kind is _EQUIVALENT and entity.kind is EntityKind.TYPE)
+        or (change.kind is _SAME_TYPE and entity.kind is EntityKind.TYPE)
     ):
         return keys.TEMPLATE_CLASS + "::".join((*scope, entity.leaf_name))
     if change.kind in _MEMBERS:
@@ -158,7 +158,7 @@ def _member_owner(change: Change) -> str | None:
     A scope that spells arguments is a specialization, a class of its own."""
     entity = change.entity_id
     member = change.kind in _MEMBERS or (
-        change.kind is _EQUIVALENT
+        change.kind is _SAME_TYPE
         and entity is not None
         and entity.kind is EntityKind.VARIABLE
     )

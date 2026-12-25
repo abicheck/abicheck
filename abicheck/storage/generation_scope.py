@@ -194,6 +194,12 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
     "abicheck/report/export_resolution_markdown.py": (
         "renders the export-resolution report block; derives nothing"
     ),
+    "abicheck/compare/alias_tags.py": (
+        "compares recorded tag names; derives no snapshot fact or graph"
+    ),
+    "abicheck/policy/alias_signatures.py": (
+        "grades findings by recorded ELF bindings; derives no snapshot fact or graph"
+    ),
     "abicheck/compare/callable_alias_targets.py": (
         "compares recorded typedef targets without deriving a snapshot fact or graph"
     ),

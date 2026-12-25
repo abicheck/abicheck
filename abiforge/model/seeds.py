@@ -2050,6 +2050,8 @@ _COMMON: tuple[Seed, ...] = tuple(
         roles=s.roles(),
         gate_role=s.gate,
         extra_files=s.extra_files(),
+        # The inner header is one of the library's own.
+        include_root=bool(s.included),
     )
     for s in COMMON_SEEDS
 )

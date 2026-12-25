@@ -143,7 +143,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "integer_model": _NONE,
     "elf_layout": DetectorInputs(
         tolerates={
-            "declarations.types": "only lowers the grade of a virtual table growth of a class that is final; without the records the growth keeps its break"
+            "cxx_source_names": _OFFERED,
+            "declarations.types": "only lowers the grade of a virtual table growth of a class that is final; without the records the growth keeps its break",
         }
     ),
     "elf_vtt_entries": _NONE,
@@ -509,6 +510,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "class_template_min_args": _TEMPLATE_DEFINED,
             "class_template_defined": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
+            "cxx_source_names": _OFFERED,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
@@ -648,6 +650,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
+            "resolved_slot_types": _RESOLVED_SLOTS,
+            "cxx_template_defaults": _LOOKUP,
         },
     ),
     "debug_declarations": DetectorInputs(
@@ -658,6 +662,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset({"cxx_source_names"}),
         tolerates={
             "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
+            "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
             "std_reexports": "only leaves the names std_reexport_removed reports to it",
