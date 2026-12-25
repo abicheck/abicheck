@@ -12,7 +12,8 @@ second as it compiles: a data member by its position and a type by what it
 stands for. A renamed private member or a new alias for a type moves only the
 first part, an added member before the used one only the second, so two bodies
 are the same when either part is (:func:`abicheck.model.source_graph_coverage.
-same_header_body`). The value of a private constant and the initial value of a
+same_header_body`). The second leaves out the conversion of a returned value to the
+return type: a changed return type is a finding of its own. The value of a private constant and the initial value of a
 variable that a body reads are in both parts: nothing else reports them.
 
 A constructor or a destructor that a body runs is written nowhere in it, so the
@@ -64,6 +65,19 @@ _HELPER = "~"
 _RUNS = "|"
 
 _BODY_KINDS = frozenset({"CompoundStmt", "CXXTryStmt"})
+
+#: What clang puts around a returned value for its return type. A written cast or
+#: construction has a kind of its own.
+_CONVERSION_KINDS = frozenset(
+    {
+        "CXXBindTemporaryExpr",
+        "CXXConstructExpr",
+        "ExprWithCleanups",
+        "ImplicitCastExpr",
+        "InitListExpr",
+        "MaterializeTemporaryExpr",
+    }
+)
 
 
 class FunctionBodies:
@@ -199,8 +213,10 @@ class FunctionBodies:
             stack.extend(reversed(node.get("inner") or []))
         return found
 
-    def _as_compiled(self, node: Any) -> Any:
-        """*node* with members by position and types by what they stand for."""
+    def _as_compiled(self, node: Any, own: bool = True) -> Any:
+        """*node* with members by position and types by what they stand for. A
+        ``return`` of the function's *own*, not of a lambda, holds the value
+        before its conversion to the return type, which has its own finding."""
         if not isinstance(node, dict):
             return node
         out = dict(node)
@@ -214,9 +230,27 @@ class FunctionBodies:
         type_ = node.get("type")
         if isinstance(type_, dict) and type_.get("desugaredQualType"):
             out["type"] = {**type_, "qualType": type_["desugaredQualType"]}
+        own = own and node.get("kind") != "LambdaExpr"
         if isinstance(node.get("inner"), list):
-            out["inner"] = [self._as_compiled(child) for child in node["inner"]]
+            children = node["inner"]
+            if own and node.get("kind") == "ReturnStmt":
+                children = [_before_conversion(child) for child in children]
+            out["inner"] = [self._as_compiled(child, own) for child in children]
         return out
+
+
+def _before_conversion(value: Any) -> Any:
+    """*value* without the steps the compiler adds, or a pair of braces asks for, to give it the return type."""
+    while isinstance(value, dict) and value.get("kind") in _CONVERSION_KINDS:
+        operands = [
+            child
+            for child in value.get("inner") or []
+            if not isinstance(child, dict) or child.get("kind") != "CXXDefaultArgExpr"
+        ]
+        if len(operands) != 1:
+            break
+        value = operands[0]
+    return value
 
 
 def _is_constant(variable: dict[str, Any]) -> bool:

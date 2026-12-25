@@ -276,7 +276,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
 | `func_params_changed` | BREAKING | 5 | 1 | 31 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
-| `func_return_changed` | BREAKING | 5 | 0 | 16 |
+| `func_return_changed` | BREAKING | 5 | 0 | 17 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 1 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
