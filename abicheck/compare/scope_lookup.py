@@ -367,11 +367,22 @@ def scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
     return _lookup(snapshot, table)
 
 
-def debug_scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
-    """The lookup of a snapshot made from debug information, which tells an
-    inline namespace and no other way to a name."""
-    if snapshot.from_headers:
-        return None
+def debug_scope_lookups(
+    old: AbiSnapshot, new: AbiSnapshot
+) -> tuple[ScopeLookup | None, ScopeLookup | None]:
+    """The lookups of two snapshots made from debug information, which tells
+    an inline namespace and no other way to a name: where neither side has
+    one, every name has one path and there is nothing to look up."""
+    if old.from_headers or new.from_headers:
+        return None, None
+    before, after = _inline_namespaces(old), _inline_namespaces(new)
+    if not before and not after:
+        return None, None
+    return _lookup(old, before), _lookup(new, after)
+
+
+def _inline_namespaces(snapshot: AbiSnapshot) -> dict[str, str]:
+    """The inline-namespace rows that the scopes of the types imply."""
     table = {}
     declared = snapshot.declarations
     identities = [
@@ -386,7 +397,7 @@ def debug_scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
             path.append(segment.name)
             if isinstance(segment, InlineNamespace):
                 table[keys.INLINE_NAMESPACE + "::".join(path)] = ""
-    return _lookup(snapshot, table)
+    return table
 
 
 def _lookup(snapshot: AbiSnapshot, table: Mapping[str, str]) -> ScopeLookup:
