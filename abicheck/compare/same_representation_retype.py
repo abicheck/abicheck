@@ -141,6 +141,16 @@ def _closing(tokens: Sequence[str], start: int) -> int:
     return len(tokens)
 
 
+def _unqualified(tokens: Sequence[str]) -> list[str]:
+    """*tokens* without the qualifiers of objects. The ones after a parameter
+    list make another function type ([dcl.fct]/7) and stay."""
+    return [
+        token
+        for before, token in zip(("", *tokens), tokens)
+        if token not in _CV or before == ")"
+    ]
+
+
 @memoized(maxsize=65536)
 def qualifiers_differ_behind_pointer(old: str | None, new: str | None) -> bool:
     """Whether two types differ, and only in qualifiers behind an indirection."""
@@ -149,7 +159,7 @@ def qualifiers_differ_behind_pointer(old: str | None, new: str | None) -> bool:
     before, after = _tokens(old), _tokens(new)
     if before is None or after is None or before == after:
         return False
-    if [t for t in before if t not in _CV] != [t for t in after if t not in _CV]:
+    if _unqualified(before) != _unqualified(after):
         return False
     return _own_qualifiers(before) == _own_qualifiers(after)
 

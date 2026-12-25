@@ -31,7 +31,6 @@ from ..model.qualified_name_split import skip_template_arguments
 from ..model.resolved_type import (
     FIELD_SLOT,
     RETURN_SLOT,
-    TYPEDEF_SLOT,
     VARIABLE_SLOT,
     parameter_slot,
     slot_key,
@@ -195,14 +194,9 @@ def _alias_changes(
     for key in sorted(slots.old.keys() & slots.new.keys()):
         if (name := typedef_of_slot(key)) is None or not slots.retargeted(key):
             continue
-        before, after = (
-            side.declarations.typedefs_qualified.get(name) for side in (old, new)
-        )
-        if before is None or after is None:
-            continue
         if any(spells_unnamed_record(side[key]) for side in (slots.old, slots.new)):
             continue
-        if pair := slots.resolved_change((TYPEDEF_SLOT, name), before, after):
+        if pair := slots.alias_change(name):
             yield make_change(
                 ChangeKind.TYPEDEF_BASE_CHANGED,
                 symbol=name,

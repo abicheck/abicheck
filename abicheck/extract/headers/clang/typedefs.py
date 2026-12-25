@@ -289,9 +289,15 @@ def typedef_abi_facts(parser: TypedefSource) -> dict[str, Fact[AbiFundamental]]:
     return out
 
 
-def declared_typedef_facts(
-    parser: TypedefSource,
-) -> dict[str, Fact[AbiFundamental] | None]:
+class DeclaredTypedefFacts(dict[str, Fact[AbiFundamental] | None]):
+    """:func:`declared_typedef_facts` with the place of each first declaration."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.first: dict[str, int] = {}
+
+
+def declared_typedef_facts(parser: TypedefSource) -> DeclaredTypedefFacts:
     """Every user typedef's qualified name -> its target's ABI fact, or
     ``None`` when the target has none (a record, an enum, a pointer).
 
@@ -299,11 +305,13 @@ def declared_typedef_facts(
     name lookup needs the others too, so a nearer typedef without a fact
     shadows an outer same-named one that has one.
     """
-    out: dict[str, Fact[AbiFundamental] | None] = {}
-    for entry in parser._typedefs:
+    out = DeclaredTypedefFacts()
+    for place, entry in enumerate(parser._typedefs):
         if is_builtin_file(entry.file) or not str(entry.node.get("name", "")):
             continue
-        out[parser._qualified(entry)] = builtin_type_fact(
+        name = parser._qualified(entry)
+        out.first.setdefault(name, place)
+        out[name] = builtin_type_fact(
             desugared_qualtype(entry.node), parser.builtin_abi
         )
     return out

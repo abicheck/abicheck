@@ -19,18 +19,18 @@ said about it.
 from __future__ import annotations
 
 import re
-from collections import Counter
 from collections.abc import Callable, Mapping
 from itertools import chain
 
 from ..diff_helpers import unplaced_unnamed
-from ..model import AbiSnapshot, Function
+from ..model import AbiSnapshot, Function, Param
 from ..model.abi_fundamental import AbiFundamental
 from ..model.aggregate_spelling import aggregate_type_spellings
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import EmbeddedAggregate
 from ..model.execution_cache import memoized_property
+from ..model.resolved_declarator import declared_spelling
 from ..model.resolved_type import (
     FIELD_SLOT,
     RETURN_SLOT,
@@ -114,7 +114,25 @@ def _extra_words(spelling: str) -> list[tuple[str, int]]:
     return sorted(found)
 
 
-_Written = dict[str, AbiFundamental | None]
+def _in_words(param: Param) -> str:
+    """*param*'s type with the words its alias hides, where the front end told
+    them. CastXML's own type of a callable leaves ``noexcept`` out."""
+    return (
+        param.resolved_callable_type
+        or param.resolved_member_pointer_type
+        or param.resolved_member_pointer_reference
+        or param.type
+    )
+
+
+#: Kinds that two detectors report for one changed slot.
+_TOLD_ONCE = frozenset(
+    {ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.TYPEDEF_BASE_CHANGED}
+)
+#: A finding's old and new value.
+_Pair = tuple[str | None, str | None]
+#: Each written type with the formats that its slots record.
+_Written = dict[str, set[AbiFundamental]]
 
 
 def _types_written(side: AbiSnapshot) -> _Written:
@@ -129,8 +147,9 @@ def _types_written(side: AbiSnapshot) -> _Written:
         ((t, None) for t in names.typedefs_qualified.values()),
     )
     for written, fact in slots:
-        if found.get(written) is None:
-            found[written] = fact.value if fact is not None else None
+        formats = found.setdefault(written, set())
+        if fact is not None and fact.value is not None:
+            formats.add(fact.value)
     return found
 
 
@@ -167,11 +186,13 @@ class ResolvedSlots:
     def _are_types(self, before: str, after: str) -> bool:
         """Whether *before* and *after* are types their sides write, in one
         format. A finding about the format of a ``long double`` or the kind of a
-        lambda's call operator states what the resolved type leaves out."""
+        lambda's call operator states what the resolved type leaves out. One name
+        can stand for two types of a side, so only no format in common tells."""
         old, new = self._written_types
         if before not in old or after not in new:
             return False
-        return None in (old[before], new[after]) or old[before] == new[after]
+        formats = old[before], new[after]
+        return not all(formats) or not formats[0].isdisjoint(formats[1])
 
     def pairs_two_versions(self, symbol: str) -> bool:
         """Whether *symbol* is CastXML's key of a constructor whose class is
@@ -282,15 +303,23 @@ class ResolvedSlots:
             after
         ) or self._comparable(before, 1) == self._comparable(after, 0)
 
-    def same(self, key: str, written_old: str, written_new: str) -> bool:
-        """Whether the slot provably has one type on both sides."""
+    def same(
+        self,
+        key: str,
+        written_old: str,
+        written_new: str,
+        in_words: tuple[str, str] | None = None,
+    ) -> bool:
+        """Whether the slot provably has one type on both sides. *in_words* are
+        the written types with what their aliases hide, where that is known."""
+        words_old, words_new = in_words or (written_old, written_new)
         before = self.old.get(key)
         return (
             before is not None
             and before == (after := self.new.get(key))
             and self._one_type(before, after)
             and self._are_types(written_old, written_new)
-            and _extra_words(written_old) == _extra_words(written_new)
+            and _extra_words(words_old) == _extra_words(words_new)
         )
 
     def same_inside(
@@ -343,7 +372,12 @@ class ResolvedSlots:
             len(before) != len(after)
             or pair[0].is_variadic != pair[1].is_variadic
             or any(
-                not self.same(slot_key(parameter_slot(i), symbol), p.type, q.type)
+                not self.same(
+                    slot_key(parameter_slot(i), symbol),
+                    p.type,
+                    q.type,
+                    (_in_words(p), _in_words(q)),
+                )
                 and (
                     canonicalize_type_name(p.type) != canonicalize_type_name(q.type)
                     or self.known(slot_key(parameter_slot(i), symbol))
@@ -360,19 +394,42 @@ class ResolvedSlots:
         so the list cannot be judged by the spellings that differ."""
         if not self.old or not self.new:
             return False
-        before, after = (side.get(symbol) for side in self.functions)
-        return (
-            before is not None
-            and after is not None
-            and any(
-                self.resolved_change((parameter_slot(i), symbol), p.type, q.type)
-                for i, (p, q) in enumerate(zip(before.params, after.params))
-            )
-        )
+        return bool(self._hidden_changes(symbol))
 
-    def written_parameters(self, symbol: str) -> str | None:
-        function = self.functions[0].get(symbol)
-        return None if function is None else ", ".join(p.type for p in function.params)
+    def _hidden_changes(self, symbol: str) -> list[tuple[Param, Param]]:
+        before, after = (side.get(symbol) for side in self.functions)
+        if before is None or after is None:
+            return []
+        return [
+            (p, q)
+            for i, (p, q) in enumerate(zip(before.params, after.params))
+            if self.resolved_change((parameter_slot(i), symbol), p.type, q.type)
+        ]
+
+    def retells(self, symbol: str, told: _Pair, others: set[_Pair]) -> bool:
+        """Whether *told*, both sides of a parameter change, is one of *others*
+        in other words. The front end's own text of a type behind an alias says
+        the most, then the resolved text, then the written one."""
+        hidden = self._hidden_changes(symbol)
+        if not hidden:
+            return False
+        lists = [side[symbol].params for side in self.functions]
+        exact = tuple(", ".join(_in_words(p) for p in params) for params in lists)
+        if exact in others and all(
+            _in_words(p) != p.type and _in_words(p) != _in_words(q) for p, q in hidden
+        ):
+            return told != exact
+        return told[0] == ", ".join(p.type for p in lists[0])
+
+    def alias_change(self, name: str) -> tuple[str, str] | None:
+        """:meth:`resolved_change` of the alias *name*, whose target each side
+        writes."""
+        written = [
+            side.declarations.typedefs_qualified.get(name) for side in self._sides
+        ]
+        if written[0] is None or written[1] is None:
+            return None
+        return self.resolved_change((TYPEDEF_SLOT, name), written[0], written[1])
 
     def known(self, key: str) -> bool:
         return key in self.old and key in self.new
@@ -400,7 +457,8 @@ class ResolvedSlots:
             return None
         if before == after:  # They differ in an inline namespace only.
             return self._in_full(before, 0), self._in_full(after, 1)
-        return before, after
+        shown = declared_spelling(before), declared_spelling(after)
+        return shown if shown[0] != shown[1] else (before, after)
 
     def record_beyond_members(
         self,
@@ -488,13 +546,29 @@ def drop_same_type_respellings(
         return changes
     slots = ResolvedSlots(old, new)
     kept = [c for c in changes if c.kind not in _KINDS or not _respelled(c, slots)]
-    told = Counter(c.symbol for c in kept if c.kind is ChangeKind.FUNC_PARAMS_CHANGED)
-    # One list told twice: the finding with the resolved types says more.
-    return [
-        c
-        for c in kept
-        if c.kind is not ChangeKind.FUNC_PARAMS_CHANGED
-        or told[c.symbol] == 1
-        or c.old_value != slots.written_parameters(c.symbol)
-        or not slots.hides_parameter_change(c.symbol)
-    ]
+    return _told_once(kept, slots)
+
+
+def _told_once(changes: list[Change], slots: ResolvedSlots) -> list[Change]:
+    """*changes* with one finding per changed parameter list and alias. The
+    front end's text of a type and the resolved one come from two detectors."""
+    told: dict[tuple[ChangeKind, str], set[_Pair]] = {}
+    for c in changes:
+        if c.kind in _TOLD_ONCE:
+            told.setdefault((c.kind, c.symbol), set()).add((c.old_value, c.new_value))
+    kept, seen = [], set()
+    for c in changes:
+        if c.kind in _TOLD_ONCE:
+            pair = c.old_value, c.new_value
+            key = c.kind, c.symbol, c.qualified_name, pair
+            others = told[c.kind, c.symbol]
+            retold = len(others) > 1 and (
+                slots.retells(c.symbol, pair, others)
+                if c.kind is ChangeKind.FUNC_PARAMS_CHANGED
+                else pair == slots.alias_change(c.symbol)
+            )
+            if retold or key in seen:
+                continue
+            seen.add(key)
+        kept.append(c)
+    return kept

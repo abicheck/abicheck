@@ -80,6 +80,58 @@ def test_one_name_in_two_formats_is_not_one_type(old, new) -> None:
     assert slots.same(key, "long double", "ld_t") is not proved_different
 
 
+_ALIASED = {  # exact type behind a one-word alias
+    "plain": "void (*)(int)",
+    "same": "void (*)(int)",
+    "never": "void (*)(int) noexcept",
+    "refers": "int (*C::*)(int) noexcept",
+}
+
+
+@pytest.mark.parametrize("old", _ALIASED)
+@pytest.mark.parametrize("new", _ALIASED)
+@pytest.mark.parametrize(
+    "fact", ["resolved_callable_type", "resolved_member_pointer_type"]
+)
+def test_an_alias_does_not_hide_noexcept(old: str, new: str, fact: str) -> None:
+    """The resolved slot of each side is the one CastXML gives: no ``noexcept``."""
+    sides = []
+    for alias in (old, new):
+        parameter = Param("x", alias, **{fact: _ALIASED[alias]})
+        side = AbiSnapshot(
+            "l", "1", functions=[Function("f", "f", "int", params=[parameter])]
+        )
+        side.resolved_slot_types = {slot_key(parameter_slot(0), "f"): "{(int)->void}*"}
+        sides.append(side)
+    throws = ["noexcept" not in _ALIASED[alias] for alias in (old, new)]
+    expected = old != new and throws[0] is throws[1]
+    assert ResolvedSlots(*sides).same_parameters("f") is expected
+
+
+@pytest.mark.parametrize("exact", [False, True])
+def test_a_hidden_change_is_told_once(exact: bool) -> None:
+    """In the front end's own words where it has them, else in the resolved ones."""
+    sides = []
+    for owner in ("A", "B"):
+        words = {"resolved_member_pointer_type": f"int (*D::*)({owner})"}
+        parameter = Param("x", "Slot", **(words if exact else {}))
+        side = AbiSnapshot(
+            "l", "1", functions=[Function("f", "f", "int", params=[parameter])]
+        )
+        side.resolved_slot_types = {
+            slot_key(parameter_slot(0), "f"): f"{{({owner})->int}}* D::*"
+        }
+        sides.append(side)
+    slots = ResolvedSlots(*sides)
+    raw = tuple(f"{{({owner})->int}}* D::*" for owner in "AB")
+    shown = tuple(f"int (*D::*)({owner})" for owner in "AB")
+    # The front end knew more of one side: only the pair tells the two apart.
+    partial = shown[0], shown[1] + " noexcept"
+    texts = {("Slot", "Slot"), raw, partial} | ({shown} if exact else set())
+    kept = {t for t in texts if not slots.retells("f", t, texts)}
+    assert kept == ({shown} if exact else {raw, partial})
+
+
 def test_values_that_are_no_types_are_not_one_type() -> None:
     slots = ResolvedSlots(_side("long double", None), _side("long double", None))
     key = slot_key(parameter_slot(0), "f")

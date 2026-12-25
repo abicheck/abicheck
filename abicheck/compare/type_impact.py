@@ -23,6 +23,7 @@ name was not recorded.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 
@@ -35,6 +36,14 @@ from ..model.change import Change
 from ..model.execution_cache import memoized
 from ..model.mangled_name import itanium_scope_components_with_template_positions
 from ..model.qualified_name_split import split_top_level_scopes
+from ..model.resolved_type import (
+    RETURN_SLOT,
+    TYPEDEF_SLOT,
+    VARIABLE_SLOT,
+    parameter_slot,
+    slot_key,
+    spells_unnamed_record,
+)
 from ..model.special_member_identity import split_demangled_signature
 from ..model.surface_facts import present_identities
 from ..model.synthetic_key import is_synthetic_ctor_key
@@ -42,6 +51,9 @@ from ..model.type_identifiers import IDENT_RE, TYPE_NOISE
 from .finding_redundancy import root_type_name
 from .public_surface import exported_surface
 from .type_symbol_disambiguation import function_scope, record_scope
+
+#: The qualifiers of the type itself, which a parameter's type leaves out.
+_OWN_CV = re.compile(r"(?: const| volatile)+$")
 
 __all__ = ["TypeImpact", "add_indirect_users", "changed_type_namer"]
 
@@ -154,6 +166,7 @@ class TypeImpact:
             for spelling in unnamed_member_spellings(rec):
                 for part in self._nodes(spelling, partial(record_scope, rec), ()):
                     self._users[part].add(node)
+        self._types = snap.resolved_slot_types or {}
         for fn in functions.values():
             scope = partial(function_scope, fn.name, fn.mangled)
             returned = fn.return_type_identities_fact
@@ -162,8 +175,11 @@ class TypeImpact:
                 () if returned is None else present_identities(returned),
             )
             reached: set[int] = set()
-            for spelling, identities in {result, *map(_slot, fn.params)}:
-                reached |= self._nodes(spelling, scope, identities)
+            slots_of = [(RETURN_SLOT, result)]
+            slots_of += [(parameter_slot(i), _slot(p)) for i, p in enumerate(fn.params)]
+            for at, (spelling, identities) in slots_of:
+                nodes = self._nodes(spelling, scope, identities)
+                reached |= self._confirmed(nodes, slot_key(at, fn.mangled), spelling)
             if not fn.is_static:
                 # ``this``: a member function reads and writes its own class.
                 reached |= self._owner(fn)
@@ -173,8 +189,12 @@ class TypeImpact:
             spelling, identities = _slot(var)
             self._add_symbol(
                 (var.name, mangled),
-                self._nodes(
-                    spelling, partial(function_scope, var.name, mangled), identities
+                self._confirmed(
+                    self._nodes(
+                        spelling, partial(function_scope, var.name, mangled), identities
+                    ),
+                    slot_key(VARIABLE_SLOT, mangled),
+                    spelling,
                 ),
             )
 
@@ -305,6 +325,29 @@ class TypeImpact:
                 candidates = self._in_scope(candidates, spelling, scope())
             out.update(candidates)
         return out
+
+    def _confirmed(self, nodes: set[int], key: str, spelling: str | None) -> set[int]:
+        """*nodes* with the types the compiler resolved the slot *key* to, and
+        without an alias of the same name that stands for another type: a scope
+        cannot tell a ``late::T`` that is declared after its use."""
+        text = self._types.get(key)
+        if text is None or "<" in f"{spelling}{text}" or spells_unnamed_record(text):
+            return nodes
+        named = {
+            node
+            for match in IDENT_RE.finditer(text)
+            for node in self._by_tail.get(match[0], ())
+            if self._names[node] == match[0]
+        }
+        return named | {n for n in nodes if not self._names_another(n, text)}
+
+    def _names_another(self, node: int, text: str) -> bool:
+        if node not in self._aliases:
+            return False
+        target = self._types.get(slot_key(TYPEDEF_SLOT, self._names[node]))
+        if target is None or target.endswith(("]", "&")):
+            return False  # Decay and reference collapsing rewrite these.
+        return _OWN_CV.sub("", target) not in text
 
     def _in_scope(
         self, candidates: tuple[int, ...], spelling: str, scope: tuple[str, ...]

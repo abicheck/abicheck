@@ -1,0 +1,12 @@
+### Fixed
+
+- **A changed type behind an alias is shown as C++ writes it** — a finding about
+  an alias, parameter, return, field or variable now says `void (*)(int)`
+  instead of the internal `{(int)->void}*`, and a changed parameter list is
+  reported once.
+- **`noexcept` behind an alias is no longer lost with CastXML** — a parameter
+  whose alias moves to another alias that differs in `noexcept` alone keeps its
+  `func_params_changed`.
+- **A typedef declared after a function no longer takes its return type over** —
+  the Clang header backend read `T f();` with a `T` that the same namespace
+  declares further down.

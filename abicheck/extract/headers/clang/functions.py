@@ -557,6 +557,7 @@ def parse_functions(
             typedef_abi_facts,
             entry.template_type_param_names,
             type_identities,
+            entry.typedefs_before,
         )
         funcs.append(
             fn := Function(

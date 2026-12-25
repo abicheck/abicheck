@@ -392,6 +392,7 @@ def typedef_return_fact(
     scope: Sequence[str],
     typedef_abi_facts: Mapping[str, Fact[AbiFundamental] | None] | None,
     type_param_names: Sequence[str] = (),
+    typedefs_before: int | None = None,
 ) -> Fact[AbiFundamental] | None:
     """The ABI fact of a return type spelled through a typedef.
 
@@ -404,7 +405,9 @@ def typedef_return_fact(
     record, say): the nearest declaration decides, so an outer same-named
     typedef of a builtin is never borrowed for it. A template parameter
     of the function (*type_param_names*) hides every typedef of its name,
-    so its spelling gets no fact at all.
+    so its spelling gets no fact at all. A typedef that the header declares
+    only after the function (*typedefs_before* counts the ones before it) is
+    not what the function names ([basic.lookup.unqual]).
     """
     if builtin is not None or not typedef_abi_facts:
         return builtin
@@ -413,8 +416,11 @@ def typedef_return_fact(
         return typedef_abi_facts.get(name[2:])
     if name in type_param_names:
         return None
+    places = getattr(typedef_abi_facts, "first", {})
     for depth in range(len(scope), -1, -1):
         key = "::".join((*scope[:depth], name))
+        if typedefs_before is not None and places.get(key, -1) >= typedefs_before:
+            continue
         if key in typedef_abi_facts:
             return typedef_abi_facts[key]
     return None
@@ -471,6 +477,7 @@ def return_type_facts(
     typedef_abi_facts: Mapping[str, Fact[AbiFundamental] | None] | None,
     template_type_param_names: Sequence[str],
     type_identities: TypeIdentityIndex | None,
+    typedefs_before: int | None = None,
 ) -> ReturnTypeFacts:
     """The return type's identity, ABI and by-value facts, from one clang node.
 
@@ -498,6 +505,7 @@ def return_type_facts(
             scope,
             typedef_abi_facts,
             template_type_param_names,
+            typedefs_before,
         ),
         return_by_value_fact=type_identities.by_value_fact(desugared, scope)
         if type_identities

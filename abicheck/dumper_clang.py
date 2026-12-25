@@ -807,6 +807,7 @@ class _ClangAstParser:
                 scope_path=scope_path,
                 template_param_kinds=template_param_kinds,
                 template_type_param_names=template_type_param_names,
+                typedefs_before=len(self._typedefs),
             )
         )
 

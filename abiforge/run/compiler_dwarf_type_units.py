@@ -345,8 +345,18 @@ def replay(
             "verdict": "BREAKING",
             "findings": [
                 ("SONAME_BUMP_RECOMMENDED", "DT_SONAME", "COMPATIBLE", ()),
-                ("TYPE_FIELD_OFFSET_CHANGED", _PACKET, "BREAKING", ()),
-                ("TYPE_FIELD_OFFSET_CHANGED", _PACKET, "BREAKING", ()),
+                (
+                    "TYPE_FIELD_OFFSET_CHANGED",
+                    _PACKET,
+                    "BREAKING",
+                    tuple(sorted(_EXPORTS)),
+                ),
+                (
+                    "TYPE_FIELD_OFFSET_CHANGED",
+                    _PACKET,
+                    "BREAKING",
+                    tuple(sorted(_EXPORTS)),
+                ),
             ],
         }
         if direct != expected:

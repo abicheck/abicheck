@@ -69,6 +69,8 @@ class AliasOwnedTags:
         """Whether *alias*'s two targets differ only in how the tag is written."""
         if was is None or now is None:
             return False
+        if sorted(QUALIFIER.findall(was)) != sorted(QUALIFIER.findall(now)):
+            return False  # ``const S`` is another type than ``S``.
         old_tag = alias if is_nameless(was) else _tag_behind(was)
         new_tag = alias if is_nameless(now) else _tag_behind(now)
         if DECLARATOR_RE.search(was + now) and (

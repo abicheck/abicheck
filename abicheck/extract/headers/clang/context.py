@@ -86,6 +86,7 @@ class _Decl:
         "scope_path",
         "template_param_kinds",
         "template_type_param_names",
+        "typedefs_before",
     )
 
     def __init__(
@@ -100,8 +101,11 @@ class _Decl:
         scope_path: ScopePath = (),
         template_param_kinds: tuple[str, ...] = (),
         template_type_param_names: tuple[str, ...] = (),
+        typedefs_before: int | None = None,
     ) -> None:
         self.node = node
+        #: How many typedefs the walk met before this declaration.
+        self.typedefs_before = typedefs_before
         self.scope = scope
         # The same containing scopes as ``scope``, as typed
         # ``model.identity`` segments recorded at the point each scope was
