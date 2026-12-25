@@ -736,6 +736,8 @@ def _retained(old: AbiSnapshot, new: AbiSnapshot) -> _Retained | None:
     before, after = scope_lookup(old), scope_lookup(new)
     if before is None and after is None:
         before, after = debug_scope_lookup(old), debug_scope_lookup(new)
+        if before and after and not before.table and not after.table:
+            return None  # without an inline namespace a name has no second path
     if before is None or after is None:
         return None
     exports = frozenset(s.name for s in old.elf.symbols) if old.elf else frozenset()
