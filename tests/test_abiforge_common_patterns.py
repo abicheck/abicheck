@@ -1,0 +1,148 @@
+"""The inventory of common library edits matches the edits, and its table is current.
+
+The table (``abiforge/COMMON_EDITS.md``) is what a reader trusts, so each of its
+claims is checked against another source: the edits against the steps, earlier
+operators against the registry, theorems against the Lean files, and the outcome
+of siblings against each other.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from abiforge.model import common_patterns as inventory
+from abiforge.model.common_debug_info import (
+    MAY_BE_HARMLESS,
+    MAY_BREAK,
+    SYMBOLS_KEPT,
+    UNRECORDED,
+    headerless_rules,
+    matching,
+)
+from abiforge.model.common_edits import Form, Seed, Step, check_siblings, covering
+from abiforge.model.common_seeds import COMMON_SEEDS, STEPS
+from abiforge.model.config import Toolchain, default_config
+from abiforge.model.space import edit_classes_without_operator
+from abiforge.operators import OP_BY_NAME
+from abiforge.operators.common import COMMON_OPERATORS, CORPUS_OPERATORS
+
+pytestmark = pytest.mark.platform_independent_matrix
+
+LEAN = Path(__file__).resolve().parents[1] / "formal" / "lean" / "AbiLean"
+#: Reported errors per domain they were found in, counted by hand from the
+#: reports: a case dropped from the inventory changes a count.
+REPORTED = {
+    "CT": 11,
+    "CFD": 12,
+    "cxx-classes": 10,
+    "cxxv": 10,
+    "cxx-templates": 13,
+    "STD": 10,
+    "cxxfn": 12,
+    "CFG": 8,
+    "PROP": 6,
+}
+
+
+def test_the_table_is_current() -> None:
+    assert inventory.TABLE.read_text(encoding="utf-8") == inventory.render(), (
+        "run python -m abiforge.model.common_patterns --write"
+    )
+
+
+def test_every_reported_case_is_in_exactly_one_pattern() -> None:
+    ids = [c.id for p in inventory.PATTERNS for c in p.cases]
+    assert len(ids) == len(set(ids))
+    expected = {
+        f"{d}-{n}" for d, count in REPORTED.items() for n in range(1, count + 1)
+    }
+    assert {re.sub(r"-0(\d)$", r"-\1", i) for i in ids} == expected
+
+
+def test_every_step_family_belongs_to_one_pattern() -> None:
+    claimed = Counter(f for p in inventory.PATTERNS for f in p.families)
+    assert set(claimed.values()) == {1}
+    assert set(claimed) == {step.pattern for _, step in STEPS.values()}
+
+
+def test_a_pattern_names_real_operators_and_theorems() -> None:
+    generated = {op.name for op in COMMON_OPERATORS}
+    for pattern in inventory.PATTERNS:
+        assert pattern.escaped in inventory.ESCAPES
+        for name in pattern.existing:
+            assert name in OP_BY_NAME, (pattern.title, name)
+            assert name not in generated, (
+                "an edit of this inventory was not there before"
+            )
+        for rule in pattern.lean:
+            module, theorem = rule.split(".", 1)
+            text = (LEAN / f"{module}.lean").read_text(encoding="utf-8")
+            leaf = theorem.rsplit(".", 1)[-1]
+            assert re.search(rf"^theorem {leaf}\b", text, re.M), rule
+
+
+@pytest.mark.parametrize("seed", COMMON_SEEDS, ids=lambda s: s.name)
+def test_every_edit_has_a_sibling_with_the_opposite_outcome(seed: Seed) -> None:
+    assert check_siblings(seed.steps) == []
+
+
+def test_the_sibling_check_rejects_a_pair_that_agrees() -> None:
+    """The check itself fails on two harmless edits that name each other."""
+    a = Step("a", "p", Form("int $;"), Form("int  $;"), "none", "x", sibling="b")
+    b = Step("b", "p", Form("int $;"), Form("int   $;"), "none", "x", sibling="a")
+    assert check_siblings((a, b))
+    assert check_siblings((a,))
+
+
+def test_the_corpus_subset_shows_every_axis_value() -> None:
+    """Each value of each axis of each family is in the registry, and the rest is
+    left to the lane product."""
+
+    def marks(steps: tuple[Step, ...]) -> set[tuple[str, str, str]]:
+        return {(s.pattern, axis, v) for s in steps for axis, v in s.point.items()} | {
+            (s.pattern, "outcome", s.breaks) for s in steps
+        }
+
+    registered = {op.name for op in CORPUS_OPERATORS}
+    for seed in COMMON_SEEDS:
+        kept = covering(seed.steps)
+        assert marks(kept) == marks(seed.steps)
+        assert {s.name for s in seed.steps if not s.point} <= {s.name for s in kept}
+        assert {s.name for s in kept} <= registered
+    assert len(CORPUS_OPERATORS) < len(COMMON_OPERATORS)
+
+
+def test_the_edits_cover_the_classes_added_with_them() -> None:
+    assert edit_classes_without_operator() == ()
+
+
+@pytest.mark.parametrize(
+    ("table", "compatible"),
+    [
+        (UNRECORDED, False),
+        (SYMBOLS_KEPT, False),
+        (MAY_BE_HARMLESS, False),
+        (MAY_BREAK, True),
+    ],
+    ids=["unrecorded", "symbols-kept", "may-be-harmless", "may-break"],
+)
+def test_every_excuse_of_the_debug_info_lane_is_used(table, compatible) -> None:
+    for glob in table:
+        used = [
+            name
+            for name, (_, step) in STEPS.items()
+            if matching({glob: "why"}, name) and step.compatible is compatible
+        ]
+        assert used, glob
+
+
+@pytest.mark.parametrize("name", tuple(STEPS))
+def test_an_excuse_reaches_no_lane_with_headers(name) -> None:
+    config = default_config("c", Toolchain("gcc", 13, "gcc", "g++"))
+    for rule in headerless_rules(STEPS[name][1]):
+        assert not rule.when(config)
+        assert rule.when(config.with_(evidence="binary"))

@@ -142,6 +142,23 @@ Open: libraries without symbol versions, base classes with reused tail padding,
 unions and bit-fields in reserved space, and passing classes beyond INTEGER and
 SSE. A new rule goes here only if it holds for many findings.
 
+## Common library edits
+
+The edits maintainers make most often are inventoried in
+`abiforge/COMMON_EDITS.md` (repository root). For each pattern the table gives
+the edits that generate it, the nearest sibling with the opposite outcome, the
+oracle, the Lean rule where one exists, why earlier checker errors passed the
+corpus, and what stays uncovered. The table is generated from
+`abiforge/model/common_patterns.py`; `tests/test_abiforge_common_patterns.py`
+fails when it is stale.
+
+Most of those errors passed because of context, not because the edit was
+missing: a member edit ran on tagged records and not inside an unnamed union, a
+typedef was retargeted but no slot changed its own spelling, constants changed
+value but none had to stay equal. The new edits are therefore products (record
+edit with context, slot with spelling, template head with kind of template), and
+every edit that breaks nothing stands beside its nearest breaking sibling.
+
 ## Next steps after the experiments
 
 1. ✅ **Generator:** split the layout operators by the proved conditions, and add

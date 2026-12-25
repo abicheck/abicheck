@@ -54,6 +54,10 @@ from typing import TYPE_CHECKING, NamedTuple
 from abiforge.model import edit_model as _model
 from abiforge.model.api_names_seed import CONSTRUCTS as API_NAME_CONSTRUCTS
 from abiforge.model.binary_facts_seed import CONSTRUCTS as BINARY_FACT_CONSTRUCTS
+from abiforge.model.common_seeds import (
+    CONSTRUCTS as COMMON_CONSTRUCTS,
+    GATES as COMMON_GATES,
+)
 from abiforge.model.config import (
     EVIDENCE,
     FAMILIES,
@@ -380,6 +384,8 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "bt": "struct",
     "sm": "function",
     **BINARY_FACT_CONSTRUCTS,
+    # c_common, c_versions, cxx_common, cxx_common_std (abiforge.operators.common)
+    **COMMON_CONSTRUCTS,
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",
     "src.inl": "inline_function",
@@ -417,6 +423,7 @@ GATE_ROLES = frozenset(
         "bf.gate",
         "bt.gate",
         "sm.gate",
+        *COMMON_GATES,
     }
 )
 
