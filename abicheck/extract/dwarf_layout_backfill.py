@@ -494,7 +494,7 @@ def reconcile_packed_c_layout(
         and "-fpack-struct=1" in dwarf_adv.toolchain.abi_flags
     ):
         records = compiled_packed_bitfields(records, dwarf_meta)
-        from ..model.semantic_ir_record_layout import with_compiled_record_sizes
+        from ..model.semantic_ir_record_layout import with_restated_record_layouts
 
-        header_ir = with_compiled_record_sizes(header_ir, ast_result.types, records)
+        header_ir = with_restated_record_layouts(header_ir, ast_result.types, records)
     return records, header_ir

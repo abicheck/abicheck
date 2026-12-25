@@ -61,7 +61,7 @@
       "abicheck/extract/dwarf_definition_view.py": "90fcdf95d43783a64d41b69d5324ba99209ec9e68e146ebfffb4d43867dc4113",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
       "abicheck/extract/dwarf_from_sections.py": "100658af17c4ac86a56eef1b55f57950f389571dab7070557486caa630390f8d",
-      "abicheck/extract/dwarf_layout_backfill.py": "04e51e77d004ca9a383d207764ebeb5c71805d5c997574b8c93a6bd3b72a3dd5",
+      "abicheck/extract/dwarf_layout_backfill.py": "791d37a25ce813f60a45e9734b95e774ad689dcf99c4a829ff0a8f3f4a7f3150",
       "abicheck/extract/dwarf_linked.py": "9b172dae1ed6bab704d0ec44739659fc0d2003f02cc71afbba47787af7b0a85d",
       "abicheck/extract/dwarf_linked_forms.py": "a7027bc1e75655e6747df2f46531d024b6d9e35835467488584cdfb48d8e19ed",
       "abicheck/extract/dwarf_location.py": "c914fce3d7e0a121b5ea610179f5541afeaa6cb8f9ff813c09c4d01e018559f4",
@@ -391,7 +391,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "db91c9e2fac235cb0c810d9c4ab91c9a77ab87435e0b97772352bda51668a95d",
+    "fingerprint": "0d53b3d6179346753fdf2d708047af4f1ff5d35bbf84a97e7798c2863af3a3af",
     "generation": 150,
     "pending_release": true,
     "reason": "Retain Clang call profiles, public integer macros and ordered host ISA flags. Resolve C typeof record fields and CastXML pointer kinds. Read DWARF from split, type, dwz, Zstandard, PE and Mach-O units. Disclose units and records without descriptions. Read a record alignment that DWARF leaves to its members. Disclose exports that debug info of linked-in code leaves undescribed. Spell a null character template argument as Clang does. Record the member-derived alignment on debug layouts, and none under -fpack-struct. Refuse a unit whose entries end early and a reference broken inside its unit. Record C++20 module exports, whole template return types and the layouts of named class-template specializations. Header cache keys skip a selected temporary snapshot directory inside an include root. The clang frontend records the ABI fact of a const or volatile qualified builtin or pointer type, and header guards are marked as such. Header cache keys skip a selected temporary snapshot directory inside an include root. Retain concrete typedef targets and inline reach evidence. ELF symbols marked by SHN_COMMON are common symbols. Header backends record C++20 module exports, whole template return types and the layouts of named class-template specializations. GCC CTF is read from its compact section. A PE or Mach-O dump without headers records its source path, so the .pyi stub beside an extension module is read. An ELF section too large to read is a recorded read failure instead of a traceback. Concrete typedef targets and inline reach evidence are retained. Members of unnamed records are recorded with their own offsets, and a Clang pointer member takes the size of the target address. Later: each function's wide-vector place, Apple recorded flags, Clang line-table switches and unnamed declaration files (2026-12-24)."

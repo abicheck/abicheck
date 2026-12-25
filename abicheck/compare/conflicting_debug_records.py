@@ -23,7 +23,7 @@ from ..model.debug_type_match import DebugRecordFacts, record_layout_verdict
 from ..model.dwarf_facts import StructLayout
 from ..model.entities import RecordType
 from ..model.fact import replace_with_fact_sync
-from ..model.semantic_ir_record_layout import with_compiled_record_sizes
+from ..model.semantic_ir_record_layout import with_restated_record_layouts
 from ..model.snapshot import AbiSnapshot
 from .debug_layout_view import debug_layout_view, layout_record
 
@@ -109,6 +109,7 @@ def _with(snap: AbiSnapshot, chosen: dict[str, StructLayout]) -> AbiSnapshot:
             record,
             fields=read.fields,
             size_bits=read.size_bits,
+            alignment_bits=read.alignment_bits,
             is_union=read.is_union,
             kind=read.kind,
             embedded_aggregates=None,
@@ -119,7 +120,7 @@ def _with(snap: AbiSnapshot, chosen: dict[str, StructLayout]) -> AbiSnapshot:
     out = replace(
         snap,
         types=types,
-        semantic_ir=with_compiled_record_sizes(snap.semantic_ir, before, types),
+        semantic_ir=with_restated_record_layouts(snap.semantic_ir, before, types),
         dwarf=replace(layout, structs={**layout.structs, **changed}),
     )
     out.invalidate_indexes()

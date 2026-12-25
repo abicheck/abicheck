@@ -5,3 +5,5 @@
 - Clang units built with `-g1` or `-gline-tables-only` and recorded switches are now disclosed as reduced debug info. They were read as complete.
 - When the DWARF line table does not name a declaration's file, the snapshot now records the limitation. A directory index past the table is no longer taken for the compilation directory.
 - Clang 14 to 17 units in DWARF 4 that record their switches now state default alignments, so an added or removed `_Alignas` is reported.
+- A comparison without headers no longer stops with `SemanticIrAuthorityError` when one side leaves a typedef undefined and a record name has several definitions.
+- When a record name has several definitions, its alignment now comes from the definition compared. A record could be reported as packed, or not, depending on the link order.
