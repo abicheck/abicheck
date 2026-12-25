@@ -1,4 +1,6 @@
 name: Performance
+# The daily run finds the one before it by this title.
+run-name: ${{ github.event.schedule == '12 5 * * *' && 'Performance, daily comparison' || '' }}
 
 # Performance tracking for the comparison pipeline.
 #
@@ -40,10 +42,10 @@ on:
   schedule:
     # Weekly, Monday 06:42 UTC — offset from other scheduled jobs.
     - cron: "42 6 * * 1"
-    # Daily: `main` against itself a day earlier, with every PR-vs-base
+    # Daily: `main` against the commit of the previous daily run, with every PR-vs-base
     # measurement. A pull request takes one of them in turn, so this is where a
-    # slowdown that its own turn did not measure shows, a day's commits at most
-    # after it was merged.
+    # slowdown that its own turn did not measure shows. GitHub starts it late,
+    # by up to 20 hours.
     - cron: "12 5 * * *"
   pull_request:
     types: [opened, reopened, synchronize, labeled]
@@ -91,6 +93,9 @@ jobs:
     name: Classify changed paths
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # to find the previous daily run
     outputs:
       run: ${{ steps.classify.outputs.run }}
       # Which of the PR-vs-base measurements run, and against which commit.
@@ -130,6 +135,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CRON: ${{ github.event.schedule }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -148,8 +154,17 @@ jobs:
                   --force-label performance --current-labels "${CURRENT_LABELS:-}"
             echo "base=${BASE_SHA}" >> "$GITHUB_OUTPUT"
           elif [ "$CRON" = "12 5 * * *" ]; then
-            # An hour more than a day, because a scheduled run can start late.
-            base=$(git rev-list -1 --first-parent --before=25.hours HEAD)
+            # From the commit that the previous daily run compared, however
+            # late either run started: scheduled runs here start up to 20
+            # hours late, so a window of time would leave commits out.
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/performance.yml/runs?event=schedule&branch=main&status=completed&per_page=50" \
+              | jq -r --argjson own "$GITHUB_RUN_ID" '[.workflow_runs[]
+                  | select(.display_title == "Performance, daily comparison" and .id < $own
+                           and (.conclusion == "success" or .conclusion == "failure"))
+                 ] | max_by(.id) | .head_sha // empty')
+            if [ -z "$base" ]; then  # the first daily run
+              base=$(git rev-list -1 --first-parent --before=25.hours HEAD)
+            fi
             git diff --no-renames --name-only "$base" HEAD \
               | python scripts/classify_perf_paths.py
             echo "base=${base}" >> "$GITHUB_OUTPUT"

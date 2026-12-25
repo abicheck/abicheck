@@ -326,6 +326,7 @@ MEASUREMENTS: dict[str, tuple[str, ...]] = {
 SHARED_HARNESS: tuple[str, ...] = (
     ".github/workflows/performance.yml",
     "action/install-castxml.sh",
+    "scripts/baseline_loader.py",
     "scripts/classify_perf_paths.py",
     "scripts/perf_*.py",
 )
@@ -450,7 +451,8 @@ def main(argv: list[str] | None = None) -> int:
         for label in (args.current_labels or "").split(",")
         if label.strip()
     }
-    if args.force_label is not None and args.force_label in current_labels:
+    forced = bool(current_labels & {args.force_label, "ci:full"})
+    if forced:
         run = True
         changed: list[str] = []
     elif args.always:
@@ -461,7 +463,6 @@ def main(argv: list[str] | None = None) -> int:
         changed = [line.strip() for line in text.splitlines() if line.strip()]
         run = changed_files_are_perf_sensitive(changed)
 
-    forced = args.force_label in current_labels or "ci:full" in current_labels
     if not run:
         measure = []
     elif args.pr_number is None or forced:

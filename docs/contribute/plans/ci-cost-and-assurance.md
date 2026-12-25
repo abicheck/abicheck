@@ -455,9 +455,10 @@ changed their workflows.
 - `tests/test_cold_import.py` forks after the packages around a module are
   imported, which Python does first in any case: 20 s, not 56.
 - The three PR-vs-base measurements of `performance.yml` take turns, and a daily
-  run compares `main` with itself a day earlier
+  run compares `main` with the commit of the previous daily run
   (`scripts/classify_perf_paths.py`, `MEASUREMENTS`).
 
 **What this gives up.** A slowdown that the turn of its pull request did not
-measure is found the day after the merge, among the commits of one day. The
+measure is found by the next daily run, among the commits since the one before.
+Scheduled runs here start up to 20 hours late, so that can take two days. The
 call-count and complexity gates still run on every pull request.

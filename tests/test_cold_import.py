@@ -93,9 +93,8 @@ def read(out):
     return out.read()
 
 pid, out = child(load_all)
-if os.waitpid(pid, 0)[1]:
-    raise SystemExit("cannot list the imports of " + package + ": " + read(out))
-for name in json.loads(read(out)):
+# A module that exits or dies ends the list; without it the check is only slower.
+for name in [] if os.waitpid(pid, 0)[1] else json.loads(read(out)):
     try:
         importlib.import_module(name)
     except Exception:
@@ -135,8 +134,9 @@ def import_siblings(parent, out):
 failures = {}
 for parent in list(siblings):
     failed, text = fork_each([parent], import_siblings)[parent]
-    if failed:
-        raise SystemExit("cannot import below " + parent + ": " + text)
+    if failed:  # the parent exits or dies on import
+        error = text.strip() or "import of " + parent + " ended with status " + str(failed)
+        text = json.dumps(dict.fromkeys(siblings[parent], error))
     for name, error in json.loads(text).items():
         lines = error.strip().splitlines()
         failures[name] = lines[-1] if lines else "no message"
@@ -234,3 +234,17 @@ def test_a_package_that_fails_fails_each_of_its_modules(tmp_path: Path) -> None:
     assert {"pkg.sub", "pkg.sub.part"} <= expected
     failures = _cold_import_failures(modules, cwd=tmp_path, pythonpath=str(tmp_path))
     assert set(failures) == expected, failures
+
+
+@pytest.mark.parametrize("end", ["raise SystemExit(3)", "import os; os.abort()"])
+def test_a_package_that_exits_is_reported_by_module(tmp_path: Path, end: str) -> None:
+    for name, source in {"bad": end, "good": ""}.items():
+        (tmp_path / "pkg" / name).mkdir(parents=True)
+        (tmp_path / "pkg" / name / "__init__.py").write_text(source)
+        (tmp_path / "pkg" / name / "part.py").write_text("")
+    (tmp_path / "pkg" / "__init__.py").write_text("")
+    failures = _cold_import_failures(
+        ["pkg.bad.part", "pkg.good.part"], cwd=tmp_path, pythonpath=str(tmp_path)
+    )
+    assert set(failures) == {"pkg.bad.part"}
+    assert failures["pkg.bad.part"]

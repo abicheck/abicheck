@@ -34,10 +34,12 @@ SOURCES = [
     "x = 1",
     "def f(a, *b, c=1, **d) -> int:\n    return [i for i in a if i]\n",
     "match x:\n    case {'a': 1, **r}: pass\n    case A(b=2) | [1, *_]: pass\n",
-    "class A[T](B, k=1):\n    x: int = 1\n    async def g(self): yield f'{x!r:>{y}}'\n",
+    "class A(B, k=1):\n    x: int = 1\n    async def g(self): yield f'{x!r:>{y}}'\n",
     read_repo_text(Path(ast.__file__)),
     read_repo_text(Path(__file__)),
 ]
+if sys.version_info >= (3, 12):
+    SOURCES.append("class A[T: int]: pass\ntype X[*Ts] = tuple[*Ts]\n")
 
 
 @pytest.mark.parametrize("source", SOURCES)
@@ -92,3 +94,24 @@ def test_install(call: str, shared: bool, collecting: bool) -> None:
     )
     assert run.stdout.split() == [str(shared), str(collecting), "4"], run.stderr
     assert gc.isenabled(), "only the process that asked"
+
+
+@pytest.mark.parametrize(
+    ("available", "shared"), [(None, False), (11.9, False), (12.0, True)]
+)
+def test_the_tests_share_trees_only_with_memory_to_spare(
+    monkeypatch: pytest.MonkeyPatch, available: float | None, shared: bool
+) -> None:
+    from abicheck import process_resources
+    from tests import pytest_marker_prefilter
+
+    class Config:
+        def getoption(self, name: str) -> str:
+            return "repo_scan"
+
+    calls: list[dict] = []
+    monkeypatch.setenv("PYTEST_XDIST_WORKER_COUNT", "4")
+    monkeypatch.setattr(process_resources, "available_mem_gib", lambda: available)
+    monkeypatch.setattr(shared_ast, "install", lambda **kw: calls.append(kw))
+    pytest_marker_prefilter.share_trees(Config())
+    assert calls == ([{"collect": True}] if shared else [])

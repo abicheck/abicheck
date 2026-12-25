@@ -17,11 +17,17 @@
 
 from __future__ import annotations
 
+import ast
+import json
+import os
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import _yaml_fast
 import pytest
+from _workflow_exec import find_run_step, have_bash, make_workspace, run_step
 
 from scripts import classify_perf_paths as classify
 from tests._workflow_files import REPO_ROOT, read_repo_text
@@ -66,6 +72,32 @@ def test_a_changed_harness_is_run(name: str) -> None:
                 assert name in classify.measurements([path], number), path
 
 
+def _scripts_behind(path: Path, seen: set[Path]) -> set[Path]:
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or ""]
+        else:
+            continue
+        for name in names:
+            found = path.with_name(name.removeprefix("scripts.") + ".py")
+            if found.is_file() and found not in seen:
+                seen.add(found)
+                _scripts_behind(found, seen)
+    return seen
+
+
+@pytest.mark.parametrize("name", sorted(NAMES))
+def test_a_changed_import_of_a_harness_runs_it(name: str) -> None:
+    for pattern in classify.MEASUREMENTS[name]:
+        for harness in REPO_ROOT.glob(pattern):
+            for path in _scripts_behind(harness, set()):
+                changed = ["abicheck/checker.py", f"scripts/{path.name}"]
+                for number in range(3):
+                    assert name in classify.measurements(changed, number), changed
+
+
 @pytest.mark.parametrize(
     ("changed", "args", "expected"),
     [
@@ -90,7 +122,7 @@ def test_the_command(changed: str, args: list[str], expected: set[str]) -> None:
     [
         ("performance", "README.md", NAMES),
         ("ci:full", "abicheck/checker.py", NAMES),
-        ("ci:full", "README.md", set()),
+        ("ci:full", "README.md", NAMES),
         ("other", "abicheck/checker.py", {"regression"}),
     ],
 )
@@ -133,7 +165,8 @@ def test_main_is_compared_with_its_previous_day() -> None:
     [daily] = [cron for cron in crons if cron.endswith("* * *")]
     [weekly] = crons - {daily}
     script = JOBS["classify"]["steps"][-1]["run"]
-    assert f'"$CRON" = "{daily}"' in script and "--before=25.hours" in script
+    assert f'"$CRON" = "{daily}"' in script
+    assert f"github.event.schedule == '{daily}'" in WORKFLOW["run-name"]
     # The sweeps that compare nothing stay weekly.
     assert f"github.event.schedule == '{weekly}'" in JOBS["l2-cli-extended"]["if"]
     for job in ("scaling", "header-graph-perf"):
@@ -141,3 +174,88 @@ def test_main_is_compared_with_its_previous_day() -> None:
     # And no measurement still reads the base of a pull request that is not there.
     for job in ("regression", "l2-cli-perf"):
         assert "pull_request.base.sha" not in str(JOBS[job])
+
+
+TITLE = "Performance, daily comparison"
+
+
+def _git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+@pytest.mark.skipif(
+    not have_bash() or not shutil.which("jq") or os.name == "nt",
+    reason="needs bash, jq and an executable stub",
+)
+@pytest.mark.parametrize(
+    ("runs", "base"),
+    [
+        # The commit of the last daily run, however old, not of the weekly one.
+        ([(9, "Performance", "success", 2), (8, TITLE, "success", 0)], 0),
+        # A slowdown it reported is not reported every day after.
+        ([(9, TITLE, "failure", 1), (8, TITLE, "success", 0)], 1),
+        # A cancelled run compared nothing, and a re-run ignores later ones.
+        ([(9, TITLE, "cancelled", 1), (8, TITLE, "success", 0)], 0),
+        ([(11, TITLE, "success", 2), (8, TITLE, "success", 0)], 0),
+    ],
+)
+def test_the_daily_base_is_the_previous_daily_run(
+    tmp_path: Path, runs: list[tuple[int, str, str, int]], base: int
+) -> None:
+    workspace = make_workspace(
+        tmp_path,
+        files={
+            "scripts/classify_perf_paths.py": read_repo_text(
+                REPO_ROOT / "scripts/classify_perf_paths.py"
+            )
+        },
+    )
+    _git(workspace, "init", "-q")
+    shas = []
+    for number in range(3):
+        target = workspace / "abicheck/checker.py"
+        target.parent.mkdir(exist_ok=True)
+        target.write_text(f"X = {number}\n", encoding="utf-8")
+        _git(workspace, "add", ".")
+        _git(workspace, "commit", "-qm", str(number))
+        shas.append(_git(workspace, "rev-parse", "HEAD"))
+    answer = {
+        "workflow_runs": [
+            {"id": i, "display_title": t, "conclusion": c, "head_sha": shas[n]}
+            for i, t, c, n in runs
+        ]
+    }
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    (stubs / "runs.json").write_text(json.dumps(answer), encoding="utf-8")
+    stub = stubs / "gh"
+    stub.write_text(f"#!/bin/sh\ncat '{stubs}/runs.json'\n", encoding="utf-8")
+    stub.chmod(0o755)
+    result = run_step(
+        find_run_step(
+            "performance.yml", "classify", "Determine changed files and classify"
+        ),
+        workspace=workspace,
+        env={
+            "PATH": os.pathsep.join(
+                [str(stubs), str(Path(sys.executable).parent), os.environ["PATH"]]
+            ),
+            "EVENT_NAME": "schedule",
+            "CRON": "12 5 * * *",
+            "GITHUB_REPOSITORY": "o/r",
+            "GITHUB_RUN_ID": "10",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    out = dict(
+        line.split("=", 1)
+        for line in (workspace / "_github_output").read_text(encoding="utf-8").splitlines()
+    )
+    assert out["base"] == shas[base]
+    assert set(out["measure"].split()) == NAMES

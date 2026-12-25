@@ -64,11 +64,12 @@ def share_trees(config) -> None:
     """A run that collects only ``repo_scan`` tests reads trees and nothing
     else, so it can share them; see ``scripts/shared_ast.py``. The trees of the
     repository take 2.3 GB in each worker, so not on a machine without it."""
-    if config.getoption(OPTION) != "repo_scan" or not hasattr(os, "sysconf"):
+    if config.getoption(OPTION) != "repo_scan":
         return
-    memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    from abicheck.process_resources import available_mem_gib
+
     workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
-    if memory / workers >= 3 * 2**30:
+    if (available_mem_gib() or 0) / workers >= 3:
         from scripts import shared_ast
 
         shared_ast.install(collect=True)

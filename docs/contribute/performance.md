@@ -173,8 +173,8 @@ runs the scaling benchmark and the `slow` performance tests. Now that every
   with its scaling gate, the header-graph attach) take turns: a
   performance-sensitive pull request runs one by its number, and any whose
   harness it changes. The labels `performance` and `ci:full` run all three.
-  Every day all three compare `main` with itself a day earlier, so a slowdown
-  that a pull request's own turn did not measure shows there.
+  Every day all three compare `main` with the commit of the previous daily run,
+  so a slowdown that a pull request's own turn did not measure shows there.
 - Triggers: weekly schedule, manual `workflow_dispatch` (with size / budget
   inputs), and every PR (`opened`/`reopened`/`synchronize`/`labeled`) — but
   the expensive jobs (`scaling` and `header-graph-perf` —
