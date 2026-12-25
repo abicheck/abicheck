@@ -27,14 +27,24 @@ def _list(name: str, count: int, *marks: str) -> list[SimpleNamespace]:
     return [_item(f"{name}[{n}]", *marks) for n in range(count)]
 
 
-SLOW = [f"tests/test_a.py::test_slow_{n}" for n in range(7)]
+TURNS = [f"tests/test_a.py::test_slow_{n}" for n in range(7)]
+SLOW = [
+    *TURNS,
+    "tests/test_b.py::test_heavy",
+    "tests/test_b.py::test_pair",
+    "tests/test_compare_cost_budgets.py::test_budget",
+]
 ITEMS = [
     *_list("tests/test_a.py::test_long", 20, "integration"),
     *_list("tests/test_b.py::test_long", 4, "slow"),
     *_list("tests/test_a.py::test_short", 3, "integration"),
     *_list("tests/test_a.py::test_unit", 50),
+    *_list("tests/test_b.py::test_heavy", 9),
+    *_list("tests/test_b.py::test_pair", 2),
+    _item("tests/test_compare_cost_budgets.py::test_budget"),
+    *_list("tests/test_abi_edit_corpus.py::test_cell", 12, "integration"),
     *_list("tests/test_a.py::test_parity", 30, "integration", "abicc"),
-    *(_item(name, "integration") for name in SLOW),
+    *(_item(name, "integration") for name in TURNS),
     *_list("tests/test_action_x.py::test_shell", 5),
     _item("tests/test_action_x.py::test_one"),
 ]
@@ -48,12 +58,18 @@ def _kept(part: int, parts: int = 3, **options) -> set[str]:
 @pytest.mark.parametrize("action", [False, True])
 @pytest.mark.parametrize("parts", [1, 2, 3, 4])
 def test_the_parts_together_run_everything(parts: int, action: bool) -> None:
-    kept = [_kept(part, parts, action=action) for part in range(parts)]
+    # The edit corpora take twice as many pull requests.
+    kept = [_kept(part, parts, action=action) for part in range(parts * 2)]
     assert set().union(*kept) == ALL
     always = set.intersection(*kept)
+    corpus = {name for name in ALL if "edit_corpus" in name}
+    # Every other test runs in all parts, or in one of *parts* consecutive ones.
     if parts > 1:
-        # Nothing runs in some parts but not all of them, or in more than one.
-        assert sum(len(k - always) for k in kept) == len(ALL - always)
+        assert not corpus & always
+        assert sum(len((k - always) - corpus) for k in kept) == 2 * len(
+            ALL - always - corpus
+        )
+    assert sum(len(k & corpus) for k in kept) == len(corpus)
     sizes = [len(k) for k in kept]
     assert max(sizes) - min(sizes) <= 5
 
@@ -63,9 +79,11 @@ def test_unit_short_and_parity_tests_run_in_every_part(part: int) -> None:
     always = {
         name
         for name in ALL
-        if re.search(r"test_(unit|short|parity)\[|test_action_x", name)
+        if re.search(r"test_(unit|short|parity)\[|test_action_x|test_budget", name)
     }
     assert always <= _kept(part)
+    pair = {name for name in ALL if "test_pair" in name}
+    assert pair & _kept(part) in (set(), pair)
     assert not {n for n in ALL if "test_action_x" in n} <= _kept(part, action=True)
 
 
@@ -81,9 +99,15 @@ def test_the_environment_names_the_part() -> None:
     assert pr_slice.parse({}) is None
     assert pr_slice.parse({pr_slice.ENV: ""}) is None
     assert pr_slice.deselect(ITEMS, {}) == set()
+    sliced = {pr_slice.ENV: "2418/3"}
+    assert pr_slice.deselect(ITEMS, sliced)
+    # A pytest started by a test runs what that test asked for.
+    nested = {**sliced, "PYTEST_CURRENT_TEST": "tests/test_x.py::test_y (call)"}
+    assert pr_slice.deselect(ITEMS, nested) == set()
     # Consecutive pull requests take different parts.
     parts = [pr_slice.parse({pr_slice.ENV: f"{n}/3"}) for n in (2418, 2419, 2420)]
-    assert sorted(parts) == [(0, 3), (1, 3), (2, 3)]
+    assert parts == [(2418, 3), (2419, 3), (2420, 3)]
+    assert len({frozenset(_kept(number)) for number, _ in parts}) == 3
     for bad in ("2418", "/3", "a/3", "3/0", "-1/3"):
         with pytest.raises(ValueError, match=pr_slice.ENV):
             pr_slice.parse({pr_slice.ENV: bad})
@@ -93,10 +117,13 @@ def test_the_slow_list_names_tests_of_this_repository() -> None:
     names = json.loads(read_repo_text(pr_slice.SLOW_TESTS))
     assert names == sorted(set(names)) and names
     assert all((REPO_ROOT / name.split("::")[0]).is_file() for name in names)
+    assert not any("[" in name for name in names)
+    for file in pr_slice.KEPT:
+        assert (REPO_ROOT / file).is_file()
 
 
 def test_the_slow_list_sums_the_phases_of_a_test(tmp_path: Path) -> None:
-    rows = [("a", "setup", 8.0), ("a", "call", 7.0), ("b", "call", 14.9)]
+    rows = [("a[1]", "setup", 1.0), ("a[2]", "call", 1.0), ("b", "call", 1.9)]
     file = tmp_path / "d.json"
     file.write_text(
         json.dumps([{"nodeid": n, "when": w, "duration": d} for n, w, d in rows])

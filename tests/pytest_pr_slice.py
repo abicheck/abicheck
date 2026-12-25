@@ -1,15 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Give each pull request its own third of the long and the slow test lists.
+"""Give each pull request its own part of the long and the slow tests.
 
 The sparse matrix (``tests/pytest_sparse_matrix.py``) still runs every value of
 every axis, so a test over 200 examples runs 200 times on each push. With
 ``ABICHECK_TEST_SLICE=<pull request number>/<parts>`` a run takes one part of
 
 * the cells of an ``integration`` or ``slow`` test that has more than
-  ``SHORT`` of them left after the sparse selection; and
-* the tests of ``tests/rotating_tests.json``, which are the slowest ones; and
+  ``SHORT`` of them left after the sparse selection, and of any other test
+  named in ``tests/rotating_tests.json`` (at least ``SLOW_SECONDS`` seconds
+  over all its cells);
+* the tests of that file with ``SHORT`` cells or fewer, whole, in turn; and
 * with ``ABICHECK_SLICE_ACTION_TESTS=1``, the unit tests of the Action's shell
   (``tests/pr_unit_selection.py`` says when).
+
+The edit corpora (``THIN``) are cut into twice as many parts: a cell is two full
+dumps, and edit-corpus-tiers.yml replays them on a schedule. Tests that hold a
+recorded budget (``KEPT``) always run, since the change must update the record.
 
 Everything else runs in every pull request, and so does every test file the
 pull request changes (``ABICHECK_TEST_CHANGED``, its changed paths). Consecutive
@@ -20,9 +26,10 @@ and newest-clang lanes every week.
 Parity tests against other tools are never sliced: their steps require a
 minimum count.
 
-Refresh the list of slow tests from the ``integration-durations-*`` artifacts::
+Refresh the list of slow tests from the ``*-durations-*`` artifacts
+of an unsliced run (names already listed stay)::
 
-    python -m tests.pytest_pr_slice integration-durations-shard*.json
+    python -m tests.pytest_pr_slice *-durations-shard*.json
 """
 
 from __future__ import annotations
@@ -43,30 +50,40 @@ ACTION = "ABICHECK_SLICE_ACTION_TESTS"
 #: A test with at most this many cells keeps all of them.
 SHORT = 3
 #: Seconds above which a test joins ``rotating_tests.json``.
-SLOW_SECONDS = 15.0
+SLOW_SECONDS = 2.0
 SLOW_TESTS = Path(__file__).with_name("rotating_tests.json")
 _SLICED_LANES = ("integration", "slow")
 _NEVER = ("libabigail", "abicc")
+THIN = ("tests/test_abi_edit_corpus*.py", "tests/test_edit_corpus_source_evidence.py")
+KEPT = (
+    "tests/test_compare_call_complexity.py",
+    "tests/test_compare_cost_budgets.py",
+    "tests/test_compare_repeat_audit.py",
+)
 
 
 def parse(environ: Mapping[str, str] = os.environ) -> tuple[int, int] | None:
-    """``(part, parts)`` with ``0 <= part < parts``; ``None`` without a slice."""
+    """``(number, parts)``; ``None`` without a slice."""
     text = environ.get(ENV, "")
     if not text:
         return None
     number, _, parts = text.partition("/")
     if not (number.isdecimal() and parts.isdecimal() and int(parts) > 0):
         raise ValueError(f"{ENV} must be NUMBER/PARTS, got {text!r}")
-    return int(number) % int(parts), int(parts)
+    return int(number), int(parts)
 
 
-def _others(ids: Iterable[str], part: int, parts: int) -> set[str]:
-    return {name for n, name in enumerate(ids) if n % parts != part}
+def _others(ids: Iterable[str], number: int, parts: int) -> set[str]:
+    return {name for n, name in enumerate(ids) if n % parts != number % parts}
+
+
+def _among(file: str, globs: Iterable[str]) -> bool:
+    return any(fnmatch.fnmatch(file, glob) for glob in globs)
 
 
 def leave_out(
     items: Sequence[Any],
-    part: int,
+    number: int,
     parts: int,
     *,
     slow: Iterable[str],
@@ -81,28 +98,39 @@ def leave_out(
     for item in items:
         name, test = item.nodeid, item.nodeid.split("[", 1)[0]
         file = name.split("::", 1)[0]
-        if file in changed or any(item.get_closest_marker(m) for m in _NEVER):
+        if (
+            file in changed
+            or file in KEPT
+            or any(item.get_closest_marker(m) for m in _NEVER)
+        ):
             continue
-        if any(item.get_closest_marker(m) for m in _SLICED_LANES):
-            groups.setdefault(test, []).append(name)
-        elif action and any(fnmatch.fnmatch(file, glob) for glob in ACTION_TESTS):
+        lane = any(item.get_closest_marker(m) for m in _SLICED_LANES)
+        if action and not lane and _among(file, ACTION_TESTS):
             shell.setdefault(file, []).append(name)
+        elif lane or test in slow:
+            groups.setdefault(test, []).append(name)
     dropped: set[str] = set()
-    for names in groups.values():
+    for test, names in groups.items():
         if len(names) > SHORT:
-            dropped |= _others(names, part, parts)
-        else:
-            turns += [name for name in names if name in slow]
-    dropped |= _others(sorted(turns), part, parts)
+            thin = _among(test.split("::", 1)[0], THIN)
+            dropped |= _others(names, number, parts * 2 if thin else parts)
+        elif test in slow:
+            turns.append(test)
+    for test in _others(sorted(turns), number, parts):
+        dropped.update(groups[test])
     for names in shell.values():
-        dropped |= _others(names, part, parts)
+        dropped |= _others(names, number, parts)
     return dropped
 
 
 def deselect(items: Sequence[Any], environ: Mapping[str, str] = os.environ) -> set[str]:
-    """The node ids this run's environment leaves to another run."""
+    """The node ids this run's environment leaves to another run.
+
+    None in a pytest that a running test started: that test names what it
+    needs, and inherits the slice only by accident.
+    """
     position = parse(environ)
-    if position is None:
+    if position is None or "PYTEST_CURRENT_TEST" in environ:
         return set()
     return leave_out(
         items,
@@ -114,14 +142,18 @@ def deselect(items: Sequence[Any], environ: Mapping[str, str] = os.environ) -> s
 
 
 def _slow_tests(files: Iterable[str]) -> list[str]:
+    """The tests, without their parameters, that took ``SLOW_SECONDS`` in all."""
     seconds: dict[str, float] = {}
     for file in files:
         for row in json.loads(Path(file).read_text(encoding="utf-8")):
-            seconds[row["nodeid"]] = seconds.get(row["nodeid"], 0.0) + row["duration"]
-    return sorted(name for name, spent in seconds.items() if spent >= SLOW_SECONDS)
+            test = row["nodeid"].split("[", 1)[0]
+            seconds[test] = seconds.get(test, 0.0) + row["duration"]
+    return [name for name, spent in seconds.items() if spent >= SLOW_SECONDS]
 
 
 if __name__ == "__main__":
+    known = {name for name in json.loads(SLOW_TESTS.read_text(encoding="utf-8"))}
     SLOW_TESTS.write_text(
-        json.dumps(_slow_tests(sys.argv[1:]), indent=1) + "\n", encoding="utf-8"
+        json.dumps(sorted(known.union(_slow_tests(sys.argv[1:]))), indent=1) + "\n",
+        encoding="utf-8",
     )

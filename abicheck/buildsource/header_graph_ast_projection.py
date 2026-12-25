@@ -89,6 +89,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from ..deadline import check as check_deadline
 from ..errors import SnapshotError
 from ..extract.headers.clang.ast_inner import (
     MalformedClangAstError as MalformedClangAstError,
@@ -111,6 +112,7 @@ from ..model.source_graph_coverage import (
 )
 from ..process_resources import BudgetedExecutor
 from ..storage.acyclic_json import gc_paused
+from ..storage.ast_handoff import current_ast_handoff
 from .ast_special_members import collect_special_member_names
 from .call_graph import (
     augment_graph_with_calls,
@@ -673,11 +675,20 @@ class HeaderGraphBisectionMemo:
         self._projections: dict[Hashable, HeaderGraphAstProjection] = {}
 
     @contextmanager
-    def slot(self, key: Hashable) -> Iterator[None]:
+    def slot(
+        self, key: Hashable, before_wait: Callable[[], None] | None = None
+    ) -> Iterator[None]:
         with self._lock:
             key_lock = self._key_locks.setdefault(key, threading.Lock())
-        with key_lock:
+        if not key_lock.acquire(blocking=False):
+            if before_wait is not None:
+                before_wait()
+            while not key_lock.acquire(timeout=0.1):
+                check_deadline()
+        try:
             yield
+        finally:
+            key_lock.release()
 
     def load_projection(
         self,
@@ -712,8 +723,12 @@ class HeaderGraphBisectionMemo:
     def enter(self, scope: ExitStack, key: Hashable) -> None:
         """Hold *key*'s slot for the rest of *scope*; raise
         :class:`MemoizedParseFailure` when a sibling already learned this
-        whole-tree parse fails."""
-        scope.enter_context(self.slot(key))
+        whole-tree parse fails.
+
+        The holder may be waiting for its own dump, which can wait for the
+        castxml run of ours. So our dump stops waiting for us first."""
+        handoff = current_ast_handoff()
+        scope.enter_context(self.slot(key, handoff.stored if handoff else None))
         hit = self.get(key)
         if hit is not None:
             raise MemoizedParseFailure(hit)
