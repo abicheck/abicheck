@@ -1,9 +1,10 @@
 {
  "method/access_narrowed": {
-  "digest": "c9dab5095ba44945",
+  "digest": "15ef58a5b1fa2732",
   "instances": 49,
   "measured": [
    "method/access_narrowed,llong,-,callback_parameter,class_template,trailing_result,c++20",
+   "method/access_narrowed,bool,-,pointee,namespace,typedef,c++26",
    "method/access_narrowed,wchar,-,referent,inline_namespace,using,c++17",
    "method/access_narrowed,ptr,-,plain,global,using,c++11",
    "method/access_narrowed,rref,-,callback_parameter,namespace,using,c++11"
@@ -11,10 +12,11 @@
   "open": {}
  },
  "method/access_widened": {
-  "digest": "aa0475bc397eecda",
+  "digest": "cf028d996923db9e",
   "instances": 49,
   "measured": [
    "method/access_widened,short,-,template_argument,class,macro,c++20",
+   "method/access_widened,bool,-,pointee,namespace,typedef,c++26",
    "method/access_widened,char16,-,callback_parameter,class_template,trailing_result,c++11",
    "method/access_widened,ptr,-,plain,global,using,c++11",
    "method/access_widened,array,-,pointee,namespace,using,c++17"
@@ -22,21 +24,23 @@
   "open": {}
  },
  "method/became_inline": {
-  "digest": "df15dc8ba6462a37",
+  "digest": "dcb42648d46a42dc",
   "instances": 49,
   "measured": [
    "method/became_inline,long,-,referent,inline_namespace,using,c++11",
+   "method/became_inline,bool,-,pointee,namespace,typedef,c++26",
    "method/became_inline,ldouble,-,template_argument,class,macro,c++17",
    "method/became_inline,point,-,template_argument,class,elaborated,c++14"
   ],
   "open": {}
  },
  "method/became_out_of_line": {
-  "digest": "eb9ce49cba813ba8",
+  "digest": "aba05da3d3eb9692",
   "instances": 49,
   "measured": [
    "method/became_out_of_line,-,method_became_out_of_line,-,global,-,c++11",
    "method/became_out_of_line,short,-,template_argument,class,macro,c++20",
+   "method/became_out_of_line,bool,-,pointee,namespace,typedef,c++26",
    "method/became_out_of_line,float,-,pointee,namespace,typedef,c++23",
    "method/became_out_of_line,ldouble,-,template_argument,class,macro,c++17",
    "method/became_out_of_line,rref,-,callback_parameter,namespace,using,c++11"
@@ -44,11 +48,12 @@
   "open": {}
  },
  "method/const_added": {
-  "digest": "6bff942a455cb7c7",
+  "digest": "fb2bd373568d9c0d",
   "instances": 49,
   "measured": [
    "method/const_added,-,method_const_added,-,global,-,c++11",
    "method/const_added,uchar,-,referent,inline_namespace,using,c++14",
+   "method/const_added,bool,-,pointee,namespace,typedef,c++26",
    "method/const_added,wchar,-,referent,inline_namespace,using,c++17",
    "method/const_added,ref_const,-,plain,global,typedef,c++17",
    "method/const_added,big,-,plain,class_template,macro,c++20"
@@ -56,13 +61,14 @@
   "open": {}
  },
  "method/const_removed": {
-  "digest": "efaa6435934ca679",
+  "digest": "3c735f0eaa233f81",
   "instances": 49,
   "measured": [
    "method/const_removed,char,-,pointee,namespace,typedef,c++11",
    "method/const_removed,int,-,plain,global,direct,c++26",
    "method/const_removed,long,-,referent,inline_namespace,using,c++11",
    "method/const_removed,ullong,-,plain,global,direct,c++23",
+   "method/const_removed,bool,-,pointee,namespace,typedef,c++26",
    "method/const_removed,wchar,-,referent,inline_namespace,using,c++17",
    "method/const_removed,handle,-,referent,class,elaborated,c++23"
   ],
@@ -77,11 +83,12 @@
   "open": {}
  },
  "method/declaration_text_only": {
-  "digest": "b4a3151e2f822e01",
+  "digest": "830cd792c2e4536e",
   "instances": 49,
   "measured": [
    "method/declaration_text_only,-,method_type_respelled,-,inline_namespace,-,c++26",
    "method/declaration_text_only,int,-,plain,global,direct,c++26",
+   "method/declaration_text_only,bool,-,pointee,namespace,typedef,c++26",
    "method/declaration_text_only,float,-,pointee,namespace,typedef,c++23",
    "method/declaration_text_only,enum_fixed,-,template_argument,class,elaborated,c++26",
    "method/declaration_text_only,enum_class,-,callback_parameter,class_template,elaborated,c++17",
@@ -90,11 +97,12 @@
   "open": {}
  },
  "method/default_argument_added": {
-  "digest": "7b59d312a9f67b07",
+  "digest": "b871e35418325d6c",
   "instances": 49,
   "measured": [
    "method/default_argument_added,-,method_default_added,-,global,-,c++11",
    "method/default_argument_added,short,-,template_argument,class,macro,c++20",
+   "method/default_argument_added,bool,-,pointee,namespace,typedef,c++26",
    "method/default_argument_added,char16,-,callback_parameter,class_template,trailing_result,c++11",
    "method/default_argument_added,ptr,-,plain,global,using,c++11",
    "method/default_argument_added,array,-,pointee,namespace,using,c++17"
@@ -102,11 +110,12 @@
   "open": {}
  },
  "method/default_argument_changed": {
-  "digest": "e3cd0c4f43a9a10a",
+  "digest": "e19e7b73c103cc01",
   "instances": 49,
   "measured": [
    "method/default_argument_changed,-,method_default_changed,-,global,-,c++11",
    "method/default_argument_changed,-,method_default_changed,-,namespace,-,c++23",
+   "method/default_argument_changed,bool,-,pointee,namespace,typedef,c++26",
    "method/default_argument_changed,int128,-,callback_parameter,class_template,trailing_result,c++11",
    "method/default_argument_changed,ref,-,callback_parameter,class_template,direct,c++26",
    "method/default_argument_changed,ref_const,-,plain,global,typedef,c++17",
@@ -117,11 +126,12 @@
   "open": {}
  },
  "method/default_argument_removed": {
-  "digest": "e73efd9ef89f325f",
+  "digest": "562775269e71ad1c",
   "instances": 49,
   "measured": [
    "method/default_argument_removed,-,method_default_removed,-,inline_namespace,-,c++17",
    "method/default_argument_removed,ushort,-,callback_parameter,class_template,trailing_result,c++23",
+   "method/default_argument_removed,bool,-,pointee,namespace,typedef,c++26",
    "method/default_argument_removed,char32,-,plain,global,direct,c++14",
    "method/default_argument_removed,ptr_const,-,template_argument,namespace,macro,c++14",
    "method/default_argument_removed,small,-,referent,inline_namespace,elaborated,c++11"
@@ -150,13 +160,17 @@
   "open": {}
  },
  "method/method_added": {
-  "digest": "653f07944f17e4e5",
+  "digest": "4d8cbccce00afc7f",
   "instances": 282,
   "measured": [
    "method/method_added,char,-,pointee,namespace,trailing_result,c++20",
    "method/method_added,uint,-,pointee,class_template,typedef,c++17",
    "method/method_added,ulong,-,pointee,inline_namespace,typedef,c++20",
+   "method/method_added,bool,-,plain,namespace,typedef,c++17",
+   "method/method_added,bool,-,pointee,inline_namespace,using,c++11",
    "method/method_added,bool,-,template_argument,class,macro,c++14",
+   "method/method_added,bool,-,referent,class_template,trailing_result,c++20",
+   "method/method_added,bool,-,callback_parameter,global,direct,c++23",
    "method/method_added,bool,-,plain,namespace,typedef,c++26",
    "method/method_added,wchar,-,pointee,inline_namespace,using,c++17",
    "method/method_added,wchar,-,referent,class_template,trailing_result,c++14",
@@ -202,22 +216,24 @@
   "open": {}
  },
  "method/noexcept_added": {
-  "digest": "5a339d5a425f1dec",
+  "digest": "9cba0d14b7b3b7d6",
   "instances": 49,
   "measured": [
    "method/noexcept_added,long,-,referent,inline_namespace,using,c++11",
+   "method/noexcept_added,bool,-,pointee,namespace,typedef,c++26",
    "method/noexcept_added,enum_class,-,callback_parameter,class_template,elaborated,c++17",
    "method/noexcept_added,memfn,-,referent,class_template,direct,c++23"
   ],
   "open": {}
  },
  "method/noexcept_removed": {
-  "digest": "39fa301d959cdf12",
+  "digest": "89f117c4b3e6f799",
   "instances": 49,
   "measured": [
    "method/noexcept_removed,-,method_noexcept_dropped,-,inline_namespace,-,c++26",
    "method/noexcept_removed,schar,-,plain,global,direct,c++17",
    "method/noexcept_removed,uint,-,pointee,namespace,typedef,c++17",
+   "method/noexcept_removed,bool,-,pointee,namespace,typedef,c++26",
    "method/noexcept_removed,int128,-,callback_parameter,class_template,trailing_result,c++11",
    "method/noexcept_removed,ptr_const,-,template_argument,namespace,macro,c++14",
    "method/noexcept_removed,instance,-,referent,inline_namespace,direct,c++17"
@@ -225,7 +241,7 @@
   "open": {}
  },
  "method/nonpublic_method_added": {
-  "digest": "d01744b37d734a73",
+  "digest": "7391ed16ca5cacab",
   "instances": 282,
   "measured": [
    "method/nonpublic_method_added,-,method_private_added,-,namespace,-,c++26",
@@ -236,8 +252,21 @@
    "method/nonpublic_method_added,uint,-,pointee,class_template,typedef,c++17",
    "method/nonpublic_method_added,long,-,pointee,inline_namespace,using,c++26",
    "method/nonpublic_method_added,llong,-,template_argument,inline_namespace,macro,c++23",
+   "method/nonpublic_method_added,bool,-,plain,namespace,typedef,c++17",
+   "method/nonpublic_method_added,bool,-,pointee,inline_namespace,using,c++11",
+   "method/nonpublic_method_added,bool,-,template_argument,class,macro,c++14",
    "method/nonpublic_method_added,bool,-,referent,class_template,trailing_result,c++20",
+   "method/nonpublic_method_added,bool,-,callback_parameter,global,direct,c++23",
+   "method/nonpublic_method_added,bool,-,plain,namespace,typedef,c++26",
    "method/nonpublic_method_added,char8,-,callback_parameter,global,direct,c++26"
+  ],
+  "open": {}
+ },
+ "method/nonpublic_method_removed": {
+  "digest": "ebe48f3438637dd0",
+  "instances": 49,
+  "measured": [
+   "method/nonpublic_method_removed,bool,-,pointee,namespace,typedef,c++26"
   ],
   "open": {}
  },
@@ -251,11 +280,12 @@
   "open": {}
  },
  "method/overload_removed": {
-  "digest": "180647efb82db1b4",
+  "digest": "bf23b1445e63faa5",
   "instances": 49,
   "measured": [
    "method/overload_removed,-,method_overload_dropped,-,inline_namespace,-,c++26",
    "method/overload_removed,llong,-,callback_parameter,class_template,trailing_result,c++20",
+   "method/overload_removed,bool,-,pointee,namespace,typedef,c++26",
    "method/overload_removed,char16,-,callback_parameter,class_template,trailing_result,c++11",
    "method/overload_removed,ptr,-,plain,global,using,c++11",
    "method/overload_removed,ref,-,callback_parameter,class_template,direct,c++26",
@@ -264,25 +294,27 @@
   "open": {}
  },
  "method/param_added": {
-  "digest": "53d984701f6147d2",
+  "digest": "41f9cb18130fbc1c",
   "instances": 49,
   "measured": [
    "method/param_added,uchar,-,referent,inline_namespace,using,c++14",
    "method/param_added,uint,-,pointee,namespace,typedef,c++17",
    "method/param_added,ullong,-,plain,global,direct,c++23",
+   "method/param_added,bool,-,pointee,namespace,typedef,c++26",
    "method/param_added,float,-,pointee,namespace,typedef,c++23",
    "method/param_added,point,-,template_argument,class,elaborated,c++14"
   ],
   "open": {}
  },
  "method/param_added_defaulted": {
-  "digest": "fa2634e51bd717d9",
+  "digest": "9ecd315bec3f5ff8",
   "instances": 49,
   "measured": [
    "method/param_added_defaulted,-,method_param_added_defaulted,-,namespace,-,c++23",
    "method/param_added_defaulted,schar,-,plain,global,direct,c++17",
    "method/param_added_defaulted,char,-,pointee,namespace,typedef,c++11",
    "method/param_added_defaulted,ullong,-,plain,global,direct,c++23",
+   "method/param_added_defaulted,bool,-,pointee,namespace,typedef,c++26",
    "method/param_added_defaulted,wchar,-,referent,inline_namespace,using,c++17",
    "method/param_added_defaulted,float,-,pointee,namespace,typedef,c++23",
    "method/param_added_defaulted,enum,-,referent,inline_namespace,elaborated,c++23",
@@ -292,10 +324,11 @@
   "open": {}
  },
  "method/param_pointee_cv": {
-  "digest": "c270b7a19c8bc4b3",
+  "digest": "76be78b8a4d03beb",
   "instances": 46,
   "measured": [
    "method/param_pointee_cv,-,method_param_pointee_const,-,inline_namespace,-,c++17",
+   "method/param_pointee_cv,bool,-,-,namespace,typedef,c++26",
    "method/param_pointee_cv,wchar,-,-,inline_namespace,using,c++17",
    "method/param_pointee_cv,char32,-,-,global,direct,c++14",
    "method/param_pointee_cv,ptr_const,-,-,namespace,trailing_result,c++14",
@@ -305,11 +338,12 @@
   "open": {}
  },
  "method/param_reference_change": {
-  "digest": "474df03b2805f5b8",
+  "digest": "71029ec8b733d4e9",
   "instances": 46,
   "measured": [
    "method/param_reference_change,-,method_param_to_reference,-,inline_namespace,-,c++17",
    "method/param_reference_change,long,-,-,inline_namespace,using,c++11",
+   "method/param_reference_change,bool,-,-,namespace,typedef,c++26",
    "method/param_reference_change,vector,-,-,namespace,typedef,c++20",
    "method/param_reference_change,enum,-,-,inline_namespace,elaborated,c++23",
    "method/param_reference_change,handle,-,-,class,elaborated,c++23"
@@ -317,10 +351,11 @@
   "open": {}
  },
  "method/param_removed": {
-  "digest": "4f0bec34ce8cce68",
+  "digest": "b7a421df730cb6c0",
   "instances": 49,
   "measured": [
    "method/param_removed,uint,-,pointee,namespace,typedef,c++17",
+   "method/param_removed,bool,-,pointee,namespace,typedef,c++26",
    "method/param_removed,wchar,-,referent,inline_namespace,using,c++17",
    "method/param_removed,float,-,pointee,namespace,typedef,c++23",
    "method/param_removed,enum_class,-,callback_parameter,class_template,elaborated,c++17",
@@ -330,12 +365,13 @@
   "open": {}
  },
  "method/param_renamed": {
-  "digest": "b4e0eea230a25e21",
+  "digest": "17243bcdb5b0e4ff",
   "instances": 49,
   "measured": [
    "method/param_renamed,-,method_param_renamed,-,namespace,-,c++23",
    "method/param_renamed,-,method_param_renamed,-,inline_namespace,-,c++26",
    "method/param_renamed,uchar,-,referent,inline_namespace,using,c++14",
+   "method/param_renamed,bool,-,pointee,namespace,typedef,c++26",
    "method/param_renamed,vector,-,pointee,namespace,typedef,c++20",
    "method/param_renamed,ptr_const,-,template_argument,namespace,macro,c++14",
    "method/param_renamed,union,-,callback_parameter,global,elaborated,c++23",
@@ -353,12 +389,13 @@
   "open": {}
  },
  "method/ref_qualifier_change": {
-  "digest": "5526ac9a084956ac",
+  "digest": "17fcd47309113f33",
   "instances": 49,
   "measured": [
    "method/ref_qualifier_change,uchar,-,referent,inline_namespace,using,c++14",
    "method/ref_qualifier_change,ushort,-,callback_parameter,class_template,trailing_result,c++23",
    "method/ref_qualifier_change,ullong,-,plain,global,direct,c++23",
+   "method/ref_qualifier_change,bool,-,pointee,namespace,typedef,c++26",
    "method/ref_qualifier_change,char16,-,callback_parameter,class_template,trailing_result,c++11",
    "method/ref_qualifier_change,float,-,pointee,namespace,typedef,c++23",
    "method/ref_qualifier_change,ldouble,-,template_argument,class,macro,c++17",
@@ -391,11 +428,12 @@
   "open": {}
  },
  "method/static_removed": {
-  "digest": "e0c6758d62662ffa",
+  "digest": "9bb0f294bd1d9c19",
   "instances": 49,
   "measured": [
    "method/static_removed,-,method_lost_static,-,global,-,c++20",
    "method/static_removed,ushort,-,callback_parameter,class_template,trailing_result,c++23",
+   "method/static_removed,bool,-,pointee,namespace,typedef,c++26",
    "method/static_removed,enum_fixed,-,template_argument,class,elaborated,c++26"
   ],
   "open": {}

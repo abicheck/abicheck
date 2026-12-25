@@ -489,11 +489,11 @@
       "abicheck/buildsource/template_graph_value_decls.py": "d50b5cd979744d4ecb4ae2ad859faf99689d6af50d0e0d0a24d867f99a83931c",
       "abicheck/buildsource/type_graph.py": "7f9b20e7762f67eeedd598989d0cfd7abce20763526cf2246b5d9068083985d9",
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
-      "abicheck/buildsource/type_graph_names.py": "0a69f910c45fe8af43ff4893286de09c73b47b723702826a9449b795f5ec335e",
+      "abicheck/buildsource/type_graph_names.py": "5a633867ee680a13045ef7f85a1768eecfeddf5f0c7e3a7d489143a0b43b044e",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "124a64f71b3424af0a9a46646ea77ff78e1fe4e18e241c0c4062171df1232a21",
+    "fingerprint": "9b024779f469ce51e8a92ab7e5ba1c97da27ac1e219d35849ea1fa35f345a743",
     "generation": 26,
     "pending_release": true,
     "reason": "Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets. Redact the home directory only where a path names it. A class fingerprint hashes the class as written: members the compiler adds because one translation unit uses the class no longer enter it. CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory. A CMake build directory's File API reply names the target of each replayed source and its public headers. Clang source replay records the file and body of a function with internal linkage, and the linker reports two different ones under one identity. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates. The template graph records each defined class template that has a specialization, with its minimum argument count."

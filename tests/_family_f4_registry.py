@@ -215,9 +215,9 @@ HEURISTICS: dict[str, str] = {
     "abicheck.diff_cxx_rules::virtual_signature_key::affix.startswith:'~'": "spelling",
     # Delimiters, tags and literal bounds in C declarators are C type spelling.
     "abicheck.compare.typedef_type_identity::<module>::re:'\\\\s*(\\\\.\\\\.\\\\.|[A-Za-z_]\\\\w*|\\\\d+|[*()\\\\[\\\\],])'": "spelling",
-    "abicheck.compare.callable_pointee_cv::<module>::re:'(\\\\(\\\\s*(?:[\\\\w:<>, ]*::\\\\s*)?[*&^][^()]*)\\\\(\\\\)\\\\s*\\\\)'": "spelling",
+    "abicheck.compare.callable_pointee_cv::<module>::re:f'(\\\\(\\\\s*(?:{_OWNER})?[*&^][^()]*)\\\\(\\\\)\\\\s*\\\\)'": "spelling",
     "abicheck.compare.callable_pointee_cv::<module>::re:'::\\\\s*\\\\*|\\\\*|&&|&|\\\\^|const\\\\b|volatile\\\\b'": "spelling",
-    "abicheck.compare.callable_pointee_cv::<module>::re:'\\\\(\\\\s*(?P<group>(?:[\\\\w:<>, ]*::\\\\s*)?[*&^](?:[*&^\\\\s]|const\\\\b|vol...": "spelling",
+    "abicheck.compare.callable_pointee_cv::<module>::re:f'\\\\(\\\\s*(?P<group>(?:{_OWNER})?[*&^](?:[*&^\\\\s]|const\\\\b|volatile\\\\b...": "spelling",
     "abicheck.compare.callable_pointee_cv::callable_pointer_levels.shape::re:'\\\\s+|const\\\\b|volatile\\\\b'": "spelling",
     "abicheck.compare.alias_meaning::<module>::re:'(?:::)?[A-Za-z_]\\\\w*(?:::[A-Za-z_]\\\\w*)*'": "spelling",
     "abicheck.compare.alias_meaning::<module>::re:'[({@$?]|\\\\b(?:lambda|unnamed|anonymous)\\\\b'": "spelling",

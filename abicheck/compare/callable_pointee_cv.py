@@ -26,14 +26,18 @@ import re
 
 __all__ = ["callable_pointer_levels", "without_result_marker"]
 
+#: The class of a pointer to member. It starts with no space and, inside the
+#: group, with no qualifier: each alternative of the repetition below then begins
+#: with text no other takes, so that it cannot backtrack exponentially.
+_OWNER = r"(?:[\w:<>,][\w:<>, ]*)?::\s*"
 #: The group of a callable declarator: operators and their qualifiers.
 _GROUP = re.compile(
-    r"\(\s*(?P<group>(?:[\w:<>, ]*::\s*)?[*&^](?:[*&^\s]|const\b|volatile\b|"
-    r"(?:[\w:<>, ]*::\s*)\*)*)\)(?=\s*\()"
+    rf"\(\s*(?P<group>(?:{_OWNER})?[*&^](?:[*&^\s]|const\b|volatile\b|"
+    rf"(?!(?:const|volatile)\b){_OWNER}\*)*)\)(?=\s*\()"
 )
 #: clang spells the result of ``int (*f(char))(int)`` as ``int (*())(int)``:
 #: the empty list marks where the function's own parameters stood.
-_MARKER = re.compile(r"(\(\s*(?:[\w:<>, ]*::\s*)?[*&^][^()]*)\(\)\s*\)")
+_MARKER = re.compile(rf"(\(\s*(?:{_OWNER})?[*&^][^()]*)\(\)\s*\)")
 _TOKEN = re.compile(r"::\s*\*|\*|&&|&|\^|const\b|volatile\b")
 
 Levels = tuple[frozenset[tuple[str, int]], int]

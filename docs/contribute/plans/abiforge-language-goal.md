@@ -75,11 +75,11 @@ Reached on 2026-12-25, weighted by the survey, out of 22,437 scheduled instances
 |---|---:|---:|
 | Generator | 90.4 % | 18,692 |
 | Lean | 90.4 % | 18,692 |
-| Checker, with gcc and clang as the oracle | 7.7 % | 1,471 pass, 4 open, of 1,475 measured |
+| Checker, with gcc and clang as the oracle | 8.7 % | 1,740 pass, 3 open, of 1,743 measured |
 
-The checker share is low because the measurement was stopped early, not because instances fail: 1,475 instances of 266 classes were measured, most of them a random sample taken before the last merge and the last fixes. The other 17,217 written instances have no measurement. The larger survey changed the weights and the schedule after that measurement, and none of the 32 new classes has a measured variant. The sample stands for those only as an estimate.
+The checker share is low because the measurement was stopped early, not because instances fail: 1,743 instances of 268 classes were measured, most of them a random sample taken before the last merge and the last fixes. The other 16,949 written instances have no measurement. The sample stands for those only as an estimate, and not for the 32 classes of the held-out survey: none of them has a measured variant.
 
-* The four open instances have a stated reason in `CAUSES` of `abiforge/variant_goal.py`. One is a checker defect in two instances: a member that turns from an enumeration into the integer type of its representation is graded differently by the two backends. In the other two the Lean model and gcc disagree.
+* The three open instances have a stated reason in `CAUSES` of `abiforge/variant_goal.py`. One is a checker defect in two instances: a member that turns from an enumeration into the integer type of its representation is graded differently by the two backends. In the third the Lean model and gcc disagree.
 * 97 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight, with what was not measured. The heaviest groups are base classes, virtual functions, templates, bit-fields and anonymous members with an operand of another type.
 * `tests/test_api_variants.py` holds the schedule, the table and the three shares, which may only rise.
 

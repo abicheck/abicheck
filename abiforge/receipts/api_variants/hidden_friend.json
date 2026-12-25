@@ -8,12 +8,13 @@
   "open": {}
  },
  "hidden_friend/friend_function_added": {
-  "digest": "d45fc7d8fff5413e",
+  "digest": "55321bf9c41be4f0",
   "instances": 49,
   "measured": [
    "hidden_friend/friend_function_added,-,friend_function_captures_call,-,namespace,-,c++14",
    "hidden_friend/friend_function_added,-,friend_function_captures_call,-,inline_namespace,-,c++17",
    "hidden_friend/friend_function_added,short,-,template_argument,class,macro,c++20",
+   "hidden_friend/friend_function_added,bool,-,template_argument,extern_c,macro,c++26",
    "hidden_friend/friend_function_added,char16,-,callback_parameter,inline_namespace,using,c++11",
    "hidden_friend/friend_function_added,ptr,-,plain,namespace,using,c++11",
    "hidden_friend/friend_function_added,array,-,pointee,global,direct,c++17"
@@ -21,11 +22,12 @@
   "open": {}
  },
  "hidden_friend/friend_function_removed": {
-  "digest": "92a3876cac87acf8",
+  "digest": "4784d134e167a8ff",
   "instances": 49,
   "measured": [
    "hidden_friend/friend_function_removed,-,exported_friend_dropped,-,inline_namespace,-,c++26",
    "hidden_friend/friend_function_removed,short,-,template_argument,class,macro,c++20",
+   "hidden_friend/friend_function_removed,bool,-,template_argument,extern_c,macro,c++26",
    "hidden_friend/friend_function_removed,char16,-,callback_parameter,inline_namespace,using,c++11",
    "hidden_friend/friend_function_removed,ptr,-,plain,namespace,using,c++11",
    "hidden_friend/friend_function_removed,array,-,pointee,global,direct,c++17"
