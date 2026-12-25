@@ -24,9 +24,21 @@ log = logging.getLogger(__name__)
 BASE = "DW_AT_addr_base"
 
 
-def table_bases(data: bytes, order: Any) -> list[int]:
+class Table(int):
+    """Where the entries of an address table begin, and where they end."""
+
+    end: int
+
+    def entry(self, data: bytes, index: int, width: int) -> bytes:
+        """The bytes of entry *index*; empty outside this table."""
+        at = self + index * width
+        return data[at : at + width] if self <= at <= self.end - width else b""
+
+
+def table_bases(data: bytes, order: Any) -> list[Table]:
     """Where the entries of each DWARF 5 table in ``.debug_addr`` begin."""
-    bases, at = [], 0
+    bases: list[Table] = []
+    at = 0
     while at < len(data):
         wide = data[at : at + 4] == b"\xff" * 4
         start, width = (at + 4, 8) if wide else (at, 4)
@@ -35,8 +47,9 @@ def table_bases(data: bytes, order: Any) -> list[int]:
         version = int.from_bytes(data[body : body + 2], order)
         if version != 5 or length < 4 or body + length > len(data):
             raise ValueError(f"no DWARF 5 address table at {at}")
-        bases.append(body + 4)
         at = body + length
+        bases.append(Table(body + 4))
+        bases[-1].end = at
     return bases
 
 
@@ -46,7 +59,7 @@ def pair_bases(
     named: set[int],
     indexing: list[int],
     others: Iterable[int] = (),
-) -> dict[int, int]:
+) -> dict[int, Table]:
     """The table of each unit that names none; empty when that is unknown.
 
     *indexing* units certainly have a table. *others* may have one, for a range
@@ -65,7 +78,7 @@ class AddressIndex(int):
 
 def tops_bases(
     data: bytes, order: Any, tops: Iterable[tuple[int, dict[str, Any]]]
-) -> dict[int, int]:
+) -> dict[int, Table]:
     """:func:`pair_bases` over ``(unit offset, raw top attributes)``."""
     indexing: list[int] = []
     others: list[int] = []
@@ -84,7 +97,7 @@ def tops_bases(
         return {}
 
 
-def _unit_bases(info: Any) -> dict[int, int]:
+def _unit_bases(info: Any) -> dict[int, Table]:
     """The table of each unit that names none, by unit offset."""
     data = info.debug_addr_sec.stream.getvalue()
     order = "little" if info.config.little_endian else "big"
@@ -116,7 +129,7 @@ def install_address_bases(info: Any) -> Any:
     if info.debug_addr_sec is None:
         return info
     stock = info.get_addr
-    found: dict[int, int] | None = None
+    found: dict[int, Table] | None = None
 
     def get_addr(cu: Any, index: int) -> int:
         nonlocal found
@@ -134,8 +147,8 @@ def install_address_bases(info: Any) -> Any:
             if cu.cu_offset not in found:
                 raise
             width = cu["address_size"]
-            at = found[cu.cu_offset] + index * width
-            entry = info.debug_addr_sec.stream.getvalue()[at : at + width]
+            data = info.debug_addr_sec.stream.getvalue()
+            entry = found[cu.cu_offset].entry(data, index, width)
             if len(entry) != width:
                 raise
             return int.from_bytes(

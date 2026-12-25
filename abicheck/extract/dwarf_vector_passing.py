@@ -25,6 +25,7 @@ from typing import Any
 
 from ..dwarf_utils import attr_int, resolve_type_die, unit_producer, vector_byte_size
 from ..model.execution_cache import memoized
+from ..model.producer_switches import producer_words
 from .dwarf_optimizer_units import is_optimizer_producer
 from .dwarf_value_abi_trait import VALUE_ABI_TRAIT_UNKNOWN
 
@@ -92,7 +93,7 @@ def register_bytes(producer: str | None) -> tuple[int, int] | None:
     enable can hold, or ``None`` when it records no x86 switches."""
     if is_optimizer_producer(producer):
         return None  # of the whole link
-    switches = _effective((producer or "").split())
+    switches = _effective(producer_words(producer or ""))
     clang = "clang" in switches
     recorded = any(s.startswith("-grecord-") for s in switches)
     arch = [s[len("-march=") :] for s in switches if s.startswith("-march=")]
@@ -115,6 +116,8 @@ def register_bytes(producer: str | None) -> tuple[int, int] | None:
             most = 64
         elif name.startswith(("avx512", "avx5124", "avx10")):
             least = most = 64
+        elif name.startswith("avx256-"):
+            continue  # tunes code that uses AVX already
         elif name.startswith("avx") or name in _IMPLY_AVX:
             least, most = max(least, 32), max(most, 32)
         elif name in _MAY_IMPLY_AVX:

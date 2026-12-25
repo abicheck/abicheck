@@ -30,6 +30,7 @@ from ..model.debug_vocabulary import (
     NAMESPACE,
     RVALUE_REFERENCE,
 )
+from ..model.producer_switches import producer_words
 from .dwarf_optimizer_units import is_optimizer_producer
 from .dwarf_producer import unit_ranges
 from .elf_bulk_entries import symbols_of
@@ -96,7 +97,7 @@ def _debug_level(producer: str) -> int | None:
     An option without a level raises the level to 2 and never lowers it.
     """
     level: int | None = None
-    for option in producer.split():
+    for option in producer_words(producer):
         found = _LEVEL.fullmatch(option)
         if found is not None:
             level = int(found[1]) if found[1] else max(level or 0, 2)
@@ -123,8 +124,6 @@ def _marks_vtable(die: Any) -> bool:
     name = die.attributes.get("DW_AT_linkage_name")
     if die.tag == "DW_TAG_variable":
         return name is not None and name.value.startswith(b"_ZTV")
-    if die.tag == "DW_TAG_pointer_type":
-        return "DW_AT_type" not in die.attributes
     if die.tag not in _VTABLE_SCOPES or "DW_AT_byte_size" in die.attributes:
         return False
     inside = list(die.iter_children())
@@ -151,10 +150,14 @@ def omits_declarations(top: Any) -> bool:
     level = _debug_level(producer)
     if level is not None:
         return level == 1
-    declared = False
+    declared = marked = untyped = False
     for child in top.iter_children():
         own = child.attributes
         if _marks_vtable(child):
+            marked = True
+            continue
+        if child.tag == "DW_TAG_pointer_type" and "DW_AT_type" not in own:
+            untyped = True  # the marker's void *, or a parameter's
             continue
         if "DW_AT_type" in own or child.tag.endswith("_type"):
             return False
@@ -166,6 +169,8 @@ def omits_declarations(top: Any) -> bool:
         if child.tag == "DW_TAG_variable":
             return True  # every C and C++ variable has a type
         declared = declared or "DW_AT_decl_line" in own
+    if untyped and not marked:
+        return False
     if declared:
         # Only functions that take and return nothing, unless GCC was asked not
         # to record its options: then nothing says the types were not dropped.
@@ -181,7 +186,7 @@ def missing_words(unit: Any) -> dict[str, str]:
     if language is not None and language.value in _ASSEMBLER:
         return {}
     version = unit.header["version"]
-    options = _producer(top).split()
+    options = producer_words(_producer(top))
     found = {}
     if is_optimizer_producer(_producer(top)):
         found = {DEFINITIONS: "", FRONT_END: OPTIMIZER_TYPES}

@@ -37,7 +37,7 @@ from elftools.dwarf.structs import DWARFStructs
 from elftools.elf.elffile import ELFFile
 
 from ..model.debug_vocabulary import DEFINITIONS
-from .dwarf_address_base import AddressIndex, install_address_bases, tops_bases
+from .dwarf_address_base import AddressIndex, Table, install_address_bases, tops_bases
 from .dwarf_companion_files import (
     build_id,
     in_roots,
@@ -188,7 +188,7 @@ class LinkedDwarf:
         # Units that name types and strings of a missing file say nothing true.
         self._withheld = False
         self._order: list[int] | None = None
-        self._unnamed: dict[int, int] | None = None
+        self._unnamed: dict[int, Table] | None = None
         self._starts: list[int] = []
 
     # --- construction --------------------------------------------------------
@@ -561,16 +561,18 @@ class LinkedDwarf:
         width = unit.address_size
 
         def resolve(index: int) -> int:
-            base = self._unnamed_base(offset) if stated is None else stated
-            at = base + index * width
-            entry = self._addresses[at : at + width]
+            if stated is None:
+                entry = self._unnamed_base(offset).entry(self._addresses, index, width)
+            else:
+                at = stated + index * width
+                entry = self._addresses[at : at + width]
             if len(entry) != width:
                 raise ValueError(f"address index {index} is outside .debug_addr")
             return int.from_bytes(entry, self.order)  # type: ignore[arg-type]
 
         return resolve
 
-    def _unnamed_base(self, offset: int) -> int:
+    def _unnamed_base(self, offset: int) -> Table:
         if self._unnamed is None:
             region = self._regions[0]
             tops = (

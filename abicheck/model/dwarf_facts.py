@@ -26,6 +26,7 @@ from enum import StrEnum
 
 from .abi_fundamental import AbiFundamental
 from .fact import Fact
+from .producer_switches import producer_words
 
 
 @dataclass
@@ -190,7 +191,7 @@ class ToolchainInfo:
         ``-gno-record-gcc-switches``, records none, so an absent flag there
         says nothing about the build.
         """
-        return any(token.startswith("-") for token in self.producer_string.split())
+        return any(w.startswith("-") for w in producer_words(self.producer_string))
 
     @property
     def switches_known(self) -> bool:

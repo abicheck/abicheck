@@ -179,6 +179,14 @@ def _run(cmd: Sequence[object], cwd: Path) -> subprocess.CompletedProcess[str]:
         raise Unavailable(f"{Path(str(cmd[0])).name} did not finish") from exc
 
 
+def _says(pattern: re.Pattern[str], cmd: Sequence[object]) -> bool:
+    """Whether *cmd* explains its failure so; not when it does not finish."""
+    try:
+        return pattern.search(_run(cmd, Path.cwd()).stderr) is not None
+    except Unavailable:
+        return False
+
+
 def _checked(cmd: Sequence[object], cwd: Path) -> None:
     _raise_failure(cmd, _run(cmd, cwd))
 
@@ -466,8 +474,7 @@ def run_cell(
     # Like the cells, the probe links no libc: a cross compiler has none for a
     # second data model.
     if encoding.image == "elf" and toolchains.rejects_flags(tc, (*flags, "-nostdlib")):
-        said = _run([tc.cc, *flags, "-fsyntax-only", "-xc", "/dev/null"], Path.cwd())
-        absent = _NO_SWITCH.search(said.stderr)
+        absent = _says(_NO_SWITCH, [tc.cc, *flags, "-fsyntax-only", "-xc", os.devnull])
         result.status = "not-applicable" if absent else "unavailable"
         result.reason = f"{tc.id} rejects {flags}"
         return result
@@ -475,8 +482,8 @@ def run_cell(
     for attempt in count():
         result.unsupported = [c.name for c in constructs if c not in usable]
         if not usable:
-            probe = _run([tc.cc, *encoding.target, "-c", "-xc", os.devnull], work)
-            absent = _NO_BACKEND.search(probe.stderr)
+            command = [tc.cc, *encoding.target, "-fsyntax-only", "-xc", os.devnull]
+            absent = _says(_NO_BACKEND, command)
             result.status = "not-applicable" if absent else "unavailable"
             result.reason = f"{tc.id} compiles no construct for {encoding.name}"
             return result

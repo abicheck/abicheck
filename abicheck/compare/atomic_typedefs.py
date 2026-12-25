@@ -16,6 +16,7 @@ from ..model import AbiSnapshot
 from ..model.atomic_spelling import (
     is_atomic_spelling,
     leading_qualifiers,
+    qualified,
     with_typedefs_expanded,
     without_atomics,
 )
@@ -74,4 +75,4 @@ def _resolved(
             qualifiers += cv
         if is_atomic_spelling(name):
             atomic, name = True, without_atomics(name)
-    return (qualifiers + name, behind) if atomic else None
+    return (qualified(qualifiers, name), behind) if atomic else None

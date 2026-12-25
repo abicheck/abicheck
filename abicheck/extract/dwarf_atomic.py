@@ -22,6 +22,7 @@ from .extraction_limitations import record_vocabulary_gap
 __all__ = ["atomic_name"]
 
 _CV = frozenset({"DW_TAG_const_type", "DW_TAG_volatile_type"})
+_MAX_QUALIFIERS = 16
 #: GCC's own types have reserved names (``_Decimal64``, ``__int128``), keywords
 #: or several words.
 _USER_NAME = re.compile(r"(?!__|_[A-Z])[^\W\d]\w*")
@@ -31,7 +32,9 @@ def _is_lost_typedef(die: Any, cu: Any) -> bool:
     """Whether the element of the atomic type *die* is a base type that GCC
     gave the name of a typedef."""
     element = resolve_type_die(die, cu)
-    while element is not None and element.tag in _CV:
+    for _ in range(_MAX_QUALIFIERS):  # a malformed one may refer to itself
+        if element is None or element.tag not in _CV:
+            break
         element = resolve_type_die(element, element.cu)
     if element is None or element.tag != "DW_TAG_base_type":
         return False

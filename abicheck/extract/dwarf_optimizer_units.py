@@ -72,10 +72,13 @@ def member_function(die: Any, cu: Any) -> tuple[Any, Any]:
     function: Any = resolve_type_die(pointer, cu)
     this = next(c for c in function.iter_children() if c.tag == _PARAMETER)
     owner = resolve_type_die(resolve_type_die(this, cu), cu)
-    while owner is not None and owner.tag in _QUALIFIERS:
+    for _ in range(_MAX_QUALIFIERS):
+        if owner is None or owner.tag not in _QUALIFIERS:
+            return function, owner
         owner = resolve_type_die(owner, cu)
-    return function, owner
+    raise ValueError("the qualifiers of an object pointer do not end")
 
 
 _PARAMETER = "DW_TAG_formal_parameter"
+_MAX_QUALIFIERS = 16
 _QUALIFIERS = ("DW_TAG_const_type", "DW_TAG_volatile_type")

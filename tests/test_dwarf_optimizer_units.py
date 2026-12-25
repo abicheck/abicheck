@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -13,6 +15,7 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.dumper import dump
+from abicheck.extract import dwarf_optimizer_units
 from abicheck.extract.dwarf_linked import _string_table_header
 from abicheck.extract.dwarf_member_functions import ExportMatch, is_unemitted_structor
 from abicheck.extract.dwarf_optimizer_units import (
@@ -23,6 +26,11 @@ from abicheck.extract.dwarf_variable_alignment import _states_alignments
 from abicheck.extract.dwarf_vector_passing import register_bytes
 from abicheck.model import AbiSnapshot
 from abicheck.model.debug_vocabulary import FRONT_END, vocabulary_gaps
+
+_GNU_ELF = pytest.mark.skipif(
+    not sys.platform.startswith("linux") or shutil.which("objcopy") is None,
+    reason="Requires GCC and objcopy on an ELF host",
+)
 
 _CXX = """
 struct Base {{ int b; }};
@@ -93,6 +101,7 @@ def _build(home: Path, name: str, producer: str | None, **parts: str) -> AbiSnap
 _WITH = {"base": ": Base", "variadic": "int log(int, ...) { return 0; }"}
 
 
+@_GNU_ELF
 @pytest.mark.integration
 def test_what_a_link_time_unit_omits_is_unknown_not_absent(tmp_path: Path) -> None:
     old = _build(tmp_path, "old", "GNU GIMPLE 7.5.0", **_WITH)
@@ -106,6 +115,7 @@ def test_what_a_link_time_unit_omits_is_unknown_not_absent(tmp_path: Path) -> No
     assert use.is_variadic is None
 
 
+@_GNU_ELF
 @pytest.mark.integration
 @pytest.mark.parametrize("swapped", [False, True])
 def test_a_link_time_unit_and_a_full_one_state_one_library(
@@ -118,6 +128,24 @@ def test_a_link_time_unit_and_a_full_one_state_one_library(
     old, new = reversed(sides) if swapped else sides
     changes = compare(old, new).changes
     assert not [c for c in changes if c.symbol and not c.symbol.startswith("lib")]
+
+
+def test_a_member_pointer_whose_qualifiers_never_end_is_unreadable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ring = _Die("DW_TAG_const_type")
+    ring.offset = 7  # type: ignore[attr-defined]
+    this = _Die("DW_TAG_formal_parameter")
+    function = _Die("DW_TAG_subroutine_type", None, this)
+    pointer = _Die("DW_TAG_pointer_type")
+    member = _Die("DW_TAG_member", b"__pfn")
+    seen = iter([pointer, function, pointer])  # then the ring, for ever
+    monkeypatch.setattr(
+        dwarf_optimizer_units, "resolve_type_die", lambda *_: next(seen, ring)
+    )
+    die = _Die("DW_TAG_structure_type", None, member)
+    with pytest.raises(ValueError, match="do not end"):
+        dwarf_optimizer_units.member_function(die, None)
 
 
 class _Die:
@@ -185,6 +213,7 @@ def test_a_string_offsets_table_with_and_without_a_header(
     assert _string_table_header(before, base, order) == 0
 
 
+@_GNU_ELF
 @pytest.mark.integration
 def test_a_split_unit_whose_string_table_has_no_header(tmp_path: Path) -> None:
     found = []

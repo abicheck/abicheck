@@ -16,6 +16,7 @@ __all__ = [
     "canonical_atomics",
     "is_atomic_spelling",
     "leading_qualifiers",
+    "qualified",
     "with_typedefs_expanded",
     "without_atomics",
 ]
@@ -23,6 +24,7 @@ __all__ = [
 _CALL = re.compile(r"\b_Atomic ?\(([^()]*)\)")
 _WORD = re.compile(r"\b_Atomic ?")
 _CV = re.compile(r"^((?:const |volatile )*)(.*)$", re.S)
+_POINTER = re.compile(r"\*(?: const| volatile)*$")
 _REPEATED = re.compile(r"\b(const|volatile)(?: \1\b)+")
 
 
@@ -60,5 +62,17 @@ def with_typedefs_expanded(spelling: str, targets: Mapping[str, str]) -> str:
     if not targets:
         return spelling
     names = "|".join(map(re.escape, targets))
-    text = re.sub(rf"(?<![\w:])(?:{names})(?![\w:])", lambda m: targets[m[0]], spelling)
+    text = re.sub(
+        rf"(?<![\w:])((?:const |volatile )*)({names})(?![\w:])",
+        lambda m: qualified(m[1], targets[m[2]]),
+        spelling,
+    )
     return _REPEATED.sub(r"\1", text)
+
+
+def qualified(qualifiers: str, spelling: str) -> str:
+    """The type *spelling* with leading *qualifiers*, which on a pointer type
+    qualify the pointer and so follow its ``*``."""
+    if qualifiers and _POINTER.search(spelling):
+        return f"{spelling} {qualifiers.rstrip()}"
+    return qualifiers + spelling

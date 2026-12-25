@@ -221,6 +221,19 @@ def test_apple_clang_shares_the_silences_of_every_clang() -> None:
         assert construct.silence("apple-clang17-aarch64", ENCODING_BY_NAME["dwarf4"])
 
 
+def test_a_probe_that_does_not_finish_explains_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def hang(*_: object) -> None:
+        raise dwarf_catalog.Unavailable("cc did not finish")
+
+    monkeypatch.setattr(dwarf_catalog, "_run", hang)
+    monkeypatch.setattr(dwarf_catalog.toolchains, "rejects_flags", lambda *_: True)
+    encoding = ENCODING_BY_NAME["dwarf5"]
+    result = dwarf_catalog.run_cell(_FAKE, encoding, CONSTRUCTS[:1], Path())
+    assert result.status == "unavailable"
+
+
 def test_apple_clang_builds_only_mach_o(tmp_path: Path) -> None:
     apple = SimpleNamespace(id="apple-clang17", family="apple-clang", arch="aarch64")
     for encoding in ENCODINGS:

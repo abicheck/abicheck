@@ -57,9 +57,7 @@ def in_shared_vocabulary(
     if declared & {NAMESPACE, FRONT_END}:
         before, after = _told_apart(before, after)
     if declared & {ATOMIC, ATOMIC_TYPEDEFS}:
-        before, after = _with_shared_atomic_typedefs(
-            before, after, atomics, reworded=ATOMIC in declared
-        )
+        before, after = _with_shared_atomic_typedefs(before, after, atomics)
     return without_one_sided_definitions(
         with_undecided_alignments(after, before),
         with_undecided_alignments(before, after),
@@ -67,15 +65,13 @@ def in_shared_vocabulary(
 
 
 def _with_shared_atomic_typedefs(
-    old: AbiSnapshot, new: AbiSnapshot, atomics: list[AtomicTypedefs], reworded: bool
+    old: AbiSnapshot, new: AbiSnapshot, atomics: list[AtomicTypedefs]
 ) -> tuple[AbiSnapshot, AbiSnapshot]:
-    """*old* and *new* without the typedefs of atomic types one of them lost;
-    without any, once their uses are *reworded*."""
+    """*old* and *new* without the typedefs of atomic types one of them lost."""
     one_sided = old.declarations.typedefs.keys() ^ new.declarations.typedefs
     names = set[str]()
     for side in atomics:
-        names |= side.targets.keys() if reworded else side.targets.keys() & one_sided
-        names |= side.behind & one_sided
+        names |= (side.targets.keys() | side.behind) & one_sided
     return _without_typedefs(old, names), _without_typedefs(new, names)
 
 

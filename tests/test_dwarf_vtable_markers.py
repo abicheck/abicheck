@@ -51,3 +51,14 @@ def test_a_vtable_marker_is_no_declaration(
 ) -> None:
     top = _die("compile_unit", *children, producer=b"clang version 21.1.8", high_pc=16)
     assert omits_declarations(top) is omitted
+
+
+@pytest.mark.parametrize("producer", [b"GNU C17 13.3.0", b"clang version 18.1.3"])
+@pytest.mark.parametrize("line", [{}, {"decl_line": 1}])
+def test_a_void_pointer_without_a_marker_is_a_type(
+    producer: bytes, line: dict[str, int]
+) -> None:
+    function = _die("subprogram", name=b"f", low_pc=1, **line)
+    children = (function, _die("pointer_type", byte_size=8))
+    top = _die("compile_unit", *children, producer=producer, high_pc=16)
+    assert not omits_declarations(top)

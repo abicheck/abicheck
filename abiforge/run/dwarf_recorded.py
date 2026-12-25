@@ -87,9 +87,11 @@ def record(cell: str, directory: Path) -> CellResult:
         ).encode()
         with tarfile.open(directory / archive_name(cell), "w:xz") as archive:
             _add(archive, _MANIFEST, manifest)
-            for path in sorted(work.rglob("*")):
+            # Each attempt has a directory of its own; the last one was judged.
+            built = max(work.iterdir(), key=lambda attempt: int(attempt.name))
+            for path in sorted(built.rglob("*")):
                 if path.is_file() and path.suffix not in (".c", ".cpp", ".o"):
-                    _add(archive, path.relative_to(work).as_posix(), path.read_bytes())
+                    _add(archive, path.relative_to(built).as_posix(), path.read_bytes())
     return result
 
 

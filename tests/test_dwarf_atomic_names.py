@@ -63,3 +63,13 @@ def test_atomic_of_a_plain_typedef_is_kept(tag: str) -> None:
 def test_another_producer_names_base_types_as_it_likes() -> None:
     clang = "clang version 18.1.3"
     assert _spelled("complex", "DW_TAG_base_type", clang) == "_Atomic complex"
+
+
+@pytest.mark.parametrize("length", [1, 2])
+def test_qualifiers_that_refer_to_each_other_end(length: int) -> None:
+    cu = _unit("GNU C11 13.3.0")
+    ring = [_die("DW_TAG_const_type", cu) for _ in range(length)]
+    for at, die in enumerate(ring):
+        die.target = ring[at - 1]  # type: ignore[attr-defined]
+    atomic = _die("DW_TAG_atomic_type", cu, target=ring[0])
+    assert atomic_name(atomic, cu, "const ...") == "_Atomic const ..."

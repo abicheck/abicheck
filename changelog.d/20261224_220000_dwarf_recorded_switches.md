@@ -24,3 +24,11 @@
 - With `-fdebug-types-section`, GCC writes a typedef of an atomic type as a base
   type of that name. `_Atomic` is no longer added to it a second time, and the
   typedefs GCC leaves out are not reported as removed.
+- A changed typedef of an atomic type is reported when both libraries have the
+  typedef and only one build can write `_Atomic`. It was dropped from both.
+- Text inside a compiler argument, as in `-D NOTE=hi\ -mavx`, is no longer read
+  as a switch, and `-mavx256-split-unaligned-load` no longer counts as AVX.
+- A unit whose functions take only `void *` is no longer taken for one built
+  with `-g1` when GCC does not record its switches.
+- Malformed qualifier chains no longer hang the scan, and an address index past
+  the end of its table is no longer read from the next one.

@@ -95,6 +95,25 @@ def test_an_unpaired_unit_stays_unreadable() -> None:
     assert read_cu_units(info).code_ranges is None
 
 
+@pytest.mark.parametrize("beside", [False, True])
+def test_an_index_past_its_own_table_reads_no_other(beside: bool) -> None:
+    """The second table's header lies where a second entry of the first would."""
+    sections = _library(2)
+    offset, abbrev = sections["debug_abbrev"]
+    code = sections["debug_info"][1]
+    first = code.index(b"\1\0" + (0x10).to_bytes(4, "little"))
+    broken = code[: first + 1] + b"\1" + code[first + 2 :]
+    if beside:  # a type unit makes the linked reader answer
+        body = (5).to_bytes(2, "little") + bytes([2, 8]) + bytes(4)
+        body += b"signatur" + (24).to_bytes(4, "little") + bytes([2])
+        broken = len(body).to_bytes(4, "little") + body + broken
+        abbrev = abbrev[:-1] + bytes([2, 0x41, 0, 0, 0, 0])
+    sections["debug_info"] = (0, broken)
+    sections["debug_abbrev"] = (offset, abbrev)
+    info = dwarf_info(sections, arch="x64", address_size=8)
+    assert read_cu_units(info).code_ranges is None
+
+
 def test_a_unit_whose_range_list_indexes_a_table_keeps_the_order() -> None:
     data = _table(1) + _table(2) + _table(3)
     index = {"DW_AT_low_pc": AddressIndex(0)}

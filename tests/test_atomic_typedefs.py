@@ -13,6 +13,8 @@ from abicheck.checker import compare
 from abicheck.compare.atomic_typedefs import AtomicTypedefs
 from abicheck.dumper import dump
 from abicheck.model import AbiSnapshot
+from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.debug_vocabulary import ATOMIC, vocabulary_gaps
 
 _SOURCE = """
 typedef {t} Base; typedef _Atomic Base A; typedef const A CA; typedef A AA;
@@ -33,7 +35,9 @@ def _snap(**typedefs: str) -> AbiSnapshot:
     ("typedefs", "spelling", "plain"),
     [
         ({"A": "_Atomic int"}, "A *", "int *"),
-        ({"A": "_Atomic(int *)"}, "const A *", "const int * *"),
+        ({"A": "_Atomic(int *)"}, "const A *", "int * const *"),
+        ({"A": "const B", "B": "_Atomic(int *)"}, "A *", "int * const *"),
+        ({"A": "_Atomic(int *)"}, "const volatile A", "int * const volatile"),
         ({"A": "const B", "B": "_Atomic C", "C": "short"}, "A", "const short"),
         ({"A": "const B", "B": "_Atomic int"}, "const A *", "const int *"),
         ({"A": "_Atomic int"}, "ns::A *", "ns::A *"),
@@ -65,6 +69,26 @@ def _dump(home: Path, compiler: str, version: int, spelled: str) -> AbiSnapshot:
     command = [compiler, f"-gdwarf-{version}", "-shared", "-fPIC", source]
     subprocess.run([*command, "-o", library], check=True)
     return dump(library, [], [], "1", "c")
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [("int", "_Atomic long"), ("_Atomic(int *)", "long *"), ("int", "_Atomic(int *)")],
+)
+@pytest.mark.parametrize("swapped", [False, True])
+def test_a_typedef_both_sides_have_keeps_its_own_change(
+    before: str, after: str, swapped: bool
+) -> None:
+    sides = []
+    for target in (before, after):
+        snap = _snap(A=target)
+        if "_Atomic" not in target:
+            snap.dump_provenance = {"debug_vocabulary_gaps": [ATOMIC]}
+        sides.append(snap)
+    old, new = reversed(sides) if swapped else sides
+    assert vocabulary_gaps(old) != vocabulary_gaps(new)
+    kinds = [c.kind for c in compare(old, new).changes]
+    assert kinds == [ChangeKind.TYPEDEF_BASE_CHANGED]
 
 
 @pytest.mark.integration

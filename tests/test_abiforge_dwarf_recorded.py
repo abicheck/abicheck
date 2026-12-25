@@ -13,10 +13,12 @@ import io
 import json
 import tarfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from abiforge.run import dwarf_recorded
+from abiforge.model.dwarf_catalog import CONSTRUCTS
+from abiforge.run import dwarf_catalog, dwarf_recorded
 
 RECORDED = Path(__file__).parent / "fixtures" / "dwarf_recorded"
 
@@ -49,3 +51,33 @@ def test_a_recording_of_other_sources_is_stale(tmp_path: Path) -> None:
         packed.addfile(entry, io.BytesIO(manifest))
     result = dwarf_recorded.judge(archive, tmp_path / "work")
     assert (result.status, result.passed) == ("stale", False)
+
+
+@pytest.mark.parametrize("attempts", [1, 2, 11])
+def test_a_new_recording_holds_the_judged_attempt(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, attempts: int
+) -> None:
+    def run_cell(tc: object, encoding: object, constructs: object, work: Path):
+        for attempt in range(attempts):
+            for side in ("old", "new", "ref"):
+                home = work / str(attempt) / side
+                home.mkdir(parents=True)
+                (home / dwarf_catalog.LIBRARY).write_text(f"{attempt} {side}")
+        return dwarf_catalog.CellResult("gcc13", "dwarf5", checked=len(CONSTRUCTS))
+
+    def judge_cell(result, encoding, usable, work: Path):
+        read = [
+            (work / side / dwarf_catalog.LIBRARY).read_text()
+            for side in ("old", "new", "ref")
+        ]
+        assert read == [f"{attempts - 1} {side}" for side in ("old", "new", "ref")]
+        return result
+
+    tc = SimpleNamespace(id="gcc13")
+    monkeypatch.setattr(dwarf_recorded.toolchains, "build_toolchains", lambda: [tc])
+    monkeypatch.setattr(dwarf_catalog, "cross_toolchains", lambda: [])
+    monkeypatch.setattr(dwarf_catalog, "run_cell", run_cell)
+    monkeypatch.setattr(dwarf_catalog, "judge_cell", judge_cell)
+    dwarf_recorded.record("gcc13/dwarf5", tmp_path)
+    archive = tmp_path / dwarf_recorded.archive_name("gcc13/dwarf5")
+    assert dwarf_recorded.judge(archive, tmp_path / "work").status == "ok"
