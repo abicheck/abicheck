@@ -35,7 +35,7 @@ from abicheck.compare.template_surface import (
     strip_template_args,
 )
 from abicheck.compare.typedef_respelling import elided_default_templates
-from abicheck.compare.uninstantiated_records import graph_defined_templates
+from abicheck.compare.uninstantiated_records import graph_min_args
 from abicheck.diff_helpers import make_change
 from abicheck.model.availability import FactStatus
 from abicheck.model.change_catalog.kinds import ChangeKind
@@ -166,12 +166,19 @@ def collect_arity_observations(
         obs.add(stem, kind, arity, "type")
         if t.origin == ScopeOrigin.PUBLIC_HEADER:
             obs.is_public.confirm(stem)
-    # The headers' own count, for a dependency's template too.
-    in_graph = graph_defined_templates(snap)
+    # The headers' own count, for a dependency's template too. A name that lacks
+    # its inline namespace takes the count only if one template can have it.
+    in_graph = graph_min_args(snap)
+    loose: dict[tuple[str, ...], set[str]] = {}
+    for template in in_graph:
+        loose.setdefault(strip_inline_abi_namespaces(template), set()).add(template)
     for stem, kinds in obs.arities.items():
-        least = in_graph.get(strip_inline_abi_namespaces(stem))
-        if least is not None and ArityEvidence.EXACT_PATTERN not in kinds:
-            kinds[ArityEvidence.EXACT_PATTERN].add(least)
+        names = loose.get(strip_inline_abi_namespaces(stem), set())
+        name = stem if stem in names else next(iter(names), "")
+        if ArityEvidence.EXACT_PATTERN in kinds or not name:
+            continue
+        if name == stem or len(names) == 1:
+            kinds[ArityEvidence.EXACT_PATTERN].add(in_graph[name])
     return obs
 
 

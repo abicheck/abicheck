@@ -14,9 +14,12 @@ import pytest
 
 from abicheck.compare.implicit_member_surface import drop_orphan_implicit_members
 from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
-from abicheck.compare.typedef_respelling import elided_default_templates
+from abicheck.compare.template_pattern_arity import (
+    ArityEvidence,
+    collect_arity_observations,
+)
+from abicheck.compare.typedef_respelling import elided_default_templates, template_like
 from abicheck.compare.uninstantiated_records import (
-    graph_defined_templates,
     spelling_key,
     uninstantiated,
     unmeasured_pair_changes,
@@ -103,6 +106,16 @@ def test_another_scope_does_not_identify_the_type(spelled: str, encoded: str) ->
     assert spelling_match(spelled, encoded) in (None, SpellingMatch.TEMPLATE)
 
 
+@pytest.mark.parametrize(
+    ("spelling", "answer"),
+    [("Box<int> &", True), ("float4", True), ("int", False), ("const char *", False)],
+)
+def test_only_a_template_or_a_user_type_can_be_respelled(
+    spelling: str, answer: bool
+) -> None:
+    assert template_like(spelling) is answer
+
+
 @needs_demangler
 @pytest.mark.parametrize(
     ("others", "paired"),
@@ -149,19 +162,34 @@ def test_an_elided_default_is_not_a_mandatory_parameter() -> None:
     assert not elided_default_templates(side("Box<float> &"), side("Box<double, 1> &"))
 
 
-@pytest.mark.parametrize(("other", "count"), [(1, 1), (2, None)])
-def test_inline_namespaces_share_a_count_only_if_they_agree(
-    other: int, count: int | None
+@pytest.mark.parametrize(
+    ("scopes", "stem", "count"),
+    [
+        (("_V1", "_V2"), "sdk::_V1::item", 1),
+        (("_V1", "_V2"), "sdk::_V2::item", 2),
+        (("_V1", "_V2"), "sdk::item", None),  # either one
+        (("_V2",), "sdk::item", 2),
+        (("_V2",), "sdk::_V1::item", 2),  # the namespace was bumped
+        (("_V1", "_V2"), "other::item", None),
+    ],
+)
+def test_a_template_has_the_count_of_its_own_inline_namespace(
+    scopes: tuple[str, ...], stem: str, count: int | None
 ) -> None:
-    def node(scope: str, least: int) -> tuple[str, str, dict[str, object]]:
-        attrs: dict[str, object] = {"defined": True, "min_args": least}
-        return f"template_decl://sdk::{scope}::item", "template_decl", attrs
-
-    for nodes in itertools.permutations([node("_V1", 1), node("_V2", other)]):
-        snapshot = _snapshot(
-            _record(ScopeOrigin.UNKNOWN, opaque=True), surface_graph=_graph(*nodes)
+    nodes = [
+        (
+            f"template_decl://sdk::{scope}::item",
+            "template_decl",
+            {"defined": True, "min_args": int(scope[-1])},
         )
-        assert graph_defined_templates(snapshot) == {("sdk", "item"): count}
+        for scope in scopes
+    ]
+    for order in itertools.permutations(nodes):
+        record = RecordType("item<1>", "class", qualified_name=f"{stem}<1>")
+        snapshot = _snapshot(record, surface_graph=_graph(*order))
+        kinds = collect_arity_observations(snapshot, []).arities[stem]
+        expected = set() if count is None else {count}
+        assert set(kinds.get(ArityEvidence.EXACT_PATTERN, ())) == expected
 
 
 def _snapshot(record: RecordType, **facts: object) -> AbiSnapshot:

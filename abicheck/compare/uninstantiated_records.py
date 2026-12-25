@@ -80,43 +80,37 @@ def template_of(spelling: str) -> str | None:
     return spelling[:cut]
 
 
-def graph_defined_templates(
-    snapshot: AbiSnapshot,
-) -> dict[tuple[str, ...], int | None]:
+def graph_defined_templates(snapshot: AbiSnapshot) -> frozenset[tuple[str, ...]]:
     """The specialized class templates that the header graph proves defined, as
-    scopes without inline namespaces, with the arguments that a use must write.
+    scopes without inline namespaces.
 
-    Two templates that differ only in an inline namespace (``v1::Box`` and
-    ``v2::Box``) share a key, so a count they disagree on is ``None``.
-
-    A template's own node says both. A graph from an older version has only the
-    implicit instantiations of the primary template: no argument count.
+    A template's own node says so. A graph from an older version has only the
+    implicit instantiations of the primary template.
     """
     graph = getattr(snapshot, "surface_graph", None)
-    if graph is None:
-        return {}
-    found: dict[tuple[str, ...], int | None] = {}
-    counts: dict[tuple[str, ...], set[int]] = {}
-    for node in graph.nodes:
-        attrs = node.attrs or {}
+    found = {strip_inline_abi_namespaces(t) for t in graph_min_args(snapshot)}
+    for node in graph.nodes if graph is not None else ():
         if (
-            node.kind == "template_decl"
-            and attrs.get("defined")
-            and "min_args" in attrs
-        ):
-            counts.setdefault(strip_inline_abi_namespaces(node.label), set()).add(
-                attrs["min_args"]
-            )
-        elif (
             node.kind == "template_instantiation"
-            and attrs.get("instantiated_from") == "primary"
+            and (node.attrs or {}).get("instantiated_from") == "primary"
         ):
             template = template_of(spelling_key(node.label))
             if template is not None:
-                found[strip_inline_abi_namespaces(template)] = None
-    for template_key, least in counts.items():
-        found[template_key] = min(least) if len(least) == 1 else None
-    return found
+                found.add(strip_inline_abi_namespaces(template))
+    return frozenset(found)
+
+
+def graph_min_args(snapshot: AbiSnapshot) -> dict[str, int]:
+    """The arguments that a use must write, for each class template that the
+    header graph proves defined, by qualified name."""
+    graph = getattr(snapshot, "surface_graph", None)
+    return {
+        node.label: node.attrs["min_args"]
+        for node in (graph.nodes if graph is not None else ())
+        if node.kind == "template_decl"
+        and (node.attrs or {}).get("defined")
+        and "min_args" in node.attrs
+    }
 
 
 def template_defined(snapshot: AbiSnapshot, template: str) -> bool:
