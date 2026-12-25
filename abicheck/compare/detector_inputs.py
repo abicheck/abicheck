@@ -462,6 +462,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "class_template_min_args": _TEMPLATE_DEFINED,
             "class_template_defined": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
             "canonical_ir": _CANONICAL,

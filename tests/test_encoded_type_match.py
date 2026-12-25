@@ -13,7 +13,11 @@ import pytest
 from abicheck.compare.implicit_member_surface import drop_orphan_implicit_members
 from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
 from abicheck.compare.typedef_respelling import elided_default_templates
-from abicheck.compare.uninstantiated_records import spelling_key, uninstantiated
+from abicheck.compare.uninstantiated_records import (
+    spelling_key,
+    uninstantiated,
+    unmeasured_pair_changes,
+)
 from abicheck.idioms import _is_pointer
 from abicheck.model import AbiSnapshot, Function
 from abicheck.model.encoded_type_match import SpellingMatch, spelling_match
@@ -220,6 +224,18 @@ def test_a_partial_specialization_is_the_one_the_other_side_instantiates(
     snapshot = _snapshot(record, class_template_defined={}, surface_graph=own)
     peer = _snapshot(record, class_template_defined={}, surface_graph=other)
     assert uninstantiated(snapshot, record, peer) is (here and there == "#T *")
+
+
+@pytest.mark.parametrize("listed", [{}, None, {"sdk::_V1::item": 0}])
+def test_a_lost_definition_needs_a_side_that_lists_the_template(
+    listed: dict[str, int] | None,
+) -> None:
+    """An older baseline names no template, so it proves none undefined."""
+    record = _record(ScopeOrigin.UNKNOWN, opaque=True)
+    old = _snapshot(record, class_template_defined={}, surface_graph=_graph(DEFINED))
+    new = _snapshot(record, class_template_defined={}, class_template_min_args=listed)
+    changes = unmeasured_pair_changes(old, new, record, record)
+    assert bool(changes) is bool(listed)
 
 
 def test_a_nonpublic_specialization_that_gains_its_definition_adds_no_members() -> None:

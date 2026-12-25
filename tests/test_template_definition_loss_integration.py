@@ -10,12 +10,12 @@ a template parameter list: a respelled parameter explains one template only.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+
+from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 pytestmark = pytest.mark.integration
 
@@ -28,7 +28,7 @@ LIBRARY = '#include "lib.h"\nvoid f(Box<int> *) {}\n'
 
 
 def _report(tmp_path: Path, backend: str, *sides: dict[str, str]) -> dict[str, object]:
-    command = [sys.executable, "-m", "abicheck.cli", "compare"]
+    command = abicheck_command("compare")
     for name, files in zip(("old", "new"), sides, strict=True):
         directory = tmp_path / name
         directory.mkdir()
@@ -45,7 +45,7 @@ def _report(tmp_path: Path, backend: str, *sides: dict[str, str]) -> dict[str, o
         [*command, "-o", f"json={out}"],
         check=False,
         capture_output=True,
-        env={**os.environ, "ABICHECK_AST_FRONTEND": backend},
+        env=abicheck_env({"ABICHECK_AST_FRONTEND": backend}),
     )
     report: dict[str, object] = json.loads(out.read_text())
     return report

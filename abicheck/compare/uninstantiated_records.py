@@ -218,14 +218,16 @@ def unmeasured_pair_changes(
     side, or ``None`` when both sides were measured (or are plainly opaque).
 
     Nothing structural can be compared, and ``diff_layout`` says so. One change
-    is still certain: the new headers name the type and no longer define its
-    template, so consumers that instantiated the type cannot any more.
+    is still certain: the new headers declare the template and no longer define
+    it, so consumers that instantiated the type cannot any more. A side that does
+    not list the template (a baseline from an older version) proves nothing.
     """
     if uninstantiated(new, new_rec, old):
         return []
     if not uninstantiated(old, old_rec, new):
         return None
-    if not new_rec.is_opaque:
+    template = template_of(specialization_spelling(new_rec))
+    if not new_rec.is_opaque or template not in (new.class_template_min_args or {}):
         return []
     return [became_opaque(new_rec.name, old_rec, new_rec)]
 
