@@ -397,6 +397,14 @@ class _Names:
         )
 
 
+def _without_vtable(entity: Entity) -> bool:
+    """Whether *entity* is known to have no virtual function."""
+    if entity.kind != "class":
+        return True
+    fact = entity.declared.vtable_fact
+    return fact is not None and fact.is_present and not fact.value
+
+
 class RenamedTypes:
     """The types that kept the name a caller writes and are declared alike.
 
@@ -444,7 +452,7 @@ class RenamedTypes:
         return (
             len(was) == len(now) == 1
             and now[0].name == after
-            and not getattr(was[0].declared, "vtable", None)
+            and _without_vtable(was[0])
             and names.alike(was[0], now[0])
         )
 
@@ -533,6 +541,11 @@ def _slots(
                 )
 
 
+def _spelled(*names: str) -> re.Pattern[str]:
+    """Any of *names* as a whole name in the text of a type."""
+    return re.compile(rf"(?<!\w)(?<!::)(?:{'|'.join(map(re.escape, names))})(?!\w)")
+
+
 def _boundary_changes(
     old: ScopeLookup, new: ScopeLookup, retargeted: Mapping[str, tuple[Entity, Entity]]
 ) -> Iterator[Change]:
@@ -549,21 +562,22 @@ def _boundary_changes(
     }
     if not moved:
         return
+    # A name in full, and with it the short form its own scope may write.
+    spellings = {
+        name: (_spelled(name), _spelled(name, name.rpartition("::")[2]))
+        for name in moved
+    }
     seen = set()
     for kind, scope, symbol, (before, known), (after, resolved) in _slots(old, new):
         answers = [f.value for f in (known, resolved) if f is not None and f.is_present]
         if len(answers) == 2 and all(answers) and answers[0] != answers[1]:
             continue
         for name, (was, now) in moved.items():
-            parent, _, leaf = name.rpartition("::")
+            parent = name.rpartition("::")[0]
             home = was.name.rpartition("::")[0]
             inside = f"{scope}::".startswith(f"{home}::")
             within = not parent or f"{scope}::".startswith(f"{parent}::")
-            spelled = re.compile(
-                rf"(?<!\w)(?<!::)(?:{re.escape(name)}"
-                + (rf"|{re.escape(leaf)}" if within and not inside else "")
-                + r")(?!\w)"
-            )
+            spelled = spellings[name][within and not inside]
             if (
                 spelled.search(before)
                 and spelled.search(after)

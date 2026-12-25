@@ -194,7 +194,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.short_names::ScopeLookup._functions::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.short_names::_boundary_changes::affix.startswith:f'{home}::'": "spelling",
     "abicheck.compare.short_names::_boundary_changes::affix.startswith:f'{parent}::'": "spelling",
-    "abicheck.compare.short_names::_boundary_changes::re:f'(?<!\\\\w)(?<!::)(?:{re.escape(name)}' + (f'|{re.escape(leaf)}' if wi...": "spelling",
+    "abicheck.compare.short_names::_spelled::re:f\"(?<!\\\\w)(?<!::)(?:{'|'.join(map(re.escape, names))})(?!\\\\w)\"": "spelling",
     "abicheck.compare.short_names::_slots::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.type_identity_changes::_function_changes::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.type_identity_changes::identity_change::re:f'(?:\\\\w+::)*{re.escape(leaf)}(?!\\\\w)'": "spelling",
