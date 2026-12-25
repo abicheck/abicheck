@@ -192,6 +192,7 @@ def _param_signature(params: Sequence[str]) -> tuple[str, ...]:
     )
 
 
+_TYPE_KEYWORDS = frozenset({"const", "volatile", "class", "struct", "union"})
 _NAME = re.compile(r"(?:[A-Za-z_]\w*::)*[A-Za-z_]\w*")
 #: Expansion rounds for a typedef whose target is itself a typedef.
 _TYPEDEF_DEPTH = 4
@@ -257,9 +258,10 @@ def demangled_params(demangled: str) -> tuple[str, ...] | None:
 
 def _placeholder(
     key: str, typedefs: Mapping[str, str]
-) -> tuple[str, str, tuple[str, ...]] | None:
-    """``(marker, qualified scope, parameter signature)`` of a castxml
-    placeholder key, or ``None`` for any other spelling."""
+) -> tuple[str, str, tuple[str, ...], frozenset[int]] | None:
+    """``(marker, qualified scope, parameter signature, positions that take the
+    class itself)`` of a castxml placeholder key, or ``None`` for any other
+    spelling."""
     if is_synthetic_ctor_key(key):
         body = key[len(SYNTHETIC_CTOR_KEY_PREFIX) :]
         paren = body.find("(")
@@ -270,23 +272,29 @@ def _placeholder(
             _expand_typedefs(p, scope, typedefs)
             for p in split_top_level(body[paren + 1 : -1])
         ]
-        return _CTOR, scope, _param_signature(params)
+        own = frozenset(i for i, p in enumerate(params) if _is_class(p, scope))
+        return _CTOR, scope, _param_signature(params), own
     if is_synthetic_dtor_key(key) and len(key) > 1:
-        return _DTOR, key[1:], ()
+        return _DTOR, key[1:], (), frozenset()
     return None
 
 
-def _may_name(declared: tuple[str, ...], encoded: tuple[str, ...], owner: str) -> bool:
+def _is_class(param: str, owner: str) -> bool:
+    """Whether *param*, with its scopes, is the class *owner* or an indirection
+    to it. Another scope's type of the same name is not, and neither is a
+    template argument."""
+    names = [n for n in _NAME.findall(param) if n not in _TYPE_KEYWORDS]
+    return "<" not in param and names in ([owner], [owner.rsplit("::", 1)[-1]])
+
+
+def _may_name(
+    declared: tuple[str, ...], own: frozenset[int], encoded: tuple[str, ...]
+) -> bool:
     """Whether some reading of the declared parameters is the encoded types: an
-    alias can name anything but the constructor's own class *owner*."""
-    own = owner.rsplit("::", 1)[-1]
-
-    def names_own(spelling: str) -> bool:
-        return any(n.rsplit("::", 1)[-1] == own for n in _NAME.findall(spelling))
-
+    alias can name anything, the class itself (at *own*) only itself."""
     return len(declared) == len(encoded) and all(
-        a == b or (spelling_match(a, b) is not None and names_own(a) == names_own(b))
-        for a, b in zip(declared, encoded)
+        a == b or (i not in own and spelling_match(a, b) is not None)
+        for i, (a, b) in enumerate(zip(declared, encoded))
     )
 
 
@@ -308,11 +316,12 @@ def resolve_special_member_linker_names(
     module docstring). Pure function of its inputs and independent of their
     order."""
     declared: dict[tuple[str, str], list[tuple[int, tuple[str, ...]]]] = {}
+    takes_class: dict[int, frozenset[int]] = {}
     for idx, fn in enumerate(functions):
         parsed = _placeholder(fn.mangled, typedefs or {})
         if parsed is None:
             continue
-        marker, scope, decl_sig = parsed
+        marker, scope, decl_sig, takes_class[idx] = parsed
         if "<" in scope:
             continue  # a template: the mangling spells its owner differently
         declared.setdefault((marker, scope), []).append((idx, decl_sig))
@@ -332,7 +341,6 @@ def resolve_special_member_linker_names(
 
     out: dict[int, SpecialMemberLinkerNames] = {}
     for owner_key, decls in declared.items():
-        owner = owner_key[1]
         fams = by_owner.get(owner_key, [])
         edges = [
             (idx, fam)
@@ -354,7 +362,9 @@ def resolve_special_member_linker_names(
             and fam.canonical not in paired
             and _names_encoded(dsig, fsig)
             and not any(
-                other != idx and other not in paired and _may_name(osig, fsig, owner)
+                other != idx
+                and other not in paired
+                and _may_name(osig, takes_class[other], fsig)
                 for other, osig in decls
             )
         ]

@@ -126,6 +126,10 @@ def test_only_a_template_or_a_user_type_can_be_respelled(
         (("const Pair&",), False),  # an alias of Box<float, 2>
         (("const Box<Real>&",), False),
         (("const Box<float,2>&",), False),  # the export's own declaration
+        (("const Box<float,opts::S>&",), False),  # a constant, not the class
+        (("const Box<float,S>&",), False),
+        (("const opts::S&",), False),  # an alias in another scope
+        (("const class ::S&",), True),
     ],
 )
 def test_an_elided_constructor_argument_needs_the_only_candidate(
