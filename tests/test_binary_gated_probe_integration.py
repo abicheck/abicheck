@@ -98,6 +98,8 @@ class Probe:
     #: The minimum C++ standard of each side's matrix (``rich="matrix"``).
     cxx_floor: tuple[int, int] = (17, 17)
     client_body: str | None = None
+    #: The text of a second public header, ``b.h``, on each side that has one.
+    second_header: tuple[str | None, str | None] = (None, None)
 
 
 def _inline(
@@ -273,6 +275,25 @@ PROBES: dict[str, Probe] = {
         "struct S { virtual ~S(); virtual int area() const noexcept; int w; };",
         "S::~S() {}\nint S::area() const { return w; }",
         "S::~S() {}\nint S::area() const noexcept { return w; }",
+    ),
+    "func_became_consteval": _inline(
+        "constexpr int f(int x) { return x + 1; }\nint anchor();",
+        "consteval int f(int x) { return x + 1; }\nint anchor();",
+        "int anchor() { return f(1); }",
+        header_flags=("--set", "compile.std=c++20"),
+    ),
+    # The declarations stay, so only the list of files shows the loss.
+    "public_header_removed": _inline(
+        "#pragma once\nint f(int);",
+        "#pragma once\nint f(int);\nint g(int);",
+        "int f(int x) { return x; }\nint g(int x) { return x; }",
+        second_header=("#pragma once\nint g(int);", None),
+    ),
+    "public_include_removed": _inline(
+        '#pragma once\n#include "b.h"\nint f(int);',
+        "#pragma once\nint f(int);",
+        '#include "b.h"\nint f(int x) { return x; }\nint g(int x) { return x; }',
+        second_header=("#pragma once\nint g(int);", "#pragma once\nint g(int);"),
     ),
     "public_macro_removed": _inline(
         "#define LIB_MAX 8\nint f(int);",
@@ -514,6 +535,9 @@ def _materialize(kind: str, probe: Probe, root: Path) -> tuple[Path, Path, Path,
             include_line = '#include "a.h"\n' if probe.include_header else ""
             src.write_text(include_line + body + "\n")
             include = d
+            second_header = probe.second_header[tag == "v2"]
+            if second_header is not None:
+                (d / "b.h").write_text(second_header + "\n")
         units = [(src, _defines(probe.new_defines) if tag == "v2" else ())]
         if probe.second_src is not None:
             second = d / "b.cpp"
@@ -584,6 +608,9 @@ def _write_matrix(
 def _rich_args(probe: Probe, old: Path, new: Path) -> list[str]:
     """The richer run's evidence beyond the headers (see ``Probe.rich``)."""
     args = [*probe.header_flags, *(f"-D{m}" for m in probe.parse_defines)]
+    for side, library in (("old", old), ("new", new)):
+        if (second := library.parent / "b.h").is_file():
+            args += ["--header", f"{side}={second}"]
     if probe.rich == "sources":
         args += ["--sources", f"old={old.parent}", "--sources", f"new={new.parent}"]
         args += ["--depth", "source"]
