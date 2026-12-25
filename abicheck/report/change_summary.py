@@ -344,11 +344,16 @@ def fold_shared_declarations(
                     key = (str(entry.get("symbol") or ""), position)
                     found = own.setdefault(group, {})
                     found[key] = found.get(key, 0) + 1
-        for row in counts.rows:
-            for op in _OPERATIONS:
-                group = (row.entity, op)
-                if getattr(row, op) != listed.get(group, 0):
-                    unaccounted.add(group)
+        counted = {
+            (row.entity, op): getattr(row, op)
+            for row in counts.rows
+            for op in _OPERATIONS
+        }
+        unaccounted.update(
+            group
+            for group in counted.keys() | listed.keys()
+            if counted.get(group, 0) != listed.get(group, 0)
+        )
         for group, keys in own.items():
             for key, n in keys.items():
                 per_key.setdefault(group, {}).setdefault(key, []).append(n)

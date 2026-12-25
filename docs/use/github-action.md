@@ -322,7 +322,8 @@ Beside the verdict headline and the breaking/needs-review/safe counts:
 
 * **Evidence** — the producer's own confidence, the analysis depth the run
   reached (`binary`, `headers`, `build` or `source`) and the evidence sources
-  it actually had. When the report states no confidence,
+  it actually had. A build or source layer collected only in part, or whose
+  extraction failed, is listed separately as incomplete. When the report states no confidence,
   none is shown; a confidence level is never invented.
 * **Limits on what was checked** — the comparison's own
   `coverage_warnings`, expanded by default.

@@ -110,6 +110,9 @@ class EvidenceSummary:
     effective_depth: str | None = None
     #: Every evidence source the comparison actually had.
     evidence_tiers: tuple[str, ...] = ()
+    #: L3/L4/L5 layers recorded as ``partial``. That covers a subset of the
+    #: inputs and a failed extraction alike, so they are never listed as held.
+    incomplete_layers: tuple[str, ...] = ()
     #: The producer's ``coverage_warnings`` **minus** the routine
     #: detector-disablement notes, which are reported structurally by
     #: :attr:`detector_gaps` instead. See :func:`_material_warnings`.
@@ -161,6 +164,7 @@ class EvidenceSummary:
             self.confidence
             or self.analysis_depth
             or self.evidence_tiers
+            or self.incomplete_layers
             or self.coverage_warnings
             or self.detector_gaps
             or self.analysis_caveats
@@ -242,12 +246,8 @@ def _str_tuple(value: object) -> tuple[str, ...]:
     return tuple(str(v) for v in value if v is not None and str(v).strip())
 
 
-#: ``layer_coverage`` states of a layer the comparison had facts from.
-_COLLECTED = frozenset({"present", "partial"})
-
-
-def _source_layers(report: Mapping[str, object]) -> tuple[str, ...]:
-    """The collected L3/L4/L5 layers. ``evidence_tiers`` lists only the
+def _source_layers(report: Mapping[str, object], status: str) -> tuple[str, ...]:
+    """The L3/L4/L5 layers whose coverage is *status*. ``evidence_tiers`` lists only the
     binary, debug-info and header sources; the rest is in ``layer_coverage``,
     whose tokens (``L4_source_abi``) are reduced to the ``L4`` label key."""
     rows = report.get("layer_coverage")
@@ -256,7 +256,7 @@ def _source_layers(report: Mapping[str, object]) -> tuple[str, ...]:
     tokens = (
         str(row.get("layer") or "").split("_", 1)[0]
         for row in rows
-        if isinstance(row, Mapping) and row.get("status") in _COLLECTED
+        if isinstance(row, Mapping) and row.get("status") == status
     )
     return tuple(dict.fromkeys(t for t in tokens if t in ("L3", "L4", "L5")))
 
@@ -283,9 +283,13 @@ def evidence_summary(report: Mapping[str, object]) -> EvidenceSummary:
         effective_depth=_effective_depth(report),
         evidence_tiers=tuple(
             dict.fromkeys(
-                (*_str_tuple(report.get("evidence_tiers")), *_source_layers(report))
+                (
+                    *_str_tuple(report.get("evidence_tiers")),
+                    *_source_layers(report, "present"),
+                )
             )
         ),
+        incomplete_layers=_source_layers(report, "partial"),
         coverage_warnings=material,
         detector_disablement_warnings=disablement,
         detector_gaps=gaps,

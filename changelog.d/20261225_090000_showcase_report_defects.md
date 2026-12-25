@@ -12,6 +12,7 @@
 - **PR comment: the analysis depth is the one the run reached** — it reads
   `analysis_assurance.effective_depth` (`binary`, `headers`, `build`, `source`)
   instead of the header tier, and lists the collected build and source evidence.
+  A partially collected layer is named as incomplete.
 - **Release PR comment: a declaration several libraries share is counted once**
   — one function removed from a common header counted once per library in "What
   changed". The table states how many findings repeat it; `change_counts` in the

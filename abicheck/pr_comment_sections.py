@@ -197,6 +197,11 @@ def _evidence_block(model: CommentModel) -> list[str]:
             f"`{escape_cell(tier_label(t))}`" for t in ev.evidence_tiers
         )
         first.append(f"Evidence: {sources}")
+    if ev.incomplete_layers:
+        layers = ", ".join(
+            f"`{escape_cell(tier_label(t))}`" for t in ev.incomplete_layers
+        )
+        first.append(f"Incomplete evidence: {layers}")
     if first:
         out += ["> " + " · ".join(first), ""]
     # Never collapsed or capped: each one says part of the comparison did

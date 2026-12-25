@@ -296,7 +296,10 @@ def test_the_comment_states_the_reached_depth_and_its_sources(
     assert f"Analysis depth: `{depth}`" in body
     assert "header_aware" not in body
     assert "L3 build data" in body
-    assert ("L4 source facts" in body) is (status != "not_collected")
+    # A partial row may be a failed extraction: named, never as evidence held.
+    evidence, _, incomplete = body.partition("Incomplete evidence: ")
+    assert ("L4 source facts" in evidence) is (status == "present")
+    assert ("L4 source facts" in incomplete) is (status == "partial")
 
 
 def test_a_report_without_assurance_keeps_its_headline_tier() -> None:
@@ -392,3 +395,31 @@ def test_two_findings_about_one_function_in_one_library_stay_two() -> None:
 def test_a_group_the_surface_list_does_not_account_for_is_not_folded() -> None:
     odd = _member(["func_return_changed"] * 2, counted=["func_return_changed"])
     assert _modified([odd, _member(["func_return_changed"])]) == 2
+
+
+def test_a_member_that_counted_nothing_in_a_group_blocks_its_folding() -> None:
+    """A listed finding its member did not count must not be subtracted."""
+    changed = ["func_return_changed"]
+    uncounted = _member(changed, counted=[])
+    assert _modified([_member(changed), uncounted]) == 1
+
+
+def test_an_aggregate_with_a_missing_target_keeps_the_repeat_note(
+    tmp_path: Path,
+) -> None:
+    _, release = _functions_removed(tmp_path, {"liba": "sdk.h", "libb": "sdk.h"})
+    (tmp_path / "linux.json").write_text(json.dumps(release), encoding="utf-8")
+    targets = [
+        {
+            "target_id": name,
+            "state": "analyzed",
+            "compatibility_verdict": "BREAKING",
+            "report_path": f"{name}.json",
+        }
+        for name in ("linux", "gone")
+    ]
+    document = {"aggregate_schema_version": "1.4", "targets": targets}
+    summary = build_model(document, report_dir=tmp_path).change_summary
+    assert summary is not None
+    assert summary.exact is False
+    assert summary.repeated == 2
