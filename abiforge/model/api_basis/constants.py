@@ -70,9 +70,28 @@ C_FIXTURES: dict[str, Fixture] = {
     ),
     "release": Fixture(
         _MACRO,
-        "#define CN_VERSION_MINOR 4\nint cn_minor(void);",
+        "#define CN_VERSION_MAJOR 2\n#define CN_VERSION_MINOR 4\n"
+        "#define CN_VERSION_PATCH 0\nint cn_minor(void);",
         "r += cn_minor() >= CN_VERSION_MINOR;",
         "int cn_minor(void) { return 9; }",
+    ),
+    # The library reads what the client passes: a version of a format, which is
+    # named as the number of a release is.
+    "format": Fixture(
+        _MACRO,
+        "#define CN_CONFIG_VERSION 1\nint cn_load(int version);",
+        "r += cn_load(CN_CONFIG_VERSION);",
+        "int cn_load(int version) { return version * 10; }",
+    ),
+    "span": Fixture(
+        _MACRO,
+        "#define CN_SPAN (8 + 4)",
+        "r += CN_SPAN * 2;",
+    ),
+    "stride": Fixture(
+        _MACRO,
+        "#define _CN_STEP 4\n#define CN_STRIDE (_CN_STEP * 2)",
+        "r += CN_STRIDE;",
     ),
     "ready": Fixture(
         "variable", "extern int cn_ready;", "r += cn_ready;", "int cn_ready = 4;"
@@ -158,11 +177,33 @@ C_EDITS: tuple[ApiEdit, ...] = (
         "macro_value_changed",
         "release",
         "accepts",
-        "The number of the release the client was compiled against. A comparison "
-        "with it is meant to hold for every later release",
+        "The number of the release the client was compiled against, one of the "
+        "three its header states. A comparison with it is meant to hold for every "
+        "later release",
         "#define CN_VERSION_MINOR 4",
         "#define CN_VERSION_MINOR 5",
         "PUBLIC_MACRO_VERSION_CHANGED",
+    ),
+    _macro(
+        "macro_format_version_raised",
+        "macro_value_changed",
+        "format",
+        "differs",
+        f"{_BAKED}. The header states no release, so the name does not make this "
+        "number one: the client passes it to the library",
+        "#define CN_CONFIG_VERSION 1",
+        "#define CN_CONFIG_VERSION 2",
+        "PUBLIC_MACRO_VALUE_CHANGED",
+    ),
+    _macro(
+        "macro_changed_through_reserved",
+        "macro_value_changed",
+        "stride",
+        "differs",
+        f"{_BAKED}; CN_STRIDE changes through a macro no client names",
+        "#define _CN_STEP 4",
+        "#define _CN_STEP 5",
+        "PUBLIC_MACRO_VALUE_CHANGED",
     ),
     _macro(
         "macro_string_changed",
@@ -229,9 +270,21 @@ C_EDITS: tuple[ApiEdit, ...] = (
         "macro_respelled",
         "capacity",
         "accepts",
-        "4 * 4 has the value and the type of 16 in every context, #if included",
+        "In parentheses 4 * 4 has the value and the type of 16 wherever a client "
+        "writes an expression, #if included",
         "16",
         "(4 * 4)",
+    ),
+    _macro(
+        "macro_lost_parentheses",
+        "macro_respelled",
+        "span",
+        "differs",
+        "C11 6.10.3p9 replaces tokens, not values: CN_SPAN * 2 becomes "
+        "8 + 4 * 2, which is 16 and not 24",
+        "(8 + 4)",
+        "8 + 4",
+        "PUBLIC_MACRO_EXPANSION_CHANGED",
     ),
     _macro(
         "macro_became_enumerator",
