@@ -238,7 +238,8 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
         "public function began passing it by value. Callers that relied on "
         "never seeing the layout can now `sizeof`/embed it, so the type's "
         "size and fields have joined the ABI and any later change to them is "
-        "a hard break.",
+        "a hard break. A definition that only became visible is graded as a "
+        "risk: no existing consumer can depend on it.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

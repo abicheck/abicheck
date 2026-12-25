@@ -77,6 +77,9 @@ REASON_TEXT: Mapping[str, str] = MappingProxyType(
         "consumer-internal-use": (
             "the other library uses the type only inside its own code"
         ),
+        "opaque-definition-published": (
+            "no consumer of the old library could see or depend on the layout"
+        ),
         "no-enum-in-compared-surface": "the compared public headers declare no enum",
         "opaque-by-construction": (
             "consumers only hold a pointer to the type and never see its layout"
@@ -95,6 +98,11 @@ _RULE_CONSEQUENCE: Mapping[str, str] = MappingProxyType(
             "The declaration is gone from the public headers, but the library "
             "still exports the symbol. Built consumers keep working; source that "
             "uses it no longer compiles."
+        ),
+        "opaque-definition-published": (
+            "Built consumers and existing source keep working: they never saw the "
+            "layout. New consumers can now embed the type or read its fields, so "
+            "every later change of its size or fields is a break."
         ),
         "var_removed.export_kept": (
             "The declaration is gone from the public headers, but the library "

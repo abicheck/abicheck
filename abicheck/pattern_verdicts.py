@@ -381,11 +381,7 @@ def _emit_lost_invariants(
         key = (ChangeKind.OPAQUE_INVARIANT_BROKEN, name)
         if key in existing:
             continue
-        why = (
-            "definition now visible"
-            if definition_now_visible
-            else "now passed by value"
-        )
+        why = "now passed by value" if by_value_use else "definition now visible"
         edges = [f"{name} was opaque in old; {why} in new"]
         change = Change(
             kind=ChangeKind.OPAQUE_INVARIANT_BROKEN,
@@ -395,8 +391,15 @@ def _emit_lost_invariants(
                 f"layout is now visible (definition exposed or passed by value), "
                 f"so its size/fields are now part of the ABI"
             ),
-            modulation_reason="opaque-invariant-broken",
-            modulation_rule="lost-opaque-invariant",
+            # No client of OLD could depend on a layout it never saw. Publishing
+            # the definition binds the releases after this one (ADR-027 D2.2).
+            effective_verdict=None if by_value_use else Verdict.COMPATIBLE_WITH_RISK,
+            modulation_reason="opaque-invariant-broken"
+            if by_value_use
+            else "opaque-definition-published",
+            modulation_rule="lost-opaque-invariant"
+            if by_value_use
+            else "opaque-definition-published",
             # ADR-044 (Codex review): this finding only exists because `name`
             # was tagged OPAQUE_POINTER in `old_idioms`, which itself requires
             # `_public_pointer_only` (removed) to have found a genuine `Visibility.PUBLIC`
@@ -419,9 +422,11 @@ def _emit_lost_invariants(
                 PatternModulation(
                     symbol=name,
                     original_category=_verdict_label(Verdict.COMPATIBLE),
-                    new_category=_verdict_label(Verdict.BREAKING),
-                    rule_id="lost-opaque-invariant",
-                    reason="opaque-invariant-broken",
+                    new_category=_verdict_label(Verdict.BREAKING)
+                    if by_value_use
+                    else "risk",
+                    rule_id=change.modulation_rule or "",
+                    reason=change.modulation_reason or "",
                     evidence_tier=tier,
                     edges_matched=edges,
                 ),
