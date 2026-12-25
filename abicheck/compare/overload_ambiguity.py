@@ -37,6 +37,13 @@ an identity conversion at every ``{}`` position (a scalar, or a reference to
 one: ``S(int)`` next to ``S(const int &)`` was already ambiguous) and the same
 type, or a reference to it, at every other position -- or that could win
 (``initializer_list``) withdraws the witness too.
+
+Default arguments give a second witness that needs no ``{}``. After
+``f(int, int = 0)`` joins ``f(int)``, ``f(3)`` has two exact matches, and a
+default argument does not take part in the ranking ([over.match.best]). Every
+caller that passes those arguments stops compiling, so this one is an API
+break. It also covers an overload that both sides have and that gained the
+default.
 """
 
 from __future__ import annotations
@@ -46,14 +53,16 @@ from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
 from ..diff_cxx_rules import itanium_qualified_name
-from ..diff_helpers import make_change
+from ..diff_helpers import depth_aware_bare_name, make_change
 from ..model.availability import FactStatus
 from ..model.callback_noexcept import rvalue_std_function
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.execution_cache import memoized
 from ..model.snapshot_reliability import both_header_aware
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
+from .pattern_parameter_defaults import with_pattern_defaults
 from .public_surface import reconciled_function_surfaces
 
 if TYPE_CHECKING:
@@ -217,6 +226,47 @@ def _witness_args(
     return [a for a in args if a is not None] if None not in args else None
 
 
+def _required(f: Function) -> int:
+    """How many arguments a call must pass."""
+    return next(
+        (n for n in range(len(f.params) + 1) if _viable_arity(f, n)), len(f.params)
+    )
+
+
+def _passed(spelling: str, typedefs: Mapping[str, str]) -> str:
+    """The type of the argument that a parameter matches exactly.
+
+    ``T`` and ``const T &`` take the same argument equally well. A ``const``
+    behind a pointer or another reference is part of the type and ranks."""
+    text = canonicalize_type_name(spelling).strip()
+    declarators = [c for c in _top_level(text) if c in "*&"]
+    if declarators == ["&"] and "const" in text.split():
+        return _resolve(_strip_reference(text), typedefs)
+    if declarators:
+        return " ".join(text.split())
+    return _resolve(text, typedefs)
+
+
+def _default_witness(
+    old: Function, new: Function, typedefs: Mapping[str, str]
+) -> list[str] | None:
+    """The shortest call of *old* that matches *new* just as well, because the
+    parameters that *new* has in addition have defaults."""
+    for f in (old, new):
+        # A specialization of a function template loses against a function.
+        if f.is_variadic or f.is_deleted or "<" in depth_aware_bare_name(f.name or ""):
+            return None
+    count = max(_required(old), _required(new))
+    if count > min(len(old.params), len(new.params)):
+        return None
+    if not _same_object_shape(old, new):
+        return None
+    pairs = list(zip(old.params[:count], new.params[:count], strict=True))
+    if any(_passed(a.type, typedefs) != _passed(b.type, typedefs) for a, b in pairs):
+        return None
+    return [a.name or "_" for a, _ in pairs]
+
+
 def _strip_reference(spelling: str) -> str:
     """*spelling* (already resolved) without a top-level ``&``/``&&``
     (canonical spellings write ``&&`` as ``& &``). A top-level reference
@@ -338,7 +388,10 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
     """
     if not both_header_aware(old, new):
         return []
-    old_map, new_map = reconciled_function_surfaces(old, new)
+    old_map, new_map = (
+        with_pattern_defaults(functions, side)
+        for functions, side in zip(reconciled_function_surfaces(old, new), (old, new))
+    )
     typedefs = {**old.declarations.typedefs, **new.declarations.typedefs}
     enums = frozenset(
         e.name for e in (*old.declarations.enums, *new.declarations.enums)
@@ -358,8 +411,11 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
         ]
         members = [symbols[0] for symbols in declarations.values()]
         for decl, symbols in declarations.items():
-            if decl in old_decls or any(f.mangled in old_map for f in symbols):
-                continue  # not added: the declaration or its symbol existed
+            before = old_decls.get(decl) or [
+                old_map[f.mangled] for f in symbols if f.mangled in old_map
+            ]
+            if before and _required(symbols[0]) >= _required(before[0]):
+                continue  # no call is new to it
             change = _first_new_ambiguity(
                 key, symbols[0], kept, previous, members, typedefs, enums
             )
@@ -381,7 +437,12 @@ def _first_new_ambiguity(
     call that was not already ambiguous among the old overloads and that no
     other member of the *current* overload set wins outright."""
     for o in kept:
-        args = _witness_args(o, added, typedefs, enums)
+        if o.mangled == added.mangled:
+            continue
+        args = _default_witness(o, added, typedefs)
+        always = args is not None
+        if args is None and not any(f.mangled == added.mangled for f in previous):
+            args = _witness_args(o, added, typedefs, enums)
         if args is None and len(previous) == 1 and len(current) == 2:
             # Both distinct callback specializations can be default
             # constructed from {}. Restrict this rule to two candidates.
@@ -402,7 +463,7 @@ def _first_new_ambiguity(
             if o2 is not o
         ):
             continue  # the call did not select *o* alone before
-        return make_change(
+        change = make_change(
             ChangeKind.OVERLOAD_AMBIGUITY_INTRODUCED,
             symbol=added.mangled,
             name=key,
@@ -411,4 +472,11 @@ def _first_new_ambiguity(
             new=_signature(added),
             entity_id=added.entity_id,
         )
+        if always:
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "overload_ambiguity.default_argument"
+            change.modulation_reason = (
+                "Every call that passes these arguments matches both overloads."
+            )
+        return change
     return None

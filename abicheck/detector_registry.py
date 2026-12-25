@@ -56,7 +56,10 @@ from .compare.conflicting_debug_records import (
     further_changes,
     settle_conflicting_records,
 )
-from .compare.covariant_return import refine_covariant_returns
+from .compare.covariant_return import (
+    refine_covariant_returns,
+    refine_same_address_returns,
+)
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
@@ -387,6 +390,7 @@ class DetectorRegistry:
         # An offset-0 covariant return narrowing keeps the returned address
         # (compare/covariant_return.py); it too reads both sides after detection.
         changes = refine_covariant_returns(changes, old, new)
+        refine_same_address_returns(changes)
         record_preserved_calls(changes, old, new)
         return changes, results
 

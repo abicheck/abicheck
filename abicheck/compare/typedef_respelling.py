@@ -68,6 +68,19 @@ def _respells(typedef_side: str, encoded: str) -> bool:
     )
 
 
+def _omits_defaults(short: str, encoded: str) -> bool:
+    """Whether *short* is *encoded* without its last template arguments.
+
+    A header may leave out arguments that have a default ([temp.arg]/4)."""
+    if not short.endswith(">") or not encoded.endswith(">"):
+        return False
+    written = short[:-1].rstrip()
+    rest = encoded[len(written) : -1].lstrip()
+    if not encoded.startswith(written) or not rest.startswith(","):
+        return False
+    return written.count("<") - written.count(">") == 1
+
+
 def _mangled_param_types(mangled: str) -> tuple[str, ...] | None:
     """The parameter types an Itanium mangled name encodes (canonical,
     scope-unqualified), or ``None`` for a name that encodes none."""
@@ -88,7 +101,8 @@ def _encoded_form(spelling: str) -> str:
 def respelled_typedef_positions(
     mangled: str, o_types: tuple[str, ...], n_types: tuple[str, ...]
 ) -> frozenset[int]:
-    """Positions whose spelling changed only by naming a typedef differently.
+    """Positions whose spelling changed only by naming a typedef differently,
+    or by leaving out template arguments that have a default.
 
     An Itanium mangled name encodes each parameter's *canonical* type, so for
     a pair matched under the same ``_Z`` key a position where one side spells
@@ -105,10 +119,11 @@ def respelled_typedef_positions(
         return frozenset()
     explained = set()
     for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types)):
-        if _encoded_form(a) == enc and _respells(b, enc):
-            explained.add(i)
-        elif _encoded_form(b) == enc and _respells(a, enc):
-            explained.add(i)
+        for full, other in ((_encoded_form(a), b), (_encoded_form(b), a)):
+            if full == enc and (
+                _respells(other, enc) or _omits_defaults(_encoded_form(other), enc)
+            ):
+                explained.add(i)
     return frozenset(explained)
 
 
@@ -134,7 +149,7 @@ TYPEDEF_RESPELLING = register_name_heuristic(
     confirmed_by=StructuralFact(
         "compare.typedef_respelling.encoded_by_mangled_name", _positions_vouched
     ),
-    helpers=(_core_leaf, _respells, respelled_typedef_positions),
+    helpers=(_core_leaf, _respells, _omits_defaults, respelled_typedef_positions),
     vocabularies=("_BUILTIN_TYPE_NAMES",),
 )
 

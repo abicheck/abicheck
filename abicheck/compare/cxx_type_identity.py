@@ -20,7 +20,8 @@ name without its scope. So a name resolves in one of three ways:
 When the frontend recorded which record or enum the slot resolves to, or its size
 and encoding, only the declarations that agree are candidates. A name that nothing
 declares equals only itself. In a template, a name found outside the owner could
-also be a template parameter, and it proves nothing.
+also be a template parameter, and it proves nothing. The members of an
+instantiation do not name the parameters.
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ from ..model.source_name_table import (
     family_rows,
 )
 from ..model.special_member_identity import split_demangled_signature
+from ..model.template_default_table import template_default_key
 from .typedef_spelling_keys import typedef_target
 from .typedef_type_identity import (
     ARITHMETIC,
@@ -324,7 +326,9 @@ class CxxTypeNames(CTypeNames):
             ):
                 return types[own]
             raise Unproven
-        if self._scope.in_template and "::" not in name:
+        # A member of an instantiation is spelled with its arguments replaced.
+        in_pattern = self._scope.in_template and "<" not in (self._scope.owner or "")
+        if in_pattern and "::" not in name:
             raise Unproven
         if near := self._enclosing(name, found):
             return types[near]
@@ -384,6 +388,33 @@ class CxxTypeNames(CTypeNames):
         finally:
             self._scope, self.bindings = outer
         return self._alias(key, key, target, open_names)
+
+    def completed(
+        self, entity: str, arguments: tuple[CType, ...], open_names: tuple[str, ...]
+    ) -> tuple[CType, ...]:
+        """*arguments* with the defaults of the class template that they leave
+        out ([temp.arg]/4); unchanged where a default is not known."""
+        key = entity.partition(" ")[2]
+        table = self._snapshot.cxx_template_defaults or {}
+        defaults = table.get(template_default_key("class", key)) or ()
+        owner = _parent(key)
+        for text in defaults[len(arguments) :]:
+            if text is None:
+                break
+            outer = self._scope, self.bindings
+            self._scope = Scope(owner, "<" in owner or owner in self._templates)
+            self.bindings = arguments
+            try:
+                bound = _POSITION.sub(r"__param_\1", text)
+                tokens = self.tokenize(f"<{bound}>")
+                parser = _CxxParser(self, tokens, (*open_names, key))
+                with self.argument_names():
+                    arguments = (*arguments, *parser._arguments())
+            except (Unproven, IndexError):
+                break
+            finally:
+                self._scope, self.bindings = outer
+        return arguments
 
     def _read_declaration(self, asked: tuple[Declared, bool, str | None]) -> _Read:
         """What one declaration names, on a budget of its own. A name in a
@@ -532,7 +563,7 @@ class _CxxParser(TypeNameParser):
             return named
         if named[0] != "leaf":
             raise Unproven
-        return (*named, arguments)
+        return (*named, self.cxx.completed(named[2], arguments, self.open_names))
 
     def _arguments(self) -> tuple[CType, ...]:
         self._take("<")

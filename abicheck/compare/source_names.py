@@ -21,7 +21,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
-from .pattern_member_types import PatternAliases
+from .pattern_member_types import PatternAliases, unqualified
 from .special_members import lost_special_members
 
 if TYPE_CHECKING:
@@ -351,8 +351,13 @@ def _signatures(value: str) -> list[Signature]:
 
 def _accepts(old: Signature, new: Signature) -> bool:
     """Whether every call of *old* is still a call of *new*: the same types,
-    with only defaulted parameters or a wider qualifier added."""
-    if old[0] != new[0] or old[2] not in ("", new[2]) or len(new[1]) < len(old[1]):
+    with only defaulted parameters or a wider qualifier added, or a result that
+    is no longer ``const`` itself."""
+    if (
+        new[0] not in (old[0], unqualified(old[0]))
+        or old[2] not in ("", new[2])
+        or len(new[1]) < len(old[1])
+    ):
         return False
     return all(
         after.removesuffix("=") == before.removesuffix("=")
@@ -372,8 +377,8 @@ def _read(signatures: list[Signature], name: str, side: _Side) -> list[Signature
     owner = name.rpartition("::")[0]
     return [
         (
-            side.aliases.read(result, owner),
-            tuple(side.aliases.read(p, owner) for p in params),
+            side.aliases.result(result, owner),
+            tuple(side.aliases.parameter(p, owner) for p in params),
             qualifiers,
         )
         for result, params, qualifiers in signatures
@@ -627,7 +632,15 @@ def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> _Side:
         typedefs=snapshot.declarations.typedefs_qualified,
         callables=callables,
         exports=frozenset(s.name for s in elf.symbols) if elf else frozenset(),
-        aliases=PatternAliases(snapshot.declarations.typedefs_qualified, table),
+        aliases=PatternAliases(
+            snapshot.declarations.typedefs_qualified,
+            table,
+            [
+                *(t.qualified_name or t.name for t in snapshot.declarations.types),
+                *(e.qualified_name or e.name for e in snapshot.declarations.enums),
+            ],
+            snapshot.cxx_template_defaults,
+        ),
         contracts=snapshot.castxml_source_contracts or {},
         implicit_members=any(
             f.is_compiler_generated is True for f in snapshot.declarations.functions

@@ -209,15 +209,24 @@ def _template_respelling(change: Change, index: SlotTypes) -> bool:
             for a, b in zip(old_fn.params, new_fn.params)
         ]
     )
-    written = [
-        pair
-        for pair in pairs
+    written = {
+        at: pair
+        for at, pair in enumerate(pairs)
         if (pair[0].spelling, pair[1].spelling) == (change.old_value, change.new_value)
-    ]
+    }
     scope = index.scopes[change.symbol]
-    return bool(written) and all(
-        index.same(*pair, scope, parameter=not returned) for pair in written
-    )
+    left = {
+        at
+        for at, pair in written.items()
+        if not index.same(*pair, scope, parameter=not returned)
+    }
+    if left and not returned:
+        left -= respelled_typedef_positions(
+            change.symbol,
+            tuple(p.type for p in old_fn.params),
+            tuple(p.type for p in new_fn.params),
+        )
+    return bool(written) and not left
 
 
 def _qualifier_only_respelling(change: Change, index: SlotTypes) -> list[Change] | None:

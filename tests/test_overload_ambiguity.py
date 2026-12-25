@@ -57,7 +57,7 @@ _TYPES = {
 }
 _SCALARS = {"int", "long", "double", "char *", "fnptr_t", "E"}
 _PRELUDE = (
-    "#include <initializer_list>\n"
+    "#include <initializer_list>\n#include <utility>\n"
     "typedef int (*fnptr_t)();\nenum E { A };\nstruct Widget {};\n"
 )
 
@@ -233,7 +233,8 @@ _TRIPLES = list(itertools.permutations(_TYPES, 3))
 @pytest.mark.integration
 def test_whole_overload_set_against_the_compiler(tmp_path: Path) -> None:
     """For old set {a, c} plus added b: the finding fires only when ``S s({})``
-    compiled before and is rejected after; on all-scalar sets, exactly then."""
+    or a call with an argument of an old parameter's type compiled before and is
+    rejected after; on all-scalar sets, exactly then."""
     if shutil.which("g++") is None:
         pytest.skip("g++ not available")
     lines = _PRELUDE.rstrip("\n").split("\n")
@@ -241,9 +242,11 @@ def test_whole_overload_set_against_the_compiler(tmp_path: Path) -> None:
     for i, (a, c, b) in enumerate(_TRIPLES):
         for tag, types in (("O", (a, c)), ("N", (a, c, b))):
             decls = " ".join(f"explicit {tag}{i}({t});" for t in types)
-            lines.append(
-                f"struct {tag}{i} {{ {decls} }}; void u{tag}{i}() {{ {tag}{i} s({{}}); }}"
-            )
+            lines.append(f"struct {tag}{i} {{ {decls} }};")
+            for at, argument in enumerate(
+                ("{}", f"std::declval<{a}>()", f"std::declval<{c}>()")
+            ):
+                lines.append(f"void u{tag}{i}_{at}() {{ {tag}{i} s({argument}); }}")
     src = tmp_path / "probe.cpp"
     src.write_text("\n".join(lines) + "\n")
     r = subprocess.run(
@@ -258,8 +261,10 @@ def test_whole_overload_set_against_the_compiler(tmp_path: Path) -> None:
     wrong: list[str] = []
     fired = 0
     for i, (a, c, b) in enumerate(_TRIPLES):
-        old_ok, new_ok = first + 2 * i not in bad, first + 2 * i + 1 not in bad
-        became_ambiguous = old_ok and not new_ok
+        became_ambiguous = any(
+            first + 8 * i + at not in bad and first + 8 * i + 4 + at in bad
+            for at in (1, 2, 3)
+        )
         fires = _fires_set([a, c], b)
         fired += fires
         if fires and not became_ambiguous:

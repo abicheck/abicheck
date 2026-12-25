@@ -168,6 +168,7 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
                     name=f_old.name,
                     old=before,
                     new=after,
+                    entity_id=f_old.entity_id or f_new.entity_id,
                 )
             )
 
@@ -191,6 +192,7 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
                         detail=param_label,
                         old=p_old.type,
                         new=p_new.type,
+                        entity_id=f_old.entity_id or f_new.entity_id,
                     )
                 )
         changes.extend(regrade_unexported_params(params, f_old, f_new))
