@@ -177,3 +177,20 @@ def module_private_names(table: Mapping[str, str] | None) -> frozenset[str]:
         for name, value in family_rows(table or {}, MODULE_EXPORT).items()
         if not module_export_state(value)[1]
     )
+
+
+def merge_disagreeing(key: str, first: str, second: str) -> str | None:
+    """The row of *key* when two translation units state it differently, or
+    ``None`` when no single row holds for both.
+
+    What a template names can resolve to more declarations in the unit that
+    includes more, so its layout is known only where the digests agree. A
+    template one unit only declares is defined when another one defines it.
+    """
+    if key.startswith(TEMPLATE_DEFINED):
+        return first or second
+    if key.startswith(TEMPLATE_LAYOUT):
+        known, other = json.loads(first), json.loads(second)
+        shared = {k: v for k, v in known.items() if other.get(k) == v}
+        return json.dumps(shared, sort_keys=True)
+    return None
