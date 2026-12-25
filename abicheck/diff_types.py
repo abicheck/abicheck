@@ -44,7 +44,7 @@ from .compare.member_moves import (
 )
 from .compare.member_types import MemberTypes, SameType, same_spelling
 from .compare.method_qualifiers import diff_method_qualifiers
-from .compare.operator_operands import operators_of_other_types
+from .compare.operator_operands import OperatorOperands
 from .compare.public_surface import (
     reconciled_function_surfaces,
 )
@@ -300,6 +300,7 @@ def _diff_overload_additions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
     for f in new_map.values():
         new_by_key.setdefault(_overload_group_key(f), []).append(f)
 
+    operands = OperatorOperands(old, new)
     changes: list[Change] = []
     for key, olds in old_by_key.items():
         if key.endswith("{ctor}") or key.endswith("{dtor}"):
@@ -319,9 +320,8 @@ def _diff_overload_additions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
             continue  # original declaration gone → a replacement/rename, not an addition
         if not (new_mangleds - {original.mangled}):
             continue  # nothing genuinely new
-        if operators_of_other_types(
-            original, (f for f in news if f.mangled != original.mangled), old
-        ):
+        added = (f for f in news if f.mangled != original.mangled)
+        if operands.of_other_types(original, added):
             continue  # another class's operator joins no set an old use chose from
         changes.append(
             make_change(

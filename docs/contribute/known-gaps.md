@@ -279,6 +279,12 @@ current emitter, which is unchanged.
 `false-clean` — a source break of brace initialization reads as compatible.
 <!-- canary: tests/test_aggregate_initialization.py::test_an_inline_default_constructor_is_not_reported -->
 
+#### Two client uses that an operator for another class can break are not reported (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. Neither is visible in the library's headers, and reporting every such addition would flag each new class that has an operator. Owner: `abicheck/compare/operator_operands.py`.
+`false-clean` — a source break in an unusual client reads as compatible.
+<!-- canary: tests/test_operator_operands.py::test_a_client_class_of_both_types_is_not_reported -->
+
 #### Stripped ELF misses loss of a public C++ base path
 
 **PARTIAL.** On little-endian x86-64 ELF, the binary comparison detects loss

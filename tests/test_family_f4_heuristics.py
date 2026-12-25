@@ -129,7 +129,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # (compare/trivial_copy_use).
     # 122: plus the words and array bounds that rule resolves typedefs and
     # member classes by, and the names in a member's type (compare/member_types).
-    "spelling": 122,
+    # 124: plus the words of a scalar parameter and the conversion-function
+    # templates of a class (compare/operator_operands).
+    "spelling": 124,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -159,7 +161,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
     # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
     # a global function or variable from a scoped or template one.
-    "grammar": 77,
+    # 78: a template instance's mangled scope (compare/operator_operands).
+    "grammar": 78,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
