@@ -8,6 +8,7 @@ import platform
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,7 +18,12 @@ from abicheck.compare.source_replay_twins import (
     SOURCE_REPLAY_EVIDENCE,
     drop_replay_twins,
 )
-from abicheck.extract.headers.macro_constants import observe
+from abicheck.extract.declaration_provenance import build_public_set
+from abicheck.extract.headers.macro_constants import (
+    MACRO_TABLE,
+    observe,
+    public_macro_constants,
+)
 from abicheck.model import AbiSnapshot
 from abicheck.model.change import Change
 from abicheck.serialization import load_snapshot, save_snapshot
@@ -215,3 +221,58 @@ def test_only_a_conditional_around_the_header_is_its_guard(
     text = f'# 1 "a.c"\n# 1 "{header}" 1\n#define {name} 1\n# 2 "a.c" 2\n'
     table = json.loads(observe(text, header) or "{}")
     assert table[name] == value
+
+
+@pytest.mark.parametrize("flag", ["", " 3"])
+@pytest.mark.parametrize("called_public", [True, False])
+def test_an_included_header_is_public_when_the_caller_says_so(
+    tmp_path: Path, flag: str, called_public: bool
+) -> None:
+    """Also one the compiler calls a system header, as any in ``/usr/include``."""
+    include = tmp_path / "lib"
+    include.mkdir()
+    header, part = include / "api.h", include / "part.h"
+    header.write_text('#include "part.h"\n#define OWN 1\n')
+    part.write_text(
+        "#ifndef PART_H\n#define PART_H 1\n#define LIMIT 7\nint f;\n#endif\n"
+    )
+    text = (
+        f'# 1 "a.c"\n# 1 "{header}" 1\n# 1 "{part}" 1{flag}\n'
+        f"#define PART_H 1\n#define LIMIT 7\nint f;\n"
+        f'# 2 "{header}" 2\n#define OWN 1\n# 2 "a.c" 2\n'
+    )
+    payload = observe(text, header)
+    assert payload
+    headers, dirs, known = build_public_set(
+        [header], [include] if called_public else None
+    )
+    parser = SimpleNamespace(
+        _have_public_set=known,
+        _pub_header_segs=headers,
+        _pub_dir_segs=dirs,
+        _root={MACRO_TABLE: payload},
+    )
+    table = public_macro_constants(parser, "clang")
+    assert table
+    own = {n: v for n, v in table.items() if not n.startswith("@")}
+    expected = {"OWN": "1"} | (
+        {"LIMIT": "7", "PART_H": "?guard"} if called_public else {}
+    )
+    assert own == expected
+    assert any(n.endswith(" LIMIT") for n in table) is not called_public
+
+
+def test_several_headers_make_one_inventory(tmp_path: Path) -> None:
+    first, second = tmp_path / "a.h", tmp_path / "b.h"
+    first.write_text("#define A 1\n")
+    second.write_text("#define B 2\n")
+    text = (
+        f'# 1 "x.c"\n# 1 "{first}" 1\n#define A 1\n# 2 "x.c" 2\n'
+        f'# 1 "{second}" 1\n#define B 2\n# 3 "x.c" 2\n'
+    )
+    payload = observe(text, first, second)
+    assert payload
+    table = json.loads(payload)
+    assert (table["A"], table["B"]) == ("1", "2")
+    # A header the text does not show was not read.
+    assert observe(text.partition(f'# 1 "{second}"')[0], first, second) is None

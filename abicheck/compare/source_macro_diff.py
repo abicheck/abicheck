@@ -54,6 +54,7 @@ def changed_macros(
         cxx=False,
         old_calls=declared[0],
         new_calls=declared[1],
+        library=new.library,
     )
     found = []
     for name in sorted(left.keys() & right.keys()):

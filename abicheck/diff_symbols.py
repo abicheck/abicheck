@@ -81,8 +81,9 @@ from .compare.public_surface import (
     should_filter_transitive_runtime_symbols,
 )
 from .compare.reexported_names import removed_names
-from .compare.template_instance_absence import TemplateInstanceAbsence, measured_types
+from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import TypeMap, type_map_key
+from .compare.uninstantiated_records import measured_types
 from .compare.value_parameter_convention import call_boundary_changes
 from .detector_registry import registry
 from .diff_cxx_rules import (
@@ -593,10 +594,9 @@ def _diff_ctor_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
     don't cross this threshold and, rarely, flag an addition that never
     collides with a real call site — see ChangeKind.CTOR_OVERLOAD_AMBIGUITY_RISK.
     """
-    # Ambiguity-safe, spelling-normalized matching (Codex review, PR #608
-    # follow-up) — see _class_identity_aliases.
+    # Ambiguity-safe, spelling-normalized matching: see _class_identity_aliases.
     aliases = _class_identity_aliases(
-        build_type_map(measured_types(old)), build_type_map(new.declarations.types)
+        build_type_map(measured_types(old, new)), build_type_map(new.declarations.types)
     )
     if not aliases:
         return []

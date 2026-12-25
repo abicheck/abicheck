@@ -45,7 +45,9 @@ def test_an_expression_of_literals_is_its_value(place: str) -> None:
     [
         "Arr<type-param-0, type-param-1 + 1>",
         "Arr<type-param-0, N + 1>",
-        "Arr<type-param-0, sizeof(int)>",
+        "Arr<type-param-0, sizeof(long)>",
+        "Arr<type-param-0, sizeof(type-param-0)>",
+        "Arr<type-param-0, sizeof(Named)>",
         "void (*)(type-param-0, int)",
         "A<true, false>",
         "A<1 / 0>",
@@ -77,3 +79,17 @@ def test_the_compiler_agrees_which_spellings_are_one_type() -> None:
         capture_output=True,
     )
     assert done.returncode == 0, done.stderr[:2000]
+
+
+@pytest.mark.parametrize(
+    ("written", "value"),
+    [
+        ("sizeof(int)", "4"),
+        ("sizeof (unsigned long long)", "8"),
+        ("sizeof(short) * 3", "6"),
+        ("sizeof(int) == 4", "true"),
+    ],
+)
+def test_a_size_every_target_shares_is_a_value(written: str, value: str) -> None:
+    text = f"Arr<type-param-0, {written}>"
+    assert with_constant_values(text) == f"Arr<type-param-0, {value}>"

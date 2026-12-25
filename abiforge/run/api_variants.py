@@ -266,21 +266,25 @@ def problems(rows: Mapping[str, dict[str, str]]) -> dict[str, str]:
 
 def write_receipts(files: Sequence[Path]) -> int:
     """Join the raw rows of every shard into the checked-in receipts. A class
-    gets one only when all its written instances were measured."""
+    measured in part lists the instances it stands on."""
     rows: dict[str, dict[str, str]] = {}
     for path in files:
         rows.update(read_rows(path))
     bad = problems(rows)
     by_construct: dict[str, dict[str, object]] = {}
     for cls, instances in variant_goal.scheduled().items():
-        mine = [i for i in instances if schedule.renderer(i)]
-        if not mine or any(i.key not in rows for i in mine):
+        written = [i for i in instances if schedule.renderer(i)]
+        mine = [i for i in written if i.key in rows]
+        if not mine:
             continue
-        by_construct.setdefault(cls.split("/")[0], {})[cls] = {
+        row: dict[str, object] = {
             "digest": variant_goal.digest(mine),
-            "instances": len(mine),
+            "instances": len(written),
             "open": {i.key: bad[i.key] for i in mine if i.key in bad},
         }
+        if len(mine) < len(written):
+            row["measured"] = [i.key for i in mine]
+        by_construct.setdefault(cls.split("/")[0], {})[cls] = row
     variant_goal.RECEIPTS.mkdir(parents=True, exist_ok=True)
     for construct, classes in by_construct.items():
         path = variant_goal.RECEIPTS / f"{construct}.json"

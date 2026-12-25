@@ -62,17 +62,14 @@ from .compare.reexported_names import (
 )
 from .compare.short_names import drop_renamed_slots
 from .compare.stripped_sides import removals_are_unconfirmed
-from .compare.template_instance_absence import (
-    TemplateInstanceAbsence,
-    became_opaque,
-    unmeasured_pair_changes,
-)
+from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import comparable_template_patterns, type_map_key
 from .compare.typedefs import (
     diff_typedefs,
     is_version_stamped_typedef as is_version_stamped_typedef,
     typedef_index_pair,
 )
+from .compare.uninstantiated_records import became_opaque, unmeasured_pair_changes
 from .compare.unions import union_member_changes
 from .detector_registry import registry
 from .diff_cxx_rules import itanium_qualified_name

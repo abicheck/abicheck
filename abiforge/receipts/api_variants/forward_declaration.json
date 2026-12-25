@@ -1,0 +1,26 @@
+{
+ "forward_declaration/forward_added": {
+  "digest": "b446d0dfe5d3c855",
+  "instances": 9,
+  "measured": [
+   "forward_declaration/forward_added,-,incomplete_struct_added,-,global,-,c++26"
+  ],
+  "open": {}
+ },
+ "forward_declaration/forward_removed": {
+  "digest": "9d0fdfd216a08107",
+  "instances": 6,
+  "measured": [
+   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,global,-,c++11"
+  ],
+  "open": {}
+ },
+ "forward_declaration/handle_retargeted": {
+  "digest": "516b164a66c17455",
+  "instances": 9,
+  "measured": [
+   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c++14"
+  ],
+  "open": {}
+ }
+}

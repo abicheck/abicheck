@@ -109,6 +109,16 @@ def _same_type_added(
     return change
 
 
+def _lost_noexcept(display: str, signature: str) -> Change:
+    return finding(
+        ChangeKind.FUNC_NOEXCEPT_REMOVED,
+        display,
+        f"noexcept specifier removed: template function {display}{signature}",
+        "noexcept",
+        None,
+    )
+
+
 def function_head_changes(
     old: Mapping[str, str], new: Mapping[str, str], recorded: frozenset[str]
 ) -> Iterator[Change]:
@@ -130,6 +140,13 @@ def function_head_changes(
             come = [head for head in now[signature] if head not in was[signature]]
             if not gone and come:
                 yield _same_type_added(display, signature, was[signature], come)
+            if name not in recorded and all(
+                "noexcept" in head.flags for head in was[signature]
+            ):
+                if not any(
+                    {"noexcept", "noexcept?"} & head.flags for head in now[signature]
+                ):
+                    yield _lost_noexcept(display, signature)
             for head in gone:
                 # Of several candidates, the one that keeps the most counts.
                 changes = [

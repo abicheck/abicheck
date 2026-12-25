@@ -15,3 +15,4 @@
 - CastXML reads a raised alignment on an `extern "C"` variable in a C++ header; it compared as no change.
 - With the Clang backend, a class nested in a class template that the header uses only in signatures is no longer taken for opaque, so its layout changes are reported.
 - A `static` object in a public header is not reported as a missing export (`public_not_exported`).
+- A constructor that takes the implicit default constructor of a class template away is reported (`inline_function_removed`) with the Clang backend, and with CastXML also where the header instantiates nothing.

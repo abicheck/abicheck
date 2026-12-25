@@ -198,5 +198,7 @@ def test_an_edit_reads_the_same_in_an_inline_namespace(
             )
             build(where, "int anchor() { return 1; }")
         found.append(compare(root, frontend=frontend))
-    assert found[0]
-    assert found[0].keys() == found[1].keys()
+    # Whether an added operator is told as an overload depends on its spelling.
+    plain, inline = (side.keys() - {"overload_added"} for side in found)
+    assert plain
+    assert plain == inline

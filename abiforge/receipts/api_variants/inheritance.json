@@ -1,0 +1,36 @@
+{
+ "inheritance/base_access_changed": {
+  "digest": "6a248033fd6a947f",
+  "instances": 6,
+  "measured": [
+   "inheritance/base_access_changed,-,used_base_became_private,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "inheritance/base_add_nonvirtual": {
+  "digest": "cf8a52f01aef2fb0",
+  "instances": 6,
+  "measured": [
+   "inheritance/base_add_nonvirtual,-,used_base_added,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "inheritance/base_layout_changed": {
+  "digest": "3290772fc1ae6b3d",
+  "instances": 6,
+  "measured": [
+   "inheritance/base_layout_changed,-,used_base_grew,-,global,-,c++11",
+   "inheritance/base_layout_changed,-,used_base_grew,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "inheritance/base_remove": {
+  "digest": "a88720e7b3909891",
+  "instances": 6,
+  "measured": [
+   "inheritance/base_remove,-,used_base_removed,-,namespace,-,c++14",
+   "inheritance/base_remove,-,used_base_removed,-,namespace,-,c++23"
+  ],
+  "open": {}
+ }
+}

@@ -167,6 +167,27 @@ _EDITS: dict[str, tuple[str, str, str]] = {
         "class S { static constexpr int K = 2, U = 9; public: int get(int v) const { return v * K; } };",
         "S().get(n)",
     ),
+    "private_template_constructor": (
+        "namespace detail { template <class T> struct H { T x; H(T v) : x(v + 1) {} }; }\\f"
+        "inline int f(int v) { detail::H<int> h(v); return h.x; }",
+        "namespace detail { template <class T> struct H { T x; H(T v) : x(v + 2) {} }; }\\f"
+        "inline int f(int v) { detail::H<int> h(v); return h.x; }",
+        "f(n)",
+    ),
+    "private_template_destructor": (
+        "namespace detail { template <class T> struct H { T x; H(T v) : x(v) {} ~H() { __builtin_trap(); } }; }\\f"
+        "inline int f(int v) { detail::H<int> h(v); return h.x; }",
+        "namespace detail { template <class T> struct H { T x; H(T v) : x(v) {} ~H() { __builtin_abort(); } }; }\\f"
+        "inline int f(int v) { detail::H<int> h(v); return h.x; }",
+        "f(n)",
+    ),
+    "unread_private_template_constructor": (
+        "namespace detail { template <class T> struct H { T x; H(T v) : x(v) {} H(T, T b) : x(b) {} }; }\\f"
+        "inline int f(int v) { detail::H<int> h(v); return h.x; }",
+        "namespace detail { template <class T> struct H { T x; H(T v) : x(v) {} H(T, T b) : x(b + 1) {} }; }\\f"
+        "inline int f(int v) { detail::H<int> h(v); return h.x; }",
+        "f(n)",
+    ),
     "static_overload": (
         "static inline int f(int v) { return v + 1; } "
         "static inline int f(double) { return 9; }",
@@ -245,21 +266,6 @@ def test_a_finding_needs_another_compiled_body(
     assert (_BODY.value in kinds) is changed, kinds
     if changed:
         assert verdict == "COMPATIBLE_WITH_RISK"
-
-
-@pytest.mark.integration
-@pytest.mark.known_gap_canary
-@pytest.mark.skipif(platform.system() != "Linux", reason="stripped ELF")
-def test_the_constructor_of_a_private_template_is_not_compared(tmp_path: Path) -> None:
-    old, new = (
-        "namespace detail { template <class T> struct H { T x; "
-        f"H(T v) : x(v + {n}) {{}} }}; }}\f"
-        "inline int f(int v) { detail::H<int> h(v); return h.x; }"
-        for n in (1, 2)
-    )
-    verdict, _ = _report(tmp_path, "clang", old, new)
-    assert _assembly(tmp_path / "old", "f(n)") != _assembly(tmp_path / "new", "f(n)")
-    assert verdict == "NO_CHANGE"
 
 
 _CLASS = "struct B { int b; }; struct D : B { int d; D(int = 0); D(const D &); }; "

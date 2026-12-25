@@ -17,9 +17,9 @@ from ..model.concept_constraint import (
     constraint_declaration_name,
     normalize_written_constraint_key,
     split_table_key,
-    written_bound_implies,
 )
 from .concept_constraints import diff_concept_constraint_tables
+from .explicit_condition import only_loosened
 from .public_surface import reconciled_function_surfaces
 
 if TYPE_CHECKING:
@@ -131,12 +131,9 @@ def _specializations(
 
 def _only_loosened(prior: str, current: str) -> bool:
     """Whether the constructor is explicit for no argument it was not before."""
-    if prior in ("explicit", "explicit(true)"):
-        return True
-    if current in ("implicit", "explicit(false)"):
-        return True
-    return written_bound_implies(
-        keys.explicit_condition(current), keys.explicit_condition(prior)
+    whole = {"explicit": "true", "implicit": "false"}
+    return only_loosened(
+        *(whole.get(s) or keys.explicit_condition(s) for s in (prior, current))
     )
 
 

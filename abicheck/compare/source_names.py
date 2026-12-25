@@ -50,6 +50,7 @@ from .template_functions import (
 )
 from .template_heads import function_head_changes, function_heads
 from .template_layouts import template_layout_changes, template_pattern
+from .typedef_attributes import typedef_attribute_changes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function
@@ -386,6 +387,40 @@ def _attributes(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
             yield change if gained else grade_lost_attributes(change, tokens)
 
 
+def _nodiscard_types(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
+    """One finding for each type, not for each function that returns it."""
+    if any(
+        keys.NODISCARD_TYPES_MODELLED not in keys.attribute_vocabulary(side.table)
+        for side in (old, new)
+    ):
+        return
+    before, after = (side.rows(keys.NODISCARD_TYPE).keys() for side in (old, new))
+    for name in sorted(before ^ after):
+        if not all(
+            side.declares(name)
+            or name in side.enums
+            or keys.TEMPLATE_CLASS + name in side.table
+            for side in (old, new)
+        ):
+            continue
+        gained = name in after
+        verb, effect = (
+            ("became", "a caller that drops one it is given gets a warning")
+            if gained
+            else ("is no longer", "a dropped one gets no warning")
+        )
+        change = finding(
+            ChangeKind.FUNC_CONTRACT_ATTRIBUTE_ADDED
+            if gained
+            else ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED,
+            name,
+            f"{name} {verb} [[nodiscard]]: {effect}",
+            None if gained else "nodiscard",
+            "nodiscard" if gained else None,
+        )
+        yield change if gained else grade_lost_attributes(change, {"nodiscard"})
+
+
 def _read(side: SourceNameSide, name: str, signature: Signature) -> Signature:
     """*signature* of the function *name*, the aliases of *side* read through."""
     owner = name.rpartition("::")[0]
@@ -566,9 +601,8 @@ def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
 def _special_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     listed = old.implicit_members or new.implicit_members
     if not listed:
-        yield from lost_special_members(
-            *(side.rows(keys.SPECIAL_MEMBERS) for side in (old, new))
-        )
+        for family in (keys.SPECIAL_MEMBERS, keys.HANDED_OUT_MEMBERS):
+            yield from lost_special_members(*(s.rows(family) for s in (old, new)))
     # Where a backend lists implicit members, an instance shows what it lost.
     shown = {name.partition("<")[0] for name in old.types if "<" in name and listed}
     before, after = (side.rows(keys.TEMPLATE_SPECIAL_MEMBERS) for side in (old, new))
@@ -649,6 +683,8 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_deleted_overloads(before, after),
         *_thread_locals(before, after),
         *_attributes(before, after),
+        *_nodiscard_types(before, after),
+        *typedef_attribute_changes(before, after),
         *_templates(before, after),
         *_variable_templates(before, after),
         *_special_members(before, after),

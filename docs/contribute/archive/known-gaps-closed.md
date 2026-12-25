@@ -16,6 +16,71 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### An inline default constructor that ends aggregate initialization (closed 2026-12-25)
+
+`struct S { int a; int b; };` that gains `S() {}` no longer takes `S s = {1, 2};`,
+and `S() = default;` keeps it an aggregate. The Clang AST tells them apart, and
+CastXML has that AST through its join, so `model/source_name_table.py` records it
+(`OWN_CONSTRUCTORS`). Inherited and explicit constructors, a defaulted constructor
+that got a body, and class templates (`compare/aggregate_templates.py`) are judged
+the same way. See `tests/test_aggregate_initialization.py`.
+
+### Five edits of a C++ name were not graded as the caller meets them (closed 2026-12-25)
+
+- A class, function or enumeration that moved behind `using namespace b;` or
+  `namespace a = b;` keeps its old name and is compared with its new self
+  (`compare/nominated_names.py`).
+- An inline function that lost its body and that the library does not export is an
+  API break (`workflows/cross_source_hygiene.py`). A release comparison, where a
+  sibling library may export it, keeps the risk.
+- With clang, a private member class that a usable member hands out has a row of
+  its special members, so a lost copy is an API break.
+- The first member initializer of a class with a trivial default constructor is a
+  risk (`compare/trivial_default_constructor.py`): a client's union that holds the
+  class has no default constructor any more.
+- A using-declaration that adds an overload stays a risk, which is the grade of
+  every added overload: which call it makes ambiguous depends on the arguments.
+
+See `tests/test_api_names_callers_integration.py`.
+
+### Edits of a template that were not graded as the caller meets them (closed 2026-12-25)
+
+A bound that becomes an equality, or that rejects a size it admitted, is a
+tightening (`model/concept_constraint.py`). An `explicit` condition written through
+a macro is judged from the macro (`compare/explicit_condition.py`). CastXML reports
+a function template that loses `noexcept`, as a risk like clang. `sizeof(int)` in a
+pattern is its value, and `f(auto)` is `template <class T> f(T)`, so a pack that
+takes every old call is no break. The deduced result of an `extern` instance is
+still open on the main page. See `tests/test_template_use_variants_integration.py`.
+
+### Facts of a type name that no slot shows (closed 2026-12-25)
+
+- `struct [[nodiscard]] Status`, an enumeration and a class template with the
+  attribute are one finding for the type (`NODISCARD_TYPE` rows).
+- `aligned`, `may_alias` and `address_space` of a typedef are recorded
+  (`TYPEDEF_ATTRIBUTES` rows) and compared by `compare/typedef_attributes.py`: a
+  stricter alignment that an exported slot names is a break. See
+  `tests/test_typedef_attributes_integration.py`, which runs the old client.
+- A result whose alias keeps its spelling and means another type, which Clang does
+  not resolve, is looked up through the using-declarations, using-directives and
+  namespace aliases of its scope. The pointer CastXML prints without a scope is
+  still open on the main page. See `tests/test_one_spelling_two_types.py`.
+- A snapshot with headers compared at `--depth binary` keeps the DWARF typedefs its
+  signatures name. See `tests/test_binary_depth_typedefs_integration.py`.
+
+### No macro was compared beside a new system header or in a directory of headers (closed 2026-12-25)
+
+One digest covered every macro defined outside the header, so `#include <stdint.h>`
+in one release switched the whole comparison off, and two or more `-H` headers had
+no inventory at all. The inventory now covers every public header
+(`extract/headers/macro_constants.py`) and records the macros of system headers
+beside the library's own, so a macro is compared through them. One that differs
+only because the system headers of the two sides do is named in a note. The same
+change compares a constructor or destructor of a private class template that a
+public body runs, and reads `FOO_VERSION_MAJOR` with `_MINOR` as the release of
+`libfoo`. See `tests/test_public_macro_clients.py`,
+`tests/test_public_macro_definitions.py` and `tests/test_header_body_change.py`.
+
 ### DWARF encodings and debug levels that lost evidence without saying so (closed 2026-12-24)
 
 Seven gaps shared one cause: the DWARF readers saw only the plain `-g`,

@@ -17,6 +17,7 @@ from .public_macro_values import (
     INCLUDED_MACRO_PREFIX,
     NON_INTEGER_VALUES,
     RESERVED_MACRO_PREFIX,
+    SYSTEM_MACRO_PREFIX,
     UNMODELLED_VALUE,
 )
 
@@ -168,7 +169,13 @@ class MacroTable:
 
     def __init__(self, entries: Mapping[str, str]) -> None:
         owners: dict[str, set[str]] = {
-            owner: set() for owner in ("", RESERVED_MACRO_PREFIX, INCLUDED_MACRO_PREFIX)
+            owner: set()
+            for owner in (
+                "",
+                RESERVED_MACRO_PREFIX,
+                INCLUDED_MACRO_PREFIX,
+                SYSTEM_MACRO_PREFIX,
+            )
         }
         self._macros: dict[str, Definition] = {}
         for key, entry in entries.items():
@@ -179,6 +186,7 @@ class MacroTable:
                     owners[owner + space].add(name)
         self._public = frozenset(owners[""])
         self._included = frozenset(owners[INCLUDED_MACRO_PREFIX])
+        self._system = frozenset(owners[SYSTEM_MACRO_PREFIX])
         self._meanings: dict[tuple[str, frozenset[str]], Meaning] = {}
 
     def get(self, name: str) -> Definition | None:
@@ -195,6 +203,22 @@ class MacroTable:
     def included_names(self) -> frozenset[str]:
         """Names a client may write that another header defines."""
         return self._included
+
+    def system_names(self) -> frozenset[str]:
+        """The recorded macros of system headers."""
+        return self._system
+
+    def with_system_of(self, other: MacroTable) -> MacroTable:
+        """This table, and what *other* gets from system headers this one does not
+        include. A client that used a macro naming one had to include it."""
+        lacking = other._system - self._macros.keys()
+        if not lacking:
+            return self
+        out = MacroTable({})
+        out._macros = self._macros | {name: other._macros[name] for name in lacking}
+        out._public, out._included = self._public, self._included
+        out._system = self._system | lacking
+        return out
 
     def every_name(self) -> set[str]:
         return set(self._macros)

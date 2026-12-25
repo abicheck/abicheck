@@ -381,69 +381,147 @@ def test_a_rebuilt_client_that_selects_an_addition_is_told(
         assert kind in _verdict(tmp_path, frontend, case.std)[1], frontend
 
 
-# -- edits that are graded too low or too high
+# -- a bound, a condition or a constant written another way
 
 _DEDUCES = "template <class T> struct A { T a; int b; auto get() const { %s } };\n"
 _DOUBLE = "volatile int z = 9; double d = a + 0.5; z = z + 1; return d + (z - 10);"
 _INSTANTIATED = "template struct A<int>;"
 _BOUNDED = "template <C T> int f(T) { return 1; }"
-_GAPS = {
-    "deduced_result": Case(
-        _DEDUCES % "return a;" + _KEPT,
-        _DEDUCES % _DOUBLE + _KEPT,
-        "A<int> v; v.a = 3; v.b = 4; r = (int)v.get();",
-        _INSTANTIATED,
-        _INSTANTIATED,
-    ),
-    "template_noexcept": Case(
-        "template <class A> int f(A) noexcept { return 1; }",
-        "template <class A> int f(A) { return 1; }",
-        "int (*p)(int) noexcept = f<int>; r = p(1);",
-    ),
-    "equality_bound": Case(
-        f"template <class T> concept C = sizeof(T) <= 8;\n{_BOUNDED}",
-        f"template <class T> concept C = sizeof(T) == 4;\n{_BOUNDED}",
+_ARRAY = "template <class T, int N> struct A { T a[N]; };\n"
+
+
+def _bound(old: str, new: str, *, control: bool = False) -> Case:
+    concept = "template <class T> concept C = %s;\n" + _BOUNDED
+    return Case(
+        concept % old,
+        concept % new,
         "r = f(1.0);",
+        control=control,
         std="c++20",
-    ),
-    "explicit_behind_a_macro": Case(
-        *(
-            f"#define E explicit(sizeof(T) > {size})\n"
-            "template <class T> struct B { int n; E B(T v) : n(v) {} };"
-            for size in (4, 2)
-        ),
+    )
+
+
+def _macro(old: str, new: str, *, control: bool = False) -> Case:
+    box = "\ntemplate <class T> struct B { int n; E B(T v) : n(v) {} };"
+    return Case(
+        f"#define E {old}{box}",
+        f"#define E {new}{box}",
         "B<int> b = 1; r = b.n;",
+        control=control,
         std="c++20",
+    )
+
+
+def _constant(old: str, new: str, *, control: bool = False) -> Case:
+    return Case(
+        f"{_ARRAY}template <class T> using P = A<T, {old}>;",
+        f"{_ARRAY}template <class T> using P = A<T, {new}>;",
+        "P<int> v; int (&a)[4] = v.a; a[0] = 1; r = a[0];",
+        control=control,
+    )
+
+
+def _abbreviated(old: str, new: str, call: str, *, control: bool = False) -> Case:
+    return Case(
+        f"inline int f({old}) {{ return 1; }}",
+        f"inline int f({new}) {{ return 1; }}",
+        f"r = f({call});",
+        control=control,
+        std="c++20",
+    )
+
+
+REWRITTEN = {
+    "equality_bound": _bound("sizeof(T) <= 8", "sizeof(T) == 4"),
+    "another_equality": _bound("sizeof(T) == 8", "sizeof(T) == 4"),
+    "opposite_bound": _bound("sizeof(T) >= 8", "sizeof(T) <= 4"),
+    "explicit_behind_a_macro": _macro(
+        "explicit(sizeof(T) > 4)", "explicit(sizeof(T) > 2)"
     ),
-    "size_as_a_constant": Case(
-        "template <class T, int N> struct A { T a[N]; };\n"
-        "template <class T> using P = A<T, sizeof(int)>;",
-        "template <class T, int N> struct A { T a[N]; };\n"
-        "template <class T> using P = A<T, 4>;",
-        "P<int> v; v.a[0] = 1; r = v.a[0];",
-        control=True,
+    "explicit_macro_with_no_condition_before": _macro("", "explicit(sizeof(T) > 2)"),
+    "size_as_another_constant": _constant("sizeof(int)", "8"),
+    "control_size_as_a_constant": _constant("sizeof(int)", "4", control=True),
+    "control_product_of_sizes": _constant(
+        "2 * sizeof(short)", "sizeof(float)", control=True
     ),
-    "abbreviated_pack": Case(
-        "inline int f(auto a, auto b) { return 1; }",
-        "inline int f(auto... a) { return 1; }",
-        "r = f(1, 2);",
+    "abbreviated_with_fewer": _abbreviated("auto a, auto b", "auto a", "1, 2"),
+    "control_abbreviated_pack": _abbreviated(
+        "auto a, auto b", "auto... a", "1, 2", control=True
+    ),
+    "control_abbreviated_pointer_pack": _abbreviated(
+        "auto a, auto *b", "auto a, auto *...b", "1, &r", control=True
+    ),
+    "control_abbreviated_written_out": Case(
+        "inline int f(auto a, int b) { return 1; }",
+        "template <class T> inline int f(T a, int b) { return 1; }",
+        "r = f(1, 2) + f<long>(1, 2);",
         control=True,
         std="c++20",
     ),
 }
 
 
-@pytest.mark.known_gap_canary
-@pytest.mark.parametrize("name", _GAPS)
-def test_canary_a_template_edit_graded_too_low_or_too_high(
+@pytest.mark.parametrize("name", REWRITTEN)
+def test_a_rewritten_template_is_judged_by_its_meaning(
     tmp_path: Path, name: str
 ) -> None:
-    case = _GAPS[name]
+    case = REWRITTEN[name]
     _build_sides(tmp_path, case)
     required = _required(tmp_path, case)
     assert (required == "NO_CHANGE") is case.control, required
-    verdict, kinds = _verdict(tmp_path, "castxml", case.std)
-    if case.control:
-        assert _ORDER.index(verdict) > _ORDER.index("COMPATIBLE_WITH_RISK"), kinds
-    else:
-        assert _ORDER.index(verdict) < _ORDER.index(required), kinds
+    for frontend in ("castxml", "clang"):
+        verdict, kinds = _verdict(tmp_path, frontend, case.std)
+        if case.control:
+            assert _ORDER.index(verdict) <= _ORDER.index("COMPATIBLE_WITH_RISK"), kinds
+        else:
+            assert _ORDER.index(verdict) >= _ORDER.index(required), (frontend, kinds)
+
+
+@pytest.mark.parametrize("name", ["equality", "wider"])
+def test_a_relaxed_condition_is_a_risk(tmp_path: Path, name: str) -> None:
+    case = {
+        "equality": _bound("sizeof(T) == 8", "sizeof(T) <= 8", control=True),
+        "wider": _macro("explicit(sizeof(T) > 4)", "explicit(sizeof(T) > 8)", control=True),
+    }[name]  # fmt: skip
+    _build_sides(tmp_path, case)
+    assert _required(tmp_path, case) == "NO_CHANGE"
+    for frontend in ("castxml", "clang"):
+        assert _verdict(tmp_path, frontend, case.std)[0] == "COMPATIBLE_WITH_RISK"
+
+
+@pytest.mark.parametrize("member", [False, True])
+def test_a_template_that_loses_noexcept_is_reported(
+    tmp_path: Path, member: bool
+) -> None:
+    """Losing it is a risk by the taxonomy, as for a function that is no template:
+    only a caller that stores it as ``noexcept`` or tests it is rejected."""
+    pattern = "template <class A> int f(A) %s { return 1; }"
+    use = "int (*p)(int) noexcept = f<int>; r = p(1);"
+    if member:
+        pattern = "template <class A> struct S { int f(A) %s { return 1; } };"
+        use = "int (S<int>::*p)(int) noexcept = &S<int>::f; r = (S<int>().*p)(1);"
+    case = Case(pattern % "noexcept", pattern % "", use)
+    _build_sides(tmp_path, case)
+    assert _required(tmp_path, case) == "API_BREAK"
+    for frontend in ("castxml", "clang"):
+        verdict, kinds = _verdict(tmp_path, frontend, case.std)
+        assert verdict == "COMPATIBLE_WITH_RISK"
+        assert "func_noexcept_removed" in kinds, frontend
+
+
+_DEDUCED_RESULT = Case(
+    _DEDUCES % "return a;" + _KEPT,
+    _DEDUCES % _DOUBLE + _KEPT,
+    "A<int> v; v.a = 3; v.b = 4; r = (int)v.get();",
+    _INSTANTIATED,
+    _INSTANTIATED,
+)
+
+
+@pytest.mark.known_gap_canary
+def test_canary_a_deduced_result_of_an_extern_instance(tmp_path: Path) -> None:
+    _build_sides(tmp_path, _DEDUCED_RESULT)
+    assert _required(tmp_path, _DEDUCED_RESULT) == "BREAKING"
+    verdict, kinds = _verdict(tmp_path, "castxml", _DEDUCED_RESULT.std)
+    assert verdict == "COMPATIBLE_WITH_RISK"
+    assert "template_body_changed" in kinds

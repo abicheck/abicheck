@@ -15,11 +15,13 @@ names the members (``{.lo = 2}``). The first is read from the member's class.
 The second is reported where both headers were read as C++20 or later. There
 any constructor the class declares ends the aggregate, ``= default`` or not.
 
-Before C++20 only constructors that must be user-provided count: one with ordinary
-parameters, or one that is not inline. An inline default constructor may be
-``= default``, which leaves a C++11 to C++17 class an aggregate, and neither
-header backend records which it is; that case is not reported. A class that
-also lost its implicit default constructor is reported by that loss.
+Before C++20 only a user-provided or explicit constructor counts, and from C++17
+on an inherited one: ``S() = default;`` leaves the class an aggregate.
+One with ordinary parameters, or one that is not inline, must be user-provided.
+For an inline default constructor the ``OWN_CONSTRUCTORS`` row of the Clang AST
+decides, which CastXML has through its Clang join; without the row the case is not
+reported. A class that also lost its implicit default constructor is reported by
+that loss.
 
 More cases are not reported. A constructor template may take the values.
 A base class the headers do not define may have a virtual function, and then
@@ -29,7 +31,7 @@ to set them in order. What a constructor without parameters stores for ``= {}`` 
 not known.
 A member that is an instance of a class template (``std::array``) is not read
 for its own braces. A designated initializer in a client newer than the headers
-is not known, nor whether a constructor the old class declared was ``= default``.
+is not known.
 
 The other way, Clang records the value of a default argument only where it is a
 plain literal. A constructor with ``nullptr`` or ``T()`` as a default is reported
@@ -39,7 +41,7 @@ there though ``= {...}`` still means the same.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -48,8 +50,15 @@ from ..model import canonicalize_type_name
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.language_standard import language_standard_year
 from ..model.source_contract_evidence import public_reachability
+from ..model.source_name_table import (
+    OWN_CONSTRUCTORS,
+    SPECIAL_MEMBERS,
+    decode_mapping,
+    family_rows,
+)
 from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import AccessLevel, ScopeOrigin
+from .aggregate_templates import lost_template_aggregates
 from .constructor_replacement import constructed_class, copies_or_moves
 from .member_types import INTEGER_BITS
 from .special_member_owner import owner_names
@@ -291,44 +300,101 @@ def _with_constructor_template(side: AbiSnapshot) -> set[str]:
     return found
 
 
+@dataclass(frozen=True)
+class _Constructors:
+    """What one side states about the constructors of one class."""
+
+    declared: Sequence[Function]
+    templated: bool
+    #: The ``OWN_CONSTRUCTORS`` row, or ``None`` when it was not recorded.
+    row: str | None
+    #: Whether the class offers a default constructor it does not declare.
+    implicit_default: bool
+
+    @property
+    def exist(self) -> bool:
+        return bool(self.declared) or self.templated or self.row == "inherited"
+
+    def may_end_an_aggregate(self, owner: str, *, cxx17: bool, cxx20: bool) -> bool:
+        """Whether a client of one of the standards sees no aggregate."""
+        if cxx20 or self.row == "provided":
+            return self.exist
+        if cxx17 and self.row == "inherited":
+            return True
+        return any(
+            f.is_explicit is True or _user_provided(f, owner) for f in self.declared
+        )
+
+    def leave_an_aggregate(self, owner: str, *, cxx20: bool) -> bool:
+        """Whether the class is known to be an aggregate for some client."""
+        if not self.exist:
+            return True
+        return (
+            not cxx20
+            and self.row == ""
+            and not self.may_end_an_aggregate(owner, cxx17=True, cxx20=False)
+        )
+
+    @property
+    def makes_one_without_values(self) -> bool:
+        return (
+            self.templated
+            or any(map(_makes_one_without_values, self.declared))
+            or (not self.declared and self.implicit_default)
+        )
+
+
+def _constructors(
+    side: AbiSnapshot, declared: Mapping[str, Sequence[Function]]
+) -> Callable[[str], _Constructors]:
+    templated = _with_constructor_template(side)
+    rows = family_rows(side.cxx_source_names or {}, OWN_CONSTRUCTORS)
+    special = family_rows(side.cxx_source_names or {}, SPECIAL_MEMBERS)
+    return lambda owner: _Constructors(
+        declared.get(owner, []),
+        owner in templated,
+        rows.get(owner),
+        decode_mapping(special.get(owner)).get("default") in ("implicit", "unknown"),
+    )
+
+
 def lost_aggregate_initialization(
     old: AbiSnapshot, new: AbiSnapshot
 ) -> Iterator[Change]:
     if not (old.from_headers and new.from_headers):
         return
-    added = _declared_constructors(new)
+    reported: set[str] = set()
     declared = _declared_constructors(old)
+    before = _constructors(old, declared)
+    after = _constructors(new, _declared_constructors(new))
     current = _public_records(new.declarations.types)
     leaves = _by_leaf(old.declarations.types)
     years = _standard_years(old, new)
     # Only a recorded older standard on both sides says that no client is C++17.
     since_cxx17 = any(year is None or year >= 2017 for year in years)
     since_cxx20 = all(year is not None and year >= 2020 for year in years)
-    was_templated = _with_constructor_template(old)
-    is_templated = _with_constructor_template(new)
     for owner, record in sorted(_public_records(old.declarations.types).items()):
-        constructors = added.get(owner, [])
-        templated = owner in is_templated
-        if not (constructors or templated):
+        own = after(owner)
+        if not own.exist or not before(owner).leave_an_aggregate(
+            owner, cxx20=since_cxx20
+        ):
             continue
         elements = _elements(record, leaves)
         if (
-            owner in declared
-            or owner in was_templated
-            or owner not in current
+            owner not in current
             # It takes whatever its parameters deduce.
-            or (templated and not since_cxx20)
+            or (own.templated and not since_cxx20)
             or not elements
             or not (since_cxx17 or elements[0].name)
-            or not (since_cxx20 or any(_user_provided(f, owner) for f in constructors))
-            or not (templated or any(map(_makes_one_without_values, constructors)))
+            or not own.may_end_an_aggregate(owner, cxx17=since_cxx17, cxx20=since_cxx20)
+            or not own.makes_one_without_values
         ):
             continue
         sizes = range(len(elements) + 1)
         if (
             not since_cxx20
             and not _omits_braces(elements, leaves, declared)
-            and all(any(_accepts(f, elements, n) for f in constructors) for n in sizes)
+            and all(any(_accepts(f, elements, n) for f in own.declared) for n in sizes)
         ):
             continue
         members = ", ".join(f"{e.type} {e.name}".strip() for e in elements)
@@ -345,6 +411,14 @@ def lost_aggregate_initialization(
             entity_id=record.entity_id,
             **public_reachability(True),
         )
+        reported.add(owner.partition("<")[0])
+    yield from lost_template_aggregates(
+        old.cxx_source_names or {},
+        new.cxx_source_names or {},
+        reported,
+        cxx17=since_cxx17,
+        cxx20=since_cxx20,
+    )
 
 
 def _public_records(records: Iterable[RecordType]) -> dict[str, RecordType]:

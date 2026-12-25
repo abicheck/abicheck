@@ -62,9 +62,34 @@ Reached on 2026-12-25 for the classes of the model: 373 classes, 100 % on each t
 
 The reviews of each family went past the representative edits and found siblings that are still graded wrongly. They are listed in [known gaps](../known-gaps.md), each with a canary test.
 
+## Variants of each class
+
+One edit per class proves a rule on one example, and the reviews found the defects in its siblings. `abiforge/model/api_variants/` therefore schedules, for each class, instances over the factors that can change the outcome: the operand type (about 40 kinds), its position, the scope of the declaration, the spelling and the standard (C11 to C23, C++11 to C++26). A class gets every value of every factor, and every pair of values when at least 14 surveyed libraries made the edit. A combination is left out only by a rule in `rules.py` that names the clause or ABI rule behind it. `formal/lean/AbiLean/ApiVariants/` computes the outcomes from the type.
+
+Reached on 2026-12-25, weighted by the survey, out of 18,411 scheduled instances:
+
+| Track | Share | Instances |
+|---|---:|---:|
+| Generator | 88.4 % | 14,666 |
+| Lean | 88.4 % | 14,666 |
+| Checker, with gcc and clang as the oracle | 9.4 % | 1,521 pass, 4 open, of 1,525 measured |
+
+The checker share is low because the measurement was stopped early, not because instances fail: 1,525 instances of 270 classes were measured, most of them a random sample taken before the last merge and the last fixes. The other 13,141 written instances have no measurement. The sample stands for those only as an estimate.
+
+* The four open instances have a stated reason in `CAUSES` of `abiforge/variant_goal.py`. One is a checker defect in two instances: a member that turns from an enumeration into the integer type of its representation is graded differently by the two backends. In the other two the Lean model and gcc disagree.
+* 97 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight, with what was not measured. The heaviest groups are base classes, virtual functions, templates, bit-fields and anonymous members with an operand of another type.
+* `tests/test_api_variants.py` holds the schedule, the table and the three shares, which may only rise.
+
+Measure the rest, then join the rows into the receipts (about 2.5 hours on four cores; the weekly `api-variants` job runs eight shards):
+
+```bash
+python -m abiforge.run.api_variants measure rows.jsonl --jobs 4
+python -m abiforge.run.api_variants receipts rows.jsonl
+```
+
 ## What 100 % means, and what it does not
 
-* One representative edit per class is generated and judged, in one record or function of moderate size. Combinations of edits, and every type a class could apply to, are not enumerated here. The closed fragments of `formal/` do that for small records, enums and signatures.
+* One representative edit per class is generated and judged, in one record or function of moderate size. Other types, scopes and standards are the variants above. Combinations of edits are not enumerated here. The closed fragments of `formal/` do that for small records, enums and signatures.
 * The Lean model holds for the declarations it can express: x86-64 System V and the Itanium C++ ABI, with the argument forms clients use. Overload resolution is modelled for exact, qualification, reference, promotion and arithmetic conversions, not for user-defined conversion sequences or partial ordering of arbitrary templates.
 * Where the compilers differ the model says nothing. gcc exports the complete-object destructor of a class whose virtual destructor became inline, and clang does not.
 * A break by rule that this platform hides (an `int` result read as `long`) passes as *non-observable* only when `HIDDEN` in `abiforge/goal.py` lists the edit with what hides it. The list is empty.

@@ -136,18 +136,18 @@ def test_the_instances_show_every_outcome() -> None:
 def test_the_receipts_are_of_the_instances_the_generator_writes() -> None:
     stale = [
         cls
-        for cls, rows in variant_goal.scheduled().items()
-        if (mine := [i for i in rows if schedule.renderer(i)])
-        and variant_goal.receipt().get(cls, {}).get("digest")
-        != variant_goal.digest(mine)
+        for cls, found in variant_goal.receipt().items()
+        if found["digest"] != variant_goal.digest(variant_goal.measured(cls))
     ]
     assert stale == [], "python -m abiforge.run.api_variants measure"
 
 
-def test_an_open_instance_is_one_the_schedule_has() -> None:
-    for cls in variant_goal.receipt():
+def test_a_receipt_holds_instances_of_the_schedule_only() -> None:
+    for cls, found in variant_goal.receipt().items():
         written = {i.key for i in variant_goal.scheduled()[cls] if schedule.renderer(i)}
-        assert set(variant_goal.open_cells(cls)) <= written, cls
+        held = {i.key for i in variant_goal.measured(cls)}
+        assert set(variant_goal.open_cells(cls)) <= held <= written, cls
+        assert found["instances"] == len(written), cls
 
 
 def test_an_open_instance_has_a_known_cause() -> None:
@@ -171,7 +171,7 @@ def test_a_listed_cause_still_has_an_open_instance() -> None:
 
 #: The weighted share of the scheduled instances each track covers. A share
 #: may only rise.
-FLOOR = {"generator": 0.0, "lean": 0.0, "checker": 0.0}
+FLOOR = {"generator": 0.884, "lean": 0.884, "checker": 0.093}
 
 
 @pytest.mark.parametrize("track", variant_goal.TRACKS)

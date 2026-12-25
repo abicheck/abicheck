@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     from ..model import AbiSnapshot, Fact, Function, RecordType, TypeField
     from ..model.change import Change
 
-__all__ = ["grade_trivially_copyable_lost"]
+__all__ = ["contained_records", "grade_trivially_copyable_lost"]
 
 _WORD = re.compile(r"[\w:]+")
 #: Stands for the members of an unnamed struct no producer lists.
@@ -232,7 +232,7 @@ def _passed_in_registers(
         return True
     if provided or not (copies and destructor and depth) or not stands_alone(record):
         return None
-    parts = _parts(record, side)
+    parts = contained_records(record, side)
     if parts is None or not all(
         _passed_in_registers(part, side, depth - 1) for part in parts
     ):
@@ -256,7 +256,7 @@ def _trivially_destroyed(record: RecordType, side: AbiSnapshot, depth: int = 4) 
     # CastXML lists the implicit destructor too; Clang lists what is written.
     if not declared and side.ast_producer != "clang":
         return False
-    parts = _parts(record, side)
+    parts = contained_records(record, side)
     return (
         depth > 0
         and parts is not None
@@ -264,7 +264,7 @@ def _trivially_destroyed(record: RecordType, side: AbiSnapshot, depth: int = 4) 
     )
 
 
-def _parts(record: RecordType, side: AbiSnapshot) -> list[RecordType] | None:
+def contained_records(record: RecordType, side: AbiSnapshot) -> list[RecordType] | None:
     """The classes a *record* object contains, bases included, by every record
     their names may mean; ``None`` when one is not resolved."""
     names: list[str] = []

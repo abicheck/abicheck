@@ -171,6 +171,14 @@ regenerate:
 `python -m abiforge.run.api_goal report` prints the matrix and every gap. A
 receipt row is stale when its edit's text changes.
 
+Variants of each class (`model/api_variants/`, `AbiLean/ApiVariants/`,
+`variant_goal.py`) vary the operand type, position, scope, spelling and
+standard. After a change of the schedule or of those Lean files:
+
+- `python -m abiforge.run.api_variants schedule > /tmp/schedule.csv`
+- `(cd formal/lean && lake env lean --run ApiVariantsExport.lean /tmp/schedule.csv > ../fixtures/api_variants.csv)`
+- `python -m abiforge.run.api_variants measure ROWS.jsonl --only <class> --jobs 4`, then `receipts ROWS.jsonl`
+
 ## Comparing tools
 
 `python -m abiforge.run.competitors OUT --select pilot` builds each selected

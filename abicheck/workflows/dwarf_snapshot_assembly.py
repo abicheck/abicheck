@@ -31,6 +31,7 @@ from ..dwarf_snapshot import DwarfDeclarations, extract_dwarf_declarations
 from ..extract.dwarf_declaration_signatures import (
     capture_dwarf_function_signatures,
     capture_dwarf_variable_signatures,
+    capture_signature_typedefs,
 )
 from ..model.undefined_records import UNDEFINED_RECORDS_KEY
 from .snapshot_factory import new_snapshot
@@ -69,6 +70,9 @@ def build_snapshot_from_dwarf(
     decls = extract_dwarf_declarations(elf_path, elf_meta, session=session)
     dwarf_meta.function_signatures = capture_dwarf_function_signatures(decls.functions)
     dwarf_meta.variable_signatures = capture_dwarf_variable_signatures(decls.variables)
+    dwarf_meta.signature_typedefs = capture_signature_typedefs(
+        decls.functions, decls.variables, decls.typedefs
+    )
     snap = new_snapshot(
         library=elf_path.name,
         version=version,

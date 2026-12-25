@@ -169,12 +169,22 @@ def receipt() -> dict[str, dict[str, object]]:
     return out
 
 
-def open_cells(cls: str) -> dict[str, str]:
-    """The written instances of *cls* that do not pass, each with its reason."""
+def measured(cls: str) -> list[Instance]:
+    """The instances of *cls* the receipts hold. ``measured`` lists them where
+    a run covered only some; without it they are all the generator writes."""
     found = receipt().get(cls)
     if found is None:
-        return {i.key: "not measured" for i in scheduled()[cls] if schedule.renderer(i)}
-    cells = found["open"]
+        return []
+    keys = found.get("measured")
+    if keys is None:
+        return [i for i in scheduled()[cls] if schedule.renderer(i)]
+    assert isinstance(keys, list)
+    return [Instance.parse(k) for k in keys]
+
+
+def open_cells(cls: str) -> dict[str, str]:
+    """The measured instances of *cls* that do not pass, each with its reason."""
+    cells = receipt().get(cls, {}).get("open", {})
     assert isinstance(cells, dict)
     return cells
 
@@ -186,7 +196,7 @@ def covered(track: str, cls: str) -> int:
         return len(rows)
     if track == "lean":
         return sum(i.key in computed() for i in rows)
-    return len(rows) - len(open_cells(cls))
+    return len(measured(cls)) - len(open_cells(cls))
 
 
 def share(track: str, among: Iterable[str]) -> float:
@@ -211,7 +221,26 @@ class Cause:
         )
 
 
-CAUSES: tuple[Cause, ...] = ()
+CAUSES: tuple[Cause, ...] = (
+    Cause(
+        "a member that turns from an enumeration into the integer type of its "
+        "representation: Clang calls it a binary break, CastXML a respelling",
+        ("struct/retype_same_layout",),
+        {"type": ("enum_fixed", "enum_class")},
+    ),
+    Cause(
+        "gcc takes a C23 enumeration and its underlying type for one type in a "
+        "callback's parameter list; the Lean model rejects the pair",
+        ("typedef/retarget_same_size",),
+        {"type": ("enum_fixed",), "std": ("c23",)},
+    ),
+    Cause(
+        "the Lean model says that a rebuilt client reads another value through "
+        "an int that was a bool; the one here reads the same",
+        ("typedef/retarget_size_change",),
+        {"type": ("bool",), "new_type": ("int",)},
+    ),
+)
 
 
 def cause_of(inst: Instance) -> str:
@@ -242,10 +271,11 @@ def report() -> str:
         rows = scheduled()[cls]
         unwritten = len(rows) - covered("generator", cls)
         failing = len(open_cells(cls))
-        if unwritten or failing:
+        waiting = len(rows) - unwritten - len(measured(cls))
+        if unwritten or failing or waiting:
             lines.append(
                 f"  {weight[cls]:3} {cls}: {unwritten} without a generator, "
-                f"{failing} not passing, of {len(rows)}"
+                f"{waiting} not measured, {failing} not passing, of {len(rows)}"
             )
     return "\n".join(lines)
 
@@ -260,6 +290,7 @@ __all__ = [
     "computed",
     "covered",
     "digest",
+    "measured",
     "open_cells",
     "receipt",
     "report",

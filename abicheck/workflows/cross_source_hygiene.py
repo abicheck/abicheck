@@ -195,7 +195,9 @@ from ..buildsource.cross_source_checks import (
 from ..buildsource.unversioned_base_exports import introduced_base_bound_exports
 from ..model import AbiSnapshot
 from ..model.change import Change
-from ..model.evidence_status import CrossSourceEvolution
+from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
+from ..model.evidence_status import Confidence, CrossSourceEvolution
 from .crosscheck_ownership import member_owned_checks
 
 
@@ -314,7 +316,33 @@ def cross_source_findings(
             return compute_candidate_cross_source_findings(new)
         found = compute_cross_source_evolution(old, new)
         describe_export_existence(changes, old, new)
+    _grade_lost_bodies(changes, found)
     return found
+
+
+def _grade_lost_bodies(changes: list[Change], found: list[Change]) -> None:
+    """A function that was inline and has neither a body nor an export now.
+
+    The old header gave every caller the body, so no other library had to
+    provide the function, and a rebuilt caller does not link. The cross-source
+    finding keeps its own verdict: it says that this binary lacks the export. A
+    release comparison answers that for all its members, and then no finding here
+    raises anything."""
+    missing = {
+        c.symbol
+        for c in found
+        if c.kind is ChangeKind.PUBLIC_NOT_EXPORTED
+        and c.cross_source_evolution is CrossSourceEvolution.INTRODUCED
+        and c.confidence is Confidence.HIGH
+    }
+    for change in changes:
+        if change.kind is ChangeKind.FUNC_LOST_INLINE and change.symbol in missing:
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "func_lost_inline.no_definition"
+            change.modulation_reason = (
+                "The header no longer defines the function and the library does "
+                "not export it: a rebuilt caller does not link."
+            )
 
 
 def compute_candidate_cross_source_findings(new: AbiSnapshot) -> list[Change]:
