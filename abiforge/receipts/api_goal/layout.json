@@ -9,7 +9,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_layout",
-  "signals": "run layout [gcc13-c17-O0]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; run layout [gcc13-c17-O0+pic]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; layout offsetof(Bits_bins7_before,tail): 4 -> 7",
+  "signals": "run layout [gcc14-c17-O0]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; run layout [gcc14-c17-O0+pic]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; layout offsetof(Bits_bins7_before,tail): 4 -> 7",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -23,7 +23,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_layout",
-  "signals": "run layout [clang18-c17-O0]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; run layout [clang18-c17-O0+nopic]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; layout offsetof(Bits_bins7_before,tail): 4 -> 7",
+  "signals": "run layout [clang19-c17-O0]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; run layout [clang19-c17-O0+nopic]: output bins7_before a=1 b=2 c=3 tail=4 sum=10 -> bins7_before a=1 b=0 c=0 tail=2 sum=10; layout offsetof(Bits_bins7_before,tail): 4 -> 7",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -65,7 +65,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_layout",
-  "signals": "run layout [gcc13-c17-O0]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; run layout [gcc13-c17-O0+pic]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; layout offsetof(Bits_bw1,tail): 3 -> 4; layout sizeof(Bits_bw1): 4 -> 8",
+  "signals": "run layout [gcc14-c17-O0]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; run layout [gcc14-c17-O0+pic]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; layout offsetof(Bits_bw1,tail): 3 -> 4; layout sizeof(Bits_bw1): 4 -> 8",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -79,7 +79,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_layout",
-  "signals": "run layout [clang18-c17-O0]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; run layout [clang18-c17-O0+nopic]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; layout offsetof(Bits_bw1,tail): 3 -> 4; layout sizeof(Bits_bw1): 4 -> 8",
+  "signals": "run layout [clang19-c17-O0]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; run layout [clang19-c17-O0+nopic]: output bw1 a=1 b=2 c=3 tail=4 sum=10 -> bw1 a=1 b=128 c=0 tail=1 sum=10; layout offsetof(Bits_bw1,tail): 3 -> 4; layout sizeof(Bits_bw1): 4 -> 8",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -93,7 +93,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_alt",
-  "signals": "run call [gcc13-c++17-O0]: exit 0 -> -11; run call [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run call [gcc14-c++17-O0]: exit 0 -> -11; run call [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -107,7 +107,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_alt",
-  "signals": "run call [clang18-c++17-O0]: exit 0 -> -11; run call [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run call [clang19-c++17-O0]: exit 0 -> -11; run call [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -121,7 +121,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -135,7 +135,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -177,7 +177,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -191,7 +191,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z6ly_logPKci)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -205,7 +205,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -219,7 +219,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -233,7 +233,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [gcc13-c++17-O0]: error: \u2018ly_scale\u2019 was not declared in this scope; did you mean \u2018ly_rescale\u2019?; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [gcc13-c++17-O0+pic]: erro",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [gcc14-c++17-O0]: error: \u2018ly_scale\u2019 was not declared in this scope; did you mean \u2018ly_rescale\u2019?; run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [gcc14-c++17-O0+pic]: erro",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -247,7 +247,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [clang18-c++17-O0]: error: use of undeclared identifier 'ly_scale'; did you mean 'ly_rescale'?; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [clang18-c++17-O0+no",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [clang19-c++17-O0]: error: use of undeclared identifier 'ly_scale'; did you mean 'ly_rescale'?; run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); source uses [clang19-c++17-O0+no",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -317,7 +317,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -331,7 +331,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z9ly_lengthPc)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -345,7 +345,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [gcc13-c++17-O0]: error: cannot convert \u2018int*\u2019 to \u2018const int* const*\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [gcc13-c++17-O0+pic]: error: cannot convert \u2018",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [gcc14-c++17-O0]: error: cannot convert \u2018int*\u2019 to \u2018const int* const*\u2019; run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [gcc14-c++17-O0+pic]: error: cannot convert \u2018",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -359,7 +359,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [clang18-c++17-O0]: error: no matching function for call to 'ly_total'; run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [clang18-c++17-O0+nopic]: error: no ma",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [clang19-c++17-O0]: error: no matching function for call to 'ly_total'; run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_totalPKii); source uses [clang19-c++17-O0+nopic]: error: no ma",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -373,7 +373,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -387,7 +387,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8ly_scalei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -401,7 +401,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018char*\u2019 to \u2018int\u2019 [-fpermissive]; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018char*\u2019 to \u2018int\u2019 [-fpermissive]",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; source uses [gcc14-c++17-O0]: error: invalid conversion from \u2018char*\u2019 to \u2018int\u2019 [-fpermissive]; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11; source uses [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018char*\u2019 to \u2018int\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -415,7 +415,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output clear=4 -> clear=-866706076; source uses [clang18-c++17-O0]: error: no matching function for call to 'ly_clear'; run uses [clang18-c++17-O0+nopic]: output clear=4 -> clear=-527770776; source uses [clang18-c++17-O0+nopic]: error: no matching function for call to 'l",
+  "signals": "run uses [clang19-c++17-O0]: output clear=4 -> clear=-174229427; source uses [clang19-c++17-O0]: error: no matching function for call to 'ly_clear'; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11; source uses [clang19-c++17-O0+nopic]: error: no matching function for call to 'ly_clear'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -429,7 +429,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: invalid conversion from \u2018const char*\u2019 to \u2018char*\u2019 [-fpermissive]; source uses [gcc13-c++17-O0+pic]: error: invalid conversion from \u2018const char*\u2019 to \u2018char*\u2019 [-fpermissive]",
+  "signals": "source uses [gcc14-c++17-O0]: error: invalid conversion from \u2018const char*\u2019 to \u2018char*\u2019 [-fpermissive]; source uses [gcc14-c++17-O0+pic]: error: invalid conversion from \u2018const char*\u2019 to \u2018char*\u2019 [-fpermissive]",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -443,7 +443,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: cannot initialize a variable of type 'char *' with an rvalue of type 'const char *'; source uses [clang18-c++17-O0+nopic]: error: cannot initialize a variable of type 'char *' with an rvalue of type 'const char *'",
+  "signals": "source uses [clang19-c++17-O0]: error: cannot initialize a variable of type 'char *' with an rvalue of type 'const char *'; source uses [clang19-c++17-O0+nopic]: error: cannot initialize a variable of type 'char *' with an rvalue of type 'const char *'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -485,7 +485,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output table=4 -> table=32561; source uses [gcc13-c++17-O0]: error: cannot convert \u2018const int* const*\u2019 to \u2018const int*\u2019 in initialization; run uses [gcc13-c++17-O0+pic]: output table=4 -> table=32538; source uses [gcc13-c++17-O0+pic]: error: cannot convert \u2018const int* const",
+  "signals": "run uses [gcc14-c++17-O0]: output table=4 -> table=32613; source uses [gcc14-c++17-O0]: error: cannot convert \u2018const int* const*\u2019 to \u2018const int*\u2019 in initialization; run uses [gcc14-c++17-O0+pic]: output table=4 -> table=32668; source uses [gcc14-c++17-O0+pic]: error: cannot convert \u2018const int* const",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -499,7 +499,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output table=4 -> table=32523; source uses [clang18-c++17-O0]: error: cannot initialize a variable of type 'const int *' with an rvalue of type 'const int *const *'; run uses [clang18-c++17-O0+nopic]: output table=4 -> table=32652; source uses [clang18-c++17-O0+nopic]: e",
+  "signals": "run uses [clang19-c++17-O0]: output table=4 -> table=32537; source uses [clang19-c++17-O0]: error: cannot initialize a variable of type 'const int *' with an rvalue of type 'const int *const *'; run uses [clang19-c++17-O0+nopic]: output table=4 -> table=32569; source uses [clang19-c++17-O0+nopic]: e",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -513,7 +513,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output half=40 -> half=9; run uses [gcc13-c++17-O0+pic]: output half=40 -> half=9",
+  "signals": "run uses [gcc14-c++17-O0]: output half=40 -> half=9; run uses [gcc14-c++17-O0+pic]: output half=40 -> half=9",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -527,7 +527,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output half=40 -> half=9; run uses [clang18-c++17-O0+nopic]: output half=40 -> half=9",
+  "signals": "run uses [clang19-c++17-O0]: output half=40 -> half=9; run uses [clang19-c++17-O0+nopic]: output half=40 -> half=9",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -541,7 +541,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output device=42 -> device=41; run uses [gcc13-c++17-O0+pic]: output device=42 -> device=41",
+  "signals": "run uses [gcc14-c++17-O0]: output device=42 -> device=41; run uses [gcc14-c++17-O0+pic]: output device=42 -> device=41",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -555,7 +555,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output device=42 -> device=41; run uses [clang18-c++17-O0+nopic]: output device=42 -> device=41",
+  "signals": "run uses [clang19-c++17-O0]: output device=42 -> device=41; run uses [clang19-c++17-O0+nopic]: output device=42 -> device=41",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -569,7 +569,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; source uses [gcc13-c++17-O0]: error: \u2018class LyDevice\u2019 has no member named \u2018read\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11; source uses [gcc13-c++17-O0+pic]: error: \u2018class LyDevice\u2019 has no member named \u2018read\u2019",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; source uses [gcc14-c++17-O0]: error: \u2018class LyDevice\u2019 has no member named \u2018read\u2019; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11; source uses [gcc14-c++17-O0+pic]: error: \u2018class LyDevice\u2019 has no member named \u2018read\u2019",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -583,7 +583,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; source uses [clang18-c++17-O0]: error: no member named 'read' in 'LyDevice'; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11; source uses [clang18-c++17-O0+nopic]: error: no member named 'read' in 'LyDevice'",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; source uses [clang19-c++17-O0]: error: no member named 'read' in 'LyDevice'; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11; source uses [clang19-c++17-O0+nopic]: error: no member named 'read' in 'LyDevice'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -597,7 +597,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output device=42 -> device=33; run uses [gcc13-c++17-O0+pic]: output device=42 -> device=33",
+  "signals": "run uses [gcc14-c++17-O0]: output device=42 -> device=33; run uses [gcc14-c++17-O0+pic]: output device=42 -> device=33",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -611,7 +611,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output device=42 -> device=33; run uses [clang18-c++17-O0+nopic]: output device=42 -> device=33",
+  "signals": "run uses [clang19-c++17-O0]: output device=42 -> device=33; run uses [clang19-c++17-O0+nopic]: output device=42 -> device=33",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -653,7 +653,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LyPlugin4stopEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LyPlugin4stopEi); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -667,7 +667,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -681,7 +681,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LyPlugin5startEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LyPlugin5startEi); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -695,7 +695,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZTV8LyPlugin)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -709,7 +709,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output job=10 -> job=-379434240; run uses [gcc13-c++17-O0+pic]: output job=10 -> job=482077344",
+  "signals": "run uses [gcc14-c++17-O0]: output job=10 -> job=-744354336; run uses [gcc14-c++17-O0+pic]: output job=10 -> job=1743828000",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -723,7 +723,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output job=10 -> job=448625480; run uses [clang18-c++17-O0+nopic]: output job=10 -> job=4219672",
+  "signals": "run uses [clang19-c++17-O0]: output job=10 -> job=1262304072; run uses [clang19-c++17-O0+nopic]: output job=10 -> job=4219672",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -737,7 +737,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -751,7 +751,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -765,7 +765,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -779,7 +779,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -793,7 +793,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -807,7 +807,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -821,7 +821,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -835,7 +835,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -849,7 +849,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; source uses [gcc13-c++17-O0]: error: cannot declare variable \u2018c\u2019 to be of abstract type \u2018LyClientStep\u2019; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11; source uses [gcc13-c++17-O0+pic]: error: cannot declare variable \u2018c\u2019 to be of abstract type \u2018LyClientStep\u2019",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; source uses [gcc14-c++17-O0]: error: cannot declare variable \u2018c\u2019 to be of abstract type \u2018LyClientStep\u2019; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11; source uses [gcc14-c++17-O0+pic]: error: cannot declare variable \u2018c\u2019 to be of abstract type \u2018LyClientStep\u2019",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -863,7 +863,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; source uses [clang18-c++17-O0]: error: variable type 'LyClientStep' is an abstract class; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11; source uses [clang18-c++17-O0+nopic]: error: variable type 'LyClientStep' is an abstract class",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; source uses [clang19-c++17-O0]: error: variable type 'LyClientStep' is an abstract class; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11; source uses [clang19-c++17-O0+nopic]: error: variable type 'LyClientStep' is an abstract class",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -877,7 +877,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -891,7 +891,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -905,7 +905,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: virtual function \u2018virtual int LyClientFilter::accept(int)\u2019 overriding final function; source uses [gcc13-c++17-O0+pic]: error: virtual function \u2018virtual int LyClientFilter::accept(int)\u2019 overriding final function",
+  "signals": "source uses [gcc14-c++17-O0]: error: virtual function \u2018virtual int LyClientFilter::accept(int)\u2019 overriding final function; source uses [gcc14-c++17-O0+pic]: error: virtual function \u2018virtual int LyClientFilter::accept(int)\u2019 overriding final function",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -919,7 +919,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: declaration of 'accept' overrides a 'final' function; source uses [clang18-c++17-O0+nopic]: error: declaration of 'accept' overrides a 'final' function",
+  "signals": "source uses [clang19-c++17-O0]: error: declaration of 'accept' overrides a 'final' function; source uses [clang19-c++17-O0+nopic]: error: declaration of 'accept' overrides a 'final' function",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -933,7 +933,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: looser exception specification on overriding virtual function \u2018virtual int LyClientService::open(int)\u2019; source uses [gcc13-c++17-O0+pic]: error: looser exception specification on overriding virtual function \u2018virtual int LyClientService::open(int)\u2019",
+  "signals": "source uses [gcc14-c++17-O0]: error: looser exception specification on overriding virtual function \u2018virtual int LyClientService::open(int)\u2019; source uses [gcc14-c++17-O0+pic]: error: looser exception specification on overriding virtual function \u2018virtual int LyClientService::open(int)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -947,7 +947,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: exception specification of overriding function is more lax than base version; source uses [clang18-c++17-O0+nopic]: error: exception specification of overriding function is more lax than base version",
+  "signals": "source uses [clang19-c++17-O0]: error: exception specification of overriding function is more lax than base version; source uses [clang19-c++17-O0+nopic]: error: exception specification of overriding function is more lax than base version",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -961,7 +961,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -975,7 +975,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN9LyService4openEi)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -989,7 +989,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1003,7 +1003,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1073,7 +1073,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LYT_OFF\u2019?; source uses [gcc13-c++17-O0+pic]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LYT_OFF\u2019?",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LYT_OFF\u2019?; source uses [gcc14-c++17-O0+pic]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LYT_OFF\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1087,7 +1087,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LYL_OFF'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_OFF'",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LYL_OFF'; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_OFF'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1101,7 +1101,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LyLevel::LYL_OFF\u2019?; source uses [gcc13-c++17-O0+pic]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LyLevel::LYL_OFF\u2019?",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LyLevel::LYL_OFF\u2019?; source uses [gcc14-c++17-O0+pic]: error: \u2018LYL_OFF\u2019 was not declared in this scope; did you mean \u2018LyLevel::LYL_OFF\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1115,7 +1115,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LYL_OFF'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_OFF'",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LYL_OFF'; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_OFF'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1185,7 +1185,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output level=3326 -> level=3136; run uses [gcc13-c++17-O0+pic]: output level=3326 -> level=3136; layout LyLevel::LYL_FAST: 2 -> 3; layout LyLevel::LYL_SLOW: 1 -> 2",
+  "signals": "run uses [gcc14-c++17-O0]: output level=3326 -> level=3136; run uses [gcc14-c++17-O0+pic]: output level=3326 -> level=3136; layout LyLevel::LYL_FAST: 2 -> 3; layout LyLevel::LYL_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1199,7 +1199,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output level=3326 -> level=3136; run uses [clang18-c++17-O0+nopic]: output level=3326 -> level=3136; layout LyLevel::LYL_FAST: 2 -> 3; layout LyLevel::LYL_SLOW: 1 -> 2",
+  "signals": "run uses [clang19-c++17-O0]: output level=3326 -> level=3136; run uses [clang19-c++17-O0+nopic]: output level=3326 -> level=3136; layout LyLevel::LYL_FAST: 2 -> 3; layout LyLevel::LYL_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1213,7 +1213,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output level=3326 -> level=1326; source uses [gcc13-c++17-O0]: error: \u2018LYL_FAST\u2019 was not declared in this scope; did you mean \u2018LYT_FAST\u2019?; run uses [gcc13-c++17-O0+pic]: output level=3326 -> level=1326; source uses [gcc13-c++17-O0+pic]: error: \u2018LYL_FAST\u2019 was not declared i",
+  "signals": "run uses [gcc14-c++17-O0]: output level=3326 -> level=1326; source uses [gcc14-c++17-O0]: error: \u2018LYL_FAST\u2019 was not declared in this scope; did you mean \u2018LYT_FAST\u2019?; run uses [gcc14-c++17-O0+pic]: output level=3326 -> level=1326; source uses [gcc14-c++17-O0+pic]: error: \u2018LYL_FAST\u2019 was not declared i",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1227,7 +1227,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output level=3326 -> level=1326; source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LYL_FAST'; run uses [clang18-c++17-O0+nopic]: output level=3326 -> level=1326; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_FAST'",
+  "signals": "run uses [clang19-c++17-O0]: output level=3326 -> level=1326; source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LYL_FAST'; run uses [clang19-c++17-O0+nopic]: output level=3326 -> level=1326; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_FAST'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1241,7 +1241,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LYL_FAST\u2019 was not declared in this scope; did you mean \u2018LYT_FAST\u2019?; source uses [gcc13-c++17-O0+pic]: error: \u2018LYL_FAST\u2019 was not declared in this scope; did you mean \u2018LYT_FAST\u2019?",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LYL_FAST\u2019 was not declared in this scope; did you mean \u2018LYT_FAST\u2019?; source uses [gcc14-c++17-O0+pic]: error: \u2018LYL_FAST\u2019 was not declared in this scope; did you mean \u2018LYT_FAST\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1255,7 +1255,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LYL_FAST'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_FAST'",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LYL_FAST'; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LYL_FAST'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1269,7 +1269,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output level=3326 -> level=2236; run uses [gcc13-c++17-O0+pic]: output level=3326 -> level=2236; layout LyLevel::LYL_FAST: 2 -> 11; layout LyLevel::LYL_SLOW: 1 -> 10",
+  "signals": "run uses [gcc14-c++17-O0]: output level=3326 -> level=2236; run uses [gcc14-c++17-O0+pic]: output level=3326 -> level=2236; layout LyLevel::LYL_FAST: 2 -> 11; layout LyLevel::LYL_SLOW: 1 -> 10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1283,7 +1283,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output level=3326 -> level=2236; run uses [clang18-c++17-O0+nopic]: output level=3326 -> level=2236; layout LyLevel::LYL_FAST: 2 -> 11; layout LyLevel::LYL_SLOW: 1 -> 10",
+  "signals": "run uses [clang19-c++17-O0]: output level=3326 -> level=2236; run uses [clang19-c++17-O0+nopic]: output level=3326 -> level=2236; layout LyLevel::LYL_FAST: 2 -> 11; layout LyLevel::LYL_SLOW: 1 -> 10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1297,7 +1297,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output level=3326 -> level=3236; run uses [gcc13-c++17-O0+pic]: output level=3326 -> level=3236; layout LyLevel::LYL_FAST: 2 -> 1; layout LyLevel::LYL_SLOW: 1 -> 2",
+  "signals": "run uses [gcc14-c++17-O0]: output level=3326 -> level=3236; run uses [gcc14-c++17-O0+pic]: output level=3326 -> level=3236; layout LyLevel::LYL_FAST: 2 -> 1; layout LyLevel::LYL_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1311,7 +1311,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output level=3326 -> level=3236; run uses [clang18-c++17-O0+nopic]: output level=3326 -> level=3236; layout LyLevel::LYL_FAST: 2 -> 1; layout LyLevel::LYL_SLOW: 1 -> 2",
+  "signals": "run uses [clang19-c++17-O0]: output level=3326 -> level=3236; run uses [clang19-c++17-O0+nopic]: output level=3326 -> level=3236; layout LyLevel::LYL_FAST: 2 -> 1; layout LyLevel::LYL_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1325,7 +1325,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output level=3326 -> level=3321; run uses [gcc13-c++17-O0+pic]: output level=3326 -> level=3321; layout alignof(LyLevelMsg): 4 -> 1; layout offsetof(LyLevelMsg,tail): 4 -> 1; layout sizeof(LyLevelMsg): 8 -> 2; layout sizeof(enum LyLevel): 4 -> 1",
+  "signals": "run uses [gcc14-c++17-O0]: output level=3326 -> level=3321; run uses [gcc14-c++17-O0+pic]: output level=3326 -> level=3321; layout alignof(LyLevelMsg): 4 -> 1; layout offsetof(LyLevelMsg,tail): 4 -> 1; layout sizeof(LyLevelMsg): 8 -> 2; layout sizeof(enum LyLevel): 4 -> 1",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1339,7 +1339,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output level=3326 -> level=3321; run uses [clang18-c++17-O0+nopic]: output level=3326 -> level=3321; layout alignof(LyLevelMsg): 4 -> 1; layout offsetof(LyLevelMsg,tail): 4 -> 1; layout sizeof(LyLevelMsg): 8 -> 2; layout sizeof(enum LyLevel): 4 -> 1",
+  "signals": "run uses [clang19-c++17-O0]: output level=3326 -> level=3321; run uses [clang19-c++17-O0+nopic]: output level=3326 -> level=3321; layout alignof(LyLevelMsg): 4 -> 1; layout offsetof(LyLevelMsg,tail): 4 -> 1; layout sizeof(LyLevelMsg): 8 -> 2; layout sizeof(enum LyLevel): 4 -> 1",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1353,7 +1353,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LYT_OFF\u2019 was not declared in this scope; did you mean \u2018LyTone::LYT_OFF\u2019?; source uses [gcc13-c++17-O0+pic]: error: \u2018LYT_OFF\u2019 was not declared in this scope; did you mean \u2018LyTone::LYT_OFF\u2019?",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LYT_OFF\u2019 was not declared in this scope; did you mean \u2018LyTone::LYT_OFF\u2019?; source uses [gcc14-c++17-O0+pic]: error: \u2018LYT_OFF\u2019 was not declared in this scope; did you mean \u2018LyTone::LYT_OFF\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1367,7 +1367,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LYT_OFF'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LYT_OFF'",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LYT_OFF'; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LYT_OFF'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1437,7 +1437,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output tone=3326 -> tone=3136; run uses [gcc13-c++17-O0+pic]: output tone=3326 -> tone=3136; layout LyTone::LYT_FAST: 2 -> 3; layout LyTone::LYT_SLOW: 1 -> 2",
+  "signals": "run uses [gcc14-c++17-O0]: output tone=3326 -> tone=3136; run uses [gcc14-c++17-O0+pic]: output tone=3326 -> tone=3136; layout LyTone::LYT_FAST: 2 -> 3; layout LyTone::LYT_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1451,7 +1451,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output tone=3326 -> tone=3136; run uses [clang18-c++17-O0+nopic]: output tone=3326 -> tone=3136; layout LyTone::LYT_FAST: 2 -> 3; layout LyTone::LYT_SLOW: 1 -> 2",
+  "signals": "run uses [clang19-c++17-O0]: output tone=3326 -> tone=3136; run uses [clang19-c++17-O0+nopic]: output tone=3326 -> tone=3136; layout LyTone::LYT_FAST: 2 -> 3; layout LyTone::LYT_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1465,7 +1465,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output tone=3326 -> tone=1326; source uses [gcc13-c++17-O0]: error: \u2018LYT_FAST\u2019 was not declared in this scope; did you mean \u2018LYL_FAST\u2019?; run uses [gcc13-c++17-O0+pic]: output tone=3326 -> tone=1326; source uses [gcc13-c++17-O0+pic]: error: \u2018LYT_FAST\u2019 was not declared in th",
+  "signals": "run uses [gcc14-c++17-O0]: output tone=3326 -> tone=1326; source uses [gcc14-c++17-O0]: error: \u2018LYT_FAST\u2019 was not declared in this scope; did you mean \u2018LYL_FAST\u2019?; run uses [gcc14-c++17-O0+pic]: output tone=3326 -> tone=1326; source uses [gcc14-c++17-O0+pic]: error: \u2018LYT_FAST\u2019 was not declared in th",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1479,7 +1479,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output tone=3326 -> tone=1326; source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LYT_FAST'; run uses [clang18-c++17-O0+nopic]: output tone=3326 -> tone=1326; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LYT_FAST'",
+  "signals": "run uses [clang19-c++17-O0]: output tone=3326 -> tone=1326; source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LYT_FAST'; run uses [clang19-c++17-O0+nopic]: output tone=3326 -> tone=1326; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LYT_FAST'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1493,7 +1493,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LYT_FAST\u2019 was not declared in this scope; did you mean \u2018LYL_FAST\u2019?; source uses [gcc13-c++17-O0+pic]: error: \u2018LYT_FAST\u2019 was not declared in this scope; did you mean \u2018LYL_FAST\u2019?",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LYT_FAST\u2019 was not declared in this scope; did you mean \u2018LYL_FAST\u2019?; source uses [gcc14-c++17-O0+pic]: error: \u2018LYT_FAST\u2019 was not declared in this scope; did you mean \u2018LYL_FAST\u2019?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1507,7 +1507,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LYT_FAST'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LYT_FAST'",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LYT_FAST'; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LYT_FAST'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1521,7 +1521,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output tone=3326 -> tone=2236; run uses [gcc13-c++17-O0+pic]: output tone=3326 -> tone=2236; layout LyTone::LYT_FAST: 2 -> 11; layout LyTone::LYT_SLOW: 1 -> 10",
+  "signals": "run uses [gcc14-c++17-O0]: output tone=3326 -> tone=2236; run uses [gcc14-c++17-O0+pic]: output tone=3326 -> tone=2236; layout LyTone::LYT_FAST: 2 -> 11; layout LyTone::LYT_SLOW: 1 -> 10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1535,7 +1535,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output tone=3326 -> tone=2236; run uses [clang18-c++17-O0+nopic]: output tone=3326 -> tone=2236; layout LyTone::LYT_FAST: 2 -> 11; layout LyTone::LYT_SLOW: 1 -> 10",
+  "signals": "run uses [clang19-c++17-O0]: output tone=3326 -> tone=2236; run uses [clang19-c++17-O0+nopic]: output tone=3326 -> tone=2236; layout LyTone::LYT_FAST: 2 -> 11; layout LyTone::LYT_SLOW: 1 -> 10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1549,7 +1549,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output tone=3326 -> tone=3236; run uses [gcc13-c++17-O0+pic]: output tone=3326 -> tone=3236; layout LyTone::LYT_FAST: 2 -> 1; layout LyTone::LYT_SLOW: 1 -> 2",
+  "signals": "run uses [gcc14-c++17-O0]: output tone=3326 -> tone=3236; run uses [gcc14-c++17-O0+pic]: output tone=3326 -> tone=3236; layout LyTone::LYT_FAST: 2 -> 1; layout LyTone::LYT_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1563,7 +1563,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output tone=3326 -> tone=3236; run uses [clang18-c++17-O0+nopic]: output tone=3326 -> tone=3236; layout LyTone::LYT_FAST: 2 -> 1; layout LyTone::LYT_SLOW: 1 -> 2",
+  "signals": "run uses [clang19-c++17-O0]: output tone=3326 -> tone=3236; run uses [clang19-c++17-O0+nopic]: output tone=3326 -> tone=3236; layout LyTone::LYT_FAST: 2 -> 1; layout LyTone::LYT_SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1577,7 +1577,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output tone=3326 -> tone=3321; run uses [gcc13-c++17-O0+pic]: output tone=3326 -> tone=3321; layout alignof(LyToneMsg): 4 -> 8; layout offsetof(LyToneMsg,tail): 4 -> 8; layout sizeof(LyToneMsg): 8 -> 16; layout sizeof(enum LyTone): 4 -> 8",
+  "signals": "run uses [gcc14-c++17-O0]: output tone=3326 -> tone=3321; run uses [gcc14-c++17-O0+pic]: output tone=3326 -> tone=3321; layout alignof(LyToneMsg): 4 -> 8; layout offsetof(LyToneMsg,tail): 4 -> 8; layout sizeof(LyToneMsg): 8 -> 16; layout sizeof(enum LyTone): 4 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1591,7 +1591,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output tone=3326 -> tone=3261; run uses [clang18-c++17-O0+nopic]: output tone=3326 -> tone=3261; layout alignof(LyToneMsg): 4 -> 8; layout offsetof(LyToneMsg,tail): 4 -> 8; layout sizeof(LyToneMsg): 8 -> 16; layout sizeof(enum LyTone): 4 -> 8",
+  "signals": "run uses [clang19-c++17-O0]: output tone=3326 -> tone=3261; run uses [clang19-c++17-O0+nopic]: output tone=3326 -> tone=3261; layout alignof(LyToneMsg): 4 -> 8; layout offsetof(LyToneMsg,tail): 4 -> 8; layout sizeof(LyToneMsg): 8 -> 16; layout sizeof(enum LyTone): 4 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1605,7 +1605,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output tone=3326 -> tone=3321; run uses [gcc13-c++17-O0+pic]: output tone=3326 -> tone=3321; layout alignof(LyToneMsg): 4 -> 1; layout offsetof(LyToneMsg,tail): 4 -> 1; layout sizeof(LyToneMsg): 8 -> 2",
+  "signals": "run uses [gcc14-c++17-O0]: output tone=3326 -> tone=3321; run uses [gcc14-c++17-O0+pic]: output tone=3326 -> tone=3321; layout alignof(LyToneMsg): 4 -> 1; layout offsetof(LyToneMsg,tail): 4 -> 1; layout sizeof(LyToneMsg): 8 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1619,7 +1619,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output tone=3326 -> tone=3321; run uses [clang18-c++17-O0+nopic]: output tone=3326 -> tone=3321; layout alignof(LyToneMsg): 4 -> 1; layout offsetof(LyToneMsg,tail): 4 -> 1; layout sizeof(LyToneMsg): 8 -> 2",
+  "signals": "run uses [clang19-c++17-O0]: output tone=3326 -> tone=3321; run uses [clang19-c++17-O0+nopic]: output tone=3326 -> tone=3321; layout alignof(LyToneMsg): 4 -> 1; layout offsetof(LyToneMsg,tail): 4 -> 1; layout sizeof(LyToneMsg): 8 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1633,7 +1633,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018OFF\u2019 is not a member of \u2018LyMode\u2019; source uses [gcc13-c++17-O0+pic]: error: \u2018OFF\u2019 is not a member of \u2018LyMode\u2019",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018OFF\u2019 is not a member of \u2018LyMode\u2019; source uses [gcc14-c++17-O0+pic]: error: \u2018OFF\u2019 is not a member of \u2018LyMode\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1647,7 +1647,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: incomplete type 'LyMode' named in nested name specifier; source uses [clang18-c++17-O0+nopic]: error: incomplete type 'LyMode' named in nested name specifier",
+  "signals": "source uses [clang19-c++17-O0]: error: incomplete type 'LyMode' named in nested name specifier; source uses [clang19-c++17-O0+nopic]: error: incomplete type 'LyMode' named in nested name specifier",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1745,7 +1745,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output mode=3326 -> mode=3136; run uses [gcc13-c++17-O0+pic]: output mode=3326 -> mode=3136; layout LyMode::FAST: 2 -> 3; layout LyMode::SLOW: 1 -> 2",
+  "signals": "run uses [gcc14-c++17-O0]: output mode=3326 -> mode=3136; run uses [gcc14-c++17-O0+pic]: output mode=3326 -> mode=3136; layout LyMode::FAST: 2 -> 3; layout LyMode::SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1759,7 +1759,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output mode=3326 -> mode=3136; run uses [clang18-c++17-O0+nopic]: output mode=3326 -> mode=3136; layout LyMode::FAST: 2 -> 3; layout LyMode::SLOW: 1 -> 2",
+  "signals": "run uses [clang19-c++17-O0]: output mode=3326 -> mode=3136; run uses [clang19-c++17-O0+nopic]: output mode=3326 -> mode=3136; layout LyMode::FAST: 2 -> 3; layout LyMode::SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1773,7 +1773,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output mode=3326 -> mode=1326; source uses [gcc13-c++17-O0]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019; run uses [gcc13-c++17-O0+pic]: output mode=3326 -> mode=1326; source uses [gcc13-c++17-O0+pic]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019",
+  "signals": "run uses [gcc14-c++17-O0]: output mode=3326 -> mode=1326; source uses [gcc14-c++17-O0]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019; run uses [gcc14-c++17-O0+pic]: output mode=3326 -> mode=1326; source uses [gcc14-c++17-O0+pic]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1787,7 +1787,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output mode=3326 -> mode=1326; source uses [clang18-c++17-O0]: error: no member named 'FAST' in 'LyMode'; run uses [clang18-c++17-O0+nopic]: output mode=3326 -> mode=1326; source uses [clang18-c++17-O0+nopic]: error: no member named 'FAST' in 'LyMode'",
+  "signals": "run uses [clang19-c++17-O0]: output mode=3326 -> mode=1326; source uses [clang19-c++17-O0]: error: no member named 'FAST' in 'LyMode'; run uses [clang19-c++17-O0+nopic]: output mode=3326 -> mode=1326; source uses [clang19-c++17-O0+nopic]: error: no member named 'FAST' in 'LyMode'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1801,7 +1801,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019; source uses [gcc13-c++17-O0+pic]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019; source uses [gcc14-c++17-O0+pic]: error: \u2018FAST\u2019 is not a member of \u2018LyMode\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1815,7 +1815,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: no member named 'FAST' in 'LyMode'; source uses [clang18-c++17-O0+nopic]: error: no member named 'FAST' in 'LyMode'",
+  "signals": "source uses [clang19-c++17-O0]: error: no member named 'FAST' in 'LyMode'; source uses [clang19-c++17-O0+nopic]: error: no member named 'FAST' in 'LyMode'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -1829,7 +1829,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output mode=3326 -> mode=2236; run uses [gcc13-c++17-O0+pic]: output mode=3326 -> mode=2236; layout LyMode::FAST: 2 -> 11; layout LyMode::SLOW: 1 -> 10",
+  "signals": "run uses [gcc14-c++17-O0]: output mode=3326 -> mode=2236; run uses [gcc14-c++17-O0+pic]: output mode=3326 -> mode=2236; layout LyMode::FAST: 2 -> 11; layout LyMode::SLOW: 1 -> 10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1843,7 +1843,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output mode=3326 -> mode=2236; run uses [clang18-c++17-O0+nopic]: output mode=3326 -> mode=2236; layout LyMode::FAST: 2 -> 11; layout LyMode::SLOW: 1 -> 10",
+  "signals": "run uses [clang19-c++17-O0]: output mode=3326 -> mode=2236; run uses [clang19-c++17-O0+nopic]: output mode=3326 -> mode=2236; layout LyMode::FAST: 2 -> 11; layout LyMode::SLOW: 1 -> 10",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1857,7 +1857,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output mode=3326 -> mode=3236; run uses [gcc13-c++17-O0+pic]: output mode=3326 -> mode=3236; layout LyMode::FAST: 2 -> 1; layout LyMode::SLOW: 1 -> 2",
+  "signals": "run uses [gcc14-c++17-O0]: output mode=3326 -> mode=3236; run uses [gcc14-c++17-O0+pic]: output mode=3326 -> mode=3236; layout LyMode::FAST: 2 -> 1; layout LyMode::SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1871,7 +1871,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output mode=3326 -> mode=3236; run uses [clang18-c++17-O0+nopic]: output mode=3326 -> mode=3236; layout LyMode::FAST: 2 -> 1; layout LyMode::SLOW: 1 -> 2",
+  "signals": "run uses [clang19-c++17-O0]: output mode=3326 -> mode=3236; run uses [clang19-c++17-O0+nopic]: output mode=3326 -> mode=3236; layout LyMode::FAST: 2 -> 1; layout LyMode::SLOW: 1 -> 2",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1885,7 +1885,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output mode=3326 -> mode=3321; run uses [gcc13-c++17-O0+pic]: output mode=3326 -> mode=3321; layout alignof(LyModeMsg): 4 -> 1; layout offsetof(LyModeMsg,tail): 4 -> 1; layout sizeof(LyModeMsg): 8 -> 2; layout sizeof(enum LyMode): 4 -> 1",
+  "signals": "run uses [gcc14-c++17-O0]: output mode=3326 -> mode=3321; run uses [gcc14-c++17-O0+pic]: output mode=3326 -> mode=3321; layout alignof(LyModeMsg): 4 -> 1; layout offsetof(LyModeMsg,tail): 4 -> 1; layout sizeof(LyModeMsg): 8 -> 2; layout sizeof(enum LyMode): 4 -> 1",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1899,7 +1899,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output mode=3326 -> mode=3321; run uses [clang18-c++17-O0+nopic]: output mode=3326 -> mode=3321; layout alignof(LyModeMsg): 4 -> 1; layout offsetof(LyModeMsg,tail): 4 -> 1; layout sizeof(LyModeMsg): 8 -> 2; layout sizeof(enum LyMode): 4 -> 1",
+  "signals": "run uses [clang19-c++17-O0]: output mode=3326 -> mode=3321; run uses [clang19-c++17-O0+nopic]: output mode=3326 -> mode=3321; layout alignof(LyModeMsg): 4 -> 1; layout offsetof(LyModeMsg,tail): 4 -> 1; layout sizeof(LyModeMsg): 8 -> 2; layout sizeof(enum LyMode): 4 -> 1",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1969,7 +1969,7 @@
   "old_client": "breaks",
   "rebuilt": "differs",
   "seed": "cxx_linux_map",
-  "signals": "run exception [gcc13-c++17-O0]: output category -> fallback; run exception [gcc13-c++17-O0+pic]: output category -> fallback",
+  "signals": "run exception [gcc14-c++17-O0]: output category -> fallback; run exception [gcc14-c++17-O0+pic]: output category -> fallback",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1983,7 +1983,7 @@
   "old_client": "breaks",
   "rebuilt": "differs",
   "seed": "cxx_linux_map",
-  "signals": "run exception [clang18-c++17-O0]: output category -> fallback; run exception [clang18-c++17-O0+nopic]: output category -> fallback",
+  "signals": "run exception [clang19-c++17-O0]: output category -> fallback; run exception [clang19-c++17-O0+nopic]: output category -> fallback",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2081,7 +2081,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_elf",
-  "signals": "run symbols [gcc13-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=1081004161; put=113 dupc=q vlog=97 vlog2=105 -> put=4 dupc=\u0004 vlog=97 vlog2=105; run symbols [gcc13-c17-O0+pic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=-653749567; put=113 dupc=q vlog=97",
+  "signals": "run symbols [gcc14-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=-468516735; put=113 dupc=q vlog=97 vlog2=105 -> put=81 dupc=Q vlog=97 vlog2=105; run symbols [gcc14-c17-O0+pic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=843535937; put=113 dupc=q vlog=97",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2095,7 +2095,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_elf",
-  "signals": "run symbols [clang18-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=1932354049; run symbols [clang18-c17-O0+nopic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=-929670271",
+  "signals": "run symbols [clang19-c17-O0]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=-1154147839; run symbols [clang19-c17-O0+nopic]: output cref=8 cpp=9 cread=7 msf=13 -> cref=8 cpp=9 cread=7 msf=2102611841",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2165,7 +2165,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_classes",
-  "signals": "run modern [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z5twicei); run modern [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z5twicei)",
+  "signals": "run modern [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z5twicei); run modern [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _Z5twicei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2179,7 +2179,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_classes",
-  "signals": "run modern [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z5twicei); run modern [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z5twicei)",
+  "signals": "run modern [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z5twicei); run modern [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z5twicei)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2193,7 +2193,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [gcc13-c17-O0]: output add=5 -> add=-92262931; source call [gcc13-c17-O0]: error: too few arguments to function \u2018add_ints\u2019; run call [gcc13-c17-O0+pic]: output add=5 -> add=-244412275; source call [gcc13-c17-O0+pic]: error: too few arguments to function \u2018add_ints\u2019",
+  "signals": "run call [gcc14-c17-O0]: output add=5 -> add=1914553469; source call [gcc14-c17-O0]: error: too few arguments to function \u2018add_ints\u2019; run call [gcc14-c17-O0+pic]: output add=5 -> add=-1719142195; source call [gcc14-c17-O0+pic]: error: too few arguments to function \u2018add_ints\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2207,7 +2207,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [clang18-c17-O0]: output add=5 -> add=-2004774515; source call [clang18-c17-O0]: error: too few arguments to function call, expected 3, have 2; run call [clang18-c17-O0+nopic]: output add=5 -> add=61309373; source call [clang18-c17-O0+nopic]: error: too few arguments to function call, expec",
+  "signals": "run call [clang19-c17-O0]: output add=5 -> add=-985359299; source call [clang19-c17-O0]: error: too few arguments to function call, expected 3, have 2; run call [clang19-c17-O0+nopic]: output add=5 -> add=-166596435; source call [clang19-c17-O0+nopic]: error: too few arguments to function call, expe",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2221,7 +2221,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [gcc13-c17-O0]: output add=5 -> add=2; source call [gcc13-c17-O0]: error: too many arguments to function \u2018add_ints\u2019; run call [gcc13-c17-O0+pic]: output add=5 -> add=2; source call [gcc13-c17-O0+pic]: error: too many arguments to function \u2018add_ints\u2019",
+  "signals": "run call [gcc14-c17-O0]: output add=5 -> add=2; source call [gcc14-c17-O0]: error: too many arguments to function \u2018add_ints\u2019; run call [gcc14-c17-O0+pic]: output add=5 -> add=2; source call [gcc14-c17-O0+pic]: error: too many arguments to function \u2018add_ints\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2235,7 +2235,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [clang18-c17-O0]: output add=5 -> add=2; source call [clang18-c17-O0]: error: too many arguments to function call, expected single argument 'b', have 2 arguments; run call [clang18-c17-O0+nopic]: output add=5 -> add=2; source call [clang18-c17-O0+nopic]: error: too many arguments to functio",
+  "signals": "run call [clang19-c17-O0]: output add=5 -> add=2; source call [clang19-c17-O0]: error: too many arguments to function call, expected single argument 'b', have 2 arguments; run call [clang19-c17-O0+nopic]: output add=5 -> add=2; source call [clang19-c17-O0+nopic]: error: too many arguments to functio",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2249,7 +2249,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [gcc13-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); run field [gcc13-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); run call [gcc13-c17-O0+pic]: exit 0 -> 127 (undefined symbol: get_count); run field [gcc13-c17-O0+pic]: exit 0 -> 127 (undefined symbol: get_count)",
+  "signals": "run call [gcc14-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); run field [gcc14-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); source call [gcc14-c17-O0]: error: implicit declaration of function \u2018get_count\u2019 [-Wimplicit-function-declaration]; source field [gcc14-c17-O0]: error: implicit",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2263,7 +2263,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_core",
-  "signals": "run call [clang18-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); run field [clang18-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); source call [clang18-c17-O0]: error: call to undeclared function 'get_count'; ISO C99 and later do not support implicit function declarations [-Wimplicit-f",
+  "signals": "run call [clang19-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); run field [clang19-c17-O0]: exit 0 -> 127 (undefined symbol: get_count); source call [clang19-c17-O0]: error: call to undeclared function 'get_count'; ISO C99 and later do not support implicit function declarations [-Wimplicit-f",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2305,7 +2305,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_elf_alt",
-  "signals": "run call [gcc13-c17-O0]: exit 0 -> 127 (undefined symbol: edit_internal_helper,); run call [gcc13-c17-O0+pic]: exit 0 -> 127 (undefined symbol: edit_internal_helper,)",
+  "signals": "run call [gcc14-c17-O0]: exit 0 -> 127 (undefined symbol: edit_internal_helper,); source call [gcc14-c17-O0]: error: implicit declaration of function \u2018edit_internal_helper\u2019 [-Wimplicit-function-declaration]; run call [gcc14-c17-O0+pic]: exit 0 -> 127 (undefined symbol: edit_internal_helper,); source",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2319,7 +2319,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_elf_alt",
-  "signals": "run call [clang18-c17-O0]: exit 0 -> 127 (undefined symbol: edit_internal_helper,); source call [clang18-c17-O0]: error: call to undeclared function 'edit_internal_helper'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]; run call [clang18-c17-O0+nop",
+  "signals": "run call [clang19-c17-O0]: exit 0 -> 127 (undefined symbol: edit_internal_helper,); source call [clang19-c17-O0]: error: call to undeclared function 'edit_internal_helper'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]; run call [clang19-c17-O0+nop",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2501,7 +2501,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_elf",
-  "signals": "run call [gcc13-c17-O0]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [gcc13-c17-O0]: error: storage size of \u2018c\u2019 isn\u2019t known; run call [gcc13-c17-O0+pic]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [gcc13-c17-O0+pic]: error: storage size of \u2018c\u2019 isn\u2019t known",
+  "signals": "run call [gcc14-c17-O0]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [gcc14-c17-O0]: error: storage size of \u2018c\u2019 isn\u2019t known; run call [gcc14-c17-O0+pic]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [gcc14-c17-O0+pic]: error: storage size of \u2018c\u2019 isn\u2019t known",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2515,7 +2515,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_elf",
-  "signals": "run call [clang18-c17-O0]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [clang18-c17-O0]: error: variable has incomplete type 'struct ctx'; run call [clang18-c17-O0+nopic]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [clang18-c17-O0+nopic]: error: variable has incomplete type 'str",
+  "signals": "run call [clang19-c17-O0]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [clang19-c17-O0]: error: variable has incomplete type 'struct ctx'; run call [clang19-c17-O0+nopic]: exit 0 -> 127 (undefined symbol: ctx_a,); source call [clang19-c17-O0+nopic]: error: variable has incomplete type 'str",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2529,7 +2529,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2543,7 +2543,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2557,7 +2557,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2571,7 +2571,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2613,7 +2613,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv); run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv)",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv); run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2627,7 +2627,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv)",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZN8LySquare4areaEv)",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2641,7 +2641,7 @@
   "old_client": "breaks",
   "rebuilt": "differs",
   "seed": "c_core",
-  "signals": "run alloc [gcc13-c17-O0]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; run alloc [gcc13-c17-O0+pic]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; layout sizeof(rec): 24 -> 32",
+  "signals": "run alloc [gcc14-c17-O0]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; run alloc [gcc14-c17-O0+pic]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; layout sizeof(rec): 24 -> 32",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2655,7 +2655,7 @@
   "old_client": "breaks",
   "rebuilt": "differs",
   "seed": "c_core",
-  "signals": "run alloc [clang18-c17-O0]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; run alloc [clang18-c17-O0+nopic]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; layout sizeof(rec): 24 -> 32",
+  "signals": "run alloc [clang19-c17-O0]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; run alloc [clang19-c17-O0+nopic]: output id=7 weight=2.500 -> overrun_at=24; make_id=9 -> id=7 weight=2.500; 3 -> 4 lines; layout sizeof(rec): 24 -> 32",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -2697,7 +2697,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output label=141 -> label=1179010941; run uses [gcc13-c++17-O0+pic]: output label=141 -> label=1179010941; layout offsetof(LyLabel,hash): 12 -> 16; layout sizeof(LyLabel): 16 -> 20",
+  "signals": "run uses [gcc14-c++17-O0]: output label=141 -> label=1179010941; run uses [gcc14-c++17-O0+pic]: output label=141 -> label=1179010941; layout offsetof(LyLabel,hash): 12 -> 16; layout sizeof(LyLabel): 16 -> 20",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2711,7 +2711,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output label=141 -> label=-1179009244; run uses [clang18-c++17-O0+nopic]: output label=141 -> label=-1179009244; layout offsetof(LyLabel,hash): 12 -> 16; layout sizeof(LyLabel): 16 -> 20",
+  "signals": "run uses [clang19-c++17-O0]: output label=141 -> label=-1179009244; run uses [clang19-c++17-O0+nopic]: output label=141 -> label=-1179009244; layout offsetof(LyLabel,hash): 12 -> 16; layout sizeof(LyLabel): 16 -> 20",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2725,7 +2725,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output label=141 -> label=41; run uses [gcc13-c++17-O0+pic]: output label=141 -> label=41",
+  "signals": "run uses [gcc14-c++17-O0]: output label=141 -> label=41; run uses [gcc14-c++17-O0+pic]: output label=141 -> label=41",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2739,7 +2739,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output label=141 -> label=41; run uses [clang18-c++17-O0+nopic]: output label=141 -> label=41",
+  "signals": "run uses [clang19-c++17-O0]: output label=141 -> label=41; run uses [clang19-c++17-O0+nopic]: output label=141 -> label=41",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2753,7 +2753,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output label=141 -> label=1431398868; run uses [gcc13-c++17-O0+pic]: output label=141 -> label=1431398868; layout offsetof(LyLabel,hash): 12 -> 8; layout sizeof(LyLabel): 16 -> 12",
+  "signals": "run uses [gcc14-c++17-O0]: output label=141 -> label=1431398868; run uses [gcc14-c++17-O0+pic]: output label=141 -> label=1431398868; layout offsetof(LyLabel,hash): 12 -> 8; layout sizeof(LyLabel): 16 -> 12",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2767,7 +2767,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output label=141 -> label=1431398868; run uses [clang18-c++17-O0+nopic]: output label=141 -> label=1431398868; layout offsetof(LyLabel,hash): 12 -> 8; layout sizeof(LyLabel): 16 -> 12",
+  "signals": "run uses [clang19-c++17-O0]: output label=141 -> label=1431398868; run uses [clang19-c++17-O0+nopic]: output label=141 -> label=1431398868; layout offsetof(LyLabel,hash): 12 -> 8; layout sizeof(LyLabel): 16 -> 12",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2781,7 +2781,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output label=141 -> label=140; run uses [gcc13-c++17-O0+pic]: output label=141 -> label=140",
+  "signals": "run uses [gcc14-c++17-O0]: output label=141 -> label=140; run uses [gcc14-c++17-O0+pic]: output label=141 -> label=140",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2795,7 +2795,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output label=141 -> label=140; run uses [clang18-c++17-O0+nopic]: output label=141 -> label=140",
+  "signals": "run uses [clang19-c++17-O0]: output label=141 -> label=140; run uses [clang19-c++17-O0+nopic]: output label=141 -> label=140",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2809,7 +2809,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output derived=123 -> derived=117901164; run uses [gcc13-c++17-O0+pic]: output derived=123 -> derived=117901164",
+  "signals": "run uses [gcc14-c++17-O0]: output derived=123 -> derived=117901164; run uses [gcc14-c++17-O0+pic]: output derived=123 -> derived=117901164",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2823,7 +2823,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=327181; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=327421",
+  "signals": "run uses [clang19-c++17-O0]: output derived=123 -> derived=326261; run uses [clang19-c++17-O0+nopic]: output derived=123 -> derived=326501",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2837,7 +2837,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output virtual_base=12 -> virtual_base=325374; run uses [gcc13-c++17-O0+pic]: output virtual_base=12 -> virtual_base=326994",
+  "signals": "run uses [gcc14-c++17-O0]: output virtual_base=12 -> virtual_base=326294; run uses [gcc14-c++17-O0+pic]: output virtual_base=12 -> virtual_base=326724",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2851,7 +2851,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2865,7 +2865,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018int LyBase::kind\u2019 is inaccessible within this context; source uses [gcc13-c++17-O0+pic]: error: \u2018int LyBase::kind\u2019 is inaccessible within this context",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018int LyBase::kind\u2019 is inaccessible within this context; source uses [gcc14-c++17-O0+pic]: error: \u2018int LyBase::kind\u2019 is inaccessible within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -2879,7 +2879,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: 'kind' is a private member of 'LyBase'; source uses [clang18-c++17-O0+nopic]: error: 'kind' is a private member of 'LyBase'",
+  "signals": "source uses [clang19-c++17-O0]: error: 'kind' is a private member of 'LyBase'; source uses [clang19-c++17-O0+nopic]: error: 'kind' is a private member of 'LyBase'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -2893,7 +2893,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: exit 0 -> -11; run uses [gcc13-c++17-O0+pic]: exit 0 -> -11",
+  "signals": "run uses [gcc14-c++17-O0]: exit 0 -> -11; run uses [gcc14-c++17-O0+pic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2907,7 +2907,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> -11; run uses [clang18-c++17-O0+nopic]: exit 0 -> -11",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> -11; run uses [clang19-c++17-O0+nopic]: exit 0 -> -11",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2921,7 +2921,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output padded=32 -> padded=-673772190; run uses [gcc13-c++17-O0+pic]: output padded=32 -> padded=-401102334",
+  "signals": "run uses [gcc14-c++17-O0]: output padded=32 -> padded=676174018; run uses [gcc14-c++17-O0+pic]: output padded=32 -> padded=286397058",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2935,7 +2935,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output padded=32 -> padded=-724884858; run uses [clang18-c++17-O0+nopic]: output padded=32 -> padded=1313546886",
+  "signals": "run uses [clang19-c++17-O0]: output padded=32 -> padded=487268998; run uses [clang19-c++17-O0+nopic]: output padded=32 -> padded=-221568378",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2949,7 +2949,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output derived=123 -> derived=117901164; run uses [gcc13-c++17-O0+pic]: output derived=123 -> derived=117901164; layout sizeof(LyBase): 4 -> 8",
+  "signals": "run uses [gcc14-c++17-O0]: output derived=123 -> derived=117901164; run uses [gcc14-c++17-O0+pic]: output derived=123 -> derived=117901164; layout sizeof(LyBase): 4 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2963,7 +2963,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=326871; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=325441; layout sizeof(LyBase): 4 -> 8",
+  "signals": "run uses [clang19-c++17-O0]: output derived=123 -> derived=325551; run uses [clang19-c++17-O0+nopic]: output derived=123 -> derived=327271; layout sizeof(LyBase): 4 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2977,7 +2977,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output derived=123 -> derived=117901265; source uses [gcc13-c++17-O0]: error: \u2018struct LyDerived\u2019 has no member named \u2018kind\u2019; run uses [gcc13-c++17-O0+pic]: output derived=123 -> derived=117901265; source uses [gcc13-c++17-O0+pic]: error: \u2018struct LyDerived\u2019 has no member na",
+  "signals": "run uses [gcc14-c++17-O0]: output derived=123 -> derived=117901265; source uses [gcc14-c++17-O0]: error: \u2018struct LyDerived\u2019 has no member named \u2018kind\u2019; run uses [gcc14-c++17-O0+pic]: output derived=123 -> derived=117901265; source uses [gcc14-c++17-O0+pic]: error: \u2018struct LyDerived\u2019 has no member na",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -2991,7 +2991,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=327652; source uses [clang18-c++17-O0]: error: no member named 'kind' in 'LyDerived'; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=325852; source uses [clang18-c++17-O0+nopic]: error: no member named 'kind' in 'LyDerived'",
+  "signals": "run uses [clang19-c++17-O0]: output derived=123 -> derived=325552; source uses [clang19-c++17-O0]: error: no member named 'kind' in 'LyDerived'; run uses [clang19-c++17-O0+nopic]: output derived=123 -> derived=327552; source uses [clang19-c++17-O0+nopic]: error: no member named 'kind' in 'LyDerived'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3005,7 +3005,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output both=323 -> both=313; run uses [gcc13-c++17-O0+pic]: output both=323 -> both=313",
+  "signals": "run uses [gcc14-c++17-O0]: output both=323 -> both=313; run uses [gcc14-c++17-O0+pic]: output both=323 -> both=313",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3019,7 +3019,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output both=323 -> both=313; run uses [clang18-c++17-O0+nopic]: output both=323 -> both=313",
+  "signals": "run uses [clang19-c++17-O0]: output both=323 -> both=313; run uses [clang19-c++17-O0+nopic]: output both=323 -> both=313",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3033,7 +3033,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output bits=660 -> bits=-858998703; run uses [gcc13-c++17-O0+pic]: output bits=660 -> bits=-858998703; layout offsetof(LyBits,c): 4 -> 8; layout sizeof(LyBits): 8 -> 12",
+  "signals": "run uses [gcc14-c++17-O0]: output bits=660 -> bits=-858998703; run uses [gcc14-c++17-O0+pic]: output bits=660 -> bits=-858998703; layout offsetof(LyBits,c): 4 -> 8; layout sizeof(LyBits): 8 -> 12",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3047,7 +3047,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output bits=660 -> bits=-858998703; run uses [clang18-c++17-O0+nopic]: output bits=660 -> bits=-858998703; layout offsetof(LyBits,c): 4 -> 8; layout sizeof(LyBits): 8 -> 12",
+  "signals": "run uses [clang19-c++17-O0]: output bits=660 -> bits=-858998703; run uses [clang19-c++17-O0+nopic]: output bits=660 -> bits=-858998703; layout offsetof(LyBits,c): 4 -> 8; layout sizeof(LyBits): 8 -> 12",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3061,7 +3061,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output bits=660 -> bits=916; run uses [gcc13-c++17-O0+pic]: output bits=660 -> bits=916",
+  "signals": "run uses [gcc14-c++17-O0]: output bits=660 -> bits=916; run uses [gcc14-c++17-O0+pic]: output bits=660 -> bits=916",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3075,7 +3075,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output bits=660 -> bits=916; run uses [clang18-c++17-O0+nopic]: output bits=660 -> bits=916",
+  "signals": "run uses [clang19-c++17-O0]: output bits=660 -> bits=916; run uses [clang19-c++17-O0+nopic]: output bits=660 -> bits=916",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3089,7 +3089,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output plain=44 -> plain=-1597445952; run uses [gcc13-c++17-O0+pic]: output plain=44 -> plain=1257962216; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
+  "signals": "run uses [gcc14-c++17-O0]: output plain=44 -> plain=1881262272; run uses [gcc14-c++17-O0+pic]: output plain=44 -> plain=-1175143704; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3103,7 +3103,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output plain=44 -> plain=140976079; run uses [clang18-c++17-O0+nopic]: output plain=44 -> plain=-18759729; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
+  "signals": "run uses [clang19-c++17-O0]: output plain=44 -> plain=-1957277745; run uses [clang19-c++17-O0+nopic]: output plain=44 -> plain=1787170767; layout alignof(LyPlain): 4 -> 8; layout offsetof(LyPlain,a): 0 -> 8; layout sizeof(LyPlain): 4 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3117,7 +3117,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output poly=44 -> poly=41; run uses [gcc13-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZTV6LyPoly); layout alignof(LyPoly): 8 -> 4; layout offsetof(LyPoly,a): 8 -> 0; layout sizeof(LyPoly): 16 -> 4",
+  "signals": "run uses [gcc14-c++17-O0]: output poly=44 -> poly=41; run uses [gcc14-c++17-O0+pic]: exit 0 -> 127 (undefined symbol: _ZTV6LyPoly); layout alignof(LyPoly): 8 -> 4; layout offsetof(LyPoly,a): 8 -> 0; layout sizeof(LyPoly): 16 -> 4",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3131,7 +3131,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZTV6LyPoly); run uses [clang18-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZTV6LyPoly); layout alignof(LyPoly): 8 -> 4; layout offsetof(LyPoly,a): 8 -> 0; layout sizeof(LyPoly): 16 -> 4",
+  "signals": "run uses [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _ZTV6LyPoly); run uses [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZTV6LyPoly); layout alignof(LyPoly): 8 -> 4; layout offsetof(LyPoly,a): 8 -> 0; layout sizeof(LyPoly): 16 -> 4",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3173,7 +3173,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: too few arguments to function \u2018int ly_retry(int, int)\u2019; source uses [gcc13-c++17-O0+pic]: error: too few arguments to function \u2018int ly_retry(int, int)\u2019",
+  "signals": "source uses [gcc14-c++17-O0]: error: too few arguments to function \u2018int ly_retry(int, int)\u2019; source uses [gcc14-c++17-O0+pic]: error: too few arguments to function \u2018int ly_retry(int, int)\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3187,7 +3187,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: no matching function for call to 'ly_retry'; source uses [clang18-c++17-O0+nopic]: error: no matching function for call to 'ly_retry'",
+  "signals": "source uses [clang19-c++17-O0]: error: no matching function for call to 'ly_retry'; source uses [clang19-c++17-O0+nopic]: error: no matching function for call to 'ly_retry'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3201,7 +3201,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=2003916358; source uses [gcc13-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018id\u2019; did you mean \u2018kind\u2019?; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=2003916358; source uses [gcc13-c++17-O0+pic]: error: \u2018struct LyPacket\u2019 ",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=2003916358; source uses [gcc14-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018id\u2019; did you mean \u2018kind\u2019?; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=2003916358; source uses [gcc14-c++17-O0+pic]: error: \u2018struct LyPacket\u2019 ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3215,7 +3215,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=2003916358; source uses [clang18-c++17-O0]: error: no member named 'id' in 'LyPacket'; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=2003916358; source uses [clang18-c++17-O0+nopic]: error: no member named 'id' in 'LyPacket'; ",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=2003916358; source uses [clang19-c++17-O0]: error: no member named 'id' in 'LyPacket'; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=2003916358; source uses [clang19-c++17-O0+nopic]: error: no member named 'id' in 'LyPacket'; ",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3229,7 +3229,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LY_QUOTA\u2019 was not declared in this scope; source uses [gcc13-c++17-O0+pic]: error: \u2018LY_QUOTA\u2019 was not declared in this scope",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LY_QUOTA\u2019 was not declared in this scope; source uses [gcc14-c++17-O0+pic]: error: \u2018LY_QUOTA\u2019 was not declared in this scope",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3243,7 +3243,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LY_QUOTA'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LY_QUOTA'",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LY_QUOTA'; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LY_QUOTA'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3257,7 +3257,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1145285166; source uses [gcc13-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018length\u2019; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1145285166; source uses [gcc13-c++17-O0+pic]: error: \u2018struct LyPacket\u2019 has no member na",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1145285166; source uses [gcc14-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018length\u2019; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1145285166; source uses [gcc14-c++17-O0+pic]: error: \u2018struct LyPacket\u2019 has no member na",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3271,7 +3271,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=-1145285166; source uses [clang18-c++17-O0]: error: no member named 'length' in 'LyPacket'; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=-1145285166; source uses [clang18-c++17-O0+nopic]: error: no member named 'length' in 'L",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=-1145285166; source uses [clang19-c++17-O0]: error: no member named 'length' in 'LyPacket'; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=-1145285166; source uses [clang19-c++17-O0+nopic]: error: no member named 'length' in 'L",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3285,7 +3285,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output entry=660 -> entry=873851; source uses [gcc13-c++17-O0]: error: \u2018struct LyEntry\u2019 has no member named \u2018flags\u2019; run uses [gcc13-c++17-O0+pic]: output entry=660 -> entry=873851; source uses [gcc13-c++17-O0+pic]: error: \u2018struct LyEntry\u2019 has no member named \u2018flags\u2019",
+  "signals": "run uses [gcc14-c++17-O0]: output entry=660 -> entry=873851; source uses [gcc14-c++17-O0]: error: \u2018struct LyEntry\u2019 has no member named \u2018flags\u2019; run uses [gcc14-c++17-O0+pic]: output entry=660 -> entry=873851; source uses [gcc14-c++17-O0+pic]: error: \u2018struct LyEntry\u2019 has no member named \u2018flags\u2019",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3299,7 +3299,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output entry=660 -> entry=873851; source uses [clang18-c++17-O0]: error: no member named 'flags' in 'LyEntry'; run uses [clang18-c++17-O0+nopic]: output entry=660 -> entry=873851; source uses [clang18-c++17-O0+nopic]: error: no member named 'flags' in 'LyEntry'",
+  "signals": "run uses [clang19-c++17-O0]: output entry=660 -> entry=873851; source uses [clang19-c++17-O0]: error: no member named 'flags' in 'LyEntry'; run uses [clang19-c++17-O0+nopic]: output entry=660 -> entry=873851; source uses [clang19-c++17-O0+nopic]: error: no member named 'flags' in 'LyEntry'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3313,7 +3313,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output raw=11 -> raw=10; run uses [gcc13-c++17-O0+pic]: output raw=11 -> raw=10; layout alignof(LyRaw): 1 -> 4; layout offsetof(LyRaw,raw): 1 -> 4; layout sizeof(LyRaw): 5 -> 8",
+  "signals": "run uses [gcc14-c++17-O0]: output raw=11 -> raw=10; run uses [gcc14-c++17-O0+pic]: output raw=11 -> raw=10; layout alignof(LyRaw): 1 -> 4; layout offsetof(LyRaw,raw): 1 -> 4; layout sizeof(LyRaw): 5 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3327,7 +3327,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output raw=11 -> raw=460561; run uses [clang18-c++17-O0+nopic]: output raw=11 -> raw=460561; layout alignof(LyRaw): 1 -> 4; layout offsetof(LyRaw,raw): 1 -> 4; layout sizeof(LyRaw): 5 -> 8",
+  "signals": "run uses [clang19-c++17-O0]: output raw=11 -> raw=460561; run uses [clang19-c++17-O0+nopic]: output raw=11 -> raw=460561; layout alignof(LyRaw): 1 -> 4; layout offsetof(LyRaw,raw): 1 -> 4; layout sizeof(LyRaw): 5 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3341,7 +3341,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output flags=660 -> flags=1431656084; run uses [gcc13-c++17-O0+pic]: output flags=660 -> flags=1431656084",
+  "signals": "run uses [gcc14-c++17-O0]: output flags=660 -> flags=1431656084; run uses [gcc14-c++17-O0+pic]: output flags=660 -> flags=1431656084",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3355,7 +3355,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output flags=660 -> flags=1431656084; run uses [clang18-c++17-O0+nopic]: output flags=660 -> flags=1431656084",
+  "signals": "run uses [clang19-c++17-O0]: output flags=660 -> flags=1431656084; run uses [clang19-c++17-O0+nopic]: output flags=660 -> flags=1431656084",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3369,7 +3369,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: assignment of read-only member \u2018LyTicket::price\u2019; source uses [gcc13-c++17-O0+pic]: error: assignment of read-only member \u2018LyTicket::price\u2019",
+  "signals": "source uses [gcc14-c++17-O0]: error: assignment of read-only member \u2018LyTicket::price\u2019; source uses [gcc14-c++17-O0+pic]: error: assignment of read-only member \u2018LyTicket::price\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3383,7 +3383,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: cannot assign to non-static data member 'price' with const-qualified type 'const int'; source uses [clang18-c++17-O0+nopic]: error: cannot assign to non-static data member 'price' with const-qualified type 'const int'",
+  "signals": "source uses [clang19-c++17-O0]: error: cannot assign to non-static data member 'price' with const-qualified type 'const int'; source uses [clang19-c++17-O0+nopic]: error: cannot assign to non-static data member 'price' with const-qualified type 'const int'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3397,7 +3397,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output sample=55 -> sample=1084227634; run uses [gcc13-c++17-O0+pic]: output sample=55 -> sample=1084227634",
+  "signals": "run uses [gcc14-c++17-O0]: output sample=55 -> sample=1084227634; run uses [gcc14-c++17-O0+pic]: output sample=55 -> sample=1084227634",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3411,7 +3411,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output sample=55 -> sample=1084227634; run uses [clang18-c++17-O0+nopic]: output sample=55 -> sample=1084227634",
+  "signals": "run uses [clang19-c++17-O0]: output sample=55 -> sample=1084227634; run uses [clang19-c++17-O0+nopic]: output sample=55 -> sample=1084227634",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3425,7 +3425,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018int LyTicket::price\u2019 is private within this context; source uses [gcc13-c++17-O0+pic]: error: \u2018int LyTicket::price\u2019 is private within this context",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018int LyTicket::price\u2019 is private within this context; source uses [gcc14-c++17-O0+pic]: error: \u2018int LyTicket::price\u2019 is private within this context",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3439,7 +3439,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: 'price' is a private member of 'LyTicket'; source uses [clang18-c++17-O0+nopic]: error: 'price' is a private member of 'LyTicket'",
+  "signals": "source uses [clang19-c++17-O0]: error: 'price' is a private member of 'LyTicket'; source uses [clang19-c++17-O0+nopic]: error: 'price' is a private member of 'LyTicket'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3453,7 +3453,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1145761270; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1145761270; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1145761270; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1145761270; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3467,7 +3467,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=-1145761270; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=-1145761270; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=-1145761270; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=-1145761270; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3481,7 +3481,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-859434405; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-859434405; layout offsetof(LyPacket,id): 0 -> 4; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-859434405; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-859434405; layout offsetof(LyPacket,id): 0 -> 4; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3495,7 +3495,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=-859434090; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=-859434090; layout offsetof(LyPacket,id): 0 -> 4; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=-859434090; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=-859434090; layout offsetof(LyPacket,id): 0 -> 4; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3537,7 +3537,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1431410967; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1431410967; layout offsetof(LyPacket,length): 8 -> 6; layout sizeof(LyPacket): 12 -> 8",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1431410967; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1431410967; layout offsetof(LyPacket,length): 8 -> 6; layout sizeof(LyPacket): 12 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3551,7 +3551,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=-1431410967; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=-1431410967; layout offsetof(LyPacket,length): 8 -> 6; layout sizeof(LyPacket): 12 -> 8",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=-1431410967; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=-1431410967; layout offsetof(LyPacket,length): 8 -> 6; layout sizeof(LyPacket): 12 -> 8",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3565,7 +3565,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LyOwner\u2019 was not declared in this scope; source uses [gcc13-c++17-O0+pic]: error: \u2018LyOwner\u2019 was not declared in this scope",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LyOwner\u2019 was not declared in this scope; source uses [gcc14-c++17-O0+pic]: error: \u2018LyOwner\u2019 was not declared in this scope",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3579,7 +3579,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: unknown type name 'LyOwner'; source uses [clang18-c++17-O0+nopic]: error: unknown type name 'LyOwner'",
+  "signals": "source uses [clang19-c++17-O0]: error: unknown type name 'LyOwner'; source uses [clang19-c++17-O0+nopic]: error: unknown type name 'LyOwner'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3593,7 +3593,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018length\u2019; source uses [gcc13-c++17-O0+pic]: error: \u2018struct LyPacket\u2019 has no member named \u2018length\u2019",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018length\u2019; source uses [gcc14-c++17-O0+pic]: error: \u2018struct LyPacket\u2019 has no member named \u2018length\u2019",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3607,7 +3607,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: no member named 'length' in 'LyPacket'; source uses [clang18-c++17-O0+nopic]: error: no member named 'length' in 'LyPacket'",
+  "signals": "source uses [clang19-c++17-O0]: error: no member named 'length' in 'LyPacket'; source uses [clang19-c++17-O0+nopic]: error: no member named 'length' in 'LyPacket'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3621,7 +3621,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1145761289; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1145761289; layout alignof(LyPacket): 4 -> 8; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1145761289; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1145761289; layout alignof(LyPacket): 4 -> 8; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3635,7 +3635,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=-1145761073; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=-1145761073; layout alignof(LyPacket): 4 -> 8; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=-1145761073; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=-1145761073; layout alignof(LyPacket): 4 -> 8; layout offsetof(LyPacket,kind): 4 -> 8; layout offsetof(LyPacket,length): 8 -> 12; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3649,7 +3649,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=264; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=264; layout offsetof(LyPacket,id): 0 -> 8; layout offsetof(LyPacket,length): 8 -> 0",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=264; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=264; layout offsetof(LyPacket,id): 0 -> 8; layout offsetof(LyPacket,length): 8 -> 0",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3663,7 +3663,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=264; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=264; layout offsetof(LyPacket,id): 0 -> 8; layout offsetof(LyPacket,length): 8 -> 0",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=264; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=264; layout offsetof(LyPacket,id): 0 -> 8; layout offsetof(LyPacket,length): 8 -> 0",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3677,7 +3677,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1145285153; source uses [gcc13-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018kind\u2019; did you mean \u2018id\u2019?; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1145285153; source uses [gcc13-c++17-O0+pic]: error: \u2018struct LyPacket",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1145285153; source uses [gcc14-c++17-O0]: error: \u2018struct LyPacket\u2019 has no member named \u2018kind\u2019; did you mean \u2018id\u2019?; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1145285153; source uses [gcc14-c++17-O0+pic]: error: \u2018struct LyPacket",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3691,7 +3691,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=-1145285153; source uses [clang18-c++17-O0]: error: no member named 'kind' in 'LyPacket'; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=-1145285153; source uses [clang18-c++17-O0+nopic]: error: no member named 'kind' in 'LyPac",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=-1145285153; source uses [clang19-c++17-O0]: error: no member named 'kind' in 'LyPacket'; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=-1145285153; source uses [clang19-c++17-O0+nopic]: error: no member named 'kind' in 'LyPac",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3705,7 +3705,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output frame=8672 -> frame=881863; source uses [gcc13-c++17-O0]: error: \u2018struct LyFrame\u2019 has no member named \u2018flags\u2019; run uses [gcc13-c++17-O0+pic]: output frame=8672 -> frame=881863; source uses [gcc13-c++17-O0+pic]: error: \u2018struct LyFrame\u2019 has no member named \u2018flags\u2019",
+  "signals": "run uses [gcc14-c++17-O0]: output frame=8672 -> frame=881863; source uses [gcc14-c++17-O0]: error: \u2018struct LyFrame\u2019 has no member named \u2018flags\u2019; run uses [gcc14-c++17-O0+pic]: output frame=8672 -> frame=881863; source uses [gcc14-c++17-O0+pic]: error: \u2018struct LyFrame\u2019 has no member named \u2018flags\u2019",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3719,7 +3719,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output frame=8672 -> frame=881863; source uses [clang18-c++17-O0]: error: no member named 'flags' in 'LyFrame'; run uses [clang18-c++17-O0+nopic]: output frame=8672 -> frame=881863; source uses [clang18-c++17-O0+nopic]: error: no member named 'flags' in 'LyFrame'",
+  "signals": "run uses [clang19-c++17-O0]: output frame=8672 -> frame=881863; source uses [clang19-c++17-O0]: error: no member named 'flags' in 'LyFrame'; run uses [clang19-c++17-O0+nopic]: output frame=8672 -> frame=881863; source uses [clang19-c++17-O0+nopic]: error: no member named 'flags' in 'LyFrame'",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3761,7 +3761,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LY_LIMIT\u2019 was not declared in this scope; source uses [gcc13-c++17-O0+pic]: error: \u2018LY_LIMIT\u2019 was not declared in this scope",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LY_LIMIT\u2019 was not declared in this scope; source uses [gcc14-c++17-O0+pic]: error: \u2018LY_LIMIT\u2019 was not declared in this scope",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3775,7 +3775,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LY_LIMIT'; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LY_LIMIT'",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LY_LIMIT'; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LY_LIMIT'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3789,7 +3789,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: elements of array \u2018LyPacket v [2]\u2019 have incomplete type; source uses [gcc13-c++17-O0+pic]: error: elements of array \u2018LyPacket v [2]\u2019 have incomplete type",
+  "signals": "source uses [gcc14-c++17-O0]: error: elements of array \u2018LyPacket v [2]\u2019 have incomplete type; source uses [gcc14-c++17-O0+pic]: error: elements of array \u2018LyPacket v [2]\u2019 have incomplete type",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3803,7 +3803,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: variable has incomplete type 'LyPacket'; source uses [clang18-c++17-O0+nopic]: error: variable has incomplete type 'LyPacket'",
+  "signals": "source uses [clang19-c++17-O0]: error: variable has incomplete type 'LyPacket'; source uses [clang19-c++17-O0+nopic]: error: variable has incomplete type 'LyPacket'",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3817,7 +3817,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output choice=7 -> choice=6; run uses [gcc13-c++17-O0+pic]: output choice=7 -> choice=6",
+  "signals": "run uses [gcc14-c++17-O0]: output choice=7 -> choice=6; run uses [gcc14-c++17-O0+pic]: output choice=7 -> choice=6",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3831,7 +3831,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output choice=7 -> choice=1667738784; run uses [clang18-c++17-O0+nopic]: output choice=7 -> choice=914861216",
+  "signals": "run uses [clang19-c++17-O0]: output choice=7 -> choice=-1291342688; run uses [clang19-c++17-O0+nopic]: output choice=7 -> choice=1084730528",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3873,7 +3873,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1432092123; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1432092123; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1432092123; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1432092123; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3887,7 +3887,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=1430783035; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=1430783035; layout sizeof(LyPacket): 12 -> 16",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=1430783035; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=1430783035; layout sizeof(LyPacket): 12 -> 16",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3929,7 +3929,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1145760970; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1145760970",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1145760970; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1145760970",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3943,7 +3943,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=2003445341; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=2003445341",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=2003445341; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=2003445341",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3957,7 +3957,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output packet=660 -> packet=-1424770057; run uses [gcc13-c++17-O0+pic]: output packet=660 -> packet=-1424770057",
+  "signals": "run uses [gcc14-c++17-O0]: output packet=660 -> packet=-1424770057; run uses [gcc14-c++17-O0+pic]: output packet=660 -> packet=-1424770057",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3971,7 +3971,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output packet=660 -> packet=-1424770057; run uses [clang18-c++17-O0+nopic]: output packet=660 -> packet=-1424770057",
+  "signals": "run uses [clang19-c++17-O0]: output packet=660 -> packet=-1424770057; run uses [clang19-c++17-O0+nopic]: output packet=660 -> packet=-1424770057",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -3985,7 +3985,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [gcc13-c++17-O0]: error: \u2018LyBound\u2019 has not been declared; source uses [gcc13-c++17-O0+pic]: error: \u2018LyBound\u2019 has not been declared",
+  "signals": "source uses [gcc14-c++17-O0]: error: \u2018LyBound\u2019 has not been declared; source uses [gcc14-c++17-O0+pic]: error: \u2018LyBound\u2019 has not been declared",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -3999,7 +3999,7 @@
   "old_client": "keeps",
   "rebuilt": "rejects",
   "seed": "cxx_layout",
-  "signals": "source uses [clang18-c++17-O0]: error: use of undeclared identifier 'LyBound'; did you mean 'LyRound'?; source uses [clang18-c++17-O0+nopic]: error: use of undeclared identifier 'LyBound'; did you mean 'LyRound'?",
+  "signals": "source uses [clang19-c++17-O0]: error: use of undeclared identifier 'LyBound'; did you mean 'LyRound'?; source uses [clang19-c++17-O0+nopic]: error: use of undeclared identifier 'LyBound'; did you mean 'LyRound'?",
   "std": "c++17",
   "verdict": "API_BREAK"
  },
@@ -4013,7 +4013,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [gcc13-c++17-O0]: output derived=123 -> derived=117901184; run uses [gcc13-c++17-O0+pic]: output derived=123 -> derived=117901184",
+  "signals": "run uses [gcc14-c++17-O0]: output derived=123 -> derived=117901184; run uses [gcc14-c++17-O0+pic]: output derived=123 -> derived=117901184",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -4027,7 +4027,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_layout",
-  "signals": "run uses [clang18-c++17-O0]: output derived=123 -> derived=121; run uses [clang18-c++17-O0+nopic]: output derived=123 -> derived=121",
+  "signals": "run uses [clang19-c++17-O0]: output derived=123 -> derived=121; run uses [clang19-c++17-O0+nopic]: output derived=123 -> derived=121",
   "std": "c++17",
   "verdict": "BREAKING"
  }
