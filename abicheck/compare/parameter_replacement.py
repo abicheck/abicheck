@@ -93,7 +93,11 @@ if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function
     from ..model.change import Change
 
-__all__ = ["pair_parameter_replacements"]
+__all__ = ["EXPORT_KEPT_RULE", "pair_parameter_replacements"]
+
+#: The rule recorded on a removal whose symbol the new library still exports.
+#: Nothing replaced that function: a built client still calls it.
+EXPORT_KEPT_RULE = "func_removed.export_kept"
 
 _REMOVAL_KINDS = frozenset({ChangeKind.FUNC_REMOVED, ChangeKind.FUNC_REMOVED_ELF_ONLY})
 
@@ -357,7 +361,13 @@ def pair_parameter_replacements(
     from_headers = old.from_headers
     if from_headers != new.from_headers:
         return changes
-    removed = {c.symbol: c for c in changes if c.kind in _REMOVAL_KINDS and c.symbol}
+    removed = {
+        c.symbol: c
+        for c in changes
+        if c.kind in _REMOVAL_KINDS
+        and c.symbol
+        and c.modulation_rule != EXPORT_KEPT_RULE
+    }
     added = {c.symbol: c for c in changes if c.kind is ChangeKind.FUNC_ADDED}
     if not removed or not added:
         return changes

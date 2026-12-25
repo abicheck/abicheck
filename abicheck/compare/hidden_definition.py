@@ -55,9 +55,9 @@ def hidden_definition_compared(
         if not view.present:
             return False
         if isinstance(declared, EnumType):
-            defined, conflicts = view.enums, layout.enum_odr_conflicts
+            once = name in view.enums and not layout.enum_odr_conflicts.get(name)
         else:
-            defined, conflicts = view.records, layout.struct_odr_conflicts
-        if name not in defined or conflicts.get(name):
+            once = name in view.records and not layout.struct_odr_conflicts.get(name)
+        if not once:
             return False
     return True

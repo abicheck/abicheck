@@ -10,7 +10,8 @@ that is neither a copy nor a move constructor: the pair holds when each side
 declares exactly one, in the same header. A class with a second constructor,
 a deleted replacement and a class template keep the removal and the addition.
 
-The verdict does not change: the old symbol is gone either way.
+A constructor whose symbols the new library still exports was not replaced: it
+is graded before the pairing, which skips it, so a pair stays ``BREAKING``.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.mangled_name import itanium_scope_components
 from ..model.synthetic_key import is_synthetic_ctor_key, synthetic_ctor_owner
 from .parameter_replacement import (
+    EXPORT_KEPT_RULE,
     declared_types,
     declaring_header,
     reaches_only_old_types,
@@ -77,7 +79,11 @@ def pair_constructor_replacements(
     """*changes* with each provable pair replaced by one ``FUNC_PARAMS_CHANGED``."""
     if not (old.from_headers and new.from_headers):
         return changes
-    removed = {c.symbol: c for c in changes if c.kind is ChangeKind.FUNC_REMOVED}
+    removed = {
+        c.symbol: c
+        for c in changes
+        if c.kind is ChangeKind.FUNC_REMOVED and c.modulation_rule != EXPORT_KEPT_RULE
+    }
     added = {c.symbol for c in changes if c.kind is ChangeKind.FUNC_ADDED}
     if not removed or not added:
         return changes
