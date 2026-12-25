@@ -278,10 +278,12 @@ def test_base_render_has_both_files_and_guards() -> None:
 
 # Standard headers a dump reads in about a second: under 5,000 preprocessed lines.
 _LIGHT_HEADERS = {
-    "cstdint", "cstdlib", "stdarg.h", "stdint.h", "time.h",
+    "cstdint", "cstdlib", "stdarg.h", "stddef.h", "stdint.h", "time.h",
 }  # fmt: skip
 # Seeds that exist to expose a type of an expensive standard header.
-_STANDARD_LIBRARY_SEEDS = {"cxx_stdlib", "cxx_alt", "cxx_callback"}
+_STANDARD_LIBRARY_SEEDS = {
+    "cxx_stdlib", "cxx_alt", "cxx_callback", "cxx_common_std",
+}  # fmt: skip
 
 
 def test_only_dedicated_seeds_include_an_expensive_standard_header() -> None:

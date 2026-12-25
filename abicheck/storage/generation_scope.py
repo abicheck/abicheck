@@ -217,6 +217,9 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
     "abicheck/model/resolved_constants.py": (
         "reads the constant values a snapshot already carries"
     ),
+    "abicheck/model/resolved_declarator.py": (
+        "the C++ spelling a report shows for a stored resolved type"
+    ),
     "abicheck/model/resolved_type.py": (
         "constructors and text of a type; the extractors decide what they build"
     ),

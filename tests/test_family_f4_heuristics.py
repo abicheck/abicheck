@@ -191,7 +191,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # pattern row ends a pure virtual function with.
     # 89: plus the keys and values of the debug-info slot table and of the
     # source-name rows that moved names and template patterns are read from.
-    "own_format": 89,
+    # 92: plus two readers of a resolved slot's own text in type_impact, and the
+    # "{ctor}"/"{dtor}" components of a rename batch.
+    "own_format": 92,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.
