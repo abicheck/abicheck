@@ -25,8 +25,9 @@ private def onFirst {α : Type} (p : α → Bool) (f : α → Option α) : List 
 
 /-! ## Records -/
 
+/-- No header shows an edit of a definition that is withdrawn. -/
 def onRec (n : String) (f : Rec → Option Rec) : Change := fun r =>
-  (onFirst (·.name = n) f r.records).map fun rs => { r with records := rs }
+  (onFirst (·.name = n) (fun c => if c.visible then f c else none) r.records).map fun rs => { r with records := rs }
 
 def onField (t n : String) (f : Field → Field) : Change :=
   onRec t fun c => (onFirst (·.name = n) (some ∘ f) c.fields).map fun fs => { c with fields := fs }

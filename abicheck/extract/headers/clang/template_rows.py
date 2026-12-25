@@ -17,6 +17,7 @@ from ....buildsource.source_extractors.clang_nodes import _param_ids, _subtree_h
 from ....model import source_name_table as keys
 from ...declaration_provenance import is_system_header
 from .ast_inner import ast_inner
+from .attributes import _function_qualifiers
 from .concept_constraints import (
     _is_expression,
     _is_template_parameter_pack,
@@ -24,6 +25,7 @@ from .concept_constraints import (
     _without_auto_constraints,
 )
 from .expr import _initializer_value
+from .qualifiers import clang_noexcept_value
 from .template_default_entries import positional_spelling
 
 __all__ = [
@@ -125,6 +127,7 @@ def add_function_head(
 ) -> None:
     """Add to *heads* what a use of a templated function meets besides its
     type: ``[template parameters, flags]``. Two templates can differ in it alone."""
+    function_qualifiers = _function_qualifiers(_type_text(node))
     kinds = (
         parameter_kinds(ast_inner(declaration), levels)
         if declaration.get("kind") == "FunctionTemplateDecl"
@@ -142,6 +145,8 @@ def add_function_head(
         )
         if stated
     ]
+    if (noexcept := clang_noexcept_value(node, function_qualifiers)) is not False:
+        flags.append("noexcept" if noexcept else "noexcept?")
     for head in heads:
         if head[1] != flags:
             continue

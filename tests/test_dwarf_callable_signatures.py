@@ -32,7 +32,6 @@ def test_binary_depth_keeps_callable_types_through_storage(tmp_path):
 
 
 @pytest.mark.integration
-@pytest.mark.known_gap_canary
 def test_binary_depth_keeps_declared_object_types_and_alignment(tmp_path):
     compiler = shutil.which("clang")
     if compiler is None:

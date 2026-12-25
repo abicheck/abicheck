@@ -30,6 +30,7 @@ import subprocess
 import pytest
 
 from abicheck.buildsource.source_graph import SourceGraphSummary
+from abicheck.buildsource.template_class_origin import PRIMARY_PATTERN_KIND
 from abicheck.buildsource.template_graph import (
     TemplateArgUse,
     TemplateInstantiation,
@@ -44,6 +45,15 @@ from abicheck.buildsource.template_graph_fold import (
 )
 
 # ── TEMPLATE_USES_DECL: pointer-to-function/variable and reference NTTPs ───
+
+
+def _uses(ast: dict[str, object]) -> list[TemplateInstantiation]:
+    """The instantiations, without the declared primary templates."""
+    return [
+        inst
+        for inst in parse_clang_ast_templates(ast)
+        if inst.kind != PRIMARY_PATTERN_KIND
+    ]
 
 
 def _function_pointer_nttp_ast() -> dict:
@@ -114,7 +124,7 @@ def test_function_pointer_nttp_resolves_to_the_target_functions_identity() -> No
     so augment_graph_with_templates routes it onto TEMPLATE_USES_DECL, not
     TEMPLATE_USES_TYPE."""
     ast = _function_pointer_nttp_ast()
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert len(out) == 1
     inst = out[0]
     # The label uses the *resolved* identity, not the bare "handler" spelling
@@ -170,7 +180,7 @@ def test_pointer_to_variable_nttp_resolves_to_the_target_variables_identity() ->
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [ns, class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert len(out) == 1
     assert out[0].args == (TemplateArgUse("global", "_ZN2ns6globalE", "VarDecl"),)
 
@@ -224,7 +234,7 @@ def test_reference_nttp_resolves_to_the_target_variables_identity() -> None:
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [ns, class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert len(out) == 1
     assert out[0].args == (TemplateArgUse("global", "_ZN2ns6globalE", "VarDecl"),)
     assert out[0].label == "Holder<_ZN2ns6globalE>"
@@ -287,7 +297,7 @@ def test_block_scope_extern_function_nttp_target_resolves() -> None:
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [outer, class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert len(out) == 1
     assert out[0].args == (TemplateArgUse("target", "_Z6targetv", "FunctionDecl"),)
     assert out[0].label == "Holder<_Z6targetv>"
@@ -370,7 +380,7 @@ def test_member_function_templates_of_unresolvable_specializations_are_dropped()
     g_a = _g("0xSPEC_A", "_ZN1H1gIiEET_S1_a")
     g_b = _g("0xSPEC_B", "_ZN1H1gIiEET_S1_b")
     ast = {"kind": "TranslationUnitDecl", "inner": [class_template, g_a, g_b]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert out == []
 
 
@@ -427,7 +437,7 @@ def test_two_class_member_nttp_targets_drop_rather_than_collide() -> None:
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert out == []
 
 
@@ -493,7 +503,7 @@ def test_two_var_template_specializations_stay_distinct() -> None:
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [ns, class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     labels = {i.label for i in out}
     assert len(out) == 2
     assert labels == {"H<_ZN2ns1vILi1EEE>", "H<_ZN2ns1vILi2EEE>"}
@@ -544,7 +554,7 @@ def test_function_pointer_nttp_unresolved_target_drops_the_whole_instantiation()
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert out == []
 
 
@@ -585,7 +595,7 @@ def test_decl_argument_with_no_name_drops_the_whole_instantiation() -> None:
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     assert out == []
 
 
@@ -647,7 +657,7 @@ def test_two_instantiations_sharing_only_a_bare_callee_name_stay_distinct() -> N
         ],
     }
     ast = {"kind": "TranslationUnitDecl", "inner": [ns1, ns2, class_template]}
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     labels = {i.label for i in out}
     assert len(out) == 2
     assert labels == {"Holder<_ZN3ns11fEv>", "Holder<_ZN3ns21fEv>"}
@@ -750,7 +760,7 @@ def test_real_clang_function_pointer_nttp_resolves_and_joins_source_decl(
     import json
 
     ast = json.loads(result.stdout)
-    out = parse_clang_ast_templates(ast)
+    out = _uses(ast)
     labels = {i.label: i for i in out}
     # The label uses the resolved identity, not the bare callee name -- see
     # _arg_label_spelling's own docstring.

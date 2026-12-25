@@ -574,6 +574,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "func_added",
                 "func_contract_attribute_added",
                 "func_contract_attribute_removed",
+                "func_noexcept_removed",
                 "func_params_changed",
                 "func_return_changed",
                 "function_template_specialization_added",

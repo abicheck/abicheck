@@ -92,7 +92,13 @@ _FUNC_PTR_RE = re.compile(r"\(\s*\*\s*\)|\(\s*\*[^)]*\)\s*\(")
 
 
 def _is_pointer(type_str: str) -> bool:
-    return "*" in type_str
+    """Whether the type has a pointer outside its template arguments."""
+    depth = 0
+    for char in type_str:
+        if char == "*" and depth == 0:
+            return True
+        depth += (char == "<") - (char == ">" and depth > 0)
+    return False
 
 
 _STDINT_RE = re.compile(

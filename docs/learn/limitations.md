@@ -298,7 +298,7 @@ fourth is abicheck's own **L4 source ABI replay** (`--sources`) — not a separa
 | Ref-qualifier change (`& → &&`) | ❌ (DWARF has no ref-qual) | ✅ `func_ref_qual_changed` | ✅ |
 | Default argument removed/changed ([`case123`](../reference/examples/case123_default_argument_removed.md), [`case32`](../reference/examples/case32_param_defaults.md)) | ❌ invisible | ✅ `param_default_value_removed` / `_changed` | ✅ `default_argument_changed` |
 | `const`/`constexpr` constant value changed ([`case124`](../reference/examples/case124_header_constant_value_changed.md)) | ❌ invisible (internal linkage, no symbol) | ✅ `constant_changed` | ✅ `constexpr_value_changed` |
-| `#define` macro constant changed ([`case156`](../reference/examples/case156_public_macro_removed.md)) | ❌ invisible | Small integer literals in a single public header | ✅ `public_macro_value_changed`/`_removed` |
+| `#define` macro constant changed ([`case156`](../reference/examples/case156_public_macro_removed.md)) | ❌ invisible | ✅ `public_macro_value_changed`/`_removed` | ✅ `public_macro_value_changed`/`_removed` |
 | Inline/`constexpr`/template function *body* change (signature unchanged) | ❌ invisible | ❌ (declaration only; body not modelled) | ✅ `inline_body_changed`/`template_body_changed` |
 | Public header-only inline function *removed* entirely ([`case157`](../reference/examples/case157_inline_function_removed.md)) | ❌ invisible | ❌ (no exported symbol to compare) | ✅ `inline_function_removed` |
 | Uninstantiated template signature changed ([`case122`](../reference/examples/case122_template_signature_uninstantiated.md)) | ❌ invisible | ✅ `header_only_function_params_changed` | ✅ |

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Scope of a comparison of public macros, such as option selectors.
 
-The header pass reads the macros of one public header. A macro it saw but did
+The header pass reads the macros of the public headers. A macro it saw but did
 not record, or two inventories taken in different contexts, were not compared:
 the report must not read as if they were. An inventory of an older snapshot
 holds plain integers only. Nothing here says that a value changed.
@@ -10,7 +10,11 @@ holds plain integers only. Nothing here says that a value changed.
 from __future__ import annotations
 
 from ...compare.macro_hidden_names import client_names, tag_names
-from ...compare.public_macro_constants import has_all_names, selector_values
+from ...compare.public_macro_constants import (
+    differing_through_system,
+    has_all_names,
+    selector_values,
+)
 from ...model.macro_definitions import MacroTable
 from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
@@ -20,6 +24,7 @@ from ...model.public_macro_values import (
     PRODUCER_KEY,
     SELF_VALUE,
     UNMODELLED_VALUE,
+    UNRECORDED_KEY,
 )
 from ...model.snapshot import AbiSnapshot
 from ._unobserved_finding import UnobservedFinding
@@ -28,7 +33,7 @@ MACRO_VALUE_DIMENSION = "public macro values"
 _CONTEXT = {
     PRODUCER_KEY: "frontend",
     HEADER_KEY: "public header",
-    ENVIRONMENT_KEY: "set of macros defined outside that header",
+    ENVIRONMENT_KEY: "set of macros defined before the headers",
 }
 
 
@@ -44,7 +49,7 @@ def macro_value_findings(
             return _note(
                 "no inventory was recorded on "
                 f"{'both sides' if not left and not right else 'one side'} (it "
-                "covers a single public header)"
+                "needs a header parse that shows every public header)"
             )
         return []
     differing = [
@@ -52,6 +57,10 @@ def macro_value_findings(
         for key, text in _CONTEXT.items()
         if not left.get(key) or left[key] != right.get(key)
     ]
+    if left.get(UNRECORDED_KEY) != right.get(UNRECORDED_KEY):
+        differing.append(
+            "set of macros in the headers they include, too large to record"
+        )
     if differing:
         return _note(f"the two inventories have a different {', '.join(differing)}")
     if has_all_names(old, new):
@@ -59,6 +68,8 @@ def macro_value_findings(
         unread |= {n for n in left if right.get(n) == UNMODELLED_VALUE}
         if unread:
             return _unread(sorted(unread), "have no recorded definition on both sides")
+        if through := differing_through_system(old, new):
+            return _unread(through, "expand through a system header that differs")
         return _unread(_changed_elsewhere(left, right), "differ in an included header")
     after = selector_values(new)
     hidden = {

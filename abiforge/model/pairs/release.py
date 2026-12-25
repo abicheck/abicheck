@@ -152,7 +152,11 @@ class Release:
         raise Gone(ident)
 
     def record(self, name: str) -> Record:
-        return _key(self.records, name)
+        """The record, for an edit of it: none of a definition that is withdrawn."""
+        found = _key(self.records, name)
+        if not found.visible:
+            raise Gone(f"the definition of {name}")
+        return found
 
     def enum(self, name: str) -> Enum:
         return _key(self.enums, name)
