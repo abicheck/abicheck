@@ -12,10 +12,10 @@ template argument.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 from ..model.encoded_type_match import BUILTIN_TYPE_NAMES, SpellingMatch, spelling_match
+from ..model.execution_cache import memoized
 from ..model.name_heuristics import (
     LazyFactInput,
     NameHeuristicEffect,
@@ -140,7 +140,7 @@ def elided_default_templates(
     return frozenset(found)
 
 
-@lru_cache(maxsize=4096)
+@memoized(maxsize=4096)
 def template_like(spelling: str) -> bool:
     """Whether *spelling* names a template specialization or a user type."""
     return "<" in spelling or typedef_like(spelling)
