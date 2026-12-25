@@ -273,6 +273,7 @@ def test_every_registered_heuristic_owns_a_site() -> None:
     #: Spelling checks the AST inventory cannot see (no regex/affix/vocab).
     uninventoried = {
         "bundle_soname_cohort": "the cohort stem is name.split('.', 1)[0]",
+        "typedef_respelling": "its vocabulary is encoded_type_match's grammar",
     }
     phantom = {
         hid

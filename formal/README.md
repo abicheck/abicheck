@@ -18,6 +18,8 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 | `lean/AbiLean/BoundedDomains.lean`, `lean/BoundedDomainsExport.lean` | Argument slots and small records, enumerated in full and exported to `fixtures/bounded_{calls,records}.csv` |
 | `lean/AbiLean/{TypeSpelling,ByValueReach,ReservedSpace,UnnamedRecords,DataObjects,PointerConversion,SymbolBinding}.lean`, `lean/EditRulesExport.lean` | [General rules behind common library edits](VERIFICATION_COVERAGE.md#general-edit-rules), five of their decision tables exported to `fixtures/` and checked by `../tests/test_formal_edit_rules.py` |
 | `lean/AbiLean/NestedUpgrades.lean` | [Minimum ordered upgrade schedules with distinct-build controls](NESTED_UPGRADES.md) |
+| `lean/AbiLean/SyclHostSlots.lean` | SYCL types in a host interface: [which spellings name one type, and what a changed type does in each slot](../docs/contribute/plans/abiforge-sycl-coverage.md#goal-the-whole-sycl-surface) |
+| `lean/AbiLean/SyclLaunch.lean` | SYCL kernel requirements: which launches the old kernel accepts and the new one rejects |
 | `lean/AbiLean/DetectorTransfer.lean` | [Offset and signedness](../docs/contribute/plans/abiforge-compatibility-basis.md) and the key that retains the modeled multi-edit fault |
 | `lean/AbiLean/ConfigurationBasis.lean`, `lean/ConfigurationBasisExport.lean` | [Six-factor schedules and lower bounds](../docs/contribute/plans/abiforge-compatibility-basis.md), exported to `fixtures/configuration_basis.csv` |
 | `lean/AbiLean/CompatibilityBasis.lean`, `lean/CompatibilityBasisExport.lean` | [Fault transfer and the array address pilot](../docs/contribute/plans/abiforge-compatibility-basis.md), with two model witnesses in `fixtures/array_address_basis.csv` |

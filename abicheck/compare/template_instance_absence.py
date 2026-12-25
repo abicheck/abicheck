@@ -113,13 +113,20 @@ from ..model.surface_facts import (
     surface_fact_summary,
     visibility_label,
 )
-from ..model.vocabulary import ScopeOrigin
 from .edge_query import ObservedExportTable
 from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
 )
 from .folded_structors import described_as_variant
 from .public_surface import observed_exports
+from .qualified_name_normalization import strip_inline_abi_namespaces
+from .uninstantiated_records import (
+    specialization_spelling,
+    spelling_key,
+    template_of,
+    top_level_index,
+    uninstantiated,
+)
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -127,11 +134,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "TemplateInstanceAbsence",
-    "became_opaque",
-    "measured_types",
     "member_owner",
-    "uninstantiated",
-    "unmeasured_pair_changes",
 ]
 
 
@@ -150,30 +153,11 @@ def _primary_stem_of(parsed: EntityName | None) -> str | None:
     return "::".join(parsed.components)
 
 
-def _top_level_index(text: str, char: str) -> int:
-    """Index of the first *char* outside ``<>``/``()`` nesting, or ``-1``."""
-    depth = 0
-    for i, ch in enumerate(text):
-        if ch == char and depth == 0:
-            return i
-        if ch in "<(":
-            depth += 1
-        elif ch in ">)":
-            depth = max(depth - 1, 0)
-    return -1
-
-
 def _scope_of(qualified: str) -> str | None:
     """``ns::Box<double>::set`` -> ``ns::Box<double>``; ``None`` when the name
     has no enclosing scope."""
     scopes = split_top_level_scopes(qualified)
     return "::".join(scopes[:-1]) if len(scopes) > 1 else None
-
-
-def _spelling_key(name: str) -> str:
-    """Whitespace-insensitive key: castxml writes ``Box<int *>``, the
-    demangler ``Box<int*>``."""
-    return "".join(name.split())
 
 
 def member_owner(symbol: str) -> str | None:
@@ -215,11 +199,11 @@ def _member_owner_of(
         text = demangle(symbol)
         if text is None:
             return None
-        cut = _top_level_index(text, "(")
+        cut = top_level_index(text, "(")
         owner = _scope_of(text[:cut] if cut >= 0 else text)
-    if owner is None or _template_of(_spelling_key(owner)) is None:
+    if owner is None or template_of(spelling_key(owner)) is None:
         return None
-    return _spelling_key(owner)
+    return spelling_key(owner)
 
 
 def _declared_by_own_head(record: RecordType) -> bool | None:
@@ -249,7 +233,7 @@ def _graph_origins(snapshot: AbiSnapshot) -> dict[str, _GraphOrigin]:
     for node in graph.nodes:
         origin = (node.attrs or {}).get("instantiated_from")
         if node.kind == "template_instantiation" and isinstance(origin, str):
-            labels[node.id] = (_spelling_key(node.label), origin)
+            labels[node.id] = (spelling_key(node.label), origin)
     patterns: dict[str, set[str]] = {}
     for edge in graph.edges:
         if edge.kind == "DECL_INSTANTIATES_TEMPLATE" and edge.src in labels:
@@ -278,79 +262,6 @@ def _proven_origin(
     if head is False and origin == "":
         return ("primary", "")
     return None
-
-
-def _specialization_spelling(record: RecordType) -> str:
-    return _spelling_key(record.qualified_name or record.name)
-
-
-def _template_of(spelling: str) -> str | None:
-    """``ns::Box<double>`` -> ``ns::Box``, only when one argument list closes
-    the name (a nested template's specialization makes no claim)."""
-    cut = spelling.find("<")
-    if (
-        cut <= 0
-        or _top_level_index(spelling[cut + 1 :], ">") != len(spelling) - cut - 2
-    ):
-        return None
-    return spelling[:cut]
-
-
-def uninstantiated(snapshot: AbiSnapshot, record: RecordType) -> bool:
-    """Whether *record* is a specialization *snapshot*'s headers only name.
-
-    castxml leaves ``Box<B>`` incomplete when the headers only name it
-    (``Box<B> *p``) and the extractor could not complete it, for example
-    because ``B`` is only declared. A forward-declared struct looks the same.
-    The template's own definition tells the two apart: when it is there, the
-    type is not opaque and its layout is only unmeasured.
-    """
-    if not record.is_opaque:
-        return False
-    template = _template_of(_specialization_spelling(record))
-    if template is None:
-        return False
-    # Only the library's own templates are listed below. A system header's
-    # ``std::optional<int>`` is incomplete until some declaration instantiates it.
-    return record.origin is ScopeOrigin.SYSTEM_HEADER or bool(
-        (snapshot.class_template_defined or {}).get(template)
-    )
-
-
-def unmeasured_pair_changes(
-    old: AbiSnapshot, new: AbiSnapshot, old_rec: RecordType, new_rec: RecordType
-) -> list[Change] | None:
-    """The structural findings for a matched pair with an :func:`uninstantiated`
-    side, or ``None`` when both sides were measured (or are plainly opaque).
-
-    Nothing structural can be compared, and ``diff_layout`` says so. One change
-    is still certain: the new headers declare the template and no longer define
-    it, so consumers that instantiated the type cannot any more.
-    """
-    if uninstantiated(new, new_rec):
-        return []
-    if not uninstantiated(old, old_rec):
-        return None
-    template = _template_of(_specialization_spelling(new_rec))
-    if not new_rec.is_opaque or template not in (new.class_template_min_args or {}):
-        return []
-    return [became_opaque(new_rec.name, old_rec, new_rec)]
-
-
-def became_opaque(name: str, old_rec: RecordType, new_rec: RecordType) -> Change:
-    return make_change(
-        ChangeKind.TYPE_BECAME_OPAQUE,
-        symbol=name,
-        name=name,
-        old_value="complete",
-        new_value="opaque",
-        entity_id=old_rec.entity_id or new_rec.entity_id,
-    )
-
-
-def measured_types(snapshot: AbiSnapshot) -> list[RecordType]:
-    """The records whose members *snapshot* lists: all but the uninstantiated."""
-    return [t for t in snapshot.declarations.types if not uninstantiated(snapshot, t)]
 
 
 #: Sentinel: the old side recorded no header declarations.
@@ -387,6 +298,7 @@ class TemplateInstanceAbsence:
         self._declared: dict[str, frozenset[str]] | None = None
         self._old_declared: dict[str, frozenset[str]] | None = None
         self._vanished: frozenset[str] | None = None
+        self._types: frozenset[tuple[str, ...]] | None = None
         self._folded: Callable[[str], bool] | None = None
 
     def _export_table(self, types: frozenset[str]) -> ObservedExportTable:
@@ -445,6 +357,19 @@ class TemplateInstanceAbsence:
             return True
         return old <= new
 
+    def _class_template_declared(self, template: str) -> bool:
+        """Whether the new header graph has a ``type://`` node for *template*.
+        castxml spells a specialization that is only named as the source does,
+        without the inline namespace that the template's own node has."""
+        if self._types is None:
+            nodes = (node.partition("://") for node in self._graph_node_ids())
+            self._types = frozenset(
+                strip_inline_abi_namespaces(name)
+                for scheme, _, name in nodes
+                if scheme == "type" and "<" not in name
+            )
+        return strip_inline_abi_namespaces(template) in self._types
+
     def _vanished_specializations(self) -> frozenset[str]:
         """Old specializations proven instantiated from a pattern the new
         header graph still declares -- the primary class template (a
@@ -455,32 +380,33 @@ class TemplateInstanceAbsence:
             vanished: set[str] = set()
             if self._old is not None:
                 still_enumerated = {
-                    _specialization_spelling(t)
+                    specialization_spelling(t)
                     for t in self._new.declarations.types
-                    if not uninstantiated(self._new, t)
+                    if not uninstantiated(self._new, t, self._old)
                 }
                 origins = _graph_origins(self._old)
                 for record in self._old.declarations.types:
-                    spelling = _specialization_spelling(record)
-                    template = _template_of(spelling)
+                    spelling = specialization_spelling(record)
+                    template = template_of(spelling)
                     if template is None or spelling in still_enumerated:
                         continue
                     proven = _proven_origin(record, origins.get(spelling))
                     if proven is None:
                         continue
-                    pattern = (
-                        f"type://{template}" if proven[0] == "primary" else proven[1]
-                    )
-                    if pattern in self._graph_node_ids():
+                    if (
+                        self._class_template_declared(template)
+                        if proven[0] == "primary"
+                        else proven[1] in self._graph_node_ids()
+                    ):
                         vanished.add(spelling)
             self._vanished = frozenset(vanished)
         return self._vanished
 
     def specialization_vanished(self, record: RecordType) -> bool:
         """Whether *record*, an old type the new side does not match or only
-        names (:func:`uninstantiated`), is a specialization the new header merely stopped instantiating, and so not
-        a removed type."""
-        return _specialization_spelling(record) in self._vanished_specializations()
+        names (:func:`uninstantiated`), is a specialization the new header merely
+        stopped instantiating, and so not a removed type."""
+        return specialization_spelling(record) in self._vanished_specializations()
 
     def changes_for(
         self, mangled: str, f_old: Function, elf_only_mode: bool

@@ -55,17 +55,14 @@ from .compare.reserved_space import (
     used_reserved_changes,
 )
 from .compare.stripped_sides import removals_are_unconfirmed
-from .compare.template_instance_absence import (
-    TemplateInstanceAbsence,
-    became_opaque,
-    unmeasured_pair_changes,
-)
+from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import comparable_template_patterns
 from .compare.typedefs import (
     diff_typedefs,
     is_version_stamped_typedef as is_version_stamped_typedef,
     typedef_index_pair,
 )
+from .compare.uninstantiated_records import became_opaque, unmeasured_pair_changes
 from .compare.union_members import diff_union_members, union_members_known
 from .compare.unnamed_constants import comparable_enums
 from .detector_registry import registry

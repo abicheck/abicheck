@@ -24,6 +24,103 @@ generic C++ and source findings exercised by SYCL clients.
 The [integrated SYCL profile](abiforge-compatibility-basis.md#sycl-profile)
 separates operation inventory, host-generated controls and device execution.
 
+## Goal: the whole SYCL surface
+
+**For every way a public host interface can hold a SYCL type, and every change
+of that type, the generator builds the change, a Lean model predicts what a
+client meets, and the checker reports it.** The most used types come first.
+
+The space is closed, so the goal is a percentage. `abiforge/model/sycl_space.py`
+enumerates it: 18 families of SYCL 2020 types, 12 positions (parameter, result,
+constructor, method, virtual method, field, base, variable, template argument,
+callback, inline function and alias), every ordered pair of a family's types in
+each position, and every ordered pair of six ways to pass a parameter. That is
+13,396 cells.
+
+A cell counts when three independent answers agree:
+
+1. **The compiler.** `abiforge/run/sycl_host_slots.py` builds both sides and
+   reads the exported symbols, the type identity, each layout, the tail padding
+   and how a result is returned. The default
+   build uses the declarations in `abiforge/fixtures/sycl_decls`, so every pull
+   request can run it without an SDK. `--sdk icpx` proves that DPC++ gives the
+   same symbols and facts for each cell, sizes included.
+2. **The model.** `formal/lean/AbiLean/SyclHostSlots.lean` states which spellings
+   name one type and what each position does with a changed type. It proves that
+   a respelling changes nothing in any position, that an encoded position breaks
+   exactly when the type changes, and that no position hides a changed type.
+3. **The checker**, with the CastXML and with the Clang header parser.
+
+| Part | Measure | Test |
+|---|---|---|
+| Generator | cells built, equal to the SDK (`sdk`) | `test_the_declarations_match_the_sdk` |
+| Lean | cells the model enumerates; none contradicted by a compiler | `tests/test_sycl_lean_models.py` |
+| Checker | cells where the report agrees (`castxml`, `clang`) | `tests/test_sycl_surface_goal.py` |
+
+"Use" is the part of the SYCL parameters that a family fills in the exported
+functions of oneMKL, oneDAL and dpctl, with equal weight for each library
+(`abiforge/run/sycl_surface_census.py`). Header-only libraries export nothing,
+so the measure does not see them.
+
+| Family | Use | Cells | sdk | castxml | clang |
+|---|---:|---:|---:|---:|---:|
+| runtime | 41.5% | 2188 | 2188 | 2188 | 2188 |
+| enumeration | 18.1% | 2670 | 2670 | 2670 | 2670 |
+| usm | 17.0% | 492 | 492 | 492 | 492 |
+| dependencies | 14.9% | 270 | 270 | 270 | 270 |
+| buffer | 5.9% | 534 | 534 | 534 | 504 |
+| element | 1.3% | 256 | 256 | 256 | 256 |
+| span | 1.2% | 174 | 174 | 174 | 174 |
+| index | 0.0% | 2188 | 2188 | 2188 | 2188 |
+| accessor | 0.0% | 894 | 894 | 864 | 864 |
+| multi_ptr | 0.0% | 534 | 534 | 534 | 526 |
+| allocator | 0.0% | 174 | 174 | 174 | 174 |
+| atomic_ref | 0.0% | 270 | 270 | 270 | 270 |
+| bundle | 0.0% | 270 | 270 | 270 | 270 |
+| device_data | 0.0% | 154 | 154 | 154 | 154 |
+| host_accessor | 0.0% | 270 | 270 | 270 | 260 |
+| image | 0.0% | 894 | 894 | 894 | 894 |
+| local_accessor | 0.0% | 270 | 270 | 270 | 260 |
+| vector | 0.0% | 894 | 894 | 884 | 884 |
+| **All** | 100% | 13396 | 100.00% (100.00% by use) | 99.70% (99.99% by use) | 99.26% (99.66% by use) |
+
+Covered cells whose report is more severe than the least that the model proves: 3298 (castxml), 3462 (clang).
+
+The cells below 100% are one recorded false positive:
+[a respelled type in a slot that no mangled name encodes](../known-gaps.md).
+abicheck reports a break there where none exists. No cell hides a break.
+
+A report that is stricter than the model still counts as covered, so 100% does
+not mean that every severity is the least one. The line under the table counts
+these cells. They are in slots that no mangled name encodes: a variable, field,
+base, result or alias that changes to another type of the same layout. The model
+says that new client code does not compile. abicheck says that the ABI breaks,
+because an old client reads the same bytes as another type.
+
+The model's slot types stand for one way to use them: the variable is a pointer
+(`extern T *slot;`), and a changed virtual method breaks the clients whose
+classes inherit it, not an ordinary virtual call.
+
+Launch requirements have their own closed space. `AbiLean/SyclLaunch.lean`
+proves that a client breaks exactly when an aspect is added, or a work-group or
+sub-group size is required that the old kernel did not require. The checker
+agrees on all 3,600 pairs of 60 requirement states.
+
+What the goal does not cover:
+
+- Class conversions. A new type can convert implicitly to the old one, such as
+  `range<1>` to `size_t`. The model calls the change a source break.
+- Edits that add or reorder parameters. They are ordinary C++ edits, and the
+  C++ seeds generate them.
+- Kernel argument layouts, images, specialization constants and device globals.
+  The generator and the checker cover them, as the next section shows. They have
+  no Lean model.
+- AdaptiveCpp's own layouts. The sizes in the model are those of DPC++.
+
+Regenerate the record with `python -m abiforge.run.sycl_host_slots OUT --write`,
+once for each `--backend` and once with `--sdk icpx`, and the table with
+`python -m abiforge.model.sycl_goal`.
+
 ## Where coverage stands
 
 | Kind | Generator | Ledger |

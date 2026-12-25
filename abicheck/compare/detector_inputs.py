@@ -92,6 +92,11 @@ _GRAPH = (
     "(_graph_origins) are legitimately absent below source, and the rule "
     "then falls back to the castxml class-head reading"
 )
+_TEMPLATE_GRAPH = (
+    "tells a specialization of a dependency's template the headers only name "
+    "from an opaque one (graph_defined_templates); without the graph below "
+    "source it stays opaque, as before the graph recorded definitions"
+)
 _TEMPLATE_DEFINED = (
     "tells a specialization the headers only name from an opaque one; it is "
     "cleared together with the records it qualifies"
@@ -157,6 +162,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "ctor_overload_ambiguity": DetectorInputs(
         tolerates={
+            "surface_graph": _TEMPLATE_GRAPH,
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
@@ -176,6 +182,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "param_defaults": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -184,6 +192,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "param_renames": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -192,6 +202,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "pointer_levels": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
@@ -201,6 +213,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "access_levels": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
@@ -211,6 +225,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "symbol_renames": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
         },
@@ -218,6 +234,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "param_restrict": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -226,6 +244,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "param_pointee_qualifier": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -234,6 +254,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "func_return_pointee_qualifier": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -242,6 +264,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "func_deprecated": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
@@ -249,6 +273,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "func_override_specifier": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -268,6 +294,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "func_final_specifier": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -281,6 +309,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "param_va_list": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -307,6 +337,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "layout_descriptor": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "surface_graph": _TEMPLATE_GRAPH,
             "class_template_defined": _TEMPLATE_DEFINED,
         },
     ),
@@ -322,7 +353,11 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "template_inner_types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
-        tolerates={"cxx_source_names": _OFFERED},
+        tolerates={
+            "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
+        },
     ),
     "visibility_leak": _NONE,
     "elf": DetectorInputs(
@@ -470,8 +505,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
-            "class_template_defined": _TEMPLATE_DEFINED,
             "class_template_min_args": _TEMPLATE_DEFINED,
+            "class_template_defined": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
@@ -485,6 +520,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "overload_additions": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -500,7 +537,11 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "method_qualifiers": DetectorInputs(
         requires=frozenset(["declarations.types"]),
-        tolerates={"cxx_source_names": _OFFERED},
+        tolerates={
+            "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
+        },
     ),
     "unions": DetectorInputs(
         requires=frozenset(["declarations.types"]),
@@ -535,6 +576,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "overload_ambiguity": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.types": _LOOKUP,
@@ -565,6 +608,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "value_passing": DetectorInputs(
         tolerates={
             "cxx_source_names": _OFFERED,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -572,6 +617,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         tolerates={
             "cxx_source_names": _OFFERED,
             "declarations.constants": _CONSTANTS,
+            "class_template_defined": _TEMPLATE_DEFINED,
+            "surface_graph": _TEMPLATE_GRAPH,
             "declarations.types": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,

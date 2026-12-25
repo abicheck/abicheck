@@ -43,6 +43,12 @@ has a usable public copy counterpart, the lost move is not a removal, and a
 move that comes back is no added overload. The same
 holds for an implicit member a declared public one replaces under another key:
 ``S()`` by ``S(int = 0)``, or ``~S`` by a destructor the header backend mangles.
+
+A specialization one side's headers only name (``sycl::item<1> *``) has no member
+list there, so for its implicit members that side has no record. The same is true
+of every unexported member when no public header defines the template: its
+constructors appear when a declaration first needs the complete type, and the
+template did not change.
 """
 
 from __future__ import annotations
@@ -57,6 +63,7 @@ from ..model.identity import InlineNamespace
 from ..model.surface_facts import is_binary_exported
 from ..model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
 from ..model.vocabulary import AccessLevel
+from .uninstantiated_records import measured_types, unlisted_nonpublic
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, RecordType
@@ -227,6 +234,26 @@ def is_same_implicit_transfer(key: str, old: Function, new: Function) -> bool:
     )
 
 
+def _unlisted(snapshot: AbiSnapshot, peer: AbiSnapshot) -> frozenset[str]:
+    """The non-public templates' specializations named without members."""
+    return _record_names(
+        t for t in snapshot.declarations.types if unlisted_nonpublic(snapshot, t, peer)
+    )
+
+
+def _without_unlisted(
+    members: dict[str, _F], own: AbiSnapshot, other: AbiSnapshot
+) -> dict[str, _F]:
+    unlisted = _unlisted(other, own)
+    if not unlisted:
+        return members
+    return {
+        key: f
+        for key, f in members.items()
+        if is_binary_exported(f) or _operation_owner(key, f) not in unlisted
+    }
+
+
 def drop_replaced_implicit_members(
     old_map: dict[str, _F],
     new_map: dict[str, _F],
@@ -273,15 +300,21 @@ def drop_orphan_implicit_members(
     new: AbiSnapshot,
 ) -> tuple[dict[str, _F], dict[str, _F]]:
     """Remove from each side the unexported compiler-generated members whose
-    owning record the other side does not declare.
+    owning record the other side does not declare or list the members of.
 
     A side that declares no record at all proves one absent only when the
     other side declares some and the empty one is more than a symbol table.
     """
-    old_types, new_types = old.declarations.types, new.declarations.types
-    scopes = _source_scopes(old_types), _source_scopes(new_types)
-    old_records = _record_names(old_types, scopes[0])
-    new_records = _record_names(new_types, scopes[1])
+    scopes = (
+        _source_scopes(old.declarations.types),
+        _source_scopes(new.declarations.types),
+    )
+    old_records = _record_names(measured_types(old, new), scopes[0])
+    new_records = _record_names(measured_types(new, old), scopes[1])
+    old_map, new_map = (
+        _without_unlisted(old_map, old, new),
+        _without_unlisted(new_map, new, old),
+    )
     if new_records or (old_records and not new.elf_only_mode):
         present = _maybe_present(old_records, new_records)
         old_map = {

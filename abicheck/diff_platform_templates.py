@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from .compare.export_transition import regrade_unexported_params
 from .compare.public_surface import reconciled_function_surfaces
+from .compare.typedef_respelling import all_respelled
 from .detector_registry import registry
 from .diff_helpers import make_change
 from .model import AbiSnapshot
@@ -174,6 +175,8 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
 
         # --- Param template inner change ---
         params: list[Change] = []
+        old_types = tuple(p.type for p in f_old.params)
+        new_types = tuple(p.type for p in f_new.params)
         for i, (p_old, p_new) in enumerate(zip(f_old.params, f_new.params)):
             old_args = _extract_template_args(p_old.type)
             new_args = _extract_template_args(p_new.type)
@@ -182,6 +185,7 @@ def _diff_template_inner_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Chang
                 and new_args is not None
                 and old_args != new_args
                 and _template_outer(p_old.type) == _template_outer(p_new.type)
+                and not all_respelled(mangled, old_types, new_types, [i])
             ):
                 param_label = p_old.name or str(i)
                 params.append(

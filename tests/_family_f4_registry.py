@@ -225,6 +225,14 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.variables::<module>::re:'(?:\\\\[[1-9][0-9]*\\\\])+'": "spelling",
     "abicheck.compare.vector_calling_convention::_aggregate_vector_bytes::affix.endswith:'[1]'": "spelling",
     "abicheck.compare.vector_calling_convention::_record::affix.startswith:('struct ', 'union ')": "spelling",
+    # An enumeration constant as a template argument, by value.
+    "abicheck.compare.uninstantiated_records::<module>::re:'(?<=[<,])(?:[A-Za-z_][\\\\w:]*\\\\((-?\\\\d+)\\\\)|\\\\([A-Za-z_][\\\\w:]*\\\\)(-?...": "spelling",
+    # The type name and the scopes of a by-value slot, and C++ mangling.
+    "abicheck.compare.enum_conversion::<module>::re:'[A-Za-z_]\\\\w*(?:\\\\s*::\\\\s*[A-Za-z_]\\\\w*)*'": "spelling",
+    "abicheck.compare.enum_conversion::_named::re:'[^\\\\w\\\\s:]'": "spelling",
+    "abicheck.compare.enum_conversion::_named::re:'\\\\s'": "spelling",
+    "abicheck.compare.enum_conversion::_aliased::affix.endswith:f'::{name}'": "spelling",
+    "abicheck.compare.enum_conversion::_c_interface::affix.startswith:('_Z', '?')": "grammar",
     # llvm.* is reserved by the LLVM IR language for compiler intrinsics.
     "abicheck.compare.llvm_bitcode::_global_import_changes::affix.startswith:'llvm.'": "grammar",
     "abicheck.compare.llvm_bitcode::_import_changes::affix.startswith:'llvm.'": "grammar",

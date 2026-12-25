@@ -28,17 +28,30 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from abicheck.compare.qualified_name_normalization import strip_inline_abi_namespaces
 from abicheck.compare.template_default_evidence import heads_modelled
-from abicheck.compare.template_surface import qualified_name_lookup, strip_template_args
+from abicheck.compare.template_surface import (
+    qualified_name_lookup,
+    reconciled_public_functions,
+    strip_template_args,
+)
+from abicheck.compare.typedef_respelling import elided_default_templates
+from abicheck.compare.uninstantiated_records import graph_min_args
+from abicheck.diff_helpers import make_change
 from abicheck.model.availability import FactStatus
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.execution_cache import memoized
-from abicheck.model.source_contract_evidence import ContractEvidenceByName
+from abicheck.model.source_contract_evidence import (
+    ContractEvidenceByName,
+    public_reachability,
+)
 from abicheck.model.stdlib_surface import stdlib_namespaces_excluded
 from abicheck.model.vocabulary import ScopeOrigin
 from abicheck.name_classification import STDLIB_TYPE_NAMESPACE_PREFIXES
 
 if TYPE_CHECKING:
     from abicheck.model import AbiSnapshot, Function, RecordType
+    from abicheck.model.change import Change
 
 
 def pattern_mandatory_arity(rec: RecordType) -> int | None:
@@ -166,13 +179,26 @@ def collect_arity_observations(
         obs.add(stem, kind, arity, "type")
         if t.origin == ScopeOrigin.PUBLIC_HEADER:
             obs.is_public.confirm(stem)
+    # The headers' own count, for a dependency's template too. A name that lacks
+    # its inline namespace takes the count only if one template can have it.
+    in_graph = graph_min_args(snap)
+    loose: dict[tuple[str, ...], set[str]] = {}
+    for template in in_graph:
+        loose.setdefault(strip_inline_abi_namespaces(template), set()).add(template)
+    for stem, kinds in obs.arities.items():
+        names = loose.get(strip_inline_abi_namespaces(stem), set())
+        name = stem if stem in names else next(iter(names), "")
+        if ArityEvidence.EXACT_PATTERN in kinds or not name:
+            continue
+        if name == stem or len(names) == 1:
+            kinds[ArityEvidence.EXACT_PATTERN].add(in_graph[name])
     return obs
 
 
 def comparable_min_arities(
     old: ArityObservations, new: ArityObservations, stem: str
-) -> tuple[int, int] | None:
-    """``(old_min, new_min)`` for *stem* under the strongest evidence kind both
+) -> tuple[ArityEvidence, int, int] | None:
+    """``(kind, old_min, new_min)`` for *stem* under the strongest evidence kind both
     sides recorded, or ``None`` when the sides share none (unknown, not a break).
 
     A pattern's mandatory count is preferred: a growing instantiation minimum
@@ -194,5 +220,65 @@ def comparable_min_arities(
             new_min = min(new_kinds[kind])
             if kind is ArityEvidence.INSTANTIATION and new_min in old_kinds[kind]:
                 return None
-            return min(old_kinds[kind]), new_min
+            return kind, min(old_kinds[kind]), new_min
     return None
+
+
+def detect_mandatory_template_param_added(
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+) -> list[Change]:
+    """Report templates whose number of mandatory parameters grew.
+
+    Two kinds of evidence, compared only like with like
+    (``compare.template_pattern_arity.comparable_min_arities``): a template
+    pattern's count of parameters without a default, when the backend records
+    defaults, and the smallest argument count among a stem's instantiations.
+    Pattern evidence wins when both sides have it (a rising instantiation
+    minimum can also mean the smallest instantiation was dropped); a stem
+    with no shared evidence kind reports nothing. Keys are qualified names.
+    """
+    reconciled_old, reconciled_new = reconciled_public_functions(old, new)
+    old_obs = collect_arity_observations(old, reconciled_old)
+    new_obs = collect_arity_observations(new, reconciled_new)
+
+    # Two spellings of one specialization, one with its defaults written out.
+    elided = elided_default_templates(reconciled_old, reconciled_new)
+
+    changes: list[Change] = []
+    for stem in sorted(set(old_obs.arities) & set(new_obs.arities)):
+        # Pattern vs pattern, instantiation vs instantiation -- never mixed.
+        mins = comparable_min_arities(old_obs, new_obs, stem)
+        if mins is None:
+            continue
+        kind, old_min, new_min = mins
+        if new_min <= old_min or (
+            kind is ArityEvidence.INSTANTIATION
+            and strip_inline_abi_namespaces(stem) in elided
+        ):
+            continue
+        # ADR-044 D1 / ADR-084: public only with header/source evidence.
+        subject_is_public = old_obs.is_public.has(stem) or new_obs.is_public.has(stem)
+        # A stem seen only as a class (function) template is a type (function)
+        # finding; one both contributed to falls back to the kind's entity.
+        contributing = old_obs.sources.get(stem, set()) | new_obs.sources.get(
+            stem, set()
+        )
+        entity_discriminator = (
+            next(iter(contributing)) if len(contributing) == 1 else None
+        )
+        changes.append(
+            make_change(
+                ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,
+                symbol=stem,
+                name=stem,
+                entity_discriminator=entity_discriminator,
+                old=str(old_min),
+                **public_reachability(subject_is_public),
+                new=str(new_min),
+                old_value=f"min_arity={old_min}",
+                new_value=f"min_arity={new_min}",
+            )
+        )
+
+    return changes
