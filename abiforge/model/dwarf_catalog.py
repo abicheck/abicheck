@@ -241,6 +241,16 @@ ENCODINGS: tuple[Encoding, ...] = (
     # The standard's own supplementary file: .debug_sup and DW_FORM_*_sup.
     Encoding("dwz5-sup", ("-gdwarf-5",), post="dwz-sup"),
     Encoding("lto", ("-gdwarf-5", "-flto", "-O2"), ("gcc",), link=("-flto",)),
+    # Clang writes LTO's DWARF at link time, in one unit or, thin, in many.
+    *(
+        Encoding(
+            name,
+            ("-gdwarf-5", switch, "-O2"),
+            ("clang",),
+            link=(switch, "-fuse-ld=gold"),
+        )
+        for name, switch in (("clang-lto", "-flto"), ("clang-thinlto", "-flto=thin"))
+    ),
     Encoding("debuglink", ("-gdwarf-5",), post="debuglink"),
     Encoding(
         "unused-types",
