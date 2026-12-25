@@ -149,7 +149,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output order=1006 -> order=1883950932; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association",
+  "signals": "run uses [gcc13-c17-O0]: output order=1006 -> order=1686474580; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -317,7 +317,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc13-c17-O0]: output copy=408 -> copy=-719750881; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association",
+  "signals": "run uses [gcc13-c17-O0]: output copy=408 -> copy=-744527585; source uses [gcc13-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -331,7 +331,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang18-c17-O0]: output copy=408 -> copy=-63340608; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type",
+  "signals": "run uses [clang18-c17-O0]: output copy=408 -> copy=-365813824; source uses [clang18-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type",
   "std": "c17",
   "verdict": "BREAKING"
  },
