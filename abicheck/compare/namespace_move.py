@@ -497,6 +497,11 @@ def _never_exported(old_map: Mapping[str, Function]) -> set[str]:
     return {scope for scope, confirmed in absent.items() if confirmed}
 
 
+def _supported(pairs: list[tuple[str, str]]) -> bool:
+    """Whether *pairs* come from two declaring entities or more."""
+    return len({_declaring_entity(old) for old, _new in pairs}) >= 2
+
+
 def emit_namespace_move_batches(
     groups: dict[tuple[str, str], list[tuple[str, str]]],
     old_map: Mapping[str, Function] | None = None,
@@ -541,18 +546,18 @@ def emit_namespace_move_batches(
     substitution itself) so the report is stable across runs and the dominant
     move leads.
     """
-    unexported = _never_exported(old_map or {})
-    groups = {
-        key: [pair for pair in pairs if pair[0] not in unexported]
-        for key, pairs in groups.items()
-    }
+    groups = {key: pairs for key, pairs in groups.items() if _supported(pairs)}
+    if groups:
+        unexported = _never_exported(old_map or {})
+        groups = {
+            key: [pair for pair in pairs if pair[0] not in unexported]
+            for key, pairs in groups.items()
+        }
     changes: list[Change] = []
     for (old_seg, new_seg), pairs in sorted(
         groups.items(), key=lambda kv: (-len(kv[1]), kv[0])
     ):
-        if len(pairs) < 2:
-            continue
-        if len({_declaring_entity(old) for old, _new in pairs}) < 2:
+        if not _supported(pairs):
             continue
         pair_desc = ", ".join(f"{o} → {n}" for o, n in pairs[:5])
         if len(pairs) > 5:

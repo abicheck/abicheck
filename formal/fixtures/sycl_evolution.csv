@@ -1351,7 +1351,7 @@ impact,c_linkage,swap_same,BREAKING
 client,c_linkage,swap_same,positional,garbled,altered
 client,c_linkage,swap_same,result,garbled,altered
 client,c_linkage,swap_same,address,garbled,altered
-impact,c_linkage,swap_registers,API_BREAK
+impact,c_linkage,swap_registers,BREAKING
 client,c_linkage,swap_registers,positional,runs,rejected
 client,c_linkage,swap_registers,result,runs,rejected
 client,c_linkage,swap_registers,address,runs,rejected

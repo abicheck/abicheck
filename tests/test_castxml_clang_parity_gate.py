@@ -494,9 +494,14 @@ class TestCrossProducerUnmangledIdentityKnownLimitation:
     reconciliation) avoids this; there is no fix for comparing against an
     already-persisted pre-hybrid baseline without the same general
     cross-invocation reconciliation work described above.
+
+    A constructor no longer reads as removed: both snapshots record the canonical
+    types of the class's constructors (``compare/canonical_slot_types.py``), and
+    the sets are equal. The real symbol still reads as added, because a gained
+    export looks the same. A destructor has no such row and keeps the pair.
     """
 
-    def test_unmangled_constructor_cross_producer_compare_reports_false_remove_and_add(
+    def test_unmangled_constructor_cross_producer_compare_reports_only_an_addition(
         self, cpp_snapshots
     ) -> None:
         from abicheck.checker import ChangeKind, compare
@@ -513,7 +518,7 @@ class TestCrossProducerUnmangledIdentityKnownLimitation:
         r = compare(castxml_snap, clang_snap, diagnostic_comparison=True)
         widget_changes = [c for c in r.changes if c.description.endswith(": Widget")]
         kinds = {c.kind for c in widget_changes}
-        assert ChangeKind.FUNC_REMOVED in kinds
+        assert ChangeKind.FUNC_REMOVED not in kinds
         assert ChangeKind.FUNC_ADDED in kinds
 
     def test_unmangled_destructor_cross_producer_compare_reports_false_remove_and_add(

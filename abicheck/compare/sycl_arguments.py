@@ -93,6 +93,27 @@ def _launch_changed(old: list[str], new: list[str]) -> bool:
     )
 
 
+def _given(
+    signature: list[str], rows: list[dict[str, Any]], key: tuple[str, str, str]
+) -> list[str]:
+    """*signature* without the argument that no client gives.
+
+    A kernel that takes a ``kernel_handler`` gets one more argument at the end, for
+    the values of its specialization constants. A JIT image does not read it.
+    """
+    target, kernel, _encoding = key
+    handled = any(
+        any(row.get("spec_constant_count") or ())
+        for row in rows
+        if (image := row.get("kernel_arguments")) is not None
+        and image["target"] == target
+        and kernel in (image["arguments"] or ())
+    )
+    if handled and signature and signature[-1] == UNREAD_ARGUMENT:
+        return signature[:-1]
+    return signature
+
+
 def _read(signature: list[str]) -> list[str]:
     return [shape for shape in signature if shape != UNREAD_ARGUMENT]
 
@@ -108,7 +129,7 @@ def compare_sycl_arguments(
         if left is None or right is None or not nameable(kernel):
             continue
         if _positioned(old, key) and _positioned(new, key):
-            changed = _launch_changed(left, right)
+            changed = _launch_changed(_given(left, old, key), right)
         else:
             # An older snapshot numbers only the arguments that the kernel reads.
             left, right = _read(left), _read(right)

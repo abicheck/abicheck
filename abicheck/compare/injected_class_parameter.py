@@ -31,8 +31,11 @@ def names_own_class(
     key: str, old_types: tuple[str, ...], new_types: tuple[str, ...]
 ) -> bool:
     """Whether the one parameter of the constructor *key* is its own class."""
+    # A synthetic key writes its parameters out, and no linker name has a "(".
+    if not len(old_types) == len(new_types) == 1 or "(" not in key:
+        return False
     scope = synthetic_ctor_owner(key)
-    if scope is None or "<" in scope or not len(old_types) == len(new_types) == 1:
+    if scope is None or "<" in scope:
         return False
     owner = scope.split("::")
     written = key[len(SYNTHETIC_CTOR_KEY_PREFIX) + len(scope) :].strip("()")

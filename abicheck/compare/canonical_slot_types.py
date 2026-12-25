@@ -112,9 +112,41 @@ def _reordered(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
     )
 
 
+def _size_changed(
+    change: Change, family: str, old: AbiSnapshot, new: AbiSnapshot
+) -> bool:
+    """Whether the compiler's own size or encoding of the slot differs. Equal rows
+    cannot answer that: the snapshots then contradict themselves."""
+    if family == "variable":
+        facts = [
+            [s.variable_map[change.symbol].type_abi_fact]
+            for s in (old, new)
+            if change.symbol in s.variable_map
+        ]
+    else:
+        functions = [s.function_map.get(change.symbol) for s in (old, new)]
+        facts = [
+            [f.return_type_abi_fact]
+            if family == "result"
+            else [p.type_abi_fact for p in f.params]
+            for f in functions
+            if f is not None
+        ]
+    return len(facts) == 2 and any(
+        a is not None
+        and b is not None
+        and a.is_present
+        and b.is_present
+        and a.value != b.value
+        for a, b in zip(*facts, strict=False)
+    )
+
+
 def _same_slot(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
     if (family := _SYMBOL_SLOTS.get(change.kind)) is not None:
         if family == "parameters" and _reordered(change, old, new):
+            return False
+        if _size_changed(change, family, old, new):
             return False
         slots = [f"{family} {change.symbol}"]
     else:
@@ -179,8 +211,10 @@ def drop_same_type_respellings(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without those that only respell the type of a slot."""
+    if not any(change.kind in _KINDS for change in changes):
+        return changes
     before, after = old.cxx_source_names, new.cxx_source_names
-    if not before or not after or not any(c.kind in _KINDS for c in changes):
+    if not before or not after:
         return changes
     sets = _ConstructorSets(before, after)
     kept = []

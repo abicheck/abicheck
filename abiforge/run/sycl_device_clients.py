@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterable
@@ -160,7 +161,7 @@ def _client(out: Path, family: str, old: str, compiler: str) -> Path:
 
 
 def _run(client: Path, built: Path, compiler: str) -> str:
-    runtime = Path(compiler).resolve().parents[1] / "lib"
+    runtime = Path(shutil.which(compiler) or compiler).resolve().parents[1] / "lib"
     environment = {
         **os.environ,
         "LD_LIBRARY_PATH": f"{built.parent}:{runtime}:"

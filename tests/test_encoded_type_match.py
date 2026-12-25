@@ -436,3 +436,9 @@ def test_a_respelled_parameter_of_a_const_method_is_one_type(
 ) -> None:
     mangled = f"_ZN{cv}3Api4takeE{encoded}"
     assert all_respelled(mangled, (old,), (new,), [0]) is same
+
+
+@pytest.mark.parametrize("tail", ["&&", "&", " const", " ", " const volatile &"])
+def test_a_malformed_qualifier_list_is_read_in_linear_time(tail: str) -> None:
+    """Exponential backtracking would not finish on this name."""
+    assert split_demangled_signature("f(int)" + tail * 2000 + "!") is None

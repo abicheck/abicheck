@@ -198,8 +198,8 @@
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
       "abicheck/extract/headers/clang/callable_alias_types.py": "acdcba8c1889acebc0e65f87c7557f00d1c1af51d502aeea3654984e052b89a5",
       "abicheck/extract/headers/clang/canonical_scopes.py": "42ca56fda2b3ccde8df1b61b42a114273598ba98931dd105610bde0f980b70c8",
-      "abicheck/extract/headers/clang/canonical_slots.py": "e5f3459289489ad041f0a38b216e773e1627711970925d615a2e58ee97226eb3",
-      "abicheck/extract/headers/clang/canonical_types.py": "fb6ba4797766651577c3e0925632dcb719693b4152520fbcd69f456ba1afcc8b",
+      "abicheck/extract/headers/clang/canonical_slots.py": "45f00e201fcd244ab925c334c7d553fa694a5fdc6b1efe23af7b66d7d4ea0eba",
+      "abicheck/extract/headers/clang/canonical_types.py": "f9bd9f146959fe2273b69641d67b7ee65753ab78efdb20f74b65d945ce6b1243",
       "abicheck/extract/headers/clang/concept_constraints.py": "f96876d599928ce813a71a0faa9d2c0acaea8ca9f860ed41ce97dd77894f232d",
       "abicheck/extract/headers/clang/concrete_template_arguments.py": "89f5624083cf1335d5cf684837524c8186a1bf94d2f9a5bcbe9399354a32d6e5",
       "abicheck/extract/headers/clang/conditional_explicit.py": "9ba56a12678530cddd007ccd241bd09ea04adf322583ed05a00d19b3f52deb2a",
@@ -394,7 +394,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "e5a56a395333ae8e59e9b674734d58fe06c253840460bf4a17c4b2e83bdc60bc",
+    "fingerprint": "fa42a9ad7cf9a912fed2e8c812768ee3c922ec4c510921fb24ea670edbe25ba6",
     "generation": 150,
     "pending_release": true,
     "reason": "canonical type rows read the value of a noexcept condition"

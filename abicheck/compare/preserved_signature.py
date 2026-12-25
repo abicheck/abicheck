@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Attach ADR-094 D8 evidence to precisely the E13/E14 signature edits, and to a
-reordering that moves no argument to another register."""
+"""Attach ADR-094 D8 evidence to precisely the E13/E14 signature edits."""
 
 from __future__ import annotations
 
@@ -50,10 +49,6 @@ def _single_edit(before: Function, after: Function, kind: ChangeKind) -> bool:
         return [p for p in old if p[0] in remaining] == new
     if len(old) != len(new):
         return False
-    if old != new and sorted(old) == sorted(new):
-        # Reordered: the call axis found each name in its old register, which
-        # holds when no two parameters of one register class traded places.
-        return True
     edits = [(a, b) for a, b in zip(old, new, strict=True) if a != b]
     if len(edits) != 1:
         return False

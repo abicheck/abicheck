@@ -209,6 +209,8 @@ def detect_inline_namespace_version_bump(
     old library confirmed it never exported is not reported either: each consumer
     compiled its own copy, and its source break is ``INLINE_FUNCTION_REMOVED``.
     """
+    if not _index_versioned(_collect_versioned_entries(old)):
+        return []  # no versioned name, so no export to look up
     old_idx = _index_versioned(_collect_versioned_entries(old, exported=True))
     new_idx = _index_versioned(_collect_versioned_entries(new))
     return _emit_version_bumps(old_idx, new_idx)

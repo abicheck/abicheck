@@ -377,11 +377,21 @@ def ignored (shape : Shape) (old new : Side) (form : Form) : Bool :=
     | none => false
     | some callee => reads shape caller callee && (form != .result || callee.returns)
 
+/-- The C function takes the same parameters in another order. An integer and a
+floating argument keep their registers on x86-64 System V, so the clients still run.
+An ABI that assigns registers by position delivers wrong values, and nothing in the
+name shows it, so this is a break on every platform (catalog case 201). -/
+def reordered (shape : Shape) (old new : Side) : Bool :=
+  shape = .cLinkage && match old.decls, new.decls with
+  | [before], [after] =>
+      before.params != after.params && before.params.isPerm after.params
+  | _, _ => false
+
 def impact (shape : Shape) (old new : Side) : Impact :=
   let used := forms shape old new
   let keeps (form : Form) := [some Rebuilt.same, some .revalued].contains
     (rebuilt shape old new form)
-  if used.any fun form =>
+  if reordered shape old new || used.any fun form =>
       built shape old new form != some .runs && !ignored shape old new form then
     .binaryBreak
   else if used.any fun form => form != .guarantee && !keeps form then .sourceBreak

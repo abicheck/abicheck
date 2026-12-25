@@ -20,9 +20,14 @@ from pathlib import Path
 import pytest
 
 from abicheck.checker import compare
-from abicheck.model import AbiSnapshot
+from abicheck.compare.canonical_slot_types import drop_same_type_respellings
+from abicheck.model import AbiSnapshot, Function, Param, Variable, Visibility
+from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.model.canonical_type_spelling import builtin_canonical_spelling
+from abicheck.model.change import Change
 from abicheck.model.change_catalog.assembled import COMPATIBLE_KINDS
+from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.fact import Fact
 from abicheck.model.source_name_table import CANONICAL_TYPE
 from abicheck.serialization import load_snapshot, save_snapshot
 from abicheck.workflows.dump.native import run_dump
@@ -434,3 +439,46 @@ def test_keywords_have_one_text(spellings: tuple[str, ...], canonical: str) -> N
 )
 def test_a_name_or_a_function_has_no_keyword_text(spelling: str) -> None:
     assert builtin_canonical_spelling(spelling) is None
+
+
+@pytest.mark.parametrize("slot", ["result", "parameters", "variable"])
+@pytest.mark.parametrize("size", [8, 4])
+def test_a_slot_of_another_size_is_kept(slot: str, size: int) -> None:
+    """Rows that agree do not hide a size that the compiler gave differently."""
+
+    def snapshot(spelled: str, width: int) -> AbiSnapshot:
+        fact = Fact.present(AbiFundamental(FundamentalEncoding.UNSIGNED, width, width))
+        function = Function(
+            name="f",
+            mangled="f",
+            return_type=spelled if slot == "result" else "void",
+            return_type_abi_fact=fact if slot == "result" else None,
+            params=[Param(name="a", type=spelled, type_abi_fact=fact)]
+            if slot == "parameters"
+            else [],
+            visibility=Visibility.PUBLIC,
+            is_extern_c=True,
+        )
+        variable = Variable(name="f", mangled="f", type=spelled, type_abi_fact=fact)
+        only = slot == "variable"
+        return AbiSnapshot(
+            library="lib.so",
+            version="1",
+            functions=[] if only else [function],
+            variables=[variable] if only else [],
+            cxx_source_names={
+                f"{CANONICAL_TYPE}{slot} f": '["T"]' if slot == "parameters" else "T"
+            },
+        )
+
+    change = Change(
+        kind={
+            "result": ChangeKind.FUNC_RETURN_CHANGED,
+            "parameters": ChangeKind.FUNC_PARAMS_CHANGED,
+            "variable": ChangeKind.VAR_TYPE_CHANGED,
+        }[slot],
+        symbol="f",
+        description="",
+    )
+    kept = drop_same_type_respellings([change], snapshot("T", 8), snapshot("U", size))
+    assert kept == ([change] if size == 4 else [])

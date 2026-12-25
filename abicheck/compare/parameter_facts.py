@@ -268,6 +268,8 @@ def parameter_rename_changes(
     That is ``FUNC_PARAMS_CHANGED``.
     """
     changes: list[Change] = []
+    if old.names == new.names:
+        return changes
     if swapped := swapped_positions(old.types, old.names, new.types, new.names):
         assert old.types and old.names and new.names
         lists = [

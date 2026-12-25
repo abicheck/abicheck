@@ -71,7 +71,6 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "include_graph_public_header_drift",
         "inline_body_changed",
         "inline_body_references_renamed_member",
-        "inline_namespace_version_bumped",
         "instantiation_missing_from_binary",
         "internal_symbol_required_by_public_api",
         "internal_template_leaks_via_public_api",

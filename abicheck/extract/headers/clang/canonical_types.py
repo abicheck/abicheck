@@ -89,6 +89,12 @@ _Env = Mapping[str, str]
 _NO_ENV: _Env = {}
 
 
+def has_flag(node: Mapping[str, Any], key: str) -> bool:
+    """A property that Clang's JSON states only when it holds: ``variadic``,
+    ``isVirtual`` and ``isParameterPack`` are left out when false."""
+    return node.get(key) is True
+
+
 def _throws_nothing(node: Mapping[str, Any]) -> bool:
     """The value of a function type's ``noexcept``: its condition can be false."""
     if type(value := node.get("conditionEvaluatesTo")) is bool:
@@ -191,7 +197,7 @@ class CanonicalTypes:
         if specification and _throws_nothing(node):
             suffix += " noexcept"
         return function_text(
-            types[0], types[1:], bool(node.get("variadic")), suffix.strip()
+            types[0], types[1:], has_flag(node, "variadic"), suffix.strip()
         )
 
     def declared(self, decl_id: str) -> _Type:
@@ -262,7 +268,7 @@ class CanonicalTypes:
                     _Parameter(
                         _PARAMETERS[str(child["kind"])],
                         str(child.get("name") or ""),
-                        bool(child.get("isParameterPack")),
+                        has_flag(child, "isParameterPack"),
                         default,
                         str(info.get("qualType") or "").removeprefix("const "),
                         str(

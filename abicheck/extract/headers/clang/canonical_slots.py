@@ -19,7 +19,7 @@ from ....model.canonical_type_spelling import (
 from ....model.source_name_table import CANONICAL_TYPE
 from .ast_inner import ast_inner
 from .canonical_scopes import Scope
-from .canonical_types import CanonicalTypes
+from .canonical_types import CanonicalTypes, has_flag
 from .context import undecorated_symbol
 from .return_type import return_type
 
@@ -118,7 +118,7 @@ class _Rows:
         written = [_text(p) for p in _parameter_nodes(slot.node)]
         if None in types or all(map(builtin_canonical_spelling, written)):
             return
-        row = json.dumps(types + ["..."] * bool(slot.node.get("variadic")))
+        row = json.dumps(types + ["..."] * has_flag(slot.node, "variadic"))
         self._state(f"parameters {symbol}", row, slot.file)
 
     def _parameters(
@@ -156,7 +156,7 @@ class _Rows:
             [
                 self._types.spelling(_text(base), scope, position),
                 base.get("access"),
-                bool(base.get("isVirtual")),
+                has_flag(base, "isVirtual"),
             ]
             for base in node.get("bases") or ()
         ]

@@ -2100,7 +2100,7 @@ _BASE_EDITS: tuple[SyclEdit, ...] = (
                     (
                         "_ZTS9sy_reduce",
                         "spir64",
-                        "(ptr64[5], ptr64[4])",
+                        "(ptr64[5], ptr64[4], unread, unread, unread)",
                         "(ptr64[5], ptr64[5])",
                     )
                 }

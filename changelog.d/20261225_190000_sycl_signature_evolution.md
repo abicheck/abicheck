@@ -14,8 +14,7 @@
 - **A C function that changes its namespace is a source break** — its symbol does
   not name the namespace, so the move was not reported at all.
 - **A `void` C function that gains a result is an API break also when it takes a
-  `float`**, and so is a reordering of parameters that leaves every argument in
-  its register on Linux x86-64. Both were reported as `BREAKING`.
+  `float`** — on Linux x86-64 it was reported as `BREAKING`.
 - **A header-only function reached through a namespace alias is not removed** —
   `namespace v1 = v2;` keeps `lib::v1::f` valid.
 - **`[[nodiscard]]` on a function template is reported** as

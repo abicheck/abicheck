@@ -444,7 +444,14 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "param_pointee_qualifier": frozenset(
             {"param_pointee_qualifier_added", "param_pointee_qualifier_changed"}
         ),
-        "param_renames": frozenset({"param_renamed"}),
+        "param_renames": frozenset(
+            {
+                "func_params_changed",
+                "header_only_function_params_changed",
+                "param_renamed",
+                "template_param_type_changed",
+            }
+        ),
         "param_restrict": frozenset({"param_restrict_added", "param_restrict_changed"}),
         "param_va_list": frozenset({"param_became_va_list", "param_lost_va_list"}),
         "pe": frozenset(
@@ -513,8 +520,10 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "func_return_changed",
                 "header_only_function_params_changed",
                 "inline_function_removed",
+                "inline_namespace_version_bumped",
                 "module_export_removed",
                 "namespace_alias_changed",
+                "overload_ambiguity_introduced",
                 "tls_constant_initialization_lost",
                 "type_base_changed",
                 "type_field_added",
