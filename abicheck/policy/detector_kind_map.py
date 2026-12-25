@@ -524,6 +524,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "deleted_overload_added",
                 "enum_member_removed",
                 "enum_member_value_changed",
+                "field_renamed",
                 "func_became_consteval",
                 "func_constexpr_removed",
                 "func_contract_attribute_added",

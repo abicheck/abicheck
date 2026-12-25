@@ -13,7 +13,14 @@ import pytest
 
 from abicheck.compare.final_class_vtable import grade_final_class_appends
 from abicheck.compare.secondary_override import adds_primary_slot, outside_primary_chain
-from abicheck.model import AbiSnapshot, Fact, Function, Param, RecordType
+from abicheck.model import (
+    AbiSnapshot,
+    Fact,
+    Function,
+    Param,
+    RecordType,
+    TypeField,
+)
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.entities import DirectBase
@@ -119,15 +126,34 @@ def _final_side(slots: list[str], **changes) -> AbiSnapshot:
                 is_inline=changes.get("inline_constructor", False),
             )
         )
-    copy = Function(
-        name="A",
-        mangled="_ZN1AC1ERKS_",
-        return_type="void",
-        params=[Param(name="o", type="const A &")],
-        is_inline=True,
-    )
+    # An implicit copy or destructor is the client's own code, whether or not
+    # the backend lists it.
+    record.fields = [
+        TypeField(name="m", type=t, offset_bits=64) for t in changes.get("holds", ())
+    ]
+    part = RecordType(name="Part", kind="class", is_trivially_copyable=False)
+    if (copy := changes.get("copy", "deleted")) is not None:
+        functions.append(
+            Function(
+                name="A",
+                mangled="_ZN1AC1ERKS_",
+                return_type="void",
+                params=[Param(name="o", type="const A &")],
+                is_inline=copy != "library",
+                is_deleted=copy == "deleted",
+            )
+        )
+    if (destructor := changes.get("destructor")) is not None:
+        functions.append(
+            Function(
+                name="~A",
+                mangled="_ZN1AD1Ev",
+                return_type="void",
+                is_inline=destructor == "inline",
+            )
+        )
     return AbiSnapshot(
-        library="l", version="1", types=[record], functions=[*functions, copy]
+        library="l", version="1", types=[record, part], functions=functions
     )
 
 
@@ -146,6 +172,16 @@ def _final_side(slots: list[str], **changes) -> AbiSnapshot:
         ({"constructor": False}, [F, G], False),
         # No key function: each user emits the table.
         ({"inline_virtual": True}, [F, G], False),
+        # A copy the client makes stores the address as well.
+        ({"copy": "library"}, [F, G], True),
+        ({"copy": "inline"}, [F, G], False),
+        ({"copy": None}, [F, G], False),
+        # So does every destructor that is not trivial.
+        ({"destructor": "library", "holds": ["Part"]}, [F, G], True),
+        ({"destructor": "inline"}, [F, G], False),
+        ({"holds": ["Part"]}, [F, G], False),
+        ({"holds": ["Unknown"]}, [F, G], False),
+        ({"holds": ["const int[4]", "Part *", "unsigned char"]}, [F, G], True),
     ],
 )
 @pytest.mark.parametrize(

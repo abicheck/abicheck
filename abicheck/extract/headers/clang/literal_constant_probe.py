@@ -23,9 +23,9 @@ from .ast_inner import ast_inner
 from .integer_literal_value import initialized_int_value
 from .integral_constant_probe import (
     NOT_CONSTANT,
-    integral_constants,
     integral_probe_declaration,
     integral_value,
+    probed_constants,
 )
 from .string_literal_bytes import initialized_string_bytes
 
@@ -131,11 +131,16 @@ def _probe_declaration(name: str, probe: _Probe, *, cxx: bool) -> str:
     elif probe.floating:
         guard += " && " + _BINARY64_GUARD
         underlying = "unsigned long long"
-        # A quiet NaN marks a target with a nonstandard bit ordering.
+        if not cxx:
+            expr = "::".join(probe.path)
+        # A quiet NaN marks a target with a nonstandard bit ordering, a
+        # run-time initializer, and a value that no double holds.
         expr = (
-            f"__builtin_bit_cast({underlying}, 1.0) == 0x3ff0000000000000ULL"
-            f" ? __builtin_bit_cast({underlying}, static_cast<double>({expr}))"
-            " : 0x7ff8000000000000ULL"
+            f"__builtin_constant_p({expr}) ? "
+            f"(__builtin_bit_cast({underlying}, 1.0) == 0x3ff0000000000000ULL"
+            f" && (long double)(double)({expr}) == (long double)({expr})"
+            f" ? __builtin_bit_cast({underlying}, (double)({expr}))"
+            " : 0x7ff8000000000000ULL) : 0x7ff8000000000000ULL"
         )
     return f"#if {guard}\nenum : {underlying} {{ {name} = {expr} }};\n#endif\n"
 
@@ -214,7 +219,7 @@ def record_literal_values(
     The compiler returns integers, exact promoted floating-point bits or packed
     array elements as JSON ConstantExprs. Names must identify exactly one
     original VarDecl. A byte array is published only when all its words resolve.
-    A C header gets the integral values only.
+    A C header gets the integral and floating values only.
     """
     if not isinstance(root, dict):
         return  # The graph-only acquisition can return a derived-cache sentinel.
@@ -223,11 +228,12 @@ def record_literal_values(
     if cxx:
         _literal_probes(root, probes, observed)
     literals = len(probes)
+    known = {probe.path for probe in probes}
+    integral, floating = probed_constants(root)
     probes.extend(
-        _Probe(path, state="")
-        for path in integral_constants(root)
-        if "::".join(path) not in observed
+        _Probe(path, state="") for path in integral if "::".join(path) not in observed
     )
+    probes.extend(_Probe(path, floating=True) for path in floating if path not in known)
     if observed:
         root[VALUES_KEY] = observed
     while probes:

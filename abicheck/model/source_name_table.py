@@ -56,7 +56,8 @@ TEMPLATE_HEAD = "template-head "
 TEMPLATE_MEMBERS = "template-members "
 #: ``<class template><arguments>`` of a written explicit specialization.
 TEMPLATE_SPECIALIZATION = "template-specialization "
-#: ``<class>`` -> JSON: ``{"members": [name, ...]}`` of an aggregate, or
+#: ``<class>``, or a class template's name -> JSON: ``{"members": [name, ...]}``
+#: of an aggregate (of the pattern, for a template), or
 #: ``{"constructors": true}`` of a class that a declared or inherited
 #: constructor keeps from being one.
 AGGREGATE = "aggregate "
@@ -77,6 +78,12 @@ CONSTANT_VARIABLE = "constant-variable "
 #: ``<symbol>`` of a ``consteval`` function that is not a template pattern ->
 #: ``<class>(<parameter>, ...)`` for a constructor, else ``""``.
 CONSTEVAL = "consteval "
+#: ``<symbol>`` of an inline function whose body a header gives to every client:
+#: each program that needs the function compiles its own copy. Not recorded for
+#: an implicit template instance, which ``extern template`` can keep in the
+#: library, for ``gnu_inline`` or ``dllimport``, whose copy is the library's, or
+#: for a C name, because C gives ``inline`` that meaning too.
+CLIENT_BODY = "client-body "
 #: ``<qualified name>`` of a pattern's function -> JSON list of
 #: ``[[parameter, ...], qualifiers, specifier]`` for its ``constexpr`` and
 #: ``consteval`` overloads. An overload with neither is only a
@@ -100,6 +107,9 @@ C_LINKAGE_NAME = "c-linkage-name "
 #: ``<class>::<type>`` -> ``protected`` or ``private``, the narrowest access on
 #: the way to it.
 NONPUBLIC_TYPE = "nonpublic-type "
+#: ``<class>::<enumerator>`` of a protected or private unscoped enumeration ->
+#: its access.
+NONPUBLIC_ENUMERATOR = "nonpublic-enumerator "
 #: ``type <qualified name>`` or ``symbol <mangled name>`` of a private member
 #: that no public declaration, inline body or by-value storage refers to;
 #: ``values <qualified name>`` of an enumeration that only such storage names;

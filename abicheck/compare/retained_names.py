@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.mangled_name import itanium_scope_components, msvc_scope_components
+from ..model.mangled_name import itanium_scope_components
 from ..model.owner_recovery import is_mangled_identity
 from ..model.resolved_type import is_tag_text
 from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
@@ -32,6 +32,7 @@ from ..model.type_identifiers import IDENT_RE
 from .name_equivalence import NameEquivalence
 from .retained_contract import base_accesses, fact_values
 from .scope_lookup import (
+    batch_member_names,
     debug_scope_lookups,
     function_name,
     resolve_type,
@@ -369,12 +370,7 @@ class _Retained:
         that of the removals it rolls up."""
         if not self._by_name:
             for function in self._old_functions.values():
-                # A namespace move names its members by their raw components.
-                raw = itanium_scope_components(function.mangled) or (
-                    msvc_scope_components(function.mangled)
-                )
-                names = {function.name, function_name(function), "::".join(raw or ())}
-                for name in names:
+                for name in batch_member_names(function):
                     self._by_name.setdefault(name, []).append(function)
         members = [
             self._by_name.get(name) for name in (change.old_value or "").split(", ")

@@ -22,6 +22,7 @@ from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .aggregate_loss import aggregate_losses
 from .constant_variables import constant_expression_losses
 from .function_evaluation import evaluation_changes
+from .member_replacement import MemberReplacement
 from .offered_names import predefined_operator
 from .overload_ambiguity import callable_key
 from .pattern_types import PatternTypes
@@ -75,7 +76,19 @@ class _Side:
 
     def derives(self, derived: str, base: str) -> bool:
         """Whether *derived* reaches *base* through its base-class records."""
-        leaf, seen, pending = base.rsplit("::", 1)[-1], set(), [derived]
+        return self._reaches(derived, base)[0]
+
+    def left_base(self, derived: str, base: str) -> bool:
+        """Whether *derived* provably no longer has *base*: every class on the
+        way up is recorded and none is it."""
+        reached, unknown = self._reaches(derived, base)
+        return not reached and not unknown
+
+    def _reaches(self, derived: str, base: str) -> tuple[bool, bool]:
+        """Whether *base* was found, and whether a class above has no record."""
+        leaf = base.partition("<")[0].rsplit("::", 1)[-1]
+        seen: set[str] = set()
+        pending, unknown = [derived], False
         while pending:
             name = pending.pop()
             if name in seen:
@@ -86,14 +99,16 @@ class _Side:
                 scope = derived.rpartition("::")[0]
                 record = self.types.get(f"{scope}::{name}" if scope else name)
             if record is None:
+                unknown = True
                 continue
             facts = (record.bases_fact, record.virtual_bases_fact)
+            unknown |= any(f is None or not f.is_present for f in facts)
             for spelled in [b for f in facts if f is not None for b in f.value or ()]:
                 bare = spelled.partition("<")[0]
                 if bare.rsplit("::", 1)[-1] == leaf:
-                    return True
+                    return True, unknown
                 pending.append(spelled)
-        return False
+        return False, unknown
 
 
 def _finding(
@@ -120,16 +135,24 @@ def _listed(members: list[Member]) -> str:
     return ", ".join(_spelled(m) for m in members)
 
 
-def _survives(member: Member, new: _Side) -> bool:
+def _survives(member: Member, old: _Side, new: _Side) -> bool:
     """Whether the member itself is still declared (its own removal or
     signature change is another detector's finding)."""
     kind, owner, name, _, symbol, _ = member
     if kind == "function" and name != CONSTRUCTOR:
-        return not symbol or symbol in new.functions
+        pattern = f"{keys.TEMPLATE_FUNCTION}{owner}::{name}"
+        return (
+            not symbol
+            or symbol in new.functions
+            # The headers need not name an instance of a class template.
+            or (pattern in old.table and old.table[pattern] == new.table.get(pattern))
+        )
     return not owner or kind == "variable" or owner in new.types or kind == "type"
 
 
-def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
+def _class_using_losses(
+    name: str, value: str, old: _Side, new: _Side, replacement: MemberReplacement
+) -> list[Member]:
     """The members *name*'s using-declaration exposed that lookup no longer
     finds through the class."""
     owner, _, leaf = name.rpartition("::")
@@ -139,11 +162,18 @@ def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
     nonpublic = keys.decode_strings(new.table.get(keys.NONPUBLIC_BASES + owner))
     lost = []
     for member in sorted(keys.decode_members(value)):
-        if member in kept or not _survives(member, new):
+        if any(m[:4] == member[:4] for m in kept) or not _survives(member, old, new):
+            continue
+        served = replacement.serves(name, member)
+        if served:
             continue
         if member[0] == "function" and member[3] in own:
+            if served is False:
+                lost.append(member)
             continue
-        if any(m[:4] == member[:4] for m in kept):
+        if new.left_base(owner, member[1]):
+            # Neither the declaration nor inheritance finds the member now.
+            lost.append(member)
             continue
         if (
             leaf == CONSTRUCTOR
@@ -157,14 +187,16 @@ def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
     return lost
 
 
-def _using_declarations(old: _Side, new: _Side) -> Iterator[Change]:
+def _using_declarations(
+    old: _Side, new: _Side, replacement: MemberReplacement
+) -> Iterator[Change]:
     after = new.rows(keys.USING)
     for name, value in sorted(old.rows(keys.USING).items()):
         owner, _, leaf = name.rpartition("::")
         if owner in old.types:
             if owner not in new.types:
                 continue
-            lost = _class_using_losses(name, value, new)
+            lost = _class_using_losses(name, value, old, new, replacement)
         else:
             if new.declares(name):
                 continue
@@ -600,7 +632,7 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = _side(old, old.cxx_source_names), _side(new, new.cxx_source_names)
     return [
         *_module_exports(before, after),
-        *_using_declarations(before, after),
+        *_using_declarations(before, after, MemberReplacement(old, new)),
         *_namespace_aliases(before, after),
         *_hidden_members(before, after),
         *_deleted_overloads(before, after),

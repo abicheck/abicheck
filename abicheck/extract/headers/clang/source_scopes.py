@@ -54,7 +54,8 @@ _OPAQUE = {
     "UnresolvedMemberExpr",
 }
 _RANK = {"public": 0, "protected": 1, "private": 2}
-_WORD = re.compile(r"[A-Za-z_]\w*")
+#: An identifier with the plain class names written before it.
+_QUALIFIED = re.compile(r"((?:[A-Za-z_]\w*::)*)([A-Za-z_]\w*)")
 #: Namespaces whose private members are never the library's.
 _FOREIGN = {"std", "__gnu_cxx", "__cxxabiv1"}
 
@@ -108,10 +109,14 @@ class _Place:
     access: str = "public"
     member: bool = False
     function: str = ""
+    #: What lets a name here reach a private member of a class that does not
+    #: enclose it: the free function it is in, which a class may befriend, or
+    #: ``*`` in a definition written outside its class.
+    grant: str = ""
 
     def body(self, function: str) -> _Place:
         """Inside *function*, or an expression: nothing there is private."""
-        return _Place(self.path, member=self.member, function=function)
+        return replace(self, access="public", function=function)
 
 
 class _Scopes:
@@ -243,6 +248,17 @@ class _Scopes:
                 self._generic.add(owner)
             if name and effective != "private":
                 self._shared.add((owner, name))
+            if kind == "EnumDecl" and effective != "public":
+                self.entries += [
+                    (
+                        f"{keys.NONPUBLIC_ENUMERATOR}{owner}::{c['name']}",
+                        effective,
+                        here,
+                    )
+                    for c in ast_inner(child)
+                    if c.get("kind") == "EnumConstantDecl"
+                    and not child.get("scopedEnumTag")
+                ]
             if name and not child.get("isImplicit"):
                 if kind in _TYPES:
                     if effective != "public":
@@ -320,23 +336,36 @@ class _Scopes:
                 self.entries.append((row, "", file))
 
     def _emit_unused(self, root: dict[str, Any]) -> None:
-        references = _References(self._private, self._enumerated)
+        references = _References(
+            self._private, self._enumerated, set().union(*self._friends.values())
+        )
         references.collect(root)
         for row, (owner, name, file) in self._private.items():
             words = {name, *self._enumerated.get(row, ())}
-            if words & references.words or (owner, name) in self._shared:
+            friends = {
+                function
+                for granting, names in self._friends.items()
+                if _within(owner, granting)
+                for function in names
+            }
+
+            def reached(mentions: dict[str, set[str]], names: set[str]) -> bool:
+                return any(
+                    _can_name(place, owner, friends)
+                    for word in names
+                    for place in mentions.get(word, ())
+                )
+
+            if reached(references.words, words) or (owner, name) in self._shared:
                 continue
             if any(_within(owner, granting) for granting in self._befriends):
                 continue
             if row.startswith("type ") and (
                 any(_within(owner, scope) for scope in references.opaque_scopes)
-                or any(
-                    _within(owner, granting) and names & references.opaque_functions
-                    for granting, names in self._friends.items()
-                )
+                or any(function in references.opaque_functions for function in friends)
             ):
                 continue
-            if name in references.stored:
+            if reached(references.stored, {name}):
                 # A private member of the enumeration type holds its bytes, not
                 # the values of its enumerators.
                 if row not in self._enumerated:
@@ -347,6 +376,22 @@ class _Scopes:
 
 def _within(name: str, scope: str) -> bool:
     return name == scope or name.startswith(f"{scope}::") or not scope
+
+
+def _can_name(place: str, owner: str, friends: set[str]) -> bool:
+    """Whether a name mentioned at *place* can be a private member of *owner*.
+
+    Only the class's own scope and its friends have access to one
+    ([class.access]); a mention qualified by another class is that class's."""
+    kind, _, where = place.partition(" ")
+    if kind == "scope":
+        return _within(where, owner)
+    if kind == "function":
+        return where in friends
+    if kind == "qualified":
+        # Clang leaves an inline namespace out: the class's own name decides.
+        return owner.rpartition("::")[2] == where.rpartition("::")[2]
+    return True
 
 
 def _last_file(node: dict[str, Any], file: str) -> str:
@@ -360,24 +405,30 @@ def _last_file(node: dict[str, Any], file: str) -> str:
 class _References:
     """The words by which any code or non-private declaration names a member.
 
-    A leaf name alone decides, so a homonym also counts as a use.
+    Each is kept with the places that mention it (``_can_name``). Where a class
+    member could be meant its leaf name decides, so a homonym there counts as
+    a use.
     """
 
     def __init__(
         self,
         private: dict[str, tuple[str, str, str]],
         enumerated: dict[str, set[str]],
+        befriended: set[str],
     ) -> None:
+        self._befriended = befriended
         self._leaves = {name for _, name, _ in private.values()}
         self._leaves.update(*enumerated.values())
         self._own = {
             private[row][1]: {private[row][1], *names}
             for row, names in enumerated.items()
         }
-        self._read: set[str] = set()
-        self.words: set[str] = set()
+        self._owners = {owner for owner, _, _ in private.values()}
+        self._scopes: dict[tuple[str, ...], str] = {}
+        self._read: set[tuple[str, str, str]] = set()
+        self.words: dict[str, set[str]] = defaultdict(set)
         #: Members named only by the type of a private data member.
-        self.stored: set[str] = set()
+        self.stored: dict[str, set[str]] = defaultdict(set)
         #: Classes, or namespaces of an out-of-line member, holding an
         #: expression whose names the AST does not spell; and the free
         #: functions that hold one.
@@ -388,19 +439,54 @@ class _References:
         for child in ast_inner(root):
             self._visit(child, _Place(), "")
 
-    def _note(self, text: str, own: str) -> None:
-        if own:
-            named = self._leaves.intersection(_WORD.findall(text))
-            self.words |= named - self._own.get(own, {own})
-        elif text not in self._read:
-            self._read.add(text)
-            self.words |= self._leaves.intersection(_WORD.findall(text))
+    def _scope(self, path: tuple[str, ...]) -> str:
+        """The innermost class around *path* that has a private candidate."""
+        if (known := self._scopes.get(path)) is not None:
+            return known
+        found = next(
+            (
+                scope
+                for end in range(len(path), 0, -1)
+                if (scope := "::".join(path[:end])) in self._owners
+            ),
+            "",
+        )
+        self._scopes[path] = found
+        return found
+
+    def _note(
+        self,
+        text: str,
+        own: str,
+        place: _Place,
+        into: dict[str, set[str]] | None = None,
+    ) -> None:
+        scope = self._scope(place.path)
+        if not scope and not place.grant and "::" not in text:
+            return  # Neither access nor a qualified name.
+        if not own and into is None:
+            read = (text, scope, place.grant)
+            if read in self._read:
+                return
+            self._read.add(read)
+        mentions = self.words if into is None else into
+        skipped = self._own.get(own, {own}) if own else ()
+        for match in _QUALIFIED.finditer(text):
+            qualifier, word = match.groups()
+            if word not in self._leaves or word in skipped:
+                continue
+            if place.grant:
+                mentions[word].add(place.grant)
+            if scope:
+                mentions[word].add(f"scope {scope}")
+            if qualifier:
+                mentions[word].add(f"qualified {qualifier.removesuffix('::')}")
 
     def _foreign(self, node: dict[str, Any]) -> None:
         """Only an instantiation's arguments can name a member from here."""
         for child in ast_inner(node):
             if child.get("kind") == "TemplateArgument":
-                self._note(_type_text(child), "")
+                self._note(_type_text(child), "", _Place(grant="*"))
             self._foreign(child)
 
     def _visit(self, node: dict[str, Any], place: _Place, own: str) -> None:
@@ -415,6 +501,10 @@ class _References:
             for child in ast_inner(node):
                 self._visit(child, inner, own)
             return
+        if not place.member and node.get("parentDeclContextId"):
+            place = replace(place, grant="*")
+        elif not place.grant and kind == "FunctionDecl" and name in self._befriended:
+            place = replace(place, grant=f"function {name}")
         method = kind in _METHODS
         # An out-of-line definition repeats a member already read in its class.
         private = place.access == "private" or (method and not place.member)
@@ -424,15 +514,15 @@ class _References:
             own = name
         plain_method = private and method and not node.get("virtual")
         if private and kind == "FieldDecl":
-            self._field(_type_text(node))
+            self._field(_type_text(node), place)
         elif not plain_method:
-            self._spellings(node, own)
+            self._spellings(node, own, place)
         if kind.endswith("Expr"):
             self._expression(node, kind, place, own)
         if kind in {"CXXRecordDecl", "ClassTemplateSpecializationDecl"} and name:
             for child, written in _member_access(node):
                 access = _narrower(place.access, written)
-                inner = _Place((*place.path, name), access, True)
+                inner = _Place((*place.path, name), access, True, grant=place.grant)
                 self._visit(child, inner, own)
             return
         inner = place
@@ -447,35 +537,35 @@ class _References:
                 continue
             self._visit(child, inner, own)
 
-    def _field(self, spelled: str) -> None:
+    def _field(self, spelled: str, place: _Place) -> None:
         if _indirect(spelled):
             return
         head, *arguments = re.split(r"[<(]", spelled, maxsplit=1)
-        self.stored |= self._leaves.intersection(_WORD.findall(head))
+        self._note(head, "", place, self.stored)
         for text in arguments:
-            self._note(text, "")
+            self._note(text, "", place)
 
-    def _spellings(self, node: dict[str, Any], own: str) -> None:
+    def _spellings(self, node: dict[str, Any], own: str, place: _Place) -> None:
         for key in ("type", "argType", "typeArg"):
             if isinstance(value := node.get(key), dict):
                 for spelled in value.values():
                     if isinstance(spelled, str):
-                        self._note(spelled, own)
+                        self._note(spelled, own, place)
         for base in node.get("bases") or ():
-            self._note(_type_text(base), own)
+            self._note(_type_text(base), own, place)
 
     def _expression(
         self, node: dict[str, Any], kind: str, place: _Place, own: str
     ) -> None:
         for key in ("name", "member"):
             if isinstance(word := node.get(key), str):
-                self._note(word, own)
+                self._note(word, own, place)
         for key in ("referencedDecl", "foundReferencedDecl"):
             if isinstance(target := node.get(key), dict):
-                self._note(str(target.get("name") or ""), own)
-                self._note(_type_text(target), own)
+                self._note(str(target.get("name") or ""), own, place)
+                self._note(_type_text(target), own, place)
         for target in node.get("lookups") or ():
-            self._note(str(target.get("name") or ""), own)
+            self._note(str(target.get("name") or ""), own, place)
         # An explicit template argument is written nowhere in the expression.
         found = node.get("foundReferencedDecl") or {}
         if kind in _OPAQUE or found.get("kind") == "FunctionTemplateDecl":

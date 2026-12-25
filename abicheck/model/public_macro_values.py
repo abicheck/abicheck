@@ -47,6 +47,10 @@ DEPENDENCY_PREFIX = "@deps:"
 
 _INTEGER = re.compile(r"-?[0-9]+")
 _NUMBER = re.compile(r"(?<![\w.])\d[\w.]*")
+#: A string literal with no escape, whose text is its value.
+_PLAIN_STRING = re.compile(r'(?:L|u8|u|U)?"[^"\\]*"')
+#: A character array or a pointer that cannot be changed.
+_CONSTANT_STRING = re.compile(r"const \w+ ?\[\d*\]|const \w+ ?\* ?const")
 _QUOTED = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 
 
@@ -75,6 +79,21 @@ def is_marker(value: str) -> bool:
 def is_text_value(value: str) -> bool:
     """The replacement is recorded, but its value is not known."""
     return value.startswith(TOKENS_PREFIX)
+
+
+def is_string_value(value: str) -> bool:
+    """Whether the displayed *value* is a string literal."""
+    return value.endswith('"')
+
+
+def is_plain_string(value: str) -> bool:
+    """A string literal that has one spelling."""
+    return _PLAIN_STRING.fullmatch(value) is not None
+
+
+def is_constant_string_type(spelled: str) -> bool:
+    """Whether a variable of this type always names one string."""
+    return _CONSTANT_STRING.fullmatch(spelled) is not None
 
 
 def display_value(value: str) -> str:

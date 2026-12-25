@@ -9,8 +9,8 @@ from abicheck.extract.headers.clang.integral_constant_probe import (
     NEGATIVE,
     NON_NEGATIVE,
     NOT_CONSTANT,
-    integral_constants,
     integral_value,
+    probed_constants,
 )
 from abicheck.extract.headers.clang.template_default_values import folded_default
 from abicheck.model.type_trait_shorthands import expand_trait_aliases
@@ -136,7 +136,7 @@ def _constant(name, type_, **extra):
     return {**node, **extra}
 
 
-def test_only_nameable_integral_constants_are_probed():
+def test_only_nameable_arithmetic_constants_are_probed():
     """A probe that cannot compile costs every constant its value."""
     record = {
         "kind": "CXXRecordDecl",
@@ -159,6 +159,9 @@ def test_only_nameable_integral_constants_are_probed():
             _constant("color", "const Color"),
             _constant("both", "const Both"),
             _constant("object", "const Widget"),
+            _constant("ratio", "const double"),
+            _constant("running", "double"),
+            _constant("table", "const double[2]"),
             _constant("twice", "const int"),
             _constant("twice", "const int"),
             {"kind": "NamespaceDecl", "inner": [_constant("unnamed", "const int")]},
@@ -170,12 +173,17 @@ def test_only_nameable_integral_constants_are_probed():
             {
                 "kind": "NamespaceDecl",
                 "name": "n",
-                "inner": [_constant("scoped", "const bool")],
+                "inner": [
+                    _constant("scoped", "const bool"),
+                    _constant("wide", "const long double"),
+                ],
             },
             record,
         ],
     }
-    assert integral_constants(root) == [
+    integral, floating = probed_constants(root)
+    assert floating == [("ratio",), ("n", "wide")]
+    assert integral == [
         ("plain",),
         ("color",),
         ("n", "scoped"),

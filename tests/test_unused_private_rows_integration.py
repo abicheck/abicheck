@@ -150,6 +150,44 @@ CASES = {
 }
 
 
+#: Declarations outside ``C`` that spell the private name, and whether they can
+#: mean it: a class only through itself, its members and its friends.
+OUTSIDE = {
+    "another_class_type": ("struct D { struct N { int a; }; N n; };", _N, True),
+    "another_class_inline": (
+        "struct B { enum E { y = 5 }; int g() { E e = y; return e; } };",
+        _E,
+        True,
+    ),
+    "a_namespace_type": (
+        "struct N { int a; }; inline int h(N *n) { return n->a; }",
+        _N,
+        True,
+    ),
+    "a_friend_function": ("inline int h(C *c) { return c->p->a; }", _N, False),
+}
+
+
+@pytest.mark.parametrize("name", OUTSIDE)
+def test_a_homonym_outside_the_class_is_not_a_use(name: str, tmp_path: Path) -> None:
+    outside, (member, edited), unused = OUTSIDE[name]
+    subject = member.split()[1]
+    pointer = "N *p;" if subject == "N" else ""
+    if name == "a_friend_function":
+        pointer += " friend int h(C *);"
+    sides = []
+    for side, text in (("old", member), ("new", edited)):
+        header = _header(tmp_path / f"{side}.h", text, pointer, "")
+        header.write_text(header.read_text() + outside + "\n")
+        sides.append(header)
+    use = {"a_friend_function": "h(&x)", "another_class_inline": "B{}.g()"}.get(
+        name, ""
+    )
+    codes = {_code(tmp_path, header, use) for header in sides}
+    assert (len(codes) == 1) is unused
+    assert (f"type C::{subject}" in _rows(sides[0])) is unused
+
+
 def _header(path: Path, member: str, private: str, public: str) -> Path:
     path.write_text(_CLASS % (f"{member} {private}", public) + "\n")
     return path

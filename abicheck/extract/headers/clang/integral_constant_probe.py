@@ -43,6 +43,7 @@ _INTEGRAL_TYPES = frozenset(
         "unsigned long long",
     }
 )
+_FLOATING_TYPES = frozenset({"_Float16", "float", "double", "long double"})
 #: The library's own constants: never this header's API, and present in almost
 #: every C++ translation unit.
 _LIBRARY_SCOPES = frozenset({"std", "__gnu_cxx", "__cxxabiv1", "__gnu_debug"})
@@ -103,25 +104,26 @@ class _Walk:
                 self.constants.append(((*path, name), str(spelling)))
 
 
-def integral_constants(root: Node) -> list[Path]:
+def probed_constants(root: Node) -> tuple[list[Path], list[Path]]:
     """The nameable constants of *root* whose type is integral or an
-    enumeration. A type name also used by a class or an alias is left out: the
-    probe of an object that does not convert to an integer cannot compile."""
+    enumeration, and those whose type is a floating one. A type name also used
+    by a class or an alias is left out: the probe of an object that does not
+    convert to an integer cannot compile."""
     walk = _Walk()
     walk.scope(root, (), False)
     enums = walk.enums - walk.other_types
 
-    def eligible(spelling: str) -> bool:
+    integral: list[Path] = []
+    floating: list[Path] = []
+    for path, spelling in walk.constants:
         base = spelling.removeprefix("const ")
-        return base != spelling and (
-            base in _INTEGRAL_TYPES or base.rpartition("::")[2] in enums
-        )
-
-    return [
-        path
-        for path, spelling in walk.constants
-        if walk.paths[path] == 1 and eligible(spelling)
-    ]
+        if base == spelling or walk.paths[path] != 1:
+            continue
+        if base in _INTEGRAL_TYPES or base.rpartition("::")[2] in enums:
+            integral.append(path)
+        elif base in _FLOATING_TYPES:
+            floating.append(path)
+    return integral, floating
 
 
 def integral_probe_declaration(name: str, state: str, path: Path, *, cxx: bool) -> str:

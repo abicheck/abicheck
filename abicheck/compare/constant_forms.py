@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A named integer constant that moved between its declaration forms.
+"""A named constant that moved between its declaration forms.
 
 ``#define LIMIT 5``, ``enum { LIMIT = 5 };`` and ``constexpr int LIMIT = 5;``
 give a caller the same name with the same value. Each form is recorded and
@@ -10,7 +10,10 @@ a changed form (``#if`` and ``#ifdef``, the address, the name's scope) is the
 finding's risk.
 
 In C a ``const`` object is not a constant expression ([C17 6.6]), so a
-move to one takes away array bounds and case labels: that stays a removal.
+move to one takes away array bounds and case labels: that stays a removal. The
+opposite move gives a C caller more. The same holds in both languages for a
+floating or string constant: an object is no operand of literal concatenation,
+and a ``const double`` no constant expression.
 """
 
 from __future__ import annotations
@@ -24,9 +27,14 @@ from ..model.header_only_definition import (
 )
 from ..model.identity import InlineNamespace, Namespace, Record
 from ..model.public_macro_values import (
+    display_value,
     environment_differs,
     incomparable_context,
+    is_constant,
+    is_constant_string_type,
     is_integer_value,
+    is_plain_string,
+    is_string_value,
     macro_names,
 )
 from ..model.resolved_constants import resolved_constant_values
@@ -66,15 +74,18 @@ def _enumerator_name(name: str) -> str | None:
 
 
 class _Forms:
-    """The one form each integer constant of a snapshot has, by name."""
+    """The one form each constant of a snapshot has, by name.
+
+    A value is spelled as the macro inventory spells it: a decimal integer, or
+    a normalized floating or string literal."""
 
     def __init__(self, snapshot: AbiSnapshot, *, macros: bool) -> None:
-        self.values: dict[str, tuple[str, int]] = {}
+        self.values: dict[str, tuple[str, str]] = {}
         self._symbols: dict[str, str] = {}
-        #: Names that no single header-only integer constant answers for.
+        #: Names that no single header-only constant answers for.
         ambiguous: set[str] = set()
 
-        def record(name: str, form: str, value: int) -> None:
+        def record(name: str, form: str, value: str) -> None:
             if name in self.values:
                 ambiguous.add(name)
             self.values[name] = (form, value)
@@ -82,22 +93,24 @@ class _Forms:
         if macros:
             inventory = snapshot.public_macro_constants or {}
             for name in macro_names(inventory):
-                if is_integer_value(inventory[name]):
-                    record(name, _MACRO, int(inventory[name]))
+                if is_constant(inventory[name]):
+                    record(name, _MACRO, display_value(inventory[name]))
         for enum in snapshot.declarations.enums:
             constant = _enumerator_name(enum.qualified_name or enum.name)
             if constant is not None and len(enum.members) == 1:
-                record(constant, _ENUMERATOR, enum.members[0].value)
-        if snapshot.language_profile != "c":
-            resolved = resolved_constant_values(snapshot)
-            for variable in snapshot.declarations.variables:
-                name = qualified_source_name(variable)
-                category, text = resolved.get(name, ("", ""))
-                if category == "integer" and is_header_only_variable(
-                    variable, snapshot
-                ):
-                    record(name, _CONSTANT, int(text))
-                    self._symbols[variable.mangled] = name
+                record(constant, _ENUMERATOR, str(enum.members[0].value))
+        resolved = resolved_constant_values(snapshot)
+        for variable in snapshot.declarations.variables:
+            name = qualified_source_name(variable)
+            category, text = resolved.get(name, ("", ""))
+            if category not in ("integer", "floating"):
+                text = ""
+                if is_constant_string_type(variable.type):
+                    text = snapshot.declarations.constants.get(name, "")
+                    text = text if is_string_value(text) else ""
+            if text and is_header_only_variable(variable, snapshot):
+                record(name, _CONSTANT, text)
+                self._symbols[variable.mangled] = name
         for name in ambiguous:
             del self.values[name]
 
@@ -116,6 +129,25 @@ class _Forms:
         return self._symbols.get(change.symbol, change.symbol)
 
 
+def _joins(old: tuple[str, str], new: tuple[str, str], *, c: bool) -> bool:
+    """Whether the two forms are one constant that a caller can go on using."""
+    (old_form, before), (new_form, after) = old, new
+    if old_form == new_form:
+        return False
+    integers = is_integer_value(before) and is_integer_value(after)
+    if new_form == _CONSTANT and (c or not integers):
+        return False
+    if integers or before == after:
+        return True
+    # ``3`` for ``3.0`` divides differently, and two spellings of one string
+    # must not read as two values.
+    if is_integer_value(before) or is_integer_value(after):
+        return False
+    if not is_string_value(before) and not is_string_value(after):
+        return True
+    return is_plain_string(before) and is_plain_string(after)
+
+
 def join_constant_forms(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
@@ -128,7 +160,9 @@ def join_constant_forms(
     moved = {
         name
         for name in before.values.keys() & after.values.keys()
-        if before.values[name][0] != after.values[name][0]
+        if _joins(
+            before.values[name], after.values[name], c=new.language_profile == "c"
+        )
         and not environment_differs(name, left, right)
     }
     if not moved:
@@ -151,7 +185,7 @@ def join_constant_forms(
     ]
 
 
-def _finding(name: str, old: tuple[str, int], new: tuple[str, int]) -> Change:
+def _finding(name: str, old: tuple[str, str], new: tuple[str, str]) -> Change:
     (old_form, old_value), (new_form, new_value) = old, new
     if old_value == new_value:
         kind = ChangeKind.PUBLIC_CONSTANT_FORM_CHANGED
@@ -166,7 +200,7 @@ def _finding(name: str, old: tuple[str, int], new: tuple[str, int]) -> Change:
             f"Public constant {name!r} changed value from {old_value} "
             f"({old_form}) to {new_value} ({new_form})."
         )
-        values = (str(old_value), str(new_value))
+        values = (old_value, new_value)
     return make_change(
         kind,
         symbol=name,

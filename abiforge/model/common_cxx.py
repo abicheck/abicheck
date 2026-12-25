@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from abiforge.model.common_edits import (
     ENUMERATOR_VALUE_VERDICT,
     Form,
@@ -157,7 +159,7 @@ def _spelling_steps() -> list[Step]:
 # --- bases and virtual functions ---------------------------------------------
 
 
-def _bases(before: str, bases: str, members: str = "int v;") -> Form:
+def _bases(before: str, bases: str, members: str = "$() {} int v;") -> Form:
     head = f"struct $ : {bases}" if bases else "struct $"
     return Form(
         f"{before}{head} {{ {members} }};\nint $_get(const $ *s);\nunsigned long $_size();",
@@ -170,7 +172,25 @@ def _bases(before: str, bases: str, members: str = "int v;") -> Form:
 def _base_steps() -> list[Step]:
     e = "struct $_e1 {};\nstruct $_e2 {};\nstruct $_d1 { int k; };\nstruct $_x { int x; };\n"
     none, one = _bases(e, ""), _bases(e, "$_e1")
+    listed = replace(
+        _bases(e, "", "int v;"),
+        client="$ s = {3}; r = $_get(&s) * 2 + ($_size() == sizeof(s));",
+    )
     out = [
+        Step(
+            "cxx_empty_base_added_to_aggregate",
+            "base_list_same_layout",
+            listed,
+            replace(_bases(e, "$_e1", "int v;"), client=""),
+            "source",
+            "the base takes the first place in the initializer list: `S s = {3};` "
+            "no longer compiles",
+            kinds=("TYPE_BASE_CHANGED",),
+            sibling="cxx_empty_base_added",
+            constructs=("inheritance",),
+            edit_classes=("inheritance/base_add_nonvirtual",),
+            fixture="cxx_aggregate_no_base",
+        ),
         Step(
             "cxx_empty_base_added",
             "base_list_same_layout",
@@ -518,10 +538,15 @@ def _virtual_steps() -> list[Step]:
         )
     )
 
-    def closed(final: str, members: str) -> Form:
+    # A client that copies an object names the vtable just as one that creates
+    # an object does, so the harmless case ends the copy too.
+    sealed_copy = "$(); $(const $ &) = delete; "
+
+    def closed(final: str, members: str, built: str = sealed_copy) -> Form:
         extra = "\nint $::extra() { return 7; }" if "extra" in members else ""
+        extra += "\n$::$() : v(0) {}" if built else ""
         return Form(
-            f"struct ${final} {{ {members} int v; }};\n$ *$_new();",
+            f"struct ${final} {{ {built}{members} int v; }};\n$ *$_new();",
             f"int $::first() {{ return 1; }}\nint $::second() {{ return 2; }}{extra}\n"
             "$ *$_new() { return new $(); }",
             "$ *p = $_new(); r = $_call(p, &$::first) * 10 + $_call(p, &$::second); "
@@ -538,13 +563,43 @@ def _virtual_steps() -> list[Step]:
             sealed,
             closed(" final", base + " virtual int extra();"),
             "none",
-            "nobody can derive from the class, the library emits its vtable, and no "
-            "old slot moves",
+            "nobody can derive from the class, only library code names its vtable, "
+            "and no old slot moves",
             sibling="cxx_virtual_inserted_in_final",
             verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
             constructs=("class_virtual",),
             edit_classes=("class_virtual/vfunc_appended",),
             fixture="cxx_final_class",
+        ),
+        Step(
+            "cxx_virtual_appended_to_final_with_implicit_constructor",
+            "virtual_added_to_final_class",
+            closed(" final", base, ""),
+            closed(" final", base + " virtual int extra();", ""),
+            "binary",
+            "a program that creates an object names the vtable, and GCC then copies "
+            "the shorter table into the program, which the library uses as well",
+            kinds=("TYPE_VTABLE_CHANGED VTABLE_SLOT_COUNT_CHANGED",),
+            sibling="cxx_virtual_appended_to_final",
+            silent="the client lets the library create the object",
+            constructs=("class_virtual",),
+            edit_classes=("class_virtual/vfunc_appended",),
+            fixture="cxx_final_class_implicit",
+        ),
+        Step(
+            "cxx_virtual_appended_to_copyable_final",
+            "virtual_added_to_final_class",
+            closed(" final", base, "$(); "),
+            closed(" final", base + " virtual int extra();", "$(); "),
+            "binary",
+            "a program that copies an object names the vtable, and GCC then copies "
+            "the shorter table into the program, which the library uses as well",
+            kinds=("TYPE_VTABLE_CHANGED VTABLE_SLOT_COUNT_CHANGED",),
+            sibling="cxx_virtual_appended_to_final",
+            silent="the client makes no copy",
+            constructs=("class_virtual",),
+            edit_classes=("class_virtual/vfunc_appended",),
+            fixture="cxx_final_class_copyable",
         ),
         Step(
             "cxx_virtual_inserted_in_final",
