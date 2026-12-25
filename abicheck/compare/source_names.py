@@ -20,6 +20,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .aggregate_loss import aggregate_losses
+from .function_evaluation import evaluation_changes
 from .overload_ambiguity import callable_key
 from .special_members import lost_special_members
 from .template_class_patterns import (
@@ -579,4 +580,5 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_variable_templates(before, after),
         *_special_members(before, after),
         *aggregate_losses(before.table, after.table),
+        *evaluation_changes(old, new),
     ]

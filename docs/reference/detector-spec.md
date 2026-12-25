@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (491 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (493 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -138,6 +138,7 @@ One row per `ChangeKind` (491 total). Columns fuse the verdict partition (`check
 | `fortran_module_record_components_changed` | api_break | `API_BREAK` | `warning` | L0 | `fortran_module_record_components_changed` | — |
 | `func_added` | addition | `COMPATIBLE` | `warning` | L0 | `func_added` | [case03](examples/case03_compat_addition.md), [case141](examples/case141_versioned_symbol_scheme.md), [case185](examples/case185_inherited_override_reuses_slot.md), [case200](examples/case200_new_entry_point_instead_of_parameter_added.md), +5 |
 | `func_added_elf_only` | addition | `COMPATIBLE` | `warning` | L0 | `func_added_elf_only` | — |
+| `func_became_consteval` | api_break | `API_BREAK` | `warning` | L2 | `func_became_consteval` | — |
 | `func_became_final` | api_break | `API_BREAK` | `warning` | L2 | `func_became_final` | — |
 | `func_became_inline` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `func_became_inline` | — |
 | `func_constexpr_removed` | api_break | `API_BREAK` | `warning` | L2 | `func_constexpr_removed` | — |
@@ -277,6 +278,7 @@ One row per `ChangeKind` (491 total). Columns fuse the verdict partition (`check
 | `public_api_exposes_stl_by_value` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_api_exposes_stl_by_value` | — |
 | `public_api_internal_dependency_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_api_internal_dependency_added` | [case160](examples/case160_public_api_internal_dep_added.md), [case187](examples/case187_public_struct_private_field_type.md), [case188](examples/case188_public_class_private_base_class.md), [case189](examples/case189_public_function_private_parameter_type.md), +6 |
 | `public_api_internal_type_renamed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_api_internal_type_renamed` | [case194](examples/case194_header_graph_rename_reconciled.md), [case221](examples/case221_public_api_internal_type_renamed.md) |
+| `public_constant_form_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_constant_form_changed` | — |
 | `public_consumer_compiled_dependency_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_consumer_compiled_dependency_changed` | [case222](examples/case222_public_consumer_compiled_dependency_changed.md) |
 | `public_dependency_role_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_dependency_role_changed` | — |
 | `public_dependency_role_unknown` | quality | `COMPATIBLE` | `warning` | L5 | `public_dependency_role_unknown` | — |

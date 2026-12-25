@@ -159,6 +159,7 @@ from .model import (
 )
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.header_only_definition import is_internal_free_function
 from .model.snapshot_reliability import (
     both_header_aware,
     both_state_pointee_qualifiers,
@@ -198,15 +199,12 @@ def _check_inline_transitions(
     old_snapshot: AbiSnapshot,
     new_snapshot: AbiSnapshot,
 ) -> list[Change]:
-    """Detect inline/non-inline transitions for functions present in both
-    snapshots -- including a ctor/dtor pair only visible via synthetic-key
-    format-drift reconciliation (``iter_matched_function_pairs``, PR #761
-    finding 2).
+    """Detect inline/non-inline transitions for functions present in both snapshots
+    -- including a ctor/dtor pair only visible via ``iter_matched_function_pairs``.
 
-    Declined, not reported, when either side's ``is_inline`` is a stale
-    header-backend value (``inline`` fact family): the wrong value is what
-    would otherwise surface as a spurious FUNC_BECAME_INLINE. The coverage
-    record names the family via ``analysis_assurance_degraded_facts``.
+    Declined, not reported, when either side's ``is_inline`` is a stale header-backend
+    value (``inline`` fact family), which would surface as a spurious FUNC_BECAME_INLINE;
+    ``analysis_assurance_degraded_facts`` names the family.
     """
     if not (
         family_reliable(old_snapshot, "inline")
@@ -219,6 +217,8 @@ def _check_inline_transitions(
     new_exported = default_export_names(new_snapshot)
     changes: list[Change] = []
     for mangled, f_old, f_new in iter_matched_function_pairs(old_map, new_map):
+        if is_internal_free_function(f_old):
+            continue  # ``inline`` decides nothing without external linkage
         changes += inline_changes(
             mangled,
             f_old.name,

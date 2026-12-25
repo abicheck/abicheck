@@ -56,6 +56,7 @@ from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_declarations
 from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
 from .explicit_instantiation import castxml_explicit_instantiation_fact
+from .internal_linkage_keys import separate_shared_static_keys
 from .location import (
     access_level,
     decl_is_public,
@@ -516,12 +517,20 @@ def parse_function_element(
     vtable_index = _parse_vtable_index(el.get("vtable_index")) if is_virtual else None
 
     # Detect extern "C": explicit extern attribute OR no mangled name (C
-    # linkage); the bare-name spelling below is extern "C" too.
+    # linkage); the bare-name spelling below is extern "C" too. castxml also
+    # omits the mangled name of a C++ file-scope static, which is not C.
+    unmangled_static = (
+        ctx.is_cxx
+        and not raw_mangled
+        and el.tag == "Function"
+        and el.get("static") == "1"
+    )
     linkage = el.get("language_linkage")
     base_extern_c = (
         linkage == "C"
         if linkage in {"C", "C++"}
-        else el.get("extern") == "1" or (not raw_mangled and el.tag == "Function")
+        else el.get("extern") == "1"
+        or (not raw_mangled and el.tag == "Function" and not unmangled_static)
     )
 
     source_loc, loc_el = function_source_location(ctx, el)
@@ -589,7 +598,7 @@ def parse_function_element(
             entity_id=entity_id_for_function(
                 scope_path(ctx, el),
                 name,
-                mangled_name=None if is_extern_c else spelling,
+                mangled_name=None if is_extern_c or unmangled_static else spelling,
                 is_extern_c=is_extern_c,
                 param_types=tuple(p.type for p in params),
                 is_const=is_const,
@@ -753,6 +762,7 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
                 ctx.export_lookups[id(func)] = ctx.last_export_lookup
             if ctx.last_spelling_choice is not None:
                 ctx.spelling_choices[id(func)] = ctx.last_spelling_choice
+    separate_shared_static_keys([func for _, func in parsed])
     _record_dependencies(ctx, parsed)
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);

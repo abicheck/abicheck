@@ -94,6 +94,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHANGE_SOURCE,
+        "Keep the function constexpr, or add the consteval form under a new name.",
+        ("func_became_consteval",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
         "Keep both the const and non-const overloads.",
         ("removed_const_overload",),
     ),
@@ -320,6 +325,11 @@ ROWS: tuple[GuidanceRow, ...] = (
             "constexpr_value_changed",
             "public_macro_value_changed",
         ),
+    ),
+    (
+        Do.CHECK_USAGE,
+        "Check for preprocessor conditions on the name, and keep the macro next to the new declaration while consumers test it.",
+        ("public_constant_form_changed",),
     ),
     (
         Do.CHANGE_SOURCE,

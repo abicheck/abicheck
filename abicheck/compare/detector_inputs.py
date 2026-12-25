@@ -73,6 +73,11 @@ _LOOKUP = (
     "clears them it also erases the signatures they enrich (elf_only_mode), "
     "so nothing is compared against the emptied tables"
 )
+_CONSTANTS = (
+    "only says whether an unexported object is a constant each client defines, "
+    "to join its two linkages; the binary projection clears it together with "
+    "the header evidence that admits such an object to the comparison"
+)
 _GRAPH = (
     "TemplateInstanceAbsence: the L2 declaration-node role survives below "
     "source as header_declaration_ids (H2a); the L5 instantiation origins "
@@ -109,6 +114,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "header_char_signedness": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -145,6 +151,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "variables": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "class_template_defined": _TEMPLATE_DEFINED,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
@@ -241,6 +248,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_deprecated": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
         },
@@ -263,6 +271,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_access": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "from_headers": _FROM_HEADERS,
@@ -278,6 +287,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "dwarf_layout_coherence": _NONE,
     "long_double": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -359,7 +369,12 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
-    "var_values": DetectorInputs(tolerates={"from_headers": _FROM_HEADERS}),
+    "var_values": DetectorInputs(
+        tolerates={
+            "declarations.constants": _CONSTANTS,
+            "from_headers": _FROM_HEADERS,
+        }
+    ),
     "type_kind_changes": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
@@ -521,6 +536,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "type_identities": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.types": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,

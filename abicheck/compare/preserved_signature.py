@@ -41,7 +41,12 @@ def _single_edit(before: Function, after: Function, kind: ChangeKind) -> bool:
     new = [(p.name, p.type) for p in after.params]
     left, right = before.return_type, after.return_type
     if kind is ChangeKind.FUNC_RETURN_CHANGED:
-        return old == new and (left == "void" or _word_swap(left, right))
+        same_slots = len(old) == len(new) and all(
+            before_type == after_type
+            and (before_name == after_name or not before_name or not after_name)
+            for (before_name, before_type), (after_name, after_type) in zip(old, new)
+        )
+        return same_slots and (left == "void" or _word_swap(left, right))
     if left != right:
         return False
     if len(old) == len(new) + 1:

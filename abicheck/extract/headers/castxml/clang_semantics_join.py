@@ -266,7 +266,7 @@ def clang_noexcept_map(
             mangled = node.get("mangledName")
             if isinstance(mangled, str) and mangled:
                 record(mangled, value)
-                if constexpr is not None and not node.get("immediate"):
+                if constexpr is not None:
                     constexpr[mangled] = (
                         "constexpr" in node and node["constexpr"] is True
                     )
@@ -300,9 +300,7 @@ def clang_noexcept_map(
                         )
                         typed = repr((key, params))
                         state = "constexpr" in node and node["constexpr"] is True
-                        if node.get("immediate") or (
-                            typed in constexpr and constexpr[typed] != state
-                        ):
+                        if typed in constexpr and constexpr[typed] != state:
                             ambiguous_constexpr.add(typed)
                         constexpr[typed] = state
             return
@@ -408,9 +406,6 @@ _CPP_JOIN_TEXT = re.compile(
     # and the literal operators CastXML drops.
     rb"|\b(?:private|protected|class)\b|\binline\s+namespace\b"
     rb"|\bextern\s*\"C|\boperator\s*\"\""
-)
-_NUMERIC_LITERAL_INIT = re.compile(
-    r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
 )
 
 
@@ -551,16 +546,10 @@ def join_clang_semantics(
         and not wants_constexpr
         and not deduced_targets
         and not alias_candidates
-        and not (
-            cxx
-            and any(
-                el.get("file") in local_ids
-                and (
-                    (init := el.get("init") or "").startswith('"')
-                    or _NUMERIC_LITERAL_INIT.fullmatch(init)
-                )
-                for el in root.iter("Variable")
-            )
+        # Only the compiler can say what value an initializer has.
+        and not any(
+            el.get("file") in local_ids and el.get("init")
+            for el in root.iter("Variable")
         )
     ):
         if not cxx:

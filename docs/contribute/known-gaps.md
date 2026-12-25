@@ -598,6 +598,17 @@ extraction profile, compared on both sides.
 **Status (2026-12-25): OPEN.** For `-H /usr/include/lib.h` that includes `/usr/include/lib/a.h`, the second header classifies as `SYSTEM_HEADER`, so breaks of the exports it declares are demoted and its macros are not inventoried. Its path alone does not separate it from a dependency's header, and standard library templates that the library exports have the same origin. Pass the header directory (`-H /usr/include/lib`) as well.
 `false-clean` — an installed umbrella header hides changes in the headers it includes.
 <!-- no-canary: needs headers installed under a real system prefix; tests do not write there -->
+#### Some equal header values are still compared by their spelling (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Integral constants and whole template defaults are compared by value. A class-type constant, an alias inside a compound type default, and a project's own dependent alias are compared as text.
+`false-positive` — an equal respelling of one of these reads `API_BREAK`. [Full write-up](known-gaps/some-equal-header-values-are-compared-by-spelling.md)
+<!-- canary: tests/test_known_gap_canaries_header_values.py::test_equal_values_that_are_compared_as_text -->
+
+#### An inline variable without `const` is not known to be header-only (2026-12-25)
+
+**Status (2026-12-25): OPEN.** The snapshot does not record `inline` on a variable, so an unexported mutable `inline` object cannot be told from an `extern` one the library owes.
+`false-positive` — its retype reads `BREAKING` although every client owns its copy. [Full write-up](known-gaps/an-inline-variable-without-const-is-not-known-to-be-header-only.md)
+<!-- canary: tests/test_known_gap_canaries_header_values.py::test_an_unexported_inline_variable_keeps_its_binary_grade -->
 
 #### A Mach-O weak copy of a C++ runtime symbol is not bound by its weak flag, so it gates as a name-only finding (2026-11-19)
 

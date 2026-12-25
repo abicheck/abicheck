@@ -358,7 +358,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |
 | `concept_removed` | API_BREAK | 0 | 0 | 3 |
 | `constant_added` | COMPATIBLE | 0 | 0 | 1 |
-| `constant_changed` | API_BREAK | 1 | 0 | 9 |
+| `constant_changed` | API_BREAK | 1 | 0 | 10 |
 | `constant_removed` | API_BREAK | 0 | 0 | 1 |
 | `constexpr_value_changed` | API_BREAK | 0 | 0 | 1 |
 | `cpo_kind_changed` | BREAKING | 1 | 0 | 1 |
@@ -381,9 +381,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
 | `field_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `field_lost_mutable` | API_BREAK | 0 | 0 | 1 |
+| `func_became_consteval` | API_BREAK | 0 | 0 | 1 |
 | `func_became_final` | API_BREAK | 0 | 0 | 1 |
 | `func_became_inline` | RISK | 0 | 0 | 1 |
-| `func_constexpr_removed` | API_BREAK | 0 | 0 | 2 |
+| `func_constexpr_removed` | API_BREAK | 0 | 0 | 3 |
 | `func_contract_attribute_added` | RISK | 0 | 0 | 2 |
 | `func_contract_attribute_removed` | RISK | 0 | 0 | 2 |
 | `func_deleted` | BREAKING | 0 | 0 | 2 |
@@ -432,6 +433,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `param_restrict_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `private_header_leak` | RISK | 3 | 0 | 1 |
 | `public_api_exposes_stl_by_value` | RISK | 0 | 0 | 1 |
+| `public_constant_form_changed` | RISK | 0 | 0 | 1 |
 | `public_consumer_compiled_dependency_changed` | RISK | 1 | 0 | 0 |
 | `public_macro_value_changed` | API_BREAK | 1 | 0 | 3 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |

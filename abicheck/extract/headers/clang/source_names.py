@@ -48,6 +48,7 @@ SourceNameEntry = tuple[str, str, str]
 NO_SOURCE_NAMES: list[SourceNameEntry] = [
     (keys.SCOPES_MODELLED, "", ""),
     (keys.TEMPLATES_MODELLED, keys.HEADS_MODELLED, ""),
+    (keys.EVALUATION_MODELLED, "", ""),
 ]
 
 _METHODS = {"CXXMethodDecl", "CXXConversionDecl"}
@@ -102,6 +103,13 @@ def _type_text(node: dict[str, Any]) -> str:
     return str((node.get("type") or {}).get("qualType") or "")
 
 
+def constant_evaluation(node: dict[str, Any]) -> str:
+    """The written specifier: ``consteval``, ``constexpr`` or ``""``."""
+    if node.get("immediate"):
+        return "consteval"
+    return "constexpr" if node.get("constexpr") else ""
+
+
 def _base_name(spelled: str) -> str:
     """A base type's name without its template arguments."""
     return spelled.partition("<")[0].removeprefix("typename ").strip().lstrip(":")
@@ -115,17 +123,23 @@ class _Collector:
         self._ids: dict[str, Member] = {}
         self._namespaces: dict[str, str] = {}
         self._functions: dict[str, tuple[list[Any], str]] = {}
+        self._evaluated: dict[str, tuple[list[Any], str]] = {}
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
         self._special: dict[str, dict[str, str]] = {}
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
         self._templates = TemplateRows(self._add)
         self.entries.append((keys.TEMPLATES_MODELLED, keys.HEADS_MODELLED, ""))
+        self.entries.append((keys.EVALUATION_MODELLED, "", ""))
         self._walk(root, (), "", "public", "namespace", ())
         self._resolve_usings()
         self._class_rows()
         self._templates.flush()
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
+        for name, (evaluated, file) in self._evaluated.items():
+            self._add(
+                keys.TEMPLATE_EVALUATION + name, json.dumps(sorted(evaluated)), file
+            )
         for name, (values, file) in self._variables.items():
             self._add(
                 keys.TEMPLATE_VARIABLE + name, json.dumps(values, sort_keys=True), file
@@ -455,6 +469,9 @@ class _Collector:
         if symbol and not levels and not has_explicit_asm_label(node):
             if tokens:
                 self._add(keys.ATTRIBUTES + symbol, ",".join(sorted(tokens)), file)
+            if node.get("immediate"):
+                named = f"{owner}({', '.join(parameters)})" if constructor else ""
+                self._add(keys.CONSTEVAL + symbol, named, file)
         if levels and (head is not None or mode == "record"):
             spelled = _without_auto_constraints(_type_text(node))
             result = "" if constructor else return_type(spelled)
@@ -476,6 +493,11 @@ class _Collector:
                 rows.append(row)
             if head is not None:
                 self._templates.function(node, qualified, row, head, file)
+            if specifier := constant_evaluation(node):
+                marked, _ = self._evaluated.setdefault(qualified, ([], file))
+                evaluated = [parameters, suffix.strip(), specifier]
+                if evaluated not in marked:
+                    marked.append(evaluated)
 
     def _alias(
         self,

@@ -57,6 +57,7 @@ from .implicit_member_surface import (
     drop_orphan_implicit_members,
     is_unexported_implicit_member,
 )
+from .linkage_flip import join_function_linkage_flips, join_variable_linkage_flips
 from .structor_variants import admit_exported_metadata, admit_exported_variants
 from .surface_reconcile import (
     RECONCILED_FUNCTIONS,
@@ -251,6 +252,7 @@ def reconciled_function_surfaces(
     # Implicit members of a record only one side declares are entailed by
     # that record's TYPE_ADDED/TYPE_REMOVED, not API findings (#1713).
     result = align_header_overloads(*result, old, new)
+    result = join_function_linkage_flips(*result)
     result = drop_orphan_implicit_members(*result, old, new)
     exports = (old_exported, new_exported)
     result = drop_members_still_offered(*result, old, new, exports), result[1]
@@ -297,20 +299,17 @@ def reconciled_variable_surfaces(
         return cached
     old_exported = observed_exports(old, VARIABLE_SYMBOL_TYPES)
     new_exported = observed_exports(new, VARIABLE_SYMBOL_TYPES)
-    return store_reconciliation(
-        old,
-        new,
-        RECONCILED_VARIABLES,
-        admit_exported_metadata(
-            *reconcile_surfaces(
-                public_variables(old),
-                public_variables(new),
-                old_all=old.variable_map,
-                new_all=new.variable_map,
-                old_exported=old_exported,
-                new_exported=new_exported,
-            ),
-            old_exported,
-            new_exported,
+    result = admit_exported_metadata(
+        *reconcile_surfaces(
+            public_variables(old),
+            public_variables(new),
+            old_all=old.variable_map,
+            new_all=new.variable_map,
+            old_exported=old_exported,
+            new_exported=new_exported,
         ),
+        old_exported,
+        new_exported,
     )
+    result = join_variable_linkage_flips(*result, old, new)
+    return store_reconciliation(old, new, RECONCILED_VARIABLES, result)

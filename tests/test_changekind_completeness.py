@@ -145,6 +145,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FUNC_DELETED,
     ChangeKind.FUNC_NOEXCEPT_ADDED,
     ChangeKind.FUNC_CONSTEXPR_REMOVED,  # test_function_constexpr.py
+    ChangeKind.FUNC_BECAME_CONSTEVAL,  # test_header_only_comparison.py
     ChangeKind.FUNC_NOEXCEPT_REMOVED,
     # tests/test_noexcept_header_backends.py: a virtual gaining noexcept.
     ChangeKind.FUNC_VIRTUAL_NOEXCEPT_ADDED,
@@ -165,6 +166,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.LINK_EXPORT_POLICY_CHANGED,
     # Source ABI replay (ADR-030 D6) — exercised in tests/test_source_abi.py.
     ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+    ChangeKind.PUBLIC_CONSTANT_FORM_CHANGED,  # test_header_only_comparison.py
     ChangeKind.DEFAULT_ARGUMENT_CHANGED,
     ChangeKind.INLINE_BODY_CHANGED,
     ChangeKind.CONSTEXPR_VALUE_CHANGED,

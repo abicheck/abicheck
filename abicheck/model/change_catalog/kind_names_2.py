@@ -484,6 +484,11 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "Public macro constant changed → API_BREAK. The header preprocessor observes small integers and source replay covers additional definitions.",
     ),
     (
+        "PUBLIC_CONSTANT_FORM_CHANGED",
+        "public_constant_form_changed",
+        "macro, enumerator or constant object of one value became another of these → RISK",
+    ),
+    (
         "DEFAULT_ARGUMENT_CHANGED",
         "default_argument_changed",
         "default argument value changed → API_BREAK",

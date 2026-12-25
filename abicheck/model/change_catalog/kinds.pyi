@@ -27,6 +27,7 @@ from typing import Protocol
 
 class ChangeKind(StrEnum):
     FUNC_CONSTEXPR_REMOVED = 'func_constexpr_removed'
+    FUNC_BECAME_CONSTEVAL = 'func_became_consteval'
     FUNC_REMOVED = 'func_removed'
     FUNC_REMOVED_ELF_ONLY = 'func_removed_elf_only'
     FUNC_ADDED = 'func_added'
@@ -338,6 +339,7 @@ class ChangeKind(StrEnum):
     STDLIB_DEBUG_MODE_CHANGED = 'stdlib_debug_mode_changed'
     STRUCT_RETURN_CONVENTION_CHANGED = 'struct_return_convention_changed'
     PUBLIC_MACRO_VALUE_CHANGED = 'public_macro_value_changed'
+    PUBLIC_CONSTANT_FORM_CHANGED = 'public_constant_form_changed'
     DEFAULT_ARGUMENT_CHANGED = 'default_argument_changed'
     INLINE_BODY_CHANGED = 'inline_body_changed'
     CONSTEXPR_VALUE_CHANGED = 'constexpr_value_changed'

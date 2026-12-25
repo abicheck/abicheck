@@ -19,9 +19,10 @@ The clang walk records the default of every parameter of a class-template
 pattern. A type default is its ``qualType``, which :mod:`templates` already
 reads. The two other kinds are spelled here:
 
-* a **non-type** default from its expression: a literal by value, a named
-  constant by name, an enumerator qualified by its enum type, an operator
-  structurally (``(lhs op rhs)``);
+* a **non-type** default by its value where
+  :mod:`.template_default_values` folds it, else from its expression: a
+  literal by value, a named constant by name, an enumerator qualified by its
+  enum type, an operator structurally (``(lhs op rhs)``);
 * a **template-template** default from its source name, since clang's JSON
   carries no name for a ``template`` argument (only its source range).
 
@@ -39,6 +40,8 @@ from typing import Any
 from ..source_identifiers import UNIVERSAL_CHARACTER, decode_universal_character
 from ..template_default_scan import strip_comments_and_strings
 from .ast_inner import ast_inner
+from .template_default_values import folded_default
+from .type_trait_aliases import expand_trait_aliases
 
 __all__ = ["_template_param_default_spellings"]
 
@@ -123,6 +126,15 @@ def _expression_spelling(node: dict[str, Any]) -> str | None:
     return None
 
 
+def _type_spelling(declared: dict[str, Any]) -> str:
+    """The type a default names, so ``T = I`` with ``using I = int`` is ``T =
+    int``. A dependent member (``typename X<U>::type``) has no such type yet:
+    clang prints its scope incompletely, so the written form is kept."""
+    written = str(declared["qualType"])
+    named = str(declared.get("desugaredQualType") or written)
+    return expand_trait_aliases(written if "typename " in named else named)
+
+
 def _token_location(location: Any) -> tuple[str, int, int] | None:
     if not isinstance(location, dict):
         return None
@@ -195,8 +207,8 @@ def _template_param_default_spellings(
 
     This is the recorded fact. :func:`_template_param_defaults` is the narrower
     base-resolution row (it deliberately reads a non-type default as ``None``)
-    and is not changed by this. A type default is its ``qualType``; a non-type
-    default is :func:`_expression_spelling` of its expression; a template-
+    and is not changed by this. A type default is the type it names; a
+    non-type default is its folded value, else :func:`_expression_spelling`; a template-
     template default is :func:`_template_name_spelling` of its source name.
 
     ``None`` for the whole pattern, not a ``None`` entry, when any default is
@@ -214,7 +226,7 @@ def _template_param_default_spellings(
             if isinstance(default, dict):
                 type_obj = default.get("type")
                 if isinstance(type_obj, dict) and type_obj.get("qualType"):
-                    spelling = str(type_obj["qualType"])
+                    spelling = _type_spelling(type_obj)
             defaults.append(spelling)
             continue
         if kind not in ("NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"):
@@ -234,7 +246,11 @@ def _template_param_default_spellings(
         arg = arguments[-1]
         if kind == "NonTypeTemplateParmDecl":
             operands = [c for c in ast_inner(arg) if isinstance(c, dict)]
-            spelled = _expression_spelling(operands[0]) if operands else None
+            spelled = (
+                folded_default(operands[0], child) or _expression_spelling(operands[0])
+                if operands
+                else None
+            )
         else:
             spelled = _template_name_spelling(arg, source_span)
         if spelled is None:

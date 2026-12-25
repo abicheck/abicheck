@@ -122,6 +122,16 @@ SYMBOLS_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "func_became_consteval",
+        _A,
+        impact="A public function became consteval. Every call must now be a constant expression, so old source that passes a run-time argument, or takes the function's address, no longer compiles. A built consumer keeps the copy compiled into it.",
+        description_template="Function became consteval: {name}",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "python_abi3_dropped",
         _R,
         impact="A CPython extension module that was previously a stable-ABI (`abi3` / `Py_LIMITED_API`) build — loadable on every interpreter at or above its floor — is now a version-specific build (its SOABI tag pins it to a single `cpython-3XX`). Consumers running any other interpreter in the module's former supported range can no longer import it. Nothing in the export table reveals the narrowed support; the promise lived in the wheel/SOABI tag. It affects anyone not on that exact interpreter.",
