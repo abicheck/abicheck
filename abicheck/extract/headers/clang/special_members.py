@@ -91,7 +91,8 @@ def _implicit_default(
             if const:
                 return None
             continue
-        member = known.get(element)
+        # An instance is made as its template says.
+        member = known.get(element) or known.get(element.partition("<")[0])
         if member is None or const or member.get("default", UNKNOWN) == UNKNOWN:
             status = UNKNOWN
     return status

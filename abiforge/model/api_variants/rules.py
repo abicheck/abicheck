@@ -13,11 +13,15 @@ from functools import cache
 from abiforge.model.api_variants import types as t_
 from abiforge.model.api_variants.callables import (
     CTOR_EDITS,
+    FRIEND_EDITS,
     FUNCTION_EDITS,
+    INLINE_EDITS,
     METHOD_EDITS,
+    OPERATOR_EDITS,
     default_of,
 )
 from abiforge.model.api_variants.core import Instance
+from abiforge.model.api_variants.macros import MACRO_EDITS, literals
 from abiforge.model.api_variants.objects import (
     CALLBACK_EDITS,
     STATIC_MEMBER_EDITS,
@@ -47,6 +51,10 @@ TYPED: dict[str, tuple[str, ...]] = {
     "static_member": STATIC_MEMBER_EDITS,
     "typedef": TYPEDEF_EDITS,
     "callback": CALLBACK_EDITS,
+    "inline_function": INLINE_EDITS,
+    "operator_function": OPERATOR_EDITS,
+    "hidden_friend": FRIEND_EDITS,
+    "header_constant": MACRO_EDITS,
 }
 #: Classes that name an operand type and have no schema yet. Their instances
 #: are part of the denominator and count as open.
@@ -64,23 +72,15 @@ UNWRITTEN: dict[str, tuple[str, ...]] = {
     ),
     "function": ("calling_convention_change",),
     "method": (
-        "default_argument_added",
-        "default_argument_removed",
         "return_cv_ref_change",
         "became_template",
         "lost_template",
-        "access_widened",
-        "nonpublic_method_added",
-        "nonpublic_method_removed",
         "constexpr_change",
     ),
     "special_member": (
-        "ctor_first_added",
         "ctor_access_narrowed",
         "ctor_defaulted",
         "ctor_noexcept_change",
-        "explicit_added",
-        "explicit_removed",
         "initializer_list_ctor_added",
         "conversion_added",
         "conversion_removed",
@@ -88,10 +88,6 @@ UNWRITTEN: dict[str, tuple[str, ...]] = {
         "conversion_explicit_added",
     ),
     "operator_function": (
-        "operator_added",
-        "operator_removed",
-        "member_operator_added",
-        "member_operator_removed",
         "member_became_free",
         "free_became_member",
         "comparison_from_spaceship",
@@ -155,18 +151,13 @@ UNWRITTEN: dict[str, tuple[str, ...]] = {
     "enum_fixed_underlying": ("underlying_type_change",),
     "enum_class": ("underlying_type_change",),
     "inline_function": (
-        "inline_added",
-        "inline_removed",
-        "inline_signature_changed",
         "constexpr_added",
         "constexpr_removed",
     ),
     "header_constant": (
-        "macro_value_changed",
         "macro_type_changed",
         "macro_became_constant",
     ),
-    "hidden_friend": ("friend_function_added", "friend_function_removed"),
     "template": (
         "param_retyped",
         "instantiation_added",
@@ -214,8 +205,14 @@ _RETYPES = {
     "static_member_retyped": t_.RETYPE,
     "callback_param_retyped": t_.RETYPE,
     "callback_return_changed": t_.RETYPE,
+    "inline_signature_changed": t_.RETYPE,
 }
-_CXX_CONSTRUCTS = {"method", "special_member", "static_member"}
+_MEMBERS = {"method", "special_member", "static_member"}
+_CXX_CONSTRUCTS = {
+    *_MEMBERS,
+    "operator_function",
+    "hidden_friend",
+}
 _CXX_EDITS = {
     "overload_added",
     "default_argument_changed",
@@ -246,6 +243,16 @@ def new_type(cls: str, name: str) -> str:
 def domain(cls: str) -> dict[str, tuple[str, ...]]:
     """The values of each factor of the typed class *cls*, the plainest first."""
     construct, edit = cls.split("/")
+    stds = ("c++17", *(s for s in STDS if s != "c++17"))
+    if construct == "header_constant" and is_typed(cls):
+        # [cpp.replace]: the preprocessor knows no scope and no declaration.
+        return {
+            "type": tuple(TYPES),
+            "std": stds,
+            "spelling": ("direct",),
+            "position": ("-",),
+            "context": ("global",),
+        }
     if construct in ("struct", "union"):
         positions: tuple[str, ...] = REACHES
     elif edit in _POINTER_LEVEL or edit in _BY_FACTOR:
@@ -254,7 +261,7 @@ def domain(cls: str) -> dict[str, tuple[str, ...]]:
         positions = POSITIONS
     return {
         "type": tuple(TYPES),
-        "std": ("c++17", *(s for s in STDS if s != "c++17")),
+        "std": stds,
         "spelling": SPELLINGS,
         "position": positions,
         "context": CONTEXTS,
@@ -283,11 +290,16 @@ def _context_problem(inst: Instance) -> str:
         if c in _CXX_CONSTRUCTS or inst.edit in _CXX_EDITS:
             return "C has no such declaration"
         return "" if context == "global" else "C has one scope for declarations"
-    if context in ("class", "class_template") and c in ("function", "variable"):
+    if context in ("class", "class_template") and (
+        c in ("function", "variable", "inline_function")
+        or inst.edit in ("operator_added", "operator_removed")
+    ):
         return "in a class this is a member, a construct of its own"
     if context == "extern_c":
-        if c in _CXX_CONSTRUCTS:
+        if c in _MEMBERS or inst.edit.startswith("member_operator_"):
             return "[dcl.link]/5: C linkage is ignored for class members"
+        if c == "operator_function":
+            return "gcc names a C operator `_Zls`, clang gives it its C++ name"
         if inst.edit in ("overload_added", "overload_removed"):
             return "[dcl.link]/6: two C functions of one name are one function"
         if inst.edit == "language_linkage_change":
@@ -378,6 +390,8 @@ def _edit_problem(inst: Instance) -> str:
             return "[dcl.ref]/1: a reference has no const of its own"
         if is_array and edit == "param_qualifier_change":
             return "[dcl.fct]/5: the parameter is a pointer, its const the pointee's"
+    if edit == "macro_value_changed" and not literals(t.name):
+        return "[lex.literal]: the type has no literal, a macro would name an object"
     if edit in _POINTER_LEVEL and t.category == "reference":
         return "[dcl.ref]/5: there are no pointers to references"
     if edit == "param_reference_change" and t.category == "reference":

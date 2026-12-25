@@ -564,10 +564,16 @@ def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
 
 
 def _special_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
-    if old.implicit_members or new.implicit_members:
-        return iter(())
-    return lost_special_members(
-        *(side.rows(keys.SPECIAL_MEMBERS) for side in (old, new))
+    listed = old.implicit_members or new.implicit_members
+    if not listed:
+        yield from lost_special_members(
+            *(side.rows(keys.SPECIAL_MEMBERS) for side in (old, new))
+        )
+    # Where a backend lists implicit members, an instance shows what it lost.
+    shown = {name.partition("<")[0] for name in old.types if "<" in name and listed}
+    before, after = (side.rows(keys.TEMPLATE_SPECIAL_MEMBERS) for side in (old, new))
+    yield from lost_special_members(
+        {name: row for name, row in before.items() if name not in shown}, after
     )
 
 

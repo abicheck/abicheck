@@ -45,6 +45,8 @@ structure Fn where
   usable : Bool := true
   cLinkage : Bool := false
   ellipsis : Bool := false
+  /-- `T x = {a, b}` may use it: no `explicit`. -/
+  converts : Bool := true
   deriving DecidableEq, Repr
 
 structure Sym where
@@ -155,7 +157,7 @@ def rebuiltCall (cxx : Bool) (f : Fn) (onConst bare : Bool) (new : List Fn) : Re
   match new.find? fun g => g.name = f.name && (g.accepts cxx given).isSome with
   | none => .rejects
   | some g =>
-    if !g.usable || g.home = .nowhere || (onConst && !g.constQual) ||
+    if !g.usable || g.home = .nowhere || (f.converts && !g.converts) || (onConst && !g.constQual) ||
         (bare && g.object) then .rejects
     else match g.accepts cxx given, readBack cxx (g.result.getD .int) (f.result.getD .int) with
       | some same, some kept =>
@@ -287,6 +289,29 @@ def shared (a b : Ty) (base : Fn) : String → Option (List Fn × List Fn)
       [{ one [⟨"a", a, none⟩, k] with cLinkage := true }])
   | "variadic_change" => some ([one [⟨"a", a, none⟩, k]],
       [{ one [⟨"a", a, none⟩, k] with ellipsis := true }])
+  | "nonpublic_method_added" => some ([one [k]],
+      [one [k], { one [⟨"a", a, none⟩, k] with name := "v_more", usable := false }])
+  | "nonpublic_method_removed" => some ([one [k],
+      { one [⟨"a", a, none⟩, k] with name := "v_more", usable := false }], [one [k]])
+  | "access_widened" => some ([one [k],
+      { one [⟨"a", a, none⟩, k] with name := "v_more", usable := false }],
+      [one [k], { one [⟨"a", a, none⟩, k] with name := "v_more" }])
+  | "default_argument_added" => some ([one [⟨"a", a, none⟩, k]],
+      [one [⟨"a", a, none⟩, { k with default := some 3 }]])
+  | "default_argument_removed" => some
+      ([one [⟨"a", a, none⟩, { k with default := some 3 }]], [one [⟨"a", a, none⟩, k]])
+  | "explicit_added" => some ([one [⟨"a", a, none⟩, k]],
+      [{ one [⟨"a", a, none⟩, k] with converts := false }])
+  | "explicit_removed" => some ([{ one [⟨"a", a, none⟩, k] with converts := false }],
+      [one [⟨"a", a, none⟩, k]])
+  | "inline_added" => some ([one [k]],
+      [one [k], { one [⟨"a", a, none⟩, k] with name := "v_more", home := .client }])
+  | "inline_removed" => some ([{ one [⟨"a", a, none⟩, k] with home := .client }], [])
+  | "inline_signature_changed" => some
+      ([{ one [⟨"a", a, none⟩, k] with home := .client }],
+       [{ one [⟨"a", b, none⟩, k] with home := .client }])
+  | "operator_added" => some ([one [k]], [one [k], shift])
+  | "operator_removed" => some ([shift, one [k]], [one [k]])
   | "const_added" => some ([one [⟨"a", a, none⟩, k]],
       [{ one [⟨"a", a, none⟩, k] with constQual := true }])
   | "const_removed" => some ([{ one [⟨"a", a, none⟩, k] with constQual := true }],
@@ -304,6 +329,11 @@ def shared (a b : Ty) (base : Fn) : String → Option (List Fn × List Fn)
   | _ => none
 where
   one (ps : List Param) : Fn := { base with params := ps }
+  /-- `<<`, with a class on its left when it is no member. -/
+  shift : Fn := { base with
+    name := "<<"
+    params := (if base.object then [] else [⟨"s", .cls "point" (.cons .float (.cons .float .none)) true false, none⟩])
+      ++ [⟨"a", a, none⟩] }
 
 /-- The common name of an edit that a construct calls its own. -/
 def common : String → String
@@ -319,20 +349,39 @@ def common : String → String
   | "ctor_became_inline" => "became_inline"
   | "ctor_became_out_of_line" => "became_out_of_line"
   | "ctor_text_only" => "param_renamed"
+  | "member_operator_added" => "operator_added"
+  | "member_operator_removed" => "operator_removed"
+  | "friend_function_added" => "added"
+  | "friend_function_removed" => "removed"
   | e => e
 
+/-- **The first constructor takes the empty initializer away**: the class is
+no aggregate and has no default constructor any more ([class.default.ctor]/1).
+Nothing the program holds changes, as it is as trivial to copy as before. -/
+def Case.firstCtor (_ : Case) : Outcome :=
+  { old := .keeps, rebuilt := .rejects }
+
 def Case.callable (c : Case) (a b : Ty) : Option Outcome := do
-  let member := c.construct ≠ "function"
+  let friend := c.construct = "hidden_friend"
+  let member := ["method", "special_member"].contains c.construct || c.edit.startsWith "member_"
   let base : Fn :=
     { scope := c.context, name := "v_call", params := [], object := member
       cLinkage := c.cLinkage }
   let (old, new) ← shared a b base (common c.edit)
-  let new := if c.context = "class_template" then
+  -- A friend takes the object, whose class its name spells. One of a template
+  -- is defined in the class, so each program has its own.
+  let befriend (f : Fn) : Fn := if friend then
+      { f with
+        params := ⟨"s", .ref (.cls c.context (.cons .int .none) true false), none⟩ :: f.params
+        home := if c.context = "class_template" then .client else f.home }
+    else f
+  let (old, new) := (old.map befriend, new.map befriend)
+  let new := if c.context = "class_template" && !friend then
       -- An explicit instantiation defines the inline members too.
       new.map fun f => if f.home = .client then { f with home := .library } else f
     else new
   let f ← old.head?
-  let seen := old.map fun g => if c.context = "class_template" && g.home = .client
+  let seen := old.map fun g => if c.context = "class_template" && !friend && g.home = .client
     then { g with home := .library } else g
   let f := if c.edit = "became_out_of_line" || c.edit = "ctor_became_out_of_line"
     then f else (seen.head?).getD f

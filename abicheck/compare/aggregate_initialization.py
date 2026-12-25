@@ -52,6 +52,7 @@ from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import AccessLevel, ScopeOrigin
 from .constructor_replacement import constructed_class, copies_or_moves
 from .member_types import INTEGER_BITS
+from .special_member_owner import owner_names
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, RecordType
@@ -68,10 +69,11 @@ _LIST = re.compile(r"\binitializer_list<(?P<type>.*)>")
 
 def _declared_constructors(side: AbiSnapshot) -> dict[str, list[Function]]:
     found: dict[str, list[Function]] = {}
+    named = owner_names(side)
     for function in side.declarations.functions:
         if function.is_compiler_generated is True:
             continue
-        if (owner := constructed_class(function)) is not None:
+        if (owner := named(constructed_class(function))) is not None:
             found.setdefault(owner, []).append(function)
     return found
 

@@ -39,6 +39,7 @@ from ..model.vocabulary import ScopeOrigin
 from .aggregate_initialization import stands_alone
 from .constructor_replacement import constructed_class, copies_or_moves
 from .hidden_definition import hidden_definition_compared
+from .special_member_owner import owner_names
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Fact, Function, RecordType, TypeField
@@ -136,8 +137,9 @@ def _provides_destructor(record: RecordType, side: AbiSnapshot) -> bool:
     """Whether the destructor of *record* is known not to be trivial whatever
     the class holds. An inline one may be ``= default``."""
     owner = record.qualified_name or record.name
+    named = owner_names(side)
     return any(
-        _destroyed_class(f) == owner
+        named(_destroyed_class(f)) == owner
         and f.is_compiler_generated is not True
         and (f.is_virtual or not f.is_inline)
         for f in side.declarations.functions
@@ -209,10 +211,12 @@ def _passed_in_registers(
     """
     owner = record.qualified_name or record.name
     copies = destructor = provided = False
+    named = owner_names(side)
     for function in side.declarations.functions:
-        is_destructor = _destroyed_class(function) == owner
+        is_destructor = named(_destroyed_class(function)) == owner
         if not is_destructor and not (
-            constructed_class(function) == owner and copies_or_moves(function, owner)
+            named(constructed_class(function)) == owner
+            and copies_or_moves(function, owner)
         ):
             continue
         if function.is_compiler_generated is not True:
@@ -243,7 +247,10 @@ def _trivially_destroyed(record: RecordType, side: AbiSnapshot, depth: int = 4) 
     if record.is_trivially_copyable is True:
         return True
     owner = record.qualified_name or record.name
-    declared = [f for f in side.declarations.functions if _destroyed_class(f) == owner]
+    named = owner_names(side)
+    declared = [
+        f for f in side.declarations.functions if named(_destroyed_class(f)) == owner
+    ]
     if any(f.is_compiler_generated is not True for f in declared):
         return False
     # CastXML lists the implicit destructor too; Clang lists what is written.

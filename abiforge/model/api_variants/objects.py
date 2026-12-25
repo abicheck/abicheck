@@ -110,8 +110,10 @@ def object_pair(inst: Instance) -> Pair:
         client = f"r += {path}v_seen();"
     else:
         name = f"{path}v_object"
+        # No program can fill a const array element by element.
+        kept = a if a.category == "array" else first
         client = (
-            f"{copy_of(first, name, 'x')} r += {first.test('x')} + 2 * {path}v_seen();"
+            f"{copy_of(kept, name, 'x')} r += {first.test('x')} + 2 * {path}v_seen();"
         )
         if edit == "variable_cv_change":
             item = "[0]" if a.category == "array" else ""

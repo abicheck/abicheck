@@ -380,6 +380,11 @@ class _Collector:
             self._class_template(pattern, qualified, scope, name, file, access, inner)
             if access == "public" and pattern.get("completeDefinition"):
                 self._layouts.template(qualified, "", node, levels, file)
+                scalars = {n: {"default": "implicit"} for names in inner for n in names}
+                offered = special_members(pattern, {**self._special, **scalars})
+                self._special[qualified] = offered
+                value = json.dumps(offered, sort_keys=True)
+                self._add(keys.TEMPLATE_SPECIAL_MEMBERS + qualified, value, file)
         else:
             self._alias(pattern, qualified, file, access, inner)
 

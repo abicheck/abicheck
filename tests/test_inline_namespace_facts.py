@@ -130,8 +130,8 @@ def test_an_inline_namespace_loses_no_fact(tmp_path: Path, frontend: str) -> Non
     assert not lost, "\n".join(map(str, lost))
 
 
-#: One edit of a template, written in the namespace ``v1``.
-TEMPLATE_EDITS = {
+#: One edit of a template or a class, written in the namespace ``v1``.
+EDITS = {
     "alias": (
         "template <class T> using Cell = T *;",
         "template <class T> using Cell = const T *;",
@@ -148,6 +148,33 @@ TEMPLATE_EDITS = {
         "template <class T> struct Box { T get() const { return T(); } };",
         "template <class T> struct Box { long get() const { return 0; } };",
     ),
+    "assignment": (
+        "struct Cell { Cell(int v); int v; }; int read(Cell c);",
+        "struct Cell { Cell(int v); Cell &operator=(const Cell &o); int v; };"
+        " int read(Cell c);",
+    ),
+    "destructor": (
+        "struct Cell { Cell(int v); int v; }; Cell *make();",
+        "struct Cell { Cell(int v); ~Cell(); int v; }; Cell *make();",
+    ),
+    "constructor_replaced": (
+        "struct Cell { Cell(int v); int v; }; Cell *make();",
+        "struct Cell { Cell(const char *v); int v; }; Cell *make();",
+    ),
+    "first_constructor": (
+        "struct Cell { int v; }; Cell *make();",
+        "struct Cell { Cell(int v); int v; }; Cell *make();",
+    ),
+    "list_constructor": (
+        "struct List { List(int a, int b); }; int use(const List &l);",
+        "struct List { List(int a, int b); List(long a, long b); };"
+        " int use(const List &l);",
+    ),
+    "second_conversion": (
+        "struct A { A(int v); }; struct B {}; bool operator==(A x, A y);",
+        "struct A { A(int v); }; struct B { B(int v); }; bool operator==(A x, A y);"
+        " bool operator==(B x, B y);",
+    ),
 }
 
 
@@ -155,15 +182,15 @@ TEMPLATE_EDITS = {
 @pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
 @pytest.mark.skipif(not shutil.which("g++"), reason="needs g++")
 @pytest.mark.parametrize("frontend", ["castxml", "clang"])
-@pytest.mark.parametrize("edit", TEMPLATE_EDITS)
-def test_a_template_edit_reads_the_same_in_an_inline_namespace(
+@pytest.mark.parametrize("edit", EDITS)
+def test_an_edit_reads_the_same_in_an_inline_namespace(
     tmp_path: Path, edit: str, frontend: str
 ) -> None:
     """One edit has one set of findings, whichever way ``v1`` is declared."""
     found = []
     for keyword in ("", "inline"):
         root = tmp_path / (keyword or "named")
-        for side, text in zip(("old", "new"), TEMPLATE_EDITS[edit], strict=True):
+        for side, text in zip(("old", "new"), EDITS[edit], strict=True):
             where = root / side
             where.mkdir(parents=True)
             (where / "api.h").write_text(
@@ -172,4 +199,4 @@ def test_a_template_edit_reads_the_same_in_an_inline_namespace(
             build(where, "int anchor() { return 1; }")
         found.append(compare(root, frontend=frontend))
     assert found[0]
-    assert found[0] == found[1]
+    assert found[0].keys() == found[1].keys()

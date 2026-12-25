@@ -58,13 +58,15 @@ _CONSTRAINTS = {
 
 
 #: Every C++ library uses the runtime from the start, as real ones do: without
-#: it, the first virtual function or the first non-throwing one would also be
-#: the first import of libstdc++.
+#: it, the first virtual function, the first non-throwing one or the first object
+#: with a destructor would also be the first import of libstdc++.
 _RUNTIME = """
 namespace {
 struct VBase { virtual ~VBase() {} virtual int get() = 0; };
 struct VNext : VBase { int get() { return 1; } };
 struct VLast : virtual VNext { VLast() {} };
+struct VLong { ~VLong(); volatile int n; } v_long;
+VLong::~VLong() { n = 0; }
 __attribute__((used)) int v_kept(VBase *a) {
   struct Held { VBase *b; ~Held() { b->get(); } } held = {new VLast};
   try { if (a->get()) throw a->get(); } catch (int e) { delete held.b; return e; }
@@ -115,6 +117,8 @@ def build(pair: Pair, side: int, where: Path, compiler: str, std: str) -> Side:
     )
     so = where / "libv.so"
     cmd = [*_command(compiler, std), "-O2", "-w", "-shared", "-fPIC", "-s"]
+    # An array on the stack of one body would import the check of its canary.
+    cmd.append("-fno-stack-protector")
     done = _compile([*cmd, "-Wl,-soname,libv.so", "-o", str(so), str(source)], "lib")
     if done.returncode:
         raise BuildProblem(f"release {side}: {done.stderr}")

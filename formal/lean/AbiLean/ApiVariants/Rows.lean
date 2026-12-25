@@ -39,11 +39,18 @@ def Case.outcome (c : Case) : Option Outcome := do
       let a ← place c.position bare
       let b ← place c.position other
       match c.construct with
-      | "function" | "method" | "special_member" => c.callable a b
+      | "function" | "method" | "special_member" | "inline_function"
+      | "operator_function" | "hidden_friend" =>
+        if c.edit = "ctor_first_added" then some c.firstCtor else c.callable a b
       | "variable" | "static_member" => c.object a b
       | "typedef" => c.typedef a b
       | "callback" => c.callback a b
+      | "header_constant" => if c.edit = "macro_value_changed" then some copied else none
       | _ => none
+where
+  /-- A macro is text the client compiled ([cpp.replace]): the program keeps the
+  old value and a rebuilt one has the new, whatever the type. -/
+  copied : Outcome := { old := .keeps, rebuilt := .differs }
 
 /-- The row with its outcomes; empty ones for a case no rule covers. -/
 def answer (line : String) : Option String := do

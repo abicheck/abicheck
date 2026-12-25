@@ -97,6 +97,8 @@ TEMPLATE_VARIABLE = "template-variable "
 #: ``<class>`` -> JSON ``{operation: "declared" | "implicit" | "unknown"}`` of
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
+#: The same of a class template, as an instance with scalar arguments has them.
+TEMPLATE_SPECIAL_MEMBERS = "template-special-members "
 #: ``<qualified name>`` of a type, alias, variable, template or concept a named
 #: module's primary interface declares -> ``+<module>`` when the interface
 #: exports it, ``-<module>`` when it does not.

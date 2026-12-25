@@ -12,6 +12,7 @@ from functools import cache
 
 from abiforge.model.api_basis import FAMILIES, ApiEdit, Family
 from abiforge.model.api_variants.core import Instance, Pair
+from abiforge.model.api_variants.older import older
 from abiforge.model.api_variants.types import lang
 
 _YEAR = {201103: "c++11", 201402: "c++14", 201703: "c++17", 202002: "c++20"}
@@ -25,7 +26,7 @@ def basis() -> dict[str, tuple[Family, ApiEdit]]:
         for edit in family.edits:
             for cls in edit.classes:
                 out.setdefault(cls, (family, edit))
-    return out
+    return older() | out
 
 
 def since(cls: str) -> str:

@@ -18,11 +18,15 @@ from itertools import combinations, product
 from abiforge.model.api_variants import rules
 from abiforge.model.api_variants.callables import (
     ctor_pair,
+    friend_pair,
     function_pair,
+    inline_pair,
     method_pair,
+    operator_pair,
 )
 from abiforge.model.api_variants.carried import basis, c_only, carried_pair, since
 from abiforge.model.api_variants.core import Instance, Pair, Render
+from abiforge.model.api_variants.macros import macro_pair
 from abiforge.model.api_variants.objects import (
     callback_pair,
     object_pair,
@@ -44,6 +48,10 @@ _SCHEMA: dict[str, Render] = {
     "static_member": object_pair,
     "typedef": typedef_pair,
     "callback": callback_pair,
+    "inline_function": inline_pair,
+    "operator_function": operator_pair,
+    "hidden_friend": friend_pair,
+    "header_constant": macro_pair,
 }
 Row = tuple[str, ...]
 

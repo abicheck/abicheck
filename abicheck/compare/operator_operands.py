@@ -36,6 +36,7 @@ from ..model.template_default_table import split_template_default_key
 from ..model.vocabulary import ScopeOrigin
 from .constructor_replacement import constructed_class
 from .export_names import default_export_names
+from .special_member_owner import owner_names
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function
@@ -216,8 +217,9 @@ class _Side:
             if structor and structor.kind == "C" and structor.suffix == "Ez":
                 scope = itanium_scope_components(symbol) or ["", ""]
                 found[scope[-2]] = [_Slot(None)]
+        named = owner_names(self.snapshot)
         for function in self.snapshot.declarations.functions:
-            owner = constructed_class(function)
+            owner = named(constructed_class(function))
             takes = function.params or function.is_variadic is True
             if owner and takes and function.is_explicit is not True:
                 slot = self.slot(function.params[0]) if function.params else _Slot(None)

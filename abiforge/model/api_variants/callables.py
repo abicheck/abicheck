@@ -7,13 +7,14 @@ function answers which arguments arrived as sent; the client adds that up.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from abiforge.model.api_variants.core import Instance, Pair, includes, number, total
 from abiforge.model.api_variants.records import const, copy_of
 from abiforge.model.api_variants.shapes import lines, operand
-from abiforge.model.api_variants.types import VType, valued_as
+from abiforge.model.api_variants.types import TYPES, VType, valued_as
 
 NAME = "v_call"
 K = number("k", 3)
@@ -92,9 +93,11 @@ class Owner:
     #: ``""`` for a function, ``VApi`` for a member.
     cls: str = ""
     ctor: bool = False
+    friend: bool = False
 
 
 FUNCTION, METHOD, CTOR = Owner(), Owner("VApi"), Owner("VApi", ctor=True)
+FRIEND = Owner("VApi", friend=True)
 
 
 def _definitions(release: Release) -> str:
@@ -110,14 +113,22 @@ def pair(inst: Instance, owner: Owner, old: Release, new: Release, client: str) 
     used += [fn.result for fn in (*old, *new) if fn.result]
     support = includes(lines(*(t.header for t in used)), inst.std)
     defs = [_definitions(release) for release in (old, new)]
-    if any(fn.inline for fn in (*old, *new)):
-        # An inline body needs the objects its test names in the header.
-        defs = [f"#ifndef V_OBJECTS\n#define V_OBJECTS\n{d}\n#endif" for d in defs]
-        support = f"{support}\n{defs[0]}"
+    heads = [support, support]
+    in_header = owner.friend and inst.context == "class_template"
+    if in_header or any(fn.inline for fn in (*old, *new)):
+        # An inline body needs the objects its test names in the header, where
+        # they stand in for those of a program that includes it.
+        same = not defs[0] or not defs[1] or defs[0] == defs[1]
+        guards = ("V_OBJECTS", "V_OBJECTS" if same else "V_OTHERS")
+        defs = [
+            f"#ifndef {g}\n#define {g}\n{d}\n#endif" if d else ""
+            for g, d in zip(guards, defs)
+        ]
+        heads = [f"{support}\n{d}" for d in defs]
     render = _member if owner.cls else _free
     sides = [render(inst, owner, release) for release in (old, new)]
     return Pair(
-        (f"{support}\n{sides[0][0]}", f"{support}\n{sides[1][0]}"),
+        (f"{heads[0]}\n{sides[0][0]}", f"{heads[1]}\n{sides[1][0]}"),
         (f"{defs[0]}\n{sides[0][1]}", f"{defs[1]}\n{sides[1][1]}"),
         client,
         defs[0],
@@ -148,7 +159,43 @@ def _free(inst: Instance, owner: Owner, release: Release) -> tuple[str, str]:
     return space.wrap("\n".join(header)), space.wrap("\n".join(source))
 
 
+def _friend(inst: Instance, release: Release) -> tuple[str, str]:
+    """A class whose friends no declaration outside it shows: only a lookup by
+    the type of an argument finds them ([namespace.memdef]/3)."""
+    trailing = inst.spelling == "trailing_result"
+    templated = inst.context == "class_template"
+    cls = "VApiOf" if templated else "VApi"
+    inside, source = [], ["int v_version(void) { return 1; }"]
+    for fn in release:
+        this = Param("s", VType(cls, f"{cls} &{{}}", "", "({}.seed == 5)"))
+        fn = replace(fn, params=(this, *fn.params))
+        if templated:
+            # Every instance declares a friend of its own, defined on the spot.
+            inside.append(f"friend {_signature(fn, '', trailing, True)} {_body(fn)}")
+            continue
+        inside.append(f"friend {_signature(fn, '', trailing, True)};")
+        out = replace(this, type=replace(this.type, decl=f"{_path(inst)}{cls} &{{}}"))
+        fn = replace(fn, params=(out, *fn.params[1:]))
+        source.append(f"{_signature(fn, '', trailing, False)} {_body(fn)}")
+    text = f"struct {cls} {{ {' '.join([*inside, 'int seed;'])} }};"
+    space = inst.scope
+    if templated:
+        return f"int v_version(void);\ntemplate <class X> {text}", source[0]
+    header = space.wrap(text)
+    if inst.context == "class":
+        return f"int v_version(void);\n{header}", "\n".join(source)
+    return f"{space.wrap('int v_version(void);')}\n{header}", space.wrap(
+        "\n".join(source)
+    )
+
+
+def _path(inst: Instance) -> str:
+    return "VHost::" if inst.context == "class" else ""
+
+
 def _member(inst: Instance, owner: Owner, release: Release) -> tuple[str, str]:
+    if owner.friend:
+        return _friend(inst, release)
     trailing = inst.spelling == "trailing_result"
     templated = inst.context == "class_template"
     nested = inst.context == "class"
@@ -222,10 +269,16 @@ def call(inst: Instance, owner: Owner, fn: Fn, given: tuple[Param, ...]) -> str:
     made, args = sent(given)
     cls = object_type(inst)
     if owner.ctor:
+        if inst.edit == "explicit_added":
+            return f"{made} {cls} o = {{{args}}}; r += o.seed;"
         if not args:
             return f"{made} {cls} o; r += o.seed;"
         return f"{made} {cls} o({args}); r += o.seed;"
-    if not owner.cls:
+    if owner.friend:
+        made += f" {cls} s = {cls}(); s.seed = 5;"
+        target = fn.name
+        args = f"s, {args}"
+    elif not owner.cls:
         target = inst.scope.path + fn.name
     elif "static" in fn.before:
         target = f"{cls}::{fn.name}"
@@ -406,7 +459,30 @@ def _method_only(inst: Instance) -> dict[str, tuple[Release, Release]]:
     one = Fn((a, _K))
     constant = replace(one, quals="const")
     static = replace(one, before="static")
+    bare = Fn((_K,))
+    more = replace(one, name="v_more")
+    # The client calls the member it can reach, so that one stands last.
     return {
+        "nonpublic_method_added": (
+            (bare,),
+            (bare, replace(more, access="private")),
+        ),
+        "nonpublic_method_removed": (
+            (replace(more, access="private"), replace(bare, access="public")),
+            (bare,),
+        ),
+        "access_widened": (
+            (replace(more, access="protected"), replace(bare, access="public")),
+            (more, bare),
+        ),
+        "default_argument_added": (
+            (one,),
+            (Fn((a, replace(_K, default="3"))),),
+        ),
+        "default_argument_removed": (
+            (Fn((a, replace(_K, default="3"))),),
+            (one,),
+        ),
         "const_added": ((one,), (constant,)),
         "const_removed": ((constant,), (one,)),
         "static_added": ((one,), (static,)),
@@ -460,8 +536,74 @@ def method_pair(inst: Instance) -> Pair:
     return _render(inst, METHOD, *found)
 
 
+def _own_objects(p: Param) -> Param:
+    """*p* with its test objects under names of their own."""
+
+    def renamed(text: str) -> str:
+        return re.sub(r"\bv_(obj|cell|hook|link|same|has)\b", r"v_\1_new", text)
+
+    t = p.type
+    return replace(
+        p,
+        type=replace(
+            t, value=renamed(t.value), holds=renamed(t.holds), defs=renamed(t.defs)
+        ),
+    )
+
+
+def inline_pair(inst: Instance) -> Pair:
+    a, b = _operands(inst)
+    if b != a:
+        b = _own_objects(b)
+    one, other = (Fn((p, _K), inline=True) for p in (a, b))
+    return _render(
+        inst,
+        FUNCTION,
+        *{
+            "inline_added": ((Fn((_K,)),), (Fn((_K,)), replace(one, name="v_more"))),
+            "inline_removed": ((one,), ()),
+            "inline_signature_changed": ((one,), (other,)),
+        }[inst.edit],
+    )
+
+
+def operator_pair(inst: Instance) -> Pair:
+    """``<<`` with the operand on its right; a class ``VPoint`` on its left, or
+    the class it is a member of."""
+    a, _ = _operands(inst)
+    member = inst.edit.startswith("member_")
+    left = () if member else (Param("s", TYPES["point"]),)
+    shift = Fn((*left, a), name="operator<<")
+    old, new = (Fn((_K,)),), (Fn((_K,)), shift)
+    if inst.edit.endswith("_removed"):
+        old, new = (*old, shift), old
+    return _render(inst, METHOD if member else FUNCTION, old, new)
+
+
+def friend_pair(inst: Instance) -> Pair:
+    a, _ = _operands(inst)
+    bare = Fn((_K,))
+    if inst.edit == "friend_function_added":
+        return _render(inst, FRIEND, (bare,), (bare, Fn((a, _K), name="v_more")))
+    return _render(inst, FRIEND, (Fn((a, _K)),), ())
+
+
+def _first_ctor(inst: Instance, one: Fn) -> Pair:
+    """The class had none, so its object could be made of nothing."""
+    cls = object_type(inst)
+    client = f"{cls} o = {cls}(); o.seed = 5; r += o.seed;"
+    return pair(inst, CTOR, (), (one,), client)
+
+
 def ctor_pair(inst: Instance) -> Pair:
     a, b = _operands(inst)
+    if inst.edit == "ctor_first_added":
+        return _first_ctor(inst, Fn((a, _K)))
+    if inst.edit.startswith("explicit_"):
+        plain, marked = Fn((a, _K)), Fn((a, _K), before="explicit")
+        if inst.edit == "explicit_added":
+            return _render(inst, CTOR, (plain,), (marked,))
+        return _render(inst, CTOR, (marked,), (plain,))
     edit = _CTOR_NAMES[inst.edit]
     one, bare = Fn((a, _K)), Fn((_K,))
     if edit == "removed_keeping_other":
@@ -496,6 +638,11 @@ FUNCTION_EDITS = (
     "variadic_change",
 )
 METHOD_EDITS = (
+    "nonpublic_method_added",
+    "nonpublic_method_removed",
+    "access_widened",
+    "default_argument_added",
+    "default_argument_removed",
     "method_added",
     "method_removed",
     "method_renamed",
@@ -523,4 +670,17 @@ METHOD_EDITS = (
     "became_out_of_line",
     "declaration_text_only",
 )
-CTOR_EDITS = tuple(_CTOR_NAMES)
+CTOR_EDITS = (
+    *_CTOR_NAMES,
+    "ctor_first_added",
+    "explicit_added",
+    "explicit_removed",
+)
+INLINE_EDITS = ("inline_added", "inline_removed", "inline_signature_changed")
+OPERATOR_EDITS = (
+    "operator_added",
+    "operator_removed",
+    "member_operator_added",
+    "member_operator_removed",
+)
+FRIEND_EDITS = ("friend_function_added", "friend_function_removed")
