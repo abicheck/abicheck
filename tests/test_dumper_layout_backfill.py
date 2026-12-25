@@ -1125,3 +1125,73 @@ def test_corrected_bitfield_layout_reaches_enclosing_record_only_by_value():
     assert result[0] is pointer
     assert result[1].size_bits == 16 and result[1].fields[1].offset_bits == 8
     assert result[2].size_bits == 8
+
+
+@pytest.mark.parametrize(
+    ("header_backend", "compiler", "switches", "wants_binary_layout"),
+    [
+        # CastXML lays out as Clang: only a packed GCC build differs, and GCC
+        # records the switch.
+        ("castxml", "GCC", "-fpack-struct=1", True),
+        ("castxml", "GCC", "-O2", False),
+        ("castxml", "clang", "", False),
+        # The GCC plugin lays out as GCC: a Clang build may differ, and says
+        # nothing about its switches unless asked to record them.
+        ("gcc-experimental", "clang", "", True),
+        ("gcc-experimental", "clang", "-fpack-struct=1", True),
+        ("gcc-experimental", "clang", "-O2", False),
+        ("gcc-experimental", "GCC", "-fpack-struct=1", False),
+        # Clang headers on a Clang build, and an unread toolchain.
+        ("clang", "clang", "-fpack-struct=1", False),
+        ("castxml", "", "", False),
+        (None, "GCC", "-fpack-struct=1", False),
+    ],
+)
+def test_packed_layout_follows_the_binary_when_its_compiler_family_differs(
+    header_backend, compiler, switches, wants_binary_layout
+):
+    from types import SimpleNamespace
+
+    from abicheck.extract.dwarf_layout_backfill import reconcile_packed_c_layout
+    from abicheck.model.dwarf_facts import (
+        AdvancedDwarfMetadata,
+        DwarfMetadata,
+        FieldInfo,
+        StructLayout,
+        ToolchainInfo,
+    )
+
+    record = RecordType(
+        "Bits",
+        "struct",
+        size_bits=32,
+        fields=[
+            TypeField(
+                "a", "unsigned int", offset_bits=0, is_bitfield=True, bitfield_bits=3
+            )
+        ],
+    )
+    layout = StructLayout(
+        "Bits", byte_size=1, fields=[FieldInfo("a", "unsigned int", 0, 1, bit_size=3)]
+    )
+    advanced = AdvancedDwarfMetadata(
+        toolchain=ToolchainInfo(
+            producer_string=f"{compiler} 18 {switches}".strip(),
+            compiler=compiler,
+            abi_flags={f for f in (switches,) if f == "-fpack-struct=1"},
+        )
+    )
+    records, _ = reconcile_packed_c_layout(
+        SimpleNamespace(
+            ast_producer=header_backend,
+            frontend_context_kind=None,
+            semantic_ir=None,
+            types=(record,),
+        ),
+        [record],
+        DwarfMetadata(structs={"Bits": layout}),
+        advanced,
+        lang="c",
+        debug_format="dwarf",
+    )
+    assert records[0].size_bits == (8 if wants_binary_layout else 32)

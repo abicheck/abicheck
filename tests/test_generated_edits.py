@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.errors import SnapshotError
 from abiforge.model.generated_library import (
     NEUTRAL,
     OPERATIONS,
@@ -250,6 +251,27 @@ class TestCampaign:
         assert promote_failure.main([*args, "--name", "stale"]) == 1
         assert "not promoted" in capsys.readouterr().err
         assert not (tmp_path / "cases/stale.json").exists()
+
+    def test_a_crash_while_reducing_is_not_the_failure_sought(
+        self, tmp_path, monkeypatch
+    ):
+        """CastXML crashed on one smaller candidate and ended the whole run."""
+        case = _case([SWAP_OTHER, SWAP])
+        judge = generated_edits.judge_case
+
+        def fragile(candidate, *args, **kwargs):
+            if len(candidate["edits"]) == 1:
+                raise SnapshotError("castxml failed (exit 245)")
+            return judge(candidate, *args, **kwargs)
+
+        with monkeypatch.context() as patch:
+            _reports(patch, _without_s0)
+            patch.setattr(generated_edits, "judge_case", fragile)
+            smallest, reduction = generated_edits.reduce_case(
+                case, "gcc", tmp_path / "reduce", 40
+            )
+        assert smallest["edits"] == case["edits"]
+        assert reduction.trials > 0
 
     def test_a_small_run_accounts_for_every_case(self, tmp_path):
         budget = generated_edits.Budget(cases=4, seconds=300, jobs=2)

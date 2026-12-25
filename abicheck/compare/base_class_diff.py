@@ -26,8 +26,10 @@ task-routing table says new behavior should route away from). Moved here;
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from ..diff_helpers import make_change
-from ..model import Fact, RecordType
+from ..model import Fact, RecordType, resolved_fact_value
 from ..model.availability import FactStatus
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -160,6 +162,43 @@ def diff_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
 
     changes.extend(_diff_base_access(name, old_access, new_access, entity_id))
     return changes
+
+
+def primary_bases(owner: str, types: Mapping[str, RecordType]) -> list[str]:
+    """*owner*'s primary base, that base's own, and so on up the chain.
+
+    Read off the declarations the bases resolved to, so two classes that share
+    a leaf name in different namespaces are never confused. An override of a
+    primary base's virtual reuses its slot (Itanium C++ ABI 2.5.2); one of any
+    other base's gets a slot of its own. The chain ends where a class's bases
+    are not recorded.
+    """
+    chain: dict[str, None] = {}
+    current = owner
+    while True:
+        record = types.get(current)
+        fact = record.cxx_direct_bases_fact if record is not None else None
+        if fact is None or not fact.is_present:
+            return list(chain)
+        primary = next(
+            (
+                base.identity
+                for base in fact.value or ()
+                if not base.virtual and _is_dynamic(types.get(base.identity))
+            ),
+            None,
+        )
+        if primary is None or primary == owner or primary in chain:
+            return list(chain)
+        chain[primary] = None
+        current = primary
+
+
+def _is_dynamic(record: RecordType | None) -> bool:
+    return record is not None and bool(
+        resolved_fact_value(record.vtable_fact, [])
+        or resolved_fact_value(record.vptr_offset_bits_fact, None) is not None
+    )
 
 
 #: Narrowing order for a base-class access specifier: a higher rank is more

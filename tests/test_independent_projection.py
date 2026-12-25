@@ -82,3 +82,37 @@ def test_retype_does_not_imply_movement():
     evidence["probe"]["old"][0][0] = False
     with pytest.raises(ValueError, match="layout"):
         projection.verify(record)
+
+
+def test_call_bit_decides_the_severity_of_every_pointer_depth_edit():
+    # The oracle is Lean's exported call bit (row[4]), read here directly.
+    # Both values must occur, or one severity would go untested.
+    seen = set()
+    for index, row in enumerate(projection._rows("E13")):
+        depths = projection._depths(row)
+        if not depths:
+            continue
+        right, wrong = (
+            ("api_break", "breaking") if row[4] else ("breaking", "api_break")
+        )
+        seen.add(right)
+
+        def record(severity):
+            report = [
+                {
+                    "kind": projection.DEPTH,
+                    "severity": severity,
+                    "compatibility_decision": severity.upper(),
+                    "symbol": f"f{index}",
+                    "parameter_index": slot,
+                    "old_value": old,
+                    "new_value": new,
+                }
+                for slot, (old, new) in depths.items()
+            ]
+            return {"id": f"E13/{index}/both", "evidence": {"report": report}}
+
+        projection.verify(record(right))
+        with pytest.raises(ValueError, match="projection"):
+            projection.verify(record(wrong))
+    assert seen == {"breaking", "api_break"}

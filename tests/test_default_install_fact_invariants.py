@@ -445,10 +445,10 @@ def test_header_facts_survive_without_optional_tools(
     # Buffer<int>, which is a record of its own under both frontends.
     _assert_layout_matches(snap, oracle)
     _assert_enums_match(snap, oracle)
-    # castxml's target is resolved through every alias, clang's is as written.
-    handle = {"long int"} if frontend == "castxml" else {"int64_t", "std::int64_t"}
+    # castxml flattens an alias to the type under it; clang keeps the written name.
+    handle = {"castxml": {"long int", "long"}, "clang": {"int64_t", "std::int64_t"}}
     _assert_typedef_targets(
-        snap, oracle, {"handle_t": handle, "count_t": {"unsigned int"}}
+        snap, oracle, {"handle_t": handle[frontend], "count_t": {"unsigned int"}}
     )
 
     records = _records(snap)

@@ -57,14 +57,23 @@ PLATFORM_INTEGRATION_FILES = (
 def standalone_module_ignores() -> tuple[str, ...]:
     """What the `integration` step leaves to `standalone-module-coverage`.
 
-    Nothing where that step does not run: off Linux, and in the toolchain
-    canary, which sets ``ABICHECK_INTEGRATION_ALONE``.
+    Nothing off Linux, where that step does not run.
     """
-    if not sys.platform.startswith("linux") or os.environ.get(
-        "ABICHECK_INTEGRATION_ALONE"
-    ):
+    if not sys.platform.startswith("linux"):
         return ()
     return tuple(f"--ignore={path}" for path in STANDALONE_MODULE_FILES)
+
+
+def standalone_module_tools() -> tuple[str, ...]:
+    """The tools `standalone-module-coverage` requires.
+
+    ``ABICHECK_MODULE_TOOLS_OPTIONAL`` keeps the compilers alone, for a lane
+    that tests another tool: a test whose own tool is missing then skips.
+    """
+    compilers = ("clang++", "g++")
+    if os.environ.get("ABICHECK_MODULE_TOOLS_OPTIONAL"):
+        return compilers
+    return ("llvm-as", "gfortran", *compilers, "spirv-as", "spirv-val")
 
 
 def module_lane_steps(
@@ -86,9 +95,7 @@ def module_lane_steps(
             ),
             profiles,
             env_defaults={"ABICHECK_MIN_EXECUTED": "5"},
-            precondition=_need_linux_and_all_bins(
-                "llvm-as", "gfortran", "clang++", "g++", "spirv-as", "spirv-val"
-            ),
+            precondition=_need_linux_and_all_bins(*standalone_module_tools()),
             description="Archive, debug, standalone module, SYCL and header CLI tests",
         ),
         step(

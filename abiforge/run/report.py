@@ -14,6 +14,7 @@ with their reasons and are never counted as passes.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import sys
@@ -23,6 +24,24 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # stdlib-only at runtime: the report job installs nothing
     from abiforge.run.cells import CellResult
+
+
+#: A file name holds at most 255 bytes on every supported file system. Leave
+#: room for the ``~N`` counter and the extension.
+_STEM_LIMIT = 200
+
+
+def file_stem(cell_id: str) -> str:
+    """*cell_id* as a file name stem. The weekly tier's cells name every
+    consumer, so a long id is cut and ends in its own digest: two ids that
+    share a prefix keep two names."""
+    safe = "".join(
+        ch if ch.isascii() and (ch.isalnum() or ch in "-_.") else "_" for ch in cell_id
+    )
+    if len(safe) <= _STEM_LIMIT:
+        return safe
+    digest = hashlib.sha256(cell_id.encode("utf-8")).hexdigest()[:16]
+    return f"{safe[: _STEM_LIMIT - len(digest) - 1]}-{digest}"
 
 
 def write_cell(out_dir: Path, cell_id: str, result: CellResult) -> Path:
@@ -40,7 +59,7 @@ def write_cell(out_dir: Path, cell_id: str, result: CellResult) -> Path:
             "detail": result.reason,
         }
     ]
-    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in cell_id)
+    safe = file_stem(cell_id)
     text = json.dumps(rows, indent=1, sort_keys=True) + "\n"
     # Two cells can share an id (pairwise rows that collapse to one config) or
     # sanitize to one name: never overwrite, take the next free ``~N`` name.

@@ -271,7 +271,10 @@ def _missing_tools() -> list[str]:
 
 
 def _gcc(*args: str) -> None:
-    proc = subprocess.run(["gcc", *args], capture_output=True, text=True)
+    # Not every GCC build passes --build-id by itself (conda-forge's does not).
+    proc = subprocess.run(
+        ["gcc", "-Wl,--build-id", *args], capture_output=True, text=True
+    )
     assert proc.returncode == 0, (args, proc.stderr)
 
 

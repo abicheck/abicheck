@@ -18,6 +18,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ...._compiler_options import explicit_target_triple
+from ....dumper_clang_errors import _streaming_prune_enabled
 from ....errors import SnapshotError
 from ....model.callback_noexcept import CallableQualifier
 from ....model.execution_cache import memoized
@@ -25,6 +26,7 @@ from ....model.file_revision import content_witness
 from ....model.inline_reach import InlineReach
 from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
+from ....storage.ast_handoff import current_ast_handoff
 from ... import cache_dep_manifest
 from ...declaration_provenance import build_public_set
 from ...dependency_header_roots import dependency_header_predicate
@@ -621,7 +623,12 @@ def join_clang_semantics(
             inline_reach,
             source_names,
         )
+    # The header graph's clang may be parsing these headers right now.
+    handoff = current_ast_handoff()
+    stored_as: list[str] = []
     try:
+        if handoff is not None:
+            handoff.wait_stored()
         with cache_dep_manifest.recording() as clang_parse:
             clang_root, _kind, _force_cpp = clang_header_dump(
                 headers,
@@ -640,6 +647,7 @@ def join_clang_semantics(
                 # auxiliary AST in the primary backend's graph handoff
                 # retains a second compiler tree through CastXML binding.
                 memoize=False,
+                _surface_key_out=stored_as,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(
@@ -713,6 +721,10 @@ def join_clang_semantics(
         else None
     )
     deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}
+    if handoff is not None and stored_as and not _streaming_prune_enabled():
+        handoff.offer(
+            ast_cache_store(stored_as[0], "clang").path(stored_as[0]), clang_root
+        )
     del clang_root
     root = restore_deferred_type_spellings(root, deferred_types)
     deps = clang_parse.manifest()

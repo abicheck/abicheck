@@ -191,6 +191,35 @@ def test_only_a_scored_finding_counts_as_a_break(kind: str, status: str | None) 
         assert tot["non_breaking"] == {kind + rcc.NOT_EVALUATED_SUFFIX: 2}
 
 
+@pytest.mark.parametrize("rule", ["binary_gated_api_break", None, ""])
+@pytest.mark.parametrize(
+    "decision",
+    ["COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING", None],
+)
+@pytest.mark.parametrize("kind", _KINDS)
+def test_only_a_named_rule_lowers_a_break(
+    kind: str, decision: str | None, rule: str | None
+) -> None:
+    """A finding is not a break when, and only when, the report scored it lower
+    and says by which rule. Anything unexplained keeps failing the pair."""
+    from abicheck.checker_policy import API_BREAK_KINDS, BREAKING_KINDS, ChangeKind
+
+    change = {
+        "kind": kind,
+        "compatibility_evaluation_status": "EVALUATED",
+        "compatibility_decision": decision,
+        "modulation_rule": rule,
+    }
+    lib = rcc.summarize_report({"verdict": "X", "changes": [change]})
+    tot = rcc.pair_totals({"libraries": {"lib.so": lib}})
+    intrinsic = ChangeKind(kind) in BREAKING_KINDS | API_BREAK_KINDS
+    lowered = bool(rule) and str(decision).startswith("COMPATIBLE")
+    assert tot["breaking"] + tot["api_break"] == int(intrinsic and not lowered)
+    # Lowered or not, the finding is still counted, so a flood shows as drift.
+    if intrinsic and lowered:
+        assert tot["non_breaking"] == {kind + rcc.DEMOTED_SUFFIX: 1}
+
+
 def test_scoring_matrix_is_not_vacuous() -> None:
     from abicheck.checker_policy import BREAKING_KINDS, ChangeKind
 

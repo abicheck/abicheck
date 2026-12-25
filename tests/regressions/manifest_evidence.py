@@ -1054,8 +1054,10 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "were not wired into any run, and an export map was compared by "
             "path. When only one side knows its targets, neither is narrowed."
         ),
-        fixed_by=(2407,),
+        # 2424: a pack given to `compare` itself was attributed to no target.
+        fixed_by=(2407, 2424),
         seed_tests=(
+            "tests/test_export_policy_evidence.py",
             "tests/test_build_target_scope.py",
             "tests/test_build_flags_and_configure_args.py",
             "tests/test_real_build_systems.py",

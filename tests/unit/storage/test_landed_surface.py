@@ -105,6 +105,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.clang_vtable_base_migration",
     "abicheck.storage.decode_memo",
     "abicheck.storage.cross_process_lock",
+    "abicheck.storage.ast_handoff",
     "abicheck.storage.tu_parse_store",
     "abicheck.storage.header_observation_cache",
     "abicheck.storage.wire_extensions",

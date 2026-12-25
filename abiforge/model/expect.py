@@ -229,13 +229,18 @@ class BinaryLicence:
     the expectation's ``verdict_max`` rises to ``verdict_max`` (the RISK-level
     finding the fact entails is honest); while it does not, the strict
     expectation stands and a finding of that level is a false positive.
+
+    ``side_effect`` marks a fact that is not the edit's own: a neighbour the
+    linker moved, say. It is confirmed in the binary whether or not the
+    configuration can show the edit, so it also licenses an unobservable one.
     """
 
     fact: str
     verdict_max: str
+    side_effect: bool = False
 
     def apply(self, exp: Expectation, facts: Mapping[str, bool]) -> Expectation:
-        if not facts.get(self.fact) or not exp.observable:
+        if not facts.get(self.fact) or not (exp.observable or self.side_effect):
             return exp
         if exp.verdict_max is not None and (
             VERDICT_RANK[exp.verdict_max] >= VERDICT_RANK[self.verdict_max]

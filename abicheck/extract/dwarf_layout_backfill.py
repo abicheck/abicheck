@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from ..dwarf_metadata import DwarfMetadata
     from ..dwarf_unified import DwarfSession
     from ..elf_metadata import ElfMetadata
-    from ..model.dwarf_facts import AdvancedDwarfMetadata, StructLayout
+    from ..model.dwarf_facts import AdvancedDwarfMetadata, StructLayout, ToolchainInfo
     from ..model.semantic_ir import SemanticIR
     from .headers.manifest import ElfHeaderAstResult
 
@@ -404,11 +404,12 @@ def resolve_snapshot_layout_coherence(
 def compiled_packed_bitfields(
     records: list[RecordType], metadata: DwarfMetadata
 ) -> list[RecordType]:
-    """Use a compiled layout for a corroborated GCC packed bit-field struct.
+    """Use a compiled layout for a corroborated packed bit-field struct.
 
-    CastXML uses Clang's allocation unit at an unnamed zero-width barrier.
-    GCC can round to a byte instead. Compare the entire named member sequence
-    including widths and type spellings before using any physical offset.
+    At ``-fpack-struct=1`` Clang (and CastXML) rounds an unnamed zero-width
+    barrier up to its type's allocation unit; GCC can round to a byte instead.
+    Compare the entire named member sequence including widths and type
+    spellings before using any physical offset.
     """
     from collections import Counter
 
@@ -474,6 +475,26 @@ def compiled_packed_bitfields(
     return result
 
 
+def _packs_bitfields_unlike_the_header_compiler(
+    ast_producer: str | None, toolchain: ToolchainInfo
+) -> bool:
+    """Whether the header layout came from the other compiler family than the
+    binary, for a build that may be packed.
+
+    CastXML lays records out as Clang does. GCC records ``-fpack-struct`` in
+    its producer string, so its absence there is an answer; Clang records no
+    switches, so for a Clang build only a producer that does record them can
+    say the build was not packed.
+    """
+    if ast_producer == "castxml":
+        return toolchain.compiler == "GCC" and "-fpack-struct=1" in toolchain.abi_flags
+    if ast_producer == "gcc-experimental":
+        return toolchain.compiler == "clang" and (
+            not toolchain.records_switches or "-fpack-struct=1" in toolchain.abi_flags
+        )
+    return False
+
+
 def reconcile_packed_c_layout(
     ast_result: ElfHeaderAstResult,
     records: list[RecordType],
@@ -482,16 +503,17 @@ def reconcile_packed_c_layout(
     lang: str | None,
     debug_format: str | None,
 ) -> tuple[list[RecordType], SemanticIR | None]:
-    """Reconcile header and IR sizes only for a host GCC packed C build."""
+    """Reconcile header and IR sizes for a host packed C build whose headers
+    were laid out by the other compiler family."""
     header_ir = ast_result.semantic_ir
     if (
         lang == "c"
-        and ast_result.ast_producer == "castxml"
         and ast_result.frontend_context_kind != "device"
         and debug_format not in ("btf", "ctf")
         and dwarf_adv is not None
-        and dwarf_adv.toolchain.compiler == "GCC"
-        and "-fpack-struct=1" in dwarf_adv.toolchain.abi_flags
+        and _packs_bitfields_unlike_the_header_compiler(
+            ast_result.ast_producer, dwarf_adv.toolchain
+        )
     ):
         records = compiled_packed_bitfields(records, dwarf_meta)
         from ..model.semantic_ir_record_layout import with_restated_record_layouts

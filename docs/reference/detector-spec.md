@@ -280,7 +280,7 @@ One row per `ChangeKind` (487 total). Columns fuse the verdict partition (`check
 | `public_dependency_role_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_dependency_role_changed` | — |
 | `public_dependency_role_unknown` | quality | `COMPATIBLE` | `warning` | L5 | `public_dependency_role_unknown` | — |
 | `public_macro_removed` | api_break | `API_BREAK` | `warning` | L4 | `public_macro_removed` | [case156](examples/case156_public_macro_removed.md) |
-| `public_macro_value_changed` | api_break | `API_BREAK` | `warning` | L2 | `public_macro_value_changed` | — |
+| `public_macro_value_changed` | api_break | `API_BREAK` | `warning` | L2 | `public_macro_value_changed` | [case214](examples/case214_calling_convention_macro_redefined_after_use.md) |
 | `public_not_exported` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_not_exported` | [case150](examples/case150_xcheck_export_public_pair.md) |
 | `public_reachability_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_reachability_changed` | — |
 | `public_surface_grew` | informational | `COMPATIBLE` | `warning` | L2 | `public_surface_grew` | — |

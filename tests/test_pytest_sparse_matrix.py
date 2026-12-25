@@ -165,7 +165,8 @@ def _collect(tmp_path: Path, mode: str, suite: str = _SUITE) -> tuple[int, dict,
         env={
             **os.environ,
             "ABICHECK_TEST_MATRIX": mode,
-            "ABICHECK_TEST_SLICE": "",  # a pull request's CI sets it
+            # The pull request's own slice would thin the inner run as well.
+            "ABICHECK_TEST_SLICE": "",
             "PYTEST_ADDOPTS": "",
             "PYTHONPATH": str(REPO_ROOT),
         },

@@ -690,6 +690,30 @@ def test_cells_sharing_an_id_keep_every_pair_file(tmp_path: Path) -> None:
     assert sorted(r["op"] for r in load(tmp_path)) == ["four", "one", "three", "two"]
 
 
+@pytest.mark.parametrize("length", [1, 199, 200, 201, 260, 5000])
+def test_a_cell_of_any_id_length_is_written_under_its_own_name(
+    tmp_path: Path, length: int
+) -> None:
+    """The weekly tier's ids name every consumer. A file system takes 255 bytes
+    a name; ids that agree up to their last character still get two files."""
+    ids = ["a" * (length - 1) + last for last in ("x", "y")]
+    paths = [
+        write_cell(tmp_path, i, CellResult(i[-1], "s", _cfg(), "unavailable", "why"))
+        for i in ids
+    ]
+    assert len({p.name for p in paths}) == 2
+    assert all(len(p.name.encode()) <= 255 for p in paths)
+    assert sorted(r["op"] for r in load(tmp_path)) == ["x", "y"]
+
+
+@pytest.mark.parametrize("cell_id", ["é" * 150, "漢" * 150, "a/b" * 80])
+def test_a_non_ascii_id_is_measured_in_bytes(tmp_path: Path, cell_id: str) -> None:
+    path = write_cell(
+        tmp_path, cell_id, CellResult("o", "s", _cfg(), "unavailable", "why")
+    )
+    assert path.exists() and len(path.name.encode()) <= 255
+
+
 def test_the_summary_keeps_a_hyphenated_toolchain_id() -> None:
     rows = [
         {

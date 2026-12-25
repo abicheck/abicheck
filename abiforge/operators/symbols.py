@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from abiforge.model.config import Config, StdRange
-from abiforge.model.expect import Rule
+from abiforge.model.expect import BinaryLicence, Rule
 from abiforge.model.opkit import _REMOVED, Edit, EditOp, _set
 
 __all__ = ["SYMBOL_OPERATORS"]
@@ -139,6 +139,13 @@ _EXPORTS = (
         ),
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
+        # Exported or not, the new variable takes room in .data, and an exported
+        # neighbour can land on a less aligned address. Saying so is honest.
+        licences=(
+            BinaryLicence(
+                "exported_object_less_aligned", "COMPATIBLE", side_effect=True
+            ),
+        ),
         constructs=("variable",),
         edit_classes=("variable/export_declaration_mismatch",),
     ),

@@ -115,6 +115,36 @@ def _runtime_floors(lib: Path) -> dict[tuple[str, str], tuple[int, ...]]:
     return floors
 
 
+def _exported_object_addresses(lib: Path) -> dict[str, int]:
+    """Each exported ELF data object's address, by unversioned name; ``{}`` when
+    ``nm`` cannot say."""
+    try:
+        out = subprocess.run(
+            ["nm", "-D", "--defined-only", "-P", str(lib)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    addresses: dict[str, int] = {}
+    for line in out.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] in "BDGRSVu":
+            addresses[fields[0].split("@", 1)[0]] = int(fields[2], 16)
+    return addresses
+
+
+def _an_object_sits_less_aligned(old: Path, new: Path) -> bool:
+    """Whether an object both libraries export moved to an address a smaller
+    power of two divides."""
+    before, after = _exported_object_addresses(old), _exported_object_addresses(new)
+    return any(
+        0 < (after[name] & -after[name]) < (before[name] & -before[name])
+        for name in before.keys() & after.keys()
+    )
+
+
 def binary_facts(old: Path, new: Path) -> dict[str, bool]:
     """The named facts one rebuild pair shows; ``{}`` when they cannot be read.
 
@@ -134,6 +164,8 @@ def binary_facts(old: Path, new: Path) -> dict[str, bool]:
         before, after = _runtime_floors(old), _runtime_floors(new)
         if any(after[key] > before[key] for key in before.keys() & after.keys()):
             facts["runtime_floor_raised"] = True
+        if _an_object_sits_less_aligned(old, new):
+            facts["exported_object_less_aligned"] = True
     return facts
 
 

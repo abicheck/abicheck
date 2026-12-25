@@ -860,6 +860,7 @@
       "edit_corpus:pr"
     ],
     "public_macro_value_changed": [
+      "catalog:case214_calling_convention_macro_redefined_after_use",
       "edit_corpus:pr",
       "edit_corpus:sycl"
     ],

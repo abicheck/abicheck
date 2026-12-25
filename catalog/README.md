@@ -42,11 +42,11 @@ The catalog drives abicheck's benchmark and serves as an encyclopedia of ABI pit
 | Verdict | Count | `checker_policy.py` set | Icon |
 |---------|-------|-------------------------|------|
 | BREAKING | 115 | `BREAKING_KINDS` | 🔴 |
-| API_BREAK | 26 | `API_BREAK_KINDS` | 🟠 |
+| API_BREAK | 27 | `API_BREAK_KINDS` | 🟠 |
 | COMPATIBLE_WITH_RISK | 36 | `RISK_KINDS` | 🟡 |
 | COMPATIBLE (addition) | 12 | `ADDITION_KINDS` | 🟢 |
 | COMPATIBLE (quality) | 21 | `QUALITY_KINDS` | 🟡 |
-| NO_CHANGE | 17 | — | ✅ |
+| NO_CHANGE | 16 | — | ✅ |
 | Bundle (multi-binary) | 5 | see [Multi-binary analysis](../docs/use/multi-binary.md) | 🔵 |
 <!-- END GENERATED: verdict-distribution -->
 
@@ -472,7 +472,7 @@ Expected non-pass buckets are already represented in `ground_truth.json`:
 | [211](cases/case211_return_pointee_gained_const/README.md) | Return Pointee Gained `const` | API Break | 🟠 API_BREAK |
 | [212](cases/case212_calling_convention_macro_undefined_after_use/README.md) | Calling Convention Macro `#undef`'d After Use | Breaking | 🔴 BREAKING |
 | [213](cases/case213_calling_convention_function_like_macro_changed/README.md) | Calling Convention via a Function-Like Macro | Breaking | 🔴 BREAKING |
-| [214](cases/case214_calling_convention_macro_redefined_after_use/README.md) | Convention Macro Redefined After Use (Negative Control) | No Change | ✅ NO_CHANGE |
+| [214](cases/case214_calling_convention_macro_redefined_after_use/README.md) | Convention Macro Redefined After Use (Negative Control) | API Break | 🟠 API_BREAK |
 | [215](cases/case215_return_double_pointer_lost_const/README.md) | Returned Double Pointer Lost `const` | API Break | 🟠 API_BREAK |
 | [216](cases/case216_overload_added_beside_initializer_list/README.md) | Overload Added Beside an `initializer_list` Overload | Addition | 🟢 COMPATIBLE |
 | [217](cases/case217_export_loss_weak_binding_demoted/README.md) | WEAK export loss demoted to a risk by a `binding: weak` rule | Breaking | 🔴 BREAKING |

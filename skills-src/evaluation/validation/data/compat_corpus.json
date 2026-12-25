@@ -14,7 +14,93 @@
       "expected_break_kinds": [],
       "ground_truth_source": "data/manifest.json[pair=T1_tbb_minor].expectation",
       "ground_truth_note": "minor within oneTBB 2021 series (libtbb.so.12)",
-      "prior_observation": "data/results.json: 3 libraries, 351 breaking findings in the recorded run_matrix.v2 run"
+      "prior_observation": "data/results.json: 3 libraries, 351 breaking findings in the recorded run_matrix.v2 run",
+      "suppressions": [
+        {
+          "symbol": "tbb::detail::d0::exception_id::bad_task_handle",
+          "change_kind": "enum_member_removed",
+          "reason": "The enumerator existed only with the preview macro __TBB_PREVIEW_TASK_GROUP_EXTENSIONS, and the enum is the argument of the library-internal r1::throw_exception.",
+          "source": "oneTBB v2021.5.0 include/oneapi/tbb/detail/_exception.h (\"#if __TBB_PREVIEW_TASK_GROUP_EXTENSIONS\" around bad_task_handle)"
+        },
+        {
+          "symbol": "tbb::detail::d0::exception_id::bad_task_handle_wrong_task_group",
+          "change_kind": "enum_member_removed",
+          "reason": "The enumerator existed only with the preview macro __TBB_PREVIEW_TASK_GROUP_EXTENSIONS, and the enum is the argument of the library-internal r1::throw_exception.",
+          "source": "oneTBB v2021.5.0 include/oneapi/tbb/detail/_exception.h (\"#if __TBB_PREVIEW_TASK_GROUP_EXTENSIONS\" around bad_task_handle)"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context::task_group_context_version::gold_2021U1",
+          "change_kind": "enum_member_removed",
+          "reason": "No released header writes this value: 2021.5 and 2021.9 both construct the context with version 1. The new enum keeps 1 as \"unused\" so \"that new versions, if any, will not clash with previously used ones\".",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context::task_group_context_version"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context",
+          "change_kind": "type_field_type_changed",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context",
+          "change_kind": "type_field_offset_changed",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context",
+          "change_kind": "type_field_removed",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context",
+          "change_kind": "type_field_added",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context",
+          "change_kind": "internal_type_leaks_via_public_api",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context::context_traits",
+          "change_kind": "type_field_offset_changed",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context::context_traits",
+          "change_kind": "type_field_removed",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context::context_traits",
+          "change_kind": "internal_type_leaks_via_public_api",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context"
+        },
+        {
+          "symbol": "tbb::detail::d1::task_group_context::lifetime_state",
+          "change_kind": "internal_type_leaks_via_public_api",
+          "reason": "Client code never reads the changed fields. The inline part of task_group_context touches only my_version, my_name, my_actual_context and the traits fp_settings, concurrent_wait and bound, whose places did not change; every state byte is written and read inside the library, through r1::initialize, r1::destroy, r1::reset and r1::is_group_execution_cancelled. The removed proxy trait was set only by a constructor behind __TBB_PREVIEW_TASK_GROUP_EXTENSIONS.",
+          "source": "oneTBB v2021.5.0 and v2021.9.0 include/oneapi/tbb/task_group.h, class task_group_context (lifetime_state renamed to state)"
+        },
+        {
+          "symbol": "tbb::detail::r1::thread_data",
+          "change_kind": "type_field_type_changed",
+          "reason": "r1 is the library's implementation namespace. thread_data is defined in src/tbb and in no installed header; clients see it only as an opaque pointer.",
+          "source": "oneTBB v2021.9.0 src/tbb/thread_data.h, class thread_data"
+        },
+        {
+          "symbol": "tbb::detail::r1::thread_data",
+          "change_kind": "internal_type_leaks_via_public_api",
+          "reason": "r1 is the library's implementation namespace. thread_data is defined in src/tbb and in no installed header; clients see it only as an opaque pointer.",
+          "source": "oneTBB v2021.9.0 src/tbb/thread_data.h, class thread_data"
+        }
+      ]
     },
     {
       "pair": "T2_tbb_series",
@@ -42,7 +128,15 @@
       "expected_break_kinds": [],
       "ground_truth_source": "data/manifest.json[pair=T3_tbb_patch].expectation",
       "ground_truth_note": "patch within 2022 series",
-      "prior_observation": "data/results.json: 3 libraries, 0 breaking findings in the recorded run_matrix.v2 run"
+      "prior_observation": "data/results.json: 3 libraries, 0 breaking findings in the recorded run_matrix.v2 run",
+      "suppressions": [
+        {
+          "symbol": "MallocInitializeITT",
+          "change_kind": "func_removed",
+          "reason": "A hook tbbmalloc calls on itself to load the ITT profiler. No installed header declares it, the project's export list does not name it, and neither libtbb nor libtbbmalloc_proxy of either package imports it; the 2022.0.0 build exported it by accident.",
+          "source": "oneTBB v2022.0.0 and v2022.3.0 src/tbbmalloc/frontend.cpp (definition), src/tbbmalloc/tbbmalloc.cpp (only caller), src/tbbmalloc/def/lin64-tbbmalloc.def (not listed)"
+        }
+      ]
     },
     {
       "pair": "P1_protobuf_patch",
