@@ -40,10 +40,8 @@ def _name(record: RecordType) -> str:
 
 
 def _members(record: RecordType) -> _Members:
-    return (
-        tuple((f.name, f.type) for f in record.fields),
-        tuple(resolved_fact_value(record.bases_fact, [])),
-    )
+    bases: list[str] = resolved_fact_value(record.bases_fact, [])
+    return tuple((f.name, f.type) for f in record.fields), tuple(bases)
 
 
 def _stands_for(types: Iterable[RecordType]) -> dict[str, set[str]]:

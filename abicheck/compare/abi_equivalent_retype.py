@@ -94,6 +94,8 @@ _RETYPE_KINDS = frozenset(
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         ChangeKind.FUNC_RETURN_CHANGED,
         ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+        # A union names its alternatives as a struct does its fields.
+        ChangeKind.UNION_FIELD_TYPE_CHANGED,
         # The DWARF layout tier's spelling of a field retype (type_layout_diff):
         # its change names the record and the field the same way.
         ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
@@ -502,6 +504,7 @@ def _retyped(
         return _function_retype(change, index)
     if change.kind in (
         ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+        ChangeKind.UNION_FIELD_TYPE_CHANGED,
         ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
     ):
         return _field_retype(change, old, new, index)

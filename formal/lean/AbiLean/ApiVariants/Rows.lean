@@ -24,7 +24,10 @@ def Case.standard (_ : Case) (o : Outcome) : Outcome := o
 
 def Case.carried (c : Case) : Option Outcome :=
   (AbiLean.ApiBasis.rows.find? fun r => r.cls = c.cls && r.edit = c.newType).map
-    fun r => c.standard { old := r.old, rebuilt := r.rebuilt }
+    -- A program may hold a copy of the library's object, made by the linker, or
+    -- find it aligned by luck: a run need not show what changed in the library's.
+    fun r => c.standard
+      { old := r.old, rebuilt := r.rebuilt, shown := c.construct ≠ "variable" }
 
 def Case.outcome (c : Case) : Option Outcome := do
   if c.type = "-" then c.carried

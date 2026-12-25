@@ -159,12 +159,10 @@ def basis_rows(cls: str, strength: int) -> tuple[Instance, ...]:
         stds = CXX[CXX.index(since(cls)) :]
         if basis()[cls][0].lang == "c":
             stds = C if c_only(cls) else (*CXX, *C)
+            # A header C can read has one scope, in C++ too.
+            contexts = ("global",)
 
-    def one_scope_in_c(chosen: Mapping[str, str]) -> bool:
-        return chosen["context"] == "global" or chosen["std"].startswith("c++")
-
-    checks = [(("context", "std"), one_scope_in_c)]
-    rows = cover({"context": contexts, "std": stds}, checks, strength)
+    rows = cover({"context": contexts, "std": stds}, (), strength)
     name = basis()[cls][1].name if cls in basis() else "-"
     return tuple(Instance(cls, new_type=name, context=c, std=s) for c, s in rows)
 

@@ -56,6 +56,18 @@ _CONSTRAINTS = {
 }
 
 
+#: Every C++ library uses the runtime from the start, as real ones do: without
+#: it, the first virtual function would also be the first import of libstdc++.
+_RUNTIME = """
+namespace {
+struct VBase { virtual ~VBase() {} virtual int get() = 0; };
+struct VNext : VBase { int get() { return 1; } };
+struct VLast : virtual VNext {};
+__attribute__((used)) VBase *volatile v_kept = new VLast;
+}
+"""
+
+
 class BuildProblem(Exception):
     """A release or the client of the old one does not build: a generator defect."""
 
@@ -88,7 +100,10 @@ def build(pair: Pair, side: int, where: Path, compiler: str, std: str) -> Side:
     header = where / "lib.h"
     header.write_text(f"#pragma once\n{pair.header[side]}\n", encoding="utf-8")
     source = where / f"lib.{ext}"
-    source.write_text(f'#include "lib.h"\n{pair.source[side]}\n', encoding="utf-8")
+    runtime = _RUNTIME if ext == "cpp" else ""
+    source.write_text(
+        f'#include "lib.h"\n{pair.source[side]}\n{runtime}', encoding="utf-8"
+    )
     so = where / "libv.so"
     cmd = [*_command(compiler, std), "-O2", "-w", "-shared", "-fPIC", "-s"]
     # A noexcept function that calls back would import the exception runtime:

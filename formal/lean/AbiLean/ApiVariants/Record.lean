@@ -118,7 +118,9 @@ def View.shows (new old : View) : Bool :=
       | some (_, o', u) => (o ≠ o' && t ≠ .nullp) || !loose t u
       | none => t ≠ .nullp
 
-def Rec.reads (cxx : Bool) (old new : Rec) (reads : List String) (writes : Bool) : Rebuilt :=
+/-- `keyed`: the client writes the record's name, which C does with its key. -/
+def Rec.reads (cxx keyed : Bool) (old new : Rec) (reads : List String) (writes : Bool) :
+    Rebuilt :=
   let seen := (old.members.filter fun m => reads.contains m.role).map fun m =>
     match new.members.find? fun n => n.name = m.name with
     | none => none
@@ -128,7 +130,7 @@ def Rec.reads (cxx : Bool) (old new : Rec) (reads : List String) (writes : Bool)
         | .array a n, .array b k => if n = k then readBack cxx (.array a n) (.array b k)
             else init cxx a b
         | t, u => readBack cxx t u
-  if !new.visible || (!cxx && old.over ≠ new.over) || seen.any Option.isNone then .rejects
+  if !new.visible || (keyed && old.over ≠ new.over) || seen.any Option.isNone then .rejects
   else if seen.all (· = some true) then .accepts else .differs
 
 def reaches (cxx over : Bool) : List String :=
@@ -141,7 +143,10 @@ def Rec.worst (cxx : Bool) (old new : Rec) (reads : List String) : String :=
   if (reaches cxx old.over).any fun reach =>
       !(new.view reach reads).serves (old.view reach reads) then "breaks"
   else if (all old Ty.defaultable && !all new Ty.defaultable) ||
-      (all old Ty.assignable && !all new Ty.assignable) then "rejects"
+      (all old Ty.assignable && !all new Ty.assignable) ||
+      -- `= {v}` initializes the first member of a union.
+      (old.over && (old.members.head?.map (·.role)) ≠ (new.members.head?.map (·.role)))
+    then "rejects"
   else "accepts"
 
 def changed (cxx : Bool) (reach : String) (old new : Rec) (reads : List String)
@@ -150,7 +155,8 @@ def changed (cxx : Bool) (reach : String) (old new : Rec) (reads : List String)
   let after := new.view reach reads
   { old := if after.serves before then .keeps else .breaks
     shown := after.shows before
-    rebuilt := old.reads cxx new reads writes
+    rebuilt := old.reads cxx (!cxx && ["object", "parameter", "result"].contains reach)
+      new reads writes
     others := old.worst cxx new reads }
 
 /-! ## Rules for every operand type -/

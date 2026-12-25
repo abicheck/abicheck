@@ -76,13 +76,13 @@ from .names import (
 )
 from .native_record_layout import native_call_trait, native_layout
 from .record_traits import standard_layout, trivially_copyable
+from .object_cv import object_cv
 from .scope import scope_path
 from .specialization import specialization_declared
 from .specialization_names import complete_specialization_leaf
 from .template_records import friend_templates, template_records
 from .type_resolution import (
     qualified_type_name,
-    resolve_cv_restrict,
     type_identities,
     type_name,
 )
@@ -429,7 +429,7 @@ def parse_record_fields(ctx: CastxmlParserContext, el: Any) -> list[TypeField]:
         # const int T; struct S { T x; };`) renders as the bare alias
         # name ("T"), which a spelling-based regex could never see
         # through (Codex review, PR #582).
-        field_const, field_volatile, _ = resolve_cv_restrict(ctx, field_type_id)
+        field_const, field_volatile = object_cv(ctx, field_type_id)
         fields.append(
             TypeField(
                 name=child_name,
@@ -519,7 +519,7 @@ def expand_anonymous_field(
         bitfield_bits, is_bitfield = parse_bitfield_bits(inner.get("bits"))
         inner_type_id = inner.get("type", "")
         inner_type = type_name(ctx, inner_type_id)
-        inner_const, inner_volatile, _ = resolve_cv_restrict(ctx, inner_type_id)
+        inner_const, inner_volatile = object_cv(ctx, inner_type_id)
         result.append(
             TypeField(
                 name=inner_name,

@@ -438,6 +438,14 @@ class RenamedTypes:
         names = self._lookup()
         return names.old.spell(before) == names.new.spell(after)
 
+    def one_type(self, before: str, after: str) -> bool:
+        """Whether a slot of type *before* that becomes *after* keeps its type:
+        a rename, or a class that enters or leaves an inline namespace. Users
+        write the same name for it, and a slot that is compared is in no
+        symbol. CastXML also spells the namespace only for a class that has a
+        member function."""
+        return self.alike(before, after) or self.respelled(before, after)
+
     def _lookup(self) -> _Names:
         if self._names is None:
             old, new = self._snapshots
