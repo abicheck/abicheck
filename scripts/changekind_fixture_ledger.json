@@ -1,9 +1,9 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 487,
+    "total_kinds": 489,
     "backed": 361,
-    "unbacked": 126
+    "unbacked": 128
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -1643,6 +1643,7 @@
     "fortran_module_name_removed",
     "fortran_module_procedure_changed",
     "fortran_module_record_components_changed",
+    "func_became_consteval",
     "generated_file_dependency_unstable",
     "generated_header_changed",
     "generated_header_reaches_public_api",
@@ -1685,6 +1686,7 @@
     "pe_ordinal_retargeted",
     "pie_disabled",
     "platform_baseline_floor_raised",
+    "public_constant_form_changed",
     "public_dependency_role_changed",
     "public_dependency_role_unknown",
     "public_reachability_changed",
