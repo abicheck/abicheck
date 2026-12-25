@@ -20,6 +20,7 @@ from typing import Any
 
 from .change_summary import ChangeSummary
 from .evidence_summary import EvidenceSummary
+from .markdown_text import md_text
 
 
 @dataclass
@@ -408,6 +409,16 @@ def escape_cell(value: object) -> str:
         .replace("\n", " ")
         .strip()
     )
+
+
+def escape_prose(value: object) -> str:
+    """*value* as text outside a code span, readable as written.
+
+    :func:`escape_cell` is for the inside of a code span, where GitHub shows
+    ``<`` literally. Outside one, GitHub reads ``<surface>`` or the ``<int>``
+    of ``Box<int>`` as an HTML tag and drops it.
+    """
+    return md_text(value, table=True)
 
 
 #: ``recommended_action`` values of a finding nothing has to be fixed for.

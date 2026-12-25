@@ -42,6 +42,7 @@ from .report.pr_comment_model import (
     CommentModel as CommentModel,
     Finding as Finding,
     escape_cell as escape_cell,
+    escape_prose as escape_prose,
     explanation_fields as explanation_fields,
 )
 
@@ -150,7 +151,7 @@ def _component_tag(f: Finding) -> str:
     target reported this* is identity, not detail -- a row that loses it
     stops being attributable at all.
     """
-    return f"<br><sub>{escape_cell(f.component)}</sub>" if f.component else ""
+    return f"<br><sub>{escape_prose(f.component)}</sub>" if f.component else ""
 
 
 def _severity_levels(report: dict[str, object]) -> dict[str, str]:

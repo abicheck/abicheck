@@ -66,6 +66,8 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
             # rendering back as a CommonMark reader sees it (prose, code
             # spans, table cells, demangled names).
             "tests/unit/report/test_renderer_parity_matrix.py",
+            # The PR comment, read back the same way.
+            "tests/test_report_reads_as_written.py",
         ),
         # `()` and not `("cli",)`: both seed tests call the renderers and the
         # escaper directly, never through Click or `abicheck.service`. A
@@ -86,7 +88,7 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
             # the escaper but no seed test drives a hostile value through
             # it, so listing it here would overstate coverage -- recorded as
             # a known gap below instead (CodeRabbit review).
-            "renderer": ("audit-findings-table", "markdown", "review"),
+            "renderer": ("audit-findings-table", "markdown", "review", "pr-comment"),
         },
         known_gaps=(
             KnownGap(
@@ -697,6 +699,9 @@ REPORT_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_c_selector_assurance.py",
             "tests/test_analysis_assurance_implicit_depth.py",
             "tests/test_header_exclusion_primitives.py",
+            # A tag counted as a file, a depth understated, one declaration
+            # counted once per library sharing its header.
+            "tests/test_report_reads_as_written.py",
         ),
         public_surfaces=(
             "summary.change_inventory",

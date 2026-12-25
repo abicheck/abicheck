@@ -102,8 +102,12 @@ class EvidenceSummary:
     #: ``"high"``/``"medium"``/``"low"``… exactly as the producer stated it,
     #: or ``None`` when the report carries none. Never defaulted.
     confidence: str | None = None
-    #: The single headline analysis depth (``evidence_tier``), or ``None``.
+    #: The headline binary/header tier (``evidence_tier``), or ``None``. Its
+    #: vocabulary ends at ``header_aware``: it cannot state a deeper run.
     evidence_tier: str | None = None
+    #: The depth the run reached (``analysis_assurance.effective_depth``), in
+    #: the ``--depth`` vocabulary, or ``None`` when the report states none.
+    effective_depth: str | None = None
     #: Every evidence source the comparison actually had.
     evidence_tiers: tuple[str, ...] = ()
     #: The producer's ``coverage_warnings`` **minus** the routine
@@ -121,6 +125,12 @@ class EvidenceSummary:
     #: ``NOT_EVALUATED`` finding, an unresolved public surface). Always a
     #: limitation a maintainer must act on.
     analysis_caveats: tuple[str, ...] = ()
+
+    @property
+    def analysis_depth(self) -> str | None:
+        """The depth to state: the one reached, else the headline tier of a
+        report that carries no assurance block."""
+        return self.effective_depth or self.evidence_tier
 
     @property
     def has_limitations(self) -> bool:
@@ -149,7 +159,7 @@ class EvidenceSummary:
     def is_empty(self) -> bool:
         return not (
             self.confidence
-            or self.evidence_tier
+            or self.analysis_depth
             or self.evidence_tiers
             or self.coverage_warnings
             or self.detector_gaps
@@ -232,6 +242,31 @@ def _str_tuple(value: object) -> tuple[str, ...]:
     return tuple(str(v) for v in value if v is not None and str(v).strip())
 
 
+#: ``layer_coverage`` states of a layer the comparison had facts from.
+_COLLECTED = frozenset({"present", "partial"})
+
+
+def _source_layers(report: Mapping[str, object]) -> tuple[str, ...]:
+    """The collected L3/L4/L5 layers. ``evidence_tiers`` lists only the
+    binary, debug-info and header sources; the rest is in ``layer_coverage``,
+    whose tokens (``L4_source_abi``) are reduced to the ``L4`` label key."""
+    rows = report.get("layer_coverage")
+    if not isinstance(rows, list):
+        return ()
+    tokens = (
+        str(row.get("layer") or "").split("_", 1)[0]
+        for row in rows
+        if isinstance(row, Mapping) and row.get("status") in _COLLECTED
+    )
+    return tuple(dict.fromkeys(t for t in tokens if t in ("L3", "L4", "L5")))
+
+
+def _effective_depth(report: Mapping[str, object]) -> str | None:
+    assurance = report.get("analysis_assurance")
+    depth = assurance.get("effective_depth") if isinstance(assurance, Mapping) else None
+    return depth if isinstance(depth, str) and depth else None
+
+
 def evidence_summary(report: Mapping[str, object]) -> EvidenceSummary:
     """Project one serialized report's evidence facts. Reads only."""
     confidence = report.get("confidence")
@@ -245,7 +280,12 @@ def evidence_summary(report: Mapping[str, object]) -> EvidenceSummary:
         if isinstance(confidence, str) and confidence
         else None,
         evidence_tier=str(tier) if isinstance(tier, str) and tier else None,
-        evidence_tiers=_str_tuple(report.get("evidence_tiers")),
+        effective_depth=_effective_depth(report),
+        evidence_tiers=tuple(
+            dict.fromkeys(
+                (*_str_tuple(report.get("evidence_tiers")), *_source_layers(report))
+            )
+        ),
         coverage_warnings=material,
         detector_disablement_warnings=disablement,
         detector_gaps=gaps,

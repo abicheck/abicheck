@@ -35,7 +35,7 @@ whose size it can state exactly.
 
 from __future__ import annotations
 
-from .pr_comment_base import CommentModel, escape_cell
+from .pr_comment_base import CommentModel, escape_cell, escape_prose
 from .report.analysis_caveats import CAVEAT_HEADING
 from .report.evidence_summary import tier_label
 
@@ -164,7 +164,7 @@ def _confidence_line(model: CommentModel) -> str | None:
     ev = model.evidence
     if ev is None or not ev.confidence:
         return None
-    return f"Confidence: **{escape_cell(ev.confidence)}**"
+    return f"Confidence: **{escape_prose(ev.confidence)}**"
 
 
 def _evidence_block(model: CommentModel) -> list[str]:
@@ -190,8 +190,8 @@ def _evidence_block(model: CommentModel) -> list[str]:
     conf = _confidence_line(model)
     if conf:
         first.append(conf)
-    if ev.evidence_tier:
-        first.append(f"Analysis depth: `{escape_cell(ev.evidence_tier)}`")
+    if ev.analysis_depth:
+        first.append(f"Analysis depth: `{escape_cell(ev.analysis_depth)}`")
     if ev.evidence_tiers:
         sources = ", ".join(
             f"`{escape_cell(tier_label(t))}`" for t in ev.evidence_tiers
@@ -201,7 +201,7 @@ def _evidence_block(model: CommentModel) -> list[str]:
         out += ["> " + " · ".join(first), ""]
     # Never collapsed or capped: each one says part of the comparison did
     # not run, so the verdict above it is not a clean result.
-    out += [f"> ⚠️ **{CAVEAT_HEADING}:** {escape_cell(c)}" for c in ev.analysis_caveats]
+    out += [f"> ⚠️ **{CAVEAT_HEADING}:** {escape_prose(c)}" for c in ev.analysis_caveats]
     if ev.analysis_caveats:
         out.append("")
     if ev.coverage_warnings:
@@ -211,7 +211,7 @@ def _evidence_block(model: CommentModel) -> list[str]:
             f"({len(ev.coverage_warnings)})</summary>"
         )
         out.append("")
-        out += [f"- {escape_cell(w)}" for w in shown]
+        out += [f"- {escape_prose(w)}" for w in shown]
         hidden = len(ev.coverage_warnings) - len(shown)
         if hidden > 0:
             out.append(f"- _… {hidden} more, see the full report_")
@@ -243,7 +243,7 @@ def _evidence_block(model: CommentModel) -> list[str]:
             shown_gaps = gaps[:_EVIDENCE_ITEMS_INLINE]
             listed = ", ".join(
                 f"`{escape_cell(g.name)}`"
-                + (f" ({escape_cell(g.reason)})" if g.reason else "")
+                + (f" ({escape_prose(g.reason)})" if g.reason else "")
                 for g in shown_gaps
             )
             more = (
@@ -283,12 +283,19 @@ def _change_summary_block(model: CommentModel) -> list[str]:
     ]
     for row in summary.rows:
         out.append(
-            f"| {escape_cell(row.label)} | {row.removed} | {row.modified} | {row.added} |"
+            f"| {escape_prose(row.label)} | {row.removed} | {row.modified} | {row.added} |"
         )
     out.append("")
+    if summary.repeated:
+        out += [
+            f"_Each declaration is counted once: {summary.repeated} more "
+            f"finding{'s' if summary.repeated != 1 else ''} report the same "
+            "declaration for another library._",
+            "",
+        ]
     if not summary.exact:
         reason = summary.inexact_reason or "the finding list was truncated upstream"
-        out.append(f"> ⚠️ Not exact totals — {escape_cell(reason)}.")
+        out.append(f"> ⚠️ Not exact totals — {escape_prose(reason)}.")
         out.append("")
     out += ["</details>", ""]
     return out
@@ -308,7 +315,7 @@ def _library_notes(model: CommentModel) -> list[str]:
         listed = ", ".join(f"`{escape_cell(x)}`" for x in model.added_libraries)
         out += [f"> ➕ New libraries: {listed}", ""]
     if model.scope_notice is not None:
-        out += [f"> 🧭 {escape_cell(model.scope_notice)}", ""]
+        out += [f"> 🧭 {escape_prose(model.scope_notice)}", ""]
     unmatched_old = [x for x in model.unmatched_old if x not in model.removed_libraries]
     unmatched_new = [x for x in model.unmatched_new if x not in model.added_libraries]
     if unmatched_old or unmatched_new:
@@ -318,7 +325,7 @@ def _library_notes(model: CommentModel) -> list[str]:
         def _named(x: str) -> str:
             state = model.unmatched_states.get(x)
             return f"`{escape_cell(x)}`" + (
-                f" ({escape_cell(state.replace('_', ' '))})" if state else ""
+                f" ({escape_prose(state.replace('_', ' '))})" if state else ""
             )
 
         parts = []
@@ -400,7 +407,7 @@ def _scoped_notes(model: CommentModel) -> list[str]:
         missing_symbols = app.get("missing_symbols")
         n_missing = len(missing_symbols) if isinstance(missing_symbols, list) else 0
         out.append(
-            f"- `--used-by {escape_cell(app.get('app'))}`: **{escape_cell(app.get('verdict'))}** "
+            f"- `--used-by {escape_cell(app.get('app'))}`: **{escape_prose(app.get('verdict'))}** "
             f"(missing {n_missing} symbol(s), "
             f"{app.get('relevant_change_count', 0)} relevant change(s))"
         )
@@ -411,7 +418,7 @@ def _scoped_notes(model: CommentModel) -> list[str]:
             len(missing_entrypoints) if isinstance(missing_entrypoints, list) else 0
         )
         out.append(
-            f"- `consumers.required_symbols` contract: **{escape_cell(rs.get('verdict'))}** "
+            f"- `consumers.required_symbols` contract: **{escape_prose(rs.get('verdict'))}** "
             f"(missing {n_missing_ep} "
             f"entrypoint(s), {rs.get('relevant_change_count', 0)} relevant change(s))"
         )
