@@ -59,6 +59,10 @@ private def templateEdits : List LangEdit := [
     old := tmpl { name := "LaBounded" }
     new := tmpl { name := "LaBounded", asserts := [.atLeast 4] }
     uses := [.instance "LaBounded" .char] },
+  { cls := "template/static_assert_removed", edit := "class_static_assert_removed"
+    old := tmpl { name := "LaChecked", asserts := [.atMost 8] }
+    new := tmpl { name := "LaChecked" }
+    uses := [.instance "LaChecked" .char] },
   { cls := "special_member/explicit_condition_changed", edit := "ctor_explicit_condition_changed"
     old := tmpl span, new := tmpl { span with explicitIf := some (.atLeast 3) }
     uses := [.convert "LaSpan" .int] }]
@@ -80,7 +84,28 @@ private def twice (t : Ty) : Fn :=
   { name := "lc_twice", takes := t, result := t, body := .times 2, exported := true,
     label := some "lc_twice" }
 
+private def issue (copied : Bool) : Fn :=
+  { name := "la_issue", result := .handle copied, body := .plus 0, exported := true }
+private def openInt : Fn := { name := "LaPort::open(int)", body := .plus 1, exported := true }
+private def openDouble : Fn :=
+  { name := "LaPort::open(double)", takes := .double, body := .plus 1, exported := true }
+private def gloss : Fn := { name := "la_paint::la_gloss", body := .plus 1 }
+
+private def meter : Fn :=
+  { name := "la_meter", takes := .void, body := .value 5, exported := true }
+
 private def symbolEdits : List LangEdit := [
+  { cls := "variable/tls_initialization_change", edit := "constinit_dropped_from_tls"
+    old := fns [meter], new := fns [{ meter with ready := false }]
+    uses := [.call "la_meter" 0 true] },
+  { cls := "special_member/copy_enabled", edit := "copy_enabled_for_a_result"
+    old := fns [issue false], new := fns [issue true], uses := [.call "la_issue" 4 false] },
+  { cls := "method/undeleted", edit := "deleted_overload_defined"
+    old := fns [openInt], new := fns [openInt, openDouble]
+    uses := [.call "LaPort::open(int)" 3 false] },
+  { cls := "using_declaration/using_directive_added", edit := "using_directive_brought_in"
+    old := fns [gloss], new := fns [gloss, { gloss with name := "la_gloss" }]
+    uses := [.call "la_paint::la_gloss" 2 false] },
   { cls := "operator_function/literal_operator_added", edit := "literal_operator_added"
     old := fns [metres], new := fns [metres, kilometres]
     uses := [.call "operator\"\"_lam" 5 true] },

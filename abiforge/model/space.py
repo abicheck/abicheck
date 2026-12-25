@@ -150,6 +150,7 @@ FEATURE_STANDARDS: dict[str, tuple[StdRange, ...]] = {
         ),
     ),
     "concepts": (StdRange("c++", "c++20", "P0734R0 (concepts), [temp.concept]"),),
+    "coroutines": (StdRange("c++", "c++20", "P0912R5, [dcl.fct.def.coroutine]"),),
     "no_unique_address": (
         StdRange(
             "c++", "c++20", "P0840R2 ([[no_unique_address]]), [dcl.attr.nouniqueaddr]"

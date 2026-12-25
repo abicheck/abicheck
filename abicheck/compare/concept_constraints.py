@@ -139,12 +139,18 @@ def _diff_assertions(old: dict[str, str], new: dict[str, str]) -> list[Change]:
         )
         if removed or added:
             # A template asks more of its arguments, as a new requires-clause does.
-            # An assertion elsewhere held for the header itself, or it had no value.
-            demands = added and not removed and _in_template(subject, old, new)
+            # One that asks less takes every argument it took. An assertion
+            # elsewhere held for the header itself, so it says nothing of clients.
+            templated = _in_template(subject, old, new)
+            grade = None
+            if templated and not removed:
+                grade = Verdict.API_BREAK
+            elif templated and not added:
+                grade = Verdict.COMPATIBLE
             changes.append(
                 Change(
                     kind=ChangeKind.STATIC_ASSERT_CHANGED,
-                    effective_verdict=Verdict.API_BREAK if demands else None,
+                    effective_verdict=grade,
                     symbol=subject,
                     description=f"Compile-time assertion predicates changed in {subject}",
                     old_value="\n".join(removed) or None,

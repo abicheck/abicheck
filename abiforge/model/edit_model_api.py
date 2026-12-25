@@ -53,6 +53,7 @@ METHOD: _Split = (
     ("became_template", "the member function becomes a member template"),
     ("lost_template", "a member template becomes an ordinary member function"),
     ("deleted", "the member function is declared deleted"),
+    ("undeleted", "a deleted member function gets a definition"),
     ("constexpr_change", "constexpr is added or removed"),
     ("declaration_text_only", "a type is spelled another way, the type unchanged"),
     ("object_parameter_explicit", "the object parameter is declared (this S &self)"),
@@ -77,6 +78,7 @@ SPECIAL_MEMBER: _Split = (
     ("initializer_list_ctor_added", "a std::initializer_list constructor is added"),
     ("default_ctor_lost", "default construction goes away"),
     ("copy_deleted", "copying is deleted"),
+    ("copy_enabled", "a deleted copy constructor is declared again"),
     ("move_added", "a move constructor is added beside a copy constructor"),
     ("move_removed", "a declared move constructor is removed"),
     ("copy_made_nontrivial", "a user-provided copy constructor is declared"),
@@ -246,6 +248,7 @@ USING_DECLARATION: _Split = (
     ("using_added", "a using-declaration is added"),
     ("using_removed", "a using-declaration is removed"),
     ("inheriting_ctor_removed", "using Base::Base is removed"),
+    ("using_directive_added", "a using-directive is added"),
     ("using_directive_removed", "a using-directive is removed"),
     ("namespace_alias_added", "a namespace alias is added"),
     ("namespace_alias_removed", "a namespace alias is removed"),
@@ -321,6 +324,7 @@ TEMPLATE_MORE: _Split = (
     ("extern_template_removed", "an extern instantiation declaration is removed"),
     ("deduction_guide_changed", "a deduction guide is added, removed or retargeted"),
     ("static_assert_added", "a template asserts what it took before"),
+    ("static_assert_removed", "a template no longer asserts something"),
 )
 
 #: The constructs this module splits.

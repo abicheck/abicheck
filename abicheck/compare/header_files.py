@@ -44,11 +44,11 @@ class _Tree:
     reached: Mapping[str, tuple[str, ...]]
 
     @classmethod
-    def of(cls, snapshot: AbiSnapshot) -> _Tree:
+    def of(cls, inventory: Mapping[str, str] | None) -> _Tree:
         def named(prefix: str) -> dict[str, tuple[str, ...]]:
             return {
                 key.removeprefix(prefix): tuple(value.splitlines())
-                for key, value in (snapshot.public_macro_constants or {}).items()
+                for key, value in (inventory or {}).items()
                 if key.startswith(prefix)
             }
 
@@ -82,7 +82,8 @@ class _Tree:
 
 
 def _comparable(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
-    a, b = _Tree.of(old).files, _Tree.of(new).files
+    a = _Tree.of(old.public_macro_constants).files
+    b = _Tree.of(new.public_macro_constants).files
     if not a or not b:
         return False, "requires the public header files of both sides"
     if 2 * len(a.keys() & b.keys()) < min(len(a), len(b)):
@@ -120,7 +121,8 @@ def _dropped(old: _Tree, new: _Tree, header: str) -> list[Change]:
 def diff_public_header_files(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if not _comparable(old, new)[0]:
         return []
-    before, after = _Tree.of(old), _Tree.of(new)
+    before = _Tree.of(old.public_macro_constants)
+    after = _Tree.of(new.public_macro_constants)
     changes = [
         Change(
             kind=ChangeKind.PUBLIC_HEADER_REMOVED,

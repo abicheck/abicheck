@@ -129,6 +129,23 @@ def unplaced(fact):
     return [unplaced(v) for v in fact] if isinstance(fact, list) else fact
 
 
+#: What an attribute, or the macro a library gives one through, is about.
+ATTRIBUTES = {
+    "deprecat": "deprecated", "inline": "always_inline", "flatten": "always_inline",
+    "nonnull": "nonnull", "nodiscard": "warn_unused_result", "warn_unused": "warn_unused_result",
+    "must_use": "warn_unused_result", "unused": "unused", "sanitize": "no_sanitize",
+    "ubsan": "no_sanitize", "unavailable": "unavailable", "noreturn": "noreturn",
+    "printf": "format", "format": "format", "malloc": "malloc", "alloc_": "malloc",
+    "visib": "visibility", "export": "visibility", "_api": "visibility", "_dll": "visibility",
+    "packed": "packed", "align": "aligned", "abi_tag": "abi_tag", "asm": "asm",
+}
+
+
+def attribute_name(text: str) -> str:
+    low = text.lower()
+    return next((name for part, name in ATTRIBUTES.items() if part in low), "other")
+
+
 class Walker:
     """Collect the facts of every declaration written in one header."""
 
@@ -173,6 +190,12 @@ class Walker:
             func = c.is_macro_function_like() if hasattr(c, "is_macro_function_like") else bool(self.ci.conf.lib.clang_Cursor_isMacroFunctionLike(c))
             self.add("macro", (), c.spelling, function_like=func, body=" ".join(toks[1:]))
 
+    def own_children(self, c):
+        """What a namespace or linkage block holds, but for what a header
+        included inside it declares."""
+        here = self.ci.conf.lib.clang_Location_isFromMainFile
+        return (d for d in c.get_children() if here(d.location))
+
     def visit(self, c, scope: tuple, access: str) -> None:
         k, kind = self.k, c.kind
         if kind == k.NAMESPACE:
@@ -180,7 +203,7 @@ class Walker:
             inner = scope if inline or not c.spelling else (*scope, c.spelling)
             if inline:
                 self.add("inline_namespace", scope, c.spelling)
-            for d in c.get_children():
+            for d in self.own_children(c):
                 self.visit(d, inner, "")
         elif "deduction guide" in c.spelling:
             self.add("deduction_guide", scope, self.text(c)[:200])
@@ -189,7 +212,7 @@ class Walker:
         elif kind == k.STATIC_ASSERT:
             self.add("static_assert", scope, self.text(c)[:200])
         elif kind in (k.LINKAGE_SPEC, k.UNEXPOSED_DECL):
-            for d in c.get_children():
+            for d in self.own_children(c):
                 self.visit(d, scope, access)
         elif kind in self.records:
             self.record(c, scope, access)
@@ -232,7 +255,7 @@ class Walker:
         out = set()
         for d in c.get_children():
             if d.kind.is_attribute():
-                out.add(d.kind.name.lower() if d.kind != self.k.UNEXPOSED_ATTR else self.text(d)[:40] or "attribute")
+                out.add(d.kind.name.lower() if d.kind != self.k.UNEXPOSED_ATTR else attribute_name(self.text(d)))
         if c.availability == self.ci.AvailabilityKind.DEPRECATED:
             out.add("deprecated")
         return sorted(out)

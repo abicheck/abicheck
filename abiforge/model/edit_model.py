@@ -458,6 +458,11 @@ VARIABLE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
         ("cv_change", "the object gains or loses const/volatile"),
         ("initial_value_change", "the object's initializer changes"),
         ("tls_change", "the object becomes thread-local, or stops being"),
+        (
+            "tls_initialization_change",
+            "a thread-local object gains or loses constinit: whether a client "
+            "runs its initializer before it reads (C++)",
+        ),
         ("visibility_change", "the symbol's visibility changes"),
         ("binding_change", "the symbol's binding changes (global, weak)"),
         ("alignment_change", "the object's alignment changes"),

@@ -97,6 +97,13 @@ _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
             or o.public_macro_constants != n.public_macro_constants
         ),
     ),
+    (
+        "requires the public header files of both sides",
+        lambda o, n: any(
+            not any(key.startswith("@file ") for key in side.public_macro_constants or ())
+            for side in (o, n)
+        ),
+    ),
     ("missing ELF metadata", lambda o, n: o.elf is None or n.elf is None),
     (
         "requires SysV AMD64 ELF evidence",

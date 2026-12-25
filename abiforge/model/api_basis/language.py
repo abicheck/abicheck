@@ -95,7 +95,27 @@ FIXTURES: dict[str, Fixture] = {
         "template <class T> struct LaBounded { T v; };",
         "LaBounded<char> x = {5}; r += x.v;",
     ),
+    "checked": Fixture(
+        "template",
+        "template <class T> struct LaChecked { "
+        'static_assert(sizeof(T) <= 8, "too large"); T v; };',
+        "LaChecked<char> x = {5}; r += x.v;",
+    ),
     # -- special members and operators
+    "ticket": Fixture(
+        "special_member",
+        "struct LaTicket { explicit LaTicket(int v) : id(v) {} "
+        "LaTicket(const LaTicket &) = delete; int id; };\nLaTicket la_issue(int v);",
+        "r += la_issue(4).id;",
+        "LaTicket la_issue(int v) { return LaTicket(v); }",
+        since=_CXX17,
+    ),
+    "port": Fixture(
+        "method",
+        "struct LaPort { int base; int open(int v); int open(double v) = delete; };",
+        "LaPort p = {1}; r += p.open(3);",
+        "int LaPort::open(int v) { return base + v; }",
+    ),
     "span": Fixture(
         "special_member",
         "struct LaSpan { template <class T> explicit(sizeof(T) > 8) LaSpan(T v) "
@@ -123,6 +143,11 @@ FIXTURES: dict[str, Fixture] = {
         "LaHorn h = {1}; r += h.volume + (int)LaTone::high;",
         since=_CXX20,
     ),
+    "paint": Fixture(
+        "using_declaration",
+        "namespace la_paint { inline int la_gloss(int v) { return v + 1; } }",
+        "r += la_paint::la_gloss(2);",
+    ),
     # -- the symbol a declaration asks for
     "probe": Fixture(
         "attribute",
@@ -136,6 +161,13 @@ FIXTURES: dict[str, Fixture] = {
         "LaCursor c = {3}; r += c.peek(1);",
         "int LaCursor::peek(int by) const { return at + by; }",
         since=_CXX23,
+    ),
+    "meter": Fixture(
+        "variable",
+        "extern thread_local constinit int la_meter;",
+        "r += la_meter;",
+        "thread_local constinit int la_meter = 5;",
+        since=_CXX20,
     ),
     # -- an empty member that shares its storage
     "node": Fixture(
@@ -336,6 +368,51 @@ EDITS: tuple[ApiEdit, ...] = (
         kinds="STATIC_ASSERT_CHANGED",
     ),
     _edit(
+        "class_static_assert_removed",
+        "template/static_assert_removed",
+        "checked",
+        "keeps",
+        "accepts",
+        "Every type the assertion allowed is still allowed",
+        "template <class T> struct LaChecked { T v; };",
+        kinds="STATIC_ASSERT_CHANGED",
+    ),
+    _edit(
+        "copy_enabled_for_a_result",
+        "special_member/copy_enabled",
+        "ticket",
+        "breaks",
+        "accepts",
+        "A class whose every copy and move constructor is deleted is non-trivial "
+        "for calls (Itanium 1.1): it was returned in the caller's memory and now "
+        "comes back in a register",
+        "struct LaTicket { explicit LaTicket(int v) : id(v) {} "
+        "LaTicket(const LaTicket &) = default; int id; };\nLaTicket la_issue(int v);",
+        any_of=("VALUE_ABI_TRAIT_CHANGED STRUCT_RETURN_CONVENTION_CHANGED",),
+    ),
+    _edit(
+        "deleted_overload_defined",
+        "method/undeleted",
+        "port",
+        "keeps",
+        "accepts",
+        "p.open(3) is an exact match for the other overload, as before",
+        "struct LaPort { int base; int open(int v); int open(double v); };",
+        "int LaPort::open(int v) { return base + v; }\n"
+        "int LaPort::open(double v) { return base + (int)v; }",
+    ),
+    _edit(
+        "using_directive_brought_in",
+        "using_declaration/using_directive_added",
+        "paint",
+        "keeps",
+        "accepts",
+        "The qualified name stays; a client with a la_gloss of its own meets a "
+        "second candidate",
+        "namespace la_paint { inline int la_gloss(int v) { return v + 1; } }\n"
+        "using namespace la_paint;",
+    ),
+    _edit(
         "ctor_explicit_condition_changed",
         "special_member/explicit_condition_changed",
         "span",
@@ -410,6 +487,19 @@ EDITS: tuple[ApiEdit, ...] = (
         "int LaCursor::peek(this const LaCursor &self, int by) "
         "{ return self.at + by; }",
         kinds="FUNC_REMOVED",
+    ),
+    _edit(
+        "constinit_dropped_from_tls",
+        "variable/tls_initialization_change",
+        "meter",
+        "breaks",
+        "accepts",
+        "constinit tells a client that no initializer runs, so it reads the "
+        "object directly and finds 0; a rebuilt one calls the wrapper first "
+        "(Itanium 2.8)",
+        "extern thread_local int la_meter;",
+        "static int la_start() { return 5; }\nthread_local int la_meter = la_start();",
+        kinds="TLS_CONSTANT_INITIALIZATION_LOST",
     ),
     _edit(
         "empty_member_shares_storage",

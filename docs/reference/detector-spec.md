@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (496 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (501 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -131,6 +131,7 @@ One row per `ChangeKind` (496 total). Columns fuse the verdict partition (`check
 | `field_renamed` | api_break | `API_BREAK` | `warning` | L1 | `field_renamed` | [case35](examples/case35_field_rename.md) |
 | `flexible_array_member_changed` | quality | `COMPATIBLE` | `warning` | L1 | `flexible_array_member_changed` | [case70](examples/case70_flexible_array_member_changed.md) |
 | `float_abi_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `float_abi_changed` | — |
+| `foreign_include_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `foreign_include_removed` | — |
 | `fortify_source_weakened` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `fortify_source_weakened` | — |
 | `fortran_module_generic_members_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `fortran_module_generic_members_changed` | — |
 | `fortran_module_name_added` | quality | `COMPATIBLE` | `warning` | L0 | `fortran_module_name_added` | — |
@@ -139,6 +140,7 @@ One row per `ChangeKind` (496 total). Columns fuse the verdict partition (`check
 | `fortran_module_record_components_changed` | api_break | `API_BREAK` | `warning` | L0 | `fortran_module_record_components_changed` | — |
 | `func_added` | addition | `COMPATIBLE` | `warning` | L0 | `func_added` | [case03](examples/case03_compat_addition.md), [case141](examples/case141_versioned_symbol_scheme.md), [case185](examples/case185_inherited_override_reuses_slot.md), [case200](examples/case200_new_entry_point_instead_of_parameter_added.md), +5 |
 | `func_added_elf_only` | addition | `COMPATIBLE` | `warning` | L0 | `func_added_elf_only` | — |
+| `func_became_consteval` | api_break | `API_BREAK` | `warning` | L2 | `func_became_consteval` | — |
 | `func_became_final` | api_break | `API_BREAK` | `warning` | L2 | `func_became_final` | — |
 | `func_became_inline` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `func_became_inline` | — |
 | `func_constexpr_removed` | api_break | `API_BREAK` | `warning` | L2 | `func_constexpr_removed` | — |
@@ -283,6 +285,9 @@ One row per `ChangeKind` (496 total). Columns fuse the verdict partition (`check
 | `public_consumer_compiled_dependency_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_consumer_compiled_dependency_changed` | [case222](examples/case222_public_consumer_compiled_dependency_changed.md) |
 | `public_dependency_role_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_dependency_role_changed` | — |
 | `public_dependency_role_unknown` | quality | `COMPATIBLE` | `warning` | L5 | `public_dependency_role_unknown` | — |
+| `public_header_added` | addition | `COMPATIBLE` | `warning` | L2 | `public_header_added` | — |
+| `public_header_removed` | api_break | `API_BREAK` | `warning` | L2 | `public_header_removed` | — |
+| `public_include_removed` | api_break | `API_BREAK` | `warning` | L2 | `public_include_removed` | — |
 | `public_macro_added` | addition | `COMPATIBLE` | `warning` | L2 | `public_macro_added` | — |
 | `public_macro_expansion_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_macro_expansion_changed` | — |
 | `public_macro_removed` | api_break | `API_BREAK` | `warning` | L4 | `public_macro_removed` | [case156](examples/case156_public_macro_removed.md) |

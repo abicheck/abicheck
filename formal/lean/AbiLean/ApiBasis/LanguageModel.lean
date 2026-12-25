@@ -15,6 +15,9 @@ inductive Ty where
   | char | int | llong | double | void | text
   /-- a class without data members -/
   | empty
+  /-- a class of one `int`; `copied`: some copy or move constructor is not
+  deleted, and those are trivial -/
+  | handle (copied : Bool)
   deriving DecidableEq, Repr
 
 namespace Ty
@@ -23,17 +26,21 @@ namespace Ty
 as it is large. -/
 def size : Ty → Nat
   | .char | .void | .empty => 1
-  | .int => 4
+  | .int | .handle _ => 4
   | _ => 8
 
 /-- The register class a value travels in (System V x86-64 3.2.3). -/
 inductive Reg where
   | integer | sse | none
+  /-- the caller passes an address -/
+  | memory
   deriving DecidableEq, Repr
 
 def reg : Ty → Reg
   | .double => .sse
   | .void | .empty => .none
+  -- Itanium C++ ABI 1.1: non-trivial for the purposes of calls.
+  | .handle copied => if copied then .integer else .memory
   | _ => .integer
 
 end Ty
@@ -136,6 +143,9 @@ structure Fn where
   label : Option String := none
   /-- an object with a call operator, not a function -/
   callable : Bool := false
+  /-- for a thread-local object: it holds its value before any code runs, so a
+  client reads it without calling its wrapper (Itanium C++ ABI 2.8) -/
+  ready : Bool := true
   deriving DecidableEq, Repr
 
 inductive Symbol where
@@ -154,6 +164,7 @@ the records the library reads or writes through a pointer. -/
 structure Contract where
   takes : Ty.Reg
   result : Ty.Reg
+  ready : Bool := true
   records : List Layout := []
   deriving DecidableEq, Repr
 
@@ -236,7 +247,7 @@ def Header.recordLayouts (fn : String) : List Layout :=
         { l with offsets := l.offsets.map fun o => (o.1, o.2 + promiseAt) })
 
 def Header.contract (f : Fn) : Contract :=
-  ⟨f.takes.reg, f.result.reg, h.recordLayouts f.name⟩
+  ⟨f.takes.reg, f.result.reg, f.ready, h.recordLayouts f.name⟩
 
 def Header.exports : Library Symbol Contract :=
   (h.functions.filter fun f => f.1.exported).map fun f => (f.1.symbol, h.contract f.1)

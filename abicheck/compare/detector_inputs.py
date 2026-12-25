@@ -136,6 +136,8 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
+            "cxx_concept_constraints": "names consteval functions: a side without "
+            "the table yields no consteval finding",
             "cxx_source_names": _NAMES_AND_REEXPORTS,
             "cxx_template_defaults": "a constructor template only withdraws an aggregate-initialization finding",
             "class_template_defined": _TEMPLATE_DEFINED,
