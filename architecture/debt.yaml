@@ -443,7 +443,7 @@
     },
     {
       "path": "abicheck/diff_filtering.py",
-      "baseline_lines": 966,
+      "baseline_lines": 890,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -553,7 +553,7 @@
     },
     {
       "path": "abicheck/dwarf_advanced.py",
-      "baseline_lines": 904,
+      "baseline_lines": 899,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -564,7 +564,7 @@
     },
     {
       "path": "abicheck/dwarf_snapshot.py",
-      "baseline_lines": 1624,
+      "baseline_lines": 1623,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
