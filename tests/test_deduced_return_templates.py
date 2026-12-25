@@ -140,6 +140,8 @@ def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
     )
     first.return_type = "Unimplemented"
     first.return_type_identities_fact = Fact.present(())
+    # The version that wrote "Unimplemented" recorded no canonical types.
+    legacy.cxx_source_names = None
     stale = tmp_path / "legacy.json"
     save_snapshot(legacy, stale)
     code, verdict, findings = compare(stale, old)
