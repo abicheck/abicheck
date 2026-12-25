@@ -149,7 +149,7 @@ def has_natural_layout(text: str | None, record: RecordType) -> bool:
     stated = unnamed.head.partition("[")[2].partition("]")[0]
     if not stated:
         # An attribute of the record or of a member would have been named.
-        return all(_text(held).startswith(":") for _, held in unnamed.members)
+        return not any(_text(h).partition(":")[0] for _, h in unnamed.members)
     size, _, align = stated.partition("/")
     if not align:  # DWARF counts bytes, and names an alignment as such
         return size.isdigit() and int(size) * 8 == record.size_bits
