@@ -94,7 +94,7 @@ def _declared_elsewhere(
 
 
 def _scope(enum: EnumType) -> str:
-    return _key(enum)[: -len(enum.name.rsplit("::", 1)[-1])].removesuffix("::")
+    return _key(enum).rpartition("::")[0]
 
 
 def _integer(text: str | None) -> int | None:

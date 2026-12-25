@@ -30,6 +30,7 @@ from ....model.template_default_table import (
     merge_template_defaults,
     template_default_key,
 )
+from ....model.type_trait_shorthands import expand_trait_aliases
 from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
 from .concept_constraints import (
@@ -44,7 +45,6 @@ from .specialization_arguments import (
 )
 from .template_default_spelling import _template_param_default_spellings
 from .template_param_indexes import _source_span_reader
-from .type_trait_aliases import expand_trait_aliases
 
 __all__ = [
     "TemplateDefaultEntry",

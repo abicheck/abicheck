@@ -20,9 +20,9 @@ from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.qualified_name_split import skip_template_arguments
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, family_rows
+from ..model.type_trait_shorthands import expand_trait_aliases
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -37,9 +37,6 @@ Signature = tuple[str, tuple[str, ...], str]
 #: Why an old argument list is refused.
 MANDATORY, CONDITION, LIST = "mandatory", "condition", "list"
 Loss = tuple[str, str]
-
-#: ``is_same_v<...>``, the variable spelling of ``is_same<...>::value``.
-_VALUE_ALIAS = re.compile(r"\b(\w+)_v<")
 
 #: ``(signed, bits)`` of the integer types whose width every supported data
 #: model agrees on relative to each other; ``long`` is compared by its minimum.
@@ -71,17 +68,8 @@ def _holds(wide: str, narrow: str) -> bool:
 
 def _normalized_condition(condition: str) -> str:
     """The test inside an ``enable_if``, whichever way it is spelled."""
-    text = re.sub(r"\s+", " ", condition.replace("std::", "")).strip()
-    text = text.removeprefix("typename ").replace("enable_if_t<", "enable_if<")
-    text = text.removesuffix("::type")
-    position = 0
-    while match := _VALUE_ALIAS.search(text, position):
-        end = skip_template_arguments(text, match.end() - 1)
-        if end < match.end():
-            break
-        text = f"{text[: match.end(1)]}<{text[match.end() : end]}::value{text[end:]}"
-        position = match.end(1) + 1
-    text = re.sub(r"\s+", "", text)
+    text = expand_trait_aliases(" ".join(condition.split())).replace("std::", "")
+    text = "".join(text.removeprefix("typename ").removesuffix("::type").split())
     return re.sub(r",(?:int|void|bool)>$", ">", text)
 
 
@@ -189,8 +177,8 @@ def _change(
     entity: str = "function",
 ) -> Change:
     display = name
-    if name.endswith(f"::{CONSTRUCTOR}"):
-        owner = name.removesuffix(f"::{CONSTRUCTOR}")
+    owner, _, member = name.rpartition("::")
+    if member == CONSTRUCTOR:
         display = f"{owner}::{owner.rsplit('::', 1)[-1]}"
     return make_change(
         kind,
@@ -209,7 +197,7 @@ def _change(
 def _finding(name: str, family: str, loss: Loss, old: Head, new: Head) -> Change:
     reason, detail = loss
     before, after = head_text(old), head_text(new)
-    entity = "function" if family == "function" else "type"
+    entity = family if family in {"function", "variable"} else "type"
     if reason == MANDATORY:
         return _change(
             ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from ..diff_helpers import unplaced_unnamed
+from ..diff_helpers import DECLARATOR_RE, unplaced_unnamed
 from ..model.aggregate_spelling import parse_aggregate
 from ..model.entities import EmbeddedAggregate
 
@@ -14,7 +14,6 @@ _PLACEHOLDER_TEXT = re.compile(
     r"<(?:anon|enum|unnamed|anonymous)[^<>]*>|\((?:unnamed|anonymous)[^()]*\)"
 )
 _BOUND = re.compile(r"\[\w*\]")
-DECLARATOR = re.compile(r"\[\w*\]|[*&]")
 _KIND = re.compile(r"\b(?:struct|union|enum)\b")
 QUALIFIER = re.compile(r"\b(?:const|volatile)\b")
 
@@ -29,7 +28,7 @@ def is_nameless(spelling: str) -> bool:
 def declarator_of(spelling: str) -> str:
     """The array, pointer and reference parts *spelling* ends in."""
     located = re.sub(r"\((?:unnamed|anonymous)[^()]*\)", "", spelling)
-    return "".join(DECLARATOR.findall(located))
+    return "".join(DECLARATOR_RE.findall(located))
 
 
 def same_unread_type(was: str, now: str) -> bool:

@@ -86,7 +86,7 @@ def completed_template_ids(root: dict[str, Any]) -> dict[str, str]:
             full = _specialization_spelling(node, name, kinds)
             if full is None:
                 continue
-            arguments = _arguments(node, name, kinds)
+            arguments = _arguments(node, kinds)
             for count in range(first, len(arguments)):
                 rest = arguments[count:]
                 spelled = rest == defaults[count:]
@@ -117,7 +117,7 @@ def completed_template_ids(root: dict[str, Any]) -> dict[str, str]:
     return completed
 
 
-def _arguments(node: dict[str, Any], name: str, kinds: Any) -> list[str]:
+def _arguments(node: dict[str, Any], kinds: Any) -> list[str]:
     """The arguments of *node*, each spelled as in its full name."""
     children = [
         child

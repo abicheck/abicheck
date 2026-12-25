@@ -108,8 +108,7 @@ def _attributes(node: dict[str, Any]) -> set[str]:
 
 class _Resolver(NameLookup):
     def __init__(self, root: dict[str, Any], default_convention: str) -> None:
-        self.scopes = TypeScopes(root)
-        self.scopes.base_scope = self._base_scope
+        self.scopes = TypeScopes(root, self._base_scope)
         self.default_conventions = _DEFAULT_CONVENTIONS | {default_convention}
         self._aliases: dict[int, RType | None] = {}
         #: A text's type and the latest declaration it relies on.

@@ -20,10 +20,16 @@ from ..model.export_index import (
 )
 from ..model.export_read import ExportReadState
 from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
-from ..model.source_name_table import SCOPES_MODELLED, UNUSED_PRIVATE, family_rows
+from ..model.source_name_table import (
+    CONSTRUCTOR,
+    SCOPES_MODELLED,
+    UNUSED_PRIVATE,
+    family_rows,
+)
 from ..model.vocabulary import AccessLevel
 
 if TYPE_CHECKING:
+    from ..model import Function
     from ..model.change import Change
     from ..model.snapshot import AbiSnapshot
 
@@ -93,6 +99,11 @@ def _unlinkable(snap: AbiSnapshot, symbols: set[str]) -> frozenset[str]:
     return frozenset(symbols - all_export_names(index) - virtual)
 
 
+def _constructed_class(function: Function) -> str | None:
+    owner, _, leaf = function_name(function).rpartition("::")
+    return owner if leaf == CONSTRUCTOR else None
+
+
 def unused_private_members(snap: AbiSnapshot) -> UnusedPrivateMembers:
     table = snap.cxx_source_names or {}
     if SCOPES_MODELLED not in table:
@@ -112,7 +123,7 @@ def unused_private_members(snap: AbiSnapshot) -> UnusedPrivateMembers:
             function.mangled
             for function in snap.declarations.functions
             if function.access == AccessLevel.PRIVATE
-            and function_name(function).removesuffix("::{ctor}") in names["closed"]
+            and _constructed_class(function) in names["closed"]
         ),
         mutable_owners=frozenset(
             name

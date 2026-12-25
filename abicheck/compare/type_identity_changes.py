@@ -27,11 +27,11 @@ from ..model.qualified_name_split import skip_template_arguments
 from ..model.resolved_type import (
     FIELD_SLOT,
     RETURN_SLOT,
-    TYPEDEF_SLOT,
     VARIABLE_SLOT,
     parameter_slot,
     slot_key,
     spells_unnamed_record,
+    typedef_of_slot,
 )
 from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
@@ -123,18 +123,16 @@ def _unnamed_target_changes(
 ) -> Iterator[Change]:
     """An alias of a pointer to, or array of, a record that has no other name:
     its members are part of the alias, and nothing else compares them."""
-    prefix = slot_key(TYPEDEF_SLOT, "")
     if not slots.one_producer:
         return
     for key in sorted(slots.old.keys() & slots.new.keys()):
         before, after = slots.old[key], slots.new[key]
         if (
-            key.startswith(prefix)
+            (name := typedef_of_slot(key)) is not None
             and before != after
             and spells_unnamed_record(before)
             and spells_unnamed_record(after)
         ):
-            name = key.removeprefix(prefix)
             if written_alias(name, old) != written_alias(name, new):
                 continue  # the spelling comparison reports it
             yield make_change(

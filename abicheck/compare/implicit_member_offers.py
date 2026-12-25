@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 from ..diff_cxx_rules import itanium_qualified_name
 from ..model.edge_coverage import EdgeAnswer
+from ..model.mangling_scheme import itanium_encoding
 from ..model.source_name_table import SPECIAL_MEMBERS, decode_mapping, family_rows
 from ..model.surface_facts import is_export_confirmed_absent
 from .implicit_member_surface import offered_operation
@@ -114,7 +115,7 @@ def drop_members_still_offered(
             # The hybrid front end leaves the fact open; the table answers for
             # a mangled key (a synthetic one is never in it).
             or (
-                key.startswith("_Z")
+                itanium_encoding(key) is not None
                 and old_exports.answer(key) is EdgeAnswer.PROVEN_ABSENT
             )
         )

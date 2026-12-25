@@ -21,7 +21,6 @@ settles it every candidate is kept, so an affected symbol is never lost.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 
@@ -44,7 +43,9 @@ from .typedef_spelling_keys import typedef_spelling_index, typedef_target
 
 __all__ = ["TypeImpact", "add_indirect_users", "changed_type_namer"]
 
-_SPACE = re.compile(r"\s+")
+
+def _compact(text: str) -> str:
+    return "".join(text.split())
 
 
 def _template_id(text: str, start: int, end: int) -> str:
@@ -105,7 +106,7 @@ class TypeImpact:
         ]
         for label in labels:
             # A type a detector named but *snap* records no declaration of.
-            if _SPACE.sub("", label) not in self._by_tail:
+            if _compact(label) not in self._by_tail:
                 self._add(label)
         for node, rec in records:
             scope = partial(record_scope, rec)
@@ -188,15 +189,15 @@ class TypeImpact:
 
     def _recorded(self, name: str) -> list[int]:
         """The nodes whose own name, or one ``::``-tail of it, is *name*."""
-        return self._by_tail.get(_SPACE.sub("", name), [])
+        return self._by_tail.get(_compact(name), [])
 
     def _add(self, name: str, short: str = "") -> int:
         node = len(self._names)
-        name = _SPACE.sub("", name)
+        name = _compact(name)
         self._names.append(name)
         self._users.append(set())
         self._direct.append(0)
-        for tail in {*_tails(name), _SPACE.sub("", short)} - {""}:
+        for tail in {*_tails(name), _compact(short)} - {""}:
             self._by_tail.setdefault(tail, []).append(node)
             if "<" in tail:
                 head = tail[: tail.index("<")]
@@ -225,7 +226,7 @@ class TypeImpact:
         if known is not None:
             return known
         out: list[list[int]] = []
-        text = _SPACE.sub("", spelling) if "<" in spelling else spelling
+        text = _compact(spelling) if "<" in spelling else spelling
         for match in IDENT_RE.finditer(text):
             token = match.group(0)
             if token in TYPE_NOISE:
@@ -254,7 +255,7 @@ class TypeImpact:
         """The types a slot spelled *spelling* inside *scope* names."""
         if not spelling:
             return set()
-        resolved = {_SPACE.sub("", identity) for identity in identities}
+        resolved = {_compact(identity) for identity in identities}
         exact = {
             node
             for identity in resolved
@@ -276,7 +277,7 @@ class TypeImpact:
         """The *candidates* unqualified lookup finds from *scope*, else all."""
         tokens = {m.group(0) for m in IDENT_RE.finditer(spelling)}
         for depth in range(len(scope), -1, -1):
-            prefix = "".join(_SPACE.sub("", s) + "::" for s in scope[:depth])
+            prefix = "".join(_compact(s) + "::" for s in scope[:depth])
             names = {prefix + token for token in tokens}
             found = tuple(n for n in candidates if self._names[n] in names)
             if found:
@@ -285,7 +286,7 @@ class TypeImpact:
 
     def symbols_for(self, label: str) -> set[tuple[str, str]]:
         """``(name, linker name)`` of every symbol that reaches type *label*."""
-        nodes = self._by_tail.get(_SPACE.sub("", label), ())
+        nodes = self._by_tail.get(_compact(label), ())
         bits = 0
         for node in nodes:
             bits |= self._reached_by(node)

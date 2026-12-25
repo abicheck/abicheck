@@ -13,7 +13,7 @@ from abicheck.extract.headers.clang.integral_constant_probe import (
     integral_value,
 )
 from abicheck.extract.headers.clang.template_default_values import folded_default
-from abicheck.extract.headers.clang.type_trait_aliases import expand_trait_aliases
+from abicheck.model.type_trait_shorthands import expand_trait_aliases
 
 
 def _literal(value, type_="int"):
