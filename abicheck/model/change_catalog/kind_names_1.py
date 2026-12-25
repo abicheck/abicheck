@@ -359,7 +359,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     (
         "TYPE_BECAME_OPAQUE",
         "type_became_opaque",
-        "complete → forward-decl only → BREAKING",
+        "complete → forward-decl only → API_BREAK",
     ),
     (
         "TYPE_BECAME_FINAL",

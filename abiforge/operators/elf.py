@@ -747,6 +747,7 @@ _TYPES = (
         "consumers can no longer declare or size a struct ctx",
         expected=frozenset({"TYPE_BECAME_OPAQUE"}),
         verdict_min="API_BREAK",
+        verdict_max="API_BREAK",
         **_HEADERS,
         constructs=("struct",),
         edit_classes=("struct/record_opaque",),

@@ -338,7 +338,7 @@ def _filter_pattern_synthetic(
 
     Uses :meth:`SuppressionList.evaluate` (not the cheaper ``is_suppressed``)
     so a broad rule whose selectors matched a public-reachable pattern
-    finding (e.g. ``OPAQUE_INVARIANT_BROKEN``) but was withheld by the
+    break (e.g. ``HANDLE_TYPE_CHANGED``) but was withheld by the
     reachability/``allow_public_break`` gate still gets the same
     ``SUPPRESSION_WOULD_HIDE_PUBLIC_BREAK`` diagnostic ``ApplySuppression``
     produces for changes it sees directly (ADR-044 D4; Codex review, fresh

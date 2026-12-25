@@ -155,12 +155,12 @@ class TestVarLostConst:
 
 
 class TestTypeBecameOpaque:
-    def test_complete_to_opaque_is_breaking(self):
+    def test_complete_to_opaque_breaks_only_the_source(self):
         old = _snap(types=[_type("Ctx", is_opaque=False)])
         new = _snap(types=[_type("Ctx", is_opaque=True)])
         result = compare(old, new)
         assert ChangeKind.TYPE_BECAME_OPAQUE in _kinds(result)
-        assert result.verdict == Verdict.BREAKING
+        assert result.verdict == Verdict.API_BREAK
 
     def test_always_opaque_no_change(self):
         old = _snap(types=[_type("Ctx", is_opaque=True)])
@@ -291,7 +291,7 @@ class TestOpaqueSizeBitsNone:
         )
         result = compare(old, new)
         assert ChangeKind.TYPE_BECAME_OPAQUE in _kinds(result)
-        assert result.verdict == Verdict.BREAKING
+        assert result.verdict == Verdict.API_BREAK
 
 
 class TestVarConstFalsePositive:

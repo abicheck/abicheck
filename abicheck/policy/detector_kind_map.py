@@ -243,6 +243,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "enum_underlying_signedness_changed",
                 "enum_underlying_size_changed",
                 "type_added",
+                "type_became_opaque",
                 "type_removed",
             }
         ),

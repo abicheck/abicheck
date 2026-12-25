@@ -269,9 +269,14 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     ),
     _E(
         "type_became_opaque",
-        _B,
-        impact="Type became forward-declaration only; old code using sizeof or accessing fields fails.",
-        description_template="Type became opaque (forward-declaration only): {name} — stack allocation no longer possible",
+        _A,
+        impact="The public header no longer defines the type, only declares it. "
+        "Code that creates one, reads a member or names an enumerator does not "
+        "compile any more. A built consumer keeps what it compiled in: hiding a "
+        "definition changes no size, offset or value. A layout the library "
+        "changed at the same time is reported on its own where debug "
+        "information shows it.",
+        description_template="Type became opaque (forward-declaration only): {name} — code that needs its definition no longer compiles",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

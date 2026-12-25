@@ -466,7 +466,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "so its layout becomes part of the contract",
         expected=frozenset({"OPAQUE_INVARIANT_BROKEN"}),
         verdict_min="COMPATIBLE",
-        verdict_max=None,
+        verdict_max="COMPATIBLE_WITH_RISK",
         **_HEADERS,
         edit_classes=("struct/record_defined",),
     ),

@@ -601,6 +601,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_deleted_function_bodies.py",
             "tests/test_source_contract_direction.py",
             "tests/test_family_f4_heuristics.py",
+            "tests/test_definition_hidden_or_exposed.py",
         ),
         public_surfaces=("compare",),
         axes={

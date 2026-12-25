@@ -22,8 +22,9 @@ objects and before policy classification — the structural twin of ADR-024's
 
 - **demote** a layout change on a provably-opaque or PIMPL-hidden type to
   compatible (reason ``opaque-by-construction`` / ``pimpl-impl-hidden``), and
-- **raise** new breaks when an opacity/handle guarantee callers relied on is
-  *lost* (``OPAQUE_INVARIANT_BROKEN`` / ``HANDLE_TYPE_CHANGED``), and
+- **raise** a finding when an opacity/handle guarantee is *lost*: a risk for
+  a type whose layout became visible (``OPAQUE_INVARIANT_BROKEN``), a break for
+  a handle of another type (``HANDLE_TYPE_CHANGED``), and
 - **annotate** findings sitting on a recognised ABI anti-pattern surface.
 
 The governing contract is inherited verbatim from ADR-024: a modulation may
@@ -37,7 +38,7 @@ Anti-hiding guards:
   needs the AST (D4.1 "confidence floor by tier").
 - A demotion requires the idiom to hold on **both** snapshots; if opaqueness
   was lost, the opaque demote does not fire and an ``OPAQUE_INVARIANT_BROKEN``
-  break is emitted instead (never a silent demotion).
+  finding is emitted instead (never a silent demotion).
 - A ``frozen_namespace_violation`` finding is never demoted.
 - The PIMPL demote fires only when the wrapper's *own* layout is byte-identical
   across both snapshots and only the hidden pointee changed.
@@ -216,7 +217,7 @@ def apply_pattern_verdicts(
     Demotions set ``Change.effective_verdict`` / ``modulation_reason`` /
     ``modulation_rule`` on the existing finding (re-categorised in place, never
     dropped). Lost-invariant transitions are appended to *changes* as new
-    ``OPAQUE_INVARIANT_BROKEN`` / ``HANDLE_TYPE_CHANGED`` breaks. The returned
+    ``OPAQUE_INVARIANT_BROKEN`` / ``HANDLE_TYPE_CHANGED`` findings. The returned
     list is the JSON/SARIF ``pattern_modulations`` ledger.
 
     *protected_kinds* are kinds the user has explicitly reclassified via a
@@ -416,7 +417,7 @@ def _emit_lost_invariants(
                 PatternModulation(
                     symbol=name,
                     original_category=_verdict_label(Verdict.COMPATIBLE),
-                    new_category=_verdict_label(Verdict.BREAKING),
+                    new_category=_verdict_label(Verdict.COMPATIBLE_WITH_RISK),
                     rule_id="lost-opaque-invariant",
                     reason="opaque-invariant-broken",
                     evidence_tier=tier,

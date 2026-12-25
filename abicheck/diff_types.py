@@ -22,10 +22,14 @@ from .compare.base_class_diff import diff_bases as _diff_bases
 from .compare.embedded_aggregates import embedded_aggregate_changes
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
 from .compare.enum_additions import added_enum_changes
-from .compare.enum_members import enum_renames
+from .compare.enum_members import (
+    enum_became_opaque,
+    enum_renames,
+    removed_enumerator,
+)
 from .compare.enum_underlying import enum_underlying_size_detector
 from .compare.fact_gate import both_facts_present
-from .compare.field_addition import new_field_change_kind
+from .compare.field_addition import new_field_change_kind, shown_member_changes
 from .compare.flexible_array import (
     diff_flexible_array_member,
     flexible_element_type,
@@ -339,6 +343,8 @@ def _diff_type_pair(
 
     if not t_old.is_opaque and t_new.is_opaque:
         return [became_opaque(name, t_old, t_new)]
+    if t_old.is_opaque and not t_new.is_opaque:
+        return shown_member_changes(name, t_old, t_new)
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
     changes.extend(embedded_aggregate_changes(name, t_old, t_new))
     if not t_old.is_union:
@@ -879,6 +885,9 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         changes.extend(underlying_size_changes(e_old, e_new))
         old_members = {m.name: m.value for m in e_old.members}
         new_members = {m.name: m.value for m in e_new.members}
+        if opaque := enum_became_opaque(e_old, e_new, new):
+            changes.append(opaque)
+            continue
         renames = enum_renames(old_members, new_members)
 
         for mname, mval in old_members.items():
@@ -887,16 +896,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 if mname in renames:
                     continue
                 # Value truly removed
-                changes.append(
-                    make_change(
-                        ChangeKind.ENUM_MEMBER_REMOVED,
-                        symbol=f"{name}::{mname}",
-                        name=name,
-                        detail=mname,
-                        old_value=str(mval),
-                        entity_id=e_old.entity_id or e_new.entity_id,
-                    )
-                )
+                changes.append(removed_enumerator(e_old, e_new, mname, mval))
             elif new_members[mname] != mval:
                 if argument_paths is None:
                     argument_paths = enum_path_pair(old, new)
@@ -1002,8 +1002,8 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     for t_old in old_unions.values():
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
-        if t_new is None:
-            continue  # covered by TYPE_REMOVED
+        if t_new is None or t_new.is_opaque:
+            continue  # covered by TYPE_REMOVED or TYPE_BECAME_OPAQUE
         # Bare, not the qualified matching key — see _diff_types's comment.
         name = t_old.name
         old_fields = {f.name: f for f in t_old.fields}

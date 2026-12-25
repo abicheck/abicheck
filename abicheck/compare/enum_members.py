@@ -1,13 +1,54 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Match removed and added enumerators by value when both names are unique."""
+"""What became of the enumerators one side declares and the other does not."""
 
 from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping
 
+from ..diff_helpers import make_change
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
+from ..model.entities import EnumType
+from ..model.snapshot import AbiSnapshot
+
+
+def removed_enumerator(old: EnumType, new: EnumType, member: str, value: int) -> Change:
+    return make_change(
+        ChangeKind.ENUM_MEMBER_REMOVED,
+        symbol=f"{old.name}::{member}",
+        name=old.name,
+        detail=member,
+        old_value=str(value),
+        entity_id=old.entity_id or new.entity_id,
+    )
+
+
+def enum_became_opaque(
+    old: EnumType, new: EnumType, new_snapshot: AbiSnapshot
+) -> Change | None:
+    """The header still declares the enum but lists none of its enumerators.
+
+    That is ``enum class E : int;``: the definition moved out of the header.
+    It says nothing about the values the library handles, so no enumerator is
+    reported as removed. Debug information holds the library's definition, so
+    there an empty list is a real one.
+    """
+    if not old.members or new.members or not new_snapshot.from_headers:
+        return None
+    return make_change(
+        ChangeKind.TYPE_BECAME_OPAQUE,
+        symbol=old.name,
+        name=old.name,
+        old_value="complete",
+        new_value="opaque",
+        entity_id=old.entity_id or new.entity_id,
+    )
+
 
 def enum_renames(old: Mapping[str, int], new: Mapping[str, int]) -> dict[str, str]:
+    """Match removed and added enumerators by value when both names are unique."""
+
     def unmatched(
         side: Mapping[str, int], other: Mapping[str, int]
     ) -> dict[int, list[str]]:

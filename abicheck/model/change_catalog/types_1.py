@@ -230,15 +230,13 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
     ),
     _E(
         "opaque_invariant_broken",
-        _B,
+        _R,
         observable_at=(_OBS_H_HEADER,),
-        impact="A type that was opaque (its definition hidden from callers, crossed "
-        "only by pointer) or PIMPL now exposes its layout — its complete "
-        "definition became visible in the public include closure, or a "
-        "public function began passing it by value. Callers that relied on "
-        "never seeing the layout can now `sizeof`/embed it, so the type's "
-        "size and fields have joined the ABI and any later change to them is "
-        "a hard break.",
+        impact="A type whose definition the header hid is now defined there, or a "
+        "public function passes it by value. No existing consumer breaks: each "
+        "holds a pointer and knows neither size nor members. A new consumer "
+        "can now embed the type or read its members, so its next layout "
+        "change will be an ABI break.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
