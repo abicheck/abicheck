@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from ...compare.public_macro_constants import (
     declared_names,
+    environment_differs,
     incomparable_context,
     selector_values,
     unverified_macros,
@@ -50,19 +51,21 @@ def macro_value_findings(
     if differing := incomparable_context(left, right):
         texts = ", ".join(_CONTEXT[key] for key in differing)
         return _note(f"the two inventories have a different {texts}")
-    # A macro that named nothing before and now hides a declaration, or that
-    # replaces an enumerator by something that is no integer.
-    hidden = {
+    # A name that no macro replaced before, and that a new one now hides.
+    before, after = selector_values(old), selector_values(new)
+    unreplaced = {name for name in left if left[name] == SELF_VALUE}
+    unreplaced |= (declared_names(old) | before.keys()) - left.keys()
+    hidden = {n for n in unreplaced if right.get(n, SELF_VALUE) != SELF_VALUE}
+    # The enumerator comparison has both values of these.
+    compared = {
         name
-        for name in declared_names(old)
-        if name not in left and right.get(name, SELF_VALUE) != SELF_VALUE
+        for name in before.keys() & after.keys()
+        if SELF_VALUE in (left.get(name, SELF_VALUE), right.get(name))
+        and is_integer_value(before[name])
+        and is_integer_value(after[name])
+        and not environment_differs(name, left, right)
     }
-    hidden |= {
-        name
-        for name in selector_values(old).keys() - left.keys()
-        if not is_integer_value(right.get(name, "0")) and right[name] != SELF_VALUE
-    }
-    names = sorted(hidden.union(unverified_macros(old, new)))
+    names = sorted(hidden.union(unverified_macros(old, new)) - compared)
     if not names:
         return []
     sample = ", ".join(ascii(name[:100]) for name in names[:3])
