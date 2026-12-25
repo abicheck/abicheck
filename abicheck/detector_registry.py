@@ -62,6 +62,7 @@ from .compare.covariant_return import (
 )
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
+from .compare.inaccessible_overload import grade_inaccessible_overloads
 from .compare.preserved_signature import record_preserved_calls
 from .compare.result_const import grade_result_const
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
@@ -398,6 +399,7 @@ class DetectorRegistry:
         # (compare/source_only_retarget.py).
         changes = grade_source_only_retargets(changes, old, new)
         changes = grade_result_const(changes, old, new)
+        changes = grade_inaccessible_overloads(changes, old, new)
         refine_same_address_returns(changes, old, new)
         record_preserved_calls(changes, old, new)
         return changes, results

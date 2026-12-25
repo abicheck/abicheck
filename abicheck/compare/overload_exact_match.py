@@ -31,7 +31,7 @@ from .typedef_type_identity import CType, Unproven
 if TYPE_CHECKING:
     from ..model.declarations import Function, Param
 
-__all__ = ["Tie", "tie_of"]
+__all__ = ["Tie", "argument_type", "reference_tie", "tie_of"]
 
 
 class Tie(IntEnum):
@@ -61,7 +61,7 @@ def _named(value: Any) -> Any:
     return (target[0], target[1] | value[1], *target[2:])
 
 
-def _argument(ctype: CType) -> tuple[str, CType]:
+def argument_type(ctype: CType) -> tuple[str, CType]:
     """The reference (``const &`` for one to const) and the argument's type."""
     ctype = _named(ctype)
     if ctype[0] not in _REFERENCES:
@@ -77,13 +77,13 @@ def _compared(pair: tuple[CType, CType] | None) -> Tie | None:
     if pair is None:
         return None
     try:
-        (one, first), (other, second) = map(_argument, pair)
+        (one, first), (other, second) = map(argument_type, pair)
     except Unproven:
         return None
-    return _one(one, other) if first == second else Tie.NEVER
+    return reference_tie(one, other) if first == second else Tie.NEVER
 
 
-def _one(old: str, new: str) -> Tie:
+def reference_tie(old: str, new: str) -> Tie:
     """The table in the module docstring, for one type."""
     if old == new or new == "" or (old == "" and new == "const &"):
         return Tie.ALWAYS

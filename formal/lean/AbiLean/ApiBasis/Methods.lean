@@ -64,6 +64,9 @@ def edits : List Edit := [
   one "method_renamed" "method_renamed_plain" get [{ get with name := "fetch" }] useGet,
   one "nonpublic_method_added" "method_private_added" get
     [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }] useGet,
+  one "nonpublic_method_added" "method_private_overload_added" get
+    [get, { m "MeCalc" "get" [.double] 1 with access := .priv }]
+    [call "MeCalc" "get" [{ ty := .double }]],
   { cls := "method/nonpublic_method_removed", edit := "method_private_dropped"
     old := [get, { m "MeCalc" "hidden" [.int] 1 with access := .priv }], new := [get]
     uses := useGet },
@@ -264,6 +267,12 @@ theorem used_is_public (fs : List Fn) (u : Use) (g : Fn) (v : Int)
   by_cases ok : usable g = true
   · simp [usable] at ok; exact ⟨ok.2, ok.1⟩
   · simp [ok] at compiles
+
+/-- A hidden overload rejects every call that it wins: access is checked after
+the choice, so the public overload is not tried again ([class.access]/6). -/
+theorem hidden_choice_rejects (fs : List Fn) (u : Use) (g : Fn)
+    (picks : chosen fs u = some g) (hidden : g.access ≠ .pub) : evaluate fs u = .none := by
+  simp [evaluate, picks, usable, hidden]
 
 /-- For every client that carries its own copies, whatever the library now
 exports: an inline function or template that leaves the header keeps it. -/

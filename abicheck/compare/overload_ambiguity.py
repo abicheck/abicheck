@@ -53,16 +53,14 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
-from ..diff_cxx_rules import itanium_qualified_name
 from ..diff_helpers import depth_aware_bare_name, make_change
 from ..model.availability import FactStatus
 from ..model.callback_noexcept import rvalue_std_function
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.execution_cache import memoized
 from ..model.snapshot_reliability import both_header_aware
-from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
+from .callable_keys import CTOR_LEAF, callable_key
 from .overload_exact_match import Tie, tie_of
 from .pattern_parameter_defaults import with_pattern_defaults
 from .public_surface import reconciled_function_surfaces
@@ -89,28 +87,13 @@ _ARITHMETIC = frozenset(
     }
 )  # fmt: skip
 _CV = frozenset({"const", "volatile"})
-_CTOR_LEAF = "{ctor}"
 _MAX_TYPEDEF_HOPS = 8
-
-
-def callable_key(f: Function) -> str | None:
-    """Scope-qualified identity of *f*'s overload set (``ns::C::{ctor}`` for a
-    constructor, synthetic header-only keys included); ``None`` for a C name."""
-    return _callable_key(f.mangled)
-
-
-@memoized(maxsize=16384)
-def _callable_key(mangled: str) -> str | None:
-    owner = synthetic_ctor_owner(mangled)
-    if owner is not None:
-        return f"{owner}::{_CTOR_LEAF}"
-    return itanium_qualified_name(mangled)
 
 
 def _display(key: str) -> str:
     """*key* as a caller spells the callable (``ns::C`` for a constructor)."""
     scope, _, leaf = key.rpartition("::")
-    return scope if leaf == _CTOR_LEAF else key
+    return scope if leaf == CTOR_LEAF else key
 
 
 def _top_level(spelling: str) -> str:

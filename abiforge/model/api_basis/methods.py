@@ -67,10 +67,12 @@ _OWNER = {
     "private": "MePriv",
     "reference": "MeRef",
     "object": "MeObj",
+    "convert": "MeConv",
 }
 
 FIXTURES: dict[str, Fixture] = {
     "get": _get("MeGet"),
+    "convert": _one(_GET, _GET_BODY, "MeConv o; r += o.get(3.0);", "MeConv"),
     "put": _one(
         "int put(int v, int step = 5);",
         "int MeCalc::put(int v, int step) { return seed + v * step; }",
@@ -193,6 +195,18 @@ EDITS: tuple[ApiEdit, ...] = (
         "private: int hidden(int v); int more(int v); };",
         source=FIXTURES["private"].source
         + "\nint MePriv::more(int v) { return v + 3; }",
+    ),
+    _edit(
+        "method_private_overload_added",
+        "nonpublic_method_added",
+        "convert",
+        "keeps",
+        "rejects",
+        "Overload resolution comes before access ([class.access]/6): get(3.0) "
+        "now names the private get(double)",
+        _GET + " private: int get(double v); public:",
+        _GET_BODY + "\nint MeCalc::get(double v) { return seed + (int)v; }",
+        kinds="FUNC_ADDED",
     ),
     ApiEdit(
         "method_private_dropped",
@@ -391,8 +405,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "const on a returned class is in neither the symbol nor the call; the "
         "client's MeVal && cannot bind a const object ([dcl.init.ref])",
         header=_OBJECT.format(_cls("const MeVal make(int v);", "MeObj")),
-        source="const MeVal MeObj::make(int v) "
-        "{ MeVal out = {seed + v}; return out; }",
+        source="const MeVal MeObj::make(int v) { MeVal out = {seed + v}; return out; }",
         kinds=("FUNC_RETURN_CHANGED",),
     ),
     _edit(

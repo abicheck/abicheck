@@ -3,6 +3,7 @@ method/method_added,method_added_beside,keeps,accepts
 method/method_removed,method_dropped,breaks,rejects
 method/method_renamed,method_renamed_plain,breaks,rejects
 method/nonpublic_method_added,method_private_added,keeps,accepts
+method/nonpublic_method_added,method_private_overload_added,keeps,rejects
 method/nonpublic_method_removed,method_private_dropped,keeps,accepts
 method/overload_added,method_overload_added,keeps,accepts
 method/overload_added,deleted_overload_added,keeps,rejects
