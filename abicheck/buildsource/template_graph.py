@@ -204,7 +204,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..model.name_decoration import itanium_structors
-from .template_class_origin import PARTIAL_PATTERN_KIND, ClassOriginIndex
+from .template_class_origin import ClassOriginIndex
 from .template_graph_value_decls import (
     arg_label_spelling,
     disambiguated_specialization_qname,
@@ -340,7 +340,7 @@ class TemplateInstantiation:
     genuinely distinct declared patterns (Codex review, fresh evidence).
     """
 
-    kind: str  # _RECORD_KIND, _FUNCTION_KIND or PARTIAL_PATTERN_KIND
+    kind: str  # _RECORD_KIND, _FUNCTION_KIND or a declared pattern's
     template_qname: str
     label: str
     args: tuple[TemplateArgUse, ...] = ()
@@ -348,6 +348,8 @@ class TemplateInstantiation:
     file: str = ""
     template_signature: str = ""
     instantiated_from: str = ""  # proven pattern (template_class_origin) or ""
+    defined: bool = False  # a declared pattern's, with the arguments that a
+    min_args: int = 0  # use of a primary template must write
 
 
 def _node_file(node: dict[str, Any]) -> str:
@@ -1534,12 +1536,10 @@ class TemplateParse:
         self._functions = []
 
     def result(self) -> list[TemplateInstantiation]:
-        """Class instantiations first, then function ones, in walk order,
-        then every declared partial specialization pattern."""
-        patterns = [
-            TemplateInstantiation(PARTIAL_PATTERN_KIND, q, f"{q}<{sig}>", template_signature=sig)
-            for q, sig in self.origins.declared_partials()
-        ]  # fmt: skip
+        """Class instantiations, function ones (walk order), class patterns."""
+        patterns = (
+            TemplateInstantiation(**p) for p in self.origins.declared_patterns()
+        )
         return [*self.out, *self._functions, *patterns]
 
     def _class_instantiations(self) -> list[TemplateInstantiation]:
@@ -1721,8 +1721,7 @@ def _merge_template_instantiations(
     existing: TemplateInstantiation, new: TemplateInstantiation
 ) -> TemplateInstantiation:
     """Merge two instantiations sharing a ``(kind, template_qname, label)``
-    key from different TUs (mirrors ``type_graph._merge_type_edges``'s
-    identical cross-TU-richness reasoning, Codex review).
+    key from different TUs (mirrors ``type_graph._merge_type_edges``).
 
     A TU that doesn't include the header declaring an argument's type sees
     that argument's ``target_qname`` unresolved (``None``); another TU that
@@ -1740,8 +1739,7 @@ def _merge_template_instantiations(
             for old_arg, new_arg in zip(existing.args, new.args)
         )
     else:
-        # Cannot occur for one key; keep the first-seen args (ADR-028 D3).
-        merged_args = existing.args
+        merged_args = existing.args  # cannot occur for one key (ADR-028 D3)
     origin = existing.instantiated_from
     merged_symbols = existing.emitted_symbols + tuple(
         s for s in new.emitted_symbols if s not in existing.emitted_symbols
@@ -1751,6 +1749,8 @@ def _merge_template_instantiations(
         args=merged_args,
         emitted_symbols=merged_symbols,
         file=existing.file or new.file,
+        defined=existing.defined or new.defined,
+        min_args=min(existing.min_args, new.min_args),
         # Two TUs proving different patterns prove neither.
         instantiated_from=origin if origin == new.instantiated_from else "",
     )
