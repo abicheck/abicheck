@@ -41,6 +41,7 @@ on:
       - 'action/install-castxml.sh'
       - 'pyproject.toml'
       - 'formal/**'
+      - 'tests/pr_job_turns.py'
       - 'tests/test_lean_field_offset_rule.py'
       - 'tests/test_formal_experiments.py'
       - 'tests/test_formal_layout_fragment.py'
@@ -69,7 +70,30 @@ env:
   FORMAL_FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 
 jobs:
+  plan:
+    # The jobs this pull request runs: tests/pr_job_turns.py.
+    name: plan
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.turns.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+          # The base commit too, for the changed files.
+          fetch-depth: 2
+      - id: turns
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git diff --name-only HEAD^1 HEAD | python3 tests/pr_job_turns.py formal-lean.yml "$PR_NUMBER" | tee -a "$GITHUB_OUTPUT"
+
   lean-and-tla:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla')) }}
     name: lean build, table drift, TLA+ disposition
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -435,6 +459,8 @@ jobs:
           done
 
   language-scenarios:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'language-scenarios')) }}
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -712,6 +738,8 @@ jobs:
           path: ${{ runner.temp }}/language/
 
   cxx26-witnesses:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'cxx26-witnesses')) }}
     name: C++26 language witnesses
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -1063,6 +1091,8 @@ jobs:
             ${{ runner.temp }}/coroutines-*.json
 
   linux-l2-checklist:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-l2-checklist')) }}
     name: Linux L2 diagnostic checklist (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -1126,6 +1156,8 @@ jobs:
           if-no-files-found: error
 
   linux-coverage-map:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-coverage-map')) }}
     name: Linux x86-64 ABI map (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 35
