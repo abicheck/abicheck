@@ -87,22 +87,30 @@ structure Layout where
   offsets : List (String × Nat)
   deriving DecidableEq, Repr
 
+/-- The first offset from `at_` on that no other empty member of the class has:
+two objects of one type have two addresses. -/
+def vacant (taken : List Nat) : Nat → Nat → Nat
+  | 0, at_ => at_
+  | n + 1, at_ => if taken.contains at_ then vacant taken n (at_ + 1) else at_
+
 /-- Itanium C++ ABI 2.4 II: members in order, each at the next multiple of its
-alignment. An empty member that may share storage goes to offset 0 and leaves
-the size alone. -/
-def place : Nat → List Field → Nat × List (String × Nat)
-  | at_, [] => (at_, [])
-  | at_, f :: fs =>
+alignment. An empty member that may share storage goes to offset 0, or behind
+the data where another one has that place; it adds no data. `least` is what the
+size must cover, `taken` where the shared empty members are. -/
+def place : Nat → Nat → List Nat → List Field → Nat × List (String × Nat)
+  | at_, least, _, [] => (Nat.max at_ least, [])
+  | at_, least, taken, f :: fs =>
     if f.shares && f.ty == .empty then
-      let (e, os) := place at_ fs
-      (e, (f.name, 0) :: os)
+      let start := if taken.contains 0 then vacant taken taken.length at_ else 0
+      let (e, os) := place at_ (Nat.max least (start + 1)) (start :: taken) fs
+      (e, (f.name, start) :: os)
     else
       let start := roundUp at_ f.ty.size
-      let (e, os) := place (start + f.bytes) fs
+      let (e, os) := place (start + f.bytes) least taken fs
       (e, (f.name, start) :: os)
 
 def layout (fs : List Field) : Layout :=
-  let (e, os) := place 0 fs
+  let (e, os) := place 0 0 [] fs
   let align := fs.foldl (fun a f => Nat.max a f.ty.size) 1
   ⟨Nat.max 1 (roundUp e align), os⟩
 
@@ -225,8 +233,10 @@ structure File where
 structure Header where
   functions : List (Fn × Option String) := []
   records : List Record := []
-  /-- a function and the records it is handed by address -/
-  handed : List (String × List String) := []
+  /-- a function, a record it is handed by address, and the members it reads
+  there; `none` when it depends on the whole record: it clears one, or walks an
+  array -/
+  handed : List (String × String × Option (List String)) := []
   templates : List Template := []
   promises : List Promise := []
   /-- awaitable types and what `co_await` of one gives -/
@@ -239,12 +249,18 @@ variable (h : Header)
 def Header.fn (name : String) : Option Fn :=
   (h.functions.find? fun f => f.1.name = name && f.2.isNone).map (·.1)
 
+def Header.layoutOf (r : String) : Option Layout :=
+  ((h.records.find? fun x => x.name = r).map fun x => layout x.fields).or
+    ((h.promises.find? fun p => p.name = r).map fun p =>
+      let l := layout p.fields
+      { l with offsets := l.offsets.map fun o => (o.1, o.2 + promiseAt) })
+
+/-- What *fn* depends on in each record it is handed. -/
 def Header.recordLayouts (fn : String) : List Layout :=
-  ((h.handed.filter fun e => e.1 = fn).flatMap (·.2)).filterMap fun r =>
-    ((h.records.find? fun x => x.name = r).map fun x => layout x.fields).or
-      ((h.promises.find? fun p => p.name = r).map fun p =>
-        let l := layout p.fields
-        { l with offsets := l.offsets.map fun o => (o.1, o.2 + promiseAt) })
+  (h.handed.filter fun e => e.1 = fn).filterMap fun (_, r, reads) =>
+    (h.layoutOf r).map fun l => match reads with
+      | none => l
+      | some names => ⟨0, l.offsets.filter fun o => names.contains o.1⟩
 
 def Header.contract (f : Fn) : Contract :=
   ⟨f.takes.reg, f.result.reg, f.ready, h.recordLayouts f.name⟩
@@ -404,9 +420,11 @@ theorem failed_assertion_rejects (t : Template) (a : Ty) (c : Cond)
   simp [compute, found, Template.accepts, guard]
   exact fun _ => ⟨c, mem, no⟩
 
-/-- An empty member that shares its storage moves nothing after it. -/
-theorem shared_empty_member_is_free (n : String) (at_ : Nat) (fs : List Field) :
-    (place at_ ({ name := n, ty := .empty, shares := true } :: fs)).1 = (place at_ fs).1 := by
+/-- The first empty member that shares its storage is at 0, and what follows is
+placed as if it were not there. -/
+theorem shared_empty_member_is_free (n : String) (at_ least : Nat) (fs : List Field) :
+    (place at_ least [] ({ name := n, ty := .empty, shares := true } :: fs)).2 =
+      (n, 0) :: (place at_ (Nat.max least 1) [0] fs).2 := by
   simp [place]
 
 /-- What a client reached it still reaches when its files include more. -/

@@ -127,8 +127,8 @@ private def symbolEdits : List LangEdit := [
 
 /-! ## Records handed to the library -/
 
-private def handing (fn : Fn) (r : Record) : Header :=
-  { functions := [(fn, none)], records := [r], handed := [(fn.name, [r.name])] }
+private def handing (fn : Fn) (r : Record) (reads : Option (List String)) : Header :=
+  { functions := [(fn, none)], records := [r], handed := [(fn.name, r.name, reads)] }
 
 private def key : Fn := { name := "la_key", body := .value 7, exported := true }
 private def node (shares : Bool) : Record :=
@@ -139,10 +139,11 @@ private def packet (e : Extent) : Record :=
 
 private def recordEdits : List LangEdit := [
   { cls := "struct/no_unique_address_change", edit := "empty_member_shares_storage"
-    old := handing key (node false), new := handing key (node true)
+    old := handing key (node false) (some ["key"])
+    new := handing key (node true) (some ["key"])
     uses := [.call "la_key" 0 false] },
   { cls := "struct/flexible_array_change", edit := "flexible_array_became_one"
-    old := handing clear (packet .flexible), new := handing clear (packet (.array 1))
+    old := handing clear (packet .flexible) none, new := handing clear (packet (.array 1)) none
     uses := [.call "lc_clear" 0 false] }]
 
 /-! ## Coroutine types -/
@@ -150,7 +151,7 @@ private def recordEdits : List LangEdit := [
 private def finish : Fn := { name := "la_finish", body := .value 6, exported := true }
 private def value : Field := { name := "value", ty := .int }
 private def task (p : Promise) : Header :=
-  { functions := [(finish, none)], handed := [("la_finish", [p.name])], promises := [p] }
+  { functions := [(finish, none)], handed := [("la_finish", p.name, some ["value"])], promises := [p] }
 private def promise : Promise := { name := "LaTask", fields := [value], takes := .int }
 private def runsTask : List Use := [.coReturn "LaTask" .int, .call "la_finish" 0 false]
 

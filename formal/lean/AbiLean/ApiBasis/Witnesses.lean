@@ -1,5 +1,6 @@
 import AbiLean.ApiBasis.Layout
 import AbiLean.ApiBasis.TemplateModel
+import AbiLean.ApiBasis.LanguageModel
 
 /-!
 # Declarations beside the basis, judged by the same rules
@@ -341,8 +342,65 @@ private def templates : List Witness := [
 
 end TemplateCalls
 
+/-! ## Newer constructs -/
+
+section Newer
+open AbiLean.ApiBasis.Language
+
+private def newer (name : String) (old new : Language.Header) (uses : List Language.Use) :
+    Witness :=
+  let e : Language.LangEdit := ⟨"", name, old, new, uses⟩
+  ⟨name, e.row.old, e.row.rebuilt, e.wellFormed⟩
+
+private def inHeader (f : Language.Fn) : Language.Header := { functions := [(f, none)] }
+private def sharing (n : String) : Language.Field := { name := n, ty := .empty, shares := true }
+private def number (n : String) : Language.Field := { name := n, ty := .int }
+private def keyOf (fields : List Language.Field) (reads : Option (List String)) :
+    Language.Header :=
+  { functions := [({ name := "key", body := .value 5, exported := true }, none)],
+    records := [⟨"Node", fields⟩], handed := [("key", "Node", reads)] }
+private def task (fields : List Language.Field) : Language.Header :=
+  { functions := [({ name := "finish", body := .value 6, exported := true }, none)],
+    handed := [("finish", "Task", some ["value"])], promises := [⟨"Task", fields, .int⟩] }
+private def twice : Language.Fn := { name := "twice", body := .times 2 }
+private def same : Language.Fn := { name := "same", body := .plus 0 }
+private def lane (needs : Language.Cond) (asserts : List Language.Cond := []) : Language.Header :=
+  { templates := [{ name := "Lane", asserts, members := [{ name := "width", needs, value := 8 }] }] }
+private def span (n : Nat) : Language.Header :=
+  { templates := [{ name := "Span", explicitIf := some (.atLeast n) }] }
+private def issue : Language.Fn :=
+  { name := "issue", result := .handle true, body := .plus 0, exported := true }
+private def calls (f : String) (constant : Bool) : List Language.Use := [.call f 3 constant]
+
+private def newerRules : List Witness := [
+  newer "second_shared_empty_member" (keyOf [sharing "a", number "key"] (some ["key"]))
+    (keyOf [sharing "a", sharing "b", number "key"] (some ["key"])) (calls "key" false),
+  newer "trailing_empty_member_shares"
+    (keyOf [number "key", { sharing "a" with shares := false }] none)
+    (keyOf [number "key", sharing "a"] none) (calls "key" false),
+  newer "promise_member_appended" (task [number "value"])
+    (task [number "value", { name := "owner", ty := .text }])
+    [.coReturn "Task" .int, .call "finish" 0 false],
+  newer "consteval_with_constant_arguments" (inHeader twice)
+    (inHeader { twice with mode := .immediate }) (calls "twice" true),
+  newer "consteval_address_taken" (inHeader twice)
+    (inHeader { twice with mode := .immediate }) [.address "twice" 3],
+  newer "function_object_only_called" (inHeader same)
+    (inHeader { same with callable := true }) (calls "same" false),
+  newer "member_constraint_that_holds" (lane .always) (lane (.atLeast 4))
+    [.member "Lane" .int "width"],
+  newer "failed_member_constraint_unused" (lane .always) (lane (.atLeast 4))
+    [.instance "Lane" .char],
+  newer "assertion_that_holds" (lane .always) (lane .always [.atLeast 4])
+    [.instance "Lane" .int],
+  newer "explicit_condition_still_false" (span 9) (span 5) [.convert "Span" .int],
+  newer "copy_enabled_beside_a_move" (inHeader issue) (inHeader issue) (calls "issue" false)]
+
+end Newer
+
 def all : List Witness :=
-  padding ++ copied ++ virtualBases ++ definitions ++ parts ++ overloads ++ members ++ conversions ++ versions ++ templates
+  padding ++ copied ++ virtualBases ++ definitions ++ parts ++ overloads ++ members ++ conversions ++ versions ++ templates ++
+  newerRules
 
 /-- Every old side is a client that builds, links and runs. -/
 theorem old_sides_valid : all.all (·.valid) = true := by decide +kernel

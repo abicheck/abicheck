@@ -80,3 +80,14 @@ template_every_const_added,keeps,accepts
 template_undeduced_parameter_is_ignored,keeps,accepts
 template_defaulted_parameter_ties,keeps,rejects
 template_partial_specializations_tie,keeps,rejects
+second_shared_empty_member,keeps,accepts
+trailing_empty_member_shares,breaks,accepts
+promise_member_appended,keeps,accepts
+consteval_with_constant_arguments,keeps,accepts
+consteval_address_taken,keeps,rejects
+function_object_only_called,keeps,accepts
+member_constraint_that_holds,keeps,accepts
+failed_member_constraint_unused,keeps,accepts
+assertion_that_holds,keeps,accepts
+explicit_condition_still_false,keeps,accepts
+copy_enabled_beside_a_move,keeps,accepts
