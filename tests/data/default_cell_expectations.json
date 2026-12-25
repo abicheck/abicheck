@@ -4771,10 +4771,11 @@
  },
  "scoped_enum_became_unsigned|cxx_names": {
   "expected": [
-   "ENUM_UNDERLYING_SIGNEDNESS_CHANGED"
+   "ENUM_UNDERLYING_SIGNEDNESS_CHANGED",
+   "SONAME_BUMP_RECOMMENDED"
   ],
   "any_of": [],
-  "verdict_min": "API_BREAK",
+  "verdict_min": "BREAKING",
   "verdict_max": null,
   "observable": true
  },

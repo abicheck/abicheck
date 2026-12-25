@@ -217,8 +217,8 @@ def test_command_is_plain_without_a_server(monkeypatch) -> None:
 
 
 #: Prints each variable a package reads while the server preloads, whichever
-#: helper or library makes the read. The standard library's own are the
-#: interpreter's business.
+#: helper or library makes the read. Interpreter startup and mutation-test
+#: instrumentation read their own environment independently of the preload.
 _RECORD_PRELOAD_READS = """
 import os, sys
 from abiforge.checkers import warm_cli
@@ -229,7 +229,7 @@ def record(self, name):
     frame = sys._getframe(1)
     while frame:
         module = frame.f_globals.get("__name__", "").partition(".")[0]
-        if module == "importlib":
+        if module in {"importlib", "mutmut"}:
             break
         if module not in sys.stdlib_module_names and module != "abiforge":
             names.add(name)
@@ -238,8 +238,11 @@ def record(self, name):
 
 type(os.environ).__getitem__ = record
 if EXTRA:
-    exec(compile("def f(): return os.environ.get('XDG_CACHE_HOME')\\nf()", "x", "exec"),
-         {"__name__": "somepackage", "os": os})
+    for module, key in (("somepackage", "XDG_CACHE_HOME"),
+                        ("mutmut.mutation.trampoline", "MUTANT_UNDER_TEST"),
+                        ("mutmut.mutation.trampoline", "MUTMUT_DEPENDENCY_DEPTH")):
+        exec(compile("def f(): return os.environ.get(key)\\nf()", "x", "exec"),
+             {"__name__": module, "os": os, "key": key})
 warm_cli._preload()
 print(*sorted(names))
 """
@@ -265,8 +268,13 @@ def test_the_preload_reads_only_variables_that_are_compared(tmp_path) -> None:
     assert set(warm_cli._start_up(dict.fromkeys(names, ""))) == names
 
 
-def test_the_recorder_sees_a_read_inside_a_helper(tmp_path) -> None:
-    assert "XDG_CACHE_HOME" in _preload_reads(tmp_path, extra=True)
+def test_the_recorder_distinguishes_checker_reads_from_mutation_instrumentation(
+    tmp_path,
+) -> None:
+    names = _preload_reads(tmp_path, extra=True)
+    assert "XDG_CACHE_HOME" in names
+    assert "MUTANT_UNDER_TEST" not in names
+    assert "MUTMUT_DEPENDENCY_DEPTH" not in names
 
 
 def test_each_command_uses_its_own_cache_directory(warm_env, tmp_path) -> None:

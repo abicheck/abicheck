@@ -132,6 +132,16 @@ _EDITS: dict[str, tuple[str, str, str]] = {
         "namespace detail { struct I { int x; I(int v) : x(v + 2) {} }; struct H { I i; H(int v) : i(v) {} }; inline int g(int v) { H h(v); return h.i.x; } }\\finline int f(int v) { return detail::g(v); }",
         "f(n)",
     ),
+    "private_helper_returns_less": (
+        "namespace detail { inline int h(int v) { return v; } }\\finline int f(int v) { return detail::h(v); }",
+        "namespace detail { inline signed char h(int v) { return v; } }\\finline int f(int v) { return detail::h(v); }",
+        "f(n)",
+    ),
+    "lambda_returns_less": (
+        "inline int f(int v) { return [=]() -> int { return v; }(); }",
+        "inline int f(int v) { return [=]() -> signed char { return v; }(); }",
+        "f(n)",
+    ),
     "private_variable": (
         "namespace detail { static int start = 1; }\\finline int f(int v) { return v + detail::start; }",
         "namespace detail { static int start = 2; }\\finline int f(int v) { return v + detail::start; }",
@@ -250,6 +260,71 @@ def test_the_constructor_of_a_private_template_is_not_compared(tmp_path: Path) -
     verdict, _ = _report(tmp_path, "clang", old, new)
     assert _assembly(tmp_path / "old", "f(n)") != _assembly(tmp_path / "new", "f(n)")
     assert verdict == "NO_CHANGE"
+
+
+_CLASS = "struct B { int b; }; struct D : B { int d; D(int = 0); D(const D &); }; "
+
+#: What stands before the function, its body, and the return types it compiles with.
+_RETURNS: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "value": ("", "return v;", ("int", "long", "short", "bool", "double", "unsigned")),
+    "literal": ("", "return 0;", ("int", "char", "int *", "float")),
+    "braced": ("", "return {v};", ("int", "long", "const int")),
+    "each_branch": ("", "if (v) return 1; return v;", ("int", "long")),
+    "conditional": ("", "return v ? 1 : 2;", ("int", "long")),
+    "function": ("int g(int);", "return g;", ("int (*)(int)", "int (&)(int)", "bool")),
+    "array": ("extern int a[3];", "return a;", ("int *", "int (&)[3]", "const int *")),
+    "variable": ("extern int a;", "return a;", ("int", "int &", "const int &")),
+    "object": (_CLASS + "extern D d;", "return d;", ("D", "D &", "const D &", "B")),
+    "converting": (_CLASS, "return v;", ("int", "D")),
+    "own_pointer": (_CLASS + "extern D *d;", "return d;", ("D *", "B *", "void *")),
+}
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("clang++"), reason="requires Clang")
+@pytest.mark.parametrize("name", sorted(_RETURNS))
+def test_a_changed_return_type_does_not_change_the_body(
+    tmp_path: Path, name: str
+) -> None:
+    """The oracle is the text: one body has one fingerprint for every return type,
+    and another body has another."""
+    before, body, types = _RETURNS[name]
+
+    def fingerprint(type_: str, body: str) -> str:
+        source = tmp_path / "api.h"
+        source.write_text(
+            f"{before}\nusing R = {type_};\ninline R f(int v) {{ {body} }}\n"
+        )
+        dump = subprocess.run(
+            ["clang++", "-std=c++17", "-fsyntax-only", "-xc++", "-Xclang"]
+            + ["-ast-dump=json", source],
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stdout
+        return collect_function_bodies(json.loads(dump))["_Z1fi"]
+
+    prints = [fingerprint(type_, body) for type_ in types]
+    assert all(same_header_body(prints[0], other) for other in prints[1:]), prints
+    for type_, same in zip(types, prints, strict=True):
+        assert not same_header_body(same, fingerprint(type_, f"++v; {body}"))
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(platform.system() != "Linux", reason="stripped ELF")
+@pytest.mark.parametrize("edited", [False, True])
+def test_a_changed_return_type_is_reported_apart_from_the_body(
+    tmp_path: Path, edited: bool
+) -> None:
+    new = "return v + 1;" if edited else "return v;"
+    _, kinds = _report(
+        tmp_path,
+        "clang",
+        "inline int f(int v) { return v; }",
+        f"inline long f(int v) {{ {new} }}",
+    )
+    assert "func_return_changed" in kinds
+    assert (_BODY.value in kinds) is edited
 
 
 @pytest.mark.integration
