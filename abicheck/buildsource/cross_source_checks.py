@@ -108,6 +108,7 @@ from .export_accounting import (
 )
 from .export_obligation_linkage import (
     inline_declared_symbols as inline_declared_symbols,
+    is_class_data_member,
     is_static_member_symbol,
     owner_in_internal_namespace,
 )
@@ -1324,12 +1325,11 @@ def _origin_resolvable(snapshot: AbiSnapshot) -> bool:
 
 
 def _bare_name_exports(decl: Function | Variable) -> bool:
-    """Whether *decl* legitimately exports under its bare (un-mangled) name.
+    """Whether *decl* exports under its bare name.
 
-    Data (variables) and ``extern "C"`` functions do; a C++ function must carry a
-    real mangled symbol.
-    """
-    return isinstance(decl, Variable) or getattr(decl, "is_extern_c", False)
+    Data and ``extern "C"`` functions do, a C++ function or class member not."""
+    data = isinstance(decl, Variable) and not is_class_data_member(decl)
+    return data or getattr(decl, "is_extern_c", False)
 
 
 def _looks_mangled(decl: Function | Variable) -> bool:

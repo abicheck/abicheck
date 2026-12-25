@@ -276,9 +276,9 @@ def _function(
 
 def _head(name: str, family: str, before: str, after: str) -> Iterator[Change]:
     old, new = json.loads(before), json.loads(after)
-    loss = head_loss(old, new)
-    # A class template's own count is compared by ``class_template_min_args``.
-    if loss is not None and not (family == "class" and loss[0] == MANDATORY):
+    # ``class_template_min_args`` counts a class template at namespace scope only;
+    # where it did, ``compare/template_pattern_rows`` keeps one finding.
+    if (loss := head_loss(old, new)) is not None:
         yield _finding(name, family, loss, old, new)
 
 

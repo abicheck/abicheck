@@ -43,14 +43,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from ..model import Function
+from ..model import Function, Variable
 from ..model.export_entity_name import _NESTED_QUALIFIERS_RE, _read_decimal_length
+from ..model.identity import Record
 from ..model.mangled_name_template_args import skip_substitution, skip_template_args
 from .export_accounting import _entity_owner_is_internal
 
 __all__ = [
     "has_internal_linkage",
     "inline_declared_symbols",
+    "is_class_data_member",
     "is_static_member_symbol",
     "owner_in_internal_namespace",
 ]
@@ -118,6 +120,17 @@ def has_internal_linkage(mangled: str) -> bool:
         return False
     return _itanium_nested_has_internal_linkage(
         _NESTED_QUALIFIERS_RE.sub("", rest[1:], count=1)
+    )
+
+
+def is_class_data_member(var: Variable) -> bool:
+    """Whether *var* is a static data member, whose symbol names its class.
+
+    A member of a class template has no symbol until it is instantiated; a
+    header backend then records the pattern under its bare name.
+    """
+    return var.entity_id is not None and any(
+        isinstance(part, Record) for part in var.entity_id.scope
     )
 
 

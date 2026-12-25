@@ -12,21 +12,30 @@ comparison made about the same pattern is therefore
 * dropped when both sides have a row, which ``compare/source_names`` then
   judged: it reported the change, or found every old call still valid (a
   parameter added with a default);
-* dropped when the rows report the same class change under its qualified name;
+* dropped when it is about a class both sides have a row for, or about a member
+  that row models (a static function or data member, an enumerator, a hidden
+  friend): a record keeps one member per bare name, the row every one;
 * dropped when ``compare/source_names`` reports the pattern as gone: one
   change, one finding, graded by a declaration no binary exports.
 
-A finding about anything without a row keeps what its detector said.
+A finding about anything without a row keeps what its detector said. In the
+other direction, a row finding is dropped when an instance or the template's
+arity table states the same change with its own symbol.
 """
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
+
 from ..model import source_name_table as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.identity import EntityId, Namespace, Record
+from ..model.export_entity_name import entity_name_components
+from ..model.identity import EntityId, EntityKind, Namespace, Record
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CONSTRUCTOR
+from .template_surface import strip_template_args
 
 _CHANGED = frozenset(
     {
@@ -42,16 +51,56 @@ _CHANGED = frozenset(
 #: Reported by record comparisons only, so a row change keeps them.
 _RESPELLED_ONLY = frozenset({ChangeKind.FUNC_ADDED, ChangeKind.OVERLOAD_SET_REROUTED})
 _ALIASES = frozenset({ChangeKind.TYPEDEF_BASE_CHANGED, ChangeKind.TYPEDEF_REMOVED})
-_LAYOUTS = frozenset({ChangeKind.TYPE_FIELD_TYPE_CHANGED, ChangeKind.TYPE_BASE_CHANGED})
-#: Also reported by the rows for a class nested in a pattern; the row finding
-#: carries the qualified name.
-_CLASSES = _LAYOUTS | {
-    ChangeKind.TYPE_REMOVED,
-    ChangeKind.TYPE_FIELD_ADDED,
-    ChangeKind.TYPE_FIELD_REMOVED,
-    ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
+#: What a ``TEMPLATE_CLASS`` or ``TEMPLATE_MEMBERS`` row states of the class.
+_CLASSES = frozenset(
+    {
+        ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+        ChangeKind.TYPE_BASE_CHANGED,
+        ChangeKind.TYPE_FIELD_ADDED,
+        ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE,
+        ChangeKind.TYPE_FIELD_REMOVED,
+        ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
+        ChangeKind.FIELD_RENAMED,
+        ChangeKind.TYPE_ALIGNMENT_CHANGED,
+        ChangeKind.TYPE_BECAME_ABSTRACT,
+        ChangeKind.TYPE_BECAME_FINAL,
+        ChangeKind.TYPE_VTABLE_CHANGED,
+    }
+)
+#: What a ``TEMPLATE_MEMBERS`` row states of the class's members.
+_MEMBERS = frozenset(
+    {
+        ChangeKind.FUNC_STATIC_CHANGED,
+        ChangeKind.CONSTANT_CHANGED,
+        ChangeKind.VAR_TYPE_CHANGED,
+        ChangeKind.VAR_ALIGNMENT_CHANGED,
+        ChangeKind.VAR_BECAME_CONST,
+        ChangeKind.VAR_LOST_CONST,
+        ChangeKind.VAR_REMOVED,
+        ChangeKind.ENUM_MEMBER_REMOVED,
+        ChangeKind.ENUM_MEMBER_VALUE_CHANGED,
+        ChangeKind.CTOR_EXPLICIT_ADDED,
+    }
+)
+#: What a hidden friend's entry in its class's row answers for.
+_FRIENDS = _CHANGED | {
+    ChangeKind.HIDDEN_FRIEND_REMOVED,
+    ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
+    ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
 }
-_KINDS = _CLASSES | _CHANGED | _RESPELLED_ONLY | _ALIASES
+_EQUIVALENT = ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED
+_KINDS = (
+    _CLASSES
+    | _MEMBERS
+    | _FRIENDS
+    | _RESPELLED_ONLY
+    | _ALIASES
+    | {
+        _EQUIVALENT,
+        ChangeKind.TYPE_REMOVED,
+        ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,
+    }
+)
 
 
 def _scope(entity: EntityId) -> list[str]:
@@ -62,19 +111,26 @@ def _scope(entity: EntityId) -> list[str]:
     ]
 
 
-def _row_key(change: Change) -> str | None:
+def _row_key(change: Change, table: Mapping[str, str]) -> str | None:
     """The row a record finding is about, or ``None`` for a non-pattern."""
     entity = change.entity_id
     if change.kind is ChangeKind.OVERLOAD_SET_REROUTED:
         # A constructor's overload set is named by its class.
-        return f"{keys.TEMPLATE_FUNCTION}{change.symbol}::{CONSTRUCTOR}"
+        named = f"{keys.TEMPLATE_FUNCTION}{change.symbol}"
+        return named if named in table else f"{named}::{CONSTRUCTOR}"
     if entity is None or not entity.leaf_name:
         return None
     scope = _scope(entity)
     if change.kind in _ALIASES:
         return keys.TEMPLATE_ALIAS + "::".join((*scope, entity.leaf_name))
-    if change.kind in _CLASSES:
+    if (
+        change.kind in _CLASSES
+        or change.kind is ChangeKind.TYPE_REMOVED
+        or (change.kind is _EQUIVALENT and entity.kind is EntityKind.TYPE)
+    ):
         return keys.TEMPLATE_CLASS + "::".join((*scope, entity.leaf_name))
+    if change.kind in _MEMBERS:
+        return None  # the row of its class answers, see ``_member_owner``
     # A pattern's record is keyed by its bare name; a mangled one is concrete.
     if entity.extra[:1] != ("sig",) or change.symbol != entity.leaf_name:
         return None
@@ -95,6 +151,114 @@ def _symbol(row: str) -> str:
     return name
 
 
+def _member_owner(change: Change) -> str | None:
+    """The row of the class template a record finding's member belongs to.
+
+    A scope that spells arguments is a specialization, a class of its own."""
+    entity = change.entity_id
+    member = change.kind in _MEMBERS or (
+        change.kind is _EQUIVALENT
+        and entity is not None
+        and entity.kind is EntityKind.VARIABLE
+    )
+    if not member or entity is None or not entity.leaf_name:
+        return None
+    names = [getattr(part, "name", None) for part in entity.scope]
+    if not names or any(name and "<" in name for name in names):
+        return None
+    return keys.TEMPLATE_MEMBERS + "::".join(_scope(entity))
+
+
+def _row_constant(row: str, leaf: str) -> str:
+    """The value a ``TEMPLATE_MEMBERS`` row gives the static member *leaf*."""
+    return str(json.loads(row).get("variables", {}).get(leaf, ["", ""])[1])
+
+
+def _row_states_constant(
+    change: Change, old: Mapping[str, str], new: Mapping[str, str]
+) -> bool:
+    """Whether the pattern's rows give the value of an instance's constant.
+
+    An instance keeps the initializer as written, ``1 << 2``; the row has its
+    value. A constant with one value on both sides, or two, is settled there."""
+    owner, _, leaf = change.symbol.rpartition("::")
+    if "<" not in owner or any(
+        keys.TEMPLATE_SPECIALIZATION + owner in table for table in (old, new)
+    ):
+        return False
+    row = keys.TEMPLATE_MEMBERS + strip_template_args(owner)
+    if row not in old or row not in new:
+        return False
+    before, after = _row_constant(old[row], leaf), _row_constant(new[row], leaf)
+    return bool(before and after) and (
+        before != after or not before.startswith("expr:")
+    )
+
+
+def _hidden_friends(snapshot: AbiSnapshot) -> set[str]:
+    """The bare names under which a class template's friends are recorded."""
+    table = snapshot.cxx_source_names or {}
+    return {
+        function.mangled
+        for function in snapshot.declarations.functions
+        if function.mangled == function.name
+        and function.hidden_friend_owner
+        and keys.TEMPLATE_CLASS + strip_template_args(function.hidden_friend_owner)
+        in table
+    }
+
+
+def _named(change: Change) -> str:
+    """What a finding is about, without template arguments or parameters."""
+    if (parsed := entity_name_components(change.symbol)) is not None:
+        return "::".join(parsed.components)
+    return strip_template_args(change.symbol).partition("(")[0]
+
+
+def _is_row_finding(change: Change, table: Mapping[str, str]) -> bool:
+    if change.entity_id is not None:
+        return False
+    owner = change.symbol.partition("(")[0]
+    while owner:
+        if keys.TEMPLATE_CLASS + owner in table:
+            return True
+        owner = owner.rpartition("::")[0]
+    return False
+
+
+def _stated_once(changes: list[Change], table: Mapping[str, str]) -> list[Change]:
+    """*changes* without a row finding another finding states with a symbol."""
+    once = _MEMBERS | {ChangeKind.FIELD_RENAMED}
+    concrete = {
+        (change.kind, _named(change))
+        for change in changes
+        if change.kind in once and not _is_row_finding(change, table)
+    }
+    counted = {
+        change.symbol
+        for change in changes
+        if change.kind is ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED
+        and not _from_head(change)
+    }
+    kept = []
+    for change in changes:
+        if change.kind in once and _is_row_finding(change, table):
+            if (change.kind, _named(change)) in concrete:
+                continue
+        elif (
+            change.kind is ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED
+            and _from_head(change)
+            and change.symbol in counted
+        ):
+            continue
+        kept.append(change)
+    return kept
+
+
+def _from_head(change: Change) -> bool:
+    return str(change.old_value).startswith("<")
+
+
 def defer_to_pattern_rows(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
@@ -112,22 +276,63 @@ def defer_to_pattern_rows(
         for change in changes
         if change.entity_id is None and change.kind in _CHANGED | _ALIASES
     }
-    own_rows = {
-        (change.kind, change.symbol)
+    gone = {
+        change.symbol
         for change in changes
-        if change.entity_id is None and change.kind in _CLASSES
+        if change.entity_id is None and change.kind is ChangeKind.TYPE_REMOVED
+    }
+    friends = (
+        _hidden_friends(old) & _hidden_friends(new)
+        if any(change.kind in _FRIENDS for change in changes)
+        else set()
+    )
+    templates = {
+        row.rpartition("::")[2].rpartition(" ")[2]
+        for row in before.keys() & after.keys()
+        if row.startswith(keys.TEMPLATE_FUNCTION)
     }
     kept = []
     for change in changes:
-        row = _row_key(change) if change.kind in _KINDS else None
+        if change.kind not in _KINDS:
+            kept.append(change)
+            continue
+        if change.kind in _FRIENDS and change.symbol in friends:
+            if change.entity_id is not None or "<" in str(change.old_value):
+                continue
+        if (
+            change.kind is ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED
+            and change.entity_id is None
+            and change.symbol in templates
+        ):
+            continue  # a pattern's bare name; its rows compared the parameters
+        owner = _member_owner(change)
+        if owner is not None and owner in before and owner in after:
+            continue
+        if change.kind is ChangeKind.CONSTANT_CHANGED and _row_states_constant(
+            change, before, after
+        ):
+            continue
+        row = _row_key(change, before)
         if row is not None and change.entity_id is not None:
-            if (change.kind, _symbol(row)) in own_rows:
+            if change.kind is ChangeKind.TYPE_REMOVED and _symbol(row) in gone:
+                continue
+            answered = row in before and row in after
+            if answered and change.kind not in _RESPELLED_ONLY | {
+                ChangeKind.TYPE_REMOVED
+            }:
                 continue
         if row is not None and row in before:
             if before[row] == after.get(row):
                 continue
+            # Every old overload still has one that takes its calls.
+            if (
+                change.kind is ChangeKind.OVERLOAD_SET_REROUTED
+                and row in after
+                and _symbol(row) not in reported
+            ):
+                continue
             if change.kind in _CHANGED | _ALIASES and change.entity_id is not None:
-                if row in after or _symbol(row) in reported:
+                if _symbol(row) in reported:
                     continue
         kept.append(change)
-    return kept
+    return _stated_once(kept, before)

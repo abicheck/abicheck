@@ -4,14 +4,16 @@
 CastXML writes no record for a template nothing instantiates, and the clang
 backend's pattern record has no offsets, nested classes or alignment. The rows
 ``TEMPLATE_CLASS`` and ``TEMPLATE_MEMBERS`` carry the pattern for both, with
-the template's parameters spelled by position. What the record comparison
-already sees is left to it: a template both sides instantiate with the same
-arguments, and the facts a pattern record states.
+the template's parameters spelled by position, so they decide what changed in a
+pattern; ``compare/template_pattern_rows`` drops what a record comparison said
+about it. The layout of a template both sides instantiate with the same
+arguments is left to those instances.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -20,8 +22,10 @@ from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.export_entity_name import entity_name_components
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import family_rows
+from .pattern_types import PatternTypes
 from .template_surface import strip_template_args
 
 if TYPE_CHECKING:
@@ -29,6 +33,8 @@ if TYPE_CHECKING:
     from ..model.entities import RecordType
 
 __all__ = ["PatternSide", "class_pattern_changes", "pattern_bases"]
+
+SameType = Callable[[str, str], bool]
 
 
 def _compact(name: str) -> str:
@@ -43,6 +49,8 @@ class PatternSide:
     types: Mapping[str, RecordType]
     #: Whether a name is still declared in another form (an alias, a type).
     declares: Callable[[str], bool]
+    aliases: PatternTypes = PatternTypes({}, frozenset(), {})
+    exports: frozenset[str] = frozenset()
 
     def rows(self, family: str) -> dict[str, str]:
         return family_rows(self.table, family)
@@ -59,6 +67,17 @@ class PatternSide:
             and not record.is_opaque
             and _compact(name) not in own
         }
+
+    def exports_member(self, member: str) -> bool:
+        """Whether the library exports an instantiation of *member*."""
+        path = tuple(member.split("::"))
+        return any(
+            path[-1] in symbol
+            and (name := entity_name_components(symbol)) is not None
+            and name.components == path
+            and bool(name.template_positions)
+            for symbol in self.exports
+        )
 
     def pattern_record(self, name: str) -> RecordType | None:
         """*name*'s pattern record, unless it is nested in another pattern: no
@@ -92,6 +111,22 @@ def _finding(
     )
 
 
+def _grade_member(change: Change, side: PatternSide) -> Change:
+    """Grade a break of a pattern's member by who holds its definition.
+
+    Every caller compiles its own instantiation, so an old program calls the
+    copy it was built with, and only source that uses the member fails. An
+    instantiation the library exports is called there."""
+    if not side.exports_member(change.symbol.partition("(")[0]):
+        change.effective_verdict = Verdict.API_BREAK
+        change.modulation_rule = f"{change.kind.value}.template_pattern"
+        change.modulation_reason = (
+            "The library exports no instantiation of this class template's "
+            "member; source that uses it no longer compiles."
+        )
+    return change
+
+
 def _enclosing(name: str) -> list[str]:
     """Each class template a pattern's own finding would follow from."""
     owners = []
@@ -104,22 +139,50 @@ def _enclosing(name: str) -> list[str]:
     return owners
 
 
-def _record_differs(old: RecordType, new: RecordType) -> bool:
-    """Whether the record comparison has a field or base to report."""
-
-    def written(record: RecordType) -> tuple[dict[str, str], list[str]]:
-        bases = record.bases_fact.value if record.bases_fact is not None else None
-        return {f.name: f.type for f in record.fields}, list(bases or ())
-
-    return written(old) != written(new)
+_PARAMETER = re.compile(r"\btype-param-\d+(?:-\d+)?")
 
 
-def _layout(name: str, before: str, after: str) -> Iterator[Change]:
+def _dependence_changed(before: str, after: str) -> bool:
+    """Whether a base or member of both sides names other template parameters."""
     (old_bases, old_fields), (new_bases, new_fields) = (
         json.loads(before),
         json.loads(after),
     )
-    if old_bases != new_bases:
+    now = dict(new_fields)
+    pairs = [
+        *zip(old_bases, new_bases, strict=False),
+        *((kind, now[name]) for name, kind in old_fields if name in now),
+    ]
+    return any(
+        set(_PARAMETER.findall(was)) != set(_PARAMETER.findall(new))
+        for was, new in pairs
+    )
+
+
+def _all_same(old: list[str], new: list[str], same: SameType) -> bool:
+    return len(old) == len(new) and all(map(same, old, new))
+
+
+def _renamed(old: list[Any], new: list[Any], same: SameType) -> list[tuple[str, str]]:
+    """``(old name, new name)`` when only members' names changed. A name that
+    moved to another member is a new offset for it, not a rename."""
+    before, after = {name for name, _ in old}, {name for name, _ in new}
+    pairs = [(a, b) for (a, _), (b, _) in zip(old, new, strict=False) if a != b]
+    if (
+        not pairs
+        or not _all_same([t for _, t in old], [t for _, t in new], same)
+        or any(a in after or b in before or not a or not b for a, b in pairs)
+    ):
+        return []
+    return pairs
+
+
+def _layout(name: str, before: str, after: str, same: SameType) -> Iterator[Change]:
+    (old_bases, old_fields), (new_bases, new_fields) = (
+        json.loads(before),
+        json.loads(after),
+    )
+    if not _all_same(old_bases, new_bases, same):
         yield _finding(
             ChangeKind.TYPE_BASE_CHANGED,
             name,
@@ -127,16 +190,33 @@ def _layout(name: str, before: str, after: str) -> Iterator[Change]:
             ", ".join(old_bases) or None,
             ", ".join(new_bases) or None,
         )
-    if old_fields == new_fields:
+    if renamed := _renamed(old_fields, new_fields, same):
+        for was, now in renamed:
+            yield _finding(
+                ChangeKind.FIELD_RENAMED,
+                name,
+                f"Data member of class template {name} was renamed: {was} -> {now}",
+                was,
+                now,
+            )
         return
     before_types, after_types = dict(old_fields), dict(new_fields)
+    retyped = any(
+        not same(kind, after_types[field])
+        for field, kind in before_types.items()
+        if field in after_types
+    )
+    if not retyped and [field for field, _ in old_fields] == [
+        field for field, _ in new_fields
+    ]:
+        return
     kind = (
         ChangeKind.TYPE_FIELD_REMOVED
         if before_types.keys() - after_types.keys()
         else ChangeKind.TYPE_FIELD_ADDED
         if after_types.keys() - before_types.keys()
         else ChangeKind.TYPE_FIELD_TYPE_CHANGED
-        if before_types != after_types
+        if retyped
         else ChangeKind.TYPE_FIELD_OFFSET_CHANGED
     )
     yield _finding(
@@ -176,7 +256,12 @@ def _virtual_functions(
 
 
 def _static_data(
-    name: str, old: Mapping[str, Any], new: Mapping[str, Any], taken: set[str]
+    name: str,
+    old: Mapping[str, Any],
+    new: Mapping[str, Any],
+    taken: set[str],
+    same: SameType,
+    side: PatternSide,
 ) -> Iterator[Change]:
     after = new.get("variables", {})
     for variable, (kind, value) in sorted(old.get("variables", {}).items()):
@@ -200,13 +285,16 @@ def _static_data(
                 yield change
             continue
         new_kind, new_value = after[variable]
-        if new_kind != kind:
-            yield _finding(
-                ChangeKind.VAR_TYPE_CHANGED,
-                member,
-                f"Static data member {member} changed type: {kind} -> {new_kind}",
-                kind,
-                new_kind,
+        if not same(kind, new_kind):
+            yield _grade_member(
+                _finding(
+                    ChangeKind.VAR_TYPE_CHANGED,
+                    member,
+                    f"Static data member {member} changed type: {kind} -> {new_kind}",
+                    kind,
+                    new_kind,
+                ),
+                side,
             )
         elif value != new_value and value and new_value:
             yield _finding(
@@ -250,18 +338,26 @@ def _enumerators(
 
 
 def _functions(
-    name: str, old: Mapping[str, Any], new: Mapping[str, Any], side: PatternSide
+    name: str,
+    old: Mapping[str, Any],
+    new: Mapping[str, Any],
+    old_side: PatternSide,
+    side: PatternSide,
+    same: SameType,
 ) -> Iterator[Change]:
     static, now = old.get("static", {}), new.get("static", {})
     for method in sorted(static.keys() & now.keys()):
         if static[method] != now[method]:
-            yield _finding(
-                ChangeKind.FUNC_STATIC_CHANGED,
-                f"{name}::{method}",
-                f"{name}::{method} "
-                + ("became static" if now[method] else "is no longer static"),
-                "static" if static[method] else "non-static",
-                "static" if now[method] else "non-static",
+            yield _grade_member(
+                _finding(
+                    ChangeKind.FUNC_STATIC_CHANGED,
+                    f"{name}::{method}",
+                    f"{name}::{method} "
+                    + ("became static" if now[method] else "is no longer static"),
+                    "static" if static[method] else "non-static",
+                    "static" if now[method] else "non-static",
+                ),
+                old_side,
             )
     explicit, now = old.get("explicit", {}), new.get("explicit", {})
     leaf = strip_template_args(name).rpartition("::")[2]
@@ -289,6 +385,24 @@ def _functions(
             friend,
             None,
         )
+    returns, now = old.get("friend_returns", {}), new.get("friend_returns", {})
+    for friend in sorted(returns.keys() & now.keys()):
+        if not same(returns[friend], now[friend]):
+            change = _finding(
+                ChangeKind.FUNC_RETURN_CHANGED,
+                f"{name}::{friend.partition('(')[0]}",
+                f"Friend {friend} of class template {name} changed its return "
+                f"type: {returns[friend]} -> {now[friend]}",
+                returns[friend],
+                now[friend],
+            )
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "func_return_changed.template_pattern"
+            change.modulation_reason = (
+                "Every caller compiles its own copy of a friend a class "
+                "template defines; source that uses the result may not compile."
+            )
+            yield change
 
 
 def _offered(value: str | None) -> set[str]:
@@ -299,7 +413,14 @@ def _offered(value: str | None) -> set[str]:
     return {*facts.get("variables", {}), *enums, *constants}
 
 
-def _members(name: str, before: str, after: str, new: PatternSide) -> Iterator[Change]:
+def _members(
+    name: str,
+    before: str,
+    after: str,
+    old: PatternSide,
+    new: PatternSide,
+    same: SameType,
+) -> Iterator[Change]:
     old_facts, new_facts = json.loads(before), json.loads(after)
     bases = pattern_bases(new.table.get(keys.TEMPLATE_CLASS + name, "[[], []]"))
     # Names the class still offers, in whatever form.
@@ -326,9 +447,9 @@ def _members(name: str, before: str, after: str, new: PatternSide) -> Iterator[C
             "final",
         )
     yield from _virtual_functions(name, old_facts, new_facts, derived=bool(bases))
-    yield from _static_data(name, old_facts, new_facts, taken)
+    yield from _static_data(name, old_facts, new_facts, taken, same, old)
     yield from _enumerators(name, old_facts, new_facts, taken)
-    yield from _functions(name, old_facts, new_facts, new)
+    yield from _functions(name, old_facts, new_facts, old, new, same)
 
 
 def _alignment(name: str, before: str, after: str) -> Iterator[Change]:
@@ -354,15 +475,16 @@ def class_pattern_changes(
     before, after = (side.rows(keys.TEMPLATE_CLASS) for side in (old, new))
     facts = [side.rows(keys.TEMPLATE_MEMBERS) for side in (old, new)]
     for name, value in sorted(before.items()):
-        if name in compared:
-            continue
-        old_record, new_record = old.pattern_record(name), new.pattern_record(name)
         if name not in after:
-            if old_record is None and not (
-                any(o in before and o not in after for o in _enclosing(name))
-                # Still there: type_access_changed reports it.
-                or keys.NONPUBLIC_TYPE + name in new.table
-                or survives(name)
+            if (
+                name not in compared
+                and old.pattern_record(name) is None
+                and not (
+                    any(o in before and o not in after for o in _enclosing(name))
+                    # Still there: type_access_changed reports it.
+                    or keys.NONPUBLIC_TYPE + name in new.table
+                    or survives(name)
+                )
             ):
                 yield _finding(
                     ChangeKind.TYPE_REMOVED,
@@ -372,16 +494,19 @@ def class_pattern_changes(
                     None,
                 )
             continue
-        recorded = old_record is not None and new_record is not None
-        if value != after[name] and not (
-            old_record is not None
-            and new_record is not None
-            and _record_differs(old_record, new_record)
-        ):
-            yield from _layout(name, value, after[name])
+        same = _same_types(old, new, name)
+        # An instance both sides laid out answers for its template, unless a
+        # member started or stopped depending on a parameter: the arguments
+        # nobody wrote in the header then lay it out differently.
+        if name not in compared or _dependence_changed(value, after[name]):
+            yield from _layout(name, value, after[name], same)
         rows = facts[0].get(name), facts[1].get(name)
         if rows[0] is None or rows[1] is None or rows[0] == rows[1]:
             continue
-        yield from _alignment(name, rows[0], rows[1])
-        if not recorded:
-            yield from _members(name, rows[0], rows[1], new)
+        if name not in compared:
+            yield from _alignment(name, rows[0], rows[1])
+        yield from _members(name, rows[0], rows[1], old, new, same)
+
+
+def _same_types(old: PatternSide, new: PatternSide, scope: str) -> SameType:
+    return lambda before, after: old.aliases.same(before, new.aliases, after, scope)

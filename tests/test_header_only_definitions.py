@@ -412,3 +412,30 @@ def test_unnamed_parameters_that_moved_registers_break_the_call(tmp_path, backen
         ),
     )
     assert result.verdict is Verdict.BREAKING
+
+
+@BACKENDS
+def test_an_instance_is_the_callers_own_copy_until_the_library_exports_it(
+    tmp_path, backend
+):
+    """An instantiation is emitted by whoever uses it. With no export of it, an
+    old program runs its own copy; ``nm`` says which instances are exported."""
+    names = ["Own", "Lib"]
+    old = """
+template <class T> struct Own { static int cap() { return 1; } T v; };
+template <class T> struct Lib { static int cap(); T v; };
+template <class T> int Lib<T>::cap() { return 1; }
+extern template struct Lib<int>;
+inline int use(Own<int> *) { return Own<int>::cap(); }
+"""
+    new = old.replace("static int cap", "int cap").replace(
+        "return Own<int>::cap()", "return 1"
+    )
+    result = _compare(
+        tmp_path, backend, old, new, impl=("template struct Lib<int>;",) * 2
+    )
+    answers = _by_name(result, names)
+    assert {name: answers[name][0] for name in names} == {
+        "Own": Verdict.API_BREAK,
+        "Lib": Verdict.BREAKING,
+    }

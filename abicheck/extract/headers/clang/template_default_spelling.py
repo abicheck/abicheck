@@ -42,6 +42,7 @@ from ..source_identifiers import UNIVERSAL_CHARACTER, decode_universal_character
 from ..template_default_scan import strip_comments_and_strings
 from .ast_inner import ast_inner
 from .template_default_values import folded_default
+from .written_types import resolved_text
 
 __all__ = ["_template_param_default_spellings"]
 
@@ -124,15 +125,6 @@ def _expression_spelling(node: dict[str, Any]) -> str | None:
         rhs = _expression_spelling(operands[1])
         return None if lhs is None or rhs is None else f"({lhs} {opcode} {rhs})"
     return None
-
-
-def _type_spelling(declared: dict[str, Any]) -> str:
-    """The type a default names, so ``T = I`` with ``using I = int`` is ``T =
-    int``. A dependent member (``typename X<U>::type``) has no such type yet:
-    clang prints its scope incompletely, so the written form is kept."""
-    written = str(declared["qualType"])
-    named = str(declared.get("desugaredQualType") or written)
-    return expand_trait_aliases(written if "typename " in named else named)
 
 
 def _token_location(location: Any) -> tuple[str, int, int] | None:
@@ -226,7 +218,7 @@ def _template_param_default_spellings(
             if isinstance(default, dict):
                 type_obj = default.get("type")
                 if isinstance(type_obj, dict) and type_obj.get("qualType"):
-                    spelling = _type_spelling(type_obj)
+                    spelling = expand_trait_aliases(resolved_text(type_obj, child))
             defaults.append(spelling)
             continue
         if kind not in ("NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"):

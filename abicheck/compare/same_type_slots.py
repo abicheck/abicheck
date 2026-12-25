@@ -41,6 +41,7 @@ from ..model.resolved_type import (
 from ..model.source_name_table import INLINE_NAMESPACE, family_rows
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import shape_changes
+from .template_default_uses import completed_slot_types
 from .unnamed_layout import (
     canonical_record_text,
     keeps_member_layout,
@@ -102,8 +103,9 @@ class ResolvedSlots:
     """Both sides' resolved slot types."""
 
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
-        self.old: Mapping[str, str] = old.resolved_slot_types or {}
-        self.new: Mapping[str, str] = new.resolved_slot_types or {}
+        self.old: Mapping[str, str]
+        self.new: Mapping[str, str]
+        self.old, self.new = completed_slot_types(old, new)
         self._sides = (old, new)
         #: Two producers may write one type two ways, so only one producer's
         #: texts prove a difference.
