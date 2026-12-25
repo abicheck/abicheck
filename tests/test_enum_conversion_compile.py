@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import itertools
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -42,6 +43,7 @@ def _snapshot(profile: str = "cpp") -> AbiSnapshot:
 
 
 @pytest.mark.integration
+@pytest.mark.skipif(shutil.which("g++") is None, reason="g++ not found")
 def test_every_ordered_pair_agrees_with_the_compiler(tmp_path: Path) -> None:
     snapshot = _snapshot()
     for old, new in itertools.permutations(TYPES, 2):
@@ -109,6 +111,13 @@ def test_an_alias_is_read_in_every_scope(reverse: bool) -> None:
         assert enum_conversion_lost(snapshot, snapshot, "Loose", alias, written=True)
 
 
+@pytest.mark.parametrize(
+    ("kind", "symbol"),
+    [
+        (ChangeKind.TYPE_FIELD_TYPE_CHANGED, "S"),
+        (ChangeKind.STRUCT_FIELD_TYPE_CHANGED, "S::x"),  # as DWARF names it
+    ],
+)
 @pytest.mark.parametrize("access", list(AccessLevel))
 @pytest.mark.parametrize(
     ("before", "after", "broken"),
@@ -119,15 +128,20 @@ def test_an_alias_is_read_in_every_scope(reverse: bool) -> None:
     ],
 )
 def test_a_field_breaks_only_the_clients_that_can_use_it(
-    access: AccessLevel, before: str, after: str, broken: bool
+    kind: ChangeKind,
+    symbol: str,
+    access: AccessLevel,
+    before: str,
+    after: str,
+    broken: bool,
 ) -> None:
     snapshot = _snapshot()
     snapshot.declarations.types = [
         RecordType("S", "class", fields=[TypeField("x", before, access=access)])
     ]
     change = Change(
-        ChangeKind.TYPE_FIELD_TYPE_CHANGED,
-        "S",
+        kind,
+        symbol,
         "",
         old_value=before,
         new_value=after,

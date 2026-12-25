@@ -341,6 +341,34 @@ def test_translation_units_must_agree_on_the_origin(
     assert result.instantiated_from == merged
 
 
+def test_translation_units_add_definitions_and_defaults() -> None:
+    def pattern(defined: bool, least: int) -> TemplateInstantiation:
+        return TemplateInstantiation(
+            "primary_pattern", "Box", "Box<>", defined=defined, min_args=least
+        )
+
+    units = [pattern(True, 2), pattern(False, 1)]
+    for order in (units, units[::-1]):
+        (result,) = merge_template_instantiations([[unit] for unit in order])
+        assert (result.defined, result.min_args) == (True, 1)
+
+
+@pytest.mark.parametrize(
+    ("parent", "names"),
+    [("0xn", {"ns::n::Box"}), ("0xother", set()), (None, {"ns::Box"})],
+)
+def test_a_definition_outside_its_namespace_belongs_to_the_namespace(
+    parent: str | None, names: set[str]
+) -> None:
+    """``template <class T> struct n::Box {};`` at file scope."""
+    template = _template(_loc(40), _instantiation("s", _loc(40), "int"))
+    if parent:
+        template["parentDeclContextId"] = parent
+    namespace = {"kind": "NamespaceDecl", "name": "n", "id": "0xn", "inner": []}
+    found = parse_clang_ast_templates(_tu(namespace, template))
+    assert {t.template_qname for t in found if t.kind == "primary_pattern"} == names
+
+
 def test_fold_records_the_origin_and_every_partial_pattern() -> None:
     graph = SourceGraphSummary()
     augment_graph_with_templates(

@@ -116,7 +116,10 @@ def family(parameter: str) -> str | None:
 
 
 def libraries(path: Path) -> list[Path]:
-    found = [path] if path.is_file() else sorted(path.rglob("*.so*"))
+    if path.is_file():
+        return [path]
+    # A directory holds a library and the links to it: count it once.
+    found = sorted(path.rglob("*.so*"))
     return [p for p in found if p.is_file() and not p.is_symlink()]
 
 
@@ -132,6 +135,8 @@ def count(path: Path) -> tuple[int, Counter[str], Counter[str]]:
             text=True,
             check=False,
         )
+        if listing.returncode:
+            raise RuntimeError(f"nm {library}: {listing.stderr.strip()}")
         for line in listing.stdout.splitlines():
             fields = line.split(" ", 2)
             if len(fields) < 3 or fields[1] not in ("T", "W"):

@@ -1721,8 +1721,7 @@ def _merge_template_instantiations(
     existing: TemplateInstantiation, new: TemplateInstantiation
 ) -> TemplateInstantiation:
     """Merge two instantiations sharing a ``(kind, template_qname, label)``
-    key from different TUs (mirrors ``type_graph._merge_type_edges``'s
-    identical cross-TU-richness reasoning, Codex review).
+    key from different TUs (mirrors ``type_graph._merge_type_edges``).
 
     A TU that doesn't include the header declaring an argument's type sees
     that argument's ``target_qname`` unresolved (``None``); another TU that
@@ -1740,8 +1739,7 @@ def _merge_template_instantiations(
             for old_arg, new_arg in zip(existing.args, new.args)
         )
     else:
-        # Cannot occur for one key; keep the first-seen args (ADR-028 D3).
-        merged_args = existing.args
+        merged_args = existing.args  # cannot occur for one key (ADR-028 D3)
     origin = existing.instantiated_from
     merged_symbols = existing.emitted_symbols + tuple(
         s for s in new.emitted_symbols if s not in existing.emitted_symbols
@@ -1751,6 +1749,8 @@ def _merge_template_instantiations(
         args=merged_args,
         emitted_symbols=merged_symbols,
         file=existing.file or new.file,
+        defined=existing.defined or new.defined,
+        min_args=min(existing.min_args, new.min_args),
         # Two TUs proving different patterns prove neither.
         instantiated_from=origin if origin == new.instantiated_from else "",
     )

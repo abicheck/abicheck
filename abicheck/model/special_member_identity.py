@@ -276,6 +276,20 @@ def _placeholder(
     return None
 
 
+def _may_name(declared: tuple[str, ...], encoded: tuple[str, ...], owner: str) -> bool:
+    """Whether some reading of the declared parameters is the encoded types: an
+    alias can name anything but the constructor's own class *owner*."""
+    own = owner.rsplit("::", 1)[-1]
+
+    def names_own(spelling: str) -> bool:
+        return any(n.rsplit("::", 1)[-1] == own for n in _NAME.findall(spelling))
+
+    return len(declared) == len(encoded) and all(
+        a == b or (spelling_match(a, b) is not None and names_own(a) == names_own(b))
+        for a, b in zip(declared, encoded)
+    )
+
+
 def _names_encoded(declared: tuple[str, ...], encoded: tuple[str, ...]) -> bool:
     """Whether every declared parameter names the encoded type."""
     return len(declared) == len(encoded) and all(
@@ -318,6 +332,7 @@ def resolve_special_member_linker_names(
 
     out: dict[int, SpecialMemberLinkerNames] = {}
     for owner_key, decls in declared.items():
+        owner = owner_key[1]
         fams = by_owner.get(owner_key, [])
         edges = [
             (idx, fam)
@@ -327,7 +342,9 @@ def resolve_special_member_linker_names(
         ]
         paired = {idx for idx, _ in edges} | {f.canonical for _, f in edges}
         # A template argument the header leaves out, or writes as a named
-        # constant, reads differently in the mangled name.
+        # constant, reads differently in the mangled name. The text alone does
+        # not say which value it has. The class does: it declares each of its
+        # constructors, so the only declaration that can name an export is its own.
         edges += [
             (idx, fam)
             for idx, dsig in decls
@@ -336,6 +353,10 @@ def resolve_special_member_linker_names(
             and idx not in paired
             and fam.canonical not in paired
             and _names_encoded(dsig, fsig)
+            and not any(
+                other != idx and other not in paired and _may_name(osig, fsig, owner)
+                for other, osig in decls
+            )
         ]
         decl_degree: dict[int, int] = {}
         fam_degree: dict[str, int] = {}

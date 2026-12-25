@@ -140,12 +140,21 @@ class ClassOriginIndex:
         self._defined_partials: set[tuple[str, str]] = set()
         self._specialized: set[str] = set()
         self._min_args: dict[str, int] = {}
+        #: The scope that each namespace and class node opens, by node id.
+        self._scopes: dict[str, tuple[str, ...]] = {}
 
     def walk(self, node: Any, scope: tuple[str, ...] = ()) -> None:
         if not isinstance(node, dict):
             return
         kind = str(node.get("kind", ""))
         name = str(node.get("name") or "")
+        # ``template <class T> struct n::Box {};`` is outside the namespace that
+        # owns it. A definition with an unknown owner proves nothing.
+        parent = str(node.get("parentDeclContextId") or "")
+        if parent and kind in (_CLASS_TEMPLATE, _PARTIAL):
+            if parent not in self._scopes:
+                return
+            scope = self._scopes[parent]
         if kind == _CLASS_TEMPLATE:
             if name:
                 self._register_template(node, "::".join((*scope, name)))
@@ -167,6 +176,8 @@ class ClassOriginIndex:
             if node.get("isImplicit"):
                 return
             inner = (*scope, name) if kind in _NAMED_SCOPES and name else scope
+            if node.get("id"):
+                self._scopes[str(node["id"])] = inner
             for child in node.get("inner", []) or []:
                 self.walk(child, inner)
 

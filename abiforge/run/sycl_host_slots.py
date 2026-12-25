@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -174,9 +175,9 @@ def is_known(cell: Cell) -> bool:
     return predictions().same_type(cell) and cell.position in _UNENCODED
 
 
-def _run(command: list[str]) -> str:
+def _run(command: list[str], env: dict[str, str] | None = None) -> str:
     done = subprocess.run(
-        command, capture_output=True, text=True, check=False, timeout=600
+        command, capture_output=True, text=True, check=False, timeout=600, env=env
     )
     if done.returncode:
         raise RuntimeError(f"{' '.join(command[:4])}: {done.stderr[-3000:]}")
@@ -208,6 +209,16 @@ int main() {
 """
 
 
+def _runtime_env(compiler: str) -> dict[str, str]:
+    """The environment in which a program that *compiler* links finds
+    ``libsycl.so``. Another compiler prints the bare name: nothing to add."""
+    library = Path(_run([compiler, "-print-file-name=libsycl.so"]).strip())
+    if not library.is_absolute():
+        return dict(os.environ)
+    paths = [str(library.resolve().parent), os.environ.get("LD_LIBRARY_PATH", "")]
+    return {**os.environ, "LD_LIBRARY_PATH": os.pathsep.join(filter(None, paths))}
+
+
 def observe(
     chosen: list[Cell], directory: Path, compiler: list[str]
 ) -> dict[str, Observation]:
@@ -230,7 +241,9 @@ def observe(
     )
     old, new = (exports(directory / side / "lib.so") for side in ("old", "new"))
     facts = {}
-    for line in _run([str(directory / "probe")]).splitlines():
+    for line in _run(
+        [str(directory / "probe")], _runtime_env(compiler[0])
+    ).splitlines():
         name, *shapes, same_type, converts = line.split()
         before, after = (
             Shape(int(s), int(a), int(t), r == "1")
@@ -434,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sdk", help="compare the declarations with this compiler")
     parser.add_argument("--write", action="store_true", help=f"update {RECEIPT.name}")
     args = parser.parse_args(argv)
-    names = args.family.split(",")
+    names = list(dict.fromkeys(args.family.split(",")))
     if unknown := sorted(set(names) - set(FAMILIES)):
         parser.error(f"unknown families {unknown}; known: {sorted(FAMILIES)}")
     for compiler in filter(None, (args.compiler, args.sdk)):

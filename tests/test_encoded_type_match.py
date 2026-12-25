@@ -8,12 +8,15 @@ class is ``tests/test_sycl_surface_goal.py``.
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
 from abicheck.compare.implicit_member_surface import drop_orphan_implicit_members
 from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
 from abicheck.compare.typedef_respelling import elided_default_templates
 from abicheck.compare.uninstantiated_records import (
+    graph_defined_templates,
     spelling_key,
     uninstantiated,
     unmeasured_pair_changes,
@@ -26,6 +29,7 @@ from abicheck.model.fact import Fact
 from abicheck.model.source_graph import GraphEdge, GraphNode, SourceGraphSummary
 from abicheck.model.special_member_identity import resolve_special_member_linker_names
 from abicheck.model.vocabulary import ScopeOrigin, Visibility
+from tests.test_special_member_identity import needs_demangler
 
 BUFFER = (
     "sycl::_V1::buffer<float, 1, sycl::_V1::detail::aligned_allocator<float>, void>"
@@ -99,6 +103,29 @@ def test_another_scope_does_not_identify_the_type(spelled: str, encoded: str) ->
     assert spelling_match(spelled, encoded) in (None, SpellingMatch.TEMPLATE)
 
 
+@needs_demangler
+@pytest.mark.parametrize(
+    ("others", "paired"),
+    [
+        ((), True),
+        (("const S&", "S&&"), True),  # the class itself is no alias
+        (("int",), True),
+        (("const Pair&",), False),  # an alias of Box<float, 2>
+        (("const Box<Real>&",), False),
+        (("const Box<float,2>&",), False),  # the export's own declaration
+    ],
+)
+def test_an_elided_constructor_argument_needs_the_only_candidate(
+    others: tuple[str, ...], paired: bool
+) -> None:
+    """``Box<float>`` alone does not say whether its default is 1 or 2."""
+    keys = [f"__abicheck_ctor__S({p})" for p in ("const Box<float>&", *others)]
+    declared = [Function("S", key, "void") for key in keys]
+    exports = ["_ZN1SC1ERK3BoxIfLi2EE", "_ZN1SC2ERK3BoxIfLi2EE"]
+    assert (0 in resolve_special_member_linker_names(declared, exports)) is paired
+
+
+@needs_demangler
 def test_a_constructor_is_not_paired_with_another_overloads_export() -> None:
     declared = [Function("S", "__abicheck_ctor__S(const Box<Foo>&)", "void")]
     exports = ["_ZN1SC1ERK3BoxI3BarE", "_ZN1SC2ERK3BoxI3BarE"]
@@ -107,6 +134,7 @@ def test_a_constructor_is_not_paired_with_another_overloads_export() -> None:
     assert resolve_special_member_linker_names(declared, exports)
 
 
+@needs_demangler
 def test_an_elided_default_is_not_a_mandatory_parameter() -> None:
     symbol = "_Z4takeR3BoxIfLi1EE"
 
@@ -119,6 +147,21 @@ def test_an_elided_default_is_not_a_mandatory_parameter() -> None:
         ("Box",)
     }
     assert not elided_default_templates(side("Box<float> &"), side("Box<double, 1> &"))
+
+
+@pytest.mark.parametrize(("other", "count"), [(1, 1), (2, None)])
+def test_inline_namespaces_share_a_count_only_if_they_agree(
+    other: int, count: int | None
+) -> None:
+    def node(scope: str, least: int) -> tuple[str, str, dict[str, object]]:
+        attrs: dict[str, object] = {"defined": True, "min_args": least}
+        return f"template_decl://sdk::{scope}::item", "template_decl", attrs
+
+    for nodes in itertools.permutations([node("_V1", 1), node("_V2", other)]):
+        snapshot = _snapshot(
+            _record(ScopeOrigin.UNKNOWN, opaque=True), surface_graph=_graph(*nodes)
+        )
+        assert graph_defined_templates(snapshot) == {("sdk", "item"): count}
 
 
 def _snapshot(record: RecordType, **facts: object) -> AbiSnapshot:

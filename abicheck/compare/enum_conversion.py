@@ -154,7 +154,8 @@ def _private_member(change: Change, old: AbiSnapshot) -> bool:
     if change.kind not in _FIELDS:
         return False
     owner, name = change.symbol, change.field_name
-    if name is None:
+    # The DWARF finding's symbol is the field, the header finding's is the class.
+    if name is None or change.kind is ChangeKind.STRUCT_FIELD_TYPE_CHANGED:
         owner, _, name = owner.rpartition("::")
     return any(
         field.name == name and field.access is AccessLevel.PRIVATE

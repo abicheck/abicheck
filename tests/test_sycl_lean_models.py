@@ -57,6 +57,15 @@ def launches() -> list[tuple[list[str], str]]:
         return [(state.split("/"), answers) for state, answers in csv.reader(handle)]
 
 
+def _kinds(digit: str) -> set[ChangeKind]:
+    """The findings of one answer of the model, a bit for each."""
+    bits = (
+        ChangeKind.SYCL_KERNEL_ASPECT_REQUIRED,
+        ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
+    )
+    return {kind for bit, kind in enumerate(bits) if int(digit) >> bit & 1}
+
+
 @pytest.mark.parametrize("target", [None, "spir64"])
 def test_launch_requirements_match_the_proved_rule(launches, target) -> None:
     """Every ordered pair of 60 requirement states (3,600 comparisons)."""
@@ -71,16 +80,7 @@ def test_launch_requirements_match_the_proved_rule(launches, target) -> None:
                 change.kind
                 for change in compare_sycl_kernel_launch("_ZTS1K", [before], [after])
             }
-            want = {
-                kind
-                for bit, kind in enumerate(
-                    (
-                        ChangeKind.SYCL_KERNEL_ASPECT_REQUIRED,
-                        ChangeKind.SYCL_KERNEL_LAUNCH_SIZE_REQUIRED,
-                    )
-                )
-                if int(digit) >> bit & 1
-            }
+            want = _kinds(digit)
             if kinds != want:
                 wrong.append((old, new, kinds, want))
     assert not wrong, wrong[:5]
@@ -88,13 +88,18 @@ def test_launch_requirements_match_the_proved_rule(launches, target) -> None:
 
 def test_an_unrecorded_rank_hides_only_a_rank_change(launches) -> None:
     """Snapshots from before the rank was recorded: ``8`` and ``8x1`` have equal
-    extents, so only pairs that differ in rank alone may stay silent."""
-    silent = set()
+    extents. The answer is then the one for an unchanged group, so an aspect or a
+    sub-group size that the new kernel adds is still reported."""
+    column = {tuple(new): index for index, (new, _) in enumerate(launches)}
+    hidden = 0
     for old, answers in launches:
         for (new, _), digit in zip(launches, answers, strict=True):
+            if {old[1], new[1]} == {"8", "8x1"}:
+                seen = answers[column[new[0], old[1], new[2]]]
+                hidden += seen != digit
+                digit = seen
             found = compare_sycl_kernel_launch(
                 "_ZTS1K", [_row(*old, ranked=False)], [_row(*new, ranked=False)]
             )
-            if bool(found) != (digit != "0"):
-                silent.add((old[1], new[1]))
-    assert silent == {("8", "8x1"), ("8x1", "8")}
+            assert {change.kind for change in found} == _kinds(digit), (old, new)
+    assert hidden

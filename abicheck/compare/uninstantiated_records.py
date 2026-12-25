@@ -86,6 +86,9 @@ def graph_defined_templates(
     """The specialized class templates that the header graph proves defined, as
     scopes without inline namespaces, with the arguments that a use must write.
 
+    Two templates that differ only in an inline namespace (``v1::Box`` and
+    ``v2::Box``) share a key, so a count they disagree on is ``None``.
+
     A template's own node says both. A graph from an older version has only the
     implicit instantiations of the primary template: no argument count.
     """
@@ -93,6 +96,7 @@ def graph_defined_templates(
     if graph is None:
         return {}
     found: dict[tuple[str, ...], int | None] = {}
+    counts: dict[tuple[str, ...], set[int]] = {}
     for node in graph.nodes:
         attrs = node.attrs or {}
         if (
@@ -100,14 +104,18 @@ def graph_defined_templates(
             and attrs.get("defined")
             and "min_args" in attrs
         ):
-            found[strip_inline_abi_namespaces(node.label)] = attrs["min_args"]
+            counts.setdefault(strip_inline_abi_namespaces(node.label), set()).add(
+                attrs["min_args"]
+            )
         elif (
             node.kind == "template_instantiation"
             and attrs.get("instantiated_from") == "primary"
         ):
             template = template_of(spelling_key(node.label))
             if template is not None:
-                found.setdefault(strip_inline_abi_namespaces(template), None)
+                found[strip_inline_abi_namespaces(template)] = None
+    for template_key, least in counts.items():
+        found[template_key] = min(least) if len(least) == 1 else None
     return found
 
 
