@@ -7,8 +7,9 @@ this one has a table without the new slot, or the client emitted the class's own
 table and that shorter copy is the one the library ends up using. Neither can
 happen when the old class was already ``final``, the library owns the table
 because a key function is defined there (Itanium C++ ABI 5.2.3), and no code
-inlined into the client refers to the table to build or destroy an object. The
-slots an old client does use stay where they were.
+inlined into the client refers to the table to build or destroy an object: GCC
+links such a program with a copy relocation, and the library then reads the
+shorter copy too. The slots an old client does use stay where they were.
 """
 
 from __future__ import annotations
@@ -32,8 +33,8 @@ _KINDS = frozenset(
 
 _REASON = (
     "The class was already final, so no client overrides it, and every slot an "
-    "existing binary calls is unchanged. A non-PIE client that copies the object "
-    "holds a table without the added slot."
+    "existing binary calls is unchanged. A program that copies the object can hold "
+    "its own copy of the table, without the added slot."
 )
 
 
@@ -51,7 +52,7 @@ def _library_owns_table(record: RecordType, snapshot: AbiSnapshot) -> bool:
     key_function = constructor = False
     for f in snapshot.declarations.functions:
         name = f.name.rsplit("::", 1)[-1]
-        if name.lstrip("~") != leaf and not f.is_virtual:
+        if name.lstrip("~") != leaf and (name.startswith("~") or not f.is_virtual):
             continue
         # CastXML gives a constructor a key of its own and a destructor none
         # that names its class: an unplaced one may be this class's.

@@ -70,6 +70,12 @@ MODULE_EXPORT = "module-export "
 #: ``<symbol>`` of a ``consteval`` function that is not a template pattern ->
 #: ``<class>(<parameter>, ...)`` for a constructor, else ``""``.
 CONSTEVAL = "consteval "
+#: ``<symbol>`` of an inline function whose body a header gives to every client:
+#: each program that needs the function compiles its own copy. Not recorded for
+#: an implicit template instance, which ``extern template`` can keep in the
+#: library, for ``gnu_inline`` or ``dllimport``, whose copy is the library's, or
+#: for a C name, because C gives ``inline`` that meaning too.
+CLIENT_BODY = "client-body "
 #: ``<qualified name>`` of a pattern's function -> JSON list of
 #: ``[[parameter, ...], qualifiers, specifier]`` for its ``constexpr`` and
 #: ``consteval`` overloads. An overload with neither is only a

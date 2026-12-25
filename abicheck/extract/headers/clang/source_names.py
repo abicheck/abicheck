@@ -26,6 +26,7 @@ from .context import (
     undecorated_symbol,
 )
 from .expr import _initializer_value
+from .inline_semantics import has_body
 from .module_exports import module_export_rows
 from .return_type import return_type
 from .source_scopes import scope_entries
@@ -79,6 +80,9 @@ _ATTRIBUTES = {
     "ConstAttr": "const",
 }
 
+#: The library owns the copy of a function with one of these.
+_LIBRARY_COPY = frozenset({"GNUInlineAttr", "DLLImportAttr"})
+
 _NAMESPACES = frozenset({"NamespaceDecl", "NamespaceAliasDecl", "UsingDirectiveDecl"})
 _TEMPLATES = frozenset(
     {"ClassTemplateDecl", "FunctionTemplateDecl", "TypeAliasTemplateDecl"}
@@ -108,6 +112,16 @@ def constant_evaluation(node: dict[str, Any]) -> str:
     if node.get("immediate"):
         return "consteval"
     return "constexpr" if node.get("constexpr") else ""
+
+
+def _client_compiles(node: dict[str, Any], *, in_class: bool) -> bool:
+    """Whether a program that includes this declaration emits its own copy."""
+    inline = in_class or node.get("inline") or node.get("constexpr")
+    defined = has_body(node) or node.get("explicitlyDefaulted") == "default"
+    return bool(inline and defined) and not any(
+        isinstance(child, dict) and child.get("kind") in _LIBRARY_COPY
+        for child in ast_inner(node)
+    )
 
 
 def _base_name(spelled: str) -> str:
@@ -469,6 +483,10 @@ class _Collector:
         if symbol and not levels and not has_explicit_asm_label(node):
             if tokens:
                 self._add(keys.ATTRIBUTES + symbol, ",".join(sorted(tokens)), file)
+            if symbol.startswith("_Z") and _client_compiles(
+                node, in_class=mode == "record"
+            ):
+                self._add(keys.CLIENT_BODY + symbol, "", file)
             if node.get("immediate"):
                 named = f"{owner}({', '.join(parameters)})" if constructor else ""
                 self._add(keys.CONSTEVAL + symbol, named, file)

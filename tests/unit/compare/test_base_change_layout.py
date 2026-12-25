@@ -10,6 +10,7 @@ fields with its own arithmetic and compares the two member maps.
 
 from __future__ import annotations
 
+import json
 import random
 
 import pytest
@@ -19,6 +20,7 @@ from abicheck.model import AbiSnapshot, Fact, RecordType, TypeField
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.entities import DirectBase
+from abicheck.model.source_name_table import AGGREGATE
 
 
 def _record(name, fields=(), bases=(), size=64, access="public", **kw) -> RecordType:
@@ -145,3 +147,37 @@ def test_agrees_with_a_member_map_on_random_splits(seed: int) -> None:
     old, before = cut(names)
     new, after = cut(order)
     assert (_grade(old, new) is not None) is (before == after)
+
+
+@pytest.mark.parametrize(
+    ("row", "after", "verdict"),
+    [
+        # ``A{1, 2}`` now initializes the base with 1.
+        (["x", "y"], _record("A", X, [("Tag", 0)]), "API_BREAK"),
+        # The members that moved to a base are no designators of ``A``.
+        (["x", "y"], _record("A", X[1:], [("Half", 0)]), "API_BREAK"),
+        # ``A{}`` says the same with and without a base.
+        ([], _record("A", X, [("Tag", 0)]), "COMPATIBLE_WITH_RISK"),
+        # Not an aggregate: nothing could be initialized member by member.
+        (None, _record("A", X, [("Tag", 0)]), "COMPATIBLE_WITH_RISK"),
+    ],
+)
+def test_an_aggregate_keeps_the_places_in_its_initializer(row, after, verdict) -> None:
+    table = {} if row is None else {AGGREGATE + "A": json.dumps({"members": row})}
+    old = [_record("A", X), TAG, HALF]
+    assert _grade(old, [after, TAG, HALF], cxx_source_names=table) == verdict
+
+
+def test_an_unrecorded_aggregate_is_named_in_the_reason() -> None:
+    """Debug info alone cannot say whether braces initialized the class."""
+    sides = [
+        AbiSnapshot(library="l", version="1", types=types)
+        for types in ([_record("A", X), TAG], [_record("A", X, [("Tag", 0)]), TAG])
+    ]
+    from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
+
+    for side in sides:
+        side.elf = ElfMetadata(symbols=[ElfSymbol(name="use")])
+    change = Change(kind=ChangeKind.TYPE_BASE_CHANGED, symbol="A", description="d")
+    (graded,) = grade_base_changes([change], *sides)
+    assert "brace initialization" in graded.modulation_reason

@@ -19,6 +19,8 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
+from ..model.specialization_spelling import split_top_level
+from ..name_classification import canonicalize_type_name
 from .aggregate_loss import aggregate_losses
 from .function_evaluation import evaluation_changes
 from .overload_ambiguity import callable_key
@@ -68,7 +70,19 @@ class _Side:
 
     def derives(self, derived: str, base: str) -> bool:
         """Whether *derived* reaches *base* through its base-class records."""
-        leaf, seen, pending = base.rsplit("::", 1)[-1], set(), [derived]
+        return self._reaches(derived, base)[0]
+
+    def left_base(self, derived: str, base: str) -> bool:
+        """Whether *derived* provably no longer has *base*: every class on the
+        way up is recorded and none is it."""
+        reached, unknown = self._reaches(derived, base)
+        return not reached and not unknown
+
+    def _reaches(self, derived: str, base: str) -> tuple[bool, bool]:
+        """Whether *base* was found, and whether a class above has no record."""
+        leaf = base.partition("<")[0].rsplit("::", 1)[-1]
+        seen: set[str] = set()
+        pending, unknown = [derived], False
         while pending:
             name = pending.pop()
             if name in seen:
@@ -79,14 +93,16 @@ class _Side:
                 scope = derived.rpartition("::")[0]
                 record = self.types.get(f"{scope}::{name}" if scope else name)
             if record is None:
+                unknown = True
                 continue
             facts = (record.bases_fact, record.virtual_bases_fact)
+            unknown |= any(f is None or not f.is_present for f in facts)
             for spelled in [b for f in facts if f is not None for b in f.value or ()]:
                 bare = spelled.partition("<")[0]
                 if bare.rsplit("::", 1)[-1] == leaf:
-                    return True
+                    return True, unknown
                 pending.append(spelled)
-        return False
+        return False, unknown
 
 
 def _finding(
@@ -122,6 +138,47 @@ def _survives(member: Member, new: _Side) -> bool:
     return not owner or kind == "variable" or owner in new.types or kind == "type"
 
 
+def _replaced(name: str, member: Member, kept: frozenset[Member], new: _Side) -> bool:
+    """Whether a use of *name* that found *member* finds an equal one: another
+    base's through a using-declaration, or the class's own."""
+    kind, _, _, parameters, _, _ = member
+    if any((m[0], m[3]) == (kind, parameters) for m in kept):
+        return True
+    if kind != "function":
+        owner, _, leaf = name.rpartition("::")
+        return new.declares(name) or any(
+            field.name == leaf for field in new.types[owner].fields
+        )
+    return any(
+        callable_key(f) == name and _parameters(f) == _canonical_list(parameters)
+        for f in new.functions.values()
+    )
+
+
+def _canonical_list(parameters: str) -> tuple[tuple[str, ...], str]:
+    listed, _, qualifiers = parameters.removeprefix("(").rpartition(")")
+    return (
+        tuple(
+            canonicalize_type_name(p.strip())
+            for p in split_top_level(listed, ",")
+            if p.strip()
+        ),
+        " ".join(w for w in qualifiers.split() if not w.startswith("noexcept")),
+    )
+
+
+def _parameters(function: Function) -> tuple[tuple[str, ...], str]:
+    words = [
+        "const" if function.is_const else "",
+        "volatile" if function.is_volatile else "",
+        function.ref_qualifier,
+    ]
+    return (
+        tuple(canonicalize_type_name(p.type) for p in function.params),
+        " ".join(w for w in words if w),
+    )
+
+
 def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
     """The members *name*'s using-declaration exposed that lookup no longer
     finds through the class."""
@@ -137,6 +194,11 @@ def _class_using_losses(name: str, value: str, new: _Side) -> list[Member]:
         if member[0] == "function" and member[3] in own:
             continue
         if any(m[:4] == member[:4] for m in kept):
+            continue
+        if new.left_base(owner, member[1]):
+            # Neither the declaration nor inheritance finds the member now.
+            if not _replaced(name, member, kept, new):
+                lost.append(member)
             continue
         if (
             leaf == CONSTRUCTOR

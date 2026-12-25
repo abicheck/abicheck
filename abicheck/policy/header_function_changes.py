@@ -4,7 +4,9 @@
 A declaration that is compiled into each consumer and exported by neither
 library binds no built client, so a kind whose impact is a binary break grades
 as a source break. ``model/header_only_definition`` decides what such a
-declaration is; every other declaration keeps the kind's own verdict.
+declaration is. So does the loss of an exported copy no client binds to
+(``client_compiled_bodies``); every other declaration keeps the kind's own
+verdict.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from ..model.header_only_definition import (
     qualified_source_name,
 )
 from ..model.snapshot import AbiSnapshot
+from .client_compiled_bodies import SYMBOL_LOST_KINDS, ClientCompiledBodies
 
 _FUNCTION_KINDS = frozenset(
     {
@@ -55,6 +58,17 @@ _HEADER_ONLY_API_KINDS = (
     _FUNCTION_KINDS | _VARIABLE_KINDS | {ChangeKind.CPO_KIND_CHANGED}
 )
 _Declaration = Function | Variable
+
+
+_UNEXPORTED = (
+    "unexported_header",
+    "Both snapshots confirm the header-only declaration has no library export.",
+)
+_CLIENT_COPY = (
+    "client_copy",
+    "The old header gave clients the body of this inline function, so each built "
+    "program carries its own copy and only a rebuild is affected.",
+)
 
 
 class _Declarations:
@@ -149,18 +163,24 @@ def qualify_header_function_changes(
     candidates = [
         change
         for change in changes
-        if change.kind in _HEADER_ONLY_API_KINDS and change.effective_verdict is None
+        if change.kind in _HEADER_ONLY_API_KINDS | SYMBOL_LOST_KINDS
+        and change.effective_verdict is None
     ]
     if not candidates or not (old.from_headers and new.from_headers):
         return
     if not _export_tables_read((old, new)):
         return
     before, after = _Declarations(old), _Declarations(new)
+    bodies = ClientCompiledBodies(old, after.exports)
     for change in candidates:
-        if not _is_header_only_change(change, before, after):
+        if bodies.lost_only_a_copy(change):
+            rule, reason = _CLIENT_COPY
+        elif change.kind in _HEADER_ONLY_API_KINDS and _is_header_only_change(
+            change, before, after
+        ):
+            rule, reason = _UNEXPORTED
+        else:
             continue
         change.effective_verdict = Verdict.API_BREAK
-        change.modulation_rule = f"{change.kind.value}.unexported_header"
-        change.modulation_reason = (
-            "Both snapshots confirm the header-only declaration has no library export."
-        )
+        change.modulation_rule = f"{change.kind.value}.{rule}"
+        change.modulation_reason = reason

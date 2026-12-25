@@ -150,6 +150,10 @@ def parse_types(
         node = entry.node
         if is_builtin_file(entry.file):
             continue
+        # ``friend struct B;`` names a class of the enclosing namespace, which
+        # lookup finds only through its own declaration ([namespace.memdef]).
+        if entry.in_friend and not is_record_definition(node):
+            continue
         name = str(node.get("name", "")) or anon_names.get(str(node.get("id", "")), "")
         if not name or (
             name.startswith("__")

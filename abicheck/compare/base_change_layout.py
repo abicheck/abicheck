@@ -18,6 +18,9 @@ finding by what an old client relies on:
   code already carries the (unchanged) offset, so this is a source break. A
   class with run-time type information keeps the breaking verdict, since
   ``catch`` and ``dynamic_cast`` look the base up by name;
+* the same, but the class was an aggregate and a new base takes a place in its
+  initializer list, or a member left the list for a base: ``S{1, 2}`` or
+  ``S{.a = 1}`` stops compiling, which is a source break;
 * anything else, or anything not known on both sides, keeps the kind's own
   breaking verdict.
 
@@ -27,15 +30,17 @@ with any base through memory, so a PE pair is never graded.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from ..model import AbiSnapshot, AccessLevel, RecordType
+from ..model import AbiSnapshot, AccessLevel, RecordType, resolved_fact_value
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.owner_recovery import itanium_class_metadata_owner
 from ..model.qualified_name_split import split_top_level_scopes
+from ..model.source_name_table import AGGREGATE
 from .record_lookup import RecordLookup, records_by_qualified_name
 from .unnamed_layout import member_content
 
@@ -69,6 +74,17 @@ _REASONS = {
         "base hides, no longer compiles."
     ),
 }
+
+#: The headers say whether the class was an aggregate; debug info does not.
+_AGGREGATE_UNKNOWN = (
+    " Whether brace initialization of the class still compiles is not recorded."
+)
+_AGGREGATE_REASON = (
+    "Every member keeps its offset, so existing binaries are unaffected, but "
+    "the class was an aggregate and its list of bases and members changed, so "
+    "source that initializes the members with braces or designators ({}) no "
+    "longer compiles."
+)
 
 
 @dataclass
@@ -174,7 +190,46 @@ def _has_runtime_type(snap: AbiSnapshot, record: RecordType, name: str) -> bool:
     )
 
 
+def _lost_initializer(
+    before: RecordType, after: RecordType, old: AbiSnapshot
+) -> str | None:
+    """The brace initialization of the old aggregate that a new base ends.
+
+    An element with no members of its own cannot be left out of the list
+    ([dcl.init.aggr]), and before C++17 a class with a base is no aggregate.
+    """
+    name = before.qualified_name or before.name
+    row = (old.cxx_source_names or {}).get(AGGREGATE + name)
+    elements = json.loads(row).get("members") if row else None
+    if not elements:
+        return None
+    was, now = (resolved_fact_value(r.bases_fact, []) for r in (before, after))
+    kept = {member.name for member in after.fields}
+    if len(now) <= len(was) and all(m.name in kept for m in before.fields):
+        return None
+    return f"{split_top_level_scopes(name)[-1]}{{{', '.join(e or '{}' for e in elements)}}}"
+
+
 def _grade(
+    before: RecordType,
+    after: RecordType,
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    old_records: Mapping[str, RecordType],
+    new_records: Mapping[str, RecordType],
+) -> tuple[Verdict, str] | None:
+    verdict = _layout_verdict(before, after, old, new, old_records, new_records)
+    if verdict is None:
+        return None
+    if verdict is not Verdict.API_BREAK:
+        if lost := _lost_initializer(before, after, old):
+            return Verdict.API_BREAK, _AGGREGATE_REASON.format(lost)
+        if verdict is Verdict.COMPATIBLE_WITH_RISK and old.cxx_source_names is None:
+            return verdict, _REASONS[verdict] + _AGGREGATE_UNKNOWN
+    return verdict, _REASONS[verdict]
+
+
+def _layout_verdict(
     before: RecordType,
     after: RecordType,
     old: AbiSnapshot,
@@ -246,11 +301,10 @@ def grade_base_changes(
             )
         if before is None or after is None:
             continue
-        verdict = _grade(before, after, old, new, old_records, new_records)
-        if verdict is None:
+        graded_as = _grade(before, after, old, new, old_records, new_records)
+        if graded_as is None:
             continue
-        change.effective_verdict = verdict
-        change.modulation_reason = _REASONS[verdict]
+        change.effective_verdict, change.modulation_reason = graded_as
         change.modulation_rule = "base-change-layout"
-        change.description += " " + _REASONS[verdict]
+        change.description += " " + change.modulation_reason
     return out

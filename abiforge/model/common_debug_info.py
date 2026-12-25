@@ -9,6 +9,7 @@ clients. The symbol table says less still. The tables state the consequences:
 * ``SYMBOLS_KEPT``: a breaking edit that debug info shows and the symbol table does
   not: every name, binding and object size stays. Checked against ``nm``.
 * ``MAY_BE_HARMLESS``: a breaking edit whose debug info a harmless edit gives too.
+* ``MAY_BE_IMPORTED``: a source break whose debug info a binary break gives too.
 * ``MAY_BREAK``: a harmless edit whose debug info a breaking edit gives too.
 
 A source break that is recorded still ends at ``COMPATIBLE_WITH_RISK`` at least:
@@ -26,6 +27,7 @@ from abiforge.model.expect import Rule
 
 __all__ = [
     "MAY_BE_HARMLESS",
+    "MAY_BE_IMPORTED",
     "MAY_BREAK",
     "SYMBOLS_KEPT",
     "UNRECORDED",
@@ -76,12 +78,19 @@ _UNUSED = "the type may only have gone out of use in the library"
 
 MAY_BE_HARMLESS: Mapping[str, str] = {
     "c_tag_re*": _UNUSED,
+    "cxx_empty_base_added_to_aggregate": "a class that no header defines for clients "
+    "gives the same debug info",
     "cxx_moved_*_name_gone": _UNUSED,
     "c_constant_*": _LOCAL,
     "c*_version_string_grew": _LOCAL,
     "cxx_constant_retyped": _LOCAL,
     "cxx_member_constant_*_other_value": "an enum no code uses is left out",
     "c_variable_became_accessor_*": "the variable may have been private already",
+}
+
+MAY_BE_IMPORTED: Mapping[str, str] = {
+    "cxx_functor_call_removed": "debug info does not record whether a header gives "
+    "clients the body",
 }
 
 MAY_BREAK: Mapping[str, str] = {
@@ -134,5 +143,7 @@ def headerless_rules(step: Step) -> tuple[Rule, ...]:
         rules = (Rule(_symbols_only, unseen, why),)
     if step.bounds[0] == "API_BREAK":
         risk: dict[str, object] = {"verdict_min": "COMPATIBLE_WITH_RISK"}
+        if matching(MAY_BE_IMPORTED, step.name):
+            risk["verdict_max"] = None
         rules += (Rule(_headerless, risk, "without headers a source break is a risk"),)
     return rules

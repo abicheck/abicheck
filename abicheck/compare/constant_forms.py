@@ -10,7 +10,8 @@ a changed form (``#if`` and ``#ifdef``, the address, the name's scope) is the
 finding's risk.
 
 In C a ``const`` object is not a constant expression ([C17 6.6]), so a
-move to one takes away array bounds and case labels: that stays a removal.
+move to one takes away array bounds and case labels: that stays a removal. The
+opposite move gives a C caller more.
 """
 
 from __future__ import annotations
@@ -88,16 +89,13 @@ class _Forms:
             constant = _enumerator_name(enum.qualified_name or enum.name)
             if constant is not None and len(enum.members) == 1:
                 record(constant, _ENUMERATOR, enum.members[0].value)
-        if snapshot.language_profile != "c":
-            resolved = resolved_constant_values(snapshot)
-            for variable in snapshot.declarations.variables:
-                name = qualified_source_name(variable)
-                category, text = resolved.get(name, ("", ""))
-                if category == "integer" and is_header_only_variable(
-                    variable, snapshot
-                ):
-                    record(name, _CONSTANT, int(text))
-                    self._symbols[variable.mangled] = name
+        resolved = resolved_constant_values(snapshot)
+        for variable in snapshot.declarations.variables:
+            name = qualified_source_name(variable)
+            category, text = resolved.get(name, ("", ""))
+            if category == "integer" and is_header_only_variable(variable, snapshot):
+                record(name, _CONSTANT, int(text))
+                self._symbols[variable.mangled] = name
         for name in ambiguous:
             del self.values[name]
 
@@ -129,6 +127,7 @@ def join_constant_forms(
         name
         for name in before.values.keys() & after.values.keys()
         if before.values[name][0] != after.values[name][0]
+        and not (after.values[name][0] == _CONSTANT and new.language_profile == "c")
         and not environment_differs(name, left, right)
     }
     if not moved:
