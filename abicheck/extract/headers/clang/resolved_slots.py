@@ -36,6 +36,7 @@ from ....model.resolved_type import (
 )
 from ..convention_macros import stored_convention_macros
 from .ast_inner import ast_inner, stated_flag
+from .member_layout import layout_attributes
 from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
 from .var_alignment import alias_alignment_bits
@@ -86,12 +87,9 @@ _DEFAULT_CONVENTIONS = frozenset({"cdecl"})
 _MAX_DEPTH = 64
 #: How Clang prints a member's unnamed class or enum, and the word that stands for it.
 _UNNAMED_TEXT = re.compile(
-    r"(?:struct|union|class|enum) \((?:unnamed|anonymous)[^()]*\)|"
-    r"\((?:unnamed|anonymous)[^()]*\)"
+    r"(?:(?:struct|union|class|enum) )?(?:\w+::)*\((?:unnamed|anonymous)[^()]*\)"
 )
 _UNNAMED = "abicheck_unnamed_member"
-#: The one layout attribute Clang prints with all it says.
-_PACKED = "PackedAttr"
 
 
 def _type_children(node: dict[str, Any]) -> list[dict[str, Any]]:
@@ -265,11 +263,11 @@ class _Resolver(NameLookup):
         if (
             depth > _MAX_DEPTH
             or not node.get("completeDefinition")
-            or _attributes(node) - {_PACKED}
             or node.get("bases")
         ):
             raise Unresolved
-        packed = "[packed]" if _attributes(node) else ""
+        stated = layout_attributes(node)
+        head = f"[{stated}]" if stated else ""
         members = []
         scope = self.scopes.record_scopes.get(str(node.get("id")), entity.scope)
         unnamed: dict[str, Any] | None = None
@@ -282,15 +280,14 @@ class _Resolver(NameLookup):
                 continue
             if child.get("kind") != "FieldDecl":
                 continue
-            if _attributes(child):
-                raise Unresolved
             width = ""
             if child.get("isBitfield"):
                 values = [c.get("value") for c in ast_inner(child) if c]
                 width = str(values[0]) if values else "?"
             text = render(self.member(child, scope, unnamed, depth))
-            members.append(f"{child.get('name', '')}:{width}:{text};")
-        return f"{node.get('tagUsed', 'struct')}{packed}{{{''.join(members)}}}"
+            placed = width + layout_attributes(child, text)
+            members.append(f"{child.get('name', '')}:{placed}:{text};")
+        return f"{node.get('tagUsed', 'struct')}{head}{{{''.join(members)}}}"
 
     def member(
         self,

@@ -37,6 +37,7 @@ from ..model.resolved_type import (
 )
 from .dwarf_records import bitfield_offset_bits
 from .dwarf_refs import resolve_die_ref
+from .dwarf_variable_alignment import alignment_beyond_members
 
 __all__ = ["SlotTypes"]
 
@@ -57,6 +58,8 @@ _TEMPLATE_PARAMETERS = frozenset(
 )
 #: On a type DIE each of these says more than the type it refers to.
 _SPECIAL = ("DW_AT_alignment", "DW_AT_address_class", "DW_AT_GNU_vector")
+#: What GCC puts the alignment of a record on once more.
+_REPEATS = ("DW_TAG_array_type", "DW_TAG_typedef")
 _NORMAL_CONVENTION = 1
 #: ``=`` marks a record or enum without a name that no typedef stands before.
 _MARK = re.compile("\x01(=?)(\\d+)\x01")
@@ -97,8 +100,9 @@ class SlotTypes:
 
     def typedef(self, qualified: str, die: Any, cu: Any) -> None:
         special = any(name in die.attributes for name in _SPECIAL)
-        text = None if special else self._slot_text(die, cu)
-        aligned = _number(die, "DW_AT_alignment")
+        repeated = special and _repeats_alignment(die, cu)
+        text = None if special and not repeated else self._slot_text(die, cu)
+        aligned = 0 if repeated else _number(die, "DW_AT_alignment")
         if aligned and self._alignments.setdefault(qualified, aligned) != aligned:
             self._alignments[qualified] = 0
         if self._typedefs.setdefault(qualified, text) != text:
@@ -131,7 +135,11 @@ class SlotTypes:
 
     def _type(self, die: Any, cu: Any, depth: int) -> RType:
         tag = die.tag
-        if any(name in die.attributes for name in _SPECIAL) and tag not in _RECORDS:
+        if (
+            any(name in die.attributes for name in _SPECIAL)
+            and tag not in _RECORDS
+            and not _repeats_alignment(die, cu)
+        ):
             raise Unresolved
         if tag in ("DW_TAG_base_type", "DW_TAG_unspecified_type"):
             if not _text(die, "DW_AT_name"):
@@ -236,7 +244,9 @@ class SlotTypes:
             return
         if not members and size not in (0, 1):
             return  # GCC leaves the members of a transparent union out
-        self._shapes[die.offset] = f"{_RECORDS[die.tag]}[{size}]{{{''.join(members)}}}"
+        aligned = alignment_beyond_members(die)
+        head = f"{size},aligned({aligned})" if aligned else str(size)
+        self._shapes[die.offset] = f"{_RECORDS[die.tag]}[{head}]{{{''.join(members)}}}"
 
     # -- after the walk -----------------------------------------------------
 
@@ -304,6 +314,23 @@ def _named_by_typedef(rtype: RType) -> RType:
     if rtype[0] == "leaf" and str(rtype[2]).startswith("\x01="):
         return ("leaf", rtype[1], rtype[2].replace("=", "", 1))
     return rtype
+
+
+def _repeats_alignment(die: Any, cu: Any) -> bool:
+    """Whether the array or typedef *die* only repeats the alignment of the
+    record it stands for. GCC writes it on both, and the record states it."""
+    if die.tag not in _REPEATS or set(_SPECIAL[1:]) & set(die.attributes):
+        return False
+    element = die
+    for _ in range(_MAX_DEPTH):
+        try:
+            element = resolve_die_ref(element, "DW_AT_type", cu)
+        except Exception:  # noqa: BLE001 - an unreadable type is unknown
+            return False
+        if element.tag not in (*_REPEATS, *_QUALIFIERS):
+            break
+    aligned = _number(die, "DW_AT_alignment")
+    return element.tag in _RECORDS and _number(element, "DW_AT_alignment") == aligned
 
 
 def _place(member: Any, cu: Any) -> str:

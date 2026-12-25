@@ -17,12 +17,13 @@ Index: [Known gaps](../known-gaps.md)
 
 **Not seen (false-clean)**
 
-- `aligned` or `#pragma pack` on an unnamed record, from clang headers alone, when the outer record keeps its size and offsets. The clang AST does not print the value of either, so the slot is left unresolved. CastXML states the size and alignment, DWARF the offsets.
+- `#pragma pack` or `aligned` without a value on an unnamed record, from clang headers alone, when the outer record keeps its size and offsets. The clang AST does not print the value of either, so the slot is left unresolved. CastXML states the size and alignment, DWARF the offsets.
 - CastXML in C omits the members of a named record that is declared inside another one and reached only through a pointer (`struct s { struct in { int a; int b; } *m; };`): the XML has the size of `in` and no `Field`. A reorder in it is not reported from CastXML. clang and DWARF report it.
 - C source that spells `struct T` stops compiling when the tag is removed from `typedef struct T {...} T;`. The binary contract is the same and nothing is reported.
 
 **A finding is kept although the types are the same (false-positive)**
 
+- `aligned(8)` that states what a pointer or a `double` inside an unnamed record has anyway, or `aligned(N)` that repeats a record's own alignment, from clang headers alone: the attribute is part of the text there, and only an alignment that every target gives is left out.
 - An inline member record that is given a name stays BREAKING when the named record does not provably have the natural layout of its members (a bit-field, an attribute, a member whose size is unknown, or another unnamed record inside), or when the slot of the unnamed one was not resolved.
 - A renamed tag of an incomplete type (`typedef struct A *H;` to `typedef struct B *H;`) stays BREAKING from debug information alone, which cannot say that consumers never see a definition.
 - `enum { A, B } k;` that becomes `enum e k;` is BREAKING from clang only: its enum slots carry no ABI fact ([entry](clang-leaves-enum-and-typedef-slots-without-a-type-abi-fact.md)).

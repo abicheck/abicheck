@@ -49,6 +49,11 @@ EDITS = {
     "nested_variant": ("union { int a; } n; int b;", "union { int a; char c; } n; int b;", "n.a b"),
     "union_order": ("union { int a; float b; } n;", "union { float b; int a; } n;", "n.a n.b"),
     "element": ("int a[2]; int b;", "short a[2]; int b;", "a[1] b"),
+    # No declaration changes, only where the members are.
+    "packed": ("char a; int b;", "char a; int b __attribute__((packed));", "a b"),
+    "aligned": ("char a; int b;", "char a; int b __attribute__((aligned(8)));", "a b"),
+    "aligned_as_before": ("char a; int b;", "char a; int b __attribute__((aligned(4)));", "a b"),
+    "packed_byte": ("char a; char b;", "char a; char b __attribute__((packed));", "a b"),
     "reserved_retyped": ("int a; int reserved1; int b;", "int a; float reserved1; float b;", "a b"),
 }  # fmt: skip
 
