@@ -1,0 +1,274 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A header's parameter spelling read against the type its mangled name encodes.
+
+The encoded side is what ``c++filt`` prints. Each negative case is a different
+type that one careless rule would accept. The compiled counterpart of the whole
+class is ``tests/test_sycl_surface_goal.py``.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from abicheck.compare.implicit_member_surface import drop_orphan_implicit_members
+from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
+from abicheck.compare.typedef_respelling import elided_default_templates
+from abicheck.compare.uninstantiated_records import spelling_key, uninstantiated
+from abicheck.idioms import _is_pointer
+from abicheck.model import AbiSnapshot, Function
+from abicheck.model.encoded_type_match import SpellingMatch, spelling_match
+from abicheck.model.entities import RecordType
+from abicheck.model.fact import Fact
+from abicheck.model.source_graph import GraphEdge, GraphNode, SourceGraphSummary
+from abicheck.model.special_member_identity import resolve_special_member_linker_names
+from abicheck.model.vocabulary import ScopeOrigin, Visibility
+
+BUFFER = (
+    "sycl::_V1::buffer<float, 1, sycl::_V1::detail::aligned_allocator<float>, void>"
+)
+VEC = "sycl::_V1::vec<float, 4>"
+FN = f"void (*)({VEC} const&)"
+
+
+@pytest.mark.parametrize(
+    ("spelled", "encoded"),
+    [
+        ("sycl::buffer<float> &", f"{BUFFER}&"),
+        ("sycl::buffer<float, 1> &", f"{BUFFER}&"),
+        ("const sycl::vec<float, 4> &", f"{VEC} const&"),
+        ("sycl::vec<float, 4> const &", f"{VEC} const&"),
+        ("const ::sycl::vec<float, 4> &", f"{VEC} const&"),
+        ("const Box<sycl::buffer<float>> &", f"Box<{BUFFER} > const&"),
+        ("const ::Box<sycl::buffer<float, 1>> &", f"Box<{BUFFER} > const&"),
+        ("sycl::vec<float, 4> *const *", f"{VEC}* const*"),
+        ("const sycl::vec<float, 4>", VEC),  # a parameter's own const is dropped
+    ],
+)
+def test_one_type_is_named(spelled: str, encoded: str) -> None:
+    assert spelling_match(spelled, encoded) is SpellingMatch.NAMED
+
+
+@pytest.mark.parametrize(
+    ("spelled", "encoded"),
+    [
+        ("sycl::buffer<double> &", f"{BUFFER}&"),
+        ("sycl::buffer<float, 2> &", f"{BUFFER}&"),
+        ("sycl::buffer<float> *", f"{BUFFER}&"),
+        ("const sycl::buffer<float> &", f"{BUFFER}&"),
+        ("sycl::vec<float, 4> *const *", f"{VEC}**"),
+        ("sycl::vec<double, 4>", VEC),
+        ("sycl::vec<float, 4, 5>", VEC),
+        ("sycl::marray<float, 4>", VEC),
+        ("const ::Box<sycl::buffer<double>> &", f"Box<{BUFFER} > const&"),
+    ],
+)
+def test_another_type_is_not(spelled: str, encoded: str) -> None:
+    assert spelling_match(spelled, encoded) not in (
+        SpellingMatch.NAMED,
+        SpellingMatch.CONSTANT,
+    )
+
+
+@pytest.mark.parametrize("spelled", ["Foo", "Foo *", "Foo &", "const Foo", "x::Bar"])
+@pytest.mark.parametrize("encoded", ["Bar", "Bar*", "4", "(mode)4", "y::Bar"])
+def test_an_argument_with_another_name_does_not_identify_the_type(
+    spelled: str, encoded: str
+) -> None:
+    """Only a plain name can be a constant, and only for an encoded value."""
+    match = spelling_match(f"Box<{spelled}>", f"Box<{encoded}>")
+    constant = spelled in ("Foo", "x::Bar") and "4" in encoded
+    if (spelled, encoded) == ("x::Bar", "Bar"):
+        constant = False
+    assert (match is SpellingMatch.CONSTANT) is constant
+    assert match is not SpellingMatch.NAMED
+
+
+@pytest.mark.parametrize(
+    ("spelled", "encoded"),
+    [
+        ("a::Box<int> &", "b::Box<int>&"),
+        ("Outer<int>::In &", "Outer<double>::In&"),
+        ("Outer<Foo>::In &", "Outer<Bar>::In&"),
+    ],
+)
+def test_another_scope_does_not_identify_the_type(spelled: str, encoded: str) -> None:
+    assert spelling_match(spelled, encoded) in (None, SpellingMatch.TEMPLATE)
+
+
+def test_a_constructor_is_not_paired_with_another_overloads_export() -> None:
+    declared = [Function("S", "__abicheck_ctor__S(const Box<Foo>&)", "void")]
+    exports = ["_ZN1SC1ERK3BoxI3BarE", "_ZN1SC2ERK3BoxI3BarE"]
+    assert not resolve_special_member_linker_names(declared, exports)
+    declared = [Function("S", "__abicheck_ctor__S(const Box<Bar>&)", "void")]
+    assert resolve_special_member_linker_names(declared, exports)
+
+
+def test_an_elided_default_is_not_a_mandatory_parameter() -> None:
+    symbol = "_Z4takeR3BoxIfLi1EE"
+
+    def side(spelling: str) -> list[Function]:
+        from abicheck.model import Param
+
+        return [Function("take", symbol, "void", params=[Param("b", spelling)])]
+
+    assert elided_default_templates(side("Box<float> &"), side("Box<float, 1> &")) == {
+        ("Box",)
+    }
+    assert not elided_default_templates(side("Box<float> &"), side("Box<double, 1> &"))
+
+
+def _snapshot(record: RecordType, **facts: object) -> AbiSnapshot:
+    snapshot = AbiSnapshot(library="l", version="1", **facts)  # type: ignore[arg-type]
+    snapshot.declarations.types = [record]
+    return snapshot
+
+
+def _record(origin: ScopeOrigin, *, opaque: bool) -> RecordType:
+    return RecordType(
+        "item<1>",
+        "class",
+        is_opaque=opaque,
+        qualified_name="sdk::_V1::item<1>",
+        origin=origin,
+    )
+
+
+def _graph(*nodes: tuple[str, str, dict[str, object]]) -> SourceGraphSummary:
+    graph = SourceGraphSummary()
+    for node_id, kind, attrs in nodes:
+        label = node_id.partition("://")[2]
+        graph.add_node(GraphNode(id=node_id, kind=kind, label=label, attrs=attrs))
+    return graph
+
+
+DECLARED = ("template_decl://sdk::_V1::item", "template_decl", {})
+DEFINED = (
+    "template_decl://sdk::_V1::item",
+    "template_decl",
+    {"defined": True, "min_args": 1},
+)
+IMPLICIT = (
+    "template_instantiation://sdk::_V1::item<2>",
+    "template_instantiation",
+    {"instantiated_from": "primary"},
+)
+EXPLICIT = ("template_instantiation://sdk::_V1::item<3>", "template_instantiation", {})
+
+
+@pytest.mark.parametrize("origin", list(ScopeOrigin))
+@pytest.mark.parametrize(
+    ("nodes", "public", "defined"),
+    [
+        ((), None, False),
+        ((), {}, False),
+        ((), {"sdk::_V1::item": True}, True),
+        ((DECLARED,), {}, False),
+        ((DEFINED,), {}, True),
+        ((DECLARED, IMPLICIT), {}, True),
+        # An explicit specialization does not define its template.
+        ((DECLARED, EXPLICIT), {}, False),
+        ((DECLARED, EXPLICIT, IMPLICIT), {}, True),
+    ],
+)
+def test_an_incomplete_specialization_is_unmeasured_only_if_its_template_is_defined(
+    origin: ScopeOrigin,
+    nodes: tuple[tuple[str, str, dict[str, object]], ...],
+    public: dict[str, bool] | None,
+    defined: bool,
+) -> None:
+    """A template that is only declared stays opaque: ``type_became_opaque``."""
+    record = _record(origin, opaque=True)
+    graph = _graph(*nodes) if nodes else None
+    snapshot = _snapshot(record, class_template_defined=public, surface_graph=graph)
+    assert uninstantiated(snapshot, record, _snapshot(record)) is defined
+
+
+@pytest.mark.parametrize(
+    ("spelling", "key"),
+    [
+        ("Acc<float, 1, n::mode(4)>", "Acc<float,1,4>"),
+        ("Acc<float, 1, (n::mode)4>", "Acc<float,1,4>"),
+        ("Acc<float, 1, 4>", "Acc<float,1,4>"),
+        ("Acc<mode(-1), mode(2), Box<mode(3)>>", "Acc<-1,2,Box<3>>"),
+        # Not constants: a function type and an array of pointers.
+        ("Acc<void (int)>", "Acc<void(int)>"),
+        ("Acc<int *[4]>", "Acc<int*[4]>"),
+    ],
+)
+def test_an_enumeration_argument_is_keyed_by_its_value(spelling: str, key: str) -> None:
+    assert spelling_key(spelling) == key
+
+
+@pytest.mark.parametrize("here", [True, False])
+@pytest.mark.parametrize("there", ["#T *", "#T &", None])
+def test_a_partial_specialization_is_the_one_the_other_side_instantiates(
+    here: bool, there: str | None
+) -> None:
+    """``std::function``: only a partial specialization has a body."""
+    pattern = "template_decl://sdk::_V1::item"
+    own = _graph(
+        (pattern, "template_decl", {}),
+        (f"{pattern}#T *", "template_decl", {"defined": True} if here else {}),
+    )
+    name = "template_instantiation://sdk::_V1::item<1>"
+    origin = {"instantiated_from": "partial"} if there else {}
+    other = _graph((name, "template_instantiation", origin))
+    other.add_edge(
+        GraphEdge(name, f"{pattern}{there or ''}", "DECL_INSTANTIATES_TEMPLATE")
+    )
+    record = _record(ScopeOrigin.UNKNOWN, opaque=True)
+    snapshot = _snapshot(record, class_template_defined={}, surface_graph=own)
+    peer = _snapshot(record, class_template_defined={}, surface_graph=other)
+    assert uninstantiated(snapshot, record, peer) is (here and there == "#T *")
+
+
+def test_a_nonpublic_specialization_that_gains_its_definition_adds_no_members() -> None:
+    graph = _graph(DEFINED)
+    old, new = (
+        _snapshot(
+            _record(ScopeOrigin.UNKNOWN, opaque=opaque),
+            class_template_defined={},
+            surface_graph=graph,
+        )
+        for opaque in (True, False)
+    )
+    key = "__abicheck_ctor__sdk::_V1::item<1>()"
+    members = {key: Function("item", key, "void", visibility=Visibility.HIDDEN)}
+    assert drop_orphan_implicit_members({}, members, old, new) == ({}, {})
+    assert drop_orphan_implicit_members(members, {}, new, old) == ({}, {})
+    # Both sides list the members: a lost constructor is a real change.
+    kept, _ = drop_orphan_implicit_members(members, {}, new, new)
+    assert kept == members
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+@pytest.mark.parametrize("template", ["sdk::item", "sdk::other"])
+def test_a_specialization_that_is_no_longer_named(
+    explicit: bool, template: str
+) -> None:
+    """It is removed if it was written out or if its template is gone."""
+    record = _record(ScopeOrigin.UNKNOWN, opaque=False)
+    record.specialization_declared_fact = Fact.present(explicit, producer="castxml")
+    old = _snapshot(record, class_template_defined={})
+    absence = TemplateInstanceAbsence(AbiSnapshot(library="l", version="2"), old)
+    absence._node_ids = frozenset({f"type://{template}"})
+    vanished = not explicit and template == "sdk::item"
+    assert absence.specialization_vanished(record) is vanished
+
+
+@pytest.mark.parametrize(
+    ("spelling", "pointer"),
+    [
+        ("void *", True),
+        ("Impl *", True),
+        ("Box<int> *", True),
+        ("Box<int *> *", True),
+        ("void (*)(Box<int *>)", True),
+        ("std::iterator_traits<const Impl *>", False),
+        ("Box<Pair<int *, Box<int *> >, int>", False),
+    ],
+)
+def test_a_template_arguments_pointer_is_not_the_types(
+    spelling: str, pointer: bool
+) -> None:
+    assert _is_pointer(spelling) is pointer

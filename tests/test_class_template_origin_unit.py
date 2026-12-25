@@ -244,6 +244,82 @@ def test_every_declared_partial_specialization_is_listed() -> None:
     }
 
 
+@pytest.mark.parametrize("defined", [True, False])
+@pytest.mark.parametrize(
+    "specializations", [(), ("complete",), ("named",), ("complete", "named")]
+)
+def test_a_defined_template_with_a_specialization_is_listed(
+    defined: bool, specializations: tuple[str, ...]
+) -> None:
+    """The template may be only declared; then its specialization is opaque."""
+    children = [
+        {
+            **_instantiation(f"s{i}", _loc(40), f"T{i}"),
+            "completeDefinition": state == "complete",
+        }
+        for i, state in enumerate(specializations)
+    ]
+    template = _template(_loc(40), *children)
+    template["inner"][1]["completeDefinition"] = defined
+    # A partial specialization's body is not the primary template's.
+    ast = _tu(template, _partial(_loc(90), "type-parameter-0-0 *"))
+    graph = SourceGraphSummary()
+    augment_graph_with_templates(graph, parse_clang_ast_templates(ast))
+    marked = {n.id: n.attrs for n in graph.nodes if "min_args" in n.attrs}
+    listed = {"template_decl://ns::Box": {"defined": True, "min_args": 1}}
+    assert marked == (listed if defined and specializations else {})
+
+
+@pytest.mark.parametrize("bodies", [(False,), (True,), (False, True), (True, False)])
+def test_a_partial_specialization_with_a_body_is_defined(
+    bodies: tuple[bool, ...],
+) -> None:
+    partials = [
+        {**_partial(_loc(90 + i), "type-parameter-0-0 *"), "completeDefinition": body}
+        for i, body in enumerate(bodies)
+    ]
+    graph = SourceGraphSummary()
+    ast = _tu(_template(_loc(40)), *partials)
+    augment_graph_with_templates(graph, parse_clang_ast_templates(ast))
+    (node,) = (n for n in graph.nodes if "#" in n.id)
+    assert node.attrs == ({"defined": True} if any(bodies) else {})
+
+
+@pytest.mark.parametrize(
+    ("declarations", "least"),
+    [
+        (("..",), 2),
+        ((".=",), 1),
+        (("==",), 0),
+        ((".*",), 1),
+        # Each redeclaration may add defaults, in either order.
+        (("..", ".="), 1),
+        ((".=", ".."), 1),
+    ],
+)
+def test_the_arguments_a_use_must_write(
+    declarations: tuple[str, ...], least: int
+) -> None:
+    templates = []
+    for i, parameters in enumerate(declarations):
+        template = _template(_loc(40 + i), _instantiation("s", _loc(40), "int"))
+        template["inner"][:1] = [
+            {
+                "kind": "NonTypeTemplateParmDecl",
+                "defaultArg": {"kind": "TemplateArgument"} if p == "=" else None,
+                "isParameterPack": p == "*",
+            }
+            for p in parameters
+        ]
+        templates.append(template)
+    (pattern,) = (
+        t
+        for t in parse_clang_ast_templates(_tu(*templates))
+        if t.kind == "primary_pattern"
+    )
+    assert pattern.min_args == least
+
+
 @pytest.mark.parametrize(
     ("first", "second", "merged"),
     [

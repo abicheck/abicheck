@@ -42,17 +42,14 @@ from .compare.record_layout import (
     record_layout_index,
 )
 from .compare.stripped_sides import removals_are_unconfirmed
-from .compare.template_instance_absence import (
-    TemplateInstanceAbsence,
-    became_opaque,
-    unmeasured_pair_changes,
-)
+from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import comparable_template_patterns
 from .compare.typedefs import (
     diff_typedefs,
     is_version_stamped_typedef as is_version_stamped_typedef,
     typedef_index_pair,
 )
+from .compare.uninstantiated_records import became_opaque, unmeasured_pair_changes
 from .detector_registry import registry
 from .diff_cxx_rules import itanium_qualified_name
 from .diff_helpers import (

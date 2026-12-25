@@ -68,6 +68,7 @@ from typing import TYPE_CHECKING
 import abicheck.name_classification as _name_classification
 
 from ..demangle import demangle_batch
+from .encoded_type_match import SpellingMatch, spelling_match
 from .mangled_name import itanium_scope_components
 from .name_decoration import itanium_structors
 from .synthetic_key import (
@@ -275,6 +276,14 @@ def _placeholder(
     return None
 
 
+def _names_encoded(declared: tuple[str, ...], encoded: tuple[str, ...]) -> bool:
+    """Whether every declared parameter names the encoded type."""
+    return len(declared) == len(encoded) and all(
+        a == b or spelling_match(a, b) in (SpellingMatch.NAMED, SpellingMatch.CONSTANT)
+        for a, b in zip(declared, encoded)
+    )
+
+
 def resolve_special_member_linker_names(
     functions: Sequence[Function],
     export_names: Collection[str],
@@ -315,6 +324,18 @@ def resolve_special_member_linker_names(
             for idx, dsig in decls
             for fam, fsig in fams
             if fsig is not None and fsig == dsig
+        ]
+        paired = {idx for idx, _ in edges} | {f.canonical for _, f in edges}
+        # A template argument the header leaves out, or writes as a named
+        # constant, reads differently in the mangled name.
+        edges += [
+            (idx, fam)
+            for idx, dsig in decls
+            for fam, fsig in fams
+            if fsig is not None
+            and idx not in paired
+            and fam.canonical not in paired
+            and _names_encoded(dsig, fsig)
         ]
         decl_degree: dict[int, int] = {}
         fam_degree: dict[str, int] = {}

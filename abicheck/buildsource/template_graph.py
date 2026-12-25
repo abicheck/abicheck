@@ -204,7 +204,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..model.name_decoration import itanium_structors
-from .template_class_origin import PARTIAL_PATTERN_KIND, ClassOriginIndex
+from .template_class_origin import ClassOriginIndex
 from .template_graph_value_decls import (
     arg_label_spelling,
     disambiguated_specialization_qname,
@@ -340,7 +340,7 @@ class TemplateInstantiation:
     genuinely distinct declared patterns (Codex review, fresh evidence).
     """
 
-    kind: str  # _RECORD_KIND, _FUNCTION_KIND or PARTIAL_PATTERN_KIND
+    kind: str  # _RECORD_KIND, _FUNCTION_KIND or a declared pattern's
     template_qname: str
     label: str
     args: tuple[TemplateArgUse, ...] = ()
@@ -348,6 +348,8 @@ class TemplateInstantiation:
     file: str = ""
     template_signature: str = ""
     instantiated_from: str = ""  # proven pattern (template_class_origin) or ""
+    defined: bool = False  # a declared pattern's, with the arguments that a
+    min_args: int = 0  # use of a primary template must write
 
 
 def _node_file(node: dict[str, Any]) -> str:
@@ -1534,12 +1536,10 @@ class TemplateParse:
         self._functions = []
 
     def result(self) -> list[TemplateInstantiation]:
-        """Class instantiations first, then function ones, in walk order,
-        then every declared partial specialization pattern."""
-        patterns = [
-            TemplateInstantiation(PARTIAL_PATTERN_KIND, q, f"{q}<{sig}>", template_signature=sig)
-            for q, sig in self.origins.declared_partials()
-        ]  # fmt: skip
+        """Class instantiations, function ones (walk order), class patterns."""
+        patterns = (
+            TemplateInstantiation(**p) for p in self.origins.declared_patterns()
+        )
         return [*self.out, *self._functions, *patterns]
 
     def _class_instantiations(self) -> list[TemplateInstantiation]:
