@@ -16,25 +16,35 @@ unqualified call found through its arguments must still be found that way.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.mangled_name import itanium_scope_components, msvc_scope_components
+from ..model.owner_recovery import is_mangled_identity
 from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
 from ..model.surface_facts import is_binary_exported, is_export_confirmed_absent
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..model.type_identifiers import IDENT_RE
-from .scope_lookup import ScopeLookup, function_name, members_of, scope_lookup
+from ..model.unnamed_enums import ENUMERATOR_PREFIX
+from .retained_contract import RetainedContract, base_accesses, fact_values
+from .scope_lookup import (
+    ScopeLookup,
+    debug_scope_lookup,
+    function_name,
+    members_of,
+    scope_lookup,
+)
 from .template_signature import accepts_every_call, decode_signatures
+from .type_map_pair import Side, TypeMap, TypeMapPair
+from .variable_names import qualified_variable_name
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
     from ..model.change import Change
     from ..model.declarations import Function, Variable
-    from ..model.entities import EnumType, RecordType
-    from ..model.fact import Fact
+    from ..model.entities import EnumType
     from ..model.identity import EntityId
 
 __all__ = ["refine_retained_names"]
@@ -46,6 +56,7 @@ _REMOVALS = frozenset(
         ChangeKind.VAR_REMOVED,
         ChangeKind.CONSTANT_REMOVED,
         ChangeKind.TYPEDEF_REMOVED,
+        ChangeKind.HIDDEN_FRIEND_REMOVED,
     }
 )
 _RESPELLED = frozenset(
@@ -77,19 +88,52 @@ def _prefixes(scope: str) -> list[str]:
 class _Equivalence:
     """Whether an old declaration and the new one its name reaches agree."""
 
-    def __init__(self, old: ScopeLookup, new: ScopeLookup, exports: frozenset[str]):
+    def __init__(
+        self,
+        old: ScopeLookup,
+        new: ScopeLookup,
+        exports: frozenset[str],
+        snapshots: tuple[AbiSnapshot, AbiSnapshot],
+    ):
         self.old = old
         self.new = new
         self._exports = exports
+        old_side, new_side = (side.declarations for side in snapshots)
+        self._records = TypeMapPair(TypeMap(old_side.types), TypeMap(new_side.types))
+        self._enums = TypeMapPair(TypeMap(old_side.enums), TypeMap(new_side.enums))
+        self._contract = RetainedContract(self, *snapshots)
         #: ``(old name, new name)`` -> whether the types agree; an entry in
         #: progress counts as equal, so a self-referential type can agree.
         self._types: dict[tuple[str, str], bool] = {}
 
-    def type_target(self, name: str) -> str | None:
-        """The one new type the old type *name* still reaches unchanged."""
+    def reached(self, written: str) -> frozenset[str]:
+        """What the old name *written* reaches in the new headers.
+
+        A name inside an inline namespace is two names, ``a::S`` and
+        ``a::v1::S``, and both have to reach it."""
+        stem, instance, arguments = written.partition("<")
+        if instance:
+            # An instance goes where its template went, with equal arguments.
+            return frozenset(
+                name
+                for template in self.reached(stem)
+                for name in self.new.types
+                if name.startswith(f"{template}<")
+                and self.same_spelling(
+                    instance + arguments, name.removeprefix(template), "", ""
+                )
+            )
+        reached = self.new.reached(self.old.transparent(written))
+        return reached & self.new.reached(self.new.transparent(written))
+
+    def type_target(self, written: str) -> str | None:
+        """The one new type the old type *written* still reaches unchanged."""
+        name = self.old.transparent(written)
+        if ENUMERATOR_PREFIX in name:
+            return self._enumerator_target(name)
         reached = [
             target
-            for target in self.new.reached(name)
+            for target in self.reached(written)
             if target in self.new.types
             or target in self.new.enums
             or target in self.new.template_classes
@@ -97,6 +141,27 @@ class _Equivalence:
         if len(reached) != 1 or not self.same_type(name, reached[0]):
             return None
         return reached[0]
+
+    def _enumerator_target(self, name: str) -> str | None:
+        """The enumerator that *name*, the record of one constant of an unnamed
+        enumeration, still leads to with the same value."""
+        scope, _, record = name.rpartition("::")
+        leaf = record.removeprefix(ENUMERATOR_PREFIX).removesuffix("]")
+        values = {m.value for enum in self.old.enums[name] for m in enum.members}
+        reached = self.reached(f"{scope}::{leaf}" if scope else leaf)
+        for target in reached if len(reached) == 1 else ():
+            declared = {
+                member.value
+                for enum, records in self.new.enums.items()
+                if enum.rpartition("::")[0] == target.rpartition("::")[0]
+                for enumeration in records
+                if not enumeration.is_scoped
+                for member in enumeration.members
+                if member.name == target.rpartition("::")[2]
+            }
+            if declared == values:
+                return target
+        return None
 
     def same_type(self, name: str, target: str) -> bool:
         pair = (name, target)
@@ -112,7 +177,7 @@ class _Equivalence:
         )
         if len(old_enums) == 1 and len(new_enums) == 1:
             return self._same_enum(name, old_enums[0], new_enums[0])
-        if self._is_exported(name):
+        if self.is_exported(name):
             return False
         if name in self.old.template_classes:
             return self._same_template(name, target)
@@ -123,12 +188,12 @@ class _Equivalence:
         return (
             len(old_types) == 1
             and len(new_types) == 1
-            and self._same_record(name, target, old_types[0], new_types[0])
+            and self._contract.same_record(name, target, old_types[0], new_types[0])
         )
 
-    def _is_exported(self, name: str) -> bool:
+    def is_exported(self, name: str) -> bool:
         """Whether an old export (a member, a typeinfo) embeds the type's name."""
-        parts = name.split("::")
+        parts = name.partition("<")[0].split("::")
         encoded = "".join(f"{len(part)}{part}" for part in parts)
         return any(encoded in symbol for symbol in self._exports)
 
@@ -156,80 +221,38 @@ class _Equivalence:
         declared = f"{inner}::{leaf}" if inner else leaf
         return declared in self.new.reached(written)
 
-    def _same_record(
-        self, name: str, target: str, before: RecordType, after: RecordType
-    ) -> bool:
-        if (
-            (before.kind == "union") != (after.kind == "union")
-            or before.size_bits != after.size_bits
-            or before.alignment_bits != after.alignment_bits
-            or before.is_opaque != after.is_opaque
-            or before.is_template_pattern != after.is_template_pattern
-            or len(before.fields) != len(after.fields)
-            or _length(before.vtable_fact) != _length(after.vtable_fact)
-            or _access_list(before) != _access_list(after)
-        ):
-            return False
-        for old_fact, new_fact in (
-            (before.bases_fact, after.bases_fact),
-            (before.virtual_bases_fact, after.virtual_bases_fact),
-        ):
-            old_bases, new_bases = _values(old_fact), _values(new_fact)
-            if old_bases is None or new_bases is None:
-                return False
-            if len(old_bases) != len(new_bases) or not all(
-                self.same_spelling(o, n, name, target)
-                for o, n in zip(old_bases, new_bases)
-            ):
-                return False
-        return all(
-            o.name == n.name
-            and o.offset_bits == n.offset_bits
-            and o.bitfield_bits == n.bitfield_bits
-            and o.access == n.access
-            and o.is_const == n.is_const
-            and o.is_volatile == n.is_volatile
-            and o.is_mutable == n.is_mutable
-            and self.same_spelling(o.type, n.type, name, target)
-            for o, n in zip(before.fields, after.fields)
+    def _same_template(self, name: str, target: str) -> bool:
+        return (
+            target in self.new.template_classes
+            and self._contract.same_template(name, target)
+            and all(
+                self.same_template_function(f"{name}::{leaf}", f"{target}::{leaf}")
+                for leaf in members_of(name, self.old.template_functions)
+            )
+            and all(
+                self.same_template_alias(f"{name}::{leaf}", f"{target}::{leaf}")
+                for leaf in members_of(name, self.old.template_aliases)
+            )
         )
 
-    def _same_template(self, name: str, target: str) -> bool:
-        after = self.new.template_classes.get(target)
-        if after is None:
-            return False
-        old_bases, old_fields = json.loads(self.old.template_classes[name])
-        new_bases, new_fields = json.loads(after)
-        if (
-            len(old_bases) != len(new_bases)
-            or [f for f, _ in old_fields] != [f for f, _ in new_fields]
-            or not all(
-                self.same_spelling(o, n, name, target)
-                for o, n in zip(
-                    [*old_bases, *(t for _, t in old_fields)],
-                    [*new_bases, *(t for _, t in new_fields)],
-                )
+    def same_template_alias(self, name: str, target: str) -> bool:
+        now = self.new.template_aliases.get(target)
+        return (
+            now is not None
+            and self.same_spelling(
+                self.old.template_aliases[name],
+                now,
+                name.rpartition("::")[0],
+                target.rpartition("::")[0],
             )
-        ):
-            return False
-        return all(
-            self.same_template_function(f"{name}::{leaf}", f"{target}::{leaf}")
-            for leaf in members_of(name, self.old.template_functions)
-        ) and all(
-            self.same_spelling(
-                self.old.template_aliases[f"{name}::{leaf}"],
-                self.new.template_aliases.get(f"{target}::{leaf}", ""),
-                name,
-                target,
-            )
-            for leaf in members_of(name, self.old.template_aliases)
+            and self._contract.same_alias_template(name, target)
         )
 
     def same_template_function(self, name: str, target: str) -> bool:
         """Whether every old overload is still callable the same way."""
         after = decode_signatures(self.new.template_functions.get(target) or "[]")
         scopes = (name.rpartition("::")[0], target.rpartition("::")[0])
-        return all(
+        return self._contract.same_function_template(name, target) and all(
             any(
                 accepts_every_call(
                     old, new, lambda o, n: self.same_spelling(o, n, *scopes)
@@ -269,7 +292,9 @@ class _Equivalence:
         ):
             return False
         if old_name == new_name:
-            return True
+            return self._same_version(old_name) and (
+                self._is_compared(old_name) or self.same_type(old_name, new_name)
+            )
         if old_name in self.old.typedefs and new_name in self.new.typedefs:
             return self.same_spelling(
                 self.old.typedefs[old_name],
@@ -278,6 +303,30 @@ class _Equivalence:
                 new_name.rpartition("::")[0],
             )
         return self.same_type(old_name, new_name)
+
+    def _is_compared(self, name: str) -> bool:
+        """Whether the type comparison pairs the old type *name* with a new
+        one, so that a change of its definition is a finding of its own."""
+        return all(
+            self._records.counterpart(Side.OLD, record) is not None
+            for record in self.old.types.get(name, ())
+        ) and all(
+            self._enums.counterpart(Side.OLD, enum) is not None
+            for enum in self.old.enums.get(name, ())
+        )
+
+    def _same_version(self, name: str) -> bool:
+        """Whether the old type *name* was not in an inline namespace that no
+        longer leads to the new one."""
+        full = {
+            declared.qualified_name
+            for declared in (
+                *self.old.types.get(name, ()),
+                *self.old.enums.get(name, ()),
+            )
+            if declared.qualified_name
+        } | self.old.versioned.get(name, set())
+        return all(name in self.new.reached(self.new.transparent(f)) for f in full)
 
     def _associated(self, side: ScopeLookup, spelled: str, scope: str) -> set[str]:
         """The namespaces an argument of type *spelled* brings into a call."""
@@ -298,8 +347,8 @@ class _Equivalence:
                 continue
             for record in side.types.get(name, ()):
                 bases = [
-                    *(_values(record.bases_fact) or ()),
-                    *(_values(record.virtual_bases_fact) or ()),
+                    *(fact_values(record.bases_fact) or ()),
+                    *(fact_values(record.virtual_bases_fact) or ()),
                 ]
                 pending += [_resolve(base, name, side) for base in bases]
             while namespace in side.types or namespace in side.template_classes:
@@ -333,6 +382,7 @@ class _Equivalence:
             not after.is_deleted
             and after.access == before.access
             and before.is_virtual == after.is_virtual
+            and (before.is_pure_virtual or not after.is_pure_virtual)
             and before.is_static == after.is_static
             and before.is_const == after.is_const
             and before.is_volatile == after.is_volatile
@@ -351,30 +401,6 @@ class _Equivalence:
                 for o, n in zip(before.params, after.params)
             )
         )
-
-
-def _base_accesses(record: RecordType) -> dict[str, str] | None:
-    """Each direct base's access, by its spelling; ``None`` when unknown."""
-    fact = record.base_access_fact
-    return fact.value if fact.is_present else None
-
-
-def _values(fact: Fact[list[str]] | None) -> list[str] | None:
-    return fact.value if fact is not None and fact.is_present else None
-
-
-def _length(fact: Fact[list[str]] | None) -> int | None:
-    values = _values(fact)
-    return None if values is None else len(values)
-
-
-def _access_list(record: RecordType) -> list[str] | None:
-    """The access of each base in order, since a moved base has a new name."""
-    accesses = _base_accesses(record)
-    if accesses is None:
-        return None
-    bases = _values(record.bases_fact), _values(record.virtual_bases_fact)
-    return [accesses.get(base, "") for names in bases for base in names or ()]
 
 
 def _resolve(name: str, scope: str, side: ScopeLookup) -> str | None:
@@ -418,15 +444,13 @@ class _Retained:
             ChangeKind.VAR_REMOVED: self._variable,
             ChangeKind.CONSTANT_REMOVED: self._constant,
             ChangeKind.TYPEDEF_REMOVED: self._typedef,
+            ChangeKind.HIDDEN_FRIEND_REMOVED: self._function,
         }
         return by_kind[change.kind](change)
 
     def _type(self, change: Change) -> str | None:
         named = self._types.get(change.entity_id) if change.entity_id else None
-        name = self._sides.old.transparent(
-            named or change.qualified_name or change.symbol
-        )
-        return self._sides.type_target(name)
+        return self._sides.type_target(named or change.qualified_name or change.symbol)
 
     def _function(self, change: Change) -> str | None:
         function = self._old_functions.get(change.symbol)
@@ -435,11 +459,17 @@ class _Retained:
         return self._reached_function(function)
 
     def _reached_function(self, function: Function) -> str | None:
-        if is_binary_exported(function) or function.is_hidden_friend:
+        if is_binary_exported(function):
             return None
-        name = self._sides.old.transparent(function_name(function))
+        written = function_name(function)
+        name = self._sides.old.transparent(written)
         owner = name.rpartition("::")[0]
-        for target in sorted(self._sides.new.reached(name)):
+        reached = (
+            self._friends_of_arguments(function, name)
+            if function.is_hidden_friend
+            else self._sides.reached(written)
+        )
+        for target in sorted(reached):
             scope = target.rpartition("::")[0]
             for candidate in self._sides.new.functions.get(target, ()):
                 if (
@@ -454,6 +484,21 @@ class _Retained:
                 ):
                     return target
         return self._base_member(function, name)
+
+    def _friends_of_arguments(self, function: Function, name: str) -> set[str]:
+        """Where a call of the hidden friend *name* looks for it now: beside
+        the classes its arguments moved to."""
+        sides = self._sides
+        owner, _, leaf = name.rpartition("::")
+        found = set()
+        for parameter in function.params:
+            for word in IDENT_RE.findall(parameter.type):
+                old_type = _resolve(word, owner, sides.old)
+                target = old_type and sides.type_target(old_type)
+                if target:
+                    scope = target.rpartition("::")[0]
+                    found.add(f"{scope}::{leaf}" if scope else leaf)
+        return found
 
     def _base_member(self, function: Function, name: str) -> str | None:
         """The public base member that lookup of the removed *name* finds."""
@@ -487,9 +532,13 @@ class _Retained:
         if len(records) != 1 or depth > 32:
             return None
         record = records[0]
-        access = _base_accesses(record)
-        bases = _values(record.bases_fact)
-        if _values(record.virtual_bases_fact) != [] or bases is None or access is None:
+        access = base_accesses(record)
+        bases = fact_values(record.bases_fact)
+        if (
+            fact_values(record.virtual_bases_fact) != []
+            or bases is None
+            or access is None
+        ):
             return None
         found: set[str] = set()
         for base in bases:
@@ -521,7 +570,7 @@ class _Retained:
         name = sides.old.transparent(symbol)
         if name not in sides.old.template_functions:
             return None
-        for target in sorted(sides.new.reached(name)):
+        for target in sorted(sides.reached(symbol)):
             before, after = (
                 [p for _, params, _ in decode_signatures(row) for p in params]
                 for row in (
@@ -546,7 +595,13 @@ class _Retained:
 
     def _same_variable(self, name: str, variable: Variable) -> str | None:
         sides = self._sides
-        for target in sorted(sides.new.reached(name)):
+        written = qualified_variable_name(
+            variable.entity_id, variable.name, mangled=variable.mangled
+        )
+        # A name its reader could not tell the scope of is only looked up as is.
+        if sides.old.transparent(written) != name:
+            written = name
+        for target in sorted(sides.reached(written)):
             for candidate in sides.new.variables.get(target, ()):
                 if (
                     candidate.is_const == variable.is_const
@@ -568,7 +623,7 @@ class _Retained:
         value = sides.old.constants.get(name)
         if value is None:
             return None
-        for target in sorted(sides.new.reached(name)):
+        for target in sorted(sides.reached(change.symbol)):
             if sides.new.constants.get(target) == value:
                 return target
         return None
@@ -579,18 +634,22 @@ class _Retained:
         if change.entity_id is not None:
             named = render_display_name_or_leaf(change.entity_id)
         name = sides.old.transparent(named)
-        aliased = sides.old.typedefs.get(name) or sides.old.template_aliases.get(name)
-        if aliased is None:
-            return None
-        for target in sorted(sides.new.reached(name)):
-            now = sides.new.typedefs.get(target) or sides.new.template_aliases.get(
-                target
-            )
-            if now is not None and sides.same_spelling(
-                aliased,
-                now,
-                name.rpartition("::")[0],
-                target.rpartition("::")[0],
+        aliased = sides.old.typedefs.get(name)
+        for target in sorted(sides.reached(named)):
+            if name in sides.old.template_aliases:
+                if sides.same_template_alias(name, target):
+                    return target
+                continue
+            now = sides.new.typedefs.get(target)
+            if (
+                aliased is not None
+                and now is not None
+                and sides.same_spelling(
+                    aliased,
+                    now,
+                    name.rpartition("::")[0],
+                    target.rpartition("::")[0],
+                )
             ):
                 return target
         return None
@@ -618,9 +677,9 @@ class _Retained:
                 (before.return_type, after.return_type),
                 *((o.type, n.type) for o, n in zip(before.params, after.params)),
             ]
-            return any(o != n for o, n in pairs) and all(
-                sides.same_spelling(o, n, scope, scope) for o, n in pairs
-            )
+            if any(o != n for o, n in pairs):
+                return all(sides.same_spelling(o, n, scope, scope) for o, n in pairs)
+            # One spelling names two types: the finding has their full names.
         old_type, new_type = change.old_value, change.new_value
         if not old_type or not new_type or old_type == new_type:
             return False
@@ -645,18 +704,33 @@ class _Retained:
             and named <= records
         )
 
+    def _never_exported(self, function: Function) -> bool:
+        """CastXML gives a constructor or destructor no symbol to look up, so
+        the export table is searched for its class."""
+        owner, _, leaf = function_name(function).rpartition("::")
+        return is_export_confirmed_absent(function) or (
+            leaf in ("{ctor}", "{dtor}")
+            and not is_mangled_identity(function.mangled)
+            and not self._sides.is_exported(owner)
+        )
+
     def batch_verdict(self, change: Change) -> Verdict | None:
         """The grade of a rename batch none of whose members had an export:
         that of the removals it rolls up."""
         if not self._by_name:
             for function in self._old_functions.values():
-                for name in (function.name, function_name(function)):
+                # A namespace move names its members by their raw components.
+                raw = itanium_scope_components(function.mangled) or (
+                    msvc_scope_components(function.mangled)
+                )
+                names = {function.name, function_name(function), "::".join(raw or ())}
+                for name in names:
                     self._by_name.setdefault(name, []).append(function)
         members = [
             self._by_name.get(name) for name in (change.old_value or "").split(", ")
         ]
-        if not all(members) or any(
-            not is_export_confirmed_absent(f) for m in members for f in m or ()
+        if not all(members) or not all(
+            self._never_exported(f) for m in members for f in m or ()
         ):
             return None
         kept = all(
@@ -669,10 +743,12 @@ class _Retained:
 
 def _retained(old: AbiSnapshot, new: AbiSnapshot) -> _Retained | None:
     before, after = scope_lookup(old), scope_lookup(new)
+    if before is None and after is None:
+        before, after = debug_scope_lookup(old), debug_scope_lookup(new)
     if before is None or after is None:
         return None
     exports = frozenset(s.name for s in old.elf.symbols) if old.elf else frozenset()
-    return _Retained(old, new, _Equivalence(before, after, exports))
+    return _Retained(old, new, _Equivalence(before, after, exports, (old, new)))
 
 
 def refine_retained_names(
@@ -682,11 +758,14 @@ def refine_retained_names(
 
     Mutates the matching changes in place and returns the same list.
     """
+    kinds = _RESPELLED
+    if old.from_headers and new.from_headers:
+        # Debug information does not show all that a caller could name.
+        kinds |= _REMOVALS | {ChangeKind.SYMBOL_RENAMED_BATCH}
     candidates = [
         change
         for change in changes
-        if change.kind in _REMOVALS | _RESPELLED | {ChangeKind.SYMBOL_RENAMED_BATCH}
-        and change.effective_verdict is not Verdict.COMPATIBLE
+        if change.kind in kinds and change.effective_verdict is not Verdict.COMPATIBLE
     ]
     if not candidates or (retained := _retained(old, new)) is None:
         return changes

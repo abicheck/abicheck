@@ -27,9 +27,13 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Generic, Protocol, TypeVar
 
 from ..model.castxml_source_contract import PATTERN_INVENTORY
+from ..model.execution_cache import memoized_property
+from ..model.identity import InlineNamespace, Namespace, Record
+from ..model.unnamed_enums import ENUMERATOR_PREFIX
 from .qualified_name_normalization import strip_inline_abi_namespaces
 
 if TYPE_CHECKING:
+    from ..model.identity import EntityId
     from ..model.snapshot import AbiSnapshot
 
 
@@ -46,6 +50,7 @@ def comparable_template_patterns(old: AbiSnapshot, new: AbiSnapshot) -> bool:
 class _QualifiedNamed(Protocol):
     name: str
     qualified_name: str | None
+    entity_id: EntityId | None
 
 
 Q = TypeVar("Q", bound=_QualifiedNamed)
@@ -65,6 +70,34 @@ def type_map_key(t: _QualifiedNamed) -> str:
     ``qualified_name`` is unset (global-scope/DWARF-only snapshots).
     """
     return t.qualified_name or t.name
+
+
+def _other_scope(bare: _QualifiedNamed, qualified: _QualifiedNamed) -> bool:
+    """Whether *bare* is known to be global and *qualified* to be in a namespace.
+
+    A name without a scope is normally one its producer could not place. The
+    entity identity tells the two apart: it has a scope of its own, and an
+    empty one is the global scope. ``enum { VER }`` moved into ``namespace q``
+    is then no counterpart. An inline namespace is no scope a caller writes,
+    and a record is none in C, where a nested tag belongs to the file."""
+    if bare.entity_id is None or qualified.entity_id is None:
+        return False
+    kinds: tuple[type, ...] = (Namespace,)
+    if bare.name.startswith(ENUMERATOR_PREFIX):
+        # The comparison of C headers already dropped the record.
+        kinds = (Namespace, Record)
+    return not bare.entity_id.scope and any(
+        isinstance(segment, kinds) for segment in qualified.entity_id.scope
+    )
+
+
+def _source_scope(t: _QualifiedNamed) -> tuple[object, ...] | None:
+    """The identity of *t* without its inline namespaces, which no caller has
+    to write; ``None`` for a type its producer did not place."""
+    if t.entity_id is None:
+        return None
+    scope = [s for s in t.entity_id.scope if not isinstance(s, InlineNamespace)]
+    return *scope, t.entity_id.leaf_name
 
 
 class TypeMap(Mapping[str, Q]):
@@ -106,6 +139,20 @@ class TypeMap(Mapping[str, Q]):
             for bare, key in self._bare_owner.items()
             if key is not None and bare not in self._primary
         }
+
+    @memoized_property
+    def _by_source_scope(self) -> dict[tuple[object, ...], Q | None]:
+        found: dict[tuple[object, ...], Q | None] = {}
+        for t in self._primary.values():
+            if (scope := _source_scope(t)) is not None:
+                found[scope] = None if scope in found else t
+        return found
+
+    def only_in_source_scope(self, t: Q) -> Q | None:
+        """The one type a caller finds where it finds *t*, whatever inline
+        namespaces the two are in."""
+        scope = _source_scope(t)
+        return None if scope is None else self._by_source_scope.get(scope)
 
     def bare_name_is_unambiguous(self, bare: str) -> bool:
         """True if exactly one distinct qualified identity in this map
@@ -239,14 +286,17 @@ class TypeMapPair(Generic[Q]):
             # A global ``S`` reaches ``a::S`` through the alias. When this side
             # has ``a::S`` too, that is its counterpart and ``S`` has none.
             full = found.qualified_name
-            return found if full is None or full == key or full not in own else None
+            if full is None or full == key:
+                return found
+            return None if full in own or _other_scope(t, found) else found
         if t.name != key and own.bare_name_is_unambiguous(t.name):
             candidate = other.get(t.name)
-            if candidate is None:
-                return None
-            candidate_key = type_map_key(candidate)
-            if candidate_key == candidate.name or strip_inline_abi_namespaces(
-                key
-            ) == strip_inline_abi_namespaces(candidate_key):
+            candidate_key = "" if candidate is None else type_map_key(candidate)
+            legacy = candidate is not None and candidate_key == candidate.name
+            if (legacy and candidate and not _other_scope(candidate, t)) or (
+                strip_inline_abi_namespaces(key)
+                == strip_inline_abi_namespaces(candidate_key)
+            ):
                 return candidate
-        return None
+        # ``a::S`` that moved into an inline ``a::abi``.
+        return other.only_in_source_scope(t) if own.only_in_source_scope(t) else None

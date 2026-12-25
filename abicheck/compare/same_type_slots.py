@@ -38,7 +38,7 @@ from ..model.resolved_type import (
     slot_key,
     typedef_of_slot,
 )
-from ..model.source_name_table import INLINE_NAMESPACE, family_rows
+from ..model.source_name_table import INLINE_NAMESPACE, decode_strings, family_rows
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import shape_changes
 from .unnamed_layout import (
@@ -87,6 +87,7 @@ _UNRESOLVED_WORDS = re.compile(r"\b(?:noexcept|restrict|__restrict|_Atomic)\b")
 #: The outermost bound of an array that ends its record.
 _OPEN_BOUND = re.compile(r"(?<=[^\]])\[0\](?=(?:\[\d+\])*$)")
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
+_QUALIFIED = re.compile(r"(?<![\w:])[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
 
 
 def _written(spelling: str) -> str:
@@ -154,12 +155,68 @@ class ResolvedSlots:
                 text = re.sub(rf"(?<![\w:]){re.escape(name)}::", scope + found, text)
         return text
 
+    @memoized_property
+    def _versioned(self) -> tuple[dict[str, str], dict[str, str]]:
+        """Each side's types by the name without inline namespaces, where that
+        name stands for one declared type only."""
+        found: tuple[dict[str, str], dict[str, str]] = ({}, {})
+        for side, (snapshot, spaces, names) in enumerate(
+            zip(self._sides, self._inline_namespaces, found, strict=True)
+        ):
+            if not spaces:
+                continue
+            declared = snapshot.declarations
+            full = {
+                (t.qualified_name or t.name).partition("<")[0]
+                for ts in (declared.types, declared.enums)
+                for t in ts
+            }
+            # CastXML places a type without a mangled member in the outer scope.
+            rows = family_rows(snapshot.cxx_source_names or {}, INLINE_NAMESPACE)
+            listed = {
+                f"{space}::{leaf}"
+                for space, types in rows.items()
+                for leaf in decode_strings(types)
+            }
+            full -= {self._comparable(name, side) for name in listed - full}
+            shared = set()
+            for name in full | listed:
+                short = self._comparable(name, side)
+                if short == name or short in full or short in names:
+                    shared.add(short)
+                names[short] = name
+            for short in shared:
+                del names[short]
+        return found
+
+    def _in_full(self, text: str, side: int) -> str:
+        """*text* with the inline namespaces CastXML leaves out of a name."""
+        names = self._versioned[side]
+        return _QUALIFIED.sub(lambda m: names.get(m[0], m[0]), text) if names else text
+
+    def _one_type(self, before: str, after: str) -> bool:
+        """Whether two resolved texts name one type.
+
+        The old type is still named where the new headers reach it: ``a::S`` in
+        an ``a::v1`` that became inline, or an ``a::v1::S`` whose namespace no
+        longer is. An ``a::v1::S`` that ``a::v2::S`` replaced is another type,
+        though both are ``a::S`` to a caller."""
+        full = self._in_full(before, 0), self._in_full(after, 1)
+        if self._comparable(full[0], 1) == self._comparable(full[1], 1):
+            return True
+        if full != (before, after):
+            return False
+        return canonical_record_text(before) == canonical_record_text(
+            after
+        ) or self._comparable(before, 1) == self._comparable(after, 0)
+
     def same(self, key: str, written_old: str, written_new: str) -> bool:
         """Whether the slot provably has one type on both sides."""
         before = self.old.get(key)
         return (
             before is not None
-            and before == self.new.get(key)
+            and before == (after := self.new.get(key))
+            and self._one_type(before, after)
             and _extra_words(written_old) == _extra_words(written_new)
         )
 
@@ -178,6 +235,8 @@ class ResolvedSlots:
 
     def same_open_array(self, key: str) -> bool:
         """``T d[0]`` and ``T d[]`` both add no size and name the same storage."""
+        if self.old.get(key) == self.new.get(key):
+            return False
         texts = {
             None if text is None else _OPEN_BOUND.sub("[]", text)
             for text in (self.old.get(key), self.new.get(key))
@@ -243,12 +302,13 @@ class ResolvedSlots:
         if (
             before is None
             or after is None
-            or canonical_record_text(before) == canonical_record_text(after)
-            or self._comparable(before, 1) == self._comparable(after, 0)
+            or self._one_type(before, after)
             or _written(written_old) != _written(written_new)
             or not self.changed_aliases.isdisjoint(_IDENTIFIER.findall(written_old))
         ):
             return None
+        if before == after:  # They differ in an inline namespace only.
+            return self._in_full(before, 0), self._in_full(after, 1)
         return before, after
 
     def record_beyond_members(

@@ -10,10 +10,12 @@ namespaces, because a caller writes it that way and CastXML records it so.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator, Mapping
 from typing import TYPE_CHECKING
 
 from ..model import source_name_table as keys
+from ..model.identity import InlineNamespace, Namespace, Record
 from ..model.inline_reach import OPERATOR_SPELLINGS
 from ..model.mangled_name import itanium_scope_components, msvc_scope_components
 from ..model.owner_recovery import is_mangled_identity
@@ -35,6 +37,10 @@ _OPERATORS = {
     f"{{op:{code}}}": f"operator{written}"
     for code, written in OPERATOR_SPELLINGS.items()
 }
+
+
+#: The enumeration without a name in ``q::(unnamed enum at api.h:2:15)::VER``.
+_UNNAMED_ENUM = re.compile(r"\((?:unnamed|anonymous)[^()]*(?:\([^()]*\)[^()]*)*\)::")
 
 
 def function_name(function: Function) -> str:
@@ -116,9 +122,17 @@ class ScopeLookup:
         variables: Iterable[Variable],
         typedefs: Mapping[str, str],
         constants: Mapping[str, str],
+        enumerator_imports: Mapping[str, Mapping[str, str] | None] | None = None,
     ) -> None:
         self.table = table
         self._inline = frozenset(family_rows(table, keys.INLINE_NAMESPACE))
+        #: The names in full of the types declared in an inline namespace, for
+        #: a producer that leaves the namespace out.
+        self.versioned: dict[str, set[str]] = {}
+        for space, declared in family_rows(table, keys.INLINE_NAMESPACE).items():
+            for leaf in decode_strings(declared):
+                full = f"{space}::{leaf}"
+                self.versioned.setdefault(self.transparent(full), set()).add(full)
         self.types: dict[str, list[RecordType]] = {}
         self.enums: dict[str, list[EnumType]] = {}
         #: The unscoped enumerations' members, in the scope they belong to.
@@ -164,6 +178,7 @@ class ScopeLookup:
             for name, value in family_rows(table, keys.SCOPE_NAME).items()
         }
         self._offer_plain_typedefs()
+        self._offer_enumerators(enumerator_imports or {})
         self._namespaces = self._renamed(family_rows(table, keys.NAMESPACE_ALIAS))
         self._directives: dict[str, set[str]] = {}
         for row in family_rows(table, keys.USING_DIRECTIVE):
@@ -184,6 +199,22 @@ class ScopeLookup:
                 named = by_leaf.get(target.rpartition("::")[2], set()) - {name}
                 if len(named) == 1:
                     self._offers[name] = frozenset(named)
+
+    def _offer_enumerators(
+        self, imports: Mapping[str, Mapping[str, str] | None]
+    ) -> None:
+        """Add ``using q::VER;``, whose table row names the enumeration too."""
+        for scope, bindings in imports.items():
+            for leaf, target in (bindings or {}).items():
+                path = _UNNAMED_ENUM.sub("", target).split("::")
+                for names in (path, [*path[:-2], *path[-1:]]):
+                    enumerator = self.transparent("::".join(names))
+                    if enumerator in self._enumerators:
+                        written = self.transparent(
+                            f"{scope}::{leaf}" if scope else leaf
+                        )
+                        self._offers[written] = frozenset({enumerator})
+                        break
 
     def transparent(self, name: str) -> str:
         """*name* without the segments that are inline namespaces here."""
@@ -297,6 +328,32 @@ def scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
     table = snapshot.cxx_source_names
     if table is None or keys.SCOPES_MODELLED not in table:
         return None
+    return _lookup(snapshot, table)
+
+
+def debug_scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
+    """The lookup of a snapshot made from debug information, which tells an
+    inline namespace and no other way to a name."""
+    if snapshot.from_headers:
+        return None
+    table = {}
+    declared = snapshot.declarations
+    identities = [
+        *(record.entity_id for record in declared.types),
+        *(enum.entity_id for enum in declared.enums),
+    ]
+    for identity in identities:
+        path: list[str] = []
+        for segment in identity.scope if identity else ():
+            if not isinstance(segment, (Namespace, InlineNamespace, Record)):
+                break
+            path.append(segment.name)
+            if isinstance(segment, InlineNamespace):
+                table[keys.INLINE_NAMESPACE + "::".join(path)] = ""
+    return _lookup(snapshot, table)
+
+
+def _lookup(snapshot: AbiSnapshot, table: Mapping[str, str]) -> ScopeLookup:
     return ScopeLookup(
         table,
         types=snapshot.declarations.types,
@@ -305,4 +362,5 @@ def scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
         variables=snapshot.declarations.variables,
         typedefs=snapshot.declarations.typedefs_qualified,
         constants=snapshot.declarations.constants,
+        enumerator_imports=snapshot.enum_using_bindings,
     )
