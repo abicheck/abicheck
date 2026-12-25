@@ -1,0 +1,58 @@
+{
+ "libraries": {
+  "onemkl": {
+   "functions": 17615,
+   "parameters": {
+    "usm": 30701,
+    "runtime": 14487,
+    "buffer": 13060,
+    "dependencies": 9928,
+    "element": 2946,
+    "span": 2621,
+    "index": 36,
+    "accessor": 28,
+    "enumeration": 24,
+    "multi_ptr": 2
+   }
+  },
+  "onedal": {
+   "functions": 267,
+   "parameters": {
+    "runtime": 280,
+    "dependencies": 138,
+    "usm": 23,
+    "enumeration": 1
+   }
+  },
+  "dpctl": {
+   "functions": 23,
+   "parameters": {
+    "enumeration": 13,
+    "runtime": 10,
+    "usm": 1
+   }
+  }
+ },
+ "share": {
+  "runtime": 0.41545,
+  "enumeration": 0.18142,
+  "usm": 0.16984,
+  "dependencies": 0.14889,
+  "buffer": 0.05896,
+  "element": 0.0133,
+  "span": 0.01183,
+  "index": 0.00016,
+  "accessor": 0.00013,
+  "multi_ptr": 1e-05,
+  "allocator": 0.0,
+  "atomic_ref": 0.0,
+  "bundle": 0.0,
+  "device_data": 0.0,
+  "host_accessor": 0.0,
+  "image": 0.0,
+  "local_accessor": 0.0,
+  "other": 0.0,
+  "vector": 0.0
+ },
+ "uncovered": {}
+}

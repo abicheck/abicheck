@@ -148,7 +148,7 @@ def _class_template_ast(*, explicit_detached: bool = False) -> dict:
 
 def test_parses_implicit_class_template_instantiation() -> None:
     ast = _class_template_ast()
-    out = parse_clang_ast_templates(ast)
+    out = [i for i in parse_clang_ast_templates(ast) if i.kind == "record"]
     assert len(out) == 1
     inst = out[0]
     assert inst.kind == "record"
@@ -166,7 +166,7 @@ def test_parses_explicit_instantiation_detached_from_its_template_decl() -> None
     sibling, sharing its id with an empty stub nested under the real
     ClassTemplateDecl, must still resolve to that template."""
     ast = _class_template_ast(explicit_detached=True)
-    out = parse_clang_ast_templates(ast)
+    out = [i for i in parse_clang_ast_templates(ast) if i.kind == "record"]
     labels = {i.label: i for i in out}
     assert set(labels) == {"Wrapper<internal::Detail>", "Wrapper<int>"}
     int_inst = labels["Wrapper<int>"]
@@ -273,7 +273,7 @@ def test_class_template_instantiation_includes_constructor_sibling_symbol() -> N
             },
         ],
     }
-    out = parse_clang_ast_templates(ast)
+    out = [i for i in parse_clang_ast_templates(ast) if i.kind == "record"]
     assert len(out) == 1
     assert out[0].emitted_symbols == ("_ZN3BoxIiEC1Ev", "_ZN3BoxIiEC2Ev")
 
@@ -328,7 +328,7 @@ def test_class_template_instantiation_includes_static_data_member_symbol() -> No
             },
         ],
     }
-    out = parse_clang_ast_templates(ast)
+    out = [i for i in parse_clang_ast_templates(ast) if i.kind == "record"]
     assert len(out) == 1
     assert out[0].label == "Box<int>"
     assert out[0].emitted_symbols == ("_ZN3BoxIiE5valueE",)
@@ -373,7 +373,7 @@ def test_class_template_instantiation_ignores_non_static_field() -> None:
             },
         ],
     }
-    out = parse_clang_ast_templates(ast)
+    out = [i for i in parse_clang_ast_templates(ast) if i.kind == "record"]
     assert len(out) == 1
     assert out[0].emitted_symbols == ()
 
@@ -387,7 +387,7 @@ def test_class_template_stub_with_no_full_definition_is_skipped() -> None:
     ast["inner"] = [
         n for n in ast["inner"] if n.get("kind") != "ClassTemplateSpecializationDecl"
     ]
-    out = parse_clang_ast_templates(ast)
+    out = [i for i in parse_clang_ast_templates(ast) if i.kind == "record"]
     assert {i.label for i in out} == {"Wrapper<internal::Detail>"}
 
 
