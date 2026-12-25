@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..model.source_name_table import family_rows
+from .pattern_member_types import PatternAliases
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
@@ -29,6 +30,8 @@ class SourceNameSide:
     callables: Mapping[str, bool]
     exports: frozenset[str]
     contracts: Mapping[str, str]
+    #: What an alias in a template pattern's signature names.
+    aliases: PatternAliases
     #: Every entity the headers declare, by qualified name.
     declared: frozenset[str]
     #: Whether the backend recorded implicit members as functions.

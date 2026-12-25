@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Return types narrowed to a derived class at offset 0.
+"""Return types that hand back the same address.
 
 ``FUNC_RETURN_CHANGED`` compares the spelled return type. A pointer or
 reference return that changes from ``B*`` to ``D*``, where every step of the
@@ -25,6 +25,12 @@ slot (Itanium C++ ABI 2.5.3). That is not an ABI break, so such a change is
 re-kinded ``FUNC_RETURN_COVARIANT_NARROWED`` (compatible with risk: rebuilt
 callers see the narrower type).
 
+A function that returns ``T &`` or ``T &&`` and now returns ``T *`` (or the
+reverse) also hands back the same address in the same register: the ABI passes a
+reference as a pointer (Itanium C++ ABI 3.1.2). An old client keeps working,
+and source that uses the result stops compiling, so the finding is graded as an
+API break.
+
 It runs once per comparison after the detectors, like
 ``compare.abi_equivalent_retype``. It never raises a verdict, and it re-kinds
 only what the new snapshot proves: an unknown base offset, a virtual base, a
@@ -35,12 +41,17 @@ from __future__ import annotations
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.entities import RecordType
 from ..model.execution_cache import memoized
 from ..model.fact import replace_with_fact_sync
 from ..model.snapshot import AbiSnapshot
 
-__all__ = ["narrowed_to_offset_zero_base", "refine_covariant_returns"]
+__all__ = [
+    "narrowed_to_offset_zero_base",
+    "refine_covariant_returns",
+    "refine_same_address_returns",
+]
 
 _CV = frozenset({"const", "volatile"})
 _TAGS = frozenset({"struct", "class"})
@@ -134,6 +145,56 @@ def _covariant(change: Change, new: AbiSnapshot) -> bool:
     if (o_pre, o_sig, o_post) != (n_pre, n_sig, n_post) or _same_class(o_name, n_name):
         return False
     return narrowed_to_offset_zero_base(n_name, o_name, new)
+
+
+def _shape(spelling: str | None) -> tuple[tuple[str, ...], str] | None:
+    """The referent of a pointer or reference and its last declarator; ``None``
+    for any other type (a function type and an array included)."""
+    tokens = _tokens(spelling or "")
+    while tokens and tokens[-1] in _CV:
+        tokens.pop()
+    if not tokens or tokens[-1] not in _SIGILS or "(" in (spelling or ""):
+        return None
+    referent = [t for t in tokens[:-1] if t not in _TAGS]
+    if not any(t in _SIGILS for t in referent):
+        referent.sort()
+    return tuple(referent), tokens[-1]
+
+
+def _same_address(change: Change) -> bool:
+    if "&" not in f"{change.old_value}{change.new_value}":
+        return False
+    before, after = _shape(change.old_value), _shape(change.new_value)
+    if before is None or after is None or before[0] != after[0]:
+        return False
+    return before[1] != after[1]
+
+
+def refine_same_address_returns(changes: list[Change]) -> None:
+    """Grade a result that changed only between a reference and a pointer."""
+    graded = {
+        change.symbol
+        for change in changes
+        if change.kind is ChangeKind.FUNC_RETURN_CHANGED and _same_address(change)
+    }
+    if not graded:
+        return
+    for change in changes:
+        if (
+            change.symbol in graded
+            and change.effective_verdict is None
+            and change.kind
+            in (
+                ChangeKind.FUNC_RETURN_CHANGED,
+                ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
+            )
+        ):
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = f"{change.kind.value}.same_address"
+            change.modulation_reason = (
+                "A reference is returned as a pointer: the same address in the "
+                "same register."
+            )
 
 
 def refine_covariant_returns(

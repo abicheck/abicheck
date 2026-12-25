@@ -192,7 +192,7 @@ def _joined_ast_key(
     inline_scope: tuple[tuple[str, ...], tuple[str, ...]],
 ) -> str:
     """Key for a CastXML AST with Clang evidence (ADR-097 D2)."""
-    inputs = ("castxml-clang-joins-v6", raw_key, force_cpp, clang_tokens, inline_scope)
+    inputs = ("castxml-clang-joins-v7", raw_key, force_cpp, clang_tokens, inline_scope)
     return hashlib.sha256(repr(inputs).encode()).hexdigest()
 
 

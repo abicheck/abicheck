@@ -577,6 +577,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset({"cxx_source_names"}),
         tolerates={
             "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
+            "cxx_template_defaults": "only reads a template argument equal to its default as left out",
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,

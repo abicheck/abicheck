@@ -41,6 +41,7 @@ _CHANGED = frozenset(
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED,
         ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED,
+        ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED,
         ChangeKind.INLINE_FUNCTION_REMOVED,
         ChangeKind.FUNC_REMOVED,
     }

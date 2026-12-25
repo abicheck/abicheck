@@ -18,6 +18,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from .overload_ambiguity import callable_key
+from .pattern_member_types import PatternAliases, unqualified
 from .scope_names import finding, inline_namespaces_lost, withdrawn_friends
 from .source_name_side import SourceNameSide
 from .special_members import lost_special_members
@@ -358,10 +359,11 @@ def _unpacked(old: tuple[str, ...], new: tuple[str, ...]) -> tuple[str, ...] | N
 
 def _accepts(old: Signature, new: Signature) -> bool:
     """Whether every call of *old* is still a call of *new*: the same types,
-    with only defaulted parameters, a trailing pack or a wider qualifier added."""
+    with only defaulted parameters, a trailing pack or a wider qualifier added,
+    or a result that is no longer ``const`` itself."""
     params = _unpacked(old[1], new[1])
     if (
-        old[0] != new[0]
+        new[0] not in (old[0], unqualified(old[0]))
         or old[2] not in ("", new[2])
         or params is None
         or len(params) < len(old[1])
@@ -399,9 +401,36 @@ def _template_overload(
     )
 
 
-def _template_function(name: str, before: str, after: str | None) -> Change | None:
+def _read(
+    signatures: list[Signature], name: str, side: SourceNameSide
+) -> list[Signature]:
+    """*signatures* with the aliases that *side* declares read through."""
+    owner = name.rpartition("::")[0]
+    return [
+        (
+            side.aliases.result(result, owner),
+            tuple(side.aliases.parameter(p, owner) for p in params),
+            qualifiers,
+        )
+        for result, params, qualifiers in signatures
+    ]
+
+
+def _template_function(
+    name: str, before: str, after: str | None, old: SourceNameSide, new: SourceNameSide
+) -> Change | None:
     old_set, new_set = _signatures(before), _signatures(after or "[]")
     lost = [s for s in old_set if not any(_accepts(s, n) for n in new_set)]
+    if lost and new_set:
+        read = _read(new_set, name, new)
+        lost = [
+            s
+            for s, r in zip(lost, _read(lost, name, old), strict=True)
+            if not any(_accepts(r, n) for n in read)
+        ]
+        if not lost:
+            # Only the spelling differs: compare what the aliases name.
+            old_set, new_set = _read(old_set, name, old), read
     display = (
         name.replace(f"::{CONSTRUCTOR}", f"::{name.split('::')[-2]}")
         if (name.endswith(CONSTRUCTOR))
@@ -576,14 +605,17 @@ def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
         if owner in gone or (
             name not in functions
             and (
-                new.declares(name)
+                # An ordinary function of the name does not replace the template:
+                # ``f<int>(3)`` and a call with another type are gone.
+                name in new.types
+                or name in new.typedefs
                 or _inherited(name, keys.TEMPLATE_FUNCTION, new)
                 # A closure that is gone is a change of its variable.
                 or any(v.name == owner for v in old.variables)
             )
         ):
             continue
-        change = _template_function(name, value, functions.get(name))
+        change = _template_function(name, value, functions.get(name), old, new)
         if change is not None:
             yield change
     aliases = new.rows(keys.TEMPLATE_ALIAS)
@@ -662,6 +694,15 @@ def _side(snapshot: AbiSnapshot, table: Mapping[str, str]) -> SourceNameSide:
         typedefs=snapshot.declarations.typedefs_qualified,
         callables=callables,
         exports=frozenset(s.name for s in elf.symbols) if elf else frozenset(),
+        aliases=PatternAliases(
+            snapshot.declarations.typedefs_qualified,
+            table,
+            [
+                *(t.qualified_name or t.name for t in snapshot.declarations.types),
+                *(e.qualified_name or e.name for e in snapshot.declarations.enums),
+            ],
+            snapshot.cxx_template_defaults,
+        ),
         contracts=snapshot.castxml_source_contracts or {},
         implicit_members=any(
             f.is_compiler_generated is True for f in snapshot.declarations.functions

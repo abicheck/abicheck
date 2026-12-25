@@ -57,10 +57,12 @@ _OWNER = {
     "mix": "MeMix",
     "const": "MeConst",
     "static": "MeStatic",
+    "noexcept": "MeNoe",
     "inline": "MeInl",
     "constexpr": "MeCx",
     "template": "MeTmp",
     "private": "MePriv",
+    "reference": "MeRef",
 }
 
 FIXTURES: dict[str, Fixture] = {
@@ -96,6 +98,18 @@ FIXTURES: dict[str, Fixture] = {
         "r += MeStatic::get(3);",
         "MeStatic",
     ),
+    "noexcept": _one(
+        "int get(int v) noexcept;",
+        "int MeCalc::get(int v) noexcept { return seed + v; }",
+        "MeNoe o; r += o.get(3) + noexcept(o.get(3));",
+        "MeNoe",
+    ),
+    "reference": _one(
+        "const int &at(int v);",
+        "const int &MeCalc::at(int v) { static int out; return out = seed + v; }",
+        "MeRef o; r += o.at(3);",
+        "MeRef",
+    ),
     "inline": _one(
         "int twice(int v) { return 2 * v + seed; }",
         "",
@@ -110,7 +124,7 @@ FIXTURES: dict[str, Fixture] = {
     "template": _one(
         "template <class T> int same(T v) { return (int)v + seed; }",
         "",
-        "MeTmp o; r += o.same(3);",
+        "MeTmp o; r += o.same(3) + o.same<int>(3);",
         "MeTmp",
     ),
     "private": Fixture(
@@ -192,6 +206,18 @@ EDITS: tuple[ApiEdit, ...] = (
         _GET_BODY + "\nint MeCalc::get(int v, int w) { return v + w; }",
         kinds="FUNC_ADDED",
         verdict_max="COMPATIBLE_WITH_RISK",
+    ),
+    _edit(
+        "method_overload_added_tied",
+        "overload_added",
+        "get",
+        "keeps",
+        "rejects",
+        "The old symbol stays; get(3) matches both overloads exactly, and a "
+        "default argument does not rank them ([over.match.best])",
+        _GET + " int get(int v, int w = 1);",
+        _GET_BODY + "\nint MeCalc::get(int v, int w) { return v + w; }",
+        kinds="OVERLOAD_AMBIGUITY_INTRODUCED",
     ),
     _edit(
         "method_overload_dropped",
@@ -320,7 +346,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "accepts",
         "The return type is not mangled: the old call reads eax, the result is in xmm0",
         "double get(int v);",
-        "double MeCalc::get(int v) { return seed + v; }",
+        "double MeCalc::get(int v) { double out = seed; return out + v; }",
         "FUNC_RETURN_CHANGED",
     ),
     _edit(
@@ -332,6 +358,18 @@ EDITS: tuple[ApiEdit, ...] = (
         "The return type is not mangled: the old call reads an address as the value",
         "const int &get(int v);",
         "const int &MeCalc::get(int v) { static int out; return out = seed + v; }",
+        "FUNC_RETURN_CHANGED",
+    ),
+    _edit(
+        "method_return_reference_to_pointer",
+        "return_cv_ref_change",
+        "reference",
+        "keeps",
+        "rejects",
+        "A reference is returned as a pointer: the old call reads the same "
+        "address, and a rebuilt client adds a pointer to an int",
+        "const int *at(int v);",
+        "const int *MeCalc::at(int v) { static int out; out = seed + v; return &out; }",
         "FUNC_RETURN_CHANGED",
     ),
     _edit(
@@ -379,6 +417,18 @@ EDITS: tuple[ApiEdit, ...] = (
         kinds="FUNC_NOEXCEPT_ADDED",
     ),
     _edit(
+        "method_noexcept_dropped",
+        "noexcept_removed",
+        "noexcept",
+        "keeps",
+        "differs",
+        "The symbol stays; a client that reads noexcept(o.get(3)) takes the "
+        "other branch after a rebuild",
+        _GET,
+        _GET_BODY,
+        kinds="FUNC_NOEXCEPT_REMOVED",
+    ),
+    _edit(
         "method_became_inline",
         "became_inline",
         "get",
@@ -416,11 +466,12 @@ EDITS: tuple[ApiEdit, ...] = (
         "lost_template",
         "template",
         "keeps",
-        "accepts",
-        "An old client carries its own instantiation",
+        "rejects",
+        "An old client carries its own instantiation; same<int>(3) names only a "
+        "template, so a client that spells the argument no longer compiles",
         "int same(int v);",
         "int MeCalc::same(int v) { return v + seed; }",
-        kinds="FUNC_ADDED",
+        kinds="FUNC_ADDED INLINE_FUNCTION_REMOVED",
     ),
     _edit(
         "method_type_respelled",

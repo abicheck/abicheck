@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..model.execution_cache import memoized
 from ..model.name_heuristics import (
     LazyFactInput,
     NameHeuristicEffect,
@@ -68,6 +69,19 @@ def _respells(typedef_side: str, encoded: str) -> bool:
     )
 
 
+def _omits_defaults(short: str, encoded: str) -> bool:
+    """Whether *short* is *encoded* without its last template arguments.
+
+    A header may leave out arguments that have a default ([temp.arg]/4)."""
+    if not short.endswith(">") or not encoded.endswith(">"):
+        return False
+    written = short[:-1].rstrip()
+    rest = encoded[len(written) : -1].lstrip()
+    if not encoded.startswith(written) or not rest.startswith(","):
+        return False
+    return written.count("<") - written.count(">") == 1
+
+
 def _mangled_param_types(mangled: str) -> tuple[str, ...] | None:
     """The parameter types an Itanium mangled name encodes (canonical,
     scope-unqualified), or ``None`` for a name that encodes none."""
@@ -85,10 +99,23 @@ def _encoded_form(spelling: str) -> str:
     return (demangled_params(f"f({spelling})") or ("",))[0]
 
 
+@memoized(maxsize=4096)
+def _one_type(encoded: str, old: str, new: str) -> bool:
+    """Whether one spelling is the *encoded* type and the other another name
+    of it."""
+    forms = _encoded_form(old), _encoded_form(new)
+    return any(
+        full == encoded
+        and (_respells(other, encoded) or _omits_defaults(form, encoded))
+        for full, other, form in ((forms[0], new, forms[1]), (forms[1], old, forms[0]))
+    )
+
+
 def respelled_typedef_positions(
     mangled: str, o_types: tuple[str, ...], n_types: tuple[str, ...]
 ) -> frozenset[int]:
-    """Positions whose spelling changed only by naming a typedef differently.
+    """Positions whose spelling changed only by naming a typedef differently,
+    or by leaving out template arguments that have a default.
 
     An Itanium mangled name encodes each parameter's *canonical* type, so for
     a pair matched under the same ``_Z`` key a position where one side spells
@@ -103,13 +130,11 @@ def respelled_typedef_positions(
     encoded = _mangled_param_types(mangled)
     if encoded is None or not (len(encoded) == len(o_types) == len(n_types)):
         return frozenset()
-    explained = set()
-    for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types)):
-        if _encoded_form(a) == enc and _respells(b, enc):
-            explained.add(i)
-        elif _encoded_form(b) == enc and _respells(a, enc):
-            explained.add(i)
-    return frozenset(explained)
+    return frozenset(
+        i
+        for i, (enc, a, b) in enumerate(zip(encoded, o_types, n_types))
+        if a != b and _one_type(enc, a, b)
+    )
 
 
 def _positions_vouched(fact_input: Any) -> bool:
@@ -134,7 +159,7 @@ TYPEDEF_RESPELLING = register_name_heuristic(
     confirmed_by=StructuralFact(
         "compare.typedef_respelling.encoded_by_mangled_name", _positions_vouched
     ),
-    helpers=(_core_leaf, _respells, respelled_typedef_positions),
+    helpers=(_core_leaf, _respells, _omits_defaults, respelled_typedef_positions),
     vocabularies=("_BUILTIN_TYPE_NAMES",),
 )
 

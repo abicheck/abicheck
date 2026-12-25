@@ -56,7 +56,10 @@ from .compare.conflicting_debug_records import (
     further_changes,
     settle_conflicting_records,
 )
-from .compare.covariant_return import refine_covariant_returns
+from .compare.covariant_return import (
+    refine_covariant_returns,
+    refine_same_address_returns,
+)
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
 from .compare.preserved_signature import record_preserved_calls
@@ -391,6 +394,7 @@ class DetectorRegistry:
         # A retype no call and no stored value can notice is a source break
         # (compare/source_only_retarget.py).
         changes = grade_source_only_retargets(changes, old, new)
+        refine_same_address_returns(changes)
         record_preserved_calls(changes, old, new)
         return changes, results
 

@@ -75,6 +75,7 @@ from .callable_alias_suffixes import (
 from .callback_noexcept import has_callback_parameters, resolve_callback_noexcept
 from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
+from .header_code import has_header_code
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 from .variable_alignment import natural_alignment_candidates
 from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
@@ -91,7 +92,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v115"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -530,6 +531,7 @@ def join_clang_semantics(
                 and el.get("file") in local_ids
                 for el in root
             )
+            or has_header_code(root, [*headers, *map(Path, local_files)], local_ids)
         )
     )
     wants_traits = cxx and has_record_argument(
@@ -570,8 +572,16 @@ def join_clang_semantics(
         # a template added to or removed from a header with none on the other
         # side compared against an unknown table and read as no change.
         templates: list[TemplateDefaultEntry] | None = [] if cxx else None
-        facts = (None, mention_files, None, templates, None)
-        return _with_semantics(root, *facts, source_names=NO_SOURCE_NAMES)
+        return _with_semantics(
+            root,
+            None,
+            mention_files,
+            None,
+            templates,
+            None,
+            inline_reach=InlineReach() if any(inline_scope) else None,
+            source_names=NO_SOURCE_NAMES,
+        )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
     payload = store.lookup(key) if cache_dep_manifest.entry_valid(entry) else None
@@ -725,6 +735,8 @@ def join_clang_semantics(
     inline_reach = (
         scoped_inline_reach(clang_root, public_headers, public_dirs)
         if wants_inline_reach and have_scope
+        else InlineReach()
+        if cxx and have_scope
         else None
     )
     deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}

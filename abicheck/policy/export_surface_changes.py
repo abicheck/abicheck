@@ -3,20 +3,36 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from ..compare.export_owner_resolution import unexported_private_placeholders
 from ..model import ScopeOrigin
 from ..model.change import Change
+from ..model.export_entity_name import entity_name_components
 from ..model.export_index import (
     all_export_names,
     build_raw_export_index_from_elf,
     platform_export_read,
 )
 from ..model.export_read import ExportReadState
+from ..model.inline_reach import family_name
 from ..model.owner_recovery import itanium_class_metadata_owner, local_entity_prefix
 from ..model.vocabulary import AccessLevel
 from .public_surface_index import PublicSurface
+
+#: The symbol is known but not in the public export set.
+REASON_NOT_EXPORTED = "not-exported"
+#: An internal-namespace (``detail::``/``impl::``/``internal::``) type's layout
+#: churn that the internal-leak detector confirmed is NOT reachable from any
+#: public API root, so it is truly private and must not drive a hard ABI verdict
+#: (ISSUE-15: oneTBB ``tbb::detail::*`` / ``rml::internal::*`` DWARF-only churn).
+#: Also an exported private member that only the library can call.
+REASON_PRIVATE_INTERNAL_UNREACHABLE = "private-internal-unreachable"
+
+_WORD = re.compile(r"[A-Za-z_]\w*")
+#: The last component of a written name; ``None`` for an operator's symbol.
+_LEAF = re.compile(r"(?<![~\w])[A-Za-z_]\w*$")
 
 #: Kinds that an *undeclared export* seeding must never demote.
 #:
@@ -139,6 +155,7 @@ def index_method_removals(
 ) -> None:
     """Index old-side evidence needed to judge deletion and removal."""
     complete_elf_exports = False
+    surface.library_only_methods.update(_library_only_private_methods(snap, functions))
     if snap.elf is not None:
         index = build_raw_export_index_from_elf(snap.elf)
         exported = all_export_names(index)
@@ -165,11 +182,58 @@ def index_method_removals(
             surface.private_unexported_methods.add(fn.mangled)
 
 
-def keep_method_removal(change: Change, surface: PublicSurface) -> bool | None:
-    """Return a disposition only for method losses with decisive old-side evidence."""
+def _library_only_private_methods(
+    snap: AbiSnapshot, functions: list[Function]
+) -> set[str]:
+    """Exported private members that no code outside the library can call.
+
+    Only the class and its friends can name a private member, so a consumer
+    calls one only through code that the headers put into it: an inline or
+    template body, a default argument, an initializer. ``cxx_inline_reach`` lists
+    what that code uses. A virtual member is a vtable slot, and a special member
+    or an operator can be used without being named, so neither is decided here.
+    """
+    reach = snap.cxx_inline_reach
+    if reach is None:
+        return set()
+    # A reference that was not resolved could be to any member of its name.
+    unresolved = {word for text in reach.unresolved for word in _WORD.findall(text)}
+    if any(text.startswith("<") for text in reach.unresolved):
+        return set()
+    found: set[str] = set()
+    for fn in functions:
+        leaf = _LEAF.search(fn.name)
+        if (
+            fn.access != AccessLevel.PRIVATE
+            or fn.is_virtual
+            or fn.is_pure_virtual
+            or fn.is_hidden_friend
+            or not fn.mangled.startswith("_Z")
+            or leaf is None
+            or leaf[0] in unresolved
+        ):
+            continue
+        # A constructor's or destructor's last component is a marker.
+        parsed = entity_name_components(fn.mangled)
+        if parsed is None or leaf[0] != parsed.components[-1]:
+            continue
+        family = family_name(parsed.components)
+        if family is None or family in reach.reached or fn.mangled in reach.symbols:
+            continue
+        found.add(fn.mangled)
+    return found
+
+
+def keep_method_removal(
+    change: Change, surface: PublicSurface
+) -> tuple[bool, str | None] | None:
+    """Whether to keep a method loss that the old side decides, and the reason
+    when it is out of scope; ``None`` for any other finding."""
     if change.kind.value in {"func_deleted", "func_removed", "inline_function_removed"}:
+        if change.symbol in surface.library_only_methods:
+            return False, REASON_PRIVATE_INTERNAL_UNREACHABLE
         if change.symbol in surface.preserved_method_removals:
-            return True
+            return True, None
         if change.symbol in surface.private_unexported_methods:
-            return False
+            return False, REASON_NOT_EXPORTED
     return None
