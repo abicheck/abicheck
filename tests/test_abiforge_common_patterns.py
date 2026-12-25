@@ -34,6 +34,7 @@ from abiforge.operators import OP_BY_NAME
 from abiforge.operators.common import COMMON_OPERATORS, CORPUS_OPERATORS
 from abiforge.run import cells
 from abiforge.run.cells import CellContext
+from abiforge.run.common_debug_info import _targets
 from abiforge.run.common_oracle import Observed, problem
 from abiforge.run.harness import Built
 
@@ -230,3 +231,29 @@ def test_a_stored_baseline_is_read_back_once(tmp_path, monkeypatch) -> None:
     other = Built(tmp_path, tmp_path / "m.so", tmp_path / "l.h", built.snapshot)
     with pytest.raises(TypeError, match="cannot write"):
         context.baseline(other)
+
+
+def test_debug_info_references_are_told_apart_by_what_they_stand_for() -> None:
+    """Two typedefs `T` differ by their target; a cycle ends."""
+
+    def entry(offset: str, tag: str, name: str = "", type_: str = "") -> list[str]:
+        lines = [f" <1><{offset}>: Abbrev Number: 3 ({tag})"]
+        if name:
+            lines.append(f"    <{offset}>   DW_AT_name        : {name}")
+        if type_:
+            lines.append(f"    <{offset}>   DW_AT_type        : <0x{type_}>")
+        return lines
+
+    seen = _targets(
+        [
+            *entry("10", "DW_TAG_base_type", "int"),
+            *entry("20", "DW_TAG_base_type", "float"),
+            *entry("30", "DW_TAG_typedef", "T", "10"),
+            *entry("40", "DW_TAG_typedef", "T", "20"),
+            *entry("50", "DW_TAG_pointer_type", type_="40"),
+            *entry("60", "DW_TAG_pointer_type", type_="60"),
+        ]
+    )
+    assert seen["30"] != seen["40"]
+    assert seen["50"].endswith(seen["40"]) and seen["50"] != seen["40"]
+    assert seen["60"] == "DW_TAG_pointer_type of ref"
