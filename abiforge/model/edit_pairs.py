@@ -117,6 +117,11 @@ _CONSTRUCT_ALTERS: dict[str, tuple[str, ...]] = {
     "inline_namespace": _NAMED,
     "deprecation": (),
     "attribute": (),
+    # The caller's own code creates, resumes and destroys a header coroutine:
+    # it holds the promise's layout and calls what the promise offers.
+    "coroutine": ("inline", "record", "method"),
+    # What a header or an include brings is any name a client writes.
+    "header_file": (*_NAMED, "constant"),
 }
 
 _CLASS_ALTERS: dict[str, tuple[str, ...]] = {
@@ -178,6 +183,7 @@ _CLASS_ALTERS: dict[str, tuple[str, ...]] = {
     **dict.fromkeys(
         (
             "special_member/copy_deleted",
+            "special_member/copy_enabled",
             "special_member/move_added",
             "special_member/move_removed",
             "special_member/copy_made_nontrivial",
@@ -198,6 +204,7 @@ _CLASS_ALTERS: dict[str, tuple[str, ...]] = {
             "special_member/conversion_explicit_added",
             "special_member/explicit_added",
             "special_member/explicit_removed",
+            "special_member/explicit_condition_changed",
         ),
         ("special", "function", "method", "operator"),
     ),
@@ -216,6 +223,10 @@ _CLASS_ALTERS: dict[str, tuple[str, ...]] = {
     "class/base_member_hidden": ("method", "record"),
     "inline_function/constexpr_added": ("inline", "constant"),
     "inline_function/constexpr_removed": ("inline", "constant"),
+    "inline_function/consteval_added": ("inline", "constant"),
+    "inline_function/consteval_removed": ("inline", "constant"),
+    # An object ends argument-dependent lookup: no overload is found beside it.
+    "inline_function/became_function_object": ("inline", "function"),
     # The body calls an export of the same library.
     "inline_function/inline_calls_new_export": ("inline", "function"),
     "header_constant/macro_hides_declaration": (*_NAMED, "constant"),
@@ -270,9 +281,17 @@ _CLASS_ALTERS: dict[str, tuple[str, ...]] = {
     "template/member_template_removed": ("template", "method", "special"),
     "using_declaration/inheriting_ctor_removed": ("special",),
     "using_declaration/using_added": ("type", "function", "method"),
+    "using_declaration/using_directive_added": ("type", "function", "method"),
+    "using_declaration/using_enum_added": ("constant",),
+    "using_declaration/using_enum_removed": ("constant",),
     "using_declaration/namespace_alias_added": ("type",),
     "using_declaration/namespace_alias_removed": ("type",),
     "inline_namespace/old_version_kept": ("type", "function"),
+    # A tag is part of the name of every function written with the tagged one.
+    "attribute/abi_tag_change": _NAMED,
+    # A member of an instance is a member function.
+    "concept/member_constraint_added": ("template", "method"),
+    "concept/member_constraint_removed": ("template", "method"),
 }
 
 #: Edits that only add a declaration, no expression of an old client reads one,
@@ -291,20 +310,25 @@ ADDITIONS: dict[str, frozenset[str]] = {
             class/nested_type_added callback/callback_typedef_added
             union/union_added forward_declaration/forward_added
             using_declaration/namespace_alias_added concept/concept_added""",
-        "type function": "using_declaration/using_added template/template_added",
+        "type function": """using_declaration/using_added template/template_added
+            using_declaration/using_directive_added""",
+        "type function value": "header_file/include_added",
         "function": """function/function_added template/instantiation_added
             method/method_added inline_function/inline_added""",
         "function call": """template/member_template_added
             operator_function/operator_added operator_function/member_operator_added
+            operator_function/literal_operator_added
             hidden_friend/friend_function_added""",
         "value": """variable/variable_added static_member/static_member_added
             enum/enumerator_alias_added enum_fixed_underlying/enumerator_alias_added
             enum_class/enumerator_alias_added enum/enumerator_appended
-            enum_fixed_underlying/enumerator_appended enum_class/enumerator_appended""",
+            enum_fixed_underlying/enumerator_appended enum_class/enumerator_appended
+            using_declaration/using_enum_added""",
         "type function value member": "header_constant/macro_added",
         "type function call value member": "header_constant/function_macro_added",
-        # It grants the friend access and declares nothing a client can use.
-        "": "class/friend_class_added",
+        # A friend's access, and a file no old client includes: neither declares
+        # anything an old expression can find.
+        "": "class/friend_class_added header_file/header_added",
     }.items()
     for name in names.split()
 }
@@ -364,7 +388,7 @@ _WITHDRAWN: dict[str, dict[str, str]] = {
     },
     "operator_function": {
         "call": """operator_removed member_operator_removed member_became_free
-            free_became_member comparison_from_spaceship""",
+            free_became_member comparison_from_spaceship literal_operator_removed""",
     },
     "class": {
         "type": "nested_type_removed",
@@ -374,7 +398,10 @@ _WITHDRAWN: dict[str, dict[str, str]] = {
     "static_member": {
         "value": "static_member_removed static_member_access_narrowed",
     },
-    "inline_function": {"call": "inline_removed inline_signature_changed"},
+    "inline_function": {
+        "call": """inline_removed inline_signature_changed consteval_added
+            became_function_object""",
+    },
     "header_constant": {
         "value": "macro_removed macro_form_changed macro_became_constant",
         "call": """function_macro_removed function_macro_params_changed
@@ -388,18 +415,27 @@ _WITHDRAWN: dict[str, dict[str, str]] = {
     },
     "anonymous_member": {"member": "anonymous_member_removed anonymous_became_named"},
     "forward_declaration": {"type": "forward_removed tag_renamed"},
-    "concept": {"type": "concept_removed"},
+    "concept": {
+        "type": "concept_removed constraint_added",
+        "call": "member_constraint_added",
+    },
     "hidden_friend": {"call": "friend_function_removed friend_became_namespace_scope"},
     "using_declaration": {
         "type": """using_removed using_directive_removed namespace_alias_removed
             namespace_alias_retargeted entity_moved_with_using""",
         "call": "using_removed using_directive_removed inheriting_ctor_removed",
+        "value": "using_enum_removed",
     },
     "inline_namespace": {
         "type": """inline_namespace_bumped inline_namespace_added
             inline_namespace_removed namespace_lost_inline""",
         "call": """inline_namespace_bumped inline_namespace_added
             inline_namespace_removed namespace_lost_inline""",
+    },
+    "attribute": {"call": "abi_tag_change"},
+    "header_file": {
+        kind: "header_removed include_removed declaration_became_conditional"
+        for kind in ("type", "call", "value")
     },
 }
 
@@ -415,6 +451,8 @@ _FUNCTION_GONE = frozenset(
     hidden_friend/friend_function_removed using_declaration/using_removed
     using_declaration/using_directive_removed inheritance/base_remove
     special_member/ctor_removed special_member/conversion_removed
+    operator_function/literal_operator_removed header_file/header_removed
+    header_file/include_removed header_file/declaration_became_conditional
     header_constant/macro_hides_declaration""".split()
 )
 

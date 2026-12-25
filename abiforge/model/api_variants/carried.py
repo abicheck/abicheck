@@ -15,7 +15,13 @@ from abiforge.model.api_variants.core import Instance, Pair
 from abiforge.model.api_variants.older import older
 from abiforge.model.api_variants.types import lang
 
-_YEAR = {201103: "c++11", 201402: "c++14", 201703: "c++17", 202002: "c++20"}
+_YEAR = {
+    201103: "c++11",
+    201402: "c++14",
+    201703: "c++17",
+    202002: "c++20",
+    202100: "c++23",
+}
 
 
 @cache
