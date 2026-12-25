@@ -602,12 +602,16 @@ def _special_members(old: SourceNameSide, new: SourceNameSide) -> Iterator[Chang
     listed = old.implicit_members or new.implicit_members
     if not listed:
         for family in (keys.SPECIAL_MEMBERS, keys.HANDED_OUT_MEMBERS):
-            yield from lost_special_members(*(s.rows(family) for s in (old, new)))
+            yield from lost_special_members(
+                old.rows(family), new.rows(family), new.table
+            )
     # Where a backend lists implicit members, an instance shows what it lost.
     shown = {name.partition("<")[0] for name in old.types if "<" in name and listed}
     before, after = (side.rows(keys.TEMPLATE_SPECIAL_MEMBERS) for side in (old, new))
     yield from lost_special_members(
-        {name: row for name, row in before.items() if name not in shown}, after
+        {name: row for name, row in before.items() if name not in shown},
+        after,
+        new.table,
     )
 
 
