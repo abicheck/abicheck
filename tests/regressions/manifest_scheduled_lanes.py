@@ -84,6 +84,23 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=("tests/test_abiforge_claim_verifier.py",),
     ),
     BugClass(
+        id="abiforge.absent_attribute_read_as_absent_entity",
+        invariant=(
+            "An attribute that a member does not state is a value of that member, "
+            "not a missing member. A plain field that becomes a bit-field changed "
+            "its width, and the verifier refused that true report as "
+            "'present on one side only'."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_abiforge_claim_verifier.py",),
+        axes={
+            "old_width": ("absent", "one", "eight"),
+            "new_width": ("absent", "one", "eight"),
+            "member": ("present", "missing"),
+            "list": ("closed", "open"),
+        },
+    ),
+    BugClass(
         id="abiforge.coverage_floor_left_to_the_draw",
         invariant=(
             "A kind the nightly tier must reach is reached under every seed. A "

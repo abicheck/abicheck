@@ -49,6 +49,8 @@ _LAST_MEMBER = frozenset({"enum_last_member_value_changed"})
 #: The fact that shows a source read the entity, even one without members.
 _WITNESS = {
     "field.offset": "record.size",
+    # A member that states no width is a plain one, so its place shows the list.
+    "field.width": "field.offset",
     "field.type": "record.size",
     "field.size": "record.size",
     "base.offset": "record.size",
@@ -276,6 +278,13 @@ class _Verifier:
         status, reason = results[best]
         return answer(status, reason, keys[best], used)
 
+    @staticmethod
+    def _no_width(side: _Facts, key: Key) -> str | None:
+        """What a report calls the width of a member that is no bit-field;
+        ``None`` where the member itself is missing or its list is not whole."""
+        there = Key(key.entity, "field.type", key.slot) in side.values
+        return "None" if there and side.absent(key) else None
+
     def _decide(self, claim: Claim, rule: ClaimRule, key: Key) -> tuple[Status, str]:
         if key in self.conflicts:
             return "conflicting_evidence", _DISPUTED
@@ -292,6 +301,9 @@ class _Verifier:
                     return "conflicting_evidence", _DISPUTED
                 if taken := self._successor(key):
                     new = self.new.values.get(taken)
+            if rule.aspect == "field.width" and (old is None) != (new is None):
+                old = self._no_width(self.old, key) if old is None else old
+                new = self._no_width(self.new, after) if new is None else new
             if old is None or new is None:
                 gone = self.old.absent(key) or self.new.absent(key)
                 if gone:
