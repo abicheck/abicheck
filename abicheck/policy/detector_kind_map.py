@@ -490,9 +490,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "public_macro_version_changed",
             }
         ),
-        "public_macro_enumerators": frozenset(
-            {"public_macro_value_changed", "public_macro_version_changed"}
-        ),
+        "public_macro_enumerators": frozenset({"public_macro_value_changed"}),
         "python_api": frozenset(
             {
                 "python_api_callable_kind_changed",
@@ -527,8 +525,8 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "source_names": frozenset(
             {
                 "base_member_hidden",
-                "class_template_specialization_changed",
                 "class_template_friend_removed",
+                "class_template_specialization_changed",
                 "deleted_overload_added",
                 "func_added",
                 "func_contract_attribute_added",

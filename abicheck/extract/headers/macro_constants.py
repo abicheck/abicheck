@@ -3,8 +3,10 @@
 
 The preprocessing stream supplies activity and ownership. Do not promote an
 include guard or a command line definition into the public source contract.
-A name with a leading underscore is reserved or internal and is left out. A
-definition that was not recorded still blocks an inference of removal.
+A name with a leading underscore is reserved or internal, and one that a header
+this one includes defines belongs there. A public macro can expand through both,
+so they are recorded under another key. A definition that was not recorded still
+blocks an inference of removal.
 """
 
 from __future__ import annotations
@@ -22,13 +24,15 @@ from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
     GUARD_VALUE,
     HEADER_KEY,
+    INCLUDED_MACRO_PREFIX,
     NAMES_KEY,
     PRODUCER_KEY,
+    RESERVED_MACRO_PREFIX,
     SELF_VALUE,
     UNMODELLED_VALUE,
 )
 from ...model.vocabulary import ScopeOrigin
-from ..declaration_provenance import classify_origin
+from ..declaration_provenance import classify_origin, is_system_header
 
 MACRO_TABLE = "_abicheck_integer_macros"
 _MARKER = re.compile(r'^#\s*(?:line\s+)?\d+\s+"((?:\\.|[^"\\])*)"')
@@ -42,6 +46,8 @@ _COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*', re.DOTALL)
 _OPENING = re.compile(
     r"#\s*(?:ifndef\s+(\w+)|if\s*!\s*defined\s*(?:\(\s*(\w+)\s*\)|(\w+)))"
 )
+#: Macros of included headers past this many are digested, not recorded.
+_MAX_INCLUDED = 4096
 _INTEGER = re.compile(r"0[xX][a-fA-F0-9]+|0[0-7]*|[1-9][0-9]*")
 
 
@@ -56,6 +62,15 @@ def _value(tail: str) -> str:
         if number <= 32767:
             return str(number)
     return encode(tail)
+
+
+def _context_value(tail: str) -> str:
+    """The entry of a macro that is only expanded through. One too long to record
+    is a name of its text, so that a change of it still shows."""
+    value = _value(tail)
+    if value != UNMODELLED_VALUE:
+        return value
+    return f"=unrecorded_{hashlib.sha256(tail.encode()).hexdigest()[:16]}"
 
 
 def _include_guard(source: str) -> str | None:
@@ -89,15 +104,14 @@ def _include_guard(source: str) -> str | None:
 def _entry(name: str, tail: str, guards: set[str], include_guard: str | None) -> str:
     if tail.split() == [name]:
         return SELF_VALUE
-    # ``#ifndef OPT_A`` before a default value of ``OPT_A`` is no header guard.
-    # A header guard is empty, or it is 1 and its test spans the header.
-    if name in guards and (
-        not tail.strip() or (name == include_guard and tail.strip() == "1")
-    ):
+    # ``#ifndef OPT_A`` before a default value of ``OPT_A``, or before an empty
+    # one that a client tests, is no header guard: the test of one spans the
+    # header.
+    if name == include_guard and tail.strip() in ("", "1"):
         return GUARD_VALUE
     # One whose test does not span the header is told by its name alone.
-    if name in guards and tail.strip() == "1" and _GUARD_NAME.fullmatch(name):
-        return UNMODELLED_VALUE
+    if name in guards and tail.strip() in ("", "1") and _GUARD_NAME.fullmatch(name):
+        return UNMODELLED_VALUE if tail.strip() else GUARD_VALUE
     return _value(tail)
 
 
@@ -121,7 +135,9 @@ def observe(text: str, header: Path) -> str | None:
     parent = ""
     returned = False
     table: dict[str, str] = {}
+    included: dict[str, tuple[str, str]] = {}
     external = hashlib.sha256()
+    inside = system = False
     for line in text.splitlines():
         if not line.startswith("#"):
             continue
@@ -129,27 +145,37 @@ def observe(text: str, header: Path) -> str | None:
             previous = current
             current = os.path.normpath(re.sub(r"\\(.)", r"\1", marker[1]))
             flags = line[marker.end() :].split()
+            system = "3" in flags or current.startswith("<")
             if current == path and "1" in flags:
                 parent = previous
-                returned = False
+                returned, inside = False, True
             elif current == parent and previous == path and "2" in flags:
-                returned = True
+                returned, inside = True, False
             continue
         match = _DIRECTIVE.fullmatch(line)
         if not match:
             continue
         op, name, tail = match.groups()
-        if current != path:
-            # Different predefines, command-line options or transitive
-            # definitions can explain an apparent disappearance.
+        own = current == path
+        table.pop(name, None)
+        included.pop(name, None)
+        if not own and (not inside or system or is_system_header(current)):
+            # Different predefines, command-line options or system headers can
+            # explain an apparent disappearance.
             external.update((line + "\n").encode())
-            table.pop(name, None)
-        elif op == "undef":
-            table.pop(name, None)
-        elif _NAME.fullmatch(name):
-            table[name] = _entry(name, tail, guards, include_guard)
+        elif op == "define":
+            if own and _NAME.fullmatch(name):
+                table[name] = _entry(name, tail, guards, include_guard)
+            else:
+                public = _NAME.fullmatch(name)
+                prefix = INCLUDED_MACRO_PREFIX if public else RESERVED_MACRO_PREFIX
+                included[name] = prefix, _context_value(tail)
     if not parent or not returned:
         return None
+    if len(included) > _MAX_INCLUDED:
+        external.update(json.dumps(included, sort_keys=True).encode())
+        included = {}
+    table.update((prefix + n, v) for n, (prefix, v) in included.items())
     table[ENVIRONMENT_KEY] = external.hexdigest()
     table[NAMES_KEY] = ALL_NAMES
     table["@path"] = path

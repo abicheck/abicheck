@@ -50,6 +50,14 @@ class Covered:
 
 #: Keyed by runtime heuristic id. Every severity-raising heuristic must be here.
 COVERED: dict[str, Covered] = {
+    "release_number_macro": Covered(
+        fp_cells=(
+            "release_macro.fp.no_release_beside_it",
+            "release_macro.fp.an_earlier_release",
+        ),
+        fn_cells=("release_macro.fn.contract_of_the_same_stem",),
+        control_cells=("release_macro.control.later_release",),
+    ),
     "typedef_respelling": Covered(
         fp_cells=("respell.fp.typedef_to_its_encoded_type",),
         fn_cells=("respell.fn.typedef_to_a_different_type",),

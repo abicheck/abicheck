@@ -27,3 +27,8 @@ CONTEXT_KEYS = (PRODUCER_KEY, HEADER_KEY, ENVIRONMENT_KEY)
 #: one has names in capitals only, so a name it lacks may still be defined.
 NAMES_KEY = "@names"
 ALL_NAMES = "all"
+#: Before the name of a macro that is no part of the header's own contract: one
+#: that starts with an underscore, and any other of a header this one includes.
+#: A public macro can expand through it, so its definition is recorded.
+RESERVED_MACRO_PREFIX = "@macro "
+INCLUDED_MACRO_PREFIX = "@included "

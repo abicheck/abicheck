@@ -8,53 +8,41 @@ Both evidence tiers that see macros use it: the header inventory
 
 from __future__ import annotations
 
-import re
+from collections.abc import Collection, Mapping
 
-from ..model.cc_attributes import CC_ATTRIBUTE_BASES
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.macro_definitions import (
-    Definition,
-    MacroTable,
-    evaluate,
+from ..model.macro_constants import evaluate, lost_use
+from ..model.macro_decorations import (
+    calling_conventions,
+    client_effects,
     only_decorates,
 )
+from ..model.macro_definitions import Definition, MacroTable, Meaning
+from .release_number_macros import release_number_macros
 
 __all__ = [
+    "MacroComparison",
+    "Signatures",
     "expansion_changed",
     "macro_became_declaration",
-    "macro_definition_change",
+    "macro_change",
     "macro_removed",
     "value_changed",
 ]
 
-
-#: The library's own release number. Every release changes it, and a client that
-#: reads it asks for exactly that. A version of a format, protocol or interface
-#: is a contract instead.
-_RELEASE = re.compile(
-    r"(?i)(?:\w*_)?VER(?:SION)?(?:_?(?:MAJOR|MINOR|PATCH|MICRO|TEENY|TWEAK|BUILD"
-    r"|REVISION|RELEASE|NUM|NUMBER|INT|HEX|STR|STRING|SUFFIX|FULL))*"
-    r"|(?:\w*_)?(?:MAJOR|MINOR|PATCH|MICRO|BUILD|REVISION)_VER(?:SION)?"
-)
-_CONTRACT = re.compile(
-    r"(?i)(?:^|_)(?:ABI|API|PROTO|PROTOCOL|STRUCT|FORMAT|FILE|SCHEMA|INTERFACE|IFACE"
-    r"|WIRE|PLUGIN|MODULE|MIN|MINIMUM|MAX|SO|SONAME)(?:_|VER)"
-)
-
-
-def _is_release_number(name: str) -> bool:
-    return bool(_RELEASE.fullmatch(name)) and not _CONTRACT.search(name)
+#: Declared name -> how many arguments a call of it may pass; empty for a name
+#: that is no function.
+Signatures = Mapping[str, Collection[int]]
 
 
 def value_changed(name: str, before: str, after: str, what: str) -> Change:
-    kind = (
-        ChangeKind.PUBLIC_MACRO_VERSION_CHANGED
-        if _is_release_number(name)
-        else ChangeKind.PUBLIC_MACRO_VALUE_CHANGED
-    )
     return Change(
-        kind=kind, symbol=name, description=what, old_value=before, new_value=after
+        kind=ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+        symbol=name,
+        description=what,
+        old_value=before,
+        new_value=after,
     )
 
 
@@ -81,46 +69,156 @@ def expansion_changed(name: str, before: str, after: str, what: str) -> Change:
     )
 
 
-def macro_definition_change(
-    name: str, before: MacroTable, after: MacroTable, cxx: bool
-) -> Change | None:
+class MacroComparison:
+    """The macros both of two headers define, compared one at a time."""
+
+    def __init__(
+        self,
+        before: MacroTable,
+        after: MacroTable,
+        *,
+        cxx: bool,
+        old_calls: Signatures | None = None,
+        new_calls: Signatures | None = None,
+    ) -> None:
+        self.before = before
+        self.after = after
+        self.cxx = cxx
+        self.old_calls = old_calls or {}
+        self.new_calls = new_calls or {}
+        self.releases = release_number_macros(before, after)
+
+    def names(self) -> list[str]:
+        """The macros a client gets on both sides, from the public header of one
+        side at least: the other can define it in a header that one includes."""
+        old, new = self.before, self.after
+        shared = old.every_name() & new.every_name()
+        return sorted(shared & (old.public_names() | new.public_names()))
+
+    def needs_declaration(self, name: str) -> bool:
+        """Whether a declared function decides what the uses of *name* are: an
+        object-like macro stands for one on one side only."""
+        sides = (self.before, self.after)
+        a, b = (table.context(name) for table in sides)
+        assert a is not None and b is not None
+        if (a.params is None) == (b.params is None):
+            return False
+        table, d = (sides[0], a) if a.params is None else (sides[1], b)
+        return bool(d.names) and table.context(d.names) is None
+
+    def only_the_release(self, name: str) -> bool:
+        """Whether *name* is a release number, or differs only through one."""
+        if name in self.releases:
+            return True
+        return bool(self.releases) and self.before.meaning(
+            name, self.releases
+        ) == self.after.meaning(name, self.releases)
+
+    def same_calls(self, a: Definition, b: Definition) -> bool:
+        """Whether every use *a* allows is written the same way for *b*."""
+        if a.params is None:
+            if b.params is None:
+                return True
+            # `open` named a function, so a use of it is a call.
+            counts = self._accepts(a.names, self.before, self.old_calls)
+            return bool(counts) and all(b.takes(n) for n in counts)
+        if b.params is None:
+            counts = self._accepts(b.names, self.after, self.new_calls)
+            return a.fixed in counts and (not a.variadic or a.fixed + 1 in counts)
+        if not b.variadic:
+            return not a.variadic and a.fixed == b.fixed
+        if b.fixed != a.fixed:
+            return b.fixed < a.fixed
+        # A call without variable arguments leaves `f(x, )` behind.
+        return _needs_more(a) or not _needs_more(b)
+
+    @staticmethod
+    def _accepts(name: str, table: MacroTable, calls: Signatures) -> Collection[int]:
+        """How many arguments a call of *name* may pass, as far as it is known."""
+        d = table.context(name)
+        if d is None:
+            return calls.get(name, ())
+        if d.params is None:
+            return ()
+        return range(d.fixed, d.fixed + 2) if d.variadic else (d.fixed,)
+
+
+def macro_change(macros: MacroComparison, name: str) -> Change | None:
     """The finding for a macro both headers define, or None for the same one."""
-    a, b = before.get(name), after.get(name)
+    a, b = macros.before.context(name), macros.after.context(name)
     assert a is not None and b is not None
-    old_text, new_text = before.expansion(name), after.expansion(name)
-    shown = a.spelling(), b.spelling()
-    if not _same_calls(a, b):
+    if not macros.same_calls(a, b):
         what = (
-            f"Public macro {name!r} is used another way: {_form(a)} became {_form(b)}. "
-            "A use written for the old form does not compile."
+            f"Public macro {name!r} is used another way: {_form(a)} became "
+            f"{_form(b)}. A use written for the old form does not compile."
         )
-        return value_changed(name, *shown, what)
-    if old_text == new_text and (a.params is None) == (b.params is None):
+        return value_changed(name, a.spelling(), b.spelling(), what)
+    old, new = macros.before.meaning(name), macros.after.meaning(name)
+    if old == new and (a.params is None) == (b.params is None):
         return None
-    if only_decorates(old_text) and only_decorates(new_text):
-        was, now = _conventions(old_text), _conventions(new_text)
-        if was == now:
-            return None
-        what = (
-            f"Public macro {name!r} gives another calling convention: "
-            f"{was or 'the default'} became {now or 'the default'}. A callback declared "
-            "with it no longer fits after a rebuild."
-        )
-        return value_changed(name, *shown, what)
+    shown = a.spelling(), b.spelling()
+    if shown[0] == shown[1]:
+        shown = " ".join(old.tokens), " ".join(new.tokens)
+    change = _by_meaning(name, a, b, old, new, shown, macros.cxx)
+    if change is not None and macros.only_the_release(name):
+        return _version_changed(change)
+    return change
+
+
+def _version_changed(change: Change) -> Change:
+    return Change(
+        kind=ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
+        symbol=change.symbol,
+        description=(
+            f"Public macro {change.symbol!r} follows the release number of the "
+            "library. Rebuilt code reads the new one."
+        ),
+        old_value=change.old_value,
+        new_value=change.new_value,
+    )
+
+
+def _needs_more(d: Definition) -> bool:
+    """Whether a call that passes no variable argument is ill-formed."""
+    if not d.variadic:
+        return False
+    rest = d.parameter_names[-1]
+    return any(
+        (left, token, right) == (",", rest, ")")
+        for left, token, right in zip(d.body, d.body[1:], d.body[2:], strict=False)
+    )
+
+
+def _by_meaning(
+    name: str,
+    a: Definition,
+    b: Definition,
+    old: Meaning,
+    new: Meaning,
+    shown: tuple[str, str],
+    cxx: bool,
+) -> Change | None:
+    settled = not (old.leaves or new.leaves)
+    if settled and only_decorates(old.tokens) and only_decorates(new.tokens):
+        return _by_decoration(name, old.tokens, new.tokens, shown)
     if a.params is None and b.params is None:
-        x, y = evaluate(old_text, cxx=cxx), evaluate(new_text, cxx=cxx)
+        x, y = evaluate(old.tokens, cxx=cxx), evaluate(new.tokens, cxx=cxx)
         if x is not None and y is not None:
-            if x == y:
-                return None
-            if x.value != y.value:
+            if not x.same_value(y):
                 shown = x.spelling(), y.spelling()
                 what = f"Public macro {name!r} changed value from {shown[0]} to {shown[1]}."
                 return value_changed(name, *shown, what)
-            what = (
-                f"Public macro {name!r} keeps its value and changes its type from "
-                f"{x.type} to {y.type}. A comparison, an overload or a format string "
-                "that uses it can give another result."
-            )
+            if x.type != y.type:
+                what = (
+                    f"Public macro {name!r} keeps its value and changes its type from "
+                    f"{x.type} to {y.type}. A comparison, an overload or a format string "
+                    "that uses it can give another result."
+                )
+                return expansion_changed(name, *shown, what)
+            lost = lost_use(x, y)
+            if not lost:
+                return None
+            what = f"Public macro {name!r} keeps its value, but it {lost}."
             return expansion_changed(name, *shown, what)
     what = (
         f"Public macro {name!r} expands to other text. Rebuilt code gets the new "
@@ -129,11 +227,27 @@ def macro_definition_change(
     return expansion_changed(name, *shown, what)
 
 
-def _conventions(tokens: tuple[str, ...]) -> str:
-    """The calling conventions a decoration names, without the usual defaults.
-    The declarations of the library show theirs; a client's own do not."""
-    names = {t.strip("_") for t in tokens} & CC_ATTRIBUTE_BASES
-    return " ".join(sorted(names - {"cdecl", "sysv_abi"}))
+def _by_decoration(
+    name: str, old: tuple[str, ...], new: tuple[str, ...], shown: tuple[str, str]
+) -> Change | None:
+    """The declarations of the library show theirs; a client's own do not."""
+    was, now = calling_conventions(old), calling_conventions(new)
+    if was != now:
+        what = (
+            f"Public macro {name!r} gives another calling convention: "
+            f"{was or 'the default'} became {now or 'the default'}. A callback declared "
+            "with it no longer fits after a rebuild."
+        )
+        return value_changed(name, *shown, what)
+    gone, came = client_effects(old), client_effects(new)
+    if gone == came:
+        return None
+    what = (
+        f"Public macro {name!r} gives a declaration other specifiers: "
+        f"{', '.join(gone) or 'none'} became {', '.join(came) or 'none'}. One that a "
+        "client writes with it changes after a rebuild."
+    )
+    return expansion_changed(name, *shown, what)
 
 
 def _form(d: Definition) -> str:
@@ -142,15 +256,6 @@ def _form(d: Definition) -> str:
     n = d.fixed
     more = " or more" if d.variadic else ""
     return f"a macro of {n}{more} argument{'' if n == 1 and not more else 's'}"
-
-
-def _same_calls(a: Definition, b: Definition) -> bool:
-    """Whether every use *a* allows is written the same way for *b*."""
-    if a.params is None or b.params is None:
-        return a.params is b.params or a.names_one or b.names_one
-    if b.variadic:
-        return b.fixed <= a.fixed
-    return not a.variadic and a.fixed == b.fixed
 
 
 def macro_became_declaration(name: str, before: str) -> Change:

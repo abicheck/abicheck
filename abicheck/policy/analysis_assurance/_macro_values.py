@@ -9,11 +9,9 @@ holds plain integers only. Nothing here says that a value changed.
 
 from __future__ import annotations
 
-from ...compare.public_macro_constants import (
-    declared_names,
-    has_all_names,
-    selector_values,
-)
+from ...compare.macro_hidden_names import client_names, tag_names
+from ...compare.public_macro_constants import has_all_names, selector_values
+from ...model.macro_definitions import MacroTable
 from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
     GUARD_VALUE,
@@ -59,11 +57,13 @@ def macro_value_findings(
     if has_all_names(old, new):
         unread = {n for n, v in left.items() if v == UNMODELLED_VALUE}
         unread |= {n for n in left if right.get(n) == UNMODELLED_VALUE}
-        return _unread(sorted(unread), "have no recorded definition on both sides")
+        if unread:
+            return _unread(sorted(unread), "have no recorded definition on both sides")
+        return _unread(_changed_elsewhere(left, right), "differ in an included header")
     after = selector_values(new)
     hidden = {
         name
-        for name in declared_names(old)
+        for name in client_names(old).calls.keys() | tag_names(old)
         if name not in left and right.get(name, SELF_VALUE) != SELF_VALUE
     }
     names = sorted(
@@ -82,6 +82,16 @@ def macro_value_findings(
         }
     )
     return _unread(names, "have no plain integer value on both sides")
+
+
+def _changed_elsewhere(left: dict[str, str], right: dict[str, str]) -> list[str]:
+    """Macros a client also gets from headers the public one includes."""
+    before, after = MacroTable(left), MacroTable(right)
+    return sorted(
+        name
+        for name in before.included_names()
+        if before.context(name) != after.context(name)
+    )
 
 
 def _unread(names: list[str], why: str) -> list[UnobservedFinding]:

@@ -3,14 +3,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 from ..model.change import Change
 from ..model.macro_definitions import MacroTable, encode
 from .macro_definition_change import (
+    MacroComparison,
+    Signatures,
     macro_became_declaration,
-    macro_definition_change,
+    macro_change,
     macro_removed,
     value_changed,
 )
@@ -18,7 +19,10 @@ from .macro_definition_change import (
 if TYPE_CHECKING:
     from ..buildsource.source_abi import SourceAbiSurface, SourceEntity
 
-__all__ = ["changed_macros", "removed_macros"]
+__all__ = ["Declared", "changed_macros", "removed_macros"]
+
+#: What the header tier saw declared in the old and in the new headers.
+Declared = tuple[Signatures, Signatures]
 
 
 def _by_name(surface: SourceAbiSurface) -> dict[str, SourceEntity]:
@@ -39,17 +43,23 @@ def _table(surface: SourceAbiSurface) -> MacroTable:
 
 
 def changed_macros(
-    old: SourceAbiSurface, new: SourceAbiSurface
+    old: SourceAbiSurface, new: SourceAbiSurface, declared: Declared
 ) -> list[tuple[SourceEntity, Change]]:
     """The macros both surfaces define, and what their difference means."""
     left, right = _by_name(old), _by_name(new)
-    before, after = _table(old), _table(new)
+    # The language is not recorded; C reads a lone 'a' as an int.
+    macros = MacroComparison(
+        _table(old),
+        _table(new),
+        cxx=False,
+        old_calls=declared[0],
+        new_calls=declared[1],
+    )
     found = []
     for name in sorted(left.keys() & right.keys()):
         old_value, new_value = left[name].value, right[name].value
-        if before.get(name) is not None and after.get(name) is not None:
-            # The language is not recorded; C reads a lone 'a' as an int.
-            change = macro_definition_change(name, before, after, cxx=False)
+        if macros.before.get(name) and macros.after.get(name):
+            change = macro_change(macros, name)
         elif old_value != new_value:
             what = f"Public macro {name!r} changed: {old_value!r} -> {new_value!r}."
             change = value_changed(name, old_value, new_value, what)
@@ -61,12 +71,12 @@ def changed_macros(
 
 
 def removed_macros(
-    old: SourceAbiSurface, new: SourceAbiSurface, declared: Collection[str]
+    old: SourceAbiSurface, new: SourceAbiSurface, declared: Declared
 ) -> list[tuple[SourceEntity, Change]]:
     """The macros only *old* defines. *declared* are the other names of the new
     headers, next to those *new* holds itself."""
     left, right = _by_name(old), _by_name(new)
-    names = {e.qualified_name for e in new.reachable_declarations}.union(declared)
+    names = {e.qualified_name for e in new.reachable_declarations}.union(declared[1])
     return [
         (
             left[name],

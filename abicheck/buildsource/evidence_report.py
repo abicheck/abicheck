@@ -593,18 +593,18 @@ def diff_embedded_build_source(
         apply_evidence_policy(_asym, "build_context", policy_file)
         changes.extend(_asym)
 
-    # L4 source ABI replay diff (ADR-030 D6): both packs must carry a source
-    # surface. Per ADR-028 D3 these are ordinary API_BREAK/RISK findings folded
-    # into the verdict pipeline — never sole authority for a BREAKING verdict.
+    # L4 source ABI replay diff (ADR-030 D6): both packs carry a source surface.
+    # Per ADR-028 D3 its findings are never sole authority for a BREAKING verdict.
     old_surface = old_pack.source_abi if old_pack else None
     new_surface = new_pack.source_abi if new_pack else None
     _src: list[Change] = []
     if old_surface is not None and new_surface is not None:
-        from ..compare.public_macro_constants import client_names
+        from ..compare.macro_hidden_names import declared_names
         from ..compare.sycl_source_diff import diff_sycl_device_source
         from .source_diff import diff_source_abi
 
-        _src = diff_source_abi(old_surface, new_surface, client_names(new_snapshot))
+        _names = declared_names(old_snapshot), declared_names(new_snapshot)
+        _src = diff_source_abi(old_surface, new_surface, _names)
         source_changes = _src + diff_sycl_device_source(old_surface, new_surface)
         tag_evidence_category(source_changes, "source_only")
         apply_evidence_policy(source_changes, "source_only", policy_file)
