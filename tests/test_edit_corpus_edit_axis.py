@@ -439,6 +439,7 @@ def test_coverage_counts_the_edit_class_that_ran() -> None:
     assert per_class["operators"] == [
         "btf_field_removed",
         "field_removed_without_shrink",
+        "used_middle_member_removed_into_gap",
     ]
 
 

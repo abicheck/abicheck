@@ -75,7 +75,7 @@ from .callable_alias_suffixes import (
 from .callback_noexcept import has_callback_parameters, resolve_callback_noexcept
 from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
-from .header_code import has_header_code
+from .header_code import has_header_code, spells_literal_variable
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 from .variable_alignment import natural_alignment_candidates
 from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
@@ -407,9 +407,6 @@ _CONTRACT_ATTRIBUTE_TEXT = re.compile(
     rb"|(?i:_(?:printf|scanf|format|malloc|pure|const|sentinel)\b)|\b__wur\b"
     rb"|[(,]\s*_*(?:pure|const|format|format_arg|malloc|sentinel)_*\s*(?:\(|,|\)\s*\))"
 )
-_NUMERIC_LITERAL_INIT = re.compile(
-    r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
-)
 
 
 def _spells(headers: Iterable[Path], *triggers: re.Pattern[bytes]) -> bool:
@@ -554,17 +551,7 @@ def join_clang_semantics(
         and not wants_constexpr
         and not deduced_targets
         and not alias_candidates
-        and not (
-            cxx
-            and any(
-                el.get("file") in local_ids
-                and (
-                    (init := el.get("init") or "").startswith('"')
-                    or _NUMERIC_LITERAL_INIT.fullmatch(init)
-                )
-                for el in root.iter("Variable")
-            )
-        )
+        and not (cxx and spells_literal_variable(root, local_ids))
     ):
         # No public header spells ``template`` or ``auto`` (the same gate
         # that skips the join's template scan), so the public headers declare

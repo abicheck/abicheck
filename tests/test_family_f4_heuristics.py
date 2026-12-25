@@ -130,7 +130,9 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 140: plus the C++ type name reader (compare/cxx_type_identity), the names
     # and qualifiers in a template pattern's signature (pattern_member_types)
     # and the identifiers of header code (policy/export_surface_changes).
-    "spelling": 140,
+    # 143: plus `N::` qualification of an inline namespace (compare/scope_names)
+    # and a re-exported name in a type spelling (compare/reexported_names).
+    "spelling": 143,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

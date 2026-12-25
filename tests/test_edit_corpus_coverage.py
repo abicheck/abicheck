@@ -734,6 +734,7 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
         ("variable", "became_inline"),
         ("typedef", "respelled"),
         ("inline_function", "constexpr_added"),
+        ("inline_function", "constexpr_removed"),
     }
     total = 0
     for p in space.all_points():
