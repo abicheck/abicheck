@@ -339,8 +339,8 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
     ScopeBucket(
         "l4_l5_source_evidence",
         True,
-        "seen only by L4 source replay or the L5 source graph; a sources config "
-        "gives each side's source tree (abicheck dump --sources)",
+        "shown by L4 source replay or the L5 source graph (macros and inline bodies "
+        "also by the public header); a sources config gives each side's source tree (abicheck dump --sources)",
         names=frozenset(
             {
                 "call_graph_public_entry_reachability_changed",
@@ -510,10 +510,10 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         names=frozenset({"build_config_layout_hazard"}),
     ),
     # --- named, in scope: source-taxonomy kinds a public header alone shows.
-    # Macro values, constexpr values, default-argument values, a removed public
-    # typedef and an uninstantiated template stay out (module bucket below):
-    # abicheck reads them from L4 sources only
-    # (docs/learn/evidence-and-detectability.md).
+    # The macro and inline-body kinds that the source replay reports too stay in
+    # l4_l5_source_evidence. Constexpr values, default-argument values, a removed
+    # public typedef and an uninstantiated template stay out (module bucket
+    # below): abicheck reads them from L4 sources only.
     ScopeBucket(
         "header_visible_source",
         True,
@@ -536,6 +536,9 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "inline_function_removed",
                 "internal_template_leaks_via_public_api",
                 "internal_type_leaks_via_public_api",
+                "public_macro_added",
+                "public_macro_expansion_changed",
+                "public_macro_version_changed",
                 "public_not_exported",
                 "unversioned_exported_symbol",
                 "unresolved_export_ratio_increased",

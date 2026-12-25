@@ -240,7 +240,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "runtime_requirements": frozenset(["binary"]),
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
     "castxml_source_contracts": frozenset(["debug"]),
-    "public_macro_constants": frozenset(["debug"]),
+    "public_macro_constants": frozenset(["debug", "provenance"]),
     "value_passing": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
@@ -254,8 +254,8 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "types",
         ]
     ),
-    "public_macro_enumerators": frozenset(["debug", "declarations"]),
-    "public_macro_declarations": frozenset(["debug", "declarations"]),
+    "public_macro_enumerators": frozenset(["debug", "declarations", "provenance"]),
+    "public_macro_declarations": frozenset(["debug", "declarations", "provenance"]),
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
     "array_cookie": frozenset(["declarations", "types"]),

@@ -572,8 +572,7 @@ def diff_embedded_build_source(
         demote_unexposed_enum_size_flag(_build_changes, old_snapshot, new_snapshot)
         changes.extend(_build_changes)
     # Header-parse-context drift only applies when the new snapshot actually
-    # carries a public-header AST (L2). A binary-only compare has no header
-    # parse context that could have drifted, so the finding would be misleading.
+    # carries a public-header AST (L2); a binary-only compare has none to drift.
     new_has_headers = bool(
         new_snapshot.from_headers and not new_snapshot.from_headers_inferred
     )
@@ -601,10 +600,11 @@ def diff_embedded_build_source(
     new_surface = new_pack.source_abi if new_pack else None
     _src: list[Change] = []
     if old_surface is not None and new_surface is not None:
+        from ..compare.public_macro_constants import client_names
         from ..compare.sycl_source_diff import diff_sycl_device_source
         from .source_diff import diff_source_abi
 
-        _src = diff_source_abi(old_surface, new_surface)
+        _src = diff_source_abi(old_surface, new_surface, client_names(new_snapshot))
         source_changes = _src + diff_sycl_device_source(old_surface, new_surface)
         tag_evidence_category(source_changes, "source_only")
         apply_evidence_policy(source_changes, "source_only", policy_file)

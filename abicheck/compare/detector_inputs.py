@@ -513,14 +513,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         tolerates={
             f"declarations.{part}": "names what a client writes like a macro; the "
             "macro inventory is required on its own"
-            for part in (
-                "constants",
-                "enums",
-                "functions",
-                "typedefs",
-                "types",
-                "variables",
-            )
+            for part in ("constants", "enums", "typedefs", "types")
         },
     ),
     "castxml_source_contracts": DetectorInputs(

@@ -148,7 +148,6 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CONSTEXPR_VALUE_CHANGED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.PUBLIC_MACRO_REMOVED: "public header macro scan or L4 source replay",
     ChangeKind.PUBLIC_MACRO_VALUE_CHANGED: "public header macro scan or L4 source replay",
-    ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED: "public header macro scan",
     ChangeKind.PUBLIC_TYPEDEF_REMOVED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.PUBLIC_TYPEDEF_TARGET_CHANGED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.UNINSTANTIATED_TEMPLATE_REMOVED: "L4 source replay (buildsource/source_diff)",

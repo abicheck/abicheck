@@ -15,7 +15,6 @@ each one says follows from what the two definitions prove:
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
@@ -25,7 +24,6 @@ from ..model.macro_definitions import (
     Definition,
     MacroTable,
     evaluate,
-    is_decoration,
 )
 from ..model.public_macro_values import (
     ALL_NAMES,
@@ -36,6 +34,12 @@ from ..model.public_macro_values import (
     UNMODELLED_VALUE,
 )
 from ..model.surface_facts import is_header_declared
+from .macro_definition_change import (
+    expansion_changed,
+    macro_definition_change,
+    macro_removed,
+    value_changed,
+)
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -95,55 +99,6 @@ def _is_integer(value: str) -> bool:
     return value.lstrip("-").isdecimal()
 
 
-#: The library's own release number. Every release changes it, and a client that
-#: reads it asks for exactly that. A version of a format, protocol or interface
-#: is a contract instead.
-_RELEASE = re.compile(
-    r"(?i)(?:\w*_)?VER(?:SION)?(?:_?(?:MAJOR|MINOR|PATCH|MICRO|TEENY|TWEAK|BUILD"
-    r"|REVISION|RELEASE|NUM|NUMBER|INT|HEX|STR|STRING|SUFFIX|FULL))*"
-    r"|(?:\w*_)?(?:MAJOR|MINOR|PATCH|MICRO|BUILD|REVISION)_VER(?:SION)?"
-)
-_CONTRACT = re.compile(
-    r"(?i)(?:^|_)(?:ABI|API|PROTO|PROTOCOL|STRUCT|FORMAT|FILE|SCHEMA|INTERFACE|IFACE"
-    r"|WIRE|PLUGIN|MODULE|MIN|MINIMUM|MAX|SO|SONAME)(?:_|VER)"
-)
-
-
-def _is_release_number(name: str) -> bool:
-    return bool(_RELEASE.fullmatch(name)) and not _CONTRACT.search(name)
-
-
-def _value_changed(name: str, before: str, after: str, what: str) -> Change:
-    kind = (
-        ChangeKind.PUBLIC_MACRO_VERSION_CHANGED
-        if _is_release_number(name)
-        else ChangeKind.PUBLIC_MACRO_VALUE_CHANGED
-    )
-    return Change(
-        kind=kind, symbol=name, description=what, old_value=before, new_value=after
-    )
-
-
-def _removed(name: str, before: str) -> Change:
-    return Change(
-        kind=ChangeKind.PUBLIC_MACRO_REMOVED,
-        symbol=name,
-        description=f"Public macro {name!r} was removed from the header.",
-        old_value=before,
-        new_value="",
-    )
-
-
-def _expansion_changed(name: str, before: str, after: str, what: str) -> Change:
-    return Change(
-        kind=ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
-        symbol=name,
-        description=what,
-        old_value=before,
-        new_value=after,
-    )
-
-
 @registry.detector(
     "public_macro_constants", requires_support=_comparable, support_is_trigger=True
 )
@@ -162,7 +117,7 @@ def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Chan
     for name in sorted(left.keys() & right.keys()):
         a, b = before.get(name), after.get(name)
         if name.isidentifier() and a is not None and b is not None:
-            change = _compare(name, before, after, _is_cxx(old))
+            change = macro_definition_change(name, before, after, _is_cxx(old))
             if change is not None:
                 changes.append(change)
     return changes
@@ -177,78 +132,11 @@ def _plain_integer_changes(left: dict[str, str], right: dict[str, str]) -> list[
             continue
         after = right.get(name)
         if after is None:
-            changes.append(_removed(name, before))
+            changes.append(macro_removed(name, before))
         elif after.isdecimal() and before != after:
             what = f"Public macro {name!r} changed value from {before} to {after}."
-            changes.append(_value_changed(name, before, after, what))
+            changes.append(value_changed(name, before, after, what))
     return changes
-
-
-def _compare(
-    name: str, before: MacroTable, after: MacroTable, cxx: bool
-) -> Change | None:
-    """The finding for a macro both headers define, or None for the same one."""
-    a, b = before.get(name), after.get(name)
-    assert a is not None and b is not None
-    old_text, new_text = before.expansion(name), after.expansion(name)
-    shown = a.spelling(), b.spelling()
-    if not _same_calls(a, b):
-        what = (
-            f"Public macro {name!r} is used another way: {_form(a)} became {_form(b)}. "
-            "A use written for the old form does not compile."
-        )
-        return _value_changed(name, *shown, what)
-    if old_text == new_text and (a.params is None) == (b.params is None):
-        return None
-    if is_decoration(old_text) and is_decoration(new_text):
-        return None
-    if a.params is None and b.params is None:
-        x, y = evaluate(old_text, cxx=cxx), evaluate(new_text, cxx=cxx)
-        if x is not None and y is not None:
-            if x == y:
-                return None
-            if x.value != y.value:
-                shown = x.spelling(), y.spelling()
-                what = f"Public macro {name!r} changed value from {shown[0]} to {shown[1]}."
-                return _value_changed(name, *shown, what)
-            what = (
-                f"Public macro {name!r} keeps its value and changes its type from "
-                f"{x.type} to {y.type}. A comparison, an overload or a format string "
-                "that uses it can give another result."
-            )
-            return _expansion_changed(name, *shown, what)
-    what = (
-        f"Public macro {name!r} expands to other text. Rebuilt code gets the new "
-        "expansion; built code keeps the old one."
-    )
-    return _expansion_changed(name, *shown, what)
-
-
-def _form(d: Definition) -> str:
-    if d.params is None:
-        return "an object-like macro"
-    n = d.fixed
-    more = " or more" if d.variadic else ""
-    return f"a macro of {n}{more} argument{'' if n == 1 and not more else 's'}"
-
-
-def _names_one(d: Definition) -> bool:
-    """``#define open open64``: a call of it is a call of what it names."""
-    return (
-        d.params is None
-        and len(d.body) == 1
-        and d.body[0].isidentifier()
-        and not d.variadic
-    )
-
-
-def _same_calls(a: Definition, b: Definition) -> bool:
-    """Whether every use *a* allows is written the same way for *b*."""
-    if a.params is None or b.params is None:
-        return a.params is b.params or _names_one(a) or _names_one(b)
-    if b.variadic:
-        return b.fixed <= a.fixed
-    return not a.variadic and a.fixed == b.fixed
 
 
 @registry.detector(
@@ -276,7 +164,7 @@ def diff_public_macro_enumerators(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
             if hides
             else f"Public macro {name!r} changed value from {before} to {after}."
         )
-        changes.append(_value_changed(name, before, after, what))
+        changes.append(value_changed(name, before, after, what))
     return changes
 
 
@@ -308,7 +196,7 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
             changes.append(
                 _became_constant(name, d, old_values[name], constants)
                 or _became_function(name, d, functions.get(name, set()))
-                or _removed(name, d.spelling())
+                or macro_removed(name, d.spelling())
             )
     declared = declared_names(old)
     for name in sorted(right.keys() - left.keys()):
@@ -323,7 +211,7 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
                 f"New public macro {name!r} replaces the declaration of that name. "
                 "Rebuilt code gets the macro; built code keeps the declaration."
             )
-            changes.append(_expansion_changed(name, "", shown, what))
+            changes.append(expansion_changed(name, "", shown, what))
             continue
         changes.append(
             Change(
@@ -348,17 +236,17 @@ def _became_constant(
         what = (
             f"Public macro {name!r} became a constant of value {after}, not {before}."
         )
-        return _value_changed(name, before, after, what)
+        return value_changed(name, before, after, what)
     what = (
         f"Public macro {name!r} became a declared constant. A client that tests "
         "it in #if or #ifdef takes another branch."
     )
-    return _expansion_changed(name, d.spelling(), after, what)
+    return expansion_changed(name, d.spelling(), after, what)
 
 
 def _became_function(name: str, d: Definition, arities: set[int]) -> Change | None:
     """The finding for a macro whose calls now go to a declared function."""
-    if d.fixed not in arities if d.params is not None else not _names_one(d):
+    if d.fixed not in arities if d.params is not None else not d.names_one:
         return None
     if not arities:
         return None
@@ -366,15 +254,22 @@ def _became_function(name: str, d: Definition, arities: set[int]) -> Change | No
         f"Public macro {name!r} became a function. Its arguments convert to "
         "the parameter types, and a call is no longer an expansion."
     )
-    return _expansion_changed(name, d.spelling(), "function", what)
+    return expansion_changed(name, d.spelling(), "function", what)
 
 
 def declared_names(snapshot: AbiSnapshot) -> set[str]:
     """Names a client of the header writes, which a macro would replace.
 
     An enumerator is not one: :func:`selector_values` covers it."""
-    d = snapshot.declarations
-    names = {f.name for f in d.functions if is_header_declared(f)}
-    names |= {v.name for v in d.variables if is_header_declared(v)}
-    names.update((record.name for record in d.types), (enum.name for enum in d.enums))
-    return {name for name in names.union(d.typedefs) if name.isidentifier()}
+    names = {f.name for f in snapshot.declarations.functions if is_header_declared(f)}
+    names |= {v.name for v in snapshot.declarations.variables if is_header_declared(v)}
+    names.update(record.name for record in snapshot.declarations.types)
+    names.update(enum.name for enum in snapshot.declarations.enums)
+    names.update(snapshot.declarations.typedefs)
+    return {name for name in names if name.isidentifier()}
+
+
+def client_names(snapshot: AbiSnapshot) -> set[str]:
+    """Every unqualified name the headers declare, constants included."""
+    constants = {**snapshot.declarations.constants, **_enumerators(snapshot)}
+    return declared_names(snapshot).union(constants)

@@ -24,7 +24,7 @@ __all__ = [
     "decode",
     "encode",
     "evaluate",
-    "is_decoration",
+    "only_decorates",
 ]
 
 _TOKEN = re.compile(
@@ -64,6 +64,13 @@ class Definition:
     def fixed(self) -> int:
         """How many arguments a call must pass before any variadic ones."""
         return len(self.params or ()) - self.variadic
+
+    @property
+    def names_one(self) -> bool:
+        """``#define open open64``: a call of it is a call of what it names."""
+        return (
+            self.params is None and len(self.body) == 1 and self.body[0].isidentifier()
+        )
 
     def spelling(self) -> str:
         """The definition for a report."""
@@ -197,7 +204,7 @@ _DECORATION_CALLS = frozenset(
 )
 
 
-def is_decoration(tokens: tuple[str, ...]) -> bool:
+def only_decorates(tokens: tuple[str, ...]) -> bool:
     """Whether *tokens* are only specifiers and attributes of a declaration.
 
     ``API_EXPORT`` or ``API_BEGIN_DECLS`` has no value a client could read. What

@@ -15,6 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.buildsource.source_abi import SourceAbiSurface
+from abicheck.buildsource.source_diff import diff_source_abi
+from abicheck.buildsource.source_extractors.clang_macros import (
+    macros_from_preprocessor,
+)
 from abicheck.checker import compare
 from abicheck.compare.public_macro_constants import (
     diff_public_macro_constants,
@@ -254,6 +259,10 @@ def _found(old: AbiSnapshot, new: AbiSnapshot) -> list[tuple[ChangeKind, str]]:
         ("", " extern", None),
         (' extern "C" {', "", None),
         (" [[deprecated]] inline", " inline", None),
+        (" __stdcall", " __cdecl", VALUE),
+        (" __attribute__((ms_abi)) extern", " __attribute__((__ms_abi__))", None),
+        (" __attribute__((sysv_abi))", "", None),
+        ("(x) __attribute__((x, ms_abi))", "(x) __attribute__((x))", VALUE),
         (" __attribute__((visibility", " __attribute__((x)) y", EXPANSION),
         (" f", " g", EXPANSION),
         ("(x) #x", "(x) (x)", EXPANSION),
@@ -327,19 +336,37 @@ def test_an_inventory_without_every_name_proves_no_addition() -> None:
     assert _found(new, old) == [(REMOVED, "A")]
 
 
-@pytest.mark.parametrize(
-    ("replay", "header"),
-    [(VALUE, EXPANSION), (VALUE, VERSION), (REMOVED, EXPANSION), (REMOVED, VALUE)],
-)
-def test_the_replay_does_not_repeat_the_header_finding(
-    replay: ChangeKind, header: ChangeKind
+def _surface(macros: dict[str, str]) -> SourceAbiSurface:
+    text = "\n".join(f"#define {name}{tail}" for name, tail in macros.items())
+    entities, _ = macros_from_preprocessor(f'# 1 "/w/api.h"\n{text}\n', ["/w/api.h"])
+    return SourceAbiSurface(library="l", reachable_macros=entities)
+
+
+@pytest.mark.parametrize(("before", "after", "use"), _EDITS)
+def test_the_source_replay_reads_an_edit_as_the_header_does(
+    before: str | None, after: str | None, use: str
 ) -> None:
-    direct = Change(kind=header, symbol="A", description="header")
-    copies = [
-        Change(replay, name, "source", evidence_category=SOURCE_REPLAY_EVIDENCE)
-        for name in ("A", "B")
+    common = {"BASE": " 3", "TWICE": "(v) ((v) * 2)"}
+    old, new = (
+        {**common, **({} if tail is None else {"N": tail})} for tail in (before, after)
+    )
+    header = _found(_snapshot(old), _snapshot(new))
+    replay = diff_source_abi(_surface(old), _surface(new))
+    assert [(c.kind, c.symbol) for c in replay] == [
+        f for f in header if f[0] is not ADDED
     ]
-    assert drop_replay_twins([direct, *copies]) == [direct, copies[1]]
+
+
+@pytest.mark.parametrize("kind", [REMOVED, VALUE, EXPANSION])
+def test_one_finding_for_a_macro_that_became_a_declaration(kind: ChangeKind) -> None:
+    """The header tier knows the value and the arguments; the replay does not."""
+    (replay,) = diff_source_abi(
+        _surface({"N": " 1", "M": " 1"}), _surface({"M": " 1"}), {"N"}
+    )
+    assert replay.kind is EXPANSION
+    replay.evidence_category = SOURCE_REPLAY_EVIDENCE
+    header = Change(kind=kind, symbol="N", description="header")
+    assert drop_replay_twins([header, replay]) == [header]
 
 
 def test_the_entry_is_json_text() -> None:

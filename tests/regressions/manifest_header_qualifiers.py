@@ -58,11 +58,15 @@ HEADER_QUALIFIER_BUG_CLASSES = (
         invariant=(
             "A name, template or attribute that only a header states is compared "
             "as written. A finding is reported exactly when a client that used "
-            "the old declaration stops compiling; a renamed template parameter "
-            "or an equivalent spelling is no change."
+            "the old declaration stops compiling or compiles to something else; "
+            "a renamed template parameter or an equivalent spelling is no change."
         ),
         fixed_by=(2408,),
-        seed_tests=("tests/test_source_names_integration.py",),
+        seed_tests=(
+            "tests/test_source_names_integration.py",
+            "tests/test_public_macro_definitions.py",
+            "tests/test_header_body_change.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang"),
@@ -74,6 +78,8 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "class, function, variable and alias template",
                 "lambda call operator",
                 "attribute",
+                "object-like and function-like macro",
+                "inline, constexpr, static and member function body",
             ),
         },
     ),

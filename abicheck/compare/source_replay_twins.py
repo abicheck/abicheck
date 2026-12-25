@@ -71,6 +71,7 @@ SOURCE_REPLAY_EVIDENCE = "source_only"
 #: two producers ``evidence_report`` tags ``source_only``.
 REPLAY_EMITTER_MODULES: tuple[str, ...] = (
     "abicheck/buildsource/source_diff.py",
+    "abicheck/compare/macro_definition_change.py",
     "abicheck/buildsource/default_arguments.py",
     "abicheck/buildsource/concept_diff.py",
     "abicheck/buildsource/template_signature.py",
@@ -201,10 +202,6 @@ class ReplayTwin:
     #: candidate under it (no overload to confuse it with) and only when the
     #: replay key itself carries no finer identity than this one.
     fallback_key: KeyOf | None = None
-    #: The header copy survives a stronger replay kind too. For a pair where
-    #: both tiers read one definition and the replay compares it as text, while
-    #: the header tier says what the difference means.
-    header_decides: bool = False
 
 
 @dataclass(frozen=True)
@@ -218,32 +215,39 @@ class DistinctFacet:
 
 
 REPLAY_TWINS: tuple[ReplayTwin, ...] = (
+    # Both tiers judge two macro definitions with one function
+    # (``compare.macro_definition_change``).
     ReplayTwin(
         ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+        frozenset({ChangeKind.PUBLIC_MACRO_VALUE_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
+        frozenset({ChangeKind.PUBLIC_MACRO_VERSION_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+    # A macro that became a declaration: the header tier also compares its
+    # value and its arguments, so it may state more.
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
         frozenset(
             {
-                ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
-                ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
                 ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+                ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+                ChangeKind.PUBLIC_MACRO_REMOVED,
             }
         ),
         _symbol,
         _symbol,
-        header_decides=True,
     ),
     ReplayTwin(
         ChangeKind.PUBLIC_MACRO_REMOVED,
-        frozenset(
-            {
-                ChangeKind.PUBLIC_MACRO_REMOVED,
-                # The name is a constant or a function now.
-                ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
-                ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
-            }
-        ),
+        frozenset({ChangeKind.PUBLIC_MACRO_REMOVED}),
         _symbol,
         _symbol,
-        header_decides=True,
     ),
     # The header-tier constant owns a constexpr value change (qualified name on
     # both sides). L4 emits CONSTEXPR_VALUE_CHANGED only for C++ constexpr
@@ -399,7 +403,7 @@ def _pair_one_twin(
     Returns ``(dropped, survivor)`` pairs. The header copy survives, unless the
     replay copy states a strictly more severe default verdict: a twin never
     weakens the verdict, so the stronger copy is the one kept. Equal severity
-    keeps the header copy, and so does :attr:`ReplayTwin.header_decides`.
+    keeps the header copy.
     """
     header_by_key: dict[str, list[int]] = {}
     header_by_fallback: dict[str, list[int]] = {}
@@ -439,7 +443,7 @@ def _pair_one_twin(
         j = candidates[0]
         used.add(j)
         replay_wins = twin.owner == "replay" or (
-            not twin.header_decides and _severity(c.kind) > _severity(changes[j].kind)
+            _severity(c.kind) > _severity(changes[j].kind)
         )
         if replay_wins:
             pairs.append((changes[j], c))
