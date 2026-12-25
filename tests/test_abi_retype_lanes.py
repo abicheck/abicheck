@@ -2,7 +2,7 @@
 
 Schema v69 (model/abi_fundamental.py): a parameter retyped between two types the
 compiler passes alike is a source-level change, and a retype the convention can
-see (a sign at 4 bytes, an integer against a float) stays a break. Each case is
+see (a sign at any size, an integer against a float) stays a break. Each case is
 built as a real shared object and compared through the CLI in these lanes:
 
 * ``A`` -- DWARF: ``-g`` builds, no headers;
@@ -67,7 +67,9 @@ CASES = [
     ("vec8f_vs_double", "float __attribute__((vector_size(8)))", "double", False),
     ("char_vs_schar", "char", "signed char", True),
     ("long_vs_llong", "long", "long long", True),
-    ("i128_vs_u128", "__int128", "unsigned __int128", True),
+    ("long_vs_ulong", "long", "unsigned long", False),
+    ("llong_vs_ullong", "long long", "unsigned long long", False),
+    ("i128_vs_u128", "__int128", "unsigned __int128", False),
     ("enum_vs_uint", "enum PE_E", "unsigned int", True),
     # _Atomic is part of the interface contract (catalog case116): the
     # qualifier change stays a break even where the layout is identical.
