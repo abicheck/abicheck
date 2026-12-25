@@ -187,15 +187,15 @@ def _packs(gcc_options: str | None, tokens: Iterable[str]) -> bool:
     return bool(spelled) and spelled[-1] == "-fpack-struct"
 
 
-def build_packing_scoped(dump: _F) -> _F:
-    """Tell the DWARF readers under *dump* whether its options pack records."""
+def build_packing_scoped(reader: _F) -> _F:
+    """Tell the DWARF readers under *reader* whether its options pack records."""
 
-    @functools.wraps(dump)
+    @functools.wraps(reader)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         options = kwargs.get("gcc_options"), kwargs.get("gcc_option_tokens") or ()
         token = _BUILD_PACKS.set(_packs(*options))
         try:
-            return dump(*args, **kwargs)
+            return reader(*args, **kwargs)
         finally:
             _BUILD_PACKS.reset(token)
 

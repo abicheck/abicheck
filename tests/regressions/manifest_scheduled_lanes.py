@@ -233,4 +233,40 @@ SCHEDULED_LANE_BUG_CLASSES: tuple[BugClass, ...] = (
         fixed_by=(2424,),
         seed_tests=("tests/test_abiforge_binary_licence.py",),
     ),
+    BugClass(
+        id="extraction.slot_spelling_differs_from_its_record",
+        invariant=(
+            "A slot names the record its compiler resolved it to, also where the "
+            "record states defaulted template arguments the slot leaves out. "
+            "Dependency scoping searched for the record's name in the slot's text "
+            "and dropped std::vector<int, std::allocator<int>> from a public "
+            "vector<int> member."
+        ),
+        fixed_by=(2426,),
+        seed_tests=(
+            "tests/test_resolved_slot_dependency_retention.py",
+            "tests/test_type_spelling_resolve.py",
+            "tests/test_knowledge_hazards_integration.py",
+        ),
+        axes={
+            "slot": ("return", "parameter", "variable", "field"),
+            "identity": ("recorded", "absent", "empty", "another record"),
+        },
+    ),
+    BugClass(
+        id="storage.stored_default_read_as_observed_after_reader_learned_it",
+        invariant=(
+            "When a reader starts to observe a fact, the value older snapshots "
+            "stored in its place loads as unknown. Destructors stored as "
+            "noexcept=False compared with the later deduced True as an added "
+            "noexcept nobody wrote."
+        ),
+        fixed_by=(2426,),
+        seed_tests=("tests/test_destructor_noexcept_migration.py",),
+        axes={
+            "producer": ("clang", "hybrid", "castxml", "gcc"),
+            "stored": ("false", "true"),
+            "reader": ("before", "after"),
+        },
+    ),
 )

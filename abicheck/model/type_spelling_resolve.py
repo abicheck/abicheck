@@ -41,6 +41,8 @@ import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from .specialization_spelling import split_top_level
+
 if TYPE_CHECKING:
     from .entities import RecordType
 
@@ -95,6 +97,25 @@ def split_components(name: str) -> list[str]:
 
 def _stem(component: str) -> str:
     return component.split("<", 1)[0].strip()
+
+
+def _leaf_names(spelled: str, recorded: str) -> bool:
+    """Whether the leaf *spelled* is the recorded leaf, which can also state
+    the defaulted template arguments the source leaves out (``vector<int>``
+    for ``vector<int, std::allocator<int>>``)."""
+    if spelled == recorded:
+        return True
+    if not (spelled.endswith(">") and recorded.endswith(">")):
+        return False
+    head, _, given = spelled[:-1].partition("<")
+    recorded_head, _, stated = recorded[:-1].partition("<")
+    if head != recorded_head:
+        return False
+    args = [a.strip() for a in split_top_level(given, ",")] if given else []
+    full = [a.strip() for a in split_top_level(stated, ",")]
+    return len(args) < len(full) and all(
+        _unscoped(a) == _unscoped(b) for a, b in zip(args, full)
+    )
 
 
 def record_key(rec: RecordType) -> str:
@@ -209,7 +230,9 @@ class TypeResolver:
         norm = normalize_spelling(spelling.removeprefix("::"))
         leaf = split_components(norm)[-1] if norm else norm
         for ident in identities:
-            if ident in self.records and split_components(ident)[-1] == leaf:
+            if ident in self.records and _leaf_names(
+                leaf, normalize_spelling(split_components(ident)[-1])
+            ):
                 return ident
         if scope and not rooted:
             # C++ lookup: the innermost enclosing scope that declares the name

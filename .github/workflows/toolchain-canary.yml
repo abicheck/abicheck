@@ -251,6 +251,23 @@ jobs:
           env_prefix="$RUNNER_TEMP/gcc-env"
           "$work/micromamba" create -y -p "$env_prefix" -c conda-forge \
             "gcc==${newest}" "gxx==${newest}" gmp mpfr mpc  # GCC's plugin headers include them
+          # conda-forge's own spec file makes every link state DT_RPATH and
+          # -disable-new-dtags, which gold refuses. That is the packager's
+          # link, not GCC's: drop both, and find GCC's runtime through the
+          # loader cache as after "make install".
+          specs="$(ls "$env_prefix"/lib/gcc/*/*/conda.specs)"
+          sed -i -E 's/ -disable-new-dtags//; s/-rpath [^ ]+ (-rpath-link)/\1/' "$specs"
+          if grep -qE -- '-disable-new-dtags|-rpath ' "$specs"; then
+            echo "::error::conda-forge changed its GCC spec file"; cat "$specs"; exit 1
+          fi
+          runtime="$RUNNER_TEMP/gcc-runtime"
+          mkdir -p "$runtime"
+          for lib in stdc++ gcc_s asan ubsan tsan lsan hwasan gomp itm atomic quadmath; do
+            for so in "$env_prefix/lib/lib$lib.so."*; do ln -s "$so" "$runtime/"; done
+          done
+          echo "$runtime" | sudo tee /etc/ld.so.conf.d/000-gcc-under-test.conf
+          sudo ldconfig
+          ldconfig -p | grep -F "$runtime/libstdc++.so.6"
           # A shim dir with only the compiler drivers, so the env's other tools
           # (zstd, ...) do not shadow the runner's. The drivers find their own
           # prefixed binutils inside the env.

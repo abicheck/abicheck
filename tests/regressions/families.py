@@ -590,6 +590,7 @@ _F1 = (
     "report.unestablished_result_reads_as_success",
     "storage.legacy_availability_collapse",
     "storage.cross_generation_spelling_drift",
+    "storage.stored_default_read_as_observed_after_reader_learned_it",
     "storage.short_decode_mistaken_for_complete_decode",
     "classification.two_agreeing_sources_read_as_unknown",
     "classification.default_branch_asserts_more_than_inputs",
@@ -897,6 +898,7 @@ _F14 = (
     "extraction.one_of_two_spellings_read",
     "extraction.compatibility_shim_adds_declarations",
     "extraction.compiler_identity_includes_its_install_path",
+    "extraction.slot_spelling_differs_from_its_record",
     "compare.declaration_order_read_as_vtable_order",
     "extraction.variable_alignment_misread_as_declared",
 )

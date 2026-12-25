@@ -265,3 +265,28 @@ def test_as_written_specialization_needs_a_resolved_template_head() -> None:
     # The head `B` is not visible from `other::X`: no specialization fallback.
     r = _r("lib::B<lib::tag>", "lib::tag", "other::X")
     assert r.resolve("B<tag>", "other::X") == "B<tag>"
+
+
+@pytest.mark.parametrize(
+    ("spelling", "identity", "named"),
+    [
+        # The record states defaulted arguments the member leaves out.
+        ("vector<int>", "std::vector<int, std::allocator<int>>", True),
+        ("handle<>", "std::handle<std::closer>", True),
+        ("ring<Tag, 4>", "std::ring<lib::Tag, 4, std::pool>", True),
+        ("map<int,long>", "std::map<int, long, std::less<int>>", True),
+        # A different argument, a different template, or a missing argument.
+        ("vector<int>", "std::vector<long, std::allocator<long>>", False),
+        ("vector<int>", "std::list<int, std::allocator<int>>", False),
+        ("vector<int, Pool>", "std::vector<int>", False),
+        ("vector<int, Pool>", "std::vector<int, std::allocator<int>>", False),
+        # The template itself is not one of its specializations.
+        ("vector", "std::vector<int, std::allocator<int>>", False),
+    ],
+)
+def test_a_recorded_identity_may_state_defaulted_arguments(
+    spelling: str, identity: str, named: bool
+) -> None:
+    resolver = TypeResolver([_rec(identity)])
+    expected = identity if named else spelling
+    assert resolver.resolve(spelling, "Owner", (identity,)) == expected

@@ -28,9 +28,9 @@ nothing but this one question.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
-from ..model import AbiSnapshot, RecordType
+from ..model import AbiSnapshot, Function, RecordType, Variable
 from ..model.surface_facts import (
     in_public_surface,
     present_identities as present_identities,
@@ -86,3 +86,22 @@ def field_identities(rec: RecordType) -> Iterator[str]:
     without a ``PRESENT`` fact yields nothing, leaving the walk as before."""
     for fld in rec.fields:
         yield from present_identities(fld.type_identities_fact)
+
+
+def declared_slot_identities(
+    functions: Iterable[Function],
+    variables: Iterable[Variable],
+    types: Iterable[RecordType],
+) -> set[str]:
+    """Every identity the slots of these declarations were resolved to:
+    returns, parameters, variables and fields."""
+    found: set[str] = set()
+    for fn in functions:
+        found.update(present_identities(fn.return_type_identities_fact))
+        for p in fn.params:
+            found.update(present_identities(p.type_identities_fact))
+    for var in variables:
+        found.update(present_identities(var.type_identities_fact))
+    for rec in types:
+        found.update(field_identities(rec))
+    return found
