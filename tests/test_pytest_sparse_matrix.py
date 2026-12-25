@@ -230,3 +230,29 @@ def test_a_bad_marker_option_stops_the_run(tmp_path: Path, options: str) -> None
     code, _, output = _collect(tmp_path, "sparse", suite)
     assert code == 4, output
     assert "sparse_matrix" in output or "missing" in output
+
+
+def test_a_certifying_cell_is_left_to_the_full_run(tmp_path: Path) -> None:
+    """The rule covers the axes with the other cells, wherever the marked one is."""
+    full_only = "marks=pytest.mark.sparse_matrix(full_only=True)"
+    replay, lean = f"pytest.param(False, id='all', {full_only})", "True"
+    suite = "import pytest\n"
+    for name, values in {
+        "first": (replay, lean),
+        "last": (lean, replay),
+        "only": (replay,),
+    }.items():
+        suite += (
+            "@pytest.mark.integration\n"
+            "@pytest.mark.parametrize('backend', ['clang', 'castxml'])\n"
+            f"@pytest.mark.parametrize('reduced', [{', '.join(values)}])\n"
+            f"def test_{name}(reduced, backend): pass\n"
+        )
+    code, full, output = _collect(tmp_path, "full", suite)
+    assert code == 0, output
+    assert full == {"test_first": 4, "test_last": 4, "test_only": 2}
+    code, sparse, output = _collect(tmp_path, "sparse", suite)
+    assert code == 0, output
+    assert sparse == {"test_first": 2, "test_last": 2}
+    assert "all" not in re.findall(r"\[(\w+)-", output)
+    assert set(re.findall(r"-(\w+)\]", output)) == {"clang", "castxml"}

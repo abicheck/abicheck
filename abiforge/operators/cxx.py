@@ -29,7 +29,7 @@ from abiforge.model.opkit import (
     _set,
 )
 from abiforge.model.producer_dwarf import records_deleted_member
-from abiforge.model.seeds import XCXX_SEED
+from abiforge.model.seeds import CALLBACK_SEED, XCXX_SEED
 
 __all__ = ["CXX_OPERATORS"]
 
@@ -43,7 +43,8 @@ def _replace(
     role: str, old: str, new: str, *, source: tuple[str, str] | None = None
 ) -> Edit:
     """Re-spell one fragment of *role*'s header (and optionally its source) text."""
-    base_h, base_c = XCXX_SEED.roles[role]
+    seed = CALLBACK_SEED if role in CALLBACK_SEED.roles else XCXX_SEED
+    base_h, base_c = seed.roles[role]
     if old not in base_h:
         raise ValueError(f"{role}: {old!r} is not in its header text")
     header = base_h.replace(old, new, 1)
@@ -760,9 +761,9 @@ _DEFAULTS = (
 _SHAPES = (
     _op(
         "callback_overload_accepts_empty_initializer",
-        ("x.callback",),
+        ("cb.overload", "cb.gate"),
         _replace(
-            "x.callback",
+            "cb.overload",
             "int set_callback(std::function<int()>&& callback);",
             "int set_callback(std::function<int()>&& callback);\n"
             "int set_callback(std::function<int(int)>&& callback);",
