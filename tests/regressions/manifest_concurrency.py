@@ -287,6 +287,20 @@ CONCURRENCY_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="concurrency.wait_cycle_across_shared_slots",
+        invariant=(
+            "Two threads of one dump that wait for each other must not also "
+            "hold, or wait for, something another dump of the request shares. "
+            "Whichever library takes the CastXML run and whichever takes the "
+            "header-graph slot, every dump finishes; and every such wait ends "
+            "with the request's deadline."
+        ),
+        fixed_by=(2427,),
+        seed_tests=("tests/test_ast_handoff.py",),
+        public_surfaces=("cli",),
+        axes={"dumps": ("2", "3", "5"), "castxml_owner": ("each",)},
+    ),
+    BugClass(
         id="storage.package_gc_or_lock_breaks_a_live_package",
         invariant=(
             "Collecting a ProjectSnapshot package's superseded refs and "
@@ -320,24 +334,5 @@ CONCURRENCY_BUG_CLASSES: tuple[BugClass, ...] = (
                 reference="docs/contribute/known-gaps.md",
             ),
         ),
-    ),
-    BugClass(
-        id="concurrency.lock_held_across_a_wait_for_its_waiter",
-        invariant=(
-            "A thread that waits for other work to finish holds no lock that "
-            "work can need, through any chain of threads. The header graph of "
-            "one release side kept the slot of its header tree while it waited "
-            "for its dump; the dump needed the castxml pass that waited for the "
-            "other side's graph, and that graph waited for the slot."
-        ),
-        fixed_by=(2426,),
-        seed_tests=(
-            "tests/test_ast_handoff.py",
-            "tests/test_compare_release_concurrency_integration.py",
-        ),
-        axes={
-            "members": ("in threads", "in processes"),
-            "headers": ("templates", "inline", "constexpr"),
-        },
     ),
 )

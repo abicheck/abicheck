@@ -25,8 +25,8 @@ the test suite, whose earlier modules always imported ``abicheck.model``
 first, never saw it.
 
 The invariant is stated over the whole package, not the one module that
-broke: each module is imported in its own fresh interpreter, which is the
-only way to make it the first import. The oracle is the interpreter itself
+broke: each module is imported in its own process, in which nothing of the
+package is loaded yet, so it is the first import. The oracle is the interpreter itself
 (the import succeeds or it does not), and ``test_the_check_detects_the_cycle``
 proves the same checker rejects a minimal package with the exact
 ``__init__``-cycle shape, so a green run cannot mean the check ran nothing.
@@ -34,44 +34,116 @@ proves the same checker rejects a minimal package with the exact
 
 from __future__ import annotations
 
+import json
 import os
 import pkgutil
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.repo_scan
+pytestmark = [
+    pytest.mark.repo_scan,
+    pytest.mark.skipif(not hasattr(os, "fork"), reason="imports in forks"),
+]
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+#: Reads ``{"package": ..., "modules": [...], "jobs": n}`` and prints
+#: ``{module: last line of the error}``. Each import runs in a fork of a process
+#: that has loaded what the package needs from outside itself, and nothing of the
+#: package: its order inside the package is that of a fresh interpreter, without
+#: paying for click, pyelftools and the standard library every time.
+_COLD_IMPORTS = """
+import importlib, json, os, sys, tempfile, traceback
+
+job = json.load(sys.stdin)
+package, modules = job["package"], job["modules"]
+
+def ours(name):
+    return name == package or name.startswith(package + ".")
+
+def child(work):
+    out = tempfile.TemporaryFile("w+")
+    pid = os.fork()
+    if pid == 0:
+        code = 1
+        try:
+            work(out)
+            code = 0
+        except BaseException:
+            traceback.print_exc(file=out)
+        out.flush()
+        os._exit(code)
+    return pid, out
+
+def load_all(out):
+    for name in modules:
+        try:
+            importlib.import_module(name)
+        except Exception:
+            pass
+    json.dump([name for name in sys.modules if not ours(name)], out)
+
+def read(out):
+    out.seek(0)
+    return out.read()
+
+pid, out = child(load_all)
+if os.waitpid(pid, 0)[1]:
+    raise SystemExit("cannot list the imports of " + package + ": " + read(out))
+for name in json.loads(read(out)):
+    try:
+        importlib.import_module(name)
+    except Exception:
+        pass
+loaded = sorted(filter(ours, sys.modules))
+if loaded:
+    raise SystemExit("already imported: " + ", ".join(loaded))
+
+failures, running, waiting = {}, {}, list(modules)
+while waiting or running:
+    while waiting and len(running) < job["jobs"]:
+        name = waiting.pop()
+        pid, out = child(lambda _out: importlib.import_module(name))
+        running[pid] = name, out
+    pid, status = os.wait()
+    name, out = running.pop(pid)
+    if status:
+        lines = read(out).strip().splitlines()
+        failures[name] = lines[-1] if lines else "status %d" % status
+    out.close()
+print(json.dumps(failures))
+"""
 
 
 def _cold_import_failures(
     modules: list[str], *, cwd: Path, pythonpath: str | None = None
 ) -> dict[str, str]:
-    """``{module: last stderr line}`` for every module that fails to import
-    as the first import of a fresh interpreter."""
+    """``{module: last error line}`` for every module that fails to import
+    before any other module of its package."""
     env = dict(os.environ)
     if pythonpath is not None:
         env["PYTHONPATH"] = pythonpath
-
-    def attempt(module: str) -> tuple[str, int, str]:
-        proc = subprocess.run(
-            [sys.executable, "-c", f"import {module}"],
-            cwd=cwd,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        lines = proc.stderr.strip().splitlines()
-        return module, proc.returncode, lines[-1] if lines else ""
-
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
-        results = list(pool.map(attempt, modules))
-    return {module: err for module, rc, err in results if rc != 0}
+    job = {
+        "package": modules[0].partition(".")[0],
+        "modules": modules,
+        "jobs": os.cpu_count() or 2,
+    }
+    proc = subprocess.run(
+        [sys.executable, "-c", _COLD_IMPORTS],
+        cwd=cwd,
+        env=env,
+        input=json.dumps(job),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr[-3000:]
+    failures: dict[str, str] = json.loads(proc.stdout.splitlines()[-1])
+    return failures
 
 
 def _abicheck_modules() -> list[str]:

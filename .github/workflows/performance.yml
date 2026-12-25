@@ -375,7 +375,7 @@ jobs:
           # with any real product change. Timing-only on both sides removes
           # this at the root instead of accepting it as comparison noise.
           ./base_env/bin/python head/scripts/benchmark_scaling.py \
-            --sizes 500 1000 2000 --repeat 5 --no-memory \
+            --sizes 1000 2000 --repeat 5 --no-memory \
             --meta git_sha=${{ github.event.pull_request.base.sha }} \
             --meta side=base \
             --meta os_image=${ImageOS:-unknown} \
@@ -389,7 +389,7 @@ jobs:
           # continue-on-error is dropped on this job — that blocks the merge.
           set -euo pipefail
           ./head_env/bin/python head/scripts/benchmark_scaling.py \
-            --sizes 500 1000 2000 --repeat 5 --no-memory \
+            --sizes 1000 2000 --repeat 5 --no-memory \
             --meta git_sha=${{ github.event.pull_request.head.sha }} \
             --meta side=head \
             --meta os_image=${ImageOS:-unknown} \
@@ -418,6 +418,10 @@ jobs:
       # distorted by construction. Timing is gated by the steps above, memory
       # by these, and neither pretends to gate the other.
       #
+      # One size: memory is a count, so the largest shows a growth of 20% as
+      # well as three do. (The timing half keeps two, and leaves out 500, where
+      # no change reaches its 100 ms threshold short of a multiple.)
+      #
       # --repeat 1 because a tracemalloc peak is a count of bytes allocated,
       # not a wall-clock duration: it does not move with GC timing or
       # scheduler preemption. `success() || failure()` so a timing regression
@@ -432,7 +436,7 @@ jobs:
           # flag this PR added, and a changed measurement methodology must not
           # be compared against itself.
           ./base_env/bin/python head/scripts/benchmark_scaling.py \
-            --sizes 500 1000 2000 --repeat 1 \
+            --sizes 2000 --repeat 1 \
             --meta git_sha=${{ github.event.pull_request.base.sha }} \
             --meta side=base \
             --meta os_image=${ImageOS:-unknown} \
@@ -445,7 +449,7 @@ jobs:
           # not masked by `tee`.
           set -euo pipefail
           ./head_env/bin/python head/scripts/benchmark_scaling.py \
-            --sizes 500 1000 2000 --repeat 1 \
+            --sizes 2000 --repeat 1 \
             --meta git_sha=${{ github.event.pull_request.head.sha }} \
             --meta side=head \
             --meta os_image=${ImageOS:-unknown} \
@@ -610,6 +614,8 @@ jobs:
       - uses: ./.github/actions/setup-castxml
 
       - name: Measure head
+        # A pull request measures its head in the next step, after the base.
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           mkdir -p reports/perf
@@ -637,6 +643,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          mkdir -p reports/perf
           # Base and head measured by the SAME harness on the SAME runner, with
           # separate checkouts and separate cache roots. The harness allocates a
           # fresh per-scenario cache root itself, so the two measurements cannot
@@ -680,11 +687,8 @@ jobs:
             --count-gateable-points reports/perf/l2_cli_base.json 2>>base_l2.log)
           echo "base receipt supplies ${base_points} gateable point(s)" | tee -a base_l2.log
           if [ "${base_points:-0}" -gt 0 ]; then
-            # Interleaved re-measurement of head AFTER base, so the gated
-            # comparison is not a completed base sweep against a later head
-            # sweep with whatever drift accumulated between them (an A-B-B-A
-            # ordering: head above, base, then head again here, gated against
-            # base).
+            # Head right after base, on the same runner. A sweep of head before
+            # base used to run too, but nothing compared it with anything.
             python scripts/check_l2_cli_perf.py \
               --suite pr --repeat 3 --require-toolchain \
               --baseline reports/perf/l2_cli_base.json \
@@ -695,6 +699,11 @@ jobs:
             echo "No usable base baseline (exit ${base_status}, ${base_points:-0} gateable points) -- report-only." \
               | tee reports/perf/l2_cli_regression.txt
             cat base_l2.log >> reports/perf/l2_cli_regression.txt
+            # Head's own correctness checks still decide the step.
+            python scripts/check_l2_cli_perf.py \
+              --suite pr --repeat 3 --require-toolchain \
+              --json-out reports/perf/l2_cli_head.json \
+              --markdown | tee reports/perf/l2_cli_head.txt
           fi
 
       # Growth-rate gate over the same real CLI: a header-count sweep on one
@@ -724,7 +733,7 @@ jobs:
             echo "## Full-CLI L2 perf"
             echo ""
             echo '```'
-            cat reports/perf/l2_cli_head.txt 2>/dev/null || echo "(no output captured)"
+            cat reports/perf/l2_cli_head.txt 2>/dev/null || echo "(a pull request: see PR vs base)"
             echo '```'
             echo ""
             echo "### PR vs base"

@@ -393,7 +393,7 @@
     "fingerprint": "d07e7c1af0f7c940a3e189471240834cb68e07b549a0dc05c972a592af405ca6",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct"
+    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and read shared storage of exported data on every Linux ELF architecture and keep an enum that DWARF only declares and leave record alignment undecided for a dump given -fpack-struct. A header graph tells its dump to stop waiting before it waits for another graph"
   },
   "resolver": {
     "files": {

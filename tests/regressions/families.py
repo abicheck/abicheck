@@ -758,7 +758,7 @@ _F5 = tuple(
         "concurrency.gc_census_beside_live_thread",
         "concurrency.forked_child_unbounded_reap",
         "concurrency.caller_local_answer_published_to_shared_acquisition",
-        "concurrency.lock_held_across_a_wait_for_its_waiter",
+        "concurrency.wait_cycle_across_shared_slots",
         "serialization.pure_projection_mutates_its_own_input",
         "serialization.whole_document_materialised_to_write_it",
         "cache.hit_identity_follows_the_requested_path",
