@@ -7,11 +7,17 @@ so an operator over other classes changes no old use, unless some operand
 converts to the parameters of both. The old use may have been the old operator
 or, where every operand is or becomes a number, the built-in one.
 
+``&&``, ``||`` and ``!`` also take a class whose conversion to ``bool`` is
+explicit, and every object has a built-in ``&`` and ``,``.
+
 The proof reads the bases, constructors, conversion functions and member
-templates the headers declare. Whatever it cannot read is taken to convert.
+templates the headers declare. Whatever it cannot read is taken to convert,
+and an operator template is taken to accept every class.
 Two uses are outside what the headers can say: ``&operator==`` without a target
 type is ambiguous once a second operator exists, and a class of the client's
-own may convert to both (``docs/contribute/known-gaps.md``).
+own may convert to both (``docs/contribute/known-gaps.md``). That class may be
+an instance of a library template: CastXML does not list one the headers never
+instantiate.
 """
 
 from __future__ import annotations
@@ -22,10 +28,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..model.execution_cache import memoized_property
+from ..model.export_entity_name import entity_name_components
 from ..model.fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
 from ..model.mangled_name import itanium_scope_components
 from ..model.name_decoration import itanium_structors
 from ..model.template_default_table import split_template_default_key
+from ..model.vocabulary import ScopeOrigin
 from .constructor_replacement import constructed_class
 from .export_names import default_export_names
 
@@ -40,6 +48,11 @@ __all__ = ["OperatorOperands"]
 _NOT_BY_OPERANDS = frozenset({"cv", "nw", "na", "dl", "da", "cl"})
 #: Operators C++20 also tries with the operands exchanged.
 _REVERSIBLE = frozenset({"eq", "ne", "ss"})
+#: Operators whose built-in form converts its operands to ``bool``, for which an
+#: explicit conversion function counts ([conv.general]).
+_CONDITIONS = frozenset({"nt", "aa", "oo"})
+#: Operators with a built-in form for an object of any class.
+_FOR_EVERY_OBJECT = frozenset({"ad", "cm"})
 
 _WORD = re.compile(r"\w+")
 _CONVERSION_TEMPLATE = re.compile(
@@ -47,6 +60,9 @@ _CONVERSION_TEMPLATE = re.compile(
 )
 #: Stands for a base class whose declaration, or whose arguments, are not read.
 _UNREAD = "<"
+#: Stands for the class templates of a conversion function Clang lists without
+#: its class.
+_SOME_TEMPLATE = "<>"
 _NUMBER_WORDS = FUNDAMENTAL_KEYWORDS | CV_QUALIFIER_TOKENS
 
 
@@ -70,6 +86,8 @@ class _Slot:
     names: frozenset[str] | None = frozenset()
     number: bool = False
     other: bool = False
+    #: Whether an explicit conversion to ``bool`` is enough.
+    condition: bool = False
 
 
 @dataclass(frozen=True)
@@ -85,6 +103,20 @@ class _Sources:
 
 _ANYTHING = _Sources(unknown=True)
 _SCALAR = _Slot(number=True, other=True)
+_CONDITION = _Slot(number=True, other=True, condition=True)
+_OBJECT = _Slot(None)
+
+
+def _builtin(code: str) -> _Slot:
+    """What the built-in operator *code* takes."""
+    if code in _FOR_EVERY_OBJECT:
+        return _OBJECT
+    return _CONDITION if code in _CONDITIONS else _SCALAR
+
+
+def _is_template_instance(function: Function) -> bool:
+    name = entity_name_components(function.mangled)
+    return name is not None and len(name.components) - 1 in name.template_positions
 
 
 def _shared(old: _Sources, new: _Sources) -> set[str]:
@@ -158,6 +190,20 @@ class _Side:
                 constructed.add(_template_of(owner))
         return frozenset(constructed), frozenset(converting)
 
+    def declares_template_of(self, function: Function) -> bool:
+        """Whether a template of the same operator stands beside *function*: it
+        took every operand until now."""
+        name = entity_name_components(function.mangled)
+        scope = name.components[:-1] if name is not None else ()
+        operator = "::".join((*scope, function.name.rpartition("::")[2]))
+        keys = map(
+            split_template_default_key, self.snapshot.cxx_template_defaults or ()
+        )
+        return any(
+            family == "function" and template.partition("(")[0] == operator
+            for family, template in keys
+        )
+
     @memoized_property
     def _constructors(self) -> dict[str, list[_Slot]]:
         """``{class: the first parameter of each converting constructor}``
@@ -180,11 +226,21 @@ class _Side:
         return found
 
     @memoized_property
-    def _conversions(self) -> list[tuple[str, _Slot]]:
-        """``(class, what it converts to)`` of each conversion function."""
-        found = [(owner, _Slot(None)) for owner in self._member_templates[1]]
+    def _conversions(self) -> list[tuple[str, _Slot, bool]]:
+        """``(class, what it converts to, whether only explicitly)`` of each
+        conversion function."""
+        found = [(owner, _Slot(None), False) for owner in self._member_templates[1]]
         for function in self.snapshot.declarations.functions:
-            if _operator_code(function) == "cv" and function.is_explicit is not True:
+            explicit = function.is_explicit is True
+            if (
+                function.mangled == function.name
+                and function.origin is ScopeOrigin.PUBLIC_HEADER
+                and _CONVERSION_TEMPLATE.match(f"{_SOME_TEMPLATE}::{function.name}")
+            ):
+                found.append(
+                    (_SOME_TEMPLATE, self._read(function.return_type, None), explicit)
+                )
+            elif _operator_code(function) == "cv":
                 fact = function.return_type_identities_fact
                 names = fact.value if fact is not None and fact.is_present else None
                 scope = itanium_scope_components(function.mangled) or ["", ""]
@@ -192,9 +248,8 @@ class _Side:
                 owner = next(
                     (r for r in self.records if _mangled_as(r, scope[-2])), scope[-2]
                 )
-                found.append(
-                    (_template_of(owner), self._read(function.return_type, names))
-                )
+                result = self._read(function.return_type, names)
+                found.append((_template_of(owner), result, explicit))
         return found
 
     def slot(self, param: Param) -> _Slot:
@@ -247,17 +302,21 @@ class _Side:
         # it returns may be derived from the target.
         converting = {
             owner
-            for owner, result in self._conversions
-            if result.names is None
-            or (slot.number and result.number)
-            or (slot.other and result.other)
-            or any(
-                name in slot.names or self._derives(name, slot.names)
-                for name in result.names
+            for owner, result, explicit in self._conversions
+            if (slot.condition or not explicit)
+            and (
+                result.names is None
+                or (slot.number and result.number)
+                or (slot.other and result.other)
+                or any(
+                    name in slot.names or self._derives(name, slot.names)
+                    for name in result.names
+                )
             )
         }
         leaves = converting | set(map(_template_of, records))
         records |= {name for name, held in self.records.items() if held & leaves}
+        records |= converting & {_SOME_TEMPLATE}
         return _Sources(
             records=frozenset(records),
             enums=self.enums if number else frozenset(enums),
@@ -300,14 +359,18 @@ class OperatorOperands:
         if code in _NOT_BY_OPERANDS:
             return False
         before = [self._old.slot(p) for p in original.params]
-        builtin = [_SCALAR] * len(before)
+        builtin = [_builtin(code)] * len(before)
         named = _named(before)
-        if not named:
+        if (
+            not named
+            or _is_template_instance(original)
+            or self._old.declares_template_of(original)
+        ):
             return False
         for function in added:
             after = [self._new.slot(p) for p in function.params]
             others = _named(after)
-            if others is None or named & others:
+            if others is None or named & others or _is_template_instance(function):
                 return False  # one of the same classes, or nobody can say
             if len(after) != len(before):
                 continue  # a unary and a binary operator share no expression

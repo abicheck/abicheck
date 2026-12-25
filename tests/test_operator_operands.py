@@ -200,19 +200,25 @@ def _measure(
 ) -> tuple[bool, set[ChangeKind]]:
     """Whether *client* compiles to the same calls, and what is reported, when
     ``operator+`` of *new* joins that of *old*."""
+    declared = [f"int operator+(const {name} &, const {name} &)" for name in (old, new)]
+    return _measure_forms(root, classes, *declared, client, backend)
+
+
+def _measure_forms(
+    root: Path, classes: str, old: str, new: str, client: str, backend: str
+) -> tuple[bool, set[ChangeKind]]:
     if not shutil.which(backend):
         pytest.skip(f"{backend} not found")
-    declared = {
-        name: f"int operator+(const {name} &, const {name} &)" for name in (old, new)
-    }
     chosen, snapshots = [], []
-    for side, names in (("old", [old]), ("new", [old, new])):
+    for side, declared in (("old", [old]), ("new", [old, new])):
         cwd = root / side
         cwd.mkdir()
         api = cwd / "api.h"
-        operators = "".join(f"{declared[name]};\n" for name in names)
+        operators = "".join(f"{text};\n" for text in declared)
         api.write_text(f"{classes}\n{operators}")
-        bodies = operators.replace(";", " { return 0; }")
+        bodies = "".join(
+            f"{text.rpartition(';')[2]} {{ return 0; }}\n" for text in declared
+        )
         (cwd / "api.cpp").write_text(f'#include "api.h"\n{bodies}')
         library = ["g++", "-shared", "-fPIC", "-o", "liba.so", "api.cpp"]
         subprocess.run(library, cwd=cwd, check=True)
@@ -269,6 +275,77 @@ def test_a_client_class_of_both_types_is_not_reported(
     keeps, kinds = _measure(tmp_path, classes, "A", "B", client, backend)
     assert not keeps
     assert kinds == {ChangeKind.FUNC_ADDED}
+
+
+_PLAIN = "struct A { int v; }; struct B { int v; };"
+_BOOL = "struct A { int v; }; struct B { int v; explicit operator bool() const; };"
+#: case -> (classes, the operator there was, the added one, the client's use)
+_FORMS = {
+    # The built-in form took the operands until now.
+    "negation": (_BOOL, "bool operator!(const A &)", "bool operator!(const B &)", "!b"),
+    "conjunction": (
+        _BOOL,
+        "bool operator&&(const A &, const A &)",
+        "bool operator&&(const B &, const B &)",
+        "b && b",
+    ),
+    "explicit_is_no_operand": (
+        _BOOL,
+        "bool operator<(const A &, const A &)",
+        "bool operator<(const B &, const B &)",
+        "bool(b) < bool(b)",
+    ),
+    "address": (_PLAIN, "int operator&(const A &)", "int operator&(const B &)", "&b"),
+    "comma": (
+        _PLAIN,
+        "int operator,(const A &, const A &)",
+        "int operator,(const B &, const B &)",
+        "(b, b)",
+    ),
+    # A template took them.
+    "beside_a_template": (
+        _PLAIN + "template <class T> int operator%(const T &, const T &);",
+        "int operator%(const A &, const A &)",
+        "int operator%(const B &, const B &)",
+        "b % b",
+    ),
+    "template_added": (
+        "struct A { int v; }; struct D : A {}; struct B { int v; };",
+        "int operator%(const A &, const A &)",
+        "template <class T> int operator%(const T &, const T &);"
+        "template <> int operator%<B>(const B &, const B &)",
+        "d % d",
+    ),
+    "unrelated": (
+        _PLAIN,
+        "int operator%(const A &, const A &)",
+        "int operator%(const B &, const B &)",
+        "a % a",
+    ),
+    # Only Clang lists a class template the header never instantiates.
+    "template_of_both": (
+        _PLAIN + "template <class T> struct Any { T t;"
+        " operator A() const { return A{1}; } operator B() const { return B{1}; } };",
+        "int operator%(const A &, const A &)",
+        "int operator%(const B &, const B &)",
+        "any % any",
+    ),
+}
+_FORMS_KEPT = {"explicit_is_no_operand", "unrelated"}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize("case", sorted(_FORMS))
+def test_what_an_operand_meant_before(tmp_path: Path, case: str, backend: str) -> None:
+    classes, old, new, use = _FORMS[case]
+    if (case, backend) == ("template_of_both", "castxml"):
+        pytest.skip("docs/contribute/known-gaps.md: a class of the client's own")
+    operand = "Any<int> any;" if "any" in use else "D d;" if "d %" in use else ""
+    client = f"auto f(A &a, B &b) {{ {operand} return {use}; }}\n"
+    keeps, kinds = _measure_forms(tmp_path, classes, old, new, client, backend)
+    assert keeps is (case in _FORMS_KEPT)
+    assert (ChangeKind.OVERLOAD_ADDED in kinds) is not keeps
 
 
 # -- the proof on stated facts
