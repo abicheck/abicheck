@@ -383,9 +383,9 @@ def _mentioned_types(ctx: CastxmlParserContext, el: Element) -> set[str]:
         attributes += [a.get("type", "") for a in node.findall("Argument")]
         for reference in attributes:
             # A qualified type's id is its target's with the qualifiers after it.
-            target = ctx.id_map.get(reference) or ctx.id_map.get(
-                reference.rstrip("crv")
-            )
+            target = ctx.id_map.get(reference)
+            if target is None:
+                target = ctx.id_map.get(reference.rstrip("crv"))
             ident = target.get("id", "") if target is not None else ""
             if target is not None and ident not in found:
                 found.add(ident)

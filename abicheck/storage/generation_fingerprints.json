@@ -154,7 +154,7 @@
       "abicheck/extract/headers/castxml/functions.py": "cf9a18f0f7c34306d9b17871c620c05bdab9fbc836cf3f34dc225553ff247d58",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "60ee92e7a810d81f113a6f5fb4f218ea6287258948dc9a838fbdef37ef37ea32",
-      "abicheck/extract/headers/castxml/location.py": "2efb3e8230b3802e193e6022634ce649b07bed257a3ebd57b1bc5c39087986af",
+      "abicheck/extract/headers/castxml/location.py": "a6ef3552f9bbe5e07ccbde484a09de0058c57a0b9af8efc90cb737148e82cc28",
       "abicheck/extract/headers/castxml/names.py": "038abc55f72f11185c0a5ec48d57bff95a1ab894380f7978b6187cd76b044796",
       "abicheck/extract/headers/castxml/native_contracts.py": "b912390be4ccf6e70f788516b902d9043012e75e311cb1589394b4b55deac3e2",
       "abicheck/extract/headers/castxml/native_record_layout.py": "d32448fc2566c3f332c15be9e3d4b2c95533062d3dbcca0ba2d972d351617bc5",
@@ -391,7 +391,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "268186762249d71fb2a3e191f992647894aa139e645591fa033e67df0d70d1cf",
+    "fingerprint": "ecfa0d0e0993475011552facd101ba781f72d464c7d0e16ac913a227aca76a79",
     "generation": 150,
     "pending_release": true,
     "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, let CastXML read GCC 16's standard headers, and keep the members of an unnamed aggregate that carries an attribute in clang. Record friend function templates and the friends of class templates, the layout of a class in an inline namespace beside its namesake, the members CastXML hides of a private class that a public member hands out, and attributes behind the macros of sys/cdefs.h"
