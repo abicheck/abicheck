@@ -67,17 +67,17 @@ The reviews of each family went past the representative edits and found siblings
 
 ## Variants of each class
 
-One edit per class proves a rule on one example, and the reviews found the defects in its siblings. `abiforge/model/api_variants/` therefore schedules, for each class, instances over the factors that can change the outcome: the operand type (about 40 kinds), its position, the scope of the declaration, the spelling and the standard (C11 to C23, C++11 to C++26). A class gets every value of every factor, and every pair of values when at least 14 surveyed libraries made the edit. A combination is left out only by a rule in `rules.py` that names the clause or ABI rule behind it. `formal/lean/AbiLean/ApiVariants/` computes the outcomes from the type.
+One edit per class proves a rule on one example, and the reviews found the defects in its siblings. `abiforge/model/api_variants/` therefore schedules, for each class, instances over the factors that can change the outcome: the operand type (about 40 kinds), its position, the scope of the declaration, the spelling and the standard (C11 to C23, C++11 to C++26). A class gets every value of every factor, and every pair of values when at least 32 of the 198 surveyed libraries made the edit. A combination is left out only by a rule in `rules.py` that names the clause or ABI rule behind it. `formal/lean/AbiLean/ApiVariants/` computes the outcomes from the type.
 
-Reached on 2026-12-25, weighted by the survey, out of 18,411 scheduled instances:
+Reached on 2026-12-25, weighted by the survey, out of 22,437 scheduled instances:
 
 | Track | Share | Instances |
 |---|---:|---:|
-| Generator | 88.4 % | 14,666 |
-| Lean | 88.4 % | 14,666 |
-| Checker, with gcc and clang as the oracle | 9.4 % | 1,521 pass, 4 open, of 1,525 measured |
+| Generator | 90.4 % | 18,692 |
+| Lean | 90.4 % | 18,692 |
+| Checker, with gcc and clang as the oracle | 7.7 % | 1,471 pass, 4 open, of 1,475 measured |
 
-The checker share is low because the measurement was stopped early, not because instances fail: 1,525 instances of 270 classes were measured, most of them a random sample taken before the last merge and the last fixes. The other 13,141 written instances have no measurement. The sample stands for those only as an estimate.
+The checker share is low because the measurement was stopped early, not because instances fail: 1,475 instances of 266 classes were measured, most of them a random sample taken before the last merge and the last fixes. The other 17,217 written instances have no measurement. The larger survey changed the weights and the schedule after that measurement, and none of the 32 new classes has a measured variant. The sample stands for those only as an estimate.
 
 * The four open instances have a stated reason in `CAUSES` of `abiforge/variant_goal.py`. One is a checker defect in two instances: a member that turns from an enumeration into the integer type of its representation is graded differently by the two backends. In the other two the Lean model and gcc disagree.
 * 97 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight, with what was not measured. The heaviest groups are base classes, virtual functions, templates, bit-fields and anonymous members with an operand of another type.
@@ -114,7 +114,7 @@ The weight of a pair is the number of surveyed libraries whose last release step
 
 Reached so far:
 
-| Track | Pairs of classes (of 30,250 that can interact) | Of these, seen together in a release (of 7,464) | Share by weight |
+| Track | Pairs of classes (of 36,075 that can interact) | Of these, seen together in a release (of 7,464) | Share by weight |
 |---|---:|---:|---:|
 | Generator, Lean | 13,601 | 5,934 | 85.7 % |
 | Checker | 4,663 | 4,639 | 79.2 % |
@@ -125,7 +125,7 @@ This goal is **not** complete. What is open:
 
 * 1,530 pairs seen in a release have no cell, because the release holds no declaration on which both edits meet. The heaviest was seen in 12 libraries; together they are 14.3 % of the weight.
 * 1,295 pairs seen in a release have a cell that was not measured. Each was seen in one library; together they are 6.5 % of the weight.
-* 22,762 pairs were never seen together. 15,119 have no cell and 7,643 have one that was not measured.
+* 28,611 pairs were never seen together. 20,944 have no cell and 7,643 have one that was not measured. Pairs of the 32 classes of the held-out survey are all among those without a cell: `together.csv` counts the first survey only.
 * Most rows were measured before the detector fixes merged last. All single edits and a sample of 385 pairs were measured again after them, and passed. The weekly CI step repeats the 2,000 heaviest pairs.
 
 `tests/test_api_pairs.py` holds these shares as a floor.

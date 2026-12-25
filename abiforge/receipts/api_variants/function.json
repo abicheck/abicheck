@@ -115,18 +115,6 @@
   ],
   "open": {}
  },
- "function/function_removed": {
-  "digest": "2ffbe25361d1ca4a",
-  "instances": 49,
-  "measured": [
-   "function/function_removed,uint,-,pointee,extern_c,typedef,c++20",
-   "function/function_removed,llong,-,callback_parameter,extern_c,trailing_result,c++17",
-   "function/function_removed,ptr,-,callback_parameter,namespace,trailing_result,c++23",
-   "function/function_removed,handle,-,callback_parameter,global,direct,c11",
-   "function/function_removed,rref,-,callback_parameter,extern_c,trailing_result,c++20"
-  ],
-  "open": {}
- },
  "function/function_renamed": {
   "digest": "02c034d8f4d9cfd5",
   "instances": 49,
@@ -228,13 +216,10 @@
   "open": {}
  },
  "function/param_renamed": {
-  "digest": "78a7a52de5946854",
-  "instances": 49,
+  "digest": "89a3d3c68c21db09",
+  "instances": 374,
   "measured": [
-   "function/param_renamed,short,-,callback_parameter,global,direct,c23",
-   "function/param_renamed,uint,-,pointee,extern_c,typedef,c++20",
-   "function/param_renamed,wchar,-,plain,global,macro,c23",
-   "function/param_renamed,fnptr,-,pointee,global,direct,c17"
+   "function/param_renamed,wchar,-,plain,global,macro,c23"
   ],
   "open": {}
  },
@@ -312,13 +297,11 @@
   "open": {}
  },
  "function/return_retyped": {
-  "digest": "4381630f17a1bfc9",
-  "instances": 49,
+  "digest": "1f1091e3e79c5108",
+  "instances": 374,
   "measured": [
    "function/return_retyped,-,called_return_retyped,-,inline_namespace,-,c++17",
-   "function/return_retyped,bool,int,pointee,global,typedef,c17",
-   "function/return_retyped,handle,handle_other,callback_parameter,global,direct,c11",
-   "function/return_retyped,nullptr,ptr_void,plain,extern_c,using,c++17"
+   "function/return_retyped,bool,int,pointee,global,typedef,c17"
   ],
   "open": {}
  },

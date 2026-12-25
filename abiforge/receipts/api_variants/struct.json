@@ -81,42 +81,11 @@
   ],
   "open": {}
  },
- "struct/insert_head_shifts": {
-  "digest": "db868fb16ef6e703",
-  "instances": 49,
-  "measured": [
-   "struct/insert_head_shifts,uint,-,result,class,using,c++20",
-   "struct/insert_head_shifts,char16,-,template_argument,class,using,c++11",
-   "struct/insert_head_shifts,double,-,base,namespace,typedef,c++26",
-   "struct/insert_head_shifts,handle,-,object,global,direct,c11"
-  ],
-  "open": {}
- },
- "struct/insert_middle_absorbed": {
-  "digest": "62b85a584ec03dcf",
-  "instances": 49,
-  "measured": [
-   "struct/insert_middle_absorbed,wchar,-,object,global,typedef,c23",
-   "struct/insert_middle_absorbed,char8,-,base,inline_namespace,using,c++20",
-   "struct/insert_middle_absorbed,enum_fixed,-,member,class_template,elaborated,c++14",
-   "struct/insert_middle_absorbed,ref_const,-,member,extern_c,typedef,c++14",
-   "struct/insert_middle_absorbed,small,-,member,global,macro,c11",
-   "struct/insert_middle_absorbed,nontrivial,-,template_argument,namespace,elaborated,c++14"
-  ],
-  "open": {}
- },
  "struct/insert_middle_shifts": {
-  "digest": "9975690f00c176f0",
-  "instances": 49,
+  "digest": "4a307c91b8c3149b",
+  "instances": 386,
   "measured": [
-   "struct/insert_middle_shifts,int,-,template_argument,inline_namespace,typedef,c++14",
-   "struct/insert_middle_shifts,ullong,-,parameter,global,macro,c11",
-   "struct/insert_middle_shifts,char16,-,template_argument,class,using,c++11",
-   "struct/insert_middle_shifts,int128,-,parameter,global,macro,c11",
-   "struct/insert_middle_shifts,handle,-,object,global,direct,c11",
-   "struct/insert_middle_shifts,ref,-,element,class_template,using,c++11",
-   "struct/insert_middle_shifts,point,-,parameter,global,macro,c17",
-   "struct/insert_middle_shifts,instance,-,object,inline_namespace,elaborated,c++20"
+   "struct/insert_middle_shifts,int128,-,parameter,global,macro,c11"
   ],
   "open": {}
  },
@@ -361,15 +330,10 @@
   "open": {}
  },
  "struct/record_removed": {
-  "digest": "2aaecd5dcb56b7df",
-  "instances": 49,
+  "digest": "c8c3055d8e693788",
+  "instances": 386,
   "measured": [
-   "struct/record_removed,schar,-,object,global,direct,c++17",
-   "struct/record_removed,long,-,object,class_template,macro,c++23",
-   "struct/record_removed,char8,-,base,inline_namespace,using,c++20",
-   "struct/record_removed,enum_fixed,-,member,class_template,elaborated,c++14",
-   "struct/record_removed,ptr_void,-,result,class,typedef,c++17",
-   "struct/record_removed,handle,-,object,global,direct,c11"
+   "struct/record_removed,schar,-,object,global,direct,c++17"
   ],
   "open": {}
  },

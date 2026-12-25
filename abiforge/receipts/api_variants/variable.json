@@ -49,12 +49,10 @@
   "open": {}
  },
  "variable/variable_added": {
-  "digest": "51d1a397486f8d19",
-  "instances": 49,
+  "digest": "126271c54588dab7",
+  "instances": 373,
   "measured": [
-   "variable/variable_added,ldouble,-,template_argument,extern_c,using,c++17",
-   "variable/variable_added,int128,-,plain,global,macro,c11",
-   "variable/variable_added,uint128,-,callback_parameter,global,direct,c17"
+   "variable/variable_added,int128,-,plain,global,macro,c11"
   ],
   "open": {}
  },

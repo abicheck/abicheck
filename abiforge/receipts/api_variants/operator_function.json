@@ -33,7 +33,7 @@
  },
  "operator_function/member_operator_added": {
   "digest": "e1bba085719ac751",
-  "instances": 49,
+  "instances": 282,
   "measured": [
    "operator_function/member_operator_added,-,member_operator_added_beside,-,global,-,c++20"
   ],

@@ -1,7 +1,7 @@
 {
  "enum/enumerator_alias_added": {
   "digest": "9d8a6648b57806c0",
-  "instances": 6,
+  "instances": 18,
   "measured": [
    "enum/enumerator_alias_added,-,dispatched_plain_enum_enumerator_alias_added,-,namespace,-,c++14"
   ],

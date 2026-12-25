@@ -35,8 +35,9 @@ from abiforge.model.api_variants.objects import (
 from abiforge.model.api_variants.records import struct_pair, union_pair
 from abiforge.model.api_variants.types import CXX, C
 
-#: Libraries (plus one) from which a class gets every pair of values.
-PAIRWISE_FROM = 15
+#: Libraries (plus one) from which a class gets every pair of values: a
+#: sixth of the 198 the survey counts.
+PAIRWISE_FROM = 33
 
 _SCHEMA: dict[str, Render] = {
     "struct": struct_pair,

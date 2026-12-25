@@ -9,7 +9,7 @@
  },
  "forward_declaration/forward_removed": {
   "digest": "9d0fdfd216a08107",
-  "instances": 6,
+  "instances": 18,
   "measured": [
    "forward_declaration/forward_removed,-,incomplete_class_dropped,-,global,-,c++11"
   ],

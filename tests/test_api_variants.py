@@ -170,8 +170,9 @@ def test_a_listed_cause_still_has_an_open_instance() -> None:
 
 
 #: The weighted share of the scheduled instances each track covers. A share
-#: may only rise.
-FLOOR = {"generator": 0.884, "lean": 0.884, "checker": 0.093}
+#: may only rise. The checker's was 0.093 until the survey grew from 63 to 198
+#: libraries: that added 32 classes and 4,026 instances, none of them measured.
+FLOOR = {"generator": 0.903, "lean": 0.903, "checker": 0.076}
 
 
 @pytest.mark.parametrize("track", variant_goal.TRACKS)
