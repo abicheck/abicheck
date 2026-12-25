@@ -573,6 +573,13 @@ _CALLBACK_EDITS = (
 
 _BAKED = "The client's array has the old stride, the library reads the new one"
 
+_STILL_ANSWERS = (
+    "This library never touches the member, so the old client keeps the use it "
+    "makes of it in its own object. The ceiling is for the other client, whose "
+    "library still answers through the removed alternative (the edit beside this "
+    "one): the headers and a stripped binary do not tell the two apart"
+)
+
 _UNION_EDITS = (
     _edit(
         "union_alternative_added",
@@ -605,6 +612,17 @@ _UNION_EDITS = (
         _header("sample", " float value;", ""),
         _SAMPLE_API + " { out->milli = channel * 1000 + 500; return 1; }",
         kinds="UNION_FIELD_REMOVED",
+    ),
+    _edit(
+        "union_unread_alternative_dropped",
+        "union_member_removed_absorbed",
+        "value",
+        "keeps",
+        "rejects",
+        _STILL_ANSWERS,
+        _header("value", " float f;", ""),
+        kinds="UNION_FIELD_REMOVED",
+        verdict_max="BREAKING",
     ),
     _edit(
         "union_wide_alternative_dropped",
@@ -692,14 +710,12 @@ _UNION_EDITS = (
         "union_definition_withdrawn",
         "union_opaque",
         "buf",
-        "breaks",
+        "keeps",
         "rejects",
-        "The library changes the layout it no longer publishes: it reads the "
-        "number behind a tag, the old client wrote it at offset 0. A rebuilt "
-        "client cannot allocate an incomplete type",
+        "The library's union is unchanged; a rebuilt client cannot allocate an "
+        "incomplete type",
         f"union ct_buf;\n{_BUF_API};",
-        "union ct_buf { struct { int tag; int i; } n; char c[8]; };\n"
-        f"{_BUF_API} {{ return b->n.i; }}",
+        f"union ct_buf {{ int i; char c[8]; }};\n{FIXTURES['buf'].source}",
         kinds="TYPE_BECAME_OPAQUE",
     ),
 )
@@ -726,6 +742,17 @@ _ANONYMOUS_EDITS = (
         _header("input", " float ratio;", ""),
         _INPUT_API + " { out->type = 1; out->step = device; return 1; }",
         any_of="UNION_FIELD_REMOVED TYPE_FIELD_REMOVED",
+    ),
+    _edit(
+        "anonymous_union_unread_alternative_dropped",
+        "anonymous_member_removed",
+        "event",
+        "keeps",
+        "rejects",
+        _STILL_ANSWERS,
+        _header("event", " float pos;", ""),
+        any_of="UNION_FIELD_REMOVED TYPE_FIELD_REMOVED",
+        verdict_max="BREAKING",
     ),
     _edit(
         "point_fields_overlaid_with_array",

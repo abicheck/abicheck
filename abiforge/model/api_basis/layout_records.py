@@ -320,7 +320,8 @@ EDITS += (
         "retype_shrinks",
         "packet",
         "breaks/accepts",
-        "int to short leaves two bytes the old client still reads",
+        "The narrowed member moves into the gap behind kind: offset 8 to 6, size "
+        "12 to 8, so the old client reads it and the next record elsewhere",
         (*_PACKET[:2], "short length=3"),
         any_of=_TYPED,
     ),

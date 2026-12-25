@@ -50,7 +50,7 @@ def _operator(family: Family, edit: ApiEdit) -> EditOp:
         expected=frozenset(edit.kinds),
         any_of=tuple(frozenset(group) for group in edit.any_of),
         verdict_min=low,
-        verdict_max=None if high == "BREAKING" else high,
+        verdict_max=edit.verdict_max if high == "BREAKING" else high,
         touches=(role,),
         standards=(_SINCE[since],) if since in _SINCE else (),
         precondition=_headers,
