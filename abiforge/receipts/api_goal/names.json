@@ -1299,7 +1299,7 @@
   "seed": "cxx_api_names",
   "signals": "",
   "std": "c++17",
-  "verdict": "COMPATIBLE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "clang",
@@ -1313,7 +1313,7 @@
   "seed": "cxx_api_names",
   "signals": "",
   "std": "c++17",
-  "verdict": "COMPATIBLE"
+  "verdict": "COMPATIBLE_WITH_RISK"
  },
  {
   "backend": "castxml",

@@ -381,7 +381,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `field_deprecated_added` | COMPATIBLE | 0 | 0 | 1 |
 | `field_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `field_lost_mutable` | API_BREAK | 0 | 0 | 1 |
-| `foreign_include_removed` | RISK | 0 | 0 | 1 |
+| `foreign_include_removed` | RISK | 0 | 0 | 2 |
 | `func_became_consteval` | API_BREAK | 0 | 0 | 1 |
 | `func_became_final` | API_BREAK | 0 | 0 | 1 |
 | `func_became_inline` | RISK | 0 | 0 | 1 |

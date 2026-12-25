@@ -1157,7 +1157,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_elf",
-  "signals": "run data [gcc14-c17-O0]: loader diagnostics: /tmp/api-goal-w9thihru/cell-45e4tk5h/exec/c_elf-c17-gcc14-O0-headers.stripped/consumers-gcc14-c17-O0/data: Symbol `g_tab' has different size in shared object, c",
+  "signals": "run data [gcc14-c17-O0]: loader diagnostics: /tmp/api-goal-_mdzlbt7/cell-66t9kx3w/exec/c_elf-c17-gcc14-O0-headers.stripped/consumers-gcc14-c17-O0/data: Symbol `g_tab' has different size in shared object, c",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1171,7 +1171,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_elf",
-  "signals": "run data [clang19-c17-O0+nopic]: loader diagnostics: /tmp/api-goal-w9thihru/cell-45e4tk5h/exec/c_elf-c17-clang19-O0-headers.stripped.clang/consumers-clang19-c17-O0+nopic/data: Symbol `g_tab' has different size in ",
+  "signals": "run data [clang19-c17-O0+nopic]: loader diagnostics: /tmp/api-goal-_mdzlbt7/cell-66t9kx3w/exec/c_elf-c17-clang19-O0-headers.stripped.clang/consumers-clang19-c17-O0+nopic/data: Symbol `g_tab' has different size in ",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1829,7 +1829,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_core",
-  "signals": "run field [gcc14-c17-O0]: loader diagnostics: /tmp/api-goal-4d9ob99s/cell-8zwhvahs/exec/c_core-c17-gcc14-O0-headers.stripped/consumers-gcc14-c17-O0/field: Symbol `g_counter' has different size in shared obj",
+  "signals": "run field [gcc14-c17-O0]: loader diagnostics: /tmp/api-goal-6kjy0zt6/cell-pg3zuri7/exec/c_core-c17-gcc14-O0-headers.stripped/consumers-gcc14-c17-O0/field: Symbol `g_counter' has different size in shared obj",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1843,7 +1843,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "c_core",
-  "signals": "run field [clang19-c17-O0+nopic]: loader diagnostics: /tmp/api-goal-4d9ob99s/cell-8zwhvahs/exec/c_core-c17-clang19-O0-headers.stripped.clang/consumers-clang19-c17-O0+nopic/field: Symbol `g_counter' has different si",
+  "signals": "run field [clang19-c17-O0+nopic]: loader diagnostics: /tmp/api-goal-6kjy0zt6/cell-pg3zuri7/exec/c_core-c17-clang19-O0-headers.stripped.clang/consumers-clang19-c17-O0+nopic/field: Symbol `g_counter' has different si",
   "std": "c17",
   "verdict": "BREAKING"
  }
