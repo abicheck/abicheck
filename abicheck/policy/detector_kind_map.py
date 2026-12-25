@@ -549,7 +549,12 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "source_scopes": frozenset(
-            {"type_access_changed", "type_access_widened", "using_declaration_removed"}
+            {
+                "type_access_changed",
+                "type_access_widened",
+                "type_removed",
+                "using_declaration_removed",
+            }
         ),
         "standalone_spirv": frozenset(
             {
@@ -599,12 +604,19 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "type_identities": frozenset(
             {
+                "field_bitfield_changed",
+                "field_renamed",
                 "func_params_changed",
                 "func_return_changed",
                 "type_alignment_changed",
+                "type_field_added",
+                "type_field_removed",
                 "type_field_type_changed",
                 "typedef_base_changed",
+                "union_field_added",
+                "union_field_removed",
                 "union_field_type_changed",
+                "used_reserved_field",
                 "var_type_changed",
             }
         ),
