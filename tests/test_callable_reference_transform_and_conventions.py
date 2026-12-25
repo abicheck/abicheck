@@ -11,6 +11,7 @@ from abiforge.run.callable_reference_transform_and_conventions import replay
 from abiforge.run.nested_callable_aliases import check_alias_replay
 from abiforge.run.single_factors import inspect
 from tests._callable_alias_reports import (
+    REFERENCE_AND_LEAN,
     assert_callable_alias_reports,
     require_modern_clang,
 )
@@ -28,7 +29,7 @@ def _require_clang(backend):
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize("conventions", [False, True], ids=["reference", "conventions"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_reference_transform_and_conventions_follow_compiler(
     tmp_path, backend, conventions, reduced, monkeypatch
 ):

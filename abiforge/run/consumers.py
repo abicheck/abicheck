@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from abiforge.model.api_names_seed import CLIENTS as NAME_CLIENTS
 from abiforge.model.binary_facts_seed import CLIENTS as BINARY_FACT_CLIENTS
+from abiforge.model.callback_seed import CLIENTS as CALLBACK_CLIENTS
 from abiforge.model.fragments import LAYOUT_FIXTURES, consumer_text
 from abiforge.model.linux_map_seed import CLIENTS as MAP_CLIENTS
 
@@ -123,7 +124,6 @@ _MORE_CLASSES = r"""#include <cstdio>
 #include "edit_seed.h"
 struct MyWidget : Widget { int get() const override { return 99; } };
 int main() {
-  std::printf("callback=%d\n", set_callback([] { return 7; }));
   callbacks::CallbackRecord consumer_callback{};
   consumer_callback.handler.call = +[] {};
   std::printf("callback-slot=%d\n", consumer_callback.handler.call != nullptr);
@@ -328,14 +328,6 @@ int main() {
 _SRC_CALL = r"""#include <cstdio>
 #include "edit_seed.h"
 int main() {
-  auto empty = src_wrap({});
-  if (empty) {
-    try { (void)empty(); }
-    catch (const std::bad_function_call&) { std::puts("empty=throws"); }
-  } else {
-    std::puts("empty=skipped");
-  }
-  std::printf("nonempty=%d\n", src_wrap([] { return 11; })());
   SrcLeft l;
   std::printf("take=%d twice=%d scale=%d limit=%d\n", src_take(1), src_twice(3),
               src_scale(5), SRC_LIMIT);
@@ -494,6 +486,7 @@ CONSUMERS: dict[str, dict[str, str]] = {
         "inline": _TMPL_INLINE,
     },
     "cxx_lifetime": {"destruction": _LIFETIME_DESTRUCTION},
+    "cxx_callback": dict(CALLBACK_CLIENTS),
     "cxx_names": dict(NAME_CLIENTS),
     **BINARY_FACT_CLIENTS,
 }
