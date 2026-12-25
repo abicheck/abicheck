@@ -19,6 +19,10 @@ from abicheck.compare.source_names import diff_source_names
 from abicheck.compare.template_instance_absence import TemplateInstanceAbsence
 from abicheck.model import AbiSnapshot, RecordType, source_name_table as keys
 from abicheck.model.change_catalog.registry import Verdict
+from abicheck.model.fact import Fact
+from abicheck.model.identity import entity_id_for_typedef
+from abicheck.model.occurrence import OccurrenceId
+from abicheck.model.semantic_ir import CanonicalEntity, SemanticIR
 
 MARK = {keys.TEMPLATES_MODELLED: "", keys.SPECIALIZATIONS_MODELLED: ""}
 
@@ -262,7 +266,12 @@ def test_a_retargeted_alias_template_is_a_source_break(target: str) -> None:
     row = f"{keys.TEMPLATE_ALIAS}P"
     old, new = snap({row: "type-param-0 *"}), snap({row: target})
     for side, spelled in ((old, "T *"), (new, target.replace("type-param-0", "T"))):
+        eid = entity_id_for_typedef((), "P")
         side.declarations.typedefs["P"] = spelled
+        side.declarations.typedefs_qualified["P"] = spelled
+        side.declarations.typedef_entity_ids["P"] = eid
+        entity = CanonicalEntity(canonical_spelling=Fact.present(spelled))
+        side.semantic_ir = SemanticIR(occurrences={OccurrenceId(eid): entity})
     result = compare(old, new)
     assert result.verdict is Verdict.API_BREAK
     assert {c.kind.value for c in result.changes} == {"typedef_base_changed"}

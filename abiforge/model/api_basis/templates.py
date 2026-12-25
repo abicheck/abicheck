@@ -545,11 +545,9 @@ EDITS: tuple[ApiEdit, ...] = (
         "cell",
         "keeps",
         "rejects",
-        "An alias has no symbol; the rebuilt client writes through const int *. "
-        "A client library with TlCell<int> in its own signature changes its symbol",
+        "An alias has no symbol; the rebuilt client writes through const int *",
         "template <class T> using TlCell = const T *;",
         kinds="TYPEDEF_BASE_CHANGED",
-        verdict_max="BREAKING",
     ),
     _edit(
         "tmpl_alias_template_remangles",
