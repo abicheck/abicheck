@@ -119,3 +119,11 @@ import AbiLean.ClangOptions
 import AbiLean.ClangRoutes
 import AbiLean.ClangI386
 import AbiLean.ClangCalls
+
+import AbiLean.TypeSpelling
+import AbiLean.ByValueReach
+import AbiLean.ReservedSpace
+import AbiLean.UnnamedRecords
+import AbiLean.DataObjects
+import AbiLean.PointerConversion
+import AbiLean.SymbolBinding
