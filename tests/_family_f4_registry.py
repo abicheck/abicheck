@@ -177,6 +177,8 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.array_cookie::<module>::re:'_ZN.+daE(?P<parameters>.+)'": "grammar",
     "abicheck.compare.implicit_member_surface::<module>::re:'<.*>'": "spelling",
     "abicheck.compare.implicit_member_surface::_operation_owner::affix.endswith:'E'": "grammar",
+    "abicheck.compare.constant_forms::_enumerator_name::affix.removesuffix:']'": "own_format",
+    "abicheck.compare.function_evaluation::_overloads::affix.removesuffix:'='": "own_format",
     "abicheck.compare.implicit_member_surface::_operation_owner::affix.startswith:leaf.lstrip('~') + 'I'": "grammar",
     "abicheck.compare.implicit_member_surface::_special_operation::affix.endswith:'&&'": "spelling",
     "abicheck.compare.implicit_member_surface::_special_operation::affix.endswith:'&'": "spelling",

@@ -304,6 +304,18 @@ def test_a_void_caller_ignores_any_scalar_register_result(
         assert axis.status is AxisStatus.UNKNOWN
 
 
+def test_a_bool_result_needs_no_layout_fact() -> None:
+    """Clang states no size for ``bool``; the ABI fixes it."""
+    void = call_signature_of(_fn(), linkage_reliable=True)
+    for spelling, status in (
+        ("bool", AxisStatus.PRESERVED),
+        ("_Bool", AxisStatus.PRESERVED),
+        ("Status", AxisStatus.UNKNOWN),
+    ):
+        new = call_signature_of(_fn(return_type=spelling), linkage_reliable=True)
+        assert assess_call_interface(void, new, SYSV_AMD64).status is status
+
+
 def test_stack_passed_arguments_are_unknown() -> None:
     seven = tuple(ArgSlot(f"p{i}", Rep.I64) for i in range(7))
     sig = CallSignature(seven, RetShape.VOID, False)

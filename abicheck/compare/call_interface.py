@@ -234,7 +234,7 @@ def call_signature_of(
         size,
         shape is None
         and fn.return_pointer_depth == 0
-        and returns_scalar_register(fn.return_type_abi_fact),
+        and returns_scalar_register(fn.return_type_abi_fact, fn.return_type),
     )
 
 

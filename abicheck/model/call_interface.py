@@ -285,14 +285,19 @@ _REGISTER_RESULTS = frozenset(
 )
 
 
-def returns_scalar_register(abi_fact: Fact[AbiFundamental] | None) -> bool:
+def returns_scalar_register(
+    abi_fact: Fact[AbiFundamental] | None, spelling: str
+) -> bool:
     """Whether a result comes back in ``rax`` or ``xmm0``, whatever its form.
 
     Wider than :func:`ret_shape_of`: a caller that reads no result needs to
     know only that both registers are its own to lose (psABI 3.2.3) and that no
     hidden pointer is expected. ``long double`` is left out: an x87 result has
-    to be popped by the caller.
+    to be popped by the caller. Clang states no layout for ``bool``, whose
+    result is one byte in ``al`` in this ABI.
     """
+    if abi_fact is None and spelling in ("bool", "_Bool"):
+        return True
     fact = _present(abi_fact)
     return (
         fact is not None
