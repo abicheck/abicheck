@@ -34,6 +34,7 @@ from .template_instances import TemplateInstances
 from .template_layout import TemplateLayouts
 from .template_rows import (
     CLASS_SPECIALIZATIONS,
+    add_function_head,
     merge_parameters,
     parameter_kinds,
     template_body,
@@ -109,6 +110,30 @@ def _base_name(spelled: str) -> str:
     return spelled.partition("<")[0].removeprefix("typename ").strip().lstrip(":")
 
 
+def _function_name(node: dict[str, Any]) -> str:
+    if node.get("kind") == "CXXConstructorDecl":
+        return CONSTRUCTOR
+    return str(node.get("name") or "")
+
+
+def _parameters(
+    node: dict[str, Any], levels: tuple[tuple[str, ...], ...]
+) -> tuple[list[str], str]:
+    """The parameter types of a function, and its qualifiers with a space before
+    each."""
+    parameters = [
+        positional_spelling(_type_text(c), levels)
+        for c in ast_inner(node)
+        if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
+    ]
+    qualifiers = _function_qualifiers(_type_text(node))
+    return parameters, "".join(
+        f" {word}"
+        for word in qualifiers.replace("&&", " && ").split()
+        if word in {"const", "volatile", "&", "&&"}
+    )
+
+
 class _Collector:
     def __init__(self, root: dict[str, Any]) -> None:
         self.entries: list[SourceNameEntry] = []
@@ -117,6 +142,9 @@ class _Collector:
         self._ids: dict[str, Member] = {}
         self._namespaces: dict[str, str] = {}
         self._functions: dict[str, tuple[list[Any], str]] = {}
+        self._heads: dict[str, tuple[dict[str, list[list[list[str]]]], str]] = {}
+        #: Function template declarations -> ``(scope, access)``.
+        self._declared: dict[str, tuple[tuple[str, ...], str]] = {}
         self._variables: dict[str, tuple[dict[str, str], str]] = {}
         self._specializations: dict[str, tuple[dict[str, str], str]] = {}
         self._bodies: dict[str, tuple[dict[str, str], str]] = {}
@@ -142,6 +170,11 @@ class _Collector:
         ):
             for name, (values, file) in tables.items():
                 self._add(family + name, json.dumps(values, sort_keys=True), file)
+        for name, (heads, file) in self._heads.items():
+            ordered = {parameters: sorted(rows) for parameters, rows in heads.items()}
+            self._add(
+                keys.TEMPLATE_HEAD + name, json.dumps(ordered, sort_keys=True), file
+            )
 
     def _add(self, key: str, value: str, file: str) -> None:
         if file and not is_builtin_file(file):
@@ -167,7 +200,7 @@ class _Collector:
         children = ast_inner(node)
         child_scope, child_mode, child_levels = scope, "off", levels
         if mode == "namespace":
-            self._layouts.declare(node, file)
+            self._layouts.declare(node, scope, file)
             self._instances.declare(node, "::".join((*scope, name)), file)
         if mode != "off" and access == "public" or mode == "record":
             child_scope, child_mode, child_levels = self._declaration(
@@ -307,6 +340,15 @@ class _Collector:
         if pattern is None:
             return
         if kind == "FunctionTemplateDecl":
+            declared = self._declared.get(
+                str(node.get("previousDecl")), (scope, access)
+            )
+            self._declared[str(node.get("id"))] = declared
+            if declared[0] != scope:
+                # The definition of a member, outside its class. Its own row is
+                # the declaration's, which spells the parameters of the class.
+                self._body(pattern, declared, file, inner)
+                return
             self._function(
                 pattern, scope, file, access, mode, inner, node, template=True
             )
@@ -314,7 +356,7 @@ class _Collector:
         qualified = "::".join((*scope, name))
         self._remember(node, "type", "::".join(scope), name, "", access)
         if kind == "ClassTemplateDecl":
-            self._instances.owner(node, qualified)
+            self._instances.owner(node, qualified, file)
             self._record(pattern, qualified, file)
             self._class_template(pattern, qualified, scope, name, file, access, inner)
             if access == "public" and pattern.get("completeDefinition"):
@@ -420,6 +462,22 @@ class _Collector:
         if (record := self._classes.get(owner)) is not None:
             record.members[name].append((kind, params, symbol, access))
 
+    def _body(
+        self,
+        node: dict[str, Any],
+        declared: tuple[tuple[str, ...], str],
+        file: str,
+        levels: tuple[tuple[str, ...], ...],
+    ) -> None:
+        """The fingerprint of a public templated function's body, if it has one."""
+        scope, access = declared
+        body = template_body(node, levels, file) if access == "public" else None
+        if body is not None:
+            qualified = "::".join((*scope, _function_name(node)))
+            parameters, suffix = _parameters(node, levels)
+            bodies, _ = self._bodies.setdefault(qualified, ({}, file))
+            bodies[f"({', '.join(parameters)}){suffix}"] = body
+
     def _function(
         self,
         node: dict[str, Any],
@@ -435,21 +493,11 @@ class _Collector:
         if node.get("isImplicit"):
             return
         owner = "::".join(scope)
-        constructor = node.get("kind") == "CXXConstructorDecl"
-        name = CONSTRUCTOR if constructor else str(node.get("name") or "")
+        name = _function_name(node)
+        constructor = name == CONSTRUCTOR
         if not name:
             return
-        parameters = [
-            positional_spelling(_type_text(c), levels)
-            for c in ast_inner(node)
-            if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
-        ]
-        qualifiers = _function_qualifiers(_type_text(node))
-        suffix = "".join(
-            f" {word}"
-            for word in qualifiers.replace("&&", " && ").split()
-            if word in {"const", "volatile", "&", "&&"}
-        )
+        parameters, suffix = _parameters(node, levels)
         params = f"({', '.join(parameters)}){suffix}"
         self._remember(
             {**declaration, "mangledName": undecorated_symbol(node)},
@@ -510,8 +558,9 @@ class _Collector:
             rows, _ = self._functions.setdefault(qualified, ([], file))
             if row not in rows:
                 rows.append(row)
-            if (body := template_body(node, levels, file)) is not None:
-                self._bodies.setdefault(qualified, ({}, file))[0][params] = body
+            heads, _ = self._heads.setdefault(qualified, ({}, file))
+            add_function_head(heads.setdefault(params, []), declaration, node, levels)
+            self._body(node, (scope, access), file, levels)
 
     def _alias(
         self,

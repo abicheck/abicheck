@@ -10,8 +10,15 @@ alignment depends on, there is no digest: unknown is not equal.
 
 Names are resolved by their last component to every declaration of that name at
 namespace scope. That joins more than C++ lookup would, which can only make two
-digests differ. A toolchain declaration counts by its place, ``std::`` names by
-their spelling.
+digests differ, as long as whatever tells lookup which of them to take is in the
+digest too: the namespace of each, which namespaces are inline or named by a
+using-directive, and, for a name of several namespaces, how many of its
+declarations a use follows. A toolchain declaration counts by its place,
+``std::`` names by their spelling.
+
+An instance also depends on its arguments: ``T::V`` and ``T::count`` are members
+of whatever ``T`` is. The ``type-layout`` rows hold a digest per type that can be
+one, over all of its declaration that a template can ask about.
 """
 
 from __future__ import annotations
@@ -21,7 +28,7 @@ import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 from ....model import source_name_table as keys
 from ...declaration_provenance import is_system_header
@@ -42,8 +49,12 @@ Levels = tuple[tuple[str, ...], ...]
 
 _WORD = re.compile(r"\btype-param[-\d]+|\bstd(?:\s*::\s*\w+)+|[A-Za-z_]\w*")
 _NO_DECLARATION = ("std::", "type-param")
-#: Spellings whose meaning is an expression this module does not read.
-_OPAQUE_TYPE = re.compile(r"\bdecltype\b|\btypeof\b|\{|<dependent type>")
+#: Spellings whose meaning is an expression this module does not read, a call or
+#: ``P()`` among them: clang writes a space before a function type's parameters.
+_OPAQUE_TYPE = re.compile(
+    r"\bdecltype\b|\btypeof\b|\{|<dependent type>|>\("
+    r"|(?<!\bsizeof)(?<!\balignof)(?<=\w)\("
+)
 _FUNCTIONS = frozenset({"FunctionDecl", "CXXMethodDecl", "CXXConversionDecl"})
 _STRUCTORS = frozenset({"CXXConstructorDecl", "CXXDestructorDecl"})
 _ALIASES = frozenset({"TypedefDecl", "TypeAliasDecl"})
@@ -51,6 +62,12 @@ _TEMPLATES = frozenset(
     {"ClassTemplateDecl", "TypeAliasTemplateDecl", "VarTemplateDecl"}
 )
 _PATTERNS = _ALIASES | {"CXXRecordDecl", "VarDecl"}
+#: What a type argument can name.
+_ARGUMENTS = (
+    _ALIASES
+    | CLASS_SPECIALIZATIONS
+    | {"CXXRecordDecl", "EnumDecl", "ClassTemplateDecl", "TypeAliasTemplateDecl"}
+)
 #: Attributes that move a member, and ones that cannot.
 _LAYOUT_ATTRIBUTES = frozenset({"PackedAttr", "NoUniqueAddressAttr", "TrivialABIAttr"})
 _NEUTRAL_ATTRIBUTES = frozenset(
@@ -153,10 +170,16 @@ def _hash(parts: Iterable[str]) -> str:
 
 
 class _Writer:
-    """Writes one declaration's layout facts into a :class:`_Text`."""
+    """Writes one declaration's layout facts into a :class:`_Text`.
 
-    def __init__(self) -> None:
+    With *members_too* it also writes what only a template that has the class as
+    an argument can see: the types of its functions. A template that calls one
+    is not read itself.
+    """
+
+    def __init__(self, *, members_too: bool = False) -> None:
         self.text = _Text()
+        self._members_too = members_too
 
     def type(self, spelled: str, levels: Levels) -> None:
         spelled = unnamed_spelling(positional_spelling(spelled, levels))
@@ -254,6 +277,9 @@ class _Writer:
             # do not move a member.
             spelled = positional_spelling(_type_of(node), levels) if special else name
             self.text.parts.append(f"{kind} {spelled} {' '.join(flags)}")
+        if self._members_too:
+            self.text.parts.append(name)
+            self.type(_type_of(node), levels)
 
     def members(self, node: dict[str, Any], levels: Levels) -> None:
         for base in node.get("bases") or ():
@@ -416,20 +442,30 @@ def _virtual_functions(pattern: dict[str, Any], levels: Levels) -> list[str]:
     return out
 
 
+class _Declared(NamedTuple):
+    node: dict[str, Any]
+    scope: str
+    #: How many declarations came before it.
+    place: int
+    file: str
+
+
 class TemplateLayouts:
     """Collects the namespace-scope declarations of one translation unit."""
 
     def __init__(self) -> None:
-        self._declared: dict[str, list[dict[str, Any]]] = {}
+        self._declared: dict[str, list[_Declared]] = {}
+        self._place = 0
         self._toolchain: dict[str, set[str]] = {}
         self._system: dict[str, bool] = {}
         self._directives: set[str] = set()
         self._unnamed: dict[str, Any] | None = None
-        #: ``(name, "" or the written arguments)`` -> ``(node, levels, file)``.
-        self._templates: dict[tuple[str, str], tuple[dict[str, Any], Levels, str]] = {}
+        #: ``(name, "" or the written arguments)`` -> its definition.
+        self._templates: dict[tuple[str, str], tuple[_Declared, Levels]] = {}
 
-    def declare(self, node: dict[str, Any], file: str) -> None:
+    def declare(self, node: dict[str, Any], scope: tuple[str, ...], file: str) -> None:
         """A declaration at namespace scope."""
+        self._place += 1
         kind, name = str(node.get("kind")), _leaf(str(node.get("name") or ""))
         if not file or not kind.endswith("Decl"):
             return
@@ -437,20 +473,24 @@ class TemplateLayouts:
         if system is None:
             system = self._system[file] = is_system_header(file)
         if kind == "NamespaceDecl":
+            if node.get("isInline"):
+                self._directives.add("inline " + "::".join((*scope, name)))
             # The members of an unnamed one are declared here, too.
             for child in () if name else _children(node):
-                self.declare(child, file)
+                self.declare(child, scope, file)
         elif system:
             if name:
                 line = (node.get("loc") or {}).get("line")
                 self._toolchain.setdefault(name, set()).add(f"{file}:{line}")
         elif kind == "UsingDirectiveDecl":
             target = (node.get("nominatedNamespace") or {}).get("name")
-            self._directives.add(str(target))
+            self._directives.add(f"{'::'.join(scope)} {target}")
         else:
-            self._declare_named(node, kind, name)
+            declared = _Declared(node, "::".join(scope), self._place, file)
+            self._declare_named(declared, kind, name)
 
-    def _declare_named(self, node: dict[str, Any], kind: str, name: str) -> None:
+    def _declare_named(self, declared: _Declared, kind: str, name: str) -> None:
+        node = declared.node
         if kind in CLASS_SPECIALIZATIONS and not is_written_specialization(node):
             return  # an explicit instantiation repeats its pattern
         if _is_forward(node):
@@ -461,30 +501,32 @@ class TemplateLayouts:
         if not name and kind in {"CXXRecordDecl", "EnumDecl"}:
             self._unnamed = node
         for each in names - {""}:
-            self._declared.setdefault(each, []).append(node)
+            self._declared.setdefault(each, []).append(declared)
             spelled = _type_of(node)
             if self._unnamed is not None and unnamed_spelling(spelled) != spelled:
                 # ``typedef struct { ... } name;`` defines what it names.
-                self._declared[each].append(self._unnamed)
+                self._declared[each].append(declared._replace(node=self._unnamed))
 
     def template(
         self, name: str, arguments: str, node: dict[str, Any], levels: Levels, file: str
     ) -> None:
         """A complete definition of the class template *name*: its declaration,
         or the specialization written for *arguments*."""
-        self._templates.setdefault((name, arguments), (node, levels, file))
+        declared = _Declared(node, name.rpartition("::")[0], self._place, file)
+        self._templates.setdefault((name, arguments), (declared, levels))
 
     def rows(self) -> list[tuple[str, str, str]]:
         """The rows of every template; an unknown layout has no digest."""
         written: dict[tuple[str, str], _Text] = {}
-        for key, (node, levels, _) in self._templates.items():
+        for key, (declared, levels) in self._templates.items():
             writer = _Writer()
             try:
-                writer.declaration(node, levels)
+                writer.declaration(declared.node, levels)
             except _Unreadable:
                 continue
             # A member template can name anything its class declares.
             writer.text.names |= set(key[0].split("::")[:-1])
+            writer.text.parts += self._lookups(writer.text.names, declared.place)
             written[key] = writer.text
         nodes, functions = self._name_graph(
             {name for text in written.values() for name in text.names}
@@ -497,10 +539,10 @@ class TemplateLayouts:
         digests = _closure_digests(nodes)
         tables: dict[str, tuple[dict[str, str], str]] = {}
         out: list[tuple[str, str, str]] = []
-        for (name, arguments), (node, levels, file) in self._templates.items():
-            table, _ = tables.setdefault(name, ({}, file))
+        for (name, arguments), (declared, levels) in self._templates.items():
+            table, _ = tables.setdefault(name, ({}, declared.file))
             if not arguments:
-                out += self._stated(name, node, levels, file)
+                out += self._stated(name, declared.node, levels, declared.file)
             layout = written.get((name, arguments))
             if layout is None or layout.names & functions:
                 continue
@@ -512,6 +554,36 @@ class TemplateLayouts:
         for name, (table, file) in tables.items():
             layouts = json.dumps(table, sort_keys=True)
             out.append((keys.TEMPLATE_LAYOUT + name, layouts, file))
+        return out + self._argument_rows() if tables else out
+
+    def _argument_rows(self) -> list[tuple[str, str, str]]:
+        """The rows of the types a class template can have as an argument."""
+        nodes, functions = self._name_graph(set(self._declared), members_too=True)
+        for entry in nodes.values():
+            if entry.names & functions:
+                entry.known = False
+        digests = _closure_digests(nodes)
+        scopes = sorted(self._directives)
+        return [
+            (
+                keys.TYPE_LAYOUT + name,
+                _hash([digest, *scopes]) if (digest := digests.get(name)) else "",
+                declarations[0].file,
+            )
+            for name, declarations in self._declared.items()
+            if any(d.node.get("kind") in _ARGUMENTS for d in declarations)
+        ]
+
+    def _lookups(self, names: Iterable[str], place: int) -> list[str]:
+        """Which declarations a use at *place* can see, of each of *names* that
+        several namespaces declare. An inner one hides an outer one only from
+        its own declaration on."""
+        out = []
+        for name in sorted(names):
+            declarations = self._declared.get(name, ())
+            if len({d.scope for d in declarations}) > 1:
+                seen = [d.scope for d in declarations if d.place < place]
+                out.append(f"sees {name}: {seen}")
         return out
 
     @staticmethod
@@ -539,7 +611,9 @@ class TemplateLayouts:
             if stated
         ]
 
-    def _name_graph(self, wanted: set[str]) -> tuple[dict[str, _Node], set[str]]:
+    def _name_graph(
+        self, wanted: set[str], *, members_too: bool = False
+    ) -> tuple[dict[str, _Node], set[str]]:
         """Every name reachable from *wanted*, and the functions found there."""
         nodes: dict[str, _Node] = {}
         functions: set[str] = set()
@@ -549,13 +623,14 @@ class TemplateLayouts:
             if name in nodes or not (name in self._declared or name in self._toolchain):
                 continue
             entry = nodes[name] = _Node(texts=set(self._toolchain.get(name, ())))
-            for node in self._declared.get(name, ()):
-                writer = _Writer()
+            for node, scope, place, _ in self._declared.get(name, ()):
+                writer = _Writer(members_too=members_too)
                 try:
                     writer.declaration(node, ())
                 except _Unreadable:
                     entry.known = False
-                entry.texts.add(_hash(writer.text.parts))
+                seen = self._lookups(writer.text.names, place)
+                entry.texts.add(_hash([scope, *writer.text.parts, *seen]))
                 entry.names |= writer.text.names
                 functions |= writer.text.functions
             pending += entry.names
