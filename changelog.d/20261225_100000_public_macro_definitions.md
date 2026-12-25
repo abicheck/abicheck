@@ -13,6 +13,10 @@
   (`COMPATIBLE`). The release number of the library (`LIB_VERSION`,
   `LIB_VERSION_MAJOR`) reads the new kind `public_macro_version_changed`
   (`COMPATIBLE`), while an ABI, API or protocol number stays a value change.
-  Export and calling decorations are not compared here. When sources are also
-  replayed, the header finding is the one that is kept. Create new snapshots on
-  both sides to use this.
+  Export decorations are not compared here; a macro that gives declarations
+  another calling convention is a value change. Create new snapshots on both
+  sides to use this.
+- **Source replay judges a macro as the header comparison does.** It compared
+  the replacement text, so `4` to `(2 + 2)` read `API_BREAK` with `--sources` and
+  no change without. A macro whose name became a function, a constant or an
+  enumerator reads `public_macro_expansion_changed`, not `public_macro_removed`.

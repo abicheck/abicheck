@@ -74,6 +74,7 @@ def test_l4_closure_equals_direct_source_diff_references():
             buildsource / "source_provenance_diff.py",
             buildsource / "concept_diff.py",
             buildsource / "template_signature.py",
+            ROOT / "abicheck" / "compare" / "macro_definition_change.py",
         ]
     )
     assert set(l4) == direct
