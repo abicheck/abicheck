@@ -49,10 +49,10 @@ TEMPLATE_CLASS = "template-class "
 TEMPLATE_PARAMETERS = "template-params "
 #: ``<class template>`` -> JSON ``{arguments: members}`` of the partial and
 #: explicit specializations the headers define; members are a JSON list of
-#: ``[kind, name, spelling]``, and :data:`HIDDEN` precedes the kind of one that is
+#: ``[kind, name, spelling]``, and :data:`HIDDEN_MEMBER` precedes the kind of one that is
 #: not public. An ``other`` member only states its name.
 TEMPLATE_SPECIALIZATIONS = "template-specializations "
-HIDDEN = "hidden "
+HIDDEN_MEMBER = "hidden "
 #: ``<function template, or member of a class template>`` -> ``"1"`` when the
 #: header defines it, so a client instantiates it, ``""`` when it only declares it.
 TEMPLATE_DEFINED = "template-defined "
@@ -174,12 +174,18 @@ def specialized_name(value: str) -> tuple[str, bool, bool]:
     return template, name != value, template != name
 
 
+def specialization_members(body: str) -> list[tuple[str, str, str]]:
+    """``(kind, name, spelling)`` of each member in a body of a
+    :data:`TEMPLATE_SPECIALIZATIONS` row."""
+    return [(kind, name, spelled) for kind, name, spelled in json.loads(body)]
+
+
 def public_members(body: str) -> tuple[set[str], bool]:
     """``(public names, whether there are bases)`` of a body in a
     :data:`TEMPLATE_SPECIALIZATIONS` row."""
-    members = [(kind, name) for kind, name, _ in json.loads(body)]
+    members = [(kind, name) for kind, name, _ in specialization_members(body)]
     return (
-        {n for k, n in members if k not in ("base", "body") and HIDDEN not in k},
+        {n for k, n in members if k not in ("base", "body") and HIDDEN_MEMBER not in k},
         any(kind == "base" for kind, _ in members),
     )
 

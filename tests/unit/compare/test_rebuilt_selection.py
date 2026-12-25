@@ -24,6 +24,7 @@ from abicheck.model import (
     Visibility,
     source_name_table as keys,
 )
+from abicheck.model.change_catalog.registry import Verdict
 
 _SYMBOL = "_Z1fIiEiT_"
 
@@ -76,7 +77,7 @@ def _class(*constructors: list[Param], converts: bool = False) -> AbiSnapshot:
         library="l",
         version="1",
         functions=functions,
-        types=[RecordType(name="S", kind="struct")],
+        types=[RecordType(name="S", kind="struct", bases=[], virtual_bases=[])],
         from_headers=True,
     )
 
@@ -111,6 +112,30 @@ def test_a_list_constructor_takes_old_braces(
 ) -> None:
     found = list(added_list_constructors(_class(*old), _class(*old, new)))
     assert len(found) == reported
+
+
+@pytest.mark.parametrize(
+    ("old", "element", "rejects"),
+    [
+        (["double"], "int", True),
+        (["const double &"], "int", True),
+        (["int", "unsigned int"], "int", True),
+        (["float"], "double", False),
+        (["double"], "float", True),
+        (["int"], "double", True),
+        (["short", "int"], "long", False),
+        # A list cannot take the pointer, so these braces still mean the old one.
+        (["double", "char *"], "int", False),
+        (["char *"], "int", False),
+    ],
+)
+def test_a_list_that_would_narrow_rejects_the_braces(
+    old: list[str], element: str, rejects: bool
+) -> None:
+    before = [Param(f"p{i}", spelled) for i, spelled in enumerate(old)]
+    added = _list(f"std::initializer_list<{element}>")
+    (change,) = added_list_constructors(_class(before), _class(before, added))
+    assert (change.effective_verdict is Verdict.API_BREAK) is rejects
 
 
 def test_a_conversion_makes_a_copy_an_element() -> None:

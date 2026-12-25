@@ -317,6 +317,6 @@ def written_specialization(
             access = str(child.get("access") or access)
         for member in _member(child, own, file):
             if access != "public" and member[0] != "body":
-                member[0] = keys.HIDDEN + member[0]
+                member[0] = keys.HIDDEN_MEMBER + member[0]
             members.append(member)
     return ", ".join(specialization_arguments(node, own)), json.dumps(members)

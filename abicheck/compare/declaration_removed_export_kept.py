@@ -9,29 +9,64 @@ names the function stops compiling. That is a source break, so the finding is
 graded ``API_BREAK``, not the kind's ``BREAKING`` default.
 
 "Provably" means NEW's export table was read and lists the symbol; an unread
-table proves nothing, so every removal keeps BREAKING.
+table proves nothing, so every removal keeps BREAKING. So does the removal of a
+class template's member while the template stays with a layout not proven to be
+the old one (``extern template struct A<int>;`` dropped and a field of ``A``
+moved): the symbol then works on an object the consumer laid out otherwise. The
+same holds for an instance whose deduced return type may be another.
 """
 
 from __future__ import annotations
 
 from ..elf_symbol_filter import FUNCTION_SYMBOL_TYPES, exported_symbol_names
-from ..model import AbiSnapshot, Function
+from ..model import AbiSnapshot, Function, source_name_table as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from .aggregate_initialization import lost_aggregate_initialization
 from .constructor_replacement import pair_constructor_replacements
+from .deduced_returns import deduced_return_may_differ
 from .edge_query import export_table_covered
 from .header_overloads import lost_header_overloads
 from .instantiation_replacement import pair_instantiation_replacements
 from .parameter_replacement import pair_parameter_replacements
 from .rebuilt_selection import added_list_constructors
+from .template_instance_absence import member_owner
+from .template_layouts import KeptLayouts
 
 __all__ = ["finish_function_changes", "grade_declaration_removed_export_kept"]
 
 
+class _UnprovenInstances:
+    """The removed template instances whose surviving export may not be what an
+    old client calls: the class template of a member stays in the headers with
+    no proof that its instances keep their layout, or the return type is deduced
+    from a body that changed."""
+
+    def __init__(self, old: AbiSnapshot | None, new: AbiSnapshot) -> None:
+        tables = (
+            old.cxx_source_names if old is not None else None,
+            new.cxx_source_names,
+        )
+        self._tables = tables
+        self._returns = {
+            f.mangled: f for f in (old.declarations.functions if old else ())
+        }
+        layouts = [keys.family_rows(t or {}, keys.TEMPLATE_LAYOUT) for t in tables]
+        self._stay = layouts[0].keys() & layouts[1].keys()
+        self._kept = KeptLayouts(*tables)
+
+    def may_differ(self, symbol: str) -> bool:
+        function = self._returns.get(symbol)
+        if function and deduced_return_may_differ(function, *self._tables):
+            return True
+        if not self._stay or (owner := member_owner(symbol)) is None:
+            return False
+        return owner.partition("<")[0] in self._stay and not self._kept.keeps(owner)
+
+
 def grade_declaration_removed_export_kept(
-    changes: list[Change], new: AbiSnapshot
+    changes: list[Change], new: AbiSnapshot, old: AbiSnapshot | None = None
 ) -> list[Change]:
     """*changes* with each ``func_removed`` whose symbol NEW still exports
     graded ``API_BREAK`` (disclosed via ``modulation_reason``, ADR-025 D4.1).
@@ -41,11 +76,13 @@ def grade_declaration_removed_export_kept(
     if new.elf is None or not export_table_covered(new, "elf"):
         return changes
     new_exports = exported_symbol_names(new.elf, FUNCTION_SYMBOL_TYPES)
+    unproven = _UnprovenInstances(old, new)
     for change in changes:
         if (
             change.kind is ChangeKind.FUNC_REMOVED
             and change.effective_verdict is None
             and change.symbol in new_exports
+            and not unproven.may_differ(change.symbol)
         ):
             change.effective_verdict = Verdict.API_BREAK
             change.modulation_reason = "declaration_removed_export_kept"
@@ -71,6 +108,7 @@ def finish_function_changes(
             pair_parameter_replacements(changes, old, new), old, new
         ),
         new,
+        old,
     )
     return pair_instantiation_replacements(
         graded,

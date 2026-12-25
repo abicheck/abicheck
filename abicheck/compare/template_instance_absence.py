@@ -80,10 +80,10 @@ Three producers can prove it; either suffices, and of the first and last
   ``PRESENT(False)``): instantiated from the primary template, still declared
   when the new graph has a ``type://<template>`` node;
 * the header source-name tables (``model/source_name_table``): the class
-  template and every specialization of it the old header wrote provably keep
-  their layout (``same_layout_templates``), so whichever of them the instance
-  came from still describes the client's object. This covers an explicit
-  instantiation too;
+  template, every specialization of it the old header wrote and the arguments
+  provably keep their layout (``KeptLayouts``), so whichever of them the
+  instance came from still describes the client's object. This covers an
+  explicit instantiation too;
 * the clang template graph (``instantiated_from`` on the old
   ``template_instantiation`` node, read from the AST's structure, so a
   macro-produced class-head is covered): from the primary, as above, or from
@@ -98,7 +98,7 @@ template), and a non-template class all keep the existing removal path.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from ..demangle import demangle
@@ -120,13 +120,14 @@ from ..model.surface_facts import (
     surface_fact_summary,
     visibility_label,
 )
+from .deduced_returns import deduced_return_may_differ
 from .edge_query import ObservedExportTable
 from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
 )
 from .folded_structors import described_as_variant
 from .public_surface import observed_exports
-from .template_layouts import same_layout_templates
+from .template_layouts import KeptLayouts
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -390,7 +391,7 @@ class TemplateInstanceAbsence:
         self._declared: dict[str, frozenset[str]] | None = None
         self._old_declared: dict[str, frozenset[str]] | None = None
         self._vanished: frozenset[str] | None = None
-        self._kept: frozenset[str] | None = None
+        self._kept: KeptLayouts | None = None
         self._folded: Callable[[str], bool] | None = None
 
     def _export_table(self, types: frozenset[str]) -> ObservedExportTable:
@@ -449,14 +450,17 @@ class TemplateInstanceAbsence:
             return True
         return old <= new
 
-    def _templates_kept(self) -> frozenset[str]:
-        """Class templates whose instances provably keep their layout."""
+    def _source_names(
+        self,
+    ) -> tuple[Mapping[str, str] | None, Mapping[str, str] | None]:
+        old = self._old.cxx_source_names if self._old is not None else None
+        return old, self._new.cxx_source_names
+
+    def layout_kept(self, specialization: str) -> bool:
+        """Whether *specialization* provably has one layout on both sides."""
         if self._kept is None:
-            self._kept = same_layout_templates(
-                self._old.cxx_source_names if self._old is not None else None,
-                self._new.cxx_source_names,
-            )
-        return self._kept
+            self._kept = KeptLayouts(*self._source_names())
+        return self._kept.keeps(specialization)
 
     def _measured_on_both_sides(self, specialization: str) -> bool:
         """Whether record comparisons judge the layout of *specialization*."""
@@ -484,13 +488,12 @@ class TemplateInstanceAbsence:
                     if not uninstantiated(self._new, t)
                 }
                 origins = _graph_origins(self._old)
-                kept = self._templates_kept()
                 for record in self._old.declarations.types:
                     spelling = _specialization_spelling(record)
                     template = _template_of(spelling)
                     if template is None or spelling in still_enumerated:
                         continue
-                    if template in kept:
+                    if self.layout_kept(spelling):
                         vanished.add(spelling)
                         continue
                     proven = _proven_origin(record, origins.get(spelling))
@@ -558,12 +561,12 @@ class TemplateInstanceAbsence:
             is not EdgeAnswer.PRESENT
         ):
             return False
+        if deduced_return_may_differ(f_old, *self._source_names()):
+            return False
         parsed, scope = _spellings(mangled)
         owner = _member_owner_of(mangled, parsed, scope)
         if owner is not None:
-            return _template_of(
-                owner
-            ) in self._templates_kept() or self._measured_on_both_sides(owner)
+            return self.layout_kept(owner) or self._measured_on_both_sides(owner)
         stem = _primary_stem_of(parsed)
         if stem is None or parsed is None:
             return False

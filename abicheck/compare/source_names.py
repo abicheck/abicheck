@@ -8,7 +8,7 @@ did not model the table (``None``) proves nothing, so nothing is reported.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Set
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING
@@ -23,16 +23,28 @@ from .rebuilt_selection import (
     added_function_specializations,
     added_template_list_constructors,
 )
-from .retargeted_template_use import instance_unmatched, unresolved_alias_use
+from .retargeted_template_use import (
+    instance_unmatched,
+    is_template_instance,
+    unresolved_alias_use,
+)
 from .special_members import lost_special_members
+from .specialization_aliases import specialized_aliases
 from .template_declarations import (
     body_changes,
     finding as _finding,
     parameter_changes,
+    record_name,
     specialization_changes,
     template_additions,
 )
-from .template_functions import TemplateDefaultsTable, template_function_changes
+from .template_functions import (
+    OverloadContext,
+    Signature,
+    TemplateDefaultsTable,
+    template_function_changes,
+)
+from .template_heads import function_head_changes, function_heads
 from .template_layouts import template_layout_changes, template_pattern
 
 if TYPE_CHECKING:
@@ -392,6 +404,66 @@ def _variable_templates(old: _Side, new: _Side) -> Iterator[Change]:
             )
 
 
+def _plain_overloads(side: _Side, name: str) -> list[Signature]:
+    """The functions called *name* that are no templates."""
+    return [
+        Signature(
+            f.return_type,
+            tuple(p.type + ("=" if p.default is not None else "") for p in f.params),
+            "",
+        )
+        for f in side.functions.values()
+        if callable_key(f) == name and not is_template_instance(f)
+    ]
+
+
+def _alias_targets(
+    old: _Side, new: _Side, gone: Set[str]
+) -> Iterator[tuple[str, str, str | None]]:
+    """``(name, old target, new target or None)`` of each changed alias."""
+    aliases = new.rows(keys.TEMPLATE_ALIAS)
+    for name, target in sorted(old.rows(keys.TEMPLATE_ALIAS).items()):
+        current = aliases.get(name)
+        if current == target or name.rpartition("::")[0] in gone:
+            continue
+        if current is None and (
+            new.declares(name) or _inherited(name, keys.TEMPLATE_ALIAS, new)
+        ):
+            continue
+        yield name, target, current
+    yield from specialized_aliases(old.table, new.table)
+
+
+def _template_aliases(old: _Side, new: _Side, gone: Set[str]) -> Iterator[Change]:
+    for name, target, current in _alias_targets(old, new, gone):
+        if current is None:
+            yield _finding(
+                ChangeKind.TYPEDEF_REMOVED,
+                name,
+                f"Alias {name} was removed",
+                target,
+                None,
+            )
+            continue
+        change = _finding(
+            ChangeKind.TYPEDEF_BASE_CHANGED,
+            name,
+            f"Alias {name} changed its target: {target} -> {current}",
+            target,
+            current,
+        )
+        if (use := unresolved_alias_use(old, new, name)) is None:
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "typedef_base_changed.template_pattern"
+            change.modulation_reason = (
+                "An alias of a template is no part of a binary, and no "
+                "declaration of the library leaves a use of it unresolved."
+            )
+        else:
+            change.description += f"; {use} is declared with it"
+        yield change
+
+
 def _templates(old: _Side, new: _Side) -> Iterator[Change]:
     if any(keys.TEMPLATES_MODELLED not in side.table for side in (old, new)):
         return
@@ -417,42 +489,19 @@ def _templates(old: _Side, new: _Side) -> Iterator[Change]:
             name,
             value,
             functions.get(name),
-            (old.template_defaults, new.template_defaults),
-            partial(instance_unmatched, old, new, name),
+            OverloadContext(
+                (old.template_defaults, new.template_defaults),
+                (
+                    function_heads(old.table.get(keys.TEMPLATE_HEAD + name)),
+                    function_heads(new.table.get(keys.TEMPLATE_HEAD + name)),
+                ),
+                partial(instance_unmatched, old, new, name),
+                partial(_plain_overloads, old, name),
+            ),
         )
-    aliases = new.rows(keys.TEMPLATE_ALIAS)
-    for name, target in sorted(old.rows(keys.TEMPLATE_ALIAS).items()):
-        current = aliases.get(name)
-        if current == target or name.rpartition("::")[0] in gone:
-            continue
-        if current is None:
-            if new.declares(name) or _inherited(name, keys.TEMPLATE_ALIAS, new):
-                continue
-            yield _finding(
-                ChangeKind.TYPEDEF_REMOVED,
-                name,
-                f"Alias {name} was removed",
-                target,
-                None,
-            )
-        else:
-            change = _finding(
-                ChangeKind.TYPEDEF_BASE_CHANGED,
-                name,
-                f"Alias {name} changed its target: {target} -> {current}",
-                target,
-                current,
-            )
-            if (use := unresolved_alias_use(old, new, name)) is None:
-                change.effective_verdict = Verdict.API_BREAK
-                change.modulation_rule = "typedef_base_changed.template_pattern"
-                change.modulation_reason = (
-                    "An alias of a template is no part of a binary, and no "
-                    "declaration of the library leaves a use of it unresolved."
-                )
-            else:
-                change.description += f"; {use} is declared with it"
-            yield change
+    recorded = frozenset(map(record_name, new.functions.values()))
+    yield from function_head_changes(old.table, new.table, recorded)
+    yield from _template_aliases(old, new, gone)
     yield from template_additions(old, new)
     if all(keys.SPECIALIZATIONS_MODELLED in side.table for side in (old, new)):
         yield from body_changes(old, new)

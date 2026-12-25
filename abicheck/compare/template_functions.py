@@ -11,7 +11,9 @@ names the function.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from itertools import chain
 from typing import NamedTuple
 
 from ..model.change import Change
@@ -20,13 +22,21 @@ from ..model.change_catalog.registry import Verdict
 from ..model.source_name_table import (
     CONSTRUCTOR,
     any_parameter,
+    binds_an_lvalue,
+    mandatory_parameters,
     parameter_marks,
     type_parameters,
 )
 from ..model.template_default_table import TemplateDefaults, template_default_key
 from .template_declarations import finding
+from .template_heads import Head
 
-__all__ = ["Signature", "TemplateDefaultsTable", "template_function_changes"]
+__all__ = [
+    "OverloadContext",
+    "Signature",
+    "TemplateDefaultsTable",
+    "template_function_changes",
+]
 
 TemplateDefaultsTable = Mapping[str, TemplateDefaults]
 
@@ -45,9 +55,37 @@ class Signature(NamedTuple):
         """The parameter types without the mark of a default argument."""
         return tuple(_type(p) for p in self.parameters)
 
+    @property
+    def key(self) -> str:
+        """The signature's name in the rows that describe an overload."""
+        qualifiers = f" {self.qualifiers}" if self.qualifiers else ""
+        return f"({', '.join(self.types)}){qualifiers}"
+
+    def takes(self, count: int) -> bool:
+        """Whether a call with *count* arguments can select it."""
+        mandatory = mandatory_parameters(self.parameters)
+        unbounded = any(parameter_marks(p)[1] for p in self.parameters)
+        return mandatory <= count and (unbounded or count <= len(self.parameters))
+
     def text(self, name: str) -> str:
         text = f"{name}({', '.join(self.types)})"
         return " ".join(filter(None, (self.result, text, self.qualifiers)))
+
+
+@dataclass(frozen=True)
+class OverloadContext:
+    """What the headers say about one overload set besides its signatures.
+
+    A pair holds the old side and the new one.
+    """
+
+    defaults: tuple[TemplateDefaultsTable | None, TemplateDefaultsTable | None]
+    heads: tuple[Mapping[str, list[Head]], Mapping[str, list[Head]]]
+    #: Whether the library may export an instance that has no record on the new
+    #: side.
+    instance_unmatched: Callable[[], bool]
+    #: The old functions of this name that are no templates.
+    plain_overloads: Callable[[], list[Signature]]
 
 
 def _type(parameter: str) -> str:
@@ -79,11 +117,14 @@ def _parameter_defaults(
     return (table or {}).get(template_default_key("function", f"{name}({function})"))
 
 
+def _sole_head(heads: Mapping[str, list[Head]], signature: Signature) -> Head | None:
+    """What the one template with this *signature* states besides it."""
+    found = heads.get(signature.key, [])
+    return found[0] if len(found) == 1 else None
+
+
 def _pack_takes_every_use(
-    name: str,
-    old: Signature,
-    new: Signature,
-    tables: tuple[TemplateDefaultsTable | None, TemplateDefaultsTable | None],
+    name: str, old: Signature, new: Signature, context: OverloadContext
 ) -> bool:
     """Whether *new*'s trailing pack provably takes what *old*'s last
     parameters took, written explicitly or deduced.
@@ -91,9 +132,18 @@ def _pack_takes_every_use(
     A pack deduces each element by itself. So every parameter it absorbs must
     have had a template parameter of its own, named nowhere else, with no
     default (``f(1, {})`` relies on one), and together these must be the last
-    template parameters in order (``f<int, long>`` fills them by position).
+    template parameters in order (``f<int, long>`` fills them by position). A
+    constraint on either declaration can tell the two apart.
     """
     if not new.parameters:
+        return False
+    was, now = (
+        _sole_head(side, signature)
+        for side, signature in zip(context.heads, (old, new), strict=True)
+    )
+    if was is None or now is None or was.flags != now.flags:
+        return False
+    if "constrained" in now.flags:
         return False
     element, pack, _ = parameter_marks(new.parameters[-1])
     head = new.parameters[:-1]
@@ -116,7 +166,7 @@ def _pack_takes_every_use(
     }
     before, after = (
         _parameter_defaults(name, signature, table)
-        for signature, table in zip((old, new), tables, strict=True)
+        for signature, table in zip((old, new), context.defaults, strict=True)
     )
     return (
         not elsewhere & set(absorbed)
@@ -145,6 +195,26 @@ def _takes_every_call(old: Signature, new: Signature) -> bool:
 
 def _only_gains_defaults(old: Signature, new: Signature) -> bool:
     return old.types == new.types and old.qualifiers == new.qualifiers
+
+
+def _takes_copies(old: Signature, new: Signature) -> bool:
+    """Whether a default of the constructor *new* lets it take one argument by a
+    reference that binds an object of its own class better than ``const &``."""
+    return mandatory_parameters(new.parameters) <= 1 < mandatory_parameters(
+        old.parameters
+    ) and binds_an_lvalue(new.parameters[0])
+
+
+def _joins_shorter_calls(
+    old: Signature, new: Signature, others: Iterable[Signature]
+) -> bool:
+    """Whether a default of *new* makes it a candidate for a call that one of
+    *others* took alone. Neither has to win ([over.match.best]): ``f(1)`` is
+    ambiguous between ``f(A)`` and ``f(A, int = 0)``."""
+    counts = range(
+        mandatory_parameters(new.parameters), mandatory_parameters(old.parameters)
+    )
+    return any(other.takes(count) for other in others for count in counts)
 
 
 def _added(
@@ -243,14 +313,9 @@ def template_function_changes(
     name: str,
     before: str,
     after: str | None,
-    tables: tuple[TemplateDefaultsTable | None, TemplateDefaultsTable | None],
-    instance_unmatched: Callable[[], bool],
+    context: OverloadContext,
 ) -> Iterator[Change]:
-    """The findings for the overload set *name*.
-
-    *instance_unmatched* answers whether the library may export an instance that
-    has no record on the new side.
-    """
+    """The findings for the overload set *name*."""
     old_set, new_set = _signatures(before), _signatures(after)
     owner, _, leaf = name.rpartition("::")
     constructor = leaf == CONSTRUCTOR
@@ -263,14 +328,24 @@ def template_function_changes(
         # An overload that was already there took no part in the change, but
         # the calls of a removed one can still go to it.
         for new in (*gained, *(n for n in new_set if n in old_set)):
-            pack = _pack_takes_every_use(name, old, new, tables)
-            if pack or _takes_every_call(old, new):
+            pack = _pack_takes_every_use(name, old, new, context)
+            if pack or (
+                _takes_every_call(old, new)
+                and not (constructor and _takes_copies(old, new))
+                and not _joins_shorter_calls(
+                    old,
+                    new,
+                    chain(
+                        (o for o in old_set if o is not old), context.plain_overloads()
+                    ),
+                )
+            ):
                 replaced.append((old, new, pack))
                 break
         else:
             lost.append(old)
     if lost:
-        yield _lost(display, lost, gained, instance_unmatched())
+        yield _lost(display, lost, gained, context.instance_unmatched())
         return
     for old, new, pack in replaced:
         yield _respelled(display, old, new, pack=pack, constructor=constructor)

@@ -17,8 +17,10 @@ from ..diff_helpers import make_change
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from ..model.export_entity_name import entity_name_components
 from ..model.identity import Namespace, Record
 from ..model.source_contract_evidence import public_reachability
+from .template_parameters import parameter_list_change
 
 if TYPE_CHECKING:
     from ..model import Function
@@ -36,7 +38,10 @@ __all__ = [
 ]
 
 #: Members of a specialization no record comparison reads.
-_VALUES = frozenset({"constant", "enumerator", "body"})
+_VALUES = frozenset(
+    {"body"}
+    | {p + k for p in ("", keys.HIDDEN_MEMBER) for k in ("constant", "enumerator")}
+)
 
 
 class TemplateSide(Protocol):
@@ -87,38 +92,6 @@ def _bare(name: str) -> str:
 # -- parameter lists
 
 
-def _kind(parameters: list[str], index: int) -> str | None:
-    """What the argument at *index* has to be; a pack takes the rest."""
-    if index < len(parameters):
-        return keys.parameter_marks(parameters[index])[0]
-    if _ends_with_pack(parameters):
-        return keys.parameter_marks(parameters[-1])[0]
-    return None
-
-
-def _ends_with_pack(parameters: list[str]) -> bool:
-    return bool(parameters) and keys.parameter_marks(parameters[-1])[1]
-
-
-def _lost_parameter(old: list[str], new: list[str]) -> tuple[bool, bool]:
-    """``(rejects, retypes)``: whether an argument list *old* accepted fits no
-    use of *new*, and whether a constant argument only gets another type.
-
-    A list that is only too short is ``mandatory_template_param_added``'s.
-    """
-    unbounded = _ends_with_pack(old)
-    rejects = retypes = False
-    for index in range(max(len(old), len(new) + 1) if unbounded else len(old)):
-        was, now = _kind(old, index), _kind(new, index)
-        if was == now:
-            continue
-        if now is None or {was, now} & {"type", "template"}:
-            rejects = True
-        else:
-            retypes = True
-    return rejects, retypes
-
-
 def incomparable_classes(
     old: Mapping[str, str], new: Mapping[str, str]
 ) -> frozenset[str]:
@@ -138,7 +111,7 @@ def incomparable_classes(
             continue
         before, now = map(keys.decode_parameters, (value, after[name]))
         mandatory = keys.mandatory_parameters(now[len(before) :])
-        if mandatory or _lost_parameter(before, now)[0]:
+        if mandatory or parameter_list_change(before, now).rejects:
             out.add(name)
     return frozenset(out)
 
@@ -150,8 +123,8 @@ def parameter_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
         if name not in after or after[name] == value:
             continue
         before, now = map(keys.decode_parameters, (value, after[name]))
-        rejects, retypes = _lost_parameter(before, now)
-        if not rejects and not retypes:
+        difference = parameter_list_change(before, now)
+        if not any(difference):
             continue
         spelled = [f"{name}<{', '.join(p)}>" for p in (before, now)]
         change = finding(
@@ -160,12 +133,12 @@ def parameter_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
             f"Template parameters of {name} changed: {spelled[0]} -> {spelled[1]}",
             *spelled,
         )
-        if not rejects:
+        if not difference.breaks:
             change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
             change.modulation_rule = "template_parameter_list_changed.constant_type"
             change.modulation_reason = (
-                "Only the type of a constant parameter changed: an argument both "
-                "types can hold is still accepted."
+                "Only the type of a constant parameter changed, and the new one "
+                "holds every value of the old."
             )
         yield change
 
@@ -187,6 +160,22 @@ def _members(value: str | None) -> str | None:
         for member in json.loads(value)
         if member[0] != "body"
     )
+
+
+def _lost_members(old: TemplateSide, name: str, was: str | None, now: str) -> set[str]:
+    """Public names of ``name<...>`` that *now* has no public member for. Without *was*,
+    the primary definition's functions are what is known to be public."""
+    present, derived = keys.public_members(now)
+    if derived:
+        return set()
+    if was is not None:
+        public, _ = keys.public_members(was)
+    else:
+        named = (key.rpartition("::") for key in old.rows(keys.TEMPLATE_FUNCTION))
+        public = {leaf for owner, _, leaf in named if owner == name}
+    constructor = {keys.CONSTRUCTOR, name.rpartition("::")[2]}
+    # What is no identifier is an operator or a destructor.
+    return {n for n in public - present - constructor if n.isidentifier()}
 
 
 def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
@@ -221,6 +210,7 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
                 old_body is not None
                 and new_body is not None
                 and name in instantiated
+                and not keys.is_partial(arguments)
                 and not _differs_only_in_values(old_body, new_body)
             ):
                 continue  # its record's fields, bases and members are compared
@@ -231,7 +221,7 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
                 if new_body is None
                 else "changed"
             )
-            yield finding(
+            change = finding(
                 ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED,
                 symbol,
                 f"Specialization {symbol} {verb}: those arguments now select "
@@ -239,6 +229,16 @@ def specialization_changes(old: TemplateSide, new: TemplateSide) -> Iterator[Cha
                 _members(old_body),
                 _members(new_body),
             )
+            lost = _lost_members(old, name, old_body, new_body) if new_body else None
+            if lost:
+                change.effective_verdict = Verdict.API_BREAK
+                change.modulation_rule = (
+                    "class_template_specialization_changed.member_lost"
+                )
+                change.modulation_reason = (
+                    f"{symbol} no longer has {', '.join(sorted(lost))}."
+                )
+            yield change
 
 
 # -- bodies
@@ -290,6 +290,12 @@ def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]
     recorded = {_bare(name) for name in new.callables} | {
         _bare(name) for f in new.functions.values() if (name := record_name(f))
     }
+    # The clang backend records the pattern of a function template, too.
+    patterns = {
+        record_name(f)
+        for symbol, f in new.functions.items()
+        if entity_name_components(symbol) is None and not f.is_extern_c
+    }
     for family, kind, what in (
         (keys.TEMPLATE_FUNCTION, ChangeKind.FUNC_ADDED, "Template function"),
         (keys.TEMPLATE_ALIAS, ChangeKind.TYPEDEF_ADDED, "Alias"),
@@ -297,11 +303,18 @@ def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]
         added = new.rows(family).keys() - old.rows(family).keys()
         for name in sorted(added):
             owner, _, leaf = name.rpartition("::")
-            if (
-                owner in new_classes
-                or name in recorded
-                or leaf == keys.CONSTRUCTOR
-                or any(side.declares(name) for side in (old, new))
-            ):
+            if owner in new_classes or leaf == keys.CONSTRUCTOR or name in patterns:
+                continue
+            if family == keys.TEMPLATE_FUNCTION and name in old.callables:
+                yield finding(
+                    ChangeKind.OVERLOAD_ADDED,
+                    name,
+                    f"Template overload added to {name}: it can take over a call "
+                    "that converted its arguments",
+                    None,
+                    name,
+                )
+                continue
+            if name in recorded or any(side.declares(name) for side in (old, new)):
                 continue
             yield finding(kind, name, f"{what} added: {name}", None, name)

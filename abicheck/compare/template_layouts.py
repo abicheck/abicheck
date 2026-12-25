@@ -14,13 +14,19 @@ from typing import TYPE_CHECKING, Protocol
 
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.template_argument_names import argument_names
 from .template_declarations import finding, incomparable_classes
 
 if TYPE_CHECKING:
     from ..model.change import Change
     from ..model.entities import RecordType
 
-__all__ = ["same_layout_templates", "template_layout_changes", "template_pattern"]
+__all__ = [
+    "KeptLayouts",
+    "same_layout_templates",
+    "template_layout_changes",
+    "template_pattern",
+]
 
 
 class LayoutSide(Protocol):
@@ -39,10 +45,44 @@ def template_pattern(value: str) -> tuple[list[str], list[list[str]]]:
     return bases, fields
 
 
+class KeptLayouts:
+    """Which instances of a class template provably have one layout in two
+    releases: the template states the same, and so does each argument."""
+
+    def __init__(
+        self, old: Mapping[str, str] | None, new: Mapping[str, str] | None
+    ) -> None:
+        self._templates = same_layout_templates(old, new)
+        before, after = (
+            keys.family_rows(table or {}, keys.TYPE_LAYOUT) for table in (old, new)
+        )
+        self._declared = before.keys() | after.keys()
+        self._types = {
+            name
+            for name, digest in before.items()
+            if digest and digest == after.get(name)
+        }
+
+    def keeps(self, specialization: str) -> bool:
+        """Whether *specialization* is one."""
+        template, _, arguments = specialization.partition("<")
+        return template in self._templates and all(
+            map(self._same_type, argument_names(arguments))
+        )
+
+    def _same_type(self, path: tuple[str, ...]) -> bool:
+        if path[0] == "std":
+            return True
+        # A namespace in *path* has no row, and a member goes with its class.
+        named = [part for part in path if part in self._declared]
+        return bool(named) and self._types.issuperset(named)
+
+
 def same_layout_templates(
     old: Mapping[str, str] | None, new: Mapping[str, str] | None
 ) -> frozenset[str]:
-    """Class templates whose every old instance provably keeps its layout.
+    """Class templates whose definitions provably give one layout for the same
+    arguments.
 
     The digests of the primary definition and of each specialization the old
     header wrote are known and equal. An explicit specialization only the new

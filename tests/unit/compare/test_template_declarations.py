@@ -225,6 +225,12 @@ def _defaults(signature: list[Any], *defaults: str | None) -> dict[str, Any]:
     return {f"function f({result} ({', '.join(parameters)}))": defaults}
 
 
+def _head(signature: list[Any], *parameters: str, flags: Any = ()) -> dict[str, Any]:
+    _, types, qualifiers = signature
+    spelled = " ".join(filter(None, (f"({', '.join(types)})", qualifiers)))
+    return {keys.TEMPLATE_HEAD + "f": {spelled: [[list(parameters), list(flags)]]}}
+
+
 _AB = ["int", ["type-param-0", "type-param-1"], ""]
 
 
@@ -259,10 +265,14 @@ _AB = ["int", ["type-param-0", "type-param-1"], ""]
 def test_a_pack_is_a_risk_only_when_it_takes_every_use(
     old: Any, old_defaults: Any, new: Any, safe: bool
 ) -> None:
-    before, after = snap({_F: [old]}), snap({_F: [new]})
+    pack = int(new[1][-1].split("-")[2].split(".")[0])
+    heads = [
+        _head(old, *["type"] * len(old_defaults or ())),
+        _head(new, *["type"] * pack, "type..."),
+    ]
+    before, after = snap({_F: [old]} | heads[0]), snap({_F: [new]} | heads[1])
     if old_defaults is not None:
         before.cxx_template_defaults = _defaults(old, *old_defaults)
-    pack = int(new[1][-1].split("-")[2].split(".")[0])
     after.cxx_template_defaults = _defaults(new, *(None,) * (pack + 1))
     (change,) = diff_source_names(before, after)
     assert change.kind.value == _PARAMS
