@@ -154,6 +154,19 @@ class _Side:
             if key == name or key.endswith(f"::{name}")
         }
 
+    def names_class(self, target: str | RecordType | None) -> bool:
+        """Whether a typedef of *target* is certain to name a class itself, not
+        a pointer to it, an array of it or a number."""
+        if not isinstance(target, str):
+            return False
+        head, arguments, tail = target.partition("<")
+        if tail.rpartition(">")[2].strip() or not _NAME.fullmatch(head.strip()):
+            return False
+        found = self.meanings(head.strip()).values()
+        return bool(arguments or found) and not any(
+            value is None or isinstance(value, str) for value in found
+        )
+
     def bits(self, member: Member) -> int | None:
         """The size of *member*'s type, when it is certain."""
         if member.bitfield_bits is not None:
@@ -252,6 +265,9 @@ class MemberTypes:
         facts = type_abi(old), type_abi(new)
         if None not in facts and facts[0] != facts[1]:
             return False
+        if isinstance(old, TypeField) and isinstance(new, TypeField):
+            if (facts[0] is None) is not (facts[1] is None):
+                return False  # a pointer or a number on one side only
         before, after = identities(old), identities(new)
         if before and after and before != after:
             return False
@@ -295,8 +311,16 @@ class MemberTypes:
                 bool(resolved) or "::" in old or side.bare_names_are_whole
                 for side in (self.old, self.new)
             )
-        if len(before) != 1 or before.keys() != after.keys():
+        if before.keys() != after.keys():
             return False
+        if len(before) != 1:
+            # ``std::string`` or ``std::pmr::string``: where each of them names
+            # a class, the resolved identity says which class it is.
+            return (
+                bool(resolved)
+                and all(map(self.old.names_class, before.values()))
+                and before == after
+            )
         (was,), (now,) = before.values(), after.values()
         if not isinstance(was, str) or not isinstance(now, str):
             return type(was) is type(now)

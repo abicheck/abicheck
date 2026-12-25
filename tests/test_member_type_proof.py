@@ -30,6 +30,11 @@ from abicheck.model.dwarf_facts import FieldInfo, StructLayout
 from abicheck.model.fact import Fact
 
 _TWO = "namespace a { struct T { int x; }; } namespace b { struct T { float x; }; }"
+_TEXT = (
+    "template <class C, class A> struct basic { C c; A a; }; namespace lib {"
+    " typedef basic<int, float> text;"
+    " namespace wide { typedef basic<float, int> text; } }"
+)
 
 #: ``name: (old declarations, old member, new declarations, new member,
 #: how the client stores 5, how the library reads the member)``
@@ -60,6 +65,9 @@ _TYPES = {
         "{}.m = 5",
         "{}.m",
     ),
+    # ``text`` alone names two classes: only the resolved one tells them apart.
+    "same_alias": (_TEXT, "lib::text {}", _TEXT, "lib::text {}", "{}.c = 5", "{}.c"),
+    "alias": (_TEXT, "lib::text {}", _TEXT, "lib::wide::text {}", "{}.c = 5", "{}.c"),
     "same_scalar": ("", "int {}", "", "int {}", "{} = 5", "{}"),
     "same_class": (_TWO, "a::T {}", _TWO, "a::T {}", "{}.x = 5", "{}.x"),
     "same_unnamed": (
@@ -229,6 +237,23 @@ def test_a_typedef_is_followed_to_what_it_names() -> None:
         assert not _same(names("int"), names("float"), spelling)
     itself = _names(typedefs={"H": "struct H"})
     assert _same(itself, itself, "H *")
+
+
+def test_two_typedefs_of_one_name_are_told_apart_by_the_class() -> None:
+    def names(*targets: str) -> AbiSnapshot:
+        aliases = zip(("lib::H", "lib::wide::H"), targets, strict=False)
+        return _names("a::T", "a::W", typedefs=dict(aliases))
+
+    both, of_t = names("T", "W"), ("a::T", "a::T")
+    for spelling in ("H", "const H", "H *"):
+        assert _same(both, both, spelling, of_t), spelling
+        assert not _same(both, both, spelling), spelling
+        assert not _same(both, both, spelling, ("a::T", "a::W")), spelling
+        assert not _same(both, names("T", "T"), spelling, of_t), spelling
+        # One of the two is no class itself, and nobody can say which is meant.
+        for other in ("T *", "T[2]", "int", "Unseen"):
+            mixed = names("T", other)
+            assert not _same(mixed, mixed, spelling, of_t), (spelling, other)
 
 
 def test_a_system_type_is_known_by_its_full_name() -> None:
