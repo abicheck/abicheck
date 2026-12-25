@@ -105,6 +105,8 @@ def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 def _changed(old: Meaning, new: Meaning, aliases: AliasMeanings) -> _Pair:
     """Both types when equal spellings name two, through an alias or not."""
+    if old == new:
+        return None
     return identity_change(
         old.spelling, new.spelling, old.identities, new.identities, aliases.renamed
     ) or aliases.change(old, new)

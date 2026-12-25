@@ -87,6 +87,12 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 `false-clean` — the finding is there, and its grade does not say that a rebuild can fail; the moved class is the opposite, a false break. [Full write-up](known-gaps/five-edits-of-a-cxx-name-are-not-graded-as-the-caller-meets-them.md)
 <!-- canary: tests/test_api_names_callers_integration.py::test_an_edit_of_a_name_that_is_graded_wrongly -->
 
+#### Six edits of a template are not graded as the caller meets them
+
+**Status (2026-12-25): OPEN.** A changed deduced result of an instance the headers declare `extern`, a bound that becomes an equality, and an `explicit` condition written through a macro read `COMPATIBLE_WITH_RISK`; with CastXML, a function template that loses `noexcept` reads `NO_CHANGE`. An abbreviated function template that becomes a pack reads `API_BREAK`, and no caller notices it.
+`false-clean` — the grade does not say that the old program or a rebuild fails; the pack is the opposite, a false break. [Full write-up](known-gaps/template-edits-not-graded-as-the-caller-meets-them.md)
+<!-- canary: tests/test_template_use_variants_integration.py::test_canary_a_template_edit_graded_too_low_or_too_high -->
+
 ### Parser inputs: corrupt input reads as empty or escapes as an untyped exception
 
 Found by the parser fuzz oracle in `tests/test_parser_fuzz_oracle.py`

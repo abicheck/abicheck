@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.execution_cache import memoized
 from ..model.mangled_name import itanium_scope_components
 from ..model.synthetic_key import is_synthetic_ctor_key, synthetic_ctor_owner
 from .parameter_replacement import (
@@ -39,10 +40,15 @@ __all__ = ["constructed_class", "copies_or_moves", "pair_constructor_replacement
 def constructed_class(function: Function) -> str | None:
     """The class *function* constructs, or ``None`` when it is no constructor
     of an ordinary class."""
-    if is_synthetic_ctor_key(function.mangled):
-        owner = synthetic_ctor_owner(function.mangled)
+    return _class_constructed_by(function.mangled)
+
+
+@memoized(maxsize=1 << 16)
+def _class_constructed_by(symbol: str) -> str | None:
+    if is_synthetic_ctor_key(symbol):
+        owner = synthetic_ctor_owner(symbol)
     else:
-        parts = itanium_scope_components(function.mangled)
+        parts = itanium_scope_components(symbol)
         if not parts or parts[-1] != "{ctor}":
             return None
         owner = "::".join(parts[:-1])

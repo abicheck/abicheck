@@ -15,6 +15,7 @@ import pytest
 from tests.test_source_names_integration import pytestmark as _TOOLS
 from tests.test_template_uses_integration import (
     _BOX,
+    _KEPT,
     _ORDER,
     Case,
     _build_sides,
@@ -378,3 +379,63 @@ def test_a_rebuilt_client_that_selects_an_addition_is_told(
     assert _run(new, new) != before
     for frontend in ("castxml", "clang"):
         assert kind in _verdict(tmp_path, frontend, case.std)[1], frontend
+
+
+# -- edits that are graded too low or too high
+
+_DEDUCES = "template <class T> struct A { T a; int b; auto get() const { %s } };\n"
+_DOUBLE = "volatile int z = 9; double d = a + 0.5; z = z + 1; return d + (z - 10);"
+_INSTANTIATED = "template struct A<int>;"
+_BOUNDED = "template <C T> int f(T) { return 1; }"
+_GAPS = {
+    "deduced_result": Case(
+        _DEDUCES % "return a;" + _KEPT,
+        _DEDUCES % _DOUBLE + _KEPT,
+        "A<int> v; v.a = 3; v.b = 4; r = (int)v.get();",
+        _INSTANTIATED,
+        _INSTANTIATED,
+    ),
+    "template_noexcept": Case(
+        "template <class A> int f(A) noexcept { return 1; }",
+        "template <class A> int f(A) { return 1; }",
+        "int (*p)(int) noexcept = f<int>; r = p(1);",
+    ),
+    "equality_bound": Case(
+        f"template <class T> concept C = sizeof(T) <= 8;\n{_BOUNDED}",
+        f"template <class T> concept C = sizeof(T) == 4;\n{_BOUNDED}",
+        "r = f(1.0);",
+        std="c++20",
+    ),
+    "explicit_behind_a_macro": Case(
+        *(
+            f"#define E explicit(sizeof(T) > {size})\n"
+            "template <class T> struct B { int n; E B(T v) : n(v) {} };"
+            for size in (4, 2)
+        ),
+        "B<int> b = 1; r = b.n;",
+        std="c++20",
+    ),
+    "abbreviated_pack": Case(
+        "inline int f(auto a, auto b) { return 1; }",
+        "inline int f(auto... a) { return 1; }",
+        "r = f(1, 2);",
+        control=True,
+        std="c++20",
+    ),
+}
+
+
+@pytest.mark.known_gap_canary
+@pytest.mark.parametrize("name", _GAPS)
+def test_canary_a_template_edit_graded_too_low_or_too_high(
+    tmp_path: Path, name: str
+) -> None:
+    case = _GAPS[name]
+    _build_sides(tmp_path, case)
+    required = _required(tmp_path, case)
+    assert (required == "NO_CHANGE") is case.control, required
+    verdict, kinds = _verdict(tmp_path, "castxml", case.std)
+    if case.control:
+        assert _ORDER.index(verdict) > _ORDER.index("COMPATIBLE_WITH_RISK"), kinds
+    else:
+        assert _ORDER.index(verdict) < _ORDER.index(required), kinds

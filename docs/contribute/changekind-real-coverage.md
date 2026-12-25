@@ -409,7 +409,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `hidden_friend_added` | COMPATIBLE | 0 | 1 | 1 |
 | `hidden_friend_removed` | API_BREAK | 1 | 1 | 1 |
 | `initializer_list_constructor_added` | RISK | 0 | 0 | 1 |
-| `inline_body_changed` | RISK | 0 | 0 | 6 |
+| `inline_body_changed` | RISK | 0 | 0 | 5 |
 | `inline_body_references_renamed_member` | BREAKING | 1 | 0 | 1 |
 | `instantiation_missing_from_binary` | BREAKING | 1 | 0 | 1 |
 | `internal_template_leaks_via_public_api` | BREAKING | 1 | 0 | 2 |
