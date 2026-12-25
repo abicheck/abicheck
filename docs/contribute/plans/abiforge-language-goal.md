@@ -1,0 +1,53 @@
+---
+doc_type: contributor
+level: expert
+lifecycle: active
+generated: false
+---
+
+# Goal: every edit of a C or C++ header generated, proved and checked
+
+## The goal
+
+Every edit class of the C and C++ API model is covered on three tracks:
+
+| Track | A class is covered when |
+|---|---|
+| **Generator** | an abiforge operator makes the edit in a library that builds |
+| **Lean** | the formal model computes both outcomes of that edit from its declarations |
+| **Checker** | abicheck judges it correctly from a stripped binary and headers, with the CastXML and the Clang header backend, and gcc and clang show the outcomes Lean computed |
+
+The target is 100 % on each track, reached in the order in which libraries make the edits.
+
+The two outcomes are those of a program written against the old release. `old_client`: does the built program keep running with the new library? `rebuilt`: does its source still compile against the new header, and with the same result? The checker's verdict bounds follow from them. No expectation is taken from the checker.
+
+## How it is measured
+
+`abiforge/goal.py` joins the parts, and one command prints the matrix and every gap:
+
+```bash
+python -m abiforge.run.api_goal report
+```
+
+| Part | Where |
+|---|---|
+| Classes (the denominator) | `abiforge/model/edit_model.py`, `edit_model_api.py` |
+| Weights | `research/standard-space/release-edits/classes.csv`: how many of 62 surveyed libraries made the edit in one release step, plus one |
+| Generated edits | `abiforge/model/api_basis/` and the older operators |
+| Lean model and rows | `formal/lean/AbiLean/ApiBasis/`, exported to `formal/fixtures/api_basis.csv` |
+| Measured cells | `abiforge/receipts/api_goal/` |
+
+The classes come from the rules of the languages and of the Itanium C++ ABI, not from the operators. The survey is a second, independent source: each of the 336 kinds of edit it saw in released headers must map to a class (`tests/test_api_goal.py`).
+
+`tests/test_api_goal.py` is a ratchet. It lists the classes still open per track, and a class that leaves the list cannot return. The weekly `api-goal` job of `formal-lean.yml` measures the whole matrix again.
+
+## Status
+
+In progress.
+
+## What 100 % means, and what it does not
+
+* One representative edit per class is generated and judged, in one record or function of moderate size. Combinations of edits, and every type a class could apply to, are not enumerated here. The closed fragments of `formal/` do that for small records, enums and signatures.
+* The Lean model holds for the declarations it can express: x86-64 System V and the Itanium C++ ABI, with the argument forms clients use. Overload resolution is modelled for exact, qualification, reference and arithmetic conversions, not for user-defined conversion sequences or partial ordering of arbitrary templates.
+* A break by rule that this platform hides (an `int` result read as `long`) passes as *non-observable*. The checker must report it, and no run shows it.
+* MSVC, PE and Mach-O are outside this goal.

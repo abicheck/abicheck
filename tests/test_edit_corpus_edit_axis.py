@@ -4,8 +4,8 @@ The construct axis cannot tell two edits of one record apart: an operator
 that appends a member and one that removes a member in padding both cover
 ``struct``. The edit axis splits ``struct``, ``inheritance`` and ``function``
 into the classes ``abiforge.model.edit_model`` defines from the C/C++ layout
-and declaration rules. The
-model, not the operator registry, is the denominator: a class no operator
+and declaration rules, and ``abiforge.model.edit_model_api`` splits what else a
+public header declares. The model, not the operator registry, is the denominator: a class no operator
 generates is an uncovered gap, reported in the coverage summary and the
 ledger, never dropped.
 """
@@ -38,6 +38,7 @@ from abiforge.model.space import (
     op_constructs,
 )
 from abiforge.operators import OP_BY_NAME, OPERATORS
+from tests._api_edit_classes import API_CLASSES, TEMPLATE_MORE
 
 pytestmark = pytest.mark.platform_independent_matrix
 
@@ -227,7 +228,8 @@ SPLIT = {
     "enum_class": EXPECTED_ENUM_CLASS,
     "variable": EXPECTED_VARIABLE,
     "typedef": EXPECTED_TYPEDEF,
-    "template": EXPECTED_TEMPLATE,
+    "template": EXPECTED_TEMPLATE | TEMPLATE_MORE,
+    **API_CLASSES,
 }
 ALL_SPLIT_CLASSES = set().union(*SPLIT.values())
 
@@ -280,31 +282,24 @@ def test_every_model_class_enters_the_denominator(
             assert rows[cls]["feasible"] > 0, (construct, cls)
 
 
-@pytest.mark.parametrize("construct", sorted(SPLIT))
 def test_a_class_with_no_operator_is_not_dropped_from_the_denominator(
-    construct: str,
     feasible_edits: dict[str, Counter[str]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Remove every operator mapping for the construct: the denominator must
-    not shrink, and every one of its classes must turn into a reported gap."""
-    stripped = tuple(
-        replace(
-            op,
-            edit_classes=tuple(
-                e for e in op.edit_classes if not e.startswith(f"{construct}/")
-            ),
-        )
-        for op in OPERATORS
-    )
+    """Remove every operator mapping: no construct's denominator may shrink,
+    and every one of its classes must turn into a reported gap. One pass over
+    the space for all constructs; enumerating it once per construct is slow."""
+    stripped = tuple(replace(op, edit_classes=()) for op in OPERATORS)
     monkeypatch.setattr(operators, "OPERATORS", stripped)
-    after = _space_edits(space.feasible_points())[construct]
-    assert after == feasible_edits[construct]
-    assert set(after) == SPLIT[construct]
-    gaps = {g for g in space.edit_classes_without_operator() if g.startswith(construct)}
-    assert gaps == {f"{construct}/{c}" for c in SPLIT[construct]}
-    rep = coverage((), top=0)
-    assert rep["per_axis"]["edit"].keys() >= SPLIT[construct]  # type: ignore[index]
+    after = _space_edits(space.feasible_points())
+    gaps = set(space.edit_classes_without_operator())
+    rows = coverage((), top=0)["per_axis"]["edit"]  # type: ignore[index]
+    for construct, classes in SPLIT.items():
+        assert after[construct] == feasible_edits[construct], construct
+        assert set(after[construct]) == classes, construct
+        of_construct = {g for g in gaps if g.startswith(f"{construct}/")}
+        assert of_construct == {f"{construct}/{c}" for c in classes}
+        assert rows.keys() >= classes, construct  # type: ignore[attr-defined]
 
 
 def test_non_split_constructs_have_the_single_any_class() -> None:

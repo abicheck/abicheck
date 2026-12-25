@@ -149,6 +149,21 @@ Read `docs/contribute/testing.md` "Generated ABI edit corpus coverage" first.
   `model/edit_model.py`, never invented in an operator; a class with no operator
   stays in the model as a reported gap.
 
+## The API goal
+
+Every edit class has an operator, a computed Lean row and a passing measured
+cell: `goal.py` joins the three, `tests/test_api_goal.py` holds them, and
+`docs/contribute/plans/abiforge-language-goal.md` states the goal. A new class
+or an edit of a class goes in `model/api_basis/<family>.py` and
+`formal/lean/AbiLean/ApiBasis/<Family>.lean`; state its two outcomes
+(`old_client`, `rebuilt`) from the language and ABI rules. Then regenerate:
+
+- `(cd formal/lean && lake env lean --run ApiBasisExport.lean > ../fixtures/api_basis.csv)`
+- `python -m abiforge.run.api_goal measure abiforge/receipts/api_goal/<family>.json --family <family> --jobs 4`
+
+`python -m abiforge.run.api_goal report` prints the matrix and every gap. A
+receipt row is stale when its edit's text changes.
+
 ## Comparing tools
 
 `python -m abiforge.run.competitors OUT --select pilot` builds each selected

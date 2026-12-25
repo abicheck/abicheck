@@ -200,7 +200,11 @@ variable; a typedef by retarget (size change, same size, pointee), removal,
 rename, addition or a respelling to the same type; a template by a
 parameter's default, a parameter added (defaulted or not), removed or
 retyped, an instantiation added or dropped, an explicit specialization added
-or removed, and a template argument type renamed. A class with no C
+or removed, and a template argument type renamed. `edit_model_api.py` splits
+what else a public header declares: member and special member functions,
+operators, classes, static members, macros, header-only functions, callbacks,
+unions, anonymous members, opaque types, concepts, hidden friends,
+using-declarations, inline namespaces, deprecation and attributes. A class with no C
 spelling (an overload, a scoped enum, an inline variable, an
 alias-declaration) has no C points. Each class an older operator did not
 generate has a probe in `abiforge/model/probes.py` and an operator in
@@ -208,7 +212,8 @@ generate has a probe in `abiforge/model/probes.py` and an operator in
 operator whose role is a carrier for another construct
 (a variable or record added beside the seed's functions, a rebuild with
 other flags) declares its constructs on its `EditOp` (`constructs`) instead of
-by its role. Every other construct has the single class `any`. Each operator of a
+by its role. The constructs left (link and compile options, TLS objects and
+the like) have the single class `any`. Each operator of a
 split construct declares its class on its `EditOp` (`edit_classes`, as
 `"<construct>/<class>"`), and `abiforge.model.space.edit_class` reads it. It may
 only name model classes; `tests/test_edit_corpus_edit_axis.py` checks every
@@ -226,11 +231,12 @@ What these numbers do **not** mean:
   edit that should produce it; one cell under one configuration verified it.
 - A covered space point means a cell *ran* there, not that abicheck was right
   there (mismatches are the corpus test's own result) and not that every edit
-  of that construct ran. Ten constructs are split by the edit model's
-  classes, but the others (unions, header constants, TLS objects, link and
-  compile options, and the rest) are not split, so their
-  individual edits are still not counted, and a class's points are covered by
-  one operator, not by every layout that class can land in.
+  of that construct ran. A construct with the single class `any` counts no
+  individual edit, and a class's points are covered by one operator, not by
+  every layout that class can land in. Which classes an operator, a Lean row
+  and a passing checker cell cover is the
+  [API goal](plans/abiforge-language-goal.md)'s own matrix
+  (`python -m abiforge.run.api_goal report`).
 - The space holds only the corpus's own axes. Architectures beyond `-m32`,
   other operating systems, link order and real-world library shapes are not in
   the denominator, so 100% would still not be "all of C/C++".
