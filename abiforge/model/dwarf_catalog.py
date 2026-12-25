@@ -262,7 +262,7 @@ ENCODINGS: tuple[Encoding, ...] = (
         "lto",
         ("-gdwarf-5", "-flto", "-O2"),
         ("gcc",),
-        link=("-gdwarf-5", "-flto"),
+        link=("-gdwarf-5", "-flto", "-fPIC"),
         reduced_by=tuple(f"gcc{n}" for n in range(4, 8)),
     ),
     # Clang writes LTO's DWARF at link time, in one unit or, thin, in many.

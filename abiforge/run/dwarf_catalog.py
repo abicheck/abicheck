@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -118,8 +119,23 @@ _NO_SWITCH = re.compile(
     r"unrecognized (command-line option|argument)|unsupported (argument|option)"
     r"|unknown argument|is ambiguous; use"
 )
+#: Clang of a compiler built without the back end of the asked target.
+_NO_BACKEND = re.compile(
+    r"No available targets are compatible with triple"
+    r"|unsupported option 'SVML' for target"  # what icx says first
+)
 #: dwz(1): "DW_FORM_addrx and .debug_addr ... are not supported yet" (0.17 too).
 _NO_DWZ = "Unknown debugging section .debug_addr"
+
+
+#: Units GNU dwp 2.42 and llvm-dwp 14, 18 and 20 were each seen to fail on, one by
+#: one: no library built so has a package.
+_NEVER_PACKED = {
+    ("clang8", "llvm-dwp"): "llvm-dwp crashes on a string offset table of Clang 8",
+    ("gcc13-hppa", "dwp"): "no dwp reads PA-RISC objects",
+    ("gcc13-m68k", "dwp"): "no dwp reads m68k objects",
+    ("gcc13-mips", "dwp"): "no dwp reads big-endian MIPS objects",
+}
 
 
 @dataclass
@@ -317,15 +333,12 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
     elif tool:
         tool = _tool(tool)
     if step in ("dwp", "llvm-dwp"):
-        # Named inputs: GNU dwp -e crashes on some skeletons.
-        units = sorted(p.name for p in work.glob("*.dwo"))
-        _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
-        if not _packed(work) and step == "dwp":
-            # GNU dwp skips the sections of a MIPS object and still succeeds.
-            tool = _tool("llvm-dwp")
-            _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
-        if not _packed(work):
-            raise Unavailable(f"{tool} packs no unit of {tc.arch}")
+        try:
+            _pack(tc, step, tool, work)
+        except Unavailable as exc:
+            if why := _NEVER_PACKED.get((tc.id, step)):
+                raise Impossible(why) from exc
+            raise
         _drop_dwo(work)
     elif step == "drop-dwo":
         _drop_dwo(work)
@@ -346,6 +359,18 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
         _checked([tool, "--only-keep-debug", LIBRARY, f"{LIBRARY}.debug"], work)
         _checked([tool, "--strip-debug", LIBRARY], work)
         _checked([tool, f"--add-gnu-debuglink={LIBRARY}.debug", LIBRARY], work)
+
+
+def _pack(tc: Toolchain, step: str, tool: str, work: Path) -> None:
+    # Named inputs: GNU dwp -e crashes on some skeletons.
+    units = sorted(p.name for p in work.glob("*.dwo"))
+    _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
+    if not _packed(work) and step == "dwp":
+        # GNU dwp skips the sections of a MIPS object and still succeeds.
+        tool = _tool("llvm-dwp")
+        _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
+    if not _packed(work):
+        raise Unavailable(f"{tool} packs no unit of {tc.arch}")
 
 
 def _packed(work: Path) -> bool:
@@ -442,7 +467,9 @@ def run_cell(
     for attempt in count():
         result.unsupported = [c.name for c in constructs if c not in usable]
         if not usable:
-            result.status = "unavailable"
+            probe = _run([tc.cc, *encoding.target, "-c", "-xc", os.devnull], work)
+            absent = _NO_BACKEND.search(probe.stderr)
+            result.status = "not-applicable" if absent else "unavailable"
             result.reason = f"{tc.id} compiles no construct for {encoding.name}"
             return result
         built = work / str(attempt)
@@ -617,6 +644,23 @@ def cross_toolchains() -> list[Toolchain]:
     return found
 
 
+class IntelToolchain(Toolchain):
+    """``icx``: Clang with Intel's own back end, versioned by the oneAPI year."""
+
+    @property
+    def id(self) -> str:
+        return f"icx{self.version}"
+
+
+def intel_toolchains() -> list[Toolchain]:
+    cc, cxx = shutil.which("icx"), shutil.which("icpx")
+    if cc is None or cxx is None:
+        return []
+    said = _run([cc, "--version"], Path.cwd()).stdout
+    found = re.search(r"oneAPI DPC\+\+/C\+\+ Compiler (\d+)\.", said)
+    return [IntelToolchain("clang", int(found[1]), cc, cxx)] if found else []
+
+
 def _which_prefix(arch: str) -> list[str]:
     if arch in _MINGW:
         names = (f"{_MINGW[arch]}-gcc-posix", f"{_MINGW[arch]}-gcc")
@@ -636,7 +680,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args(argv)
     every = [t for t in toolchains.build_toolchains() if t.gnu_like]
-    every += cross_toolchains()
+    every += [*cross_toolchains(), *intel_toolchains()]
     producers = [t for t in every if not args.producer or t.id in args.producer]
     missing = set(args.producer) - {t.id for t in producers}
     if missing or not producers:

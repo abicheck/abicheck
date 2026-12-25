@@ -116,7 +116,9 @@ def test_a_package_without_units_is_never_judged(
 
     monkeypatch.setattr(dwarf_catalog, "_checked", dwp)
     monkeypatch.setattr(dwarf_catalog, "_tool", lambda *names: names[0])
-    tool = SimpleNamespace(cc="mips64el-linux-gnuabi64-gcc-12", arch="mips64el")
+    tool = SimpleNamespace(
+        id="gcc", cc="mips64el-linux-gnuabi64-gcc-12", arch="mips64el"
+    )
     encoding = ENCODING_BY_NAME["dwp4"]
     if packed:
         dwarf_catalog._post(tool, encoding, tmp_path)
@@ -213,6 +215,44 @@ def test_a_compiler_crash_costs_one_construct_not_the_cell(
 
 
 @pytest.mark.parametrize(
+    ("said", "ids"),
+    [
+        ("Intel(R) oneAPI DPC++/C++ Compiler 2026.3.0 (2026.3.0.1)", ["icx2026"]),
+        ("clang version 18.1.3", []),
+    ],
+)
+def test_the_intel_compiler_is_a_producer_of_its_own(
+    monkeypatch: pytest.MonkeyPatch, said: str, ids: list[str]
+) -> None:
+    monkeypatch.setattr(dwarf_catalog.shutil, "which", lambda name: name)
+    monkeypatch.setattr(
+        dwarf_catalog, "_run", lambda *_: SimpleNamespace(stdout=said, stderr="")
+    )
+    found = dwarf_catalog.intel_toolchains()
+    assert [t.id for t in found] == ids
+    assert all(t.gnu_like for t in found)
+
+
+@pytest.mark.parametrize(
+    ("producer", "status"), [("gcc13-m68k", "not-applicable"), ("gcc13", "unavailable")]
+)
+def test_only_units_no_tool_packs_have_no_package(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, producer: str, status: str
+) -> None:
+    def refuse(*_: object) -> None:
+        raise dwarf_catalog.Unavailable("the tool failed")
+
+    monkeypatch.setattr(dwarf_catalog, "_pack", refuse)
+    monkeypatch.setattr(dwarf_catalog, "_tool", lambda *names: names[0])
+    tc = SimpleNamespace(id=producer, cc="gcc", arch="")
+    encoding = SimpleNamespace(post="dwp")
+    with pytest.raises(dwarf_catalog.Unavailable) as caught:
+        dwarf_catalog._post(tc, encoding, tmp_path)
+    impossible = isinstance(caught.value, dwarf_catalog.Impossible)
+    assert impossible is (status == "not-applicable")
+
+
+@pytest.mark.parametrize(
     ("arch", "encoding", "pic"),
     [("x86_64", "dwarf5", True), ("x86_64", "mingw-clang5", False)]
     + [("mingw64", "mingw5", False)],
@@ -249,6 +289,7 @@ def test_pr_sample(family: str, encoding: str) -> None:
 def test_every_producer_under(encoding: Encoding) -> None:
     producers = [t for t in toolchains.build_toolchains() if t.gnu_like]
     producers += dwarf_catalog.cross_toolchains()
+    producers += dwarf_catalog.intel_toolchains()
     results = dwarf_catalog.run_catalog(producers, [encoding])
     failed = [
         r for r in results if r.status == "error" or (r.status == "ok" and not r.passed)
