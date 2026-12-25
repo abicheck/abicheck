@@ -244,7 +244,6 @@ CONSTRUCT_BY_NAME: dict[str, Construct] = {c.name: c for c in CONSTRUCTS}
 # map cannot place fails ``test_edit_corpus_space`` (a new seed role must say
 # what it is).
 ROLE_CONSTRUCT: dict[str, str] = {
-    "x.callback": "function",
     "struct": "struct",
     "enum.color": "enum",
     "enum.mode": "enum_class",
@@ -387,6 +386,9 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "life.base_dtor": "function",
     "life.complete_dtor": "function",
     "tm": "template",
+    # cxx_callback (abiforge.model.callback_seed)
+    "cb.overload": "function",
+    "cb.wrap": "inline_function",
     # cxx_names (abiforge.operators.api_names)
     "nm": "function",
     **API_NAME_CONSTRUCTS,
@@ -410,7 +412,6 @@ ROLE_CONSTRUCT: dict[str, str] = {
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",
     "src.inl": "inline_function",
-    "src.callback": "inline_function",
     "src.tmpl": "template",
     "src.vd": "class_virtual",
     "src": "function",
@@ -431,6 +432,7 @@ GATE_ROLES = frozenset(
         "alt.gate",
         "xa.gate",
         "src.gate",
+        "cb.gate",
         "tree.gate",
         "opq.gate",
         "bv.gate",
