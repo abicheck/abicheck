@@ -20,7 +20,7 @@ from abicheck.model.debug_vocabulary import (
 from abicheck.model.identity import entity_id_for_type, entity_id_for_typedef
 from abicheck.model.semantic_ir_record_layout import (
     entity_layout,
-    with_restated_record_layouts,
+    with_restated_record_layout,
 )
 from abicheck.model.undefined_records import UNDEFINED_RECORDS_KEY
 
@@ -177,6 +177,6 @@ def test_a_restated_record_carries_its_whole_layout(before, after) -> None:
             producer="dwarf",
         ),
     )
-    restated = with_restated_record_layouts(snap.semantic_ir, [old], [new])
+    restated = with_restated_record_layout(snap.semantic_ir, [old], [new])
     (entity,) = restated.occurrences.values()
     assert tuple(fact.value for fact in entity_layout(entity)) == after

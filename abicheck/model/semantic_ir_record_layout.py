@@ -40,7 +40,7 @@ from collections.abc import Iterable
 
 from .availability import FactStatus
 from .entities import RecordType
-from .fact import Fact
+from .fact import Fact, replace_with_fact_sync
 from .identity import EntityId, EntityKind
 from .occurrence import OccurrenceId
 from .semantic_ir import CanonicalEntity, SemanticIR
@@ -52,6 +52,7 @@ __all__ = [
     "record_layout_facts",
     "sync_snapshot_record_layout",
     "with_record_layout",
+    "with_restated_record_layout",
 ]
 
 #: Stamped on a layout fact decoded from a pre-layout (v1) ``SemanticIR``
@@ -118,35 +119,47 @@ def with_record_layout(ir: SemanticIR, records: Iterable[RecordType]) -> Semanti
     return dataclasses.replace(ir, occurrences={**ir.occurrences, **changed})
 
 
-def with_restated_record_layouts(
+def with_compiled_record_sizes(
     ir: SemanticIR | None, headers: Iterable[RecordType], compiled: Iterable[RecordType]
 ) -> SemanticIR | None:
-    """Restate each occurrence whose record was given another layout.
+    """Replace a corroborated header occurrence's size with its compiled size."""
+    return _restated(ir, headers, compiled, ("size_bits",))
 
-    A size or alignment that did not come from the replaced record stays.
-    """
+
+def with_restated_record_layout(
+    ir: SemanticIR | None, before: Iterable[RecordType], after: Iterable[RecordType]
+) -> SemanticIR | None:
+    """*ir* with the size and alignment of each record that *after* restates."""
+    return _restated(ir, before, after, _LAYOUT_FIELDS)
+
+
+def _restated(
+    ir: SemanticIR | None,
+    before: Iterable[RecordType],
+    after: Iterable[RecordType],
+    names: tuple[str, ...],
+) -> SemanticIR | None:
     if ir is None:
         return None
-    layouts = {
-        new.entity_id: (record_layout_facts(old), record_layout_facts(new))
-        for old, new in zip(headers, compiled, strict=True)
-        if new.entity_id is not None
-        and record_layout_facts(old) != record_layout_facts(new)
-    }
-    if not layouts:
+    edits: dict[EntityId, dict[str, tuple[Fact[int], Fact[int]]]] = {}
+    for old, new in zip(before, after, strict=True):
+        pairs = {n: (getattr(old, n), getattr(new, n)) for n in names}
+        moved = {
+            n: (layout_fact(a), layout_fact(b)) for n, (a, b) in pairs.items() if a != b
+        }
+        if new.entity_id is not None and moved:
+            edits[new.entity_id] = moved
+    if not edits:
         return ir
     occurrences = dict(ir.occurrences)
     for key, entity in ir.occurrences.items():
-        pair = layouts.get(key.entity_id)
-        if pair is None:
-            continue
-        size, align = (
-            after if known == before else known
-            for known, before, after in zip(entity_layout(entity), *pair, strict=True)
-        )
-        occurrences[key] = dataclasses.replace(
-            entity, size_bits=size, alignment_bits=align
-        )
+        facts = {
+            n: said
+            for n, (held, said) in edits.get(key.entity_id, {}).items()
+            if getattr(entity, n) == held
+        }
+        if facts:
+            occurrences[key] = replace_with_fact_sync(entity, **facts)
     return dataclasses.replace(ir, occurrences=occurrences)
 
 

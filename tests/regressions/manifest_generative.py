@@ -47,11 +47,15 @@ GENERATIVE_BUG_CLASSES = (
             "that the name is ambiguous."
         ),
         fixed_by=(2411,),
-        seed_tests=("tests/test_conflicting_debug_records.py",),
+        seed_tests=(
+            "tests/test_conflicting_debug_records.py",
+            "tests/test_conflicting_record_rounds.py",
+        ),
         public_surfaces=("python-api",),
         axes={
             "link_order": ("every order on both sides",),
-            "edited": ("public record", "private record", "neither"),
+            "edited": ("public record", "private record", "neither", "both"),
+            "later_edit": ("kind", "member type", "size", "member removed"),
             "evidence": ("debug", "debug and headers"),
         },
     ),

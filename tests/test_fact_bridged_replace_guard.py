@@ -81,14 +81,6 @@ _NAMED_CALL_ALLOWLIST: dict[tuple[str, str, str], str] = {
         "Receiver is a CanonicalEntity, whose alignment_bits is itself a "
         "Fact[int] (ADR-063 6B), not a legacy field with a bridged sibling."
     ),
-    (
-        "abicheck/model/semantic_ir_record_layout.py",
-        "with_restated_record_layouts",
-        "alignment_bits",
-    ): (
-        "Receiver is a CanonicalEntity, as in with_record_layout; the value "
-        "written is itself a Fact[int]."
-    ),
     ("abicheck/tu_merge_provenance.py", "_blank_provenance", "deprecated"): (
         "Passes every blanked field's own `<field>_fact` through `**extra`, "
         "derived from the blanked-field list."

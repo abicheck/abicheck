@@ -18,12 +18,13 @@ from __future__ import annotations
 from dataclasses import replace
 from itertools import product
 
+from ..detectors import DetectorResult
 from ..model.change import Change
 from ..model.debug_type_match import DebugRecordFacts, record_layout_verdict
 from ..model.dwarf_facts import StructLayout
 from ..model.entities import RecordType
 from ..model.fact import replace_with_fact_sync
-from ..model.semantic_ir_record_layout import with_restated_record_layouts
+from ..model.semantic_ir_record_layout import with_restated_record_layout
 from ..model.snapshot import AbiSnapshot
 from .debug_layout_view import debug_layout_view, layout_record
 
@@ -120,7 +121,7 @@ def _with(snap: AbiSnapshot, chosen: dict[str, StructLayout]) -> AbiSnapshot:
     out = replace(
         snap,
         types=types,
-        semantic_ir=with_restated_record_layouts(snap.semantic_ir, before, types),
+        semantic_ir=with_restated_record_layout(snap.semantic_ir, before, types),
         dwarf=replace(layout, structs={**layout.structs, **changed}),
     )
     out.invalidate_indexes()
@@ -154,20 +155,48 @@ def settle_conflicting_records(
     return rounds
 
 
+def _row(change: Change) -> tuple[object, ...]:
+    return (
+        change.kind,
+        change.symbol,
+        change.field_name,
+        change.old_value,
+        change.new_value,
+    )
+
+
 def further_changes(known: list[Change], found: list[Change]) -> list[Change]:
     """The changes of a further round that no earlier one reported."""
+    seen = {_row(change) for change in known}
+    return [change for change in found if _row(change) not in seen]
 
-    def row(change: Change) -> tuple[object, ...]:
-        return (
-            change.kind,
-            change.symbol,
-            change.field_name,
-            change.old_value,
-            change.new_value,
+
+def merged_results(
+    results: list[DetectorResult],
+    answers: list[DetectorResult],
+    known: list[Change],
+    found: list[Change],
+) -> list[DetectorResult]:
+    """*results* with what each detector added in a further round.
+
+    *found* holds the findings of that round in the order of *answers*, and
+    *known* those of every earlier round.
+    """
+    out = []
+    start = 0
+    for result, answer in zip(results, answers, strict=True):
+        own = found[start : start + answer.changes_count]
+        start += answer.changes_count
+        # A detector that had nothing to read before may have run now.
+        base = result if result.enabled or not answer.enabled else answer
+        out.append(
+            replace(
+                base,
+                changes_count=result.changes_count + len(further_changes(known, own)),
+                declined=tuple(dict.fromkeys(result.declined + answer.declined)),
+            )
         )
-
-    seen = {row(change) for change in known}
-    return [change for change in found if row(change) not in seen]
+    return out
 
 
 def conflicting_record_warnings(old: AbiSnapshot | None, new: AbiSnapshot) -> list[str]:
