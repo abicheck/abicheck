@@ -97,6 +97,8 @@ _INFRASTRUCTURE_PATHS = {
     "tests/test_mutation_results.py",
     "scripts/mutation_scope.py",
     "tests/test_mutation_scope.py",
+    "scripts/mutation_quick_pass.py",
+    "tests/test_mutation_quick_pass.py",
     # Loaded into every pytest session mutmut runs; a regression here aborts
     # the clean run before any mutant is tested.
     "scripts/mutmut_stable_param_ids.py",
@@ -261,7 +263,7 @@ def test_a_pr_run_widens_the_selection_before_mutmut_copies_the_tree() -> None:
     run = next(
         s for s in steps if s.get("name") == "Run mutation testing (diff-scoped)"
     )["run"]
-    assert run.index("extend-selection") < run.index("check_mutation_score.py --run")
+    assert run.index("extend-selection") < run.index('"${gate[@]}" --run')
     assert "--selection tests/mutation_test_selection.txt" in run
 
 

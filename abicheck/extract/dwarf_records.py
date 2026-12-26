@@ -285,6 +285,12 @@ def is_static_data_member(die: Any) -> bool:
     return _attr_bool(die, "DW_AT_declaration") or _attr_bool(die, "DW_AT_external")
 
 
+def member_byte_offset(die: Any) -> int | None:
+    """The byte a ``DW_TAG_member`` starts at; ``None`` when it is unevaluable."""
+    location = die.attributes.get("DW_AT_data_member_location")
+    return 0 if location is None else _decode_member_location(location.value)
+
+
 def value_cv(die: Any, CU: Any) -> tuple[bool, bool]:
     """``(const, volatile)`` of the object *die* declares.
 
