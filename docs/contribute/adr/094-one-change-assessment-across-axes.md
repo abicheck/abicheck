@@ -42,9 +42,8 @@ names whose attributes are not known, or a plain `char` of unknown sign, keep th
 with a name that a compiler option redefines, such as `long double` or an
 enumeration in a callback. The proof covers the call and the data, not a check of the function
 type at run time: a library built with cross-DSO control-flow integrity can reject an old
-callback whose type has another name. Without header or
-source evidence, the ADR-084 gate lowers the remaining source claim to
-`COMPATIBLE_WITH_RISK`. `Change.binary_preserved` carries the proof for this
+callback whose type has another name. Debug information alone gives the same
+verdict as headers. `Change.binary_preserved` carries the proof for this
 evaluator and for the call evaluator above.
 
 Governed by and extending:

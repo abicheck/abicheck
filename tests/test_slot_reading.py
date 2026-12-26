@@ -26,7 +26,6 @@ from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.dwarf_facts import AdvancedDwarfMetadata
 from abicheck.model.elf_facts import ElfMetadata
 from abicheck.model.fact import Fact
-from abicheck.policy.binary_gated_contract import demote_unproven_binary_api_breaks
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32", reason="the oracle needs an LP64 host"
@@ -217,20 +216,6 @@ def test_a_slot_with_the_same_spelling_can_still_break_the_call(
     assert found.binary_preserved is not broken
 
 
-def test_a_frozen_namespace_is_not_reported_as_demoted() -> None:
-    sides = [
-        _side(v, s, headers=False, machine="EM_X86_64")
-        for v, s in (("1", "long *"), ("2", "long long *"))
-    ]
-    (change,) = [c for c in compare(*sides).changes if c.binary_preserved]
-    change.modulation_reason = change.modulation_rule = None
-    assert demote_unproven_binary_api_breaks([change], *sides) == [change]
-    change.modulation_reason = change.modulation_rule = None
-    change.frozen_namespace_violation = "take"
-    assert demote_unproven_binary_api_breaks([change], *sides) == []
-    assert change.modulation_rule is None
-
-
 def _side(version: str, spelling: str, *, headers: bool, machine: str) -> AbiSnapshot:
     declared = {"declared_in_headers_fact": Fact.present(True, producer="castxml")}
     return AbiSnapshot(
@@ -254,7 +239,7 @@ def _side(version: str, spelling: str, *, headers: bool, machine: str) -> AbiSna
     ("old", "new", "headers", "machine", "verdict"),
     [
         ("long *", "long long *", True, "EM_X86_64", Verdict.API_BREAK),
-        ("long *", "long long *", False, "EM_X86_64", Verdict.COMPATIBLE_WITH_RISK),
+        ("long *", "long long *", False, "EM_X86_64", Verdict.API_BREAK),
         # ``long`` has 4 bytes elsewhere, so another target proves nothing.
         ("long *", "long long *", True, "EM_386", Verdict.BREAKING),
         ("long *", "unsigned long *", True, "EM_X86_64", Verdict.BREAKING),
@@ -262,7 +247,7 @@ def _side(version: str, spelling: str, *, headers: bool, machine: str) -> AbiSna
         ("long *", "long long **", True, "EM_X86_64", Verdict.BREAKING),
     ],
 )
-def test_a_source_only_change_needs_source_evidence_and_the_target(
+def test_a_source_only_change_needs_the_target(
     old: str, new: str, headers: bool, machine: str, verdict: Verdict
 ) -> None:
     sides = [
