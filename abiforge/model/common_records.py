@@ -437,6 +437,11 @@ def record_steps(lang: str) -> tuple[Step, ...]:
                     constructs=(context.construct,),
                     edit_classes=_edit_classes(context.construct, edit),
                     fixture=tag,
+                    # The macro that holds the body has other text, which a
+                    # client may use in a way of its own.
+                    verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK")
+                    if breaks == "none" and context.name == "members_from_macro"
+                    else None,
                     point={"edit": edit.name, "context": context.name},
                 )
             )

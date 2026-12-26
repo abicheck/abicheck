@@ -96,6 +96,8 @@ MAY_BE_HARMLESS: Mapping[str, str] = {
     "cxx_version_namespace_left_a_name_behind": "the new version may declare the "
     "name as an uncalled inline function, which is left out",
     "c_variable_became_accessor_*": "the variable may have been private already",
+    "cxx_reach_template_argument_grown": "GCC 14 only declares an instance that no "
+    "code completes, and leaves out its argument; GCC 13 records both",
 }
 
 MAY_BE_IMPORTED: Mapping[str, str] = {
