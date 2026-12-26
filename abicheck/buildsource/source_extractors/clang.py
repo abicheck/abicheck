@@ -186,8 +186,8 @@ from .launcher_env import effective_directory
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
 #: 0.32 records the resolved record target of qualified type aliases.
-#: 0.33 hashes a record as written, without members clang adds per use.
-CLANG_EXTRACTOR_VERSION = "0.33"
+#: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
+CLANG_EXTRACTOR_VERSION = "0.34"
 
 
 @memoized(maxsize=8, witness=path_witness)

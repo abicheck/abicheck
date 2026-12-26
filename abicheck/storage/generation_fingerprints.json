@@ -501,7 +501,7 @@
       "abicheck/buildsource/source_extractors/base.py": "67ee459b28a8cc15ac66d219407857d61b5fb3c42c6d9118e81b8cd73bcf5584",
       "abicheck/buildsource/source_extractors/castxml.py": "b883afc809b89250759af25d8b2813d176047df3c4f2b27d519dfdbfc3bd054c",
       "abicheck/buildsource/source_extractors/castxml_evidence.py": "ce69b014d43f98e1b0229a892ed12dad2acfc583e3ddedf23df1f8e87b13932f",
-      "abicheck/buildsource/source_extractors/clang.py": "273706c091097bb81a017dceaee4b434349ddbe78338b5525cf2858deccbf146",
+      "abicheck/buildsource/source_extractors/clang.py": "5fec58b988c35ed3d82efc1d73d352507eb83631699f0b833e6e88fce9f56c78",
       "abicheck/buildsource/source_extractors/clang_command.py": "c53cece0c81502a583a704c4fa080d3b736bd89f1bb8ded576fdb40508cff466",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "45919e82987cf5df5398b7d741d6c5d2c59c5b3a667a7d5e099712cf0273df2f",
@@ -523,7 +523,7 @@
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
       "abicheck/buildsource/source_graph.py": "28cb2b485ffcf276e9c751b99261cc2d3f4ab2ad440612ddb3111bc307372652",
       "abicheck/buildsource/source_graph_build_source_abi.py": "2580a3f45cc0bf114a02d8cfd6b01a038a78e74a35af69589fcd6a27b667cd8c",
-      "abicheck/buildsource/source_link.py": "810d988a9e8202e7093ac64324f89c9e298eb25f09c09167f4d2a5ab4dc82f6a",
+      "abicheck/buildsource/source_link.py": "33e4931a6980442b957d3f2597f14a8b5a4297f2b339730dbe23173b6dcd7f43",
       "abicheck/buildsource/source_replay.py": "185415bbcf282f98ab996d819988bf07b61853b7d19552750baaf00c128260f8",
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
       "abicheck/buildsource/source_replay_shared.py": "695ad69596ebb3f5d268bd80c7e4de7a2c6929d0f088955f967a5a70e849d3cd",
@@ -536,11 +536,12 @@
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
       "abicheck/buildsource/type_graph_names.py": "3341f2c4dd5747c0af858bdb4bdcea5deef29e14685d752b3048f375d05747e9",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
+      "abicheck/extract/source/export_ownership_hints.py": "8e8565a4f94e762a21727900f2694d206f38096ac279a8fb68d54425a2fcc993",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "a09e99d376eb98a8e68d44481cfd29c07c7af794dcd2f4521b7acc97c8d20bde",
+    "fingerprint": "54dc693d921b2a869d8b870f956c2b805f6b9f3db45bd3a947a385feadd1deca",
     "generation": 26,
     "pending_release": true,
-    "reason": "The source linker classifies exported private and protected members as non_public_member, and the Clang replay keeps friends declared in a non-public section."
+    "reason": "The linker rules for non-public member exports moved to extract/source and are now covered by the source fingerprint; the Clang extractor version is 0.34."
   }
 }

@@ -30,11 +30,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..model.non_public_members import NON_PUBLIC_MEMBER
-from ..model.source_graph_query import is_stdlib_owned_name
-from . import ctor_export_match
-from .declaration_collisions import DeclarationCollisions
-from .export_ownership_hints import (
+from ..extract.source.export_ownership_hints import (
     belongs_to_source_namespace,
     is_c_export_without_public_decl,
     looks_like_cpp_export,
@@ -42,6 +38,10 @@ from .export_ownership_hints import (
     record_non_public_members,
     source_namespace_roots,
 )
+from ..model.non_public_members import NON_PUBLIC_MEMBER
+from ..model.source_graph_query import is_stdlib_owned_name
+from . import ctor_export_match
+from .declaration_collisions import DeclarationCollisions
 from .fact_set import fact_set_rollup_is_inconsistent, rollup_coverage, rollup_fact_set
 from .source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
 

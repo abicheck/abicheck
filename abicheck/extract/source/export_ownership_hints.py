@@ -15,16 +15,19 @@
 
 """What the linked source surface says about an export no public declaration maps to.
 
-Used by :func:`.source_link._classify_non_public_exports`: the private and
+Used by ``buildsource.source_link._classify_non_public_exports``: the private and
 protected members that the public headers declare, and the project's own
 namespaces.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
-from .source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from ...buildsource.source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
 
 #: The surface root that lists the linker names of the private and protected
 #: members declared in public headers. Kept on the surface so that a relink
@@ -45,6 +48,9 @@ def non_public_member_entities(surface: SourceAbiSurface | None) -> list[SourceE
     """The recorded members as entities the linker's export matching accepts."""
     if surface is None:
         return []
+    # Imported here: ``buildsource`` imports this module while it loads.
+    from ...buildsource.source_abi import SourceEntity
+
     return [
         SourceEntity(id=name, kind="function", qualified_name=name, mangled_name=name)
         for name in surface.roots.get(NON_PUBLIC_MEMBERS_ROOT, [])
