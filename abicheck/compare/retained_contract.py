@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 from ..model import source_name_table as keys
@@ -28,6 +28,7 @@ from ..model.concept_constraint import (
     ref_atom_body,
     split_table_key,
 )
+from ..model.fact import replace_with_fact_sync
 from ..model.mangled_name import itanium_scope_components, msvc_scope_components
 from ..model.resolved_type import FIELD_SLOT, slot_key, spells_unnamed_record
 from ..model.source_name_table import family_rows
@@ -262,7 +263,7 @@ class RetainedContract:
         if _leaf(before) != _leaf(after) or old is None or new is None:
             return _leaf(before) == _leaf(after)
         if ignore_final:
-            new = replace(new, is_final=old.is_final)
+            new = replace_with_fact_sync(new, is_final=old.is_final)
         scopes = (
             side.transparent(function_name(function)).rpartition("::")[0]
             for side, function in ((self.sides.old, old), (self.sides.new, new))
