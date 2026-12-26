@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from abicheck.checker import compare
+from abicheck.checker_policy import Verdict
 from abicheck.compare.declared_scopes import scope_lookup
 from abicheck.compare.source_scopes import diff_source_scopes
 from abicheck.diff_namespaces import detect_inline_namespace_version_bump
@@ -201,6 +202,53 @@ def test_a_moved_record_is_followed_through_its_aliases(hops: int, same: bool) -
     field = ("x", "int" if same else "unsigned int")
     new = snap(rows, types=[record(names[-1], field)])
     assert _verdicts(old, new, "type_removed") == {"kept" if same else "lost"}
+
+
+@pytest.mark.parametrize("depth", [1, 2, 3])
+@pytest.mark.parametrize("path", ["alias", "directive", "none"])
+def test_a_name_is_reached_through_an_inline_namespace(depth: int, path: str) -> None:
+    """``namespace v1 = v2;`` and ``namespace v1 { using namespace v2; }`` both
+    keep ``v1::f`` when ``v2`` and the namespaces in it are inline."""
+    home = "::".join(["lib::v2", *(f"n{i}" for i in range(1, depth))])
+    parts = home.split("::")
+    rows: dict[str, Any] = {
+        f"{keys.NAMESPACE_TYPES}{'::'.join(parts[:end])}": []
+        for end in range(2, len(parts) + 1)
+    }
+    rows[f"{keys.C_LINKAGE_NAME}{home}::f"] = "f"
+    if path == "alias":
+        rows[f"{keys.NAMESPACE_ALIAS}lib::v1"] = home
+    elif path == "directive":
+        rows[f"{keys.USING_DIRECTIVE}lib::v1 {home}"] = ""
+    old = snap(
+        {f"{keys.C_LINKAGE_NAME}lib::v1::f": "f"},
+        functions=[fn("f", "f", is_extern_c=True)],
+    )
+    new = snap(rows, functions=[fn("f", "f", is_extern_c=True)])
+    lost = [("using_declaration_removed", "lib::v1::f")]
+    assert found(old, new) == (lost if path == "none" else [])
+
+
+@pytest.mark.parametrize("alias", [True, False])
+def test_a_replaced_version_of_a_c_function_is_recorded(alias: bool) -> None:
+    """The move is always told. It costs a caller something without the alias."""
+
+    def side(version: str, **more: Any) -> AbiSnapshot:
+        rows = {
+            f"{keys.NAMESPACE_TYPES}lib::{version}": [],
+            f"{keys.C_LINKAGE_NAME}lib::{version}::f": "f",
+        }
+        return snap(rows | more, functions=[fn("f", "f", is_extern_c=True)])
+
+    extra = {f"{keys.NAMESPACE_ALIAS}lib::v1": "lib::v2"} if alias else {}
+    (change,) = diff_source_scopes(side("v1"), side("v2", **extra))
+    assert (change.old_value, change.new_value) == ("lib::v1::f", "lib::v2::f")
+    if alias:
+        assert change.kind.value == "inline_namespace_version_bumped"
+        assert change.effective_verdict is Verdict.COMPATIBLE
+    else:
+        assert change.kind.value == "using_declaration_removed"
+        assert change.effective_verdict is None
 
 
 def test_an_alias_cycle_ends() -> None:

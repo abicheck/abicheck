@@ -11,3 +11,9 @@
   release instantiates while the new headers still define its template.
 - A parameter spelled another way no longer hides that other parameters of the
   same function were reordered.
+- A C function that moved to a new inline namespace is no longer reported as lost
+  when a namespace alias or a using-directive keeps its old name.
+- A template specialization that is recorded without its defaulted arguments is no
+  longer `type_removed` when the new headers only stop using it.
+- `glibcxx_dual_abi_changed` no longer appears when a type changed to `std::string`
+  from one declared in an inline namespace.

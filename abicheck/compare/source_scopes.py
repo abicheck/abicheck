@@ -73,6 +73,8 @@ def _c_linkage_names(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
         kept = _joined(now)
         for name in was - now:
             if new.reached(new.transparent(name)):
+                if old.in_inline_namespace(name) and not new.in_inline_namespace(name):
+                    yield _version_moved(name, symbol, kept)
                 continue
             yield make_change(
                 ChangeKind.USING_DECLARATION_REMOVED,
@@ -86,6 +88,29 @@ def _c_linkage_names(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
                 new_value=kept,
                 **public_reachability(True),
             )
+
+
+def _version_moved(name: str, symbol: str, kept: str) -> Change:
+    """An inline namespace was replaced, and an alias keeps its old name."""
+    return make_change(
+        ChangeKind.INLINE_NAMESPACE_VERSION_BUMPED,
+        symbol=symbol,
+        name=name,
+        qualified_name=name,
+        description=(
+            f"C-linkage declaration {name} is now declared as {kept}; its symbol "
+            "did not change, and the old name still finds it"
+        ),
+        old_value=name,
+        new_value=kept,
+        effective_verdict=Verdict.COMPATIBLE,
+        modulation_rule="inline_namespace_version_bumped.c_linkage",
+        modulation_reason=(
+            "the symbol of a declaration with C linkage does not encode its "
+            "namespace, and every spelling of its name still finds it"
+        ),
+        **public_reachability(True),
+    )
 
 
 def _joined(names: set[str]) -> str:

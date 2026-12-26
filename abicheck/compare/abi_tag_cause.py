@@ -71,8 +71,8 @@ def excludes_dual_abi_type(snapshot: AbiSnapshot, spelling: str | None) -> bool:
     declarations = snapshot.declarations
     records = {t.qualified_name or t.name for t in declarations.types}
     records |= {e.qualified_name or e.name for e in declarations.enums}
-    # A front end may leave the enclosing scope out of a spelling
-    # (``optional<int>``); every type with that name then has to be excluded.
+    # A front end may leave enclosing scopes out of a spelling (``optional<int>``,
+    # or ``a::S`` of an ``a::v1::S``); every type it can name has to be excluded.
     leaves: dict[str, set[str]] = {}
     for record in records:
         stem = record.partition("<")[0]
@@ -94,14 +94,23 @@ def excludes_dual_abi_type(snapshot: AbiSnapshot, spelling: str | None) -> bool:
             ) or declarations.typedefs.get(name)
             if target is not None:
                 pending.append(target)
-            elif any(
-                spells_dual_abi_type(f"{stem}<int>") for stem in leaves.get(name, ())
-            ) or not (
+                continue
+            stems = [
+                stem
+                for stem in leaves.get(name.rpartition("::")[2], ())
+                if _leaves_scopes_out(name, stem)
+            ]
+            if any(spells_dual_abi_type(f"{stem}<int>") for stem in stems) or not (
                 is_fundamental_type_spelling(name)
                 or name in {"long", "short", "signed", "unsigned"}
-                or name in leaves
-                or name in records
+                or stems
                 or name.startswith("std::")
             ):
                 return False
     return True
+
+
+def _leaves_scopes_out(name: str, full: str) -> bool:
+    """Whether *name* is *full*, or *full* without some of its scopes."""
+    scopes = iter(full.split("::"))
+    return all(part in scopes for part in name.split("::"))

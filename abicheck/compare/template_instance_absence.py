@@ -129,6 +129,7 @@ from .folded_structors import described_as_variant
 from .namespace_alias_reach import reached_through_alias
 from .public_surface import observed_exports
 from .qualified_name_normalization import strip_inline_abi_namespaces
+from .shortened_specializations import shortened_origins
 from .template_layouts import KeptLayouts
 from .uninstantiated_records import (
     specialization_spelling,
@@ -419,6 +420,7 @@ class TemplateInstanceAbsence:
                     if not uninstantiated(self._new, t, self._old)
                 }
                 origins = _graph_origins(self._old)
+                shortened = shortened_origins(self._old, origins)
                 for record in self._old.declarations.types:
                     spelling = specialization_spelling(record)
                     template = template_of(spelling)
@@ -427,7 +429,8 @@ class TemplateInstanceAbsence:
                     if self.layout_kept(spelling):
                         vanished.add(spelling)
                         continue
-                    proven = _proven_origin(record, origins.get(spelling))
+                    origin = origins.get(spelling) or shortened.get(spelling)
+                    proven = _proven_origin(record, origin)
                     if proven is None:
                         continue
                     if (

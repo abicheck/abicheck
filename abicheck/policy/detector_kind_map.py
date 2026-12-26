@@ -472,19 +472,21 @@ func_contract_attribute_removed func_noexcept_removed func_params_changed
 func_return_changed func_static_changed function_template_specialization_added
 header_only_function_params_changed hidden_friend_removed
 initializer_list_constructor_added inline_function_removed
-mandatory_template_param_added module_export_removed namespace_alias_changed
-overload_added overload_ambiguity_introduced param_default_value_added
-template_body_changed template_parameter_list_changed
-tls_constant_initialization_lost type_access_changed type_access_widened
-type_alignment_changed type_base_changed type_became_abstract type_became_final
-type_field_added type_field_offset_changed type_field_removed
-type_field_type_changed type_removed type_vtable_changed typedef_added
-typedef_base_changed typedef_removed using_declaration_removed var_removed
-var_type_changed variable_template_pattern_changed
+inline_namespace_version_bumped mandatory_template_param_added
+module_export_removed namespace_alias_changed overload_added
+overload_ambiguity_introduced param_default_value_added template_body_changed
+template_parameter_list_changed tls_constant_initialization_lost
+type_access_changed type_access_widened type_alignment_changed type_base_changed
+type_became_abstract type_became_final type_field_added
+type_field_offset_changed type_field_removed type_field_type_changed
+type_removed type_vtable_changed typedef_added typedef_base_changed
+typedef_removed using_declaration_removed var_removed var_type_changed
+variable_template_pattern_changed
             """.split()
         ),
         "source_scopes": frozenset(
             {
+                "inline_namespace_version_bumped",
                 "type_access_changed",
                 "type_access_widened",
                 "type_removed",
