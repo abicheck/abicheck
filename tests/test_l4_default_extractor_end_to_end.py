@@ -20,10 +20,9 @@ workflow example's ``BUFFER_LIMIT`` change (16 → 32), as a C tree and as a
 C++ tree, under the default frontend and under an explicit castxml.
 
 Both L2 frontends see BUFFER_LIMIT and the unsigned HEADER_LIMIT. REPLAY_CALL
-calls another helper, which L2 cannot tell from a respelling and only names in
-a note. The default L4 replay uses Clang and sees all three. Explicit CastXML
-replay also collects macros in C mode. The C++ reference on stock CastXML keeps
-just the L2 findings. Each changed name must appear exactly once.
+calls another helper: its expansion changed, and no value of it is known. The
+default L4 replay uses Clang and sees all three, and so does CastXML replay in C
+mode. Each changed name must appear exactly once.
 """
 
 from __future__ import annotations
@@ -145,12 +144,10 @@ def test_depth_source_reports_macros_by_language_and_frontend(
     assert "L4 source ABI replay       present" in out, out
     assert "extractor failures" not in out, out
     changes = json.loads(Path("report.json").read_text())["changes"]
-    expected = ["BUFFER_LIMIT", "HEADER_LIMIT"]
-    if frontend is None or language == "c":
-        expected.append("REPLAY_CALL")
-    assert (
-        sorted(
-            c["symbol"] for c in changes if c["kind"] == "public_macro_value_changed"
-        )
-        == expected
-    )
+    assert sorted(
+        (c["symbol"], c["kind"]) for c in changes if "public_macro" in c["kind"]
+    ) == [
+        ("BUFFER_LIMIT", "public_macro_value_changed"),
+        ("HEADER_LIMIT", "public_macro_value_changed"),
+        ("REPLAY_CALL", "public_macro_expansion_changed"),
+    ]

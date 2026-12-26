@@ -673,7 +673,9 @@ def _constant_steps() -> list[Step]:
                 "#ifdef and & are what the new form changes",
                 kinds=(
                     "PUBLIC_CONSTANT_FORM_CHANGED PUBLIC_MACRO_REMOVED "
-                    "CONSTANT_REMOVED TYPE_REMOVED ENUM_MEMBER_REMOVED",
+                    "CONSTANT_REMOVED TYPE_REMOVED ENUM_MEMBER_REMOVED"
+                    # What replaced the macro's constant expression is none.
+                    + (" PUBLIC_MACRO_VALUE_CHANGED" if old_form == "macro" else ""),
                 )
                 if lost
                 else ("PUBLIC_CONSTANT_FORM_CHANGED",),
@@ -1188,6 +1190,9 @@ def _data_steps() -> list[Step]:
             "binary",
             "a client record that embeds the alias changes its layout",
             kinds=("TYPE_ALIGNMENT_CHANGED",),
+            # No declaration names the alias, so the headers show no record of
+            # the library's that a caller shares.
+            verdict=("COMPATIBLE_WITH_RISK", "BREAKING"),
             sibling="c_alias_alignment_restated",
             constructs=("typedef",),
             edit_classes=("typedef/retarget_size_change",),

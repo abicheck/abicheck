@@ -123,6 +123,14 @@ def _scope(entity: EntityId) -> list[str]:
     return [name.partition("<")[0] for name in scope_names(entity.scope)]
 
 
+def _in_an_instance(entity: EntityId) -> bool:
+    """Whether *entity* is a member of ``H<int>``, not of a pattern of ``H``."""
+    return any(
+        "<" in name and "type-parameter-" not in name
+        for name in scope_names(entity.scope)
+    )
+
+
 def _row_key(change: Change, table: Mapping[str, str]) -> str | None:
     """The row a record finding is about, or ``None`` for a non-pattern."""
     entity = change.entity_id
@@ -135,6 +143,8 @@ def _row_key(change: Change, table: Mapping[str, str]) -> str | None:
     scope = _scope(entity)
     if change.kind in _ALIASES:
         return keys.TEMPLATE_ALIAS + "::".join((*scope, entity.leaf_name))
+    if change.kind in _CLASSES and _in_an_instance(entity):
+        return None  # the row leaves a layout both sides measured to it
     if (
         change.kind in _CLASSES
         or change.kind is ChangeKind.TYPE_REMOVED

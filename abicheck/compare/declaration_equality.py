@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from ..model import source_name_table as keys
-from ..model.fact import Fact
+from ..model.fact import Fact, FactStatus
 from ..model.surface_facts import is_binary_exported
 from .declared_scopes import function_name
 
@@ -86,6 +86,8 @@ def _plain(value: Any, spell: Spell, skip: frozenset[str]) -> object:
     if isinstance(value, str):
         return spell(value)
     if isinstance(value, Fact):
+        if value.status is FactStatus.NOT_COLLECTED:
+            return None  # a stored snapshot states what a fresh one leaves out
         return value.status, _plain(value.value, spell, skip)
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {

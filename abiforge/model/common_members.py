@@ -160,7 +160,12 @@ def member_steps() -> list[Step]:
             "the library passes the type by address only; std::is_trivially_copyable "
             "flips",
             sibling="cxx_destructor_added_to_value_argument",
-            verdict=("NO_CHANGE", "API_BREAK"),
+            # ``const T *`` may lead to an array the library frees, and an array of
+            # a class with a destructor has a cookie (Itanium C++ ABI 2.7).
+            verdict=(
+                "NO_CHANGE",
+                "BREAKING" if name == "destructor" else "API_BREAK",
+            ),
             edit_classes=("struct/record_triviality_change",),
             fixture="cxx_pointed_to",
             point={"member": name},

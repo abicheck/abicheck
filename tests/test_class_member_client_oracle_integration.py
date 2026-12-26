@@ -314,10 +314,13 @@ CASES = {
         "P::~P() {} P *P::make() { static char s[sizeof(P)]; return (P *)s; }",
     ),
     "undeclared_friend_dropped": Case(
-        "class P { friend class C; public: int v; };",
-        "class P { public: int v; };",
-        'P p{1}; printf("%d", p.v);',
-        QUIET,
+        "class P { friend class C; static int h() { return 1; } public: int v; };",
+        "class P { static int h() { return 1; } public: int v; };",
+        # No header defines the class, so a caller may.
+        'int r(); printf("%d", r()); } '
+        "class C { public: static int r() { return P::h(); } }; "
+        "int r() { return C::r();",
+        SOURCE,
     ),
     "declared_class_dropped_with_its_friendship": Case(
         "class C; class P { friend class C; public: int v; };",

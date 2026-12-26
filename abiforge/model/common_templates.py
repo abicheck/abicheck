@@ -388,7 +388,7 @@ _PATTERNS.update(
             "r = $<int *>::pointee();",
             "source",
             "TYPE_REMOVED UNINSTANTIATED_TEMPLATE_REMOVED TEMPLATE_BODY_CHANGED "
-            "INLINE_FUNCTION_REMOVED FUNC_REMOVED",
+            "INLINE_FUNCTION_REMOVED FUNC_REMOVED CLASS_TEMPLATE_SPECIALIZATION_CHANGED",
             "a pointer argument now selects the primary template",
         ),
     }
