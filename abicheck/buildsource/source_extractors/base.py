@@ -385,6 +385,14 @@ def assemble_source_tu(
             ]
         ),
         variables=[entity_from_variable(v) for v in variables],
+        non_public_members=[
+            fn.mangled
+            for fn in functions
+            if fn.access in _NON_PUBLIC_ACCESS
+            and fn.origin in _PUBLIC_ORIGINS
+            and fn.mangled
+            and fn.mangled != fn.name
+        ],
         constexpr_values=[
             entity_from_constant(
                 name,

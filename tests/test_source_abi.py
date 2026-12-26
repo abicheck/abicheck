@@ -1508,10 +1508,10 @@ def test_non_public_export_accounting_without_surface_roots_stays_conservative()
 ):
     from abicheck.buildsource.source_link import (
         _classify_non_public_exports,
-        _source_namespace_roots,
+        source_namespace_roots,
     )
 
-    assert _source_namespace_roots(None) == set()
+    assert source_namespace_roots(None) == set()
     assert _classify_non_public_exports({"plain_c_symbol"}, library="libfoo") == {}
 
 

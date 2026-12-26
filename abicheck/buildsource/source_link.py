@@ -30,9 +30,18 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..model.non_public_members import NON_PUBLIC_MEMBER
 from ..model.source_graph_query import is_stdlib_owned_name
 from . import ctor_export_match
 from .declaration_collisions import DeclarationCollisions
+from .export_ownership_hints import (
+    belongs_to_source_namespace,
+    is_c_export_without_public_decl,
+    looks_like_cpp_export,
+    non_public_member_entities,
+    record_non_public_members,
+    source_namespace_roots,
+)
 from .fact_set import fact_set_rollup_is_inconsistent, rollup_coverage, rollup_fact_set
 from .source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
 
@@ -947,9 +956,11 @@ def _classify_non_public_exports(
     if not unmatched:
         return {}
     library_l = library.lower()
-    source_roots = _source_namespace_roots(surface) if surface is not None else set()
-    classified: dict[str, str] = {}
-    for sym in sorted(unmatched):
+    source_roots = source_namespace_roots(surface)
+    classified = dict.fromkeys(
+        _non_public_member_exports(unmatched, surface), NON_PUBLIC_MEMBER
+    )
+    for sym in sorted(unmatched - set(classified)):
         demangled = _best_effort_demangle(sym)
         if _is_stdlib_export(sym, demangled):
             classified[sym] = "dependency:stdlib"
@@ -957,17 +968,36 @@ def _classify_non_public_exports(
             classified[sym] = "dependency:tbb"
         elif _is_internal_export(sym, demangled):
             classified[sym] = "internal_or_private_export"
-        elif library and _belongs_to_source_namespace(demangled, source_roots):
+        elif library and belongs_to_source_namespace(demangled, source_roots):
             classified[sym] = "own_export_without_public_source_decl"
         elif library and source_roots and _is_cpp_export_without_public_decl(demangled):
             classified[sym] = "cpp_export_without_public_source_decl"
-        elif library and source_roots and _is_c_export_without_public_decl(sym):
+        elif library and source_roots and is_c_export_without_public_decl(sym):
             classified[sym] = "c_export_without_public_source_decl"
     return classified
 
 
+def _non_public_member_exports(
+    unmatched: set[str], surface: SourceAbiSurface | None
+) -> set[str]:
+    """The *unmatched* exports a public header declares private or protected.
+
+    Matched by the same tiers as a public declaration, so constructor clones and
+    ABI-tag drift resolve the same way whichever access the member has.
+    """
+    members = non_public_member_entities(surface)
+    _, mapping, matched, _ = ctor_export_match.rematch_declarations(
+        members,
+        _build_export_index(unmatched),
+        _build_exact_index(unmatched),
+        _match_export,
+    )
+    _demangled_rematch(members, mapping, matched, unmatched)
+    return matched
+
+
 def _best_effort_demangle(sym: str) -> str:
-    if not _looks_like_cpp_export(sym):
+    if not looks_like_cpp_export(sym):
         return ""
     try:
         from ..demangle import demangle as _demangle
@@ -975,14 +1005,6 @@ def _best_effort_demangle(sym: str) -> str:
         return _demangle(_norm_itanium(sym)) or ""
     except Exception:  # noqa: BLE001 - classification is best-effort
         return ""
-
-
-def _looks_like_cpp_export(sym: str) -> bool:
-    return sym.startswith("_Z") or sym.startswith("__Z")
-
-
-def _looks_like_c_export(sym: str) -> bool:
-    return bool(sym) and not _looks_like_cpp_export(sym)
 
 
 def _strip_synthesized_descriptor(demangled: str) -> str:
@@ -1041,7 +1063,7 @@ def _is_tbb_export(sym: str, demangled: str) -> bool:
 
 
 def _is_internal_export(sym: str, demangled: str) -> bool:
-    if sym.startswith(("_", "__")) and not _looks_like_cpp_export(sym):
+    if sym.startswith(("_", "__")) and not looks_like_cpp_export(sym):
         return True
     if not demangled:
         return False
@@ -1067,32 +1089,6 @@ def _is_cpp_export_without_public_decl(demangled: str) -> bool:
         return False
     qualified = _strip_call_signature(demangled)
     return bool(qualified)
-
-
-def _is_c_export_without_public_decl(sym: str) -> bool:
-    """Best-effort bucket for C exports with no public source declaration."""
-    return _looks_like_c_export(sym) and bool(sym)
-
-
-def _source_namespace_roots(surface: SourceAbiSurface | None) -> set[str]:
-    if surface is None:
-        return set()
-    roots: set[str] = set()
-    for bucket in surface.reachable_buckets().values():
-        for entity in bucket:
-            name = entity.qualified_name
-            if not name or "::" not in name:
-                continue
-            root = name.split("::", 1)[0]
-            if root not in {"std", "__gnu_cxx"}:
-                roots.add(root)
-    return roots
-
-
-def _belongs_to_source_namespace(demangled: str, roots: set[str]) -> bool:
-    if not demangled or "::" not in demangled or not roots:
-        return False
-    return demangled.split("::", 1)[0] in roots
 
 
 #: Entity kinds routed to each reachable bucket of the linked surface (D5).
@@ -1241,6 +1237,7 @@ def link_source_abi(
         ctor_dtor_owner_index=ctor_export_match.build_ctor_dtor_owner_index(exported),
     )
     source_edges = _fold_tu_source_edges(tus)
+    record_non_public_members(surface, tus)
     for tu in tus:
         for header in tu.public_header_roots:
             surface.mappings["public_header_to_target"][header] = (

@@ -35,6 +35,7 @@ from dataclasses import replace
 from ..compare.source_macro_diff import Declared, changed_macros, removed_macros
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.non_public_members import non_public_member_exports
 from .concept_diff import diff_concepts as _diff_concepts
 from .default_arguments import default_argument_changes as _default_argument_changes
 from .fact_set import (
@@ -789,7 +790,9 @@ def _diff_mappings(
     # build roots: an unmangled decl's identity can change between old and new
     # checkouts even when the API and its exported symbol are unchanged, so a
     # disappeared identity key alone must not imply a lost mapping.
+    # A member that became private keeps its export and its declaration.
     new_mapped_symbols = {sym for sym in new_map.values() if sym}
+    new_mapped_symbols |= non_public_member_exports(new.mappings)
     changes: list[Change] = []
 
     def _emit(name: str, old_sym: str) -> None:
@@ -812,11 +815,7 @@ def _diff_mappings(
     # (declared, not exported) — and no other new decl picked the symbol up.
     for name in sorted(set(old_map) & set(new_map)):
         old_sym = str(old_map.get(name) or "")
-        if (
-            old_sym
-            and not bool(new_map.get(name))
-            and old_sym not in new_mapped_symbols
-        ):
+        if old_sym and not new_map.get(name) and old_sym not in new_mapped_symbols:
             _emit(name, old_sym)
 
     # A stale export requires evidence that source replay saw all declarations.

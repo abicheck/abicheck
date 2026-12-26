@@ -44,6 +44,7 @@ from abicheck.model.source_graph_query import (
 
 from ..compare.edge_query import source_graph_covers
 from ..compare.implicit_member_offers import declared_node_ids
+from ..model.non_public_members import non_public_member_nodes
 from ..model.source_graph import EVIDENCE_TIER_L5, SourceGraphSummary
 from ..model.source_graph_coverage import (
     CALL_GRAPH_PASS,
@@ -783,17 +784,16 @@ def _mapping_drift_findings(
     old_map, new_map = _decl_to_symbol(old), _decl_to_symbol(new)
     old_decls = {n.id for n in old.nodes if n.kind == "source_decl"}
     new_decls = {n.id for n in new.nodes if n.kind == "source_decl"}
-    # The declaring file for each decl (CLI audit finding: reports for this
-    # family used to carry only the generic "[L5_SOURCE_GRAPH]" evidence-tier
-    # tag as `source_location`, never an actual file -- decl_declaring_files
-    # already resolves the real declaring file via SOURCE_DECLARES edges, so
-    # there was no need to leave it as a bare provenance tag.
+    # Report the real declaring file (via SOURCE_DECLARES edges) as the
+    # `source_location`, not the bare "[L5_SOURCE_GRAPH]" evidence-tier tag.
     new_decl_files = decl_declaring_files(new)
     # A lost mapping must be proven (gap A5); a gained one is a binary addition.
+    # A member that became private keeps its export: nothing was lost.
     new_ok = source_graph_covers(new, _MAPS)
+    kept = non_public_member_nodes(new)
     for decl in sorted(old_decls & new_decls):
         old_sym, new_sym = old_map.get(decl, ""), new_map.get(decl, "")
-        if not old_sym or (not new_sym and not new_ok):
+        if not old_sym or (not new_sym and (not new_ok or old_sym in kept)):
             continue
         if old_sym != new_sym:
             label = new_labels.get(decl, decl)

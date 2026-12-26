@@ -107,7 +107,13 @@ public:
   int area() const;
   static int sInstances;   // static data member -> external OBJECT -> variable
 
+protected:
+  explicit Widget(int w);  // non-public members: recorded by linker name only
+  void resize(int w);
+
 private:
+  static int sHidden;
+  friend int inspect(const Widget &w);  // a free function, not a member
   struct Impl {          // private nested type; its public members stay hidden
    public:
     void run();          // must be dropped by both producers

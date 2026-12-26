@@ -2693,8 +2693,13 @@ public:
   bool VisitVarDecl(VarDecl *vd) {
     if (vd->isImplicit() || isa<ParmVarDecl>(vd))
       return true;
-    if (!isAccessible(vd) || vd->getNameAsString().empty())
+    if (vd->getNameAsString().empty())
       return true;
+    if (!isAccessible(vd)) {
+      if (vd->isStaticDataMember() && !vd->isConstexpr())
+        recordNonPublicMember(vd);
+      return true;
+    }
     if (vd->isConstexpr())
       return emitConstexprVar(vd);
     return emitDataVariable(vd);
@@ -2721,18 +2726,40 @@ public:
   // DeclContext and would otherwise be classified public and leaked into the
   // surface. clang.py keeps a non-accessible decl's whole subtree hidden
   // (running_access is preserved wholesale), so match it: for a hidden
-  // function, emit nothing and do not descend. Accessible function bodies are
+  // function, record only its linker name and do not descend. Accessible function bodies are
   // still traversed (clang.py emits local types of a public inline function),
   // and template patterns keep their dedicated Traverse* overrides above
   // (FunctionTemplateDecl is not a FunctionDecl, so it falls through here).
   bool TraverseDecl(Decl *d) {
     if (const auto *fd = dyn_cast_or_null<FunctionDecl>(d))
-      if (!isAccessible(fd))
+      if (!isAccessible(fd)) {
+        if (!fd->isImplicit() && !fd->getDescribedFunctionTemplate())
+          recordNonPublicMember(fd);
         return true;
+      }
     return RecursiveASTVisitor<FactsVisitor>::TraverseDecl(d);
   }
 
+  // Linker names of the private/protected members public headers declare
+  // (clang.py's _non_public_member_name): not callable surface, but the linker
+  // needs them to tell "became private" from "no longer declared".
+  std::set<std::string> NonPublicMembers;
+
 private:
+  void recordNonPublicMember(const NamedDecl *d) {
+    // An out-of-line definition is not written inside the record; its in-class
+    // declaration already was.
+    if (!isa<CXXRecordDecl>(d->getLexicalDeclContext()))
+      return;
+    std::string file, origin, visibility;
+    if (!classify(d, file, origin, visibility))
+      return;
+    // The generator clang's JSON dumper uses for "mangledName".
+    std::string name = ASTNameGenerator(d->getASTContext()).getName(d);
+    if (!name.empty() && name != d->getNameAsString())
+      NonPublicMembers.insert(name);
+  }
+
   bool isAccessible(const Decl *d) const {
     const Decl *cur = d;
     while (cur) {
@@ -3062,7 +3089,7 @@ public:
 
     if (!writeTu(source, tuId, targetId, ctxHash, functions, variables, types,
                  templates, inlineBodies, constexprValues, macros, diags,
-                 edges, readFiles))
+                 edges, readFiles, visitor.NonPublicMembers))
       llvm::errs() << "abicheck-facts: could not write source facts to " << OutDir
                    << "\n";
   }
@@ -3276,7 +3303,8 @@ private:
                const std::vector<Entity> &macros,
                const std::set<std::string> &diags,
                const std::vector<SourceEdge> &edges,
-               const std::vector<std::string> &readFiles) {
+               const std::vector<std::string> &readFiles,
+               const std::set<std::string> &nonPublicMembers) {
     std::string factsDir = OutDir + "/source_facts";
     if (llvm::sys::fs::create_directories(factsDir))
       return false;
@@ -3387,7 +3415,11 @@ private:
         ",\"source_edges\":" + edgeArr(edges) +
         ",\"diagnostics\":" + jsonStrArray(diagVec) +
         ",\"read_files\":" + jsonStrArray(readFiles) + ",\"fact_set\":" + factSet +
-        ",\"coverage\":" + coverage + "}";
+        ",\"coverage\":" + coverage +
+        ",\"non_public_members\":" +
+        jsonStrArray(std::vector<std::string>(nonPublicMembers.begin(),
+                                              nonPublicMembers.end())) +
+        "}";
 
     // Per-TU, deterministic filename keyed by source path, compile context,
     // AND target/library identity. Including the context hash keeps distinct

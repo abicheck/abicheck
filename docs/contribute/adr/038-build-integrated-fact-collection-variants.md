@@ -123,6 +123,7 @@ compared (ADR-028 D4).
 | `functions`/`types`/`variables`/`macros`/`templates`/`inline_bodies`/`constexpr_values`/`declarations` | `SourceEntity[]` buckets |
 | `source_edges` | optional intra-TU decl edges (→ L5) |
 | `read_files` | every file the parse actually read (cache invalidation) |
+| `non_public_members` | linker names of the private and protected members public headers declare; absent when there are none. The linker uses them to classify an export as `non_public_member` instead of undeclared |
 | `diagnostics` | non-fatal producer notes |
 
 **`SourceEntity`** — one per public declaration:

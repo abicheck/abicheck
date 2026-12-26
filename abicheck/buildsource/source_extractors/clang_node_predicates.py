@@ -441,3 +441,71 @@ def _is_typedef_node(kind: str | None, name: str, accessible: bool) -> bool:
 def _is_concept_node(kind: str | None, name: str, accessible: bool) -> bool:
     """Return ``True`` for a named, accessible C++20 concept declaration."""
     return kind == "ConceptDecl" and bool(name) and accessible
+
+
+def _initial_running_access(
+    accessible: bool, kind: str | None, node: dict[str, Any], access: str
+) -> str:
+    """Compute the initial ``running_access`` for iterating a node's children.
+
+    - Non-accessible subtree: preserve the inherited access so the whole subtree
+      stays hidden wholesale.
+    - ``CXXRecordDecl``: open with the tag's default (``class`` → private,
+      ``struct``/``union`` → public).
+    - Everything else (namespace, linkage spec, TU): no restriction → ``"public"``.
+    """
+    if not accessible:
+        return access
+    if kind == "CXXRecordDecl":
+        return _default_member_access(node)
+    return "public"
+
+
+#: The parents whose children are class members. A ``friend`` function sits under
+#: a ``FriendDecl``: the class's access sections do not apply to it.
+_RECORD_NODE_KINDS = frozenset(
+    {
+        "CXXRecordDecl",
+        "ClassTemplateSpecializationDecl",
+        "ClassTemplatePartialSpecializationDecl",
+    }
+)
+
+
+def _child_access(child: dict[str, Any], running_access: str) -> str:
+    """The access that applies to a record's *child*.
+
+    Clang's own per-declaration ``access`` wins over the running section. A
+    ``friend`` is not a member, so no section hides what it declares.
+    """
+    if child.get("kind") == "FriendDecl" and running_access in _NON_PUBLIC_ACCESS:
+        return "public"
+    return str(child.get("access", running_access))
+
+
+def _non_public_member_name(
+    node: dict[str, Any],
+    ctx: _ClassifyContext,
+    file: str,
+    kind: str | None,
+    enclosing_kind: str | None,
+) -> str:
+    """The linker name of a private/protected member of a public header, or ``""``.
+
+    The caller has established that *node* is not accessible. Such a member is
+    not part of the callable surface, but it can still be exported, so the
+    linker needs its name to tell "became private" from "no longer declared".
+    """
+    name = str(node.get("name") or "")
+    if (
+        enclosing_kind not in _RECORD_NODE_KINDS
+        # An implicit member is public, whatever section it is listed after.
+        or node.get("isImplicit")
+        or not (
+            _is_function_node(kind, name, True)
+            or _is_variable_node(kind, name, node, True, enclosing_kind, ctx)
+        )
+        or not ctx.classify(file)[2]
+    ):
+        return ""
+    return _mangled(node, ctx.target_triple, is_cxx=ctx.is_cxx)
