@@ -32,6 +32,7 @@ from .module_exports import EDITIONS
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 Observation = tuple[bool, bool]
+_SEVERITY = ("NO_CHANGE", "COMPATIBLE", "API_BREAK", "BREAKING")
 
 
 def _accepts_identifier(root: Path, compiler: str, standard: str, word: str) -> bool:
@@ -146,7 +147,9 @@ def check_pair(
     after: Observation,
     *,
     symbols: tuple[str, ...] = SYMBOLS,
+    macros: tuple[bool, bool] = (False, False),
 ) -> dict:
+    """*macros* says on which side the header defines the macro ``ENTRY``."""
     diff = run_compare_request(
         CompareRequest(
             InputSpec(path=old), InputSpec(path=new), depth="headers", contract="all"
@@ -157,10 +160,18 @@ def check_pair(
         for sym, a, b in zip(symbols, before, after, strict=True)
         if a != b
     )
-    findings = sorted(
-        (c.kind.value, c.symbol, c.old_value, c.new_value) for c in diff.changes
-    )
     verdict = "BREAKING" if expected else "NO_CHANGE"
+    if macros == (False, True):
+        verdict = max(verdict, "COMPATIBLE", key=_SEVERITY.index)
+        expected.append(("public_macro_added", "ENTRY", "", "final"))
+    elif macros == (True, False):
+        verdict = max(verdict, "API_BREAK", key=_SEVERITY.index)
+        expected.append(("public_macro_removed", "ENTRY", "final", ""))
+    expected.sort()
+    findings = sorted(
+        (c.kind.value, c.symbol, c.old_value or "", c.new_value or "")
+        for c in diff.changes
+    )
     if (diff.verdict.name, findings) != (verdict, expected):
         raise ValueError(
             (old.parent, new.parent, verdict, expected, diff.verdict, findings)
@@ -223,6 +234,10 @@ def replay(
                 outcomes[a],
                 outcomes[b],
                 symbols=unicode_identifiers.SYMBOLS if unicode else SYMBOLS,
+                # Next to another set of system headers no macro is compared.
+                macros=(False, False)
+                if unicode or 2 in (a[-1], b[-1])
+                else (a[-1] == 1, b[-1] == 1),
             ),
         )
 

@@ -210,6 +210,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from ...model.change_catalog.kinds import ChangeKind
 from ...model.synthetic_key import (
     _SYNTHETIC_DTOR_KEY_PREFIX,
     SYNTHETIC_CTOR_KEY_PREFIX,
@@ -218,10 +219,13 @@ from ...model.synthetic_key import (
 )
 from ...name_classification import canonicalize_type_name
 from ...type_reachability import _bare_type_name
+from .ctor_respelling import respelled_constructor_pairs
 
 if TYPE_CHECKING:
-    from ...model import Function
+    from ...model import AbiSnapshot, Function
     from ...model.change import Change
+
+    _Sides = tuple[AbiSnapshot | None, AbiSnapshot | None]
 
 _logger = logging.getLogger(__name__)
 
@@ -523,6 +527,8 @@ class CtorDtorKeyDriftMatch:
     old_key: str
     new_key: str
     canonical: CtorDtorCanonicalKey
+    #: Every parameter is proved the same type, spelled through a typedef.
+    same_params: bool = False
 
 
 def find_ctor_dtor_key_drift_matches(
@@ -601,7 +607,9 @@ def find_ctor_dtor_key_drift_matches(
 
 
 def _resolve_ctor_dtor_matches(
-    old_map: Mapping[str, Function], new_map: Mapping[str, Function]
+    old_map: Mapping[str, Function],
+    new_map: Mapping[str, Function],
+    sides: _Sides = (None, None),
 ) -> list[CtorDtorKeyDriftMatch]:
     """Narrow *old_map*/*new_map* to their ctor/dtor synthetic-key entries
     with no exact-key counterpart on the opposite side, and resolve
@@ -624,7 +632,16 @@ def _resolve_ctor_dtor_matches(
         for k, f in new_map.items()
         if k not in old_map and (is_synthetic_ctor_key(k) or is_synthetic_dtor_key(k))
     }
-    return find_ctor_dtor_key_drift_matches(old_unmatched, new_unmatched)
+    matches = find_ctor_dtor_key_drift_matches(old_unmatched, new_unmatched)
+    if sides[0] is None or sides[1] is None:
+        return matches
+    for old_key, new_key in respelled_constructor_pairs(
+        old_unmatched, new_unmatched, sides[0], sides[1]
+    ):
+        canonical = canonicalize_synthetic_ctor_dtor_key(new_key)
+        if canonical is not None:
+            matches.append(CtorDtorKeyDriftMatch(old_key, new_key, canonical, True))
+    return matches
 
 
 def reconcile_ctor_dtor_key_drift(
@@ -633,6 +650,7 @@ def reconcile_ctor_dtor_key_drift(
     check_signature: Callable[..., list[Change]],
     params_unconfirmed: bool,
     is_llp64: bool,
+    sides: _Sides = (None, None),
 ) -> tuple[set[str], set[str], list[Change]]:
     """End-to-end entry point for ``diff_symbols._diff_functions``.
 
@@ -675,19 +693,21 @@ def reconcile_ctor_dtor_key_drift(
     :func:`iter_matched_function_pairs` is what independently exposes the
     resolved pairs to those detectors too, see its docstring.
     """
-    matches = _resolve_ctor_dtor_matches(old_map, new_map)
+    matches = _resolve_ctor_dtor_matches(old_map, new_map, sides)
     consumed_old: set[str] = set()
     consumed_new: set[str] = set()
     resolved_changes: list[Change] = []
     for m in matches:
         resolved_changes.extend(
-            check_signature(
+            change
+            for change in check_signature(
                 m.new_key,
                 old_map[m.old_key],
                 new_map[m.new_key],
                 params_unconfirmed=params_unconfirmed,
                 is_llp64=is_llp64,
             )
+            if not (m.same_params and change.kind is ChangeKind.FUNC_PARAMS_CHANGED)
         )
         consumed_old.add(m.old_key)
         consumed_new.add(m.new_key)
@@ -695,11 +715,14 @@ def reconcile_ctor_dtor_key_drift(
 
 
 def iter_matched_function_pairs(
-    old_map: Mapping[str, Function], new_map: Mapping[str, Function]
+    old_map: Mapping[str, Function],
+    new_map: Mapping[str, Function],
+    sides: _Sides = (None, None),
 ) -> Iterator[tuple[str, Function, Function]]:
     """Yield ``(key, f_old, f_new)`` for every old/new function pair that is
     either an exact-key match OR a resolved ctor/dtor synthetic-key
-    format-drift match (:func:`find_ctor_dtor_key_drift_matches`).
+    format-drift match (:func:`find_ctor_dtor_key_drift_matches`), and, given
+    the two *sides*, one respelled through a typedef (``ctor_respelling``).
 
     This is the single join every per-pair function detector in
     ``diff_symbols.py``/``diff_param_qualifiers.py`` that does its own
@@ -732,12 +755,14 @@ def iter_matched_function_pairs(
         f_new = new_map.get(key)
         if f_new is not None:
             yield key, f_old, f_new
-    for m in _resolve_ctor_dtor_matches(old_map, new_map):
+    for m in _resolve_ctor_dtor_matches(old_map, new_map, sides):
         yield m.new_key, old_map[m.old_key], new_map[m.new_key]
 
 
 def ctor_dtor_drift_old_by_new_key(
-    old_map: Mapping[str, Function], new_map: Mapping[str, Function]
+    old_map: Mapping[str, Function],
+    new_map: Mapping[str, Function],
+    sides: _Sides = (None, None),
 ) -> dict[str, Function]:
     """Map each NEW-side key reachable only via ctor/dtor synthetic-key
     format-drift reconciliation (i.e. absent from *old_map* under its own
@@ -768,5 +793,5 @@ def ctor_dtor_drift_old_by_new_key(
     """
     return {
         m.new_key: old_map[m.old_key]
-        for m in _resolve_ctor_dtor_matches(old_map, new_map)
+        for m in _resolve_ctor_dtor_matches(old_map, new_map, sides)
     }

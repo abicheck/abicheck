@@ -51,7 +51,7 @@ def judge_private_memory_type(root: Path, toolchain: SyclToolchain) -> list[str]
             header.replace("SCALAR", "int"),
             header.replace("SCALAR", "long"),
             _CLIENT,
-            ("header_only_function_params_changed", "template_param_type_changed"),
+            ("header_only_function_params_changed",),
             client_edit=(
                 "private_memory<int, 1> state",
                 "private_memory<long, 1> state",

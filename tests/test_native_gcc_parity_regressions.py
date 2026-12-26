@@ -85,7 +85,8 @@ CELLS = (
         "int ctx_use(struct ctx *c) { return c != 0; }\n",
         frozenset({"type_became_opaque"}),
         frozenset({"type_field_removed", "type_alignment_changed"}),
-        "BREAKING",
+        # A built caller only passes the pointer on; ``sizeof`` stops compiling.
+        "API_BREAK",
     ),
     Cell(
         "c_deprecation_added",

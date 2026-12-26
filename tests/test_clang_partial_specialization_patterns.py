@@ -738,11 +738,34 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         ),
         check=False,
     )
-    changes = json.loads(report.read_text())["changes"]
-    removals = [change for change in changes if change["kind"] == "type_field_removed"]
-    assert len(removals) == 1
-    symbol = removals[0]["symbol"]
-    assert symbol.startswith("Node<")
+    result = json.loads(report.read_text())
+    assert result["verdict"] == "BREAKING"
+    # One edit, one finding, whichever of the two comparisons made it.
+    losses = [
+        change
+        for change in result["changes"]
+        if change["kind"]
+        in {"type_field_removed", "class_template_specialization_changed"}
+    ]
+    assert len(losses) == 1, losses
+    (loss,) = losses
+    assert loss["symbol"].removeprefix("svs::").startswith("Node<")
+    before, after = (
+        {
+            record["name"]: [member["name"] for member in record["fields"]]
+            for record in json.loads(side.read_text())["sections"]["types"]["payload"][
+                "types"
+            ]
+        }
+        for side in snapshots
+    )
+    (symbol,) = [
+        name
+        for name, members in before.items()
+        if name.startswith("Node<")
+        and "removed" in members
+        and "removed" not in after.get(name, ["removed"])
+    ]
     _assert_specialization_owner(pattern, symbol)
     types = json.loads(snapshots[0].read_text())["sections"]["types"]["payload"][
         "types"
@@ -913,4 +936,4 @@ def test_partial_specialization_field_loss_is_reported(tmp_path, pattern):
         assert symbol == "Node<type-parameter-0-0, static_cast<unsigned long>(-1)>"
     elif pattern.sibling:
         _assert_sibling_ownership(pattern, symbol, record, types)
-    assert "removed" in removals[0]["description"]
+    assert "removed" in loss["description"]

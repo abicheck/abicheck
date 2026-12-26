@@ -38,7 +38,9 @@ proves non-polymorphism on its own, as in ``diff_layout``.
 
 from __future__ import annotations
 
+from ..diff_helpers import make_change
 from ..model.availability import FactStatus
+from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import RecordType
 from ..model.fact import fact_confirmed_true, resolved_fact_value
@@ -64,3 +66,25 @@ def new_field_change_kind(t_new: RecordType) -> ChangeKind:
     ):
         return ChangeKind.TYPE_FIELD_ADDED
     return ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE
+
+
+def shown_member_changes(name: str, old: RecordType, new: RecordType) -> list[Change]:
+    """The members of a record the old header only declared.
+
+    No consumer held one by value, so its members, bases and virtual functions
+    are new facts and not changes to a layout anybody compiled in. A union's
+    members are the union detector's.
+    """
+    if new.is_union:
+        return []
+    return [
+        make_change(
+            ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE,
+            symbol=name,
+            name=name,
+            detail=field.name,
+            field_name=field.name,
+            entity_id=old.entity_id or new.entity_id,
+        )
+        for field in new.fields
+    ]

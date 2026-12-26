@@ -189,7 +189,7 @@ def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         tuple[str, str, bool], tuple[tuple[str, ...], tuple[str, ...]] | None
     ] = {}
     for symbol, f_old, f_new in iter_matched_function_pairs(
-        *reconciled_function_surfaces(old, new)
+        *reconciled_function_surfaces(old, new), (old, new)
     ):
         new_slots = dict(_slots(f_new))
         moved = []

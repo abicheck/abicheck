@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from abicheck.compare.overload_signature import format_overload_key, overload_keys
+from abicheck.compare.overload_signature import format_overload_key, member_keys
 from abicheck.extract.export_symbol_identity import itanium_export_function
 from abicheck.model import Function, Param
 
@@ -32,8 +32,7 @@ def _stub(mangled: str) -> Function:
     ],
 )
 def test_export_only_key_reads_the_demangling(mangled: str, key: tuple) -> None:
-    old, _ = overload_keys([_stub(mangled)], [])
-    assert old == {key}
+    assert list(member_keys([_stub(mangled)]).values()) == [key]
 
 
 def test_declared_key_reads_the_parameters_once_per_object() -> None:
@@ -51,9 +50,10 @@ def test_declared_key_reads_the_parameters_once_per_object() -> None:
         is_const=True,
         ref_qualifier="&",
     )
-    old, new = overload_keys([shared], [shared, added])
-    assert old == {(("int",), False, False, "")}
-    assert new == {(("int",), False, False, ""), (("long",), True, False, "&")}
+    assert member_keys([shared, shared, added]) == {
+        id(shared): (("int",), False, False, ""),
+        id(added): (("long",), True, False, "&"),
+    }
 
 
 @pytest.mark.parametrize(

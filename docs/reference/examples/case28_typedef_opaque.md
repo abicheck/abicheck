@@ -8,7 +8,7 @@
 | **Classification** | Rule |
 | **Platforms** | Linux, macOS, Windows |
 | **Flags** | ABI break, API break |
-| **Detected `ChangeKind`s** | `type_became_opaque` |
+| **Detected `ChangeKind`s** | `typedef_base_changed`, `type_became_opaque` |
 | **Source files** | `catalog/cases/case28_typedef_opaque/` |
 | **Rule family** | [`typedef-opaque`](by-rule/typedef-opaque.md) |
 | **Subject** | [Opaque types, typedefs, and contract identifiers](by-subject/opaque-types-typedefs-and-contract-identifiers.md) |

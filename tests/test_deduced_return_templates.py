@@ -81,7 +81,7 @@ def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
         )
     ]
 
-    def compare(*operands: str | Path) -> tuple[int, str, list]:
+    def compare(*operands: str | Path, bodies: bool = False) -> tuple[int, str, list]:
         output = tmp_path / "report.json"
         result = run(
             abicheck_command("compare", *operands, "-o", f"json={output}"),
@@ -96,6 +96,7 @@ def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
             sorted(
                 (c["kind"], c["symbol"], c["old_value"], c["new_value"])
                 for c in report["changes"]
+                if c["kind"] != "inline_body_changed" or bodies
             ),
         )
 
@@ -114,7 +115,13 @@ def test_ctad_returns_survive_castxml_comparison(tmp_path: Path) -> None:
         ],
     )
     assert compare(old, new) == expected
-    assert compare(old, equivalent) == (0, "NO_CHANGE", [])
+    # ``Box(1)`` became ``Box{1}`` in both functions.
+    assert {
+        symbol
+        for kind, symbol, *_ in compare(old, new, bodies=True)[2]
+        if kind == "inline_body_changed"
+    } == {"first", "second"}
+    assert compare(old, equivalent, bodies=True) == (0, "NO_CHANGE", [])
 
     assert (
         compare(

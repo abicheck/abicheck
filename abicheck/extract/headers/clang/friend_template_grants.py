@@ -8,6 +8,7 @@ from functools import partial
 from typing import Any
 
 from ....model.identity import ScopePath
+from ..scope_segments import castxml_scope
 from .ast_inner import ast_inner
 
 FriendTemplateGrants = Callable[[dict[str, Any]], tuple[str, ...] | None]
@@ -71,31 +72,33 @@ def record_friend_template_grants(
     records: dict[str, dict[str, Any]] = {}
     ambiguous: set[str] = set()
 
-    def walk(node: dict[str, Any], scope: tuple[str, ...]) -> None:
+    def walk(
+        node: dict[str, Any], scope: tuple[str, ...], xml_scope: tuple[str, ...]
+    ) -> None:
         for child in ast_inner(node):
             if not isinstance(child, dict):
                 continue
             kind, name = child.get("kind"), child.get("name")
             if kind == "LinkageSpecDecl":
-                walk(child, scope)
+                walk(child, scope, xml_scope)
             elif isinstance(name, str) and name:
                 if kind == "NamespaceDecl":
                     nested = (*scope, name)
                     if isinstance(key := child.get("id"), str):
                         namespaces[key] = nested
-                    walk(child, nested)
+                    walk(child, nested, castxml_scope(xml_scope, child))
                 elif (
                     kind == "CXXRecordDecl"
                     and child.get("completeDefinition") is True
                     and child.get("tagUsed") in {"class", "struct"}
                     and name in candidates
                 ):
-                    owner = "::".join((*scope, name))
+                    owner = "::".join((*xml_scope, name))
                     if owner in records or child.get("isInvalid"):
                         ambiguous.add(owner)
                     records[owner] = child
 
-    walk(root, ())
+    walk(root, (), ())
     return {
         owner: grants
         for owner, record in records.items()

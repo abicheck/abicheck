@@ -1,0 +1,101 @@
+{
+ "variable/cv_change": {
+  "digest": "e0431c4ba6e77ba4",
+  "instances": 40,
+  "measured": [
+   "variable/cv_change,ushort,-,template_argument,namespace,using,c++11",
+   "variable/cv_change,bool,-,callback_parameter,global,direct,c17",
+   "variable/cv_change,double,-,pointee,inline_namespace,typedef,c++26",
+   "variable/cv_change,array,-,plain,global,direct,c23"
+  ],
+  "open": {}
+ },
+ "variable/retyped_same_size": {
+  "digest": "ae2a59c7398ff665",
+  "instances": 41,
+  "measured": [
+   "variable/retyped_same_size,uchar,bool,plain,global,macro,c17",
+   "variable/retyped_same_size,ullong,llong,plain,global,macro,c11",
+   "variable/retyped_same_size,bool,uchar,pointee,global,direct,c17",
+   "variable/retyped_same_size,double,long,referent,inline_namespace,typedef,c++26",
+   "variable/retyped_same_size,point,small,plain,global,macro,c11",
+   "variable/retyped_same_size,instance,int,callback_parameter,inline_namespace,elaborated,c++14"
+  ],
+  "open": {}
+ },
+ "variable/shared_storage_change": {
+  "digest": "05d642089130d602",
+  "instances": 9,
+  "measured": [
+   "variable/shared_storage_change,-,object_alias_separated,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "variable/size_grows": {
+  "digest": "974d88bd8f66c860",
+  "instances": 27,
+  "measured": [
+   "variable/size_grows,ushort,uint,referent,namespace,using,c++11",
+   "variable/size_grows,bool,int,pointee,global,direct,c17",
+   "variable/size_grows,char32,ulong,plain,extern_c,macro,c++14",
+   "variable/size_grows,array,array_long,pointee,global,direct,c11"
+  ],
+  "open": {}
+ },
+ "variable/size_shrinks": {
+  "digest": "e9feeaf618738be4",
+  "instances": 22,
+  "measured": [
+   "variable/size_shrinks,long,int,referent,namespace,using,c++11"
+  ],
+  "open": {}
+ },
+ "variable/variable_added": {
+  "digest": "126271c54588dab7",
+  "instances": 373,
+  "measured": [
+   "variable/variable_added,int128,-,plain,global,macro,c11"
+  ],
+  "open": {}
+ },
+ "variable/variable_removed": {
+  "digest": "c06d5c7ee4789beb",
+  "instances": 49,
+  "measured": [
+   "variable/variable_removed,char,-,pointee,global,typedef,c11",
+   "variable/variable_removed,ushort,-,referent,namespace,using,c++11",
+   "variable/variable_removed,int,-,template_argument,inline_namespace,typedef,c++14",
+   "variable/variable_removed,ulong,-,referent,inline_namespace,direct,c++26",
+   "variable/variable_removed,bool,-,pointee,global,direct,c17",
+   "variable/variable_removed,handle,-,callback_parameter,global,typedef,c11"
+  ],
+  "open": {}
+ },
+ "variable/variable_renamed": {
+  "digest": "660bdb2396db09aa",
+  "instances": 52,
+  "measured": [
+   "variable/variable_renamed,short,-,callback_parameter,global,direct,c23",
+   "variable/variable_renamed,ullong,-,plain,global,macro,c11",
+   "variable/variable_renamed,bool,-,pointee,global,direct,c17",
+   "variable/variable_renamed,char8,-,referent,namespace,using,c++20",
+   "variable/variable_renamed,enum_fixed,-,template_argument,inline_namespace,elaborated,c++14",
+   "variable/variable_renamed,fnptr,-,pointee,global,typedef,c17",
+   "variable/variable_renamed,small,-,plain,global,macro,c11",
+   "variable/variable_renamed,instance,-,referent,extern_c,elaborated,c++20"
+  ],
+  "open": {}
+ },
+ "variable/visibility_change": {
+  "digest": "cf4194bd8281c0c2",
+  "instances": 49,
+  "measured": [
+   "variable/visibility_change,ushort,-,referent,namespace,using,c++11",
+   "variable/visibility_change,bool,-,pointee,global,direct,c17",
+   "variable/visibility_change,ptr_const,-,template_argument,inline_namespace,macro,c++26",
+   "variable/visibility_change,point,-,pointee,global,direct,c17",
+   "variable/visibility_change,instance,-,referent,extern_c,elaborated,c++20"
+  ],
+  "open": {}
+ }
+}

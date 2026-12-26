@@ -47,7 +47,7 @@ from .compare.namespace_move import (  # noqa: F401  (public-surface re-exports)
     find_namespace_move_groups as find_namespace_move_groups,
 )
 from .compare.public_surface import should_filter_transitive_runtime_symbols
-from .compare.rename_evidence import all_constituents_elf_bound
+from .compare.rename_evidence import all_constituents_elf_bound, grade_unexported_batch
 from .demangle import demangle, demangle_batch
 from .detector_registry import registry
 from .diff_helpers import make_change
@@ -701,14 +701,14 @@ def emit_prefix_batch_rename(
         )
         else None
     )
-    return [
-        make_change(
-            ChangeKind.SYMBOL_RENAMED_BATCH,
-            symbol=f"batch_rename:{prefix}*",
-            name=prefix,
-            detail=f"{len(rename_pairs)} symbols ({pair_desc})",
-            old_value=", ".join(o for o, _ in rename_pairs),
-            new_value=", ".join(n for _, n in rename_pairs),
-            symbol_binding=binding,
-        )
-    ]
+    batch = make_change(
+        ChangeKind.SYMBOL_RENAMED_BATCH,
+        symbol=f"batch_rename:{prefix}*",
+        name=prefix,
+        detail=f"{len(rename_pairs)} symbols ({pair_desc})",
+        old_value=", ".join(o for o, _ in rename_pairs),
+        new_value=", ".join(n for _, n in rename_pairs),
+        symbol_binding=binding,
+    )
+    olds = [old for old, _ in rename_pairs]
+    return [grade_unexported_batch(batch, olds, old_map, lambda f: f.name)]

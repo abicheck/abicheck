@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Recognition of flexible arrays in C type spellings."""
+"""Recognition of arrays in C type spellings."""
 
 from __future__ import annotations
 
@@ -15,6 +15,15 @@ _ARRAY_OF_POINTERS_RE = re.compile(
     r"^[^(\[\]]+\(\s*(?:\*\s*(?:(?:const|volatile|restrict)\b\s*)*)+"
     r"(?P<bound>\[\s*0?\s*\])(?:\s*\[\s*\d+\s*\])*\s*\)\s*(?:\(|\[)"
 )
+_FIXED_ARRAY_RE = re.compile(
+    r"(?P<element>[^()\[\]]*[^()\[\]\s])\s*\[\s*(?P<count>\d+)\s*\]"
+)
+
+
+def fixed_array(spelling: str) -> tuple[str, int] | None:
+    """``(element, count)`` of a one-dimensional array of known bound."""
+    match = _FIXED_ARRAY_RE.fullmatch(spelling)
+    return (match["element"], int(match["count"])) if match is not None else None
 
 
 @memoized(maxsize=4096)

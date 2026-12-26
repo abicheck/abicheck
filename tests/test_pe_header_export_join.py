@@ -502,10 +502,11 @@ def test_c_function_does_not_bind_to_a_cpp_data_export() -> None:
 
 
 def test_static_global_is_not_bound_to_a_cpp_data_export() -> None:
-    # A file-scope static has internal linkage: a DLL data export can't be it.
+    # A file-scope static has internal linkage: a DLL data export can't be it,
+    # so the export stays without a declaration, and the static needs none.
     decl = _var("g", "g", "int")
     decl.is_static = True
-    assert "public_not_exported" in _variable_noise([decl], ["?g@@3HA"])
+    assert _variable_noise([decl], ["?g@@3HA"]) == ["exported_not_public"]
 
 
 def test_x86_plain_global_is_bound_once_and_its_second_export_stays_unbound() -> None:

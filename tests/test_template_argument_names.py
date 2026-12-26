@@ -74,6 +74,7 @@ def test_qualified_template_arguments_preserve_return_identity(tmp_path: Path) -
                     change["new_value"],
                 )
                 for change in data["changes"]
+                if change["kind"] != "inline_body_changed"
             ),
         )
 

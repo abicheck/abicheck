@@ -1,0 +1,18 @@
+{
+ "deprecation/deprecated_added": {
+  "digest": "dd15e4c3e73c810d",
+  "instances": 6,
+  "measured": [
+   "deprecation/deprecated_added,-,function_deprecated,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "deprecation/deprecated_removed": {
+  "digest": "29000f2b76311a6a",
+  "instances": 6,
+  "measured": [
+   "deprecation/deprecated_removed,-,class_undeprecated,-,global,-,c++20"
+  ],
+  "open": {}
+ }
+}

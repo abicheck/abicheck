@@ -216,6 +216,33 @@ def _near_miss_sentinel(member: str) -> Cell:
     )
 
 
+def _macros(
+    old: dict[str, int], new: dict[str, int]
+) -> Callable[[], tuple[AbiSnapshot, AbiSnapshot]]:
+    """Two headers that differ in the integer macros they define."""
+    scope = {
+        "@producer": "clang",
+        "@header": "api.h",
+        "@environment": "e",
+        "@names": "all",
+    }
+
+    def build() -> tuple[AbiSnapshot, AbiSnapshot]:
+        side = Side(functions=(_fn("foo"),))
+        pair = _pair(side, side)
+        for snapshot, macros in zip(pair, (old, new), strict=True):
+            values = {name: str(value) for name, value in macros.items()}
+            snapshot.public_macro_constants = {**scope, **values}
+        return pair
+
+    return build
+
+
+def _release(minor: int) -> dict[str, int]:
+    parts = {"MAJOR": 1, "MINOR": minor, "PATCH": 0}
+    return {f"LIB_VERSION_{part}": value for part, value in parts.items()}
+
+
 _FORMAT_TAG = "dnnl::memory::format_tag"
 
 CELLS: dict[str, Cell] = {
@@ -515,6 +542,34 @@ CELLS: dict[str, Cell] = {
         _fn_pair((("f", ("int",)),), (("f", ("long",)),)),
         must=frozenset({("func_params_changed", "_Z1fi")}),
         breaking=True,
+    ),
+    # -- a macro named for a version ----------------------------------------
+    "release_macro.fp.no_release_beside_it": Cell(
+        _macros({"CFG_VERSION": 1}, {"CFG_VERSION": 2}),
+        must=frozenset({("public_macro_value_changed", "CFG_VERSION")}),
+        must_not_kinds=frozenset({"public_macro_version_changed"}),
+        breaking=True,
+        notes="a format version: a client passes the number to the library",
+    ),
+    "release_macro.fp.an_earlier_release": Cell(
+        _macros(_release(2), _release(1)),
+        must=frozenset({("public_macro_value_changed", "LIB_VERSION_MINOR")}),
+        must_not_kinds=frozenset({"public_macro_version_changed"}),
+        breaking=True,
+    ),
+    "release_macro.fn.contract_of_the_same_stem": Cell(
+        _macros(
+            {**_release(1), "LIB_ABI_VERSION": 1},
+            {**_release(2), "LIB_ABI_VERSION": 2},
+        ),
+        must=frozenset({("public_macro_value_changed", "LIB_ABI_VERSION")}),
+        breaking=True,
+    ),
+    "release_macro.control.later_release": Cell(
+        _macros(_release(1), _release(2)),
+        must=frozenset({("public_macro_version_changed", "LIB_VERSION_MINOR")}),
+        must_not_kinds=frozenset({"public_macro_value_changed"}),
+        breaking=False,
     ),
 }
 

@@ -527,7 +527,9 @@ jobs:
     needs: resolve
     if: needs.resolve.outputs.run == 'true' && needs.resolve.outputs.check_selection == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The whole unit suite under tracing: 47 minutes on main on 2026-12-21, and
+    # over 50 with the 64 test files a pull request then added.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:

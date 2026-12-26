@@ -21,8 +21,8 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.compare.abi_equivalent_retype import _Index
 from abicheck.compare.fact_comparison import compare_facts
+from abicheck.compare.slot_types import SlotTypes
 from abicheck.dumper import dump
 from abicheck.model.abi_fundamental import AbiFundamental, Indirection
 from abicheck.model.fact import Fact
@@ -120,7 +120,7 @@ def test_equal_dumped_indirect_facts_are_never_equivalent(
     backend: str, built: tuple[Path, Path]
 ) -> None:
     snap, facts = _dumped_facts(backend, built)
-    index = _Index(snap, snap)
+    index = SlotTypes(snap, snap)
     for name, (_, expected) in _FIELDS.items():
         fact = facts[name]
         assert fact is not None
@@ -135,7 +135,7 @@ def test_a_scalar_with_equal_dumped_facts_stays_equivalent(
     backend: str, built: tuple[Path, Path]
 ) -> None:
     snap, facts = _dumped_facts(backend, built)
-    index = _Index(snap, snap)
+    index = SlotTypes(snap, snap)
     fact = facts["scalar_long"]
     assert fact is not None
     assert index.equal(compare_facts(fact, fact, fact), "long", "long") is True

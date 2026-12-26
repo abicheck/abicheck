@@ -1,0 +1,27 @@
+{
+ "using_declaration/entity_moved_with_using": {
+  "digest": "b9691a557264244d",
+  "instances": 6,
+  "measured": [
+   "using_declaration/entity_moved_with_using,-,class_moved_with_using,-,namespace,-,c++14"
+  ],
+  "open": {}
+ },
+ "using_declaration/namespace_alias_added": {
+  "digest": "c40afcaf6ec3225c",
+  "instances": 6,
+  "measured": [
+   "using_declaration/namespace_alias_added,-,namespace_alias_gained,-,namespace,-,c++14",
+   "using_declaration/namespace_alias_added,-,namespace_alias_gained,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "using_declaration/using_added": {
+  "digest": "cdfe219dc71725e7",
+  "instances": 6,
+  "measured": [
+   "using_declaration/using_added,-,namespace_using_gained,-,namespace,-,c++14"
+  ],
+  "open": {}
+ }
+}

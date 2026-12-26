@@ -163,3 +163,35 @@ def test_an_added_override_is_not_a_vtable_change(
     assert not any(
         k == ChangeKind.TYPE_VTABLE_CHANGED.value and s == "D" for k, s in found
     ), found
+
+
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+@pytest.mark.parametrize(
+    "scope", ["namespace n {@}", "namespace n { inline namespace v1 {@} }"]
+)
+def test_a_base_in_an_inline_namespace_is_the_same_base(
+    tmp_path: Path, scope: str, backend: str
+) -> None:
+    """The class a record derives from has one name, wherever it is written:
+    an override and its covariant result keep the slot in every namespace."""
+    from tests.test_source_names_integration import build, compare
+
+    if shutil.which(backend) is None:
+        pytest.skip(f"{backend} is not installed")
+    base = "struct B { virtual ~B(); virtual B *make(); int i; };"
+    sides = {
+        "old": f"{base} struct D : B {{ int d; }}; D *top();",
+        "new": f"{base} struct D : B {{ D *make() override; int d; }}; D *top();",
+    }
+    bodies = {
+        "old": "B::~B() {} B *B::make() { return this; } D *top() { return new D; }",
+        "new": "B::~B() {} B *B::make() { return this; } D *top() { return new D; }"
+        " D *D::make() { return this; }",
+    }
+    for side, text in sides.items():
+        where = tmp_path / side
+        where.mkdir()
+        (where / "api.h").write_text(scope.replace("@", text))
+        build(where, scope.replace("@", bodies[side]))
+    kinds = set(compare(tmp_path, frontend=backend))
+    assert not kinds & {"type_vtable_changed", "func_return_changed"}

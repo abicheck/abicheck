@@ -59,6 +59,7 @@ HEURISTIC_OWNER_MODULES: tuple[str, ...] = (
     "abicheck.compare.finding_redundancy",
     "abicheck.compare.internal_leak_names",
     "abicheck.compare.naming_conventions",
+    "abicheck.compare.release_number_macros",
     "abicheck.compare.root_respelling",
     "abicheck.compare.typedef_respelling",
     "abicheck.policy.knowledge_hazards",
