@@ -108,11 +108,12 @@ class Rep(StrEnum):
 
     I32 = "i32"
     I64 = "i64"
+    F32 = "f32"
     F64 = "f64"
 
     @property
     def arg_class(self) -> ArgClass:
-        return ArgClass.SSE if self is Rep.F64 else ArgClass.INTEGER
+        return ArgClass.SSE if self in (Rep.F32, Rep.F64) else ArgClass.INTEGER
 
 
 class RetShape(StrEnum):
@@ -256,9 +257,9 @@ def slot_rep(
 
     A fundamental slot is read from the compiler's own ABI fact
     (:class:`AbiFundamental`): a signed 4-byte integer is ``I32``, a signed
-    8-byte integer ``I64``, an 8-byte float ``F64``. An object pointer (any
+    8-byte integer ``I64``, a 4-byte float ``F32``, an 8-byte float ``F64``. An object pointer (any
     depth, not a member pointer or reference) is ``I64``. Everything else
-    -- unsigned or sub-word integers, ``_Bool``, ``float``, ``long double``,
+    -- unsigned or sub-word integers, ``_Bool``, ``long double``,
     vectors, structs, references -- is not modelled.
     """
     if pointer_depth > 0:
@@ -271,8 +272,8 @@ def slot_rep(
         return None
     if fact.encoding is FundamentalEncoding.SIGNED and fact.size == fact.align:
         return {4: Rep.I32, 8: Rep.I64}.get(fact.size)
-    if fact.encoding is FundamentalEncoding.FLOAT and fact.size == fact.align == 8:
-        return Rep.F64
+    if fact.encoding is FundamentalEncoding.FLOAT and fact.size == fact.align:
+        return {4: Rep.F32, 8: Rep.F64}.get(fact.size)
     return None
 
 
@@ -322,4 +323,6 @@ def ret_shape_of(
     if pointer_depth == 0 and spelling.strip() == "void":
         return RetShape.VOID
     rep = slot_rep(abi_fact, pointer_depth, spelling)
-    return None if rep is None else RetShape(rep.value)
+    # No fragment returned a ``float``; it is an argument only
+    # (``formal/lean/AbiLean/SyclEvolution.lean``).
+    return None if rep is None or rep is Rep.F32 else RetShape(rep.value)

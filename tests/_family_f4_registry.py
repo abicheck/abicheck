@@ -375,7 +375,7 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.constant_initializers::<module>::re:'(?:const\\\\s+)?(?P<scope>std::(?:(?:__\\\\w+)::)?)?(?:unordered_)?(?:mu...": "spelling",
     # A kernel name a consumer cannot spell: an Itanium local entity (_ZTSZ)
     # or the DPC++ runtime's sycl::_V1::detail namespace (compare/sycl_kernels).
-    "abicheck.compare.sycl_kernels::_nameable::affix.startswith:_UNNAMEABLE": "grammar",
+    "abicheck.compare.sycl_arguments::nameable::affix.startswith:_UNNAMEABLE": "grammar",
     # The DPC++ runtime's own namespace and SONAME (compare/sycl_runtime_objects).
     "abicheck.compare.sycl_runtime_objects::_is_sycl_runtime::affix.startswith:'libsycl'": "platform",
     "abicheck.compare.sycl_runtime_objects::is_sycl_runtime_header_object::affix.startswith:_PREFIXES": "platform",

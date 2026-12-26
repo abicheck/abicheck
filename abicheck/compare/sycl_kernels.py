@@ -17,6 +17,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata
 from ..model.sycl_aspect_layout import AspectLayout
+from .sycl_arguments import compare_sycl_arguments, nameable
 from .sycl_aspects import (
     aspect_layout,
     decode_aspect,
@@ -29,33 +30,15 @@ from .sycl_execution_modes import (
     sycl_image_target,
 )
 from .sycl_linkage import compare_sycl_linkage
-from .sycl_specialization_defaults import aggregate_default_changes, default_change
+from .sycl_specialization_defaults import (
+    aggregate_default_changes,
+    default_change,
+    layout_change,
+)
 
 _WG = "reqd_work_group_size"
 _WG_DIM = "work_group_num_dim"
 _SG = "reqd_sub_group_size"
-
-
-# A kernel a consumer can name: ``get_kernel_id<Name>()`` needs a type the
-# consumer can spell. A local type (``_ZTSZ…``: a lambda or class declared in
-# a function, the unnamed-lambda kernels ``-fsycl-unnamed-lambda`` names after
-# their enclosing function, and a named kernel declared inside a function
-# body) and the runtime's own ``sycl::_V1::detail``
-# wrappers around one cannot be spelled outside the library, so their
-# disappearance — a rename whenever the enclosing function's signature
-# changes — loses nothing a consumer reached.
-_UNNAMEABLE = (
-    # AdaptiveCpp names every kernel after its lambda, never a name type.
-    "_Z18__acpp_sscp_kernel",
-    "_ZTSZ",
-    "_ZTSN4sycl3_V16detail",
-    "_ZN4sycl3_V16detail",
-    "_ZNK4sycl3_V16detail",
-)
-
-
-def _nameable(kernel: str) -> bool:
-    return not kernel.startswith(_UNNAMEABLE)
 
 
 def _by_kernel(
@@ -190,7 +173,7 @@ def compare_sycl_kernels(
     changes = [
         make_change(ChangeKind.SYCL_KERNEL_REMOVED, symbol=k)
         for k in sorted(gone)
-        if _nameable(k)
+        if nameable(k)
     ]
     if old_props is None or new_props is None:
         return changes
@@ -257,62 +240,6 @@ def compare_sycl_kernel_launch(
                 {_SG: [required_size]},
             )
         )
-    return changes
-
-
-def _argument_shapes(
-    rows: list[dict[str, Any]],
-) -> dict[tuple[str, str, str], list[str] | None]:
-    shapes: dict[tuple[str, str, str], list[str] | None] = {}
-    unknown_targets = set()
-    for row in rows:
-        if (image := row.get("kernel_arguments")) is None:
-            continue
-        target, arguments = image["target"], image["arguments"]
-        encoding = image.get("format", "spirv")
-        if encoding not in ("spirv", "zebin", "opencl-cpu-aot", "cubin"):
-            continue
-        if arguments is None:
-            unknown_targets.add((encoding, target))
-            continue
-        for kernel, signature in arguments.items():
-            key = (target, kernel, encoding)
-            # Conflicting alternate images cannot be matched by target alone.
-            shapes[key] = signature if shapes.get(key, signature) == signature else None
-    # A native image whose product note could not be read might be an
-    # alternate image for any product under the same DPC++ target.
-    return {
-        (target, kernel, encoding): shape
-        for (target, kernel, encoding), shape in shapes.items()
-        if (encoding, target) not in unknown_targets
-        and (encoding, target.partition("@")[0]) not in unknown_targets
-    }
-
-
-def compare_sycl_arguments(
-    old: list[dict[str, Any]], new: list[dict[str, Any]]
-) -> list[Change]:
-    before, after = _argument_shapes(old), _argument_shapes(new)
-    changes = []
-    for key in sorted(before.keys() & after.keys()):
-        target, kernel, _encoding = key
-        left, right = before[key], after[key]
-        if (
-            left is not None
-            and right is not None
-            and left != right
-            and _nameable(kernel)
-        ):
-            changes.append(
-                make_change(
-                    ChangeKind.SYCL_KERNEL_ARGUMENT_ABI_CHANGED,
-                    symbol=kernel,
-                    detail=target,
-                    field_name=target,
-                    old=f"({', '.join(left)})",
-                    new=f"({', '.join(right)})",
-                )
-            )
     return changes
 
 
@@ -413,7 +340,7 @@ def _kernel_scoped_default_rows(
         ):
             continue
         for kernel in kernels:
-            if occurrences[kernel] == 1 and _nameable(kernel):
+            if occurrences[kernel] == 1 and nameable(kernel):
                 result[kernel] = rows[0]
     return result
 
@@ -456,7 +383,7 @@ def _compare_image_defaults(
         if None in left or None in right:
             continue
         for kernels in sorted(k for k in left.keys() & right.keys() if k is not None):
-            if not any(_nameable(kernel) for kernel in kernels):
+            if not any(nameable(kernel) for kernel in kernels):
                 continue
             scope = f"{', '.join(kernels)} on {target}"
             changes.extend(
@@ -524,14 +451,18 @@ def _compare_defaults(
             if target is not None and (o is None or n is None):
                 unresolved.add((name, target))
             else:
+                old_rows = list(_default_rows(old, name, target))
+                new_rows = list(_default_rows(new, name, target))
+                if moved := layout_change(name, o, n, target, old_rows, new_rows):
+                    changes.append(moved)
                 changes.extend(
                     aggregate_default_changes(
                         name,
                         o,
                         n,
                         target,
-                        _default_rows(old, name, target),
-                        _default_rows(new, name, target),
+                        old_rows,
+                        new_rows,
                     )
                 )
     changes.extend(_compare_image_defaults(old, new, unresolved))
@@ -579,7 +510,7 @@ def _compare_kernel_spec_removals(
         return []
     changes = []
     for kernel in sorted(before.keys() & after.keys()):
-        if not _nameable(kernel):
+        if not nameable(kernel):
             continue
         old = _spec_constants_by_target(before[kernel])
         new = _spec_constants_by_target(after[kernel])
@@ -655,7 +586,7 @@ def _kernel_spec_sizes(
         return {}
     sizes: dict[tuple[str, str, str], int] = {}
     for kernel, images in _by_kernel(rows, terminated=False).items():
-        if not _nameable(kernel):
+        if not nameable(kernel):
             continue
         targets = Counter(map(sycl_image_target, images))
         if None in targets:
@@ -754,7 +685,7 @@ def _lost_kernels(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[
         return []
     before = {kernel for row in old for kernel in row.get("kernels", ())}
     after = {kernel for row in new for kernel in row.get("kernels", ())}
-    return sorted(kernel for kernel in before - after if _nameable(kernel))
+    return sorted(kernel for kernel in before - after if nameable(kernel))
 
 
 def _lost_exports(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[str]:

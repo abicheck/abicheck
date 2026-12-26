@@ -52,6 +52,9 @@ severity, or a CLI flag is in the wrong layer.
   the primitive first landed (Codex review, PR #1033) — deciding "does this
   differ" is exactly what `model/AGENTS.md`'s own scoped contract reserves
   for this package, not `model/`.
+- `canonical_slot_types.py` — drops the type change of a slot that is only
+  written in another way, when both sides have an equal `canonical-type` row
+  (`model/source_name_table.py`). It runs before every other refinement.
 - `typedef_type_identity.py` — parses a C type spelling, resolves its typedefs
   on its own side and proves two spellings name one type (or gives no proof).
   `abi_equivalent_retype.py` is its one caller.

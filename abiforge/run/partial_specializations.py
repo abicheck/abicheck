@@ -68,7 +68,10 @@ def replay_dependent_layout_growth(out: Path, cc: str) -> dict[str, Any]:
         == {
             "verdict": "BREAKING",
             "findings": [
-                ("TYPE_FIELD_ADDED", "Sequence<0, non-type-parameter-0-0...>")
+                (
+                    "CLASS_TEMPLATE_SPECIALIZATION_CHANGED",
+                    "Sequence<0, type-param-0...>",
+                )
             ],
         }
     )

@@ -31,15 +31,17 @@ class State:
     registers: bool
     copyable: bool
     is_class: bool
+    #: An ABI tag, which an exported name that does not show the type takes.
+    tag: bool
 
 
 @dataclass(frozen=True)
 class Predictions:
     states: dict[tuple[str, int], State]
     cells: dict[str, int]
-    #: ``(position, same type, same size, same tail, same return, converts)`` to
-    #: the least severe true verdict.
-    impacts: dict[tuple[str, bool, bool, bool, bool, bool], str]
+    #: ``(position, same type, same size, same tail, same return, converts,
+    #: same tag)`` to the least severe true verdict.
+    impacts: dict[tuple[str, bool, bool, bool, bool, bool, bool], str]
     transports: dict[str, str]
     #: ``(family, new state, old state)`` of each pointer conversion.
     conversions: frozenset[tuple[str, int, int]]
@@ -64,6 +66,7 @@ class Predictions:
             before.data_size == after.data_size,
             before.registers == after.registers,
             self.converts(cell),
+            before.tag == after.tag,
         ]
 
     def converts(self, cell: Cell) -> bool:
@@ -91,11 +94,12 @@ def predictions() -> Predictions:
                     row[6] == "1",
                     row[7] == "1",
                     row[8] == "1",
+                    row[9] == "1",
                 )
-                cells[family] = int(row[9])
+                cells[family] = int(row[10])
             elif kind == "impact":
-                same = [bit == "1" for bit in row[1:6]]
-                impacts[row[0], same[0], same[1], same[2], same[3], same[4]] = row[6]
+                a, b, c, d, e, f = (bit == "1" for bit in row[1:7])
+                impacts[row[0], a, b, c, d, e, f] = row[7]
             elif kind == "converts":
                 conversions.add((row[0], int(row[1]), int(row[2])))
             else:

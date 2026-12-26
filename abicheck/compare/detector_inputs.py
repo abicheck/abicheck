@@ -97,7 +97,8 @@ _TEMPLATE_DEFINED = (
 )
 _SOURCE_NAMES = (
     "the header source-name tables only add proof: that a template is still "
-    "declared or keeps its instances, or that an alias is a template; without "
+    "declared or keeps its instances, that an alias is a template, or that a "
+    "namespace alias still names an unexported function; without "
     "them every removal stays reported"
 )
 _NAMES_AND_REEXPORTS = f"{_REEXPORTS}; {_SOURCE_NAMES}"

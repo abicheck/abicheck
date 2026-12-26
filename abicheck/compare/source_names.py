@@ -59,6 +59,7 @@ from .template_functions import (
 )
 from .template_heads import function_heads
 from .template_layouts import template_pattern
+from .template_overloads import template_overload_changes
 from .typedef_attributes import typedef_attribute_changes
 
 if TYPE_CHECKING:
@@ -749,6 +750,7 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_nodiscard_types(before, after),
         *typedef_attribute_changes(before, after),
         *_templates(before, after),
+        *template_overload_changes(before.table, after.table),
         *_variable_templates(before, after),
         *_special_members(before, after),
         *aggregate_losses(before.table, after.table, after.types),

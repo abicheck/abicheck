@@ -67,6 +67,11 @@ BASE = {
     "device_globals": SYCL_GLOBALS,
     "spec_constants": SYCL_SPEC_CONSTANTS,
     "spec_defaults": {name: "00" * size for name, size in SYCL_SPEC_CONSTANTS.items()},
+    # A scalar is one member: its width tells it from a pair of the same size.
+    "spec_default_members": {
+        name: [{"offset": 0, "value": "00" * size}]
+        for name, size in SYCL_SPEC_CONSTANTS.items()
+    },
 }
 
 
@@ -116,10 +121,11 @@ BASE = {
                 "spec_constants": {"_ZL1a": 4, "_ZL1b": 8},
                 "spec_defaults": {"_ZL1a": "07000000", "_ZL1b": "0000000000010000"},
                 "spec_default_members": {
+                    "_ZL1a": [{"offset": 0, "value": "07000000"}],
                     "_ZL1b": [
                         {"offset": 0, "value": "00000000"},
                         {"offset": 4, "value": "00010000"},
-                    ]
+                    ],
                 },
             },
         ),
@@ -128,7 +134,12 @@ BASE = {
         ({"exports": ()}, {"exported_symbols": []}),
         (
             {"globals_": {}, "spec": {}},
-            {"device_globals": None, "spec_constants": None, "spec_defaults": None},
+            {
+                "device_globals": None,
+                "spec_constants": None,
+                "spec_defaults": None,
+                "spec_default_members": None,
+            },
         ),
     ],
 )

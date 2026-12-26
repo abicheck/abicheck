@@ -246,6 +246,14 @@ _TYPEDEFS = {"Text": "std::string", "Chars": "const char *", "Deep": "Text"}
         ("Known", True),
         # The front end left the scope out; every record so named is excluded.
         ("optional<int>", True),
+        # It may leave out any of them, an inline namespace most of all.
+        ("api::Failure", True),
+        ("v1::Failure", True),
+        ("Failure *", True),
+        ("other::Failure", False),
+        ("v1::api::Failure", False),
+        ("api::string", False),  # no such type, though ``std::string`` is one
+        ("Failure::Inner", False),
         # The other ABI's spelling of the same type, directly or by alias.
         ("std::string", False),
         ("std::vector<std::string>", False),
@@ -261,6 +269,7 @@ def test_the_untagged_type_separates_a_retype_from_an_abi_flip(
     untagged: str | None, follows: bool
 ) -> None:
     records = [_record("Known", PUBLIC), _record("std::optional<int>", SYSTEM)]
+    records.append(_record("api::v1::Failure", PUBLIC))
     snapshot = _snap(typedefs=_TYPEDEFS, types=records)
     assert tag_follows_type_change((_snap(), "std::string"), (snapshot, untagged)) is (
         follows

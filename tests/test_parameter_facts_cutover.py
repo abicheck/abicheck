@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import sys
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -89,6 +90,25 @@ def _view(fn: Function, with_ir: bool):
     )
 
 
+def _reordered(o, n) -> set[int]:
+    """Positions in a permutation of equal types, by trying every subset."""
+    names = [p[0] for p in o]
+    if len(o) != len(n) or len(set(names)) != len(names):
+        return set()
+    best: set[int] = set()
+    for size in range(2, len(o) + 1):
+        for chosen in combinations(range(len(o)), size):
+            before = [(o[i][1], o[i][0]) for i in chosen]
+            after = [(n[i][1], n[i][0]) for i in chosen]
+            if (
+                all(p[1] for p in before)
+                and all(b[0] == a[0] and b[1] != a[1] for b, a in zip(before, after))
+                and sorted(before) == sorted(after)
+            ):
+                best |= set(chosen)
+    return best
+
+
 def _oracle(o, n, o_ovr, n_ovr) -> list[ChangeKind]:
     out: list[ChangeKind] = []
     pairs = list(zip(o, n))
@@ -99,8 +119,11 @@ def _oracle(o, n, o_ovr, n_ovr) -> list[ChangeKind]:
             out.append(ChangeKind.PARAM_DEFAULT_VALUE_ADDED)
         elif d1 is not None and d2 is not None and d1 != d2:
             out.append(ChangeKind.PARAM_DEFAULT_VALUE_CHANGED)
-    for (n1, t1, _, _, _), (n2, t2, _, _, _) in pairs:
-        if t1 == t2 and n1 and n2 and n1 != n2:
+    swapped = _reordered(o, n)
+    if swapped:
+        out.append(ChangeKind.FUNC_PARAMS_CHANGED)
+    for i, ((n1, t1, _, _, _), (n2, t2, _, _, _)) in enumerate(pairs):
+        if t1 == t2 and n1 and n2 and n1 != n2 and i not in swapped:
             out.append(ChangeKind.PARAM_RENAMED)
     for (_, t1, _, _, _), (_, t2, _, _, _) in pairs:
         if "?" in (t1, t2):

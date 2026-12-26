@@ -125,6 +125,10 @@ template <class T, std::size_t Count> class marray { T values[Count]; };
 template <bundle_state State> class kernel_bundle : detail::handle<2> {};
 template <bundle_state State = bundle_state::executable> class device_image : detail::handle<2> {};
 template <class T> class specialization_id {
+public:
+    template <class... Args> explicit constexpr specialization_id(Args &&...args)
+        : value(static_cast<Args &&>(args)...) {}
+private:
     specialization_id(const specialization_id &) = delete;
     T value;
 };
@@ -143,6 +147,12 @@ template <class T, memory_order Order, memory_scope Scope,
           access::address_space Space = access::address_space::generic_space>
 class atomic_ref : detail::handle<1> {};
 template <class T, usm::alloc Kind, std::size_t Alignment = 0>
-class usm_allocator : detail::handle<7> {};
+class usm_allocator : detail::handle<7> {
+public:
+    using value_type = T;
+    template <class U> struct rebind { using other = usm_allocator<U, Kind, Alignment>; };
+    T *allocate(std::size_t count);
+    void deallocate(T *pointer, std::size_t count);
+};
 }
 }

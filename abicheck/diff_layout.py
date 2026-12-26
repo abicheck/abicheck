@@ -522,6 +522,7 @@ def _diff_layout_descriptor(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             continue
         if (
             new_rec.is_opaque
+            and not uninstantiated(new, new_rec, old)
             and (not old_rec.is_opaque or uninstantiated(old, old_rec, new))
             and not hidden_definition_compared(old, new, new_rec)
         ):

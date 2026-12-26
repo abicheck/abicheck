@@ -1,0 +1,146 @@
+{
+ "free": {
+  "clients": {
+   "clients": 138,
+   "agree": 138
+  },
+  "sdk": {
+   "clients": 138,
+   "agree": 138
+  },
+  "castxml": {
+   "cells": 43,
+   "agree": 43
+  },
+  "clang": {
+   "cells": 43,
+   "agree": 43
+  }
+ },
+ "method": {
+  "clients": {
+   "clients": 144,
+   "agree": 144
+  },
+  "sdk": {
+   "clients": 144,
+   "agree": 144
+  },
+  "castxml": {
+   "cells": 45,
+   "agree": 45
+  },
+  "clang": {
+   "cells": 45,
+   "agree": 45
+  }
+ },
+ "static": {
+  "clients": {
+   "clients": 138,
+   "agree": 138
+  },
+  "sdk": {
+   "clients": 138,
+   "agree": 138
+  },
+  "castxml": {
+   "cells": 43,
+   "agree": 43
+  },
+  "clang": {
+   "cells": 43,
+   "agree": 43
+  }
+ },
+ "constructor": {
+  "clients": {
+   "clients": 90,
+   "agree": 90
+  },
+  "sdk": {
+   "clients": 90,
+   "agree": 90
+  },
+  "castxml": {
+   "cells": 41,
+   "agree": 41
+  },
+  "clang": {
+   "cells": 41,
+   "agree": 41
+  }
+ },
+ "virtual": {
+  "clients": {
+   "clients": 234,
+   "agree": 234
+  },
+  "sdk": {
+   "clients": 234,
+   "agree": 234
+  },
+  "castxml": {
+   "cells": 45,
+   "agree": 45
+  },
+  "clang": {
+   "cells": 45,
+   "agree": 45
+  }
+ },
+ "template": {
+  "clients": {
+   "clients": 138,
+   "agree": 138
+  },
+  "sdk": {
+   "clients": 138,
+   "agree": 138
+  },
+  "castxml": {
+   "cells": 43,
+   "agree": 43
+  },
+  "clang": {
+   "cells": 43,
+   "agree": 43
+  }
+ },
+ "header_only": {
+  "clients": {
+   "clients": 129,
+   "agree": 129
+  },
+  "sdk": {
+   "clients": 129,
+   "agree": 129
+  },
+  "castxml": {
+   "cells": 40,
+   "agree": 40
+  },
+  "clang": {
+   "cells": 40,
+   "agree": 40
+  }
+ },
+ "c_linkage": {
+  "clients": {
+   "clients": 88,
+   "agree": 88
+  },
+  "sdk": {
+   "clients": 88,
+   "agree": 88
+  },
+  "castxml": {
+   "cells": 28,
+   "agree": 28
+  },
+  "clang": {
+   "cells": 28,
+   "agree": 28
+  }
+ }
+}

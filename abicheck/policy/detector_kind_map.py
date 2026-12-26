@@ -356,7 +356,14 @@ virtual_method_added
         "param_pointee_qualifier": frozenset(
             {"param_pointee_qualifier_added", "param_pointee_qualifier_changed"}
         ),
-        "param_renames": frozenset({"param_renamed"}),
+        "param_renames": frozenset(
+            {
+                "func_params_changed",
+                "header_only_function_params_changed",
+                "param_renamed",
+                "template_param_type_changed",
+            }
+        ),
         "param_restrict": frozenset({"param_restrict_added", "param_restrict_changed"}),
         "param_va_list": frozenset({"param_became_va_list", "param_lost_va_list"}),
         "pe": frozenset(
@@ -465,8 +472,9 @@ func_contract_attribute_removed func_noexcept_removed func_params_changed
 func_return_changed func_static_changed function_template_specialization_added
 header_only_function_params_changed hidden_friend_removed
 initializer_list_constructor_added inline_function_removed
-mandatory_template_param_added module_export_removed namespace_alias_changed
-overload_added param_default_value_added template_body_changed
+inline_namespace_version_bumped mandatory_template_param_added
+module_export_removed namespace_alias_changed overload_added
+overload_ambiguity_introduced param_default_value_added template_body_changed
 template_parameter_list_changed tls_constant_initialization_lost
 type_access_changed type_access_widened type_alignment_changed type_base_changed
 type_became_abstract type_became_final type_field_added
@@ -478,6 +486,7 @@ variable_template_pattern_changed
         ),
         "source_scopes": frozenset(
             {
+                "inline_namespace_version_bumped",
                 "type_access_changed",
                 "type_access_widened",
                 "type_removed",
