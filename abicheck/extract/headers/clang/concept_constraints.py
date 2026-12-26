@@ -57,7 +57,6 @@ from ....model.concept_constraint import (
     ASSERTION_INVENTORY,
     ASSERTION_KEY_PREFIX,
     CONCEPT_KEY_PREFIX,
-    IMMEDIATE_KEY_PREFIX,
     LAMBDA_KEY_PREFIX,
     MEMBER_KEY_PREFIX,
     OVERLOAD_KEY_PREFIX,
@@ -272,10 +271,6 @@ class _Collector:
         instantiated: bool,
     ) -> None:
         kind = node.get("kind", "")
-        if kind in _FUNCTION_KINDS and node.get("immediate") is True:
-            symbol = node.get("mangledName")
-            if symbol and (header := self._header(node, file)):
-                self._record(IMMEDIATE_KEY_PREFIX + symbol, "consteval", header)
         if kind == "ConceptDecl":
             self._concept(node, children, scope, file)
         elif kind in _TEMPLATE_PATTERNS:

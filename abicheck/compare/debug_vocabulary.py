@@ -32,7 +32,11 @@ from ..model.export_entity_name import strip_template_args
 from ..model.identity import EntityId
 from ..model.semantic_ir import SemanticIR
 from .atomic_typedefs import AtomicTypedefs
-from .undefined_records import with_undecided_alignments, without_one_sided_definitions
+from .undefined_records import (
+    with_undecided_alignments,
+    with_undescribed_unions,
+    without_one_sided_definitions,
+)
 
 __all__ = ["in_shared_vocabulary"]
 
@@ -59,8 +63,8 @@ def in_shared_vocabulary(
     if declared & {ATOMIC, ATOMIC_TYPEDEFS}:
         before, after = _with_shared_atomic_typedefs(before, after, atomics)
     return without_one_sided_definitions(
-        with_undecided_alignments(after, before),
-        with_undecided_alignments(before, after),
+        with_undescribed_unions(after, with_undecided_alignments(after, before)),
+        with_undescribed_unions(before, with_undecided_alignments(before, after)),
     )
 
 
@@ -93,8 +97,12 @@ def _reworded(
         snap.declarations, debug_layout=None, debug_advanced=None
     )
     reworded = _without(declarations, declared, atomics)
+    slots = snap.resolved_slot_types
+    if slots and declared:
+        slots = _reworded_slots(slots, declared, atomics)
     if (
         reworded is declarations
+        and slots is snap.resolved_slot_types
         and basic is snap.declarations.debug_layout
         and advanced is snap.declarations.debug_advanced
     ):
@@ -102,7 +110,24 @@ def _reworded(
     reworded = dataclasses.replace(
         reworded, debug_layout=basic, debug_advanced=advanced
     )
-    return _over(snap, reworded)
+    result = _over(snap, reworded)
+    result.resolved_slot_types = slots
+    return result
+
+
+def _reworded_slots(
+    slots: dict[str, str], missing: frozenset[str], atomics: AtomicTypedefs
+) -> dict[str, str]:
+    """The resolved type of each slot, which must use the words of the declared
+    types beside it. Slots that lose their scope or template arguments and then
+    share a key are left out: neither answers for the other."""
+    for gap, respell in ((NAMESPACE, without_scopes), (FRONT_END, _without_front_end)):
+        if gap in missing:
+            shared = Counter(respell(key) for key in slots)
+            slots = {k: v for k, v in slots.items() if shared[respell(k)] == 1}
+            slots = _without(slots, frozenset({gap}), atomics)
+    said: dict[str, str] = _without(slots, missing - {NAMESPACE, FRONT_END}, atomics)
+    return said
 
 
 def _without(value: Any, missing: frozenset[str], atomics: AtomicTypedefs) -> Any:

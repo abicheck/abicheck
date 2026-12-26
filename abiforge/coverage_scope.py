@@ -537,6 +537,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "inline_function_removed",
                 "internal_template_leaks_via_public_api",
                 "internal_type_leaks_via_public_api",
+                "public_constant_form_changed",
                 "foreign_include_removed",
                 "public_header_added",
                 "public_header_removed",

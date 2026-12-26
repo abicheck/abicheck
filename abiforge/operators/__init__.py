@@ -49,6 +49,7 @@ from abiforge.operators.api_names import API_NAME_OPERATORS
 from abiforge.operators.attribution import ATTRIBUTION_OPERATORS
 from abiforge.operators.binary_facts import BINARY_FACT_OPERATORS
 from abiforge.operators.build_data import BUILD_DATA_OPERATORS
+from abiforge.operators.common import CORPUS_OPERATORS
 from abiforge.operators.cxx import CXX_OPERATORS
 from abiforge.operators.dependencies import DEPENDENCY_OPERATORS
 from abiforge.operators.dialect import DIALECT_OPERATORS
@@ -1190,6 +1191,7 @@ OPERATORS: tuple[EditOp, ...] = (
     *VTABLE_OPERATORS,
     *TEMPLATE_OPERATORS,
     *API_NAME_OPERATORS,
+    *CORPUS_OPERATORS,
     *API_BASIS_OPERATORS,
     *BINARY_FACT_OPERATORS,
     *ENUM_OPERATORS,

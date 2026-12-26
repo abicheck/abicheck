@@ -266,6 +266,7 @@ def clang_evidence() -> dict[str, dict[str, Evidence]]:
     for module, owner, field in (
         ("module_exports.py", "Function", "module_export"),
         ("records.py", "RecordType", "cxx_direct_bases_fact"),
+        ("records.py", "TypeField", "type_identities_fact"),
         ("instantiated_bases.py", "RecordType", "instantiated_base_patterns"),
         ("instantiated_bases.py", "RecordType", "witnessed_base_members"),
     ):

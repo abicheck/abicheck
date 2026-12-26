@@ -238,24 +238,12 @@ def _function_findings(result, symbols: set[str]) -> list[tuple[ChangeKind, str]
     ]
 
 
-#: Shapes one header backend answers with less precise kinds. The clang backend
-#: records no resolved parameter identities, so a kept spelling whose default
-#: template argument changed reads as a removal plus an addition; pinned by
-#: ``test_clang_kept_spelling_default_argument_change_stays_unpaired``.
-_BACKEND_KINDS = {
-    ("clang", "default_template_argument"): ChangeKind.FUNC_REMOVED,
-    ("clang", "default_template_argument_never_completed"): ChangeKind.FUNC_REMOVED,
-}
-
-
 @pytest.mark.parametrize("shape", sorted(_SHAPES))
 def test_shape_reports_its_expected_function_finding(
-    request: pytest.FixtureRequest, results: dict[str, list], shape: str
+    results: dict[str, list], shape: str
 ) -> None:
     old, new, result = results[shape]
     fn_name, expected = _SHAPES[shape][3], _SHAPES[shape][4]
-    backend = request.node.callspec.params["results"]
-    expected = _BACKEND_KINDS.get((backend, shape), expected)
     old_symbols = {f.mangled for f in old.declarations.functions if f.name == fn_name}
     new_symbols = {f.mangled for f in new.declarations.functions if f.name == fn_name}
     (old_key,) = old_symbols - new_symbols
@@ -271,15 +259,22 @@ def test_shape_reports_its_expected_function_finding(
 
 
 @pytest.mark.known_gap_canary
-def test_clang_kept_spelling_default_argument_change_stays_unpaired(
+def test_clang_leaves_an_enum_default_unresolved(
     tmp_path: Path,
 ) -> None:
-    """Canary: under the clang backend the xvec shape still reads as a removal
-    plus an addition, not ``func_params_changed``."""
+    """Canary: clang's AST states an enum-typed template argument as a bare
+    number, so ``Vec<float>`` with ``Mode M = Mode::A`` has no completed name and
+    the pair still reads as a removal plus an addition."""
     _need_toolchain()
     if shutil.which("clang") is None:
         pytest.skip("needs clang")
-    v1, v2, impl, _fn, _kind = _SHAPES["default_template_argument"]
+    header = (
+        "enum class Mode { A, B };\n"
+        "template <class T, Mode M = Mode::%s> struct Vec { T v[1 + int(M)]; };\n"
+        "Vec<float> scale(Vec<float> v, float s);\n"
+    )
+    v1, v2 = header % "A", header % "B"
+    impl = "Vec<float> scale(Vec<float> v, float) { return v; }\n"
     saved = os.environ.get("ABICHECK_AST_FRONTEND")
     os.environ["ABICHECK_AST_FRONTEND"] = "clang"
     try:

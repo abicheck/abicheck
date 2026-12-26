@@ -105,6 +105,9 @@ class DwarfParameterSignature:
     type_abi_fact: Fact[AbiFundamental] | None = None
     # Qualified layout key reached directly by the parameter DIE.
     record_by_value: str | None = None
+    #: The type without its aliases (``AbiSnapshot.resolved_slot_types``), here
+    #: only beside header declarations, whose own table that one is.
+    resolved_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +121,7 @@ class DwarfFunctionSignature:
     is_variadic: bool | None
     is_virtual: bool
     return_type_abi_fact: Fact[AbiFundamental] | None = None
+    resolved_return_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +133,7 @@ class DwarfVariableSignature:
     is_const: bool
     alignment_bits_fact: Fact[int | None] | None
     type_abi_fact: Fact[AbiFundamental] | None
+    resolved_type: str | None = None
 
 
 @dataclass

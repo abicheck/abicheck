@@ -1,0 +1,325 @@
+from,to,c,cpp
+void *,void *,1,1
+void *,void * *,1,0
+void *,void const * *,1,0
+void *,void const *,1,1
+void *,void * const *,1,0
+void *,void const * const *,1,0
+void *,struct H *,1,0
+void *,struct H * *,1,0
+void *,struct H const * *,1,0
+void *,struct H const *,1,0
+void *,struct H * const *,1,0
+void *,struct H const * const *,1,0
+void *,struct G *,1,0
+void *,struct G * *,1,0
+void *,struct G const * *,1,0
+void *,struct G const *,1,0
+void *,struct G * const *,1,0
+void *,struct G const * const *,1,0
+void * *,void *,1,1
+void * *,void * *,1,1
+void * *,void const * *,0,0
+void * *,void const *,1,1
+void * *,void * const *,1,1
+void * *,void const * const *,0,1
+void * *,struct H *,0,0
+void * *,struct H * *,0,0
+void * *,struct H const * *,0,0
+void * *,struct H const *,0,0
+void * *,struct H * const *,0,0
+void * *,struct H const * const *,0,0
+void * *,struct G *,0,0
+void * *,struct G * *,0,0
+void * *,struct G const * *,0,0
+void * *,struct G const *,0,0
+void * *,struct G * const *,0,0
+void * *,struct G const * const *,0,0
+void const * *,void *,1,1
+void const * *,void * *,0,0
+void const * *,void const * *,1,1
+void const * *,void const *,1,1
+void const * *,void * const *,0,0
+void const * *,void const * const *,1,1
+void const * *,struct H *,0,0
+void const * *,struct H * *,0,0
+void const * *,struct H const * *,0,0
+void const * *,struct H const *,0,0
+void const * *,struct H * const *,0,0
+void const * *,struct H const * const *,0,0
+void const * *,struct G *,0,0
+void const * *,struct G * *,0,0
+void const * *,struct G const * *,0,0
+void const * *,struct G const *,0,0
+void const * *,struct G * const *,0,0
+void const * *,struct G const * const *,0,0
+void const *,void *,0,0
+void const *,void * *,0,0
+void const *,void const * *,0,0
+void const *,void const *,1,1
+void const *,void * const *,1,0
+void const *,void const * const *,1,0
+void const *,struct H *,0,0
+void const *,struct H * *,0,0
+void const *,struct H const * *,0,0
+void const *,struct H const *,1,0
+void const *,struct H * const *,1,0
+void const *,struct H const * const *,1,0
+void const *,struct G *,0,0
+void const *,struct G * *,0,0
+void const *,struct G const * *,0,0
+void const *,struct G const *,1,0
+void const *,struct G * const *,1,0
+void const *,struct G const * const *,1,0
+void * const *,void *,0,0
+void * const *,void * *,0,0
+void * const *,void const * *,0,0
+void * const *,void const *,1,1
+void * const *,void * const *,1,1
+void * const *,void const * const *,0,1
+void * const *,struct H *,0,0
+void * const *,struct H * *,0,0
+void * const *,struct H const * *,0,0
+void * const *,struct H const *,0,0
+void * const *,struct H * const *,0,0
+void * const *,struct H const * const *,0,0
+void * const *,struct G *,0,0
+void * const *,struct G * *,0,0
+void * const *,struct G const * *,0,0
+void * const *,struct G const *,0,0
+void * const *,struct G * const *,0,0
+void * const *,struct G const * const *,0,0
+void const * const *,void *,0,0
+void const * const *,void * *,0,0
+void const * const *,void const * *,0,0
+void const * const *,void const *,1,1
+void const * const *,void * const *,0,0
+void const * const *,void const * const *,1,1
+void const * const *,struct H *,0,0
+void const * const *,struct H * *,0,0
+void const * const *,struct H const * *,0,0
+void const * const *,struct H const *,0,0
+void const * const *,struct H * const *,0,0
+void const * const *,struct H const * const *,0,0
+void const * const *,struct G *,0,0
+void const * const *,struct G * *,0,0
+void const * const *,struct G const * *,0,0
+void const * const *,struct G const *,0,0
+void const * const *,struct G * const *,0,0
+void const * const *,struct G const * const *,0,0
+struct H *,void *,1,1
+struct H *,void * *,0,0
+struct H *,void const * *,0,0
+struct H *,void const *,1,1
+struct H *,void * const *,0,0
+struct H *,void const * const *,0,0
+struct H *,struct H *,1,1
+struct H *,struct H * *,0,0
+struct H *,struct H const * *,0,0
+struct H *,struct H const *,1,1
+struct H *,struct H * const *,0,0
+struct H *,struct H const * const *,0,0
+struct H *,struct G *,0,0
+struct H *,struct G * *,0,0
+struct H *,struct G const * *,0,0
+struct H *,struct G const *,0,0
+struct H *,struct G * const *,0,0
+struct H *,struct G const * const *,0,0
+struct H * *,void *,1,1
+struct H * *,void * *,0,0
+struct H * *,void const * *,0,0
+struct H * *,void const *,1,1
+struct H * *,void * const *,0,0
+struct H * *,void const * const *,0,0
+struct H * *,struct H *,0,0
+struct H * *,struct H * *,1,1
+struct H * *,struct H const * *,0,0
+struct H * *,struct H const *,0,0
+struct H * *,struct H * const *,1,1
+struct H * *,struct H const * const *,0,1
+struct H * *,struct G *,0,0
+struct H * *,struct G * *,0,0
+struct H * *,struct G const * *,0,0
+struct H * *,struct G const *,0,0
+struct H * *,struct G * const *,0,0
+struct H * *,struct G const * const *,0,0
+struct H const * *,void *,1,1
+struct H const * *,void * *,0,0
+struct H const * *,void const * *,0,0
+struct H const * *,void const *,1,1
+struct H const * *,void * const *,0,0
+struct H const * *,void const * const *,0,0
+struct H const * *,struct H *,0,0
+struct H const * *,struct H * *,0,0
+struct H const * *,struct H const * *,1,1
+struct H const * *,struct H const *,0,0
+struct H const * *,struct H * const *,0,0
+struct H const * *,struct H const * const *,1,1
+struct H const * *,struct G *,0,0
+struct H const * *,struct G * *,0,0
+struct H const * *,struct G const * *,0,0
+struct H const * *,struct G const *,0,0
+struct H const * *,struct G * const *,0,0
+struct H const * *,struct G const * const *,0,0
+struct H const *,void *,0,0
+struct H const *,void * *,0,0
+struct H const *,void const * *,0,0
+struct H const *,void const *,1,1
+struct H const *,void * const *,0,0
+struct H const *,void const * const *,0,0
+struct H const *,struct H *,0,0
+struct H const *,struct H * *,0,0
+struct H const *,struct H const * *,0,0
+struct H const *,struct H const *,1,1
+struct H const *,struct H * const *,0,0
+struct H const *,struct H const * const *,0,0
+struct H const *,struct G *,0,0
+struct H const *,struct G * *,0,0
+struct H const *,struct G const * *,0,0
+struct H const *,struct G const *,0,0
+struct H const *,struct G * const *,0,0
+struct H const *,struct G const * const *,0,0
+struct H * const *,void *,0,0
+struct H * const *,void * *,0,0
+struct H * const *,void const * *,0,0
+struct H * const *,void const *,1,1
+struct H * const *,void * const *,0,0
+struct H * const *,void const * const *,0,0
+struct H * const *,struct H *,0,0
+struct H * const *,struct H * *,0,0
+struct H * const *,struct H const * *,0,0
+struct H * const *,struct H const *,0,0
+struct H * const *,struct H * const *,1,1
+struct H * const *,struct H const * const *,0,1
+struct H * const *,struct G *,0,0
+struct H * const *,struct G * *,0,0
+struct H * const *,struct G const * *,0,0
+struct H * const *,struct G const *,0,0
+struct H * const *,struct G * const *,0,0
+struct H * const *,struct G const * const *,0,0
+struct H const * const *,void *,0,0
+struct H const * const *,void * *,0,0
+struct H const * const *,void const * *,0,0
+struct H const * const *,void const *,1,1
+struct H const * const *,void * const *,0,0
+struct H const * const *,void const * const *,0,0
+struct H const * const *,struct H *,0,0
+struct H const * const *,struct H * *,0,0
+struct H const * const *,struct H const * *,0,0
+struct H const * const *,struct H const *,0,0
+struct H const * const *,struct H * const *,0,0
+struct H const * const *,struct H const * const *,1,1
+struct H const * const *,struct G *,0,0
+struct H const * const *,struct G * *,0,0
+struct H const * const *,struct G const * *,0,0
+struct H const * const *,struct G const *,0,0
+struct H const * const *,struct G * const *,0,0
+struct H const * const *,struct G const * const *,0,0
+struct G *,void *,1,1
+struct G *,void * *,0,0
+struct G *,void const * *,0,0
+struct G *,void const *,1,1
+struct G *,void * const *,0,0
+struct G *,void const * const *,0,0
+struct G *,struct H *,0,0
+struct G *,struct H * *,0,0
+struct G *,struct H const * *,0,0
+struct G *,struct H const *,0,0
+struct G *,struct H * const *,0,0
+struct G *,struct H const * const *,0,0
+struct G *,struct G *,1,1
+struct G *,struct G * *,0,0
+struct G *,struct G const * *,0,0
+struct G *,struct G const *,1,1
+struct G *,struct G * const *,0,0
+struct G *,struct G const * const *,0,0
+struct G * *,void *,1,1
+struct G * *,void * *,0,0
+struct G * *,void const * *,0,0
+struct G * *,void const *,1,1
+struct G * *,void * const *,0,0
+struct G * *,void const * const *,0,0
+struct G * *,struct H *,0,0
+struct G * *,struct H * *,0,0
+struct G * *,struct H const * *,0,0
+struct G * *,struct H const *,0,0
+struct G * *,struct H * const *,0,0
+struct G * *,struct H const * const *,0,0
+struct G * *,struct G *,0,0
+struct G * *,struct G * *,1,1
+struct G * *,struct G const * *,0,0
+struct G * *,struct G const *,0,0
+struct G * *,struct G * const *,1,1
+struct G * *,struct G const * const *,0,1
+struct G const * *,void *,1,1
+struct G const * *,void * *,0,0
+struct G const * *,void const * *,0,0
+struct G const * *,void const *,1,1
+struct G const * *,void * const *,0,0
+struct G const * *,void const * const *,0,0
+struct G const * *,struct H *,0,0
+struct G const * *,struct H * *,0,0
+struct G const * *,struct H const * *,0,0
+struct G const * *,struct H const *,0,0
+struct G const * *,struct H * const *,0,0
+struct G const * *,struct H const * const *,0,0
+struct G const * *,struct G *,0,0
+struct G const * *,struct G * *,0,0
+struct G const * *,struct G const * *,1,1
+struct G const * *,struct G const *,0,0
+struct G const * *,struct G * const *,0,0
+struct G const * *,struct G const * const *,1,1
+struct G const *,void *,0,0
+struct G const *,void * *,0,0
+struct G const *,void const * *,0,0
+struct G const *,void const *,1,1
+struct G const *,void * const *,0,0
+struct G const *,void const * const *,0,0
+struct G const *,struct H *,0,0
+struct G const *,struct H * *,0,0
+struct G const *,struct H const * *,0,0
+struct G const *,struct H const *,0,0
+struct G const *,struct H * const *,0,0
+struct G const *,struct H const * const *,0,0
+struct G const *,struct G *,0,0
+struct G const *,struct G * *,0,0
+struct G const *,struct G const * *,0,0
+struct G const *,struct G const *,1,1
+struct G const *,struct G * const *,0,0
+struct G const *,struct G const * const *,0,0
+struct G * const *,void *,0,0
+struct G * const *,void * *,0,0
+struct G * const *,void const * *,0,0
+struct G * const *,void const *,1,1
+struct G * const *,void * const *,0,0
+struct G * const *,void const * const *,0,0
+struct G * const *,struct H *,0,0
+struct G * const *,struct H * *,0,0
+struct G * const *,struct H const * *,0,0
+struct G * const *,struct H const *,0,0
+struct G * const *,struct H * const *,0,0
+struct G * const *,struct H const * const *,0,0
+struct G * const *,struct G *,0,0
+struct G * const *,struct G * *,0,0
+struct G * const *,struct G const * *,0,0
+struct G * const *,struct G const *,0,0
+struct G * const *,struct G * const *,1,1
+struct G * const *,struct G const * const *,0,1
+struct G const * const *,void *,0,0
+struct G const * const *,void * *,0,0
+struct G const * const *,void const * *,0,0
+struct G const * const *,void const *,1,1
+struct G const * const *,void * const *,0,0
+struct G const * const *,void const * const *,0,0
+struct G const * const *,struct H *,0,0
+struct G const * const *,struct H * *,0,0
+struct G const * const *,struct H const * *,0,0
+struct G const * const *,struct H const *,0,0
+struct G const * const *,struct H * const *,0,0
+struct G const * const *,struct H const * const *,0,0
+struct G const * const *,struct G *,0,0
+struct G const * const *,struct G * *,0,0
+struct G const * const *,struct G const * *,0,0
+struct G const * const *,struct G const *,0,0
+struct G const * const *,struct G * const *,0,0
+struct G const * const *,struct G const * const *,1,1

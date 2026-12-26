@@ -57,6 +57,7 @@ from enum import StrEnum
 
 from .abi_fundamental import AbiFundamental, FundamentalEncoding
 from .availability import FactStatus
+from .execution_cache import memoized
 from .fact import Fact
 
 __all__ = [
@@ -72,6 +73,7 @@ __all__ = [
     "ret_image",
     "ret_location",
     "ret_shape_of",
+    "returns_scalar_register",
     "slot_rep",
 ]
 
@@ -272,6 +274,41 @@ def slot_rep(
     if fact.encoding is FundamentalEncoding.FLOAT and fact.size == fact.align == 8:
         return Rep.F64
     return None
+
+
+_REGISTER_RESULTS = frozenset(
+    {
+        FundamentalEncoding.SIGNED,
+        FundamentalEncoding.UNSIGNED,
+        FundamentalEncoding.BOOLEAN,
+        FundamentalEncoding.FLOAT,
+    }
+)
+
+
+@memoized(maxsize=4096)
+def returns_scalar_register(
+    abi_fact: Fact[AbiFundamental] | None, spelling: str
+) -> bool:
+    """Whether a result comes back in ``rax`` or ``xmm0``, whatever its form.
+
+    Wider than :func:`ret_shape_of`: a caller that reads no result needs to
+    know only that both registers are its own to lose (psABI 3.2.3) and that no
+    hidden pointer is expected. ``long double`` is left out: an x87 result has
+    to be popped by the caller. Clang states no layout for ``bool``, whose
+    result is one byte in ``al`` in this ABI.
+    """
+    if abi_fact is None and spelling in ("bool", "_Bool"):
+        return True
+    if abi_fact is None or abi_fact.status is not FactStatus.PRESENT:
+        return False
+    fact = abi_fact.value
+    return (
+        fact is not None
+        and not fact.lanes
+        and fact.size <= 8
+        and fact.encoding in _REGISTER_RESULTS
+    )
 
 
 def ret_shape_of(

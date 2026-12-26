@@ -33,13 +33,11 @@ meets the fact without knowing it (:class:`ReaderSemantics`):
   wrong, so the name goes on the document-level ``must_understand`` list
   and the older reader refuses the document.
 
-``must_understand_when`` narrows a must-understand fact to the values that
-need it (ADR-079's ``complete`` export read needs no understanding; a
-``partial`` one does), so the common case costs an older reader nothing.
+``must_understand_when`` narrows a must-understand fact to the values that need
+it (ADR-079: a ``partial`` export read), so the rest cost an older reader nothing.
 
 This build *understands* exactly the names in :data:`EXTENSION_FACTS`
-(`wire_extensions.UNDERSTOOD_EXTENSIONS` is derived from it). The catalog
-is static, so what a reader understands is independent of import order.
+(`wire_extensions.UNDERSTOOD_EXTENSIONS` derives from it), in any import order.
 
 Writing and reading a fact on a snapshot is `extension_facts.py`. The
 global schema bump gate uses `snapshot_schema_versions.SCHEMA_BUMP_REASONS`.
@@ -61,7 +59,11 @@ from .debug_extension_values import (
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
 )
-from .elf_access_facts import ELF_RDI_LOAD32_OFFSETS, ELF_RTTI_ACCESS
+from .elf_access_facts import (
+    ELF_RDI_LOAD32_OFFSETS,
+    ELF_RTTI_ACCESS,
+    ELF_RTTI_BASE_OFFSETS,
+)
 from .elf_object_alias_fact import (
     ELF_OBJECT_ALIAS_GROUPS,
     ELF_TLS_ALIAS_GROUPS,
@@ -84,6 +86,7 @@ from .record_extension_values import (
     VARIABLE_EMBEDDED_AGGREGATES,
 )
 from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
+from .resolved_slot_types import RESOLVED_SLOT_TYPES
 from .standalone_module_facts import STANDALONE_MODULE_FACTS
 from .sycl_extension_facts import ELF_SYCL_FACTS
 
@@ -703,9 +706,8 @@ def _std_reexport_map(value: Any) -> dict[str, str]:
 #: library name and the ``std::`` entity it names. Written on the
 #: ``declarations`` section whenever a header backend modelled them -- an
 #: empty map included, which says "none declared", unlike an absent fact.
-#: Absent (DWARF, no public-header set, an older snapshot) the re-exports are
-#: not modelled, so no re-export can be reported removed; an older reader
-#: that ignores it gives that same answer, so it is optional.
+#: Absent (DWARF, no public-header set, an older snapshot): not modelled, so none
+#: can be reported removed. An older reader answers the same, so it is optional.
 STD_REEXPORTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.std_reexports",
     section="declarations",
@@ -752,6 +754,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         ENUM_USING_BINDINGS,
         MODULE_REEXPORTS,
         PUBLIC_RECORD_REEXPORTS,
+        RESOLVED_SLOT_TYPES,
         CXX_CONCEPT_HEADER_SCAN,
         CASTXML_SOURCE_CONTRACTS,
         PUBLIC_MACRO_CONSTANTS,
@@ -765,6 +768,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CLASS_TEMPLATE_DEFINED,
         ELF_RDI_LOAD32_OFFSETS,
         ELF_RTTI_ACCESS,
+        ELF_RTTI_BASE_OFFSETS,
         ELF_OBJECT_ALIAS_GROUPS,
         ELF_WEAK_OBJECT_ALIAS_GROUPS,
         ELF_VERSIONED_OBJECT_ALIAS_GROUPS,

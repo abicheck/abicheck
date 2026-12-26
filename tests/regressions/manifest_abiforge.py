@@ -88,6 +88,13 @@ ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_sycl_overload_mangled_evidence.py",
             "tests/test_gcc_projection_spelled_facts.py",
             "tests/test_versioned_symbol_scheme.py",
+            # Every lane against the same old-client run.
+            "tests/test_reach_layout_lanes.py",
+            "tests/test_pure_virtual_surface.py",
+            "tests/test_used_by_reaches_types.py",
+            "tests/test_asm_label_linkage.py",
+            "tests/test_c_declaration_facts_by_lane.py",
+            "tests/test_retained_symbol_versions.py",
         ),
         axes={
             "lane": ("binary", "dwarf", "gcc headers"),

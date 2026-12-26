@@ -112,6 +112,7 @@ from ..compare.surface_graph import (
     referenced_identifiers_by_node,
 )
 from ..diff_cxx_rules import owner_class_of
+from ..model.aggregate_spelling import member_type_spellings
 from ..model.availability import FactStatus
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.edge_coverage import EdgeAnswer
@@ -124,6 +125,7 @@ from ..model.type_identifiers import type_identifiers as _type_identifiers
 from ..model.vocabulary import ScopeOrigin
 from .captured_type_identities import captured_identity_seeds, field_identities
 from .class_metadata_identity import declared_class_owner_scopes
+from .debug_only_members import nested_type_names
 from .export_surface_changes import index_method_removals
 from .header_origin_evidence import collect_header_origin_unknown_types
 from .nested_records import (
@@ -144,6 +146,7 @@ from .public_template_instantiations import (
     admit_public_template_instantiations,
     admitted_template_exports,
 )
+from .pure_virtual_surface import pure_virtual_seeds
 from .rtti_surface_seeds import exported_typeinfo_records
 
 if TYPE_CHECKING:
@@ -264,13 +267,10 @@ def _referenced_identifiers_for_function(
 def _referenced_identifiers_for_variable(
     refs: ReferencedIdentifiers, node_id: str, var: Variable
 ) -> set[str]:
-    """*var*'s own referenced type identifiers -- see
-    :func:`_referenced_identifiers_for_function`'s docstring for the same
-    collision-fallback rationale, applied to a variable's own type."""
+    """*var*'s own referenced type identifiers, by the collision fallback of
+    :func:`_referenced_identifiers_for_function`."""
     cached = _node_identifiers_or_collision(refs, node_id)
-    if cached is not None:
-        return cached
-    return _type_identifiers(var.type)
+    return _type_identifiers(var.type) if cached is None else cached
 
 
 def _referenced_identifiers_for_record(
@@ -285,13 +285,14 @@ def _referenced_identifiers_for_record(
         *(rec.instantiated_base_patterns or ()),
         *members.get(rec.qualified_name or rec.name, ()),
     }
+    if any(f.type_identities_fact is not None for f in rec.fields):
+        idents.update(field_identities(rec))
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
         return cached | idents if idents else cached
-    for f in rec.fields:
-        idents |= _type_identifiers(f.type)
-    for base in (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact)):
-        idents |= _type_identifiers(base)
+    bases = (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact))
+    for spelling in (*member_type_spellings(rec), *bases):
+        idents |= _type_identifiers(spelling)
     return idents
 
 
@@ -464,7 +465,7 @@ def _walk_type_closure(
     members = public_member_classes(snap)
     queue = list(seed_types)
     seen: set[str] = set()
-    while queue:
+    while queue or (queue := nested_type_names(snap, surface.public_types, seen)):
         name = queue.pop()
         if name in seen:
             continue
@@ -599,9 +600,8 @@ def _walk_exact_type_closure(
             surface, rec_node, record_by_name, enum_by_name
         )
         rec_node_id = refs.node_id(rec_node)
-        for ident in (
-            *_referenced_identifiers_for_record(refs, rec_node_id, rec_node, members),
-            *field_identities(rec_node),
+        for ident in _referenced_identifiers_for_record(
+            refs, rec_node_id, rec_node, members
         ):
             if ident not in seen:
                 queue.append(ident)
@@ -696,12 +696,8 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     reference (returns, params, fields, bases, typedef targets), read from
     *refs* -- a fresh, directly-computed
     :class:`~abicheck.compare.surface_graph.ReferencedIdentifiers`, deliberately
-    **not** ``snap.surface_graph``'s own persisted node attrs (Codex review,
-    PR #979: a schema-v29 or otherwise untrusted snapshot could carry a
-    stale or crafted ``referenced_identifiers`` fact that the graph's
-    cross-producer evidence-merge precedence would let outrank a freshly
-    recomputed one -- see :func:`_referenced_identifiers`'s own docstring
-    for the full account). This also means this function no longer needs
+    **not** ``snap.surface_graph``'s own persisted node attrs (PR #979; see
+    :func:`_referenced_identifiers`'s own docstring for the account). This also means this function no longer needs
     ``snap.surface_graph``/``compare.surface_graph.build_public_surface_facts``
     at all: :func:`referenced_identifiers_by_node` is a pure function of
     *snap*'s own current declarations, with no ``GraphNode``/``GraphFact``
@@ -763,20 +759,23 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     if not surface.resolvable:
         return surface
 
-    # Transitive closure over the record/typedef graph.
+    # Transitive closure over the record/typedef graph. An identity the compiler
+    # resolved a public slot to is public whatever its spelling resolves to.
+    seed_types |= captured_identity_seeds(snap)
     _walk_type_closure(refs, snap, surface, record_by_name, enum_by_name, seed_types)
     _extend_unknown_origin_through_closure(
         refs, snap, surface, record_by_name, enum_by_name
     )
-    # Separate, ambiguity-vetoing closure -- see its own docstring for why
-    # this can't be folded into the walk above.
-    _walk_exact_type_closure(
-        refs,
+    seed_types |= pure_virtual_seeds(
         snap,
         surface,
-        record_by_name,
-        enum_by_name,
-        seed_types | captured_identity_seeds(snap),
+        lambda fn: _referenced_identifiers_for_function(refs, refs.node_id(fn), fn),
+        lambda t: _walk_type_closure(
+            refs, snap, surface, record_by_name, enum_by_name, t
+        ),
+    )
+    _walk_exact_type_closure(
+        refs, snap, surface, record_by_name, enum_by_name, seed_types
     )
     surface.class_owner_scopes |= declared_class_owner_scopes(
         snap, surface.exact_type_identities

@@ -15,6 +15,10 @@ import re
 
 from .execution_cache import memoized
 
+#: A template parameter spelled by position (``type-param-0``,
+#: ``type-parameter-0-1``): it names no type.
+PLACEHOLDER_RE = re.compile(r"\btype-param(?:eter)?(?:-\d+)+")
+
 #: Tokens that are type qualifiers / builtin keywords, not type names.
 TYPE_NOISE: frozenset[str] = frozenset(
     {
@@ -48,9 +52,6 @@ TYPE_NOISE: frozenset[str] = frozenset(
 #: One identifier token, ``::``-qualified spellings kept whole.
 IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*")
 
-#: The placeholder of a template parameter, which names no type of any header.
-_PLACEHOLDER_RE = re.compile(r"\btype-param(?:eter)?(?:-\d+)+")
-
 
 def type_identifiers(type_str: str | None) -> set[str]:
     """Candidate type names referenced by *type_str*: every non-noise
@@ -69,7 +70,7 @@ def type_identifiers(type_str: str | None) -> set[str]:
 @memoized(maxsize=1 << 18)
 def _type_identifiers_cached(type_str: str) -> frozenset[str]:
     out: set[str] = set()
-    for tok in IDENT_RE.findall(_PLACEHOLDER_RE.sub(" ", type_str)):
+    for tok in IDENT_RE.findall(PLACEHOLDER_RE.sub(" ", type_str)):
         if tok in TYPE_NOISE:
             continue
         out.add(tok)

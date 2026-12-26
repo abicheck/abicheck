@@ -1,45 +1,34 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Members that keep their bytes while the declaration around them changes.
+"""Members that move into, or out of, a nested aggregate at the same offset.
 
-Two edits remove a member name, or change a member's type, without changing
-what an existing client reads or writes:
+``union { int n; float w; }`` becomes ``union { int n; float w; } u``: the
+member is now spelled ``u.n``, a rename. An existing client reads and writes
+the bytes it did before.
 
-* reserved storage put to use: ``void *reserved[4]`` becomes ``int (*stop)(int);
-  void *reserved[3]``. Old clients left those bytes alone, so what matters is
-  that the new members lie inside them, not that the types are spelled alike;
-* a member that moves into, or out of, a nested aggregate at the same offset:
-  ``union { int n; float w; }`` becomes ``union { int n; float w; } u``. The
-  member is now spelled ``u.n``: a rename.
-
-Both answer only when every offset and size involved is known, and the second
-only when the moved member provably keeps its type (``member_types``). No
-producer records the offsets inside an unnamed struct, where an alignment
-attribute may move a member; they count as known when its members leave no
-room to be anywhere else.
+That holds only when every offset and size involved is known, and when the
+moved member provably keeps its type (``member_types``). No producer records
+the offsets inside an unnamed struct, where an alignment attribute may move a
+member; they count as known when its members leave no room to be anywhere else.
+Reserved bytes put into use keep their place too: ``reserved_space`` reads those.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from ..diff_helpers import make_change
-from ..diff_types_surface import RESERVED_FIELD
 from ..model import canonicalize_type_name
-from ..model.abi_fundamental import Indirection, RegisterClass, register_class
-from ..model.c_array_declarators import fixed_array
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import RecordType, TypeField
 from .member_types import (
-    INTEGER_BITS,
     Member,
     MemberTypes,
     SameType,
     identities,
     offsets_are_forced,
     room_from,
-    type_abi,
 )
 from .record_layout import RecordLayoutIndex
 
@@ -51,7 +40,6 @@ class MemberMoves:
     """``(old member, new member)`` pairs that share their bytes, and the
     members of each side those pairs account for."""
 
-    reserved_uses: tuple[tuple[str, str], ...] = ()
     renames: tuple[tuple[str, str], ...] = ()
     old: frozenset[str] = frozenset()
     new: frozenset[str] = frozenset()
@@ -68,19 +56,11 @@ def member_moves(
     types: MemberTypes,
 ) -> MemberMoves:
     """The moves between one matched pair of complete records."""
-    if {f.name for f in before.fields} == {f.name for f in after.fields} and not any(
-        RESERVED_FIELD.matches(f.name) for f in before.fields
-    ):
+    if {f.name for f in before.fields} == {f.name for f in after.fields}:
         return NO_MOVES
     old_names: set[str] = set()
     new_names: set[str] = set()
-    reserved_uses: list[tuple[str, str]] = []
     renames: list[tuple[str, str]] = []
-    lp64 = old_index.lp64_x86_64 and new_index.lp64_x86_64
-    for reserved, used, rest in _reserved_uses(before, after, lp64):
-        old_names.add(reserved)
-        new_names.update(used, rest)
-        reserved_uses.extend((reserved, member) for member in used)
     into = _Regrouping(before, after, new_index, types.old.bits, types.same)
     for outer, inner, complete in into.moves():
         renames.extend((member, f"{outer}.{member}") for member in inner)
@@ -96,7 +76,6 @@ def member_moves(
             old_names.add(outer)
             new_names.update(inner)
     return MemberMoves(
-        tuple(reserved_uses),
         tuple(renames),
         frozenset(old_names),
         frozenset(new_names),
@@ -109,7 +88,7 @@ def member_move_changes(
     """The findings *moves* states about record *name*."""
     return [
         make_change(
-            kind,
+            ChangeKind.FIELD_RENAMED,
             symbol=name,
             name=name,
             old=old,
@@ -117,120 +96,8 @@ def member_move_changes(
             qualified_name=after.qualified_name or before.qualified_name,
             entity_id=before.entity_id or after.entity_id,
         )
-        for kind, pairs in (
-            (ChangeKind.USED_RESERVED_FIELD, moves.reserved_uses),
-            (ChangeKind.FIELD_RENAMED, moves.renames),
-        )
-        for old, new in pairs
+        for old, new in moves.renames
     ]
-
-
-# -- reserved storage --------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class _Slot:
-    """The bits a member occupies, when it is passed like an integer."""
-
-    name: str
-    type: str
-    start: int
-    end: int
-
-
-def _integer_slots(
-    record: RecordType, pointer_bits: int | None
-) -> dict[str, _Slot | None]:
-    """Each member's slot. ``None``: its size is unknown, or it travels in a
-    floating-point register, so using it could move how the record is passed."""
-    return {f.name: _integer_slot(f, pointer_bits) for f in record.fields}
-
-
-def _integer_slot(member: TypeField, pointer_bits: int | None) -> _Slot | None:
-    if member.offset_bits is None:
-        return None
-    bits: int | None = None
-    fact = type_abi(member)
-    if member.is_bitfield:
-        bits = member.bitfield_bits
-    elif fact is not None:
-        if register_class(fact) in (RegisterClass.INTEGER, RegisterClass.BOOLEAN):
-            bits = fact.size * 8
-    elif (array := fixed_array(member.type)) is not None:
-        element, count = array
-        width = (
-            pointer_bits
-            if "*" in element
-            else INTEGER_BITS.get(canonicalize_type_name(element))
-        )
-        bits = width * count if width is not None else None
-    if not bits:
-        return None
-    start = member.offset_bits
-    return _Slot(member.name, member.type, start, start + bits)
-
-
-def _pointer_bits(records: Iterable[RecordType], *, lp64: bool) -> int | None:
-    if lp64:
-        return 64
-    widths = {
-        fact.size * 8
-        for record in records
-        for member in record.fields
-        if (fact := type_abi(member)) is not None
-        and fact.indirection is Indirection.POINTER
-    }
-    return widths.pop() if len(widths) == 1 else None
-
-
-def _reserved_uses(
-    before: RecordType, after: RecordType, lp64: bool
-) -> list[tuple[str, list[str], list[str]]]:
-    """``(reserved member, members now using it, what is still reserved)``."""
-    reserved_names = [f.name for f in before.fields if RESERVED_FIELD.matches(f.name)]
-    if not reserved_names:
-        return []
-    pointer_bits = _pointer_bits((before, after), lp64=lp64)
-    old, new = (_integer_slots(r, pointer_bits) for r in (before, after))
-    out = []
-    for name in reserved_names:
-        store = old[name]
-        if store is None or new.get(name) == store:
-            continue
-        used: list[str] = []
-        rest: list[str] = []
-        for member in after.fields:
-            start = member.offset_bits
-            if start is None:
-                break
-            slot = new[member.name]
-            inside = store.start <= start < store.end
-            if not inside:
-                # A member that starts before the storage may still run into it.
-                if (
-                    start < store.start
-                    and member.name not in old
-                    and (slot is None or slot.end > store.start)
-                ):
-                    break
-                continue
-            still_reserved = RESERVED_FIELD.matches(member.name)
-            if (
-                slot is None
-                or slot.end > store.end
-                or (member.name in old and member.name != name)
-            ):
-                break
-            (rest if still_reserved else used).append(member.name)
-        else:
-            # The rest of the reserved member must not have left its storage.
-            left = new.get(name)
-            if used and (
-                name not in new
-                or (left is not None and store.start <= left.start < store.end)
-            ):
-                out.append((name, used, rest))
-    return out
 
 
 # -- members moved into a nested aggregate -----------------------------------

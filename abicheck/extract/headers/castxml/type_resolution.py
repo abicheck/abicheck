@@ -43,6 +43,7 @@ from ....name_classification import (
 from ...castxml_header_compat import FLOAT128_SPELLING, FLOAT128_STANDIN
 from .calling_convention import native_calling_convention
 from .context import CastxmlParserContext
+from .macro_function_types import with_declarator
 from .native_type_spelling import native_type_spelling
 from .specialization_names import clang_record_spelling, complete_specialization_leaf
 from .unary_transforms import resolves_unary_alias
@@ -317,7 +318,7 @@ def _function_declarator_spelling(
         return None
     if node.tag not in {"FunctionType", "MethodType"}:
         if not has_data_member:
-            return None
+            return with_declarator(ctx.vector_spellings, node, declarator)
         base = type_name(ctx, node.get("id", ""), depth + 1)
         return f"{base} {declarator}"
     method_cv = ""

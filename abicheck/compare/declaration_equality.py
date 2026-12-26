@@ -11,13 +11,16 @@ every fact that differs and for every fact one side did not record.
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from ..model import source_name_table as keys
+from ..model.availability import FactStatus
 from ..model.fact import Fact
 from ..model.surface_facts import is_binary_exported
+from .declared_scopes import function_name
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, EnumType, Function, RecordType, Variable
@@ -84,6 +87,8 @@ def _plain(value: Any, spell: Spell, skip: frozenset[str]) -> object:
     if isinstance(value, str):
         return spell(value)
     if isinstance(value, Fact):
+        if value.status is FactStatus.NOT_COLLECTED:
+            return None  # a stored snapshot states what a fresh one leaves out
         return value.status, _plain(value.value, spell, skip)
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {
@@ -215,14 +220,24 @@ def same_class_rows(
         }
 
     was, now = rows(old, before, spell_old), rows(new, after, spell_new)
-    if any(
-        f.is_compiler_generated is True
-        for snap in (old, new)
-        for f in snap.declarations.functions
-    ):
-        # The implicit members are functions there, and compared as such.
-        was, now = (
-            {k: v for k, v in side.items() if not k.startswith(keys.SPECIAL_MEMBERS)}
-            for side in (was, now)
+
+    def as_generated(row: str) -> bool:
+        """CastXML's reader asks clang for special members only where a header
+        calls for it. The side without *row* has the members as functions; a
+        deleted one is in neither."""
+        if not row.startswith(keys.SPECIAL_MEMBERS) or (row in was and row in now):
+            return False
+        stated = json.loads(was.get(row) or now.get(row) or "{}")
+        snap, owner = (new, after) if row in was else (old, before)
+        owner += row[len(keys.SPECIAL_MEMBERS) :]
+        generated = sum(
+            f.is_compiler_generated is True
+            and function_name(f).rpartition("::")[0] == owner
+            for f in snap.declarations.functions
         )
-    return was == now
+        return set(stated.values()) <= {"implicit"} and len(stated) == generated
+
+    return all(
+        was.get(row) == now.get(row) or as_generated(row)
+        for row in was.keys() | now.keys()
+    )

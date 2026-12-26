@@ -54,12 +54,12 @@ from .source_identifiers import identifier_tokens
 #: `CLANG_GCC_HEADER_COMPAT_DEFINES`: an entry written before could hold an
 #: AST clang only partially recovered from GCC's `omp.h`.
 #: Bumped to 5 when system include dirs entered the key by spelling only and
-#: an entry became valid only beside its dependency manifest
-#: (`extract.cache_dep_manifest`): an older entry has no manifest.
+#: an entry became valid only beside its dep manifest: an older one has none.
 #: Version 6 selects the host pass using the configured SYCL offload driver.
 #: Version 7 requires the host DPC++ depfile to cover system headers.
 #: Version 8 collects system headers even with a forwarded -MMD option.
-_CLANG_CACHE_SCHEMA_VERSION = 12
+#: Version 13 carries each integral constant's value.
+_CLANG_CACHE_SCHEMA_VERSION = 13
 
 #: Salts every castxml header-parse cache key. Bumped to 2 when castxml's
 #: emulated compiler started receiving the run's standard/sysroot/target

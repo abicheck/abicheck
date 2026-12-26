@@ -26,7 +26,8 @@ whose ground truth is +1 symbol / -0.
 Two deliberate limits, and neither is negotiable for the exclusion to be
 safe:
 
-* Only findings whose *resolved* category is ``COMPATIBLE_WITH_RISK``. A
+* Only findings whose *resolved* category is ``COMPATIBLE_WITH_RISK`` or
+  ``COMPATIBLE``. A
   persistent ``odr_type_variant`` or ``header_build_context_mismatch``
   names a real defect present in the candidate artifact and still gates.
 * Never for a kind the project's own policy document speaks about

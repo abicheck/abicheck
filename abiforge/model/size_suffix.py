@@ -51,7 +51,7 @@ def expected_pair(
     verdict = "NO_CHANGE"
     findings = []
     if old_type != new_type:
-        verdict = "BREAKING"
+        verdict = "API_BREAK"  # no library exports it: each client has a copy
         spellings = ("const long", "const unsigned long")
         if backend == "castxml":
             spellings = ("const long int", "const long unsigned int")
@@ -64,7 +64,6 @@ def expected_pair(
             )
         )
     if old_value != new_value:
-        if old_type == new_type:
-            verdict = "API_BREAK"
+        verdict = "API_BREAK"
         findings.append(("constant_changed", SUBJECT, str(old_value), str(new_value)))
     return verdict, findings

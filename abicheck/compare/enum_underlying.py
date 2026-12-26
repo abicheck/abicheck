@@ -136,18 +136,32 @@ def _is_unsigned(spelling: str) -> bool | None:
     return bool(words & _UNSIGNED_WORDS)
 
 
+def _values(enum: EnumType) -> dict[str, int]:
+    return {member.name: member.value for member in enum.members}
+
+
 def _signedness_change(e_old: EnumType, e_new: EnumType) -> list[Change]:
     """A fixed underlying type that kept its size and changed its sign.
 
-    An unscoped enum with no fixed type takes its sign from its enumerators,
-    whose own findings report that; only a scoped enum is known to be fixed.
+    A scoped enum's underlying type is always fixed. An unscoped one without
+    ``: type`` gets a type its enumerators determine, so its sign can only move
+    with them and their own findings report that. Between two unscoped enums, a
+    sign that moved while every enumerator kept its value was written in the
+    declaration. An enum that became scoped may have had no ``: type``: when its
+    sign is the one the compiler picks for its enumerators, no value it could
+    hold reads differently, and nothing shows a written type.
     """
-    if not (e_old.is_scoped and e_new.is_scoped):
+    if not (e_old.is_scoped and e_new.is_scoped) and _values(e_old) != _values(e_new):
         return []
     old_unsigned = _is_unsigned(e_old.underlying_type)
     new_unsigned = _is_unsigned(e_new.underlying_type)
     if None in (old_unsigned, new_unsigned) or old_unsigned == new_unsigned:
         return []
+    if bool(e_old.is_scoped) != bool(e_new.is_scoped):
+        unscoped = e_new if e_old.is_scoped else e_old
+        picked = all(value >= 0 for value in _values(unscoped).values())
+        if _is_unsigned(unscoped.underlying_type) == picked:
+            return []
     return [
         make_change(
             ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,
@@ -165,8 +179,10 @@ def enum_underlying_size_detector(
     """The per-enum comparison for one snapshot pair, with each side's
     ``sizeof(long)`` resolved once rather than per enum. Without confirmed
     header evidence on both sides (``both_header_aware``) ``underlying_type``
-    may be the ``"int"`` default, so nothing is compared (the DWARF layout
-    pass still covers debug-info snapshots)."""
+    may be the ``"int"`` default. DWARF records ``is_scoped`` only for an enum
+    whose type it names, so there a known ``is_scoped`` on both sides stands for
+    a real spelling: its sign is compared, and its size is left to the DWARF
+    layout pass."""
     header_aware = both_header_aware(old, new)
     old_long, new_long = long_byte_size(old), long_byte_size(new)
 
@@ -174,7 +190,7 @@ def enum_underlying_size_detector(
         """One ``ENUM_UNDERLYING_SIZE_CHANGED`` when both sides' underlying
         types resolve to known, different byte sizes, or the signedness
         finding at an equal size; otherwise nothing."""
-        if not header_aware:
+        if not header_aware and None in (e_old.is_scoped, e_new.is_scoped):
             return []
         old_size = underlying_byte_size(e_old.underlying_type, old_long)
         new_size = underlying_byte_size(e_new.underlying_type, new_long)
@@ -182,6 +198,8 @@ def enum_underlying_size_detector(
             return []
         if old_size == new_size:
             return _signedness_change(e_old, e_new)
+        if not header_aware:
+            return []
         return [
             make_change(
                 ChangeKind.ENUM_UNDERLYING_SIZE_CHANGED,

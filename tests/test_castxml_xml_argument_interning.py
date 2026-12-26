@@ -20,6 +20,9 @@ from pathlib import Path
 import pytest
 from defusedxml.ElementTree import parse as plain_parse
 
+from abicheck.extract.headers.castxml.typedef_named_tags import (
+    name_typedef_owned_records,
+)
 from abicheck.storage.castxml_xml import ARGUMENT_ATTRIBUTES_READ, parse_castxml_xml
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -160,6 +163,26 @@ def test_argument_with_children_is_not_shared(tmp_path: Path) -> None:
     )
     root = parse_castxml_xml(p)
     assert root[0][0] is not root[1][0]
+
+
+def test_naming_a_typedefs_record_leaves_shared_arguments_alone(
+    tmp_path: Path,
+) -> None:
+    """The one pass that writes to the document writes to elements with an id."""
+    p = tmp_path / "d.xml"
+    unnamed = '<Argument name="" type="_1"/>'
+    p.write_text(
+        '<CastXML><Struct id="_1" name="" context="_0"/>'
+        '<Typedef id="_2" name="T" type="_1" context="_0"/>'
+        f'<Constructor id="_3" name="" context="_1">{unnamed}</Constructor>'
+        f'<Function id="_4" name="f" context="_0">{unnamed}</Function></CastXML>'
+    )
+    root = parse_castxml_xml(p)
+    record, typedef, constructor, function = root
+    assert constructor[0] is function[0]
+    name_typedef_owned_records([typedef], {el.get("id", ""): el for el in root})
+    assert [record.get("name"), constructor.get("name")] == ["T", "T"]
+    assert function[0].attrib == {"name": "", "type": "_1"}
 
 
 @pytest.mark.integration

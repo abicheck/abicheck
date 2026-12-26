@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 import pytest
 
+from abicheck.checker_policy import API_BREAK_KINDS, BREAKING_KINDS
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
 pytestmark = [
@@ -294,7 +295,66 @@ _MEMBERS = {
         "struct Q { int v; ~Q() = delete; };\nstruct S { Q q; };",
         "void c(S *s) { s->~S(); }",
     ),
+    # A spelled member goes and the implicit one takes its place.
+    "spelled_destructor_dropped": Members(
+        "struct S { int v; ~S() {} };", "struct S { int v; };", "void c() { S a; }"
+    ),
+    "spelled_members_dropped": Members(
+        _PART + "struct S { Part p; S() {} S(const S &o) : p(o.p) {} ~S() {} };",
+        _PART + "struct S { Part p; };",
+        "void c() { S a; S b(a); }",
+        _PART_BODY + _COPY_BODY,
+    ),
+    "defaulted_constructor_dropped": Members(
+        _PART + "struct S { Part p; S() = default; };",
+        _PART + "struct S { Part p; };",
+        "void c() { S a; }",
+        _PART_BODY + _COPY_BODY,
+    ),
+    "spelled_constructor_dropped_from_reference_holder": Members(
+        "int g(); struct S { static int z; int &v; S() : v(z) {} };",
+        "int g(); struct S { static int z; int &v; };",
+        "void c() { S a; }",
+        "int S::z = 0;",
+    ),
+    "spelled_copy_dropped_beside_unique_part": Members(
+        _PART.replace("Part(const Part &);", "Part(const Part &) = delete;")
+        + "struct S { Part p; S(); S(const S &) : p() {} };",
+        _PART.replace("Part(const Part &);", "Part(const Part &) = delete;")
+        + "struct S { Part p; S(); };",
+        _COPY,
+        _PART_BODY + "S::S() {}\n",
+    ),
+    # The header starts to use what it always had.
+    "constructor_used_by_the_header": Members(
+        "struct S { int v; };",
+        "struct S { int v; };\ninline int first() { S s = S(); return s.v; }",
+        "void c() { S a; }",
+    ),
+    "destructor_used_by_the_header": Members(
+        _PART + "struct S { Part p; };\ninline void drop(S *s) { delete s; }",
+        _PART + "struct S { Part p; };\ninline void drop(S *) {}",
+        "void c(S *s) { s->~S(); }",
+        _PART_BODY + _COPY_BODY,
+    ),
+    "move_restored": Members(
+        _PART + "struct S { ~S() {} Part p; };",
+        _PART + "struct S { Part p; };",
+        _MOVE,
+        _PART_BODY + _COPY_BODY,
+    ),
+    "class_entered_inline_namespace": Members(
+        "namespace m { struct S { int v; }; }",
+        "namespace m { inline namespace v1 { struct S { int v; }; } }",
+        "void c(m::S &a, m::S &b) { m::S x(a); a = b; }",
+    ),
 }
+
+
+def _gating(found: dict[str, set[str]]) -> set[str]:
+    """The kinds of *found* that are a break wherever they are reported."""
+    breaking = {kind.value for kind in BREAKING_KINDS | API_BREAK_KINDS}
+    return breaking & found.keys()
 
 
 @pytest.mark.parametrize("frontend", [*FRONTENDS, "hybrid"])
@@ -316,13 +376,32 @@ def test_lost_special_member_is_a_break_only_if_the_client_fails(
             ).returncode
             == 0
         )
+    # A constructor also ends member-wise initialization, with a finding of its own.
+    aggregate = [
+        subprocess.run(
+            ["g++", "-std=c++17", "-fsyntax-only", "-x", "c++", "-"],
+            input=f'#include "{tmp_path / side / "api.h"}"\n#include <type_traits>\n'
+            "static_assert(std::is_aggregate_v<S>);\n",
+            check=False,
+            capture_output=True,
+            text=True,
+        ).returncode
+        == 0
+        for side in ("old", "new")
+    ]
     # The library is the same on both sides; only what the header offers moves.
     shutil.copy(tmp_path / "old/liba.so", tmp_path / "new/liba.so")
 
-    verdict, _ = _compare(tmp_path, frontend)
+    verdict, found = _compare(tmp_path, frontend)
 
     assert compiles[0]
-    assert (verdict in {"API_BREAK", "BREAKING"}) is not compiles[1]
+    loses_members = aggregate == [True, False] and compiles[1]
+    if loses_members:
+        assert found.pop("aggregate_initialization_lost") == {"S"}
+        assert verdict == "API_BREAK"
+        assert not _gating(found), found
+    else:
+        assert (verdict in {"API_BREAK", "BREAKING"}) is not compiles[1]
 
 
 @pytest.mark.parametrize("frontend", FRONTENDS)

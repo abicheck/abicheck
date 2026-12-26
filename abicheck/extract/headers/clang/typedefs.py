@@ -24,6 +24,7 @@ free of an import of ``dumper_clang``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -32,11 +33,13 @@ from ....model.c_typeof import direct_typeof_desugaring
 from ....model.fact import Fact
 from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
+from ...nested_aggregate import declarator, nested_member_type, unnamed_enum_type
 from ..pack_index_returns import AliasReturnModifier, PackIndexReturn, ReturnIndirection
 from .ast_inner import ast_inner
 from .base_resolution import resolver_for
 from .callable_alias_types import named_type_declarations, record_alias_target_id
 from .context import _Decl, is_builtin_file
+from .embedded_aggregates import BitWidth, variable_embedded_aggregates
 from .qualifiers import desugared_qualtype
 
 if TYPE_CHECKING:
@@ -47,8 +50,12 @@ __all__ = [
     "declared_typedef_facts",
     "resolved_record_alias_targets",
     "typedef_abi_facts",
+    "typedef_targets",
     "typedef_underlying",
 ]
+
+#: Not a callable that only mentions an enum.
+_ENUM_TARGET = re.compile(r"(?:(?:const|volatile) )*enum [^()]*\([^()]*\)[^()]*$")
 
 
 class TypedefSource(Protocol):
@@ -79,6 +86,27 @@ def typedef_underlying(node: dict[str, Any]) -> str:
         or written
         or desugared
     )
+
+
+def typedef_targets(
+    named: list[tuple[_Decl, str]], records: list[_Decl], bit_width: BitWidth
+) -> list[tuple[_Decl, str, str]]:
+    """*named* typedefs, each with the type it stands for.
+
+    One that reaches an unnamed type through a declarator is spelled by what
+    that type holds: nothing else in the snapshot records it.
+    """
+    shapes = variable_embedded_aggregates(records, [e for e, _ in named], bit_width)
+    found = []
+    for entry, name in named:
+        target = typedef_underlying(entry.node) or "?"
+        around = declarator(target)
+        if around and (shape := shapes.get(id(entry.node))) is not None:
+            target = nested_member_type(shape, around)
+        elif around and _ENUM_TARGET.match(target):
+            target = unnamed_enum_type(target)
+        found.append((entry, name, target))
+    return found
 
 
 def _is_resolved_unary_transform(node: dict[str, Any]) -> bool:
@@ -264,9 +292,15 @@ def typedef_abi_facts(parser: TypedefSource) -> dict[str, Fact[AbiFundamental]]:
     return out
 
 
-def declared_typedef_facts(
-    parser: TypedefSource,
-) -> dict[str, Fact[AbiFundamental] | None]:
+class DeclaredTypedefFacts(dict[str, Fact[AbiFundamental] | None]):
+    """:func:`declared_typedef_facts` with the place of each first declaration."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.first: dict[str, int] = {}
+
+
+def declared_typedef_facts(parser: TypedefSource) -> DeclaredTypedefFacts:
     """Every user typedef's qualified name -> its target's ABI fact, or
     ``None`` when the target has none (a record, an enum, a pointer).
 
@@ -276,11 +310,13 @@ def declared_typedef_facts(
     typedefs of its bases, which lookup finds before an enclosing scope's
     ([class.member.lookup]).
     """
-    out: dict[str, Fact[AbiFundamental] | None] = {}
-    for entry in parser._typedefs:
+    out = DeclaredTypedefFacts()
+    for place, entry in enumerate(parser._typedefs):
         if is_builtin_file(entry.file) or not str(entry.node.get("name", "")):
             continue
-        out[parser._qualified(entry)] = builtin_type_fact(
+        name = parser._qualified(entry)
+        out.first.setdefault(name, place)
+        out[name] = builtin_type_fact(
             desugared_qualtype(entry.node), parser.builtin_abi
         )
     _add_inherited(out, parser._base_lookup_index())

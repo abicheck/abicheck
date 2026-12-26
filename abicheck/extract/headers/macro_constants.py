@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Observe the active macros of a single installed header.
+"""Observe the active macros of the installed public headers.
 
 The preprocessing stream supplies activity and ownership. Do not promote an
 include guard or a command line definition into the public source contract.
 A name with a leading underscore is reserved or internal, and one that a header
 this one includes defines belongs there. A public macro can expand through both,
 so they are recorded under another key. A definition that was not recorded still
-blocks an inference of removal.
+blocks an inference of removal. What a macro depends on outside the project's own
+headers is recorded beside it (:mod:`.macro_environment`).
 """
 
 from __future__ import annotations
@@ -22,22 +23,28 @@ from ...model.macro_definitions import encode
 from ...model.public_macro_values import (
     ALL_NAMES,
     ENVIRONMENT_KEY,
+    FORMAT_KEY,
+    FORMAT_VERSION,
     GUARD_VALUE,
     HEADER_KEY,
-    HEADER_SET,
+    HEADER_SEPARATOR,
     INCLUDED_MACRO_PREFIX,
     NAMES_KEY,
     NON_INTEGER_VALUES,
     PRODUCER_KEY,
     RESERVED_MACRO_PREFIX,
     SELF_VALUE,
+    SHIPPED_MACRO_PREFIX,
     SYSTEM_MACRO_PREFIX,
     UNMODELLED_VALUE,
     UNRECORDED_KEY,
 )
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin, is_system_header
+from ..included_header_ownership import under_a_public_header
+from ..path_aliases import source_header_alias_segments
 from .header_files import file_includes, header_entries
+from .macro_environment import environment_entries, read_conditions, widths_entry
 
 MACRO_TABLE = "_abicheck_integer_macros"
 _MARKER = re.compile(r'^#\s*(?:line\s+)?\d+\s+"((?:\\.|[^"\\])*)"')
@@ -55,7 +62,7 @@ _OPENING = re.compile(
 _MAX_INCLUDED = 4096
 _WORD = re.compile(r"[A-Za-z_]\w*")
 #: The preprocessed text does not show this pragma: what it restores is unknown.
-_PUSHED = re.compile(r'\bpush_macro\s*\(\s*\\?"(\w+)')
+_PUSHED = re.compile(r'\b(?:push|pop)_macro\s*\(\s*\\?"(\w+)')
 #: A directive that gives lines another number or file.
 _RENUMBERS = re.compile(r"(?m)^[ \t]*#\s*(?:line\b|[0-9])")
 _STRING = re.compile(
@@ -88,12 +95,16 @@ def _context_value(tail: str) -> str:
     return f"=unrecorded_{hashlib.sha256(tail.encode()).hexdigest()[:16]}"
 
 
-def _include_guard(source: str) -> str | None:
-    """The name whose ``#ifndef`` spans the whole header, not only a default."""
-    text = _COMMENT.sub(
+def _joined_code(source: str) -> str:
+    """*source* without comments, each logical line on a line of its own."""
+    return _COMMENT.sub(
         lambda m: m[0] if m[0][0] == '"' else " ", source.replace("\\\n", "")
     )
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def _include_guard(code: str) -> str | None:
+    """The name whose ``#ifndef`` spans the whole header, not only a default."""
+    lines = [line.strip() for line in code.splitlines() if line.strip()]
     while lines and re.fullmatch(r"#\s*pragma\s+once", lines[0]):
         del lines[0]
     opening = _OPENING.fullmatch(lines[0]) if lines else None
@@ -167,7 +178,9 @@ class _Header:
         self.renumbers = _RENUMBERS.search(source) is not None
         self.pushed = frozenset(_PUSHED.findall(source))
         self._guards = set(_GUARD.findall(source))
-        self._include_guard = _include_guard(source)
+        code = _joined_code(_without_raw_strings(source))
+        self._include_guard = _include_guard(code)
+        self.conditions = read_conditions(code, self._include_guard)
 
     def entry(self, name: str, tail: str) -> str:
         return _entry(name, tail, self._guards, self._include_guard)
@@ -180,19 +193,22 @@ _Live = dict[str, tuple[str, str, bool]]
 
 def _live_macros(text: str, own: set[str]) -> tuple[_Live, str, list[str]] | None:
     """The macros active behind the last header of *own*, the directives before
-    the first one, and the files entered that are no system header. ``None`` when the text does not show every header from
-    its start to its end."""
+    the first one, and the files entered that are no system header. ``None`` when
+    the text does not show every header from its start to its end."""
     live: _Live = {}
     before: list[str] = []
     files: list[str] = []
     seen: set[str] = set()
     reached: list[str] = []
     system = False
+    paths: dict[str, str] = {}
     for line in _without_raw_strings(text).splitlines():
         if not line.startswith("#"):
             continue
         if marker := _MARKER.match(line):
-            current = os.path.normpath(re.sub(r"\\(.)", r"\1", marker[1]))
+            if marker[1] not in paths:
+                paths[marker[1]] = _path_key(marker[1], own)
+            current = paths[marker[1]]
             flags = line[marker.end() :].split()
             system = "3" in flags or current.startswith("<")
             if "2" in flags:
@@ -224,6 +240,27 @@ def _live_macros(text: str, own: set[str]) -> tuple[_Live, str, list[str]] | Non
     if seen != own or (files and files[-1] in own) or len(files) != 1:
         return None
     return live, "".join(before), reached
+
+
+def _path_key(spelled: str, own: set[str]) -> str:
+    """The file a line marker names; *own* has the resolved names of the headers
+    that were given, and the text can name one through a link."""
+    path = os.path.normpath(re.sub(r"\\(.)", r"\1", spelled))
+    if path in own or path.startswith("<"):
+        return path
+    resolved = os.path.realpath(path)
+    return resolved if resolved in own else path
+
+
+def _definitions(directives: str) -> dict[str, str]:
+    """The macros left defined behind *directives*."""
+    out: dict[str, str] = {}
+    for line in directives.splitlines():
+        if match := _DIRECTIVE.fullmatch(line):
+            out.pop(match[2], None)
+            if match[1] == "define":
+                out[match[2]] = match[3]
+    return out
 
 
 def observe(text: str, *headers: Path) -> str | None:
@@ -258,11 +295,15 @@ def observe(text: str, *headers: Path) -> str | None:
         else:
             prefix = INCLUDED_MACRO_PREFIX if public else RESERVED_MACRO_PREFIX
             included[name] = prefix, _context_value(tail)
-    for name in {name for header in texts.values() for name in header.pushed}:
-        if name in table:
-            table[name] = UNMODELLED_VALUE
-        elif name in entries:
-            entries[name] = UNMODELLED_VALUE
+    for path in {*reached} - texts.keys():
+        texts[path] = _Header(path)
+    for path, header in sorted(texts.items()):
+        for name in header.pushed:
+            # The text can show such a macro undefined although a pragma
+            # restores it.
+            (table if origins.setdefault(name, path) in own else entries)[name] = (
+                UNMODELLED_VALUE
+            )
     dropped: list[str] = []
     if len(included) > _MAX_INCLUDED:
         dropped.append(json.dumps(included, sort_keys=True))
@@ -276,7 +317,17 @@ def observe(text: str, *headers: Path) -> str | None:
     table[ENVIRONMENT_KEY] = hashlib.sha256(before.encode()).hexdigest()
     if dropped:
         table[UNRECORDED_KEY] = hashlib.sha256("".join(dropped).encode()).hexdigest()
+    environment = _definitions(before)
+    project = own | {*reached}
+    table |= environment_entries(
+        {path: texts[path].conditions for path in sorted(project)},
+        {n: tail for n, (tail, path, _) in live.items() if path in project},
+        environment,
+        {n: tail for n, (tail, path, _) in live.items() if path not in project},
+    )
+    table |= widths_entry(environment)
     table[NAMES_KEY] = ALL_NAMES
+    table[FORMAT_KEY] = FORMAT_VERSION
     table["@paths"] = json.dumps(sorted(own))
     table["@files"] = json.dumps(file_includes(reached, own))
     table["@origins"] = json.dumps(origins, sort_keys=True)
@@ -310,6 +361,21 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
         origin = classify_origin(path, segments, directories, have_public_set=True)
         return origin == ScopeOrigin.PUBLIC_HEADER
 
+    def ships_beside_one(path: str) -> bool:
+        """Whether a public header brought *path* along and the run states no
+        boundary between the two."""
+        origin = classify_origin(
+            path, segments, directories, have_public_set=True, include_closure=True
+        )
+        return (
+            not directories
+            and origin is ScopeOrigin.UNKNOWN
+            and any(
+                under_a_public_header(parts, segments)
+                for parts in source_header_alias_segments(path)
+            )
+        )
+
     try:
         paths = json.loads(table.pop("@paths", "[]"))
         origins = json.loads(table.pop("@origins", "{}"))
@@ -323,8 +389,13 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
     # A parsed header the caller does not call public is only included by one, and
     # an included header that the caller calls public has a contract of its own,
     # also under ``/usr/include``.
+    shipped = {path for path in {*origins.values()} - public if ships_beside_one(path)}
     for name, path in origins.items():
-        if path in public and name in entries:
+        if path in shipped and name in entries:
+            for prefix in (INCLUDED_MACRO_PREFIX, SYSTEM_MACRO_PREFIX):
+                table.pop(prefix + name, None)
+            table[SHIPPED_MACRO_PREFIX + name] = entries[name]
+        elif path in public and name in entries:
             for prefix in (INCLUDED_MACRO_PREFIX, SYSTEM_MACRO_PREFIX):
                 table.pop(prefix + name, None)
             table[name] = entries[name]
@@ -335,6 +406,7 @@ def public_macro_constants(parser: object, producer: str) -> dict[str, str] | No
     # The text of a reached file says nothing about whether a client may name it.
     shown = {path: includes for path, includes in files.items() if is_public(path)}
     table.update(header_entries(shown, directories))
-    table[HEADER_KEY] = Path(paths[0]).name if len(paths) == 1 else HEADER_SET
+    given = sorted({Path(path).name for path in paths if path in public})
+    table[HEADER_KEY] = HEADER_SEPARATOR.join(given)
     table[PRODUCER_KEY] = producer
     return table

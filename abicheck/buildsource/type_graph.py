@@ -89,6 +89,7 @@ class TypeEdge:
     """One type/reference edge extracted from a clang AST (ADR-041 P0)."""
 
     src: str
+    #: Empty for a declaration that is listed though it names no type.
     dst: str
     kind: str
     confidence: str = CONF_HIGH
@@ -225,7 +226,7 @@ def augment_graph_with_types(
         for node_id, node_kind, ident, is_dst in (
             (src_id, src_kind, e.src, False),
             (dst_id, dst_kind, e.dst, True),
-        ):
+        )[: 2 if e.dst else 1]:
             existing = node_by_id.get(node_id)
             if existing is None:
                 attrs: dict[str, Any] = (
@@ -263,6 +264,8 @@ def augment_graph_with_types(
                 if e.dst_tu_local:
                     backfill["tu_local"] = True
                 register_fact(existing, "type_graph", e.confidence, backfill)
+        if not e.dst:
+            continue
         before = len(graph.edges)
         edge_attrs: dict[str, Any] = {}
         if e.role:

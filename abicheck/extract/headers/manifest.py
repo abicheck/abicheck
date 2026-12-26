@@ -60,6 +60,7 @@ from ...process_resources import BudgetedExecutor
 from ...tu_fragment import (
     MergedTuFragments as MergedTuFragments,
     TuFragment as TuFragment,
+    carried_tables,
     entity_key as entity_key,
 )
 from ...tu_merge import merge_fragments as merge_tu_fragments
@@ -226,8 +227,7 @@ def run_tu_fragment(
         class_template_min_args=fields.class_template_min_args,
         class_template_defined=fields.class_template_defined,
         pack_index_constant_values=fields.pack_index_constant_values,
-        lambda_call_static=fields.lambda_call_static,
-        lambda_call_kinds=fields.lambda_call_kinds,
+        **carried_tables(fields),
         enum_using_bindings=fields.enum_using_bindings,
         castxml_source_contracts=fields.castxml_source_contracts,
         public_macro_constants=fields.public_macro_constants,
@@ -707,8 +707,7 @@ def resolve_header_ast_result(
             class_template_min_args=fragment.class_template_min_args,
             class_template_defined=fragment.class_template_defined,
             pack_index_constant_values=fragment.pack_index_constant_values,
-            lambda_call_static=fragment.lambda_call_static,
-            lambda_call_kinds=fragment.lambda_call_kinds,
+            **carried_tables(fragment),
             enum_using_bindings=fragment.enum_using_bindings,
             castxml_source_contracts=fragment.castxml_source_contracts,
             public_macro_constants=fragment.public_macro_constants,
@@ -748,8 +747,7 @@ def resolve_header_ast_result(
         class_template_min_args=merged.class_template_min_args,
         class_template_defined=merged.class_template_defined,
         pack_index_constant_values=merged.pack_index_constant_values,
-        lambda_call_static=merged.lambda_call_static,
-        lambda_call_kinds=merged.lambda_call_kinds,
+        **carried_tables(merged),
         enum_using_bindings=merged.enum_using_bindings,
         castxml_source_contracts=merged.castxml_source_contracts,
         public_macro_constants=merged.public_macro_constants,

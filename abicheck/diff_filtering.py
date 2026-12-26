@@ -42,11 +42,12 @@ from .compare.opaque_types import (
     is_impl_source,
 )
 from .compare.public_surface import impact_candidate_functions
-from .compare.type_name_boundary import bounded_hits, occurs_as_identifier
+from .compare.type_name_boundary import bounded_hits
 from .compare.type_symbol_disambiguation import _collect_function_type_refs
 from .model import AbiSnapshot, Function
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.execution_cache import per_object
 from .model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from .model.surface_facts import is_abi_visible
 
@@ -108,6 +109,21 @@ _TYPE_CHANGE_KINDS: frozenset[ChangeKind] = frozenset(
         ChangeKind.STANDARD_LAYOUT_LOST,
         ChangeKind.TAIL_PADDING_REUSE_CHANGED,
         ChangeKind.LAYOUT_UNVERIFIABLE,
+        ChangeKind.TYPE_KIND_CHANGED,
+        ChangeKind.STRUCT_PACKING_CHANGED,
+        ChangeKind.FIELD_BITFIELD_CHANGED,
+        ChangeKind.FIELD_RENAMED,
+        ChangeKind.USED_RESERVED_FIELD,
+        ChangeKind.FLEXIBLE_ARRAY_MEMBER_CHANGED,
+        ChangeKind.ANON_FIELD_CHANGED,
+        ChangeKind.ATOMIC_QUALIFIER_CHANGED,
+        ChangeKind.BIT_INT_WIDTH_CHANGED,
+        ChangeKind.VIRTUAL_BASE_OFFSET_CHANGED,
+        ChangeKind.BASE_CLASS_ACCESS_NARROWED,
+        ChangeKind.VTABLE_SLOT_COUNT_CHANGED,
+        ChangeKind.RTTI_INHERITANCE_CHANGED,
+        ChangeKind.ENUM_UNDERLYING_SIGNEDNESS_CHANGED,
+        ChangeKind.ENUM_MEMBER_RENAMED,
     }
 )
 
@@ -117,27 +133,28 @@ def _build_location_index(
     new: AbiSnapshot,
 ) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
     """Build type, function, and variable location lookup dicts from snapshots."""
+    before, after = old.declarations, new.declarations
     type_loc: dict[str, str] = {}
-    for t in old.declarations.types:
+    for t in before.types:
         if t.source_location:
             type_loc[t.name] = t.source_location
-    for t in new.declarations.types:
+    for t in after.types:
         if t.source_location:
             type_loc.setdefault(t.name, t.source_location)
 
     func_loc: dict[str, str] = {}
-    for f in old.declarations.functions:
+    for f in before.functions:
         if f.source_location:
             func_loc[f.mangled] = f.source_location
-    for f in new.declarations.functions:
+    for f in after.functions:
         if f.source_location:
             func_loc.setdefault(f.mangled, f.source_location)
 
     var_loc: dict[str, str] = {}
-    for v in old.declarations.variables:
+    for v in before.variables:
         if v.source_location:
             var_loc[v.mangled] = v.source_location
-    for v in new.declarations.variables:
+    for v in after.variables:
         if v.source_location:
             var_loc.setdefault(v.mangled, v.source_location)
 
@@ -293,56 +310,6 @@ def _enrich_source_locations(
                 c.qualified_name = qual
 
 
-def _all_ancestors(
-    tname: str,
-    type_embeds: dict[str, set[str]],
-) -> set[str]:
-    """BFS over type_embeds to find all transitive parent types."""
-    visited: set[str] = set()
-    queue = list(type_embeds.get(tname, set()))
-    while queue:
-        parent = queue.pop()
-        if parent in visited:
-            continue
-        visited.add(parent)
-        queue.extend(type_embeds.get(parent, set()))
-    return visited
-
-
-def _resolve_ancestor_functions(
-    tname: str,
-    ancestors: set[str],
-    type_to_funcs: dict[str, set[str]],
-    type_to_mangled: dict[str, set[str]],
-    old_pub: dict[str, Function],
-    ancestor_func_cache: dict[str, list[tuple[str, str]]],
-) -> None:
-    """Union ancestor-type functions into type_to_funcs/type_to_mangled for *tname*.
-
-    Sets (not lists) are used so a type reachable through many ancestors does
-    not accumulate the same function name repeatedly — list accumulation here
-    made deeply-nested type graphs grow super-quadratically.
-    """
-    for parent in ancestors:
-        if parent in type_to_funcs:
-            type_to_funcs[tname].update(type_to_funcs[parent])
-            type_to_mangled[tname].update(type_to_mangled.get(parent, set()))
-        elif parent in ancestor_func_cache:
-            for fname, mname in ancestor_func_cache[parent]:
-                type_to_funcs[tname].add(fname)
-                type_to_mangled[tname].add(mname)
-        else:
-            parent_funcs: list[tuple[str, str]] = []
-            for _m, func in old_pub.items():
-                used = {func.return_type} | {p.type for p in func.params}
-                if any(occurs_as_identifier(parent, t) for t in used if t):
-                    parent_funcs.append((func.name, func.mangled))
-            ancestor_func_cache[parent] = parent_funcs
-            for fname, mname in parent_funcs:
-                type_to_funcs[tname].add(fname)
-                type_to_mangled[tname].add(mname)
-
-
 class _SubstringMatcher:
     """Aho-Corasick multi-substring matcher over a fixed needle set.
 
@@ -411,7 +378,6 @@ class _SubstringMatcher:
 def _build_type_to_funcs(
     affected_types: set[str],
     old_pub: dict[str, Function],
-    matcher: _SubstringMatcher | None = None,
 ) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     """Build type→(demangled, mangled) function name sets from public functions.
 
@@ -425,7 +391,7 @@ def _build_type_to_funcs(
     """
     type_to_funcs: dict[str, set[str]] = {t: set() for t in affected_types}
     type_to_mangled: dict[str, set[str]] = {t: set() for t in affected_types}
-    ac = matcher if matcher is not None else _SubstringMatcher(affected_types)
+    ac = _SubstringMatcher(affected_types)
     for _mangled, func in old_pub.items():
         matched: set[str] = set()
         for ft in _collect_function_type_refs(func):
@@ -434,21 +400,6 @@ def _build_type_to_funcs(
             type_to_funcs[tname].add(func.name)
             type_to_mangled[tname].add(func.mangled)
     return type_to_funcs, type_to_mangled
-
-
-def _build_type_embed_index(
-    affected_types: set[str],
-    old: AbiSnapshot,
-    matcher: _SubstringMatcher | None = None,
-) -> dict[str, set[str]]:
-    """Build a child_type→{parent_type} embedding index from old snapshot fields."""
-    type_embeds: dict[str, set[str]] = {}
-    ac = matcher if matcher is not None else _SubstringMatcher(affected_types)
-    for t in old.declarations.types:
-        for fld in t.fields:
-            for tname in bounded_hits(ac.find(fld.type), fld.type):
-                type_embeds.setdefault(tname, set()).add(t.name)
-    return type_embeds
 
 
 def _enrich_affected_symbols(
@@ -465,26 +416,15 @@ def _enrich_affected_symbols(
     if not type_changes:
         return
 
-    # Collect affected type names; strip field qualifiers like
-    # "ns::Container::flags" → "ns::Container"
-    affected_types: set[str] = {root_type_name(c) for c in type_changes}
-    if not affected_types:
-        return
+    from .compare.type_impact import add_indirect_users, changed_type_namer
+
+    type_name = per_object(changed_type_namer(type_changes, old, new))
+    affected_types = {type_name(c) for c in type_changes}
 
     old_pub = impact_candidate_functions(old)
 
-    # One Aho-Corasick matcher over the affected type names, shared by both
-    # index builders below — built once so neither pays the former
-    # O(types × functions) / O(types × fields) substring cross-product.
-    matcher = _SubstringMatcher(affected_types)
-
-    # Build type→functions mapping from old snapshot, storing both demangled (display) and mangled (appcompat matching) names (FIX-A Part 3).
-    type_to_funcs, type_to_mangled = _build_type_to_funcs(
-        affected_types, old_pub, matcher
-    )
-
-    # Also check if types are embedded in struct fields used by functions (Container has a Leaf field → functions taking Container* are affected).
-    type_embeds = _build_type_embed_index(affected_types, old, matcher)
+    # The functions whose signature spells the type, by display and linker name.
+    type_to_funcs, type_to_mangled = _build_type_to_funcs(affected_types, old_pub)
     from .compare.type_symbol_disambiguation import (
         _assign_affected_symbols_to_changes,
         attribute_scoped_types,
@@ -492,30 +432,18 @@ def _enrich_affected_symbols(
     )
 
     names = attribute_scoped_types(
-        affected_types, old, new, old_pub, type_to_funcs, type_to_mangled, type_embeds
+        affected_types, old, new, old_pub, type_to_funcs, type_to_mangled
     )
-
-    # Compute transitive closure: if Leaf is in Container is in Wrapper,
-    # functions using Wrapper are also affected by Leaf changes.
-    # Cache: ancestor type → list of (func_name, mangled) so each ancestor
-    # is scanned at most once across all affected types.
-    ancestor_func_cache: dict[str, list[tuple[str, str]]] = {}
-    for tname in affected_types:
-        ancestors = _all_ancestors(tname, type_embeds)
-        _resolve_ancestor_functions(
-            tname,
-            ancestors,
-            type_to_funcs,
-            type_to_mangled,
-            old_pub,
-            ancestor_func_cache,
-        )
+    # Every other way to it: typedef, base, field, owning class, variable.
+    add_indirect_users(
+        affected_types, old, new, old_pub, type_to_funcs, type_to_mangled
+    )
 
     # Assign to changes — include both demangled names (display) and
     # mangled names (appcompat matching, FIX-A Part 3).
     roles = direct_value_roles(names, affected_types, old_pub, type_to_mangled)
     _assign_affected_symbols_to_changes(
-        root_type_name, roles, type_changes, type_to_funcs, type_to_mangled, old_pub
+        type_name, roles, type_changes, type_to_funcs, type_to_mangled, old_pub
     )
 
 

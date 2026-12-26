@@ -54,27 +54,7 @@ from .diff_types_surface import (
 from .model import AbiSnapshot, Function, TypeField, Variable
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
-from .model.identity import EntityKind
-from .model.semantic_ir_legacy_adapter import render_display_name_or_leaf
-
-
-def _resolved_literal_initializers(snapshot: AbiSnapshot) -> dict[str, tuple[str, str]]:
-    """Unambiguous constant evidence, keyed by the qualified variable name."""
-    if not snapshot.from_headers or snapshot.semantic_ir is None:
-        return {}
-    values: dict[str, tuple[str, str]] = {}
-    seen: set[str] = set()
-    for occurrence, entity in snapshot.semantic_ir.occurrences.items():
-        if occurrence.entity_id.kind is not EntityKind.CONSTANT:
-            continue
-        name = render_display_name_or_leaf(occurrence.entity_id)
-        value = entity.resolved_literal_value()
-        if name in seen:
-            values.pop(name, None)
-        elif value is not None:
-            values[name] = value
-        seen.add(name)
-    return values
+from .model.resolved_constants import resolved_constant_values
 
 
 @registry.detector("var_values")
@@ -92,7 +72,7 @@ def _diff_var_values(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # (Codex review, P1). See abicheck.compare.surface_reconcile.
     old_map, new_map = reconciled_variable_surfaces(old, new)
     old_literals, new_literals = (
-        _resolved_literal_initializers(snapshot) for snapshot in (old, new)
+        resolved_constant_values(snapshot) for snapshot in (old, new)
     )
 
     for mangled, v_old in old_map.items():

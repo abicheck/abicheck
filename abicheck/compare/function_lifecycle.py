@@ -104,7 +104,13 @@ def inline_changes(
     the break, and it is reported as its own finding (``func_removed``,
     ``func_visibility_changed``) where a table proves it. Without a table the
     loss is neither proven nor ruled out, so the finding says so rather than
-    claiming either (weaker evidence narrows the conclusion)."""
+    claiming either (weaker evidence narrows the conclusion).
+
+    A declaration identified by its signature has no symbol of its own: a
+    template pattern, or an internal-linkage function. Whether it is inline
+    changes no export, and ``constexpr`` on it is another finding."""
+    if entity_id is not None and entity_id.extra[:1] == ("sig",):
+        return []
     o, n = _value(old, "is_inline"), _value(new, "is_inline")
     if o is None or n is None or o == n:
         return []
