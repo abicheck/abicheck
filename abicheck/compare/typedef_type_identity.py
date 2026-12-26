@@ -51,6 +51,8 @@ CType = tuple[Any, ...]
 _TOKEN = re.compile(r"\s*(\.\.\.|[A-Za-z_]\w*|\d+|[*()\[\],])")
 _RESTRICT = frozenset({"restrict", "__restrict", "__restrict__"})
 _CV = frozenset({"const", "volatile"})
+#: Derivations that store an address: a pointer and the C++ references.
+ADDRESSES = frozenset({"*", "&", "&&"})
 TAGS = frozenset({"struct", "union", "enum"})
 ARITHMETIC = frozenset(
     "void char short int long signed unsigned float double _Bool bool "
@@ -168,7 +170,7 @@ def _value(ctype: CType) -> CType:
     scalar = target[0] == "leaf" and (
         target[2].split()[0] == "enum" or ARITHMETIC.issuperset(target[2].split())
     )
-    if scalar or target[0] in ("*", "&", "&&"):
+    if scalar or target[0] in ADDRESSES:
         return _unaliased(ctype)
     return ctype
 
@@ -433,7 +435,10 @@ class TypeNameParser:
             self._skip_group()
         base = self._suffixes(base)
         if group is None:
-            return base
+            # Frontends print a pointer to an array as ``long[2]*``. No C type
+            # name has a star after a bound, so the postfix form is unambiguous.
+            again = self.tokens[self.at] in ADDRESSES
+            return self._declarator(base) if again else base
         end, self.at = self.at, group
         base = self._declarator(base)
         self._take(")")

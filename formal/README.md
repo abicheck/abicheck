@@ -24,6 +24,7 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 | `lean/AbiLean/ConfigurationBasis.lean`, `lean/ConfigurationBasisExport.lean` | [Six-factor schedules and lower bounds](../docs/contribute/plans/abiforge-compatibility-basis.md), exported to `fixtures/configuration_basis.csv` |
 | `lean/AbiLean/CompatibilityBasis.lean`, `lean/CompatibilityBasisExport.lean` | [Fault transfer and the array address pilot](../docs/contribute/plans/abiforge-compatibility-basis.md), with two model witnesses in `fixtures/array_address_basis.csv` |
 | `lean/AbiLean/ScalarSlot.lean` | [One rule for an integer slot](../docs/contribute/plans/abiforge-compatibility-basis.md#target-one-contract-per-consumer-step) at every width and in every carrier, checked against old clients in `../tests/test_scalar_slot_rule.py` |
+| `lean/AbiLean/SlotReading.lean` | The same rule behind pointers, in arrays and through callbacks, at every depth. The same clients check it, and `../tests/test_slot_reading.py` checks abicheck's comparison of two types |
 | `lean/AbiLean/FieldOffset.lean` | model, rule, theorems |
 | `lean/AbiLean/Examples.lean` | non-vacuity witnesses, negative checks N1–N6, `#print axioms`, truth-table `#eval` |
 | `lean/AbiLean/Layout.lean`, `lean/AbiLean/LayoutExport.lean`, `lean/layout_table.json` | layout model with alignment, class-reduction theorems, exported 1248-case table (experiments E2–E6) |

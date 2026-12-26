@@ -14,6 +14,15 @@ _FLOATS = {"float": 4, "double": 8, "_Float32": 4, "_Float64": 8}
 _QUALIFIERS = frozenset({"const", "volatile"})
 _SIGNS = frozenset({"signed", "unsigned"})
 _FIXED = {"char": 1, "char8_t": 1, "bool": 1, "_Bool": 1, "char16_t": 2, "char32_t": 4}
+#: Names with an encoding of their own. A plain ``char`` reads as signed, the
+#: x86-64 default; a caller that depends on it has to know the build's choice.
+_ENCODINGS = {
+    "bool": FundamentalEncoding.BOOLEAN,
+    "_Bool": FundamentalEncoding.BOOLEAN,
+    "char8_t": FundamentalEncoding.UNSIGNED,
+    "char16_t": FundamentalEncoding.UNSIGNED,
+    "char32_t": FundamentalEncoding.UNSIGNED,
+}
 
 
 def lp64_scalar(spelling: str) -> AbiFundamental | None:
@@ -39,4 +48,6 @@ def lp64_scalar(spelling: str) -> AbiFundamental | None:
         return None
     unsigned = "unsigned" in signs
     encoding = FundamentalEncoding.UNSIGNED if unsigned else FundamentalEncoding.SIGNED
+    if len(rest) == 1:
+        encoding = _ENCODINGS.get(rest[0], encoding)
     return AbiFundamental(encoding, size, size)

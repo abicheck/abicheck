@@ -12,7 +12,7 @@
     "abicheck/comparability_profile.py(_toolchain_identity_status)": 14,
     "abicheck/compare/alias_meaning.py(AliasMeanings.change)": 288,
     "abicheck/compare/alias_meaning.py(Meaning.entity)": 1175,
-    "abicheck/compare/call_axis_shadow.py(abi_of)": 20,
+    "abicheck/compare/call_axis_shadow.py(abi_of)": 32,
     "abicheck/compare/call_interface.py(_convention)": 191,
     "abicheck/compare/call_interface.py(_unknown)": 93,
     "abicheck/compare/callable_keys.py(callable_key)": 204,
@@ -107,6 +107,7 @@
     "abicheck/compare/record_lookup.py(RecordLookup.resolve)": 156,
     "abicheck/compare/reexported_names.py(reexported_names)": 229,
     "abicheck/compare/result_const.py(_object_type)": 204,
+    "abicheck/compare/slot_types.py(SlotTypes.sysv_amd64)": 7,
     "abicheck/compare/slot_types.py(Written.entity)": 242,
     "abicheck/compare/slot_types.py(Written.slot)": 12,
     "abicheck/compare/source_only_retarget.py(_only_names_renamed)": 385,
@@ -389,5 +390,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 246266
+  "total": 246285
 }

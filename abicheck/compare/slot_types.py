@@ -3,9 +3,10 @@
 """What two versions of one written type say about the type of the slot.
 
 A slot is a parameter, a result, a field, a variable or an alias. This module
-answers three questions about its old and new spelling: whether both name the
+answers four questions about its old and new spelling: whether both name the
 same type (:attr:`SlotTypes.same`), whether both types are identical at the ABI
-by recorded fact (:meth:`SlotTypes.equal`), and which pointers they spell
+by recorded fact (:meth:`SlotTypes.equal`), whether an old binary reads both
+types alike (:attr:`SlotTypes.reads_alike`), and which pointers they spell
 (:attr:`SlotTypes.pointer_texts`). A C spelling is read by
 :mod:`.typedef_type_identity`, a C++ one by :mod:`.cxx_type_identity`.
 """
@@ -38,6 +39,7 @@ from .cxx_type_identity import (
     scope_of,
 )
 from .fact_comparison import FactComparison, compare_facts
+from .slot_reading import plain_char_sign, reads_alike
 from .typedef_spelling_keys import (
     TypedefSpellingIndex,
     const_levels,
@@ -154,6 +156,7 @@ class SlotTypes:
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
         self._names: tuple[CTypeNames, CTypeNames] | None = None
+        self._char_signs: tuple[FundamentalEncoding | None, ...] | None = None
         #: Whether both sides were parsed as C.
         self.c_mode = old.language_profile == new.language_profile == "c"
         #: Both sides' function for a symbol.
@@ -169,6 +172,10 @@ class SlotTypes:
         self.types = Computed(self._slot_types)
         #: Whether both spellings name one type and no recorded fact denies it.
         self.same = Computed(self._same)
+        #: Whether an old binary cannot tell the two types apart.
+        self.reads_alike = Computed(self._reads_alike)
+        #: Whether no slot of a function with an unchanged spelling changed its ABI.
+        self.other_slots_agree = Computed(self._other_slots_agree)
         #: The pointers that both spellings name.
         self.pointer_texts = Computed(self._pointer_texts)
 
@@ -241,12 +248,48 @@ class SlotTypes:
             return False
         if None not in (old.entity, new.entity) and old.entity != new.entity:
             return False
-        facts = compare_facts(old.abi, new.abi, UNREAD_DEFAULT)
-        if not facts.is_comparable or facts.degraded:
+        agree = self._facts_agree(slot)
+        if agree is None:
             if not self.c_mode and not _set_by_option(pair[0]):
                 return True
-            stated = (f is not None and f.status in _STATED for f in (old.abi, new.abi))
-            return not any(stated)
+            return self._no_fact_stated(slot)
+        return agree
+
+    def _reads_alike(self, slot: SlotPair) -> bool:
+        pair = self.types[slot]
+        if pair is None or not self.sysv_amd64:
+            return False
+        if self._char_signs is None:
+            self._char_signs = plain_char_sign(self._old), plain_char_sign(self._new)
+        if not reads_alike(*pair, *self._char_signs):
+            return False
+        agree = self._facts_agree(slot)
+        return self._no_fact_stated(slot) if agree is None else agree
+
+    def _other_slots_agree(self, symbol: str) -> bool:
+        """``-mlong-double-64`` changes such a slot and breaks the call there."""
+        slots = (self.returned[symbol], *self.parameters[symbol])
+        return not any(
+            slot is not None
+            and slot.old.spelling == slot.new.spelling
+            and slot.old.abi != slot.new.abi
+            and self._facts_agree(slot) is False
+            for slot in slots
+        )
+
+    @staticmethod
+    def _no_fact_stated(slot: SlotPair) -> bool:
+        return not any(
+            f is not None and f.status in _STATED for f in (slot.old.abi, slot.new.abi)
+        )
+
+    def _facts_agree(self, slot: SlotPair) -> bool | None:
+        """Whether no recorded fact denies one ABI; ``None`` when the two facts
+        cannot be compared."""
+        old, new = slot.old, slot.new
+        facts = compare_facts(old.abi, new.abi, UNREAD_DEFAULT)
+        if not facts.is_comparable or facts.degraded:
+            return None
         before = self._decimal_value(self._old, facts.old_value, old.spelling)
         after = self._decimal_value(self._new, facts.new_value, new.spelling)
         return before is None or after is None or abi_equivalent(before, after)

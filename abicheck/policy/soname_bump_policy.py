@@ -109,9 +109,9 @@ def check_soname_bump_policy(
         # effective_verdict (Codex review #583).
         if c.kind in _SONAME_BUMP_CANNOT_FIX_KINDS:
             return False
-        # A preserved call can still have an explicit override or violate a
+        # A finding with a proof can still have an explicit override or violate a
         # frozen namespace. Ask the policy only for those refined findings.
-        if c.call_preserved:
+        if c.binary_preserved:
             return (
                 effective_category(c, *policy_kind_sets("strict_abi"))
                 is Verdict.BREAKING

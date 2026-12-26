@@ -841,7 +841,7 @@ Each contract closes in four parts:
 
 | Contract | Steps | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|---|
-| Integer slot (`ScalarSlot.lean`) | storage, call | proved | parameters, returns, fields, variables | `tests/test_scalar_slot_rule.py` | open |
+| Integer slot (`ScalarSlot.lean`, `SlotReading.lean`) | storage, call | proved at every depth | every carrier, also behind pointers and references, in arrays and callbacks | `tests/test_scalar_slot_rule.py` | open |
 | Array address (`CompatibilityBasis.lean`) | storage | proved | open | pilot | open |
 | Record layout (`RecursiveLayout.lean`) | storage | proved for sequential records | open | bounded fragments | open |
 | Argument and return registers (`FuncFragment.lean`, `RetFragment.lean`) | call | proved for the closed fragments | `model/call_interface.py` | bounded fragments | open |
@@ -855,9 +855,19 @@ sign from 8 bytes up, because the register image is the same. The image is the
 same at 4 bytes too, where the sign change was a break. The proof has no width
 in it, and one stored value, -1, finds every sign change at every width. The
 client confirmed it from 1 to 16 bytes, so the threshold was a wrong verdict
-and not a special case. Array elements and pointees do not use this owner yet:
-`long[2]` to `long long[2]` is still a break while the same field without the
-array is not.
+and not a special case.
+
+The same rule holds behind any derivation (`SlotReading.lean`), so
+`compare/slot_reading.py` applies it to pointees, array elements and callback
+signatures. The old client confirmed eight C and five C++ carriers, and found
+one gap that the unit tests had missed: frontends print a pointer to an array
+as `long[2]*`, which the type parser did not read. A retype that old binaries
+read alike is a source break there, because the derived type is another type.
+
+Three exceptions remain in this contract. Two different typedef names stay a
+break unless the public headers show that the aliases carry no attribute. A plain `char`
+whose sign no evidence states equals only itself. Outside ELF x86-64 a nested
+type proves nothing.
 
 Some premises stay assumptions in every contract: the ABI documents, the
 compilers that follow them, and the extraction of facts from artifacts. They

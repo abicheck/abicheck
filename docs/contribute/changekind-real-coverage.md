@@ -242,7 +242,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 | Kind | Verdict | Catalog | Field shapes | Integration |
 |---|---|---:|---:|---:|
-| `abi_equivalent_type_changed` | RISK | 0 | 0 | 8 |
+| `abi_equivalent_type_changed` | RISK | 0 | 0 | 9 |
 | `anon_field_changed` | BREAKING | 0 | 0 | 5 |
 | `atomic_qualifier_changed` | BREAKING | 1 | 0 | 1 |
 | `base_class_access_narrowed` | API_BREAK | 0 | 0 | 2 |
@@ -277,9 +277,9 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 1 |
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
-| `func_params_changed` | BREAKING | 5 | 1 | 37 |
+| `func_params_changed` | BREAKING | 5 | 1 | 38 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
-| `func_return_changed` | BREAKING | 5 | 0 | 30 |
+| `func_return_changed` | BREAKING | 5 | 0 | 31 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
 | `func_return_pointee_qualifier_added` | API_BREAK | 1 | 0 | 2 |
 | `func_return_pointee_qualifier_changed` | API_BREAK | 1 | 0 | 1 |
@@ -322,7 +322,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 29 |
 | `type_field_removed` | BREAKING | 0 | 0 | 6 |
-| `type_field_type_changed` | BREAKING | 3 | 0 | 17 |
+| `type_field_type_changed` | BREAKING | 3 | 0 | 18 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `type_removed` | API_BREAK | 5 | 1 | 10 |
 | `type_size_changed` | BREAKING | 19 | 1 | 20 |
@@ -338,7 +338,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `value_abi_trait_changed` | BREAKING | 1 | 0 | 8 |
 | `var_became_const` | BREAKING | 1 | 0 | 0 |
 | `var_lost_const` | BREAKING | 0 | 0 | 1 |
-| `var_type_changed` | BREAKING | 1 | 0 | 8 |
+| `var_type_changed` | BREAKING | 1 | 0 | 9 |
 | `vector_abi_changed` | BREAKING | 0 | 0 | 1 |
 | `virtual_base_offset_changed` | BREAKING | 0 | 0 | 1 |
 | `virtual_method_added` | BREAKING | 0 | 0 | 1 |

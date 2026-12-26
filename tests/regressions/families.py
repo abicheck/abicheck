@@ -886,6 +886,7 @@ _F21 = (
     "extraction.binary_only_const_initializer_not_read",
     # long -> unsigned long read as equivalent, int -> unsigned as a break.
     "classification.type_property_ignored_beyond_a_size",
+    "classification.slot_rule_stops_at_a_derivation",
     # Supplying sources raised an unchanged fact's verdict (2026-12-05).
     "evidence.richer_tier_raises_an_unchanged_fact",
     "classification.lane_missing_a_fact_another_lane_carries",
