@@ -16,6 +16,7 @@ import pytest
 
 from abicheck.errors import SnapshotError
 from abicheck.extract.headers.castxml.probe import _search_memo_key
+from abicheck.extract.headers.undecided_language import undecided_headers_are_cxx
 from abicheck.extract.unparseable_header_fallback import (
     parse_excluding_unparseable_headers,
 )
@@ -164,6 +165,11 @@ def test_the_castxml_key_follows_what_the_parse_reads(tmp_path):
         headers, ([tmp_path],), {**base, "gcc_option_tokens": ("-DX",)}
     )
     assert key != _search_memo_key(headers, ([tmp_path / "other"],), base)
+    undecided = {"lang": None, "exported_symbols": frozenset()}
+    first = _search_memo_key(headers, ([tmp_path],), undecided)
+    with undecided_headers_are_cxx():
+        assert first != _search_memo_key(headers, ([tmp_path],), undecided)
+    assert first == _search_memo_key(headers, ([tmp_path],), undecided)
     headers[0].write_text("int changed_and_longer(void);\n")
     assert key != _search_memo_key(headers, ([tmp_path],), base)
 
