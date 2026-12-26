@@ -21,6 +21,7 @@ combined relative/absolute regression-threshold rule both
 
 from __future__ import annotations
 
+import gc
 import importlib.util
 import sys
 from pathlib import Path
@@ -33,6 +34,37 @@ assert _spec and _spec.loader
 pm = importlib.util.module_from_spec(_spec)
 sys.modules["perf_measurement"] = pm
 _spec.loader.exec_module(pm)
+
+
+class TestTimedCall:
+    def test_every_sample_starts_with_nothing_left_to_collect(self) -> None:
+        """What one sample leaves behind is not collected in a later one."""
+
+        def leave_cycles() -> tuple[int, ...]:
+            pending = gc.get_count()[1:]
+            for _ in range(5000):
+                cycle: list[object] = []
+                cycle.append(cycle)
+            return pending
+
+        starts = {pm.timed_call(leave_cycles)[1] for _ in range(12)}
+        assert starts == {(0, 0)}
+
+    def test_a_collection_of_the_call_itself_is_counted(self) -> None:
+        now = [0.0]
+
+        def collect(phase: str, info: dict[str, int]) -> None:
+            if phase == "stop":
+                now[0] += 1.0
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(pm.time, "monotonic", lambda: now[0])
+            gc.callbacks.append(collect)
+            try:
+                seconds, result = pm.timed_call(gc.collect)
+            finally:
+                gc.callbacks.remove(collect)
+        assert (seconds, result) == (1.0, 0)
 
 
 class TestSummarizeSamples:

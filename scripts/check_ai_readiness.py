@@ -342,7 +342,7 @@ ARCHITECTURE_DIR = ROOT / "architecture"
 # rationale, not here.
 FILE_SIZE_GRANDFATHERED: dict[str, int] = {
     "action/report_query.py": 948,
-    "scripts/benchmark_scaling.py": 1953,
+    "scripts/benchmark_scaling.py": 1952,
     "scripts/bench_release_memory.py": 881,
     "scripts/check_architecture.py": 1720,
     "scripts/check_docs_contract.py": 1423,

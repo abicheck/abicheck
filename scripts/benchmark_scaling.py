@@ -159,6 +159,7 @@ from perf_measurement import (  # noqa: E402
     summarize_samples,
     tail_exponent,
     tail_low_seconds,
+    timed_call,
 )
 from perf_suppression_model import Suppression, SuppressionList  # noqa: E402
 
@@ -1484,9 +1485,7 @@ def measure(
         changes = spec.run(prepared)  # untimed warmup — discarded
         samples: list[float] = []
         for _ in range(repeat):
-            t0 = time.monotonic()
-            changes = spec.run(prepared)
-            dt = time.monotonic() - t0
+            dt, changes = timed_call(lambda: spec.run(prepared))
             samples.append(dt)
         stats: SampleStats = summarize_samples(samples)
         peak_mb: float | None = None
