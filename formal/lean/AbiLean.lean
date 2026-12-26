@@ -123,7 +123,7 @@ import AbiLean.ClangCalls
 import AbiLean.SyclHostSlots
 import AbiLean.SyclLaunch
 import AbiLean.ScalarSlot
-
+import AbiLean.SlotReading
 import AbiLean.TypeSpelling
 import AbiLean.ByValueReach
 import AbiLean.ReservedSpace

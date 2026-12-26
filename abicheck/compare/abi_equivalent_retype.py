@@ -55,6 +55,10 @@ Elsewhere a name's meaning depends on a scope that the spelling does not state.
 A complete type behind a pointer or array keeps its break when it is respelled
 through a typedef, because no frontend records the attributes of a typedef.
 
+Any other change whose slots an old binary reads alike
+(:mod:`abicheck.compare.slot_reading`: ``long *`` -> ``long long *``) keeps its
+kind and gets ``Change.binary_preserved``: a source break, not an ABI break.
+
 It never raises a verdict. A C++ retype to or from an enumeration keeps the
 ABI and still breaks clients' source, so that finding stays an API break
 (:mod:`abicheck.compare.enum_conversion`). A slot without a fact on either side (a pointer, a
@@ -67,7 +71,7 @@ types.
 from __future__ import annotations
 
 import re
-from enum import Enum
+from enum import IntEnum
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -129,24 +133,30 @@ _PARAMETER_KINDS = frozenset(
 )
 
 
-class _Slot(Enum):
-    """What a changed spelling says about the type behind it."""
+class _Slot(IntEnum):
+    """What a changed spelling says about the type behind it, weakest first."""
 
-    #: Another spelling of the same type: nothing about the slot changed.
-    SAME = 1
+    #: Two types in source, one reading for an old binary.
+    READS_ALIKE = 1
     #: Two types with identical ABI facts.
     EQUIVALENT = 2
+    #: Another spelling of the same type: nothing about the slot changed.
+    SAME = 3
 
 
 def _value_slot(value: TypeField | Variable) -> Written:
     return Written(value.type, value.type_abi_fact, value.type_identities_fact)
 
 
+def _alike(slot: SlotPair | None, index: SlotTypes) -> _Slot | None:
+    alike = slot is not None and index.reads_alike[slot]
+    return _Slot.READS_ALIKE if alike else None
+
+
 def _params_retyped(
     old_fn: Function, new_fn: Function, index: SlotTypes, symbol: str
 ) -> _Slot | None:
-    """Whether the parameter lists differ only in slots that are the same type
-    or ABI-equal by fact.
+    """The weakest relation among the slots whose spelling differs.
 
     Requires equal length, and that at least one slot's spelling differs (a
     change with no differing spelling is not a retype and is left alone).
@@ -156,11 +166,11 @@ def _params_retyped(
         return None
     slots = index.parameters[symbol]
     vouched: frozenset[int] | None = None
-    answer: _Slot | None = None
+    found: list[_Slot] = []
     for at, (old_p, new_p) in enumerate(zip(old_params, new_params)):
         if old_p.type != new_p.type:
             if index.same[slots[at]]:
-                answer = answer or _Slot.SAME
+                found.append(_Slot.SAME)
                 continue
             if vouched is None:
                 vouched = respelled_typedef_positions(
@@ -169,22 +179,25 @@ def _params_retyped(
                     tuple(p.type for p in new_params),
                 )
             if at in vouched:
-                answer = answer or _Slot.SAME
+                found.append(_Slot.SAME)
                 continue
         if old_p.kind != new_p.kind:
             return None
         if old_p.type == new_p.type:
             continue
         facts = compare_facts(old_p.type_abi_fact, new_p.type_abi_fact, UNREAD_DEFAULT)
-        if not index.equal(facts, old_p.type, new_p.type):
+        if index.equal(facts, old_p.type, new_p.type):
+            found.append(_Slot.EQUIVALENT)
+        elif index.reads_alike[slots[at]]:
+            found.append(_Slot.READS_ALIKE)
+        else:
             return None
-        answer = _Slot.EQUIVALENT
-    return answer
+    return min(found, default=None)
 
 
 def _function_retype(change: Change, index: SlotTypes) -> _Slot | None:
     old_fn, new_fn = index.functions[change.symbol]
-    if old_fn is None or new_fn is None:
+    if old_fn is None or new_fn is None or not index.other_slots_agree[change.symbol]:
         return None
     if change.kind is not ChangeKind.FUNC_RETURN_CHANGED:
         return _params_retyped(old_fn, new_fn, index, change.symbol)
@@ -196,11 +209,9 @@ def _function_retype(change: Change, index: SlotTypes) -> _Slot | None:
     facts = compare_facts(
         old_fn.return_type_abi_fact, new_fn.return_type_abi_fact, UNREAD_DEFAULT
     )
-    return (
-        _Slot.EQUIVALENT
-        if index.equal(facts, old_fn.return_type, new_fn.return_type)
-        else None
-    )
+    if index.equal(facts, old_fn.return_type, new_fn.return_type):
+        return _Slot.EQUIVALENT
+    return _alike(returned, index)
 
 
 def _template_respelling(change: Change, index: SlotTypes) -> bool:
@@ -327,10 +338,13 @@ def _field_retype(
     old_slot, new_slot = _value_slot(old_f), _value_slot(new_f)
     owner = old_rec.qualified_name or old_rec.name
     scope = FILE_SCOPE if index.c_mode else Scope(owner, "<" in owner)
-    if index.same[SlotPair(old_slot, new_slot, scope)]:
+    slot = SlotPair(old_slot, new_slot, scope)
+    if index.same[slot]:
         return _Slot.SAME
     facts = compare_facts(old_f.type_abi_fact, new_f.type_abi_fact, UNREAD_DEFAULT)
-    return _Slot.EQUIVALENT if index.equal(facts, old_f.type, new_f.type) else None
+    if index.equal(facts, old_f.type, new_f.type):
+        return _Slot.EQUIVALENT
+    return _alike(slot, index)
 
 
 _TOKEN = re.compile(r"[A-Za-z_][\w:]*|&&|&|\*|\S")
@@ -410,14 +424,13 @@ def _variable_retype(
     if old_var is None or new_var is None or old_var.type == new_var.type:
         return None
     old_slot, new_slot = _value_slot(old_var), _value_slot(new_var)
-    if index.same[SlotPair(old_slot, new_slot, index.scopes[change.symbol])]:
+    slot = SlotPair(old_slot, new_slot, index.scopes[change.symbol])
+    if index.same[slot]:
         return _Slot.SAME
     facts = compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, UNREAD_DEFAULT)
-    return (
-        _Slot.EQUIVALENT
-        if index.equal_objects(facts, old_var.type, new_var.type)
-        else None
-    )
+    if index.equal_objects(facts, old_var.type, new_var.type):
+        return _Slot.EQUIVALENT
+    return _alike(slot, index)
 
 
 def _typedef_retype(
@@ -434,19 +447,19 @@ def _typedef_retype(
             (change.old_value, change.new_value), (old, new), keys
         )
     )
+    slot = None
     if change.old_value and change.new_value and keys[0] and keys[0] == keys[1]:
         owner = keys[0].rpartition("::")[0]
         scope = FILE_SCOPE if index.c_mode else Scope(owner, "<" in owner)
-        if index.same[SlotPair(old_slot, new_slot, scope)]:
-            return _Slot.SAME
-    elif index.c_mode and index.same[SlotPair(old_slot, new_slot, FILE_SCOPE)]:
+        slot = SlotPair(old_slot, new_slot, scope)
+    elif index.c_mode:
+        slot = SlotPair(old_slot, new_slot, FILE_SCOPE)
+    if slot is not None and index.same[slot]:
         return _Slot.SAME
     facts = compare_facts(old_slot.abi, new_slot.abi, UNREAD_DEFAULT)
-    return (
-        _Slot.EQUIVALENT
-        if index.equal_objects(facts, change.old_value, change.new_value)
-        else None
-    )
+    if index.equal_objects(facts, change.old_value, change.new_value):
+        return _Slot.EQUIVALENT
+    return _alike(slot, index)
 
 
 def _c_record_field_target(
@@ -594,5 +607,13 @@ def refine_abi_equivalent_retypes(
         ):
             result.extend(found)
         else:
+            # Old binaries keep working. The source sees another type, so the
+            # finding keeps its kind and policy scores it as a source break.
+            if slot is _Slot.READS_ALIKE:
+                change.binary_preserved = True
+                change.description += (
+                    " (an old binary reads both types alike; only source code "
+                    "sees the change)"
+                )
             result.append(change)
     return result

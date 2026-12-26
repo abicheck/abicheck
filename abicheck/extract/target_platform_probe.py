@@ -81,7 +81,7 @@ def recorded_target_platform(
     platform = target_platform_metadata(
         effective_triple(resolved, args, width), width, endian
     )
-    if not cxx and width == 64 and endian == "little":
+    if width == 64 and endian == "little":
         macros = frozenset(
             _probe_target_macros(cc, tuple(probe_args), cxx).splitlines()
         )
@@ -90,13 +90,15 @@ def recorded_target_platform(
             platform["sysv_plain_char_encoding"] = (
                 "unsigned" if "#define __CHAR_UNSIGNED__ 1" in macros else "signed"
             )
-            if encoding := sysv_long_double_from_macros(macros):
+            encoding = None if cxx else sysv_long_double_from_macros(macros)
+            if encoding is not None:
                 for size in ("8", "16"):
                     if f"#define __SIZEOF_LONG_DOUBLE__ {size}" in macros:
                         platform["sysv_long_double_encoding"] = encoding.value
                         platform["sysv_long_double_bytes"] = size
                         break
-        if vector_width := _clang_sysv_vector_width(macros):
+        vector_width = None if cxx else _clang_sysv_vector_width(macros)
+        if vector_width:
             platform["clang_sysv_vector_register_bytes"] = str(vector_width)
     return platform
 

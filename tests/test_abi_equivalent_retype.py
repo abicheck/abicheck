@@ -215,7 +215,7 @@ def test_unrelated_changes_pass_through_unchanged_and_in_order() -> None:
 # A field pointing at a renamed record. The oracle is the table itself: a
 # rename keeps the slot an address only for an indirect shape spelled the same
 # on both sides, at the same offset, over two records of equal layout.
-def _pointee(name: str, *, size: int = 32, offsets=(0,)) -> RecordType:
+def _pointee(name: str, *, size: int | None = 32, offsets=(0,)) -> RecordType:
     return RecordType(
         name=name,
         kind="struct",
@@ -260,6 +260,14 @@ def _holder(spelling: str, offset: int = 0) -> RecordType:
             0,
             False,
         ),
+        ("Inner *", "Inner2 *", _pointee("Inner2", offsets=(16,)), False, 0, False),
+        # nothing states the renamed record's layout
+        ("Inner *", "Inner2 *", _pointee("Inner2", size=None), False, 0, False),
+        # the new name has no record
+        ("Inner *", "Inner2 *", _pointee("Other"), False, 0, False),
+        # not one record name behind an indirection
+        ("Inner (*)(int)", "Inner2 (*)(int)", _pointee("Inner2"), False, 0, False),
+        ("const *", "Inner2 *", _pointee("Inner2"), False, 0, False),
         # the field itself moved
         ("Inner *", "Inner2 *", _pointee("Inner2"), False, 32, False),
     ],
