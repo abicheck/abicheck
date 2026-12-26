@@ -10,3 +10,4 @@
 - A Mach-O library dumped without headers holds its data exports as variables. It held each export as a function, so `vtable for X` and `typeinfo for X` read as "function became an object" when only one side had headers. A stored snapshot is corrected when it loads.
 - A comparison with a library built with `-gdwarf-2 -gstrict-dwarf` no longer stops with `SemanticIrAuthorityError` when the other side defines more typedefs.
 - A function template that gained a mandatory parameter is a source break again when CastXML reads the headers. It was demoted to a risk as if no header had been read.
+- One edit of a partial specialization is one finding again when clang reads the headers. The changed members were reported a second time as `type_field_removed`.
