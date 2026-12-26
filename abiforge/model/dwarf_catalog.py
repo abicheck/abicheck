@@ -98,10 +98,15 @@ class Construct:
     silent: tuple[tuple[str, str], ...] = ()
     #: Kinds that state the edit once, at the type every claimed entity names.
     at_type: frozenset[str] = frozenset()
+    #: Switches of the construct's own unit, before and after the edit.
+    switches: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
+
+    def flags(self, side: str) -> tuple[str, ...]:
+        return self.switches[side != "old"]
 
     def silence(self, producer: str, encoding: Encoding) -> str:
         """Why *producer* under *encoding* cannot show the edit; empty: it can."""
-        family = re.match(r"[a-z]+", producer).group()  # type: ignore[union-attr]
+        family = re.match(r"(?:apple-)?([a-z]+)", producer)[1]  # type: ignore[index]
         for who, why in self.silent:
             only, _, scope = who.rpartition("/")
             if only and only not in (family, producer):
@@ -141,6 +146,9 @@ class Encoding:
     writes_unused: bool = False
     #: The producer leaves facts out: findings are not required, disclosure is.
     reduced: bool = False
+    #: Producers whose spelling of the encoding is reduced; an optimizer, which
+    #: also writes types only code uses.
+    reduced_by: tuple[str, ...] = ()
     #: The encoding of the same target whose findings this one must repeat.
     reference: str = "dwarf5"
     #: Flags choosing the target, which decide what compiles at all.
@@ -167,12 +175,25 @@ def _per_version(*versions: int) -> tuple[Encoding, ...]:
 def _per_image() -> tuple[Encoding, ...]:
     """DWARF outside ELF: embedded in a MinGW DLL, or in a Mach-O dSYM."""
     mingw = "--target=x86_64-w64-mingw32"
+    # Clang before 11 knows no later macOS than 10.15.
     found = []
     for name, image, families, target, versions in (
         ("mingw", "pe", ("gcc",), (), (2, 3, 4, 5)),
         ("mingw-clang", "pe", ("clang",), (mingw,), (4, 5)),
-        ("dsym-arm64", "macho", ("clang",), ("--target=arm64-apple-macos13",), (4, 5)),
-        ("dsym-x64", "macho", ("clang",), ("--target=x86_64-apple-macos13",), (4, 5)),
+        (
+            "dsym-arm64",
+            "macho",
+            ("clang", "apple-clang"),
+            ("--target=arm64-apple-macos10.15",),
+            (4, 5),
+        ),
+        (
+            "dsym-x64",
+            "macho",
+            ("clang", "apple-clang"),
+            ("--target=x86_64-apple-macos10.15",),
+            (4, 5),
+        ),
     ):
         found += [
             Encoding(
@@ -211,6 +232,8 @@ ENCODINGS: tuple[Encoding, ...] = (
     Encoding("os", ("-gdwarf-5", "-Os")),
     Encoding("zlib", ("-gdwarf-5", "-gz=zlib"), link=("-gz=zlib",)),
     Encoding("zstd", ("-gdwarf-5", "-gz=zstd"), link=("-gz=zstd",)),
+    # The same compression for a compiler that has no switch for it.
+    Encoding("zstd-objcopy", ("-gdwarf-5",), post="zstd"),
     Encoding("types4", ("-gdwarf-4", "-fdebug-types-section")),
     Encoding("types5", ("-gdwarf-5", "-fdebug-types-section")),
     Encoding("split4", ("-gdwarf-4", "-gsplit-dwarf")),
@@ -233,7 +256,25 @@ ENCODINGS: tuple[Encoding, ...] = (
     Encoding("dwz5-multi", ("-gdwarf-5",), post="dwz-multifile"),
     # The standard's own supplementary file: .debug_sup and DW_FORM_*_sup.
     Encoding("dwz5-sup", ("-gdwarf-5",), post="dwz-sup"),
-    Encoding("lto", ("-gdwarf-5", "-flto", "-O2"), ("gcc",), link=("-flto",)),
+    # GCC before 8 writes LTO's DWARF at link time, by the link's own switches,
+    # from types without bases, template arguments, _Atomic and ``...``.
+    Encoding(
+        "lto",
+        ("-gdwarf-5", "-flto", "-O2"),
+        ("gcc",),
+        link=("-gdwarf-5", "-flto", "-fPIC"),
+        reduced_by=tuple(f"gcc{n}" for n in range(4, 8)),
+    ),
+    # Clang writes LTO's DWARF at link time, in one unit or, thin, in many.
+    *(
+        Encoding(
+            name,
+            ("-gdwarf-5", switch, "-O2"),
+            ("clang",),
+            link=(switch, "-fuse-ld=gold"),
+        )
+        for name, switch in (("clang-lto", "-flto"), ("clang-thinlto", "-flto=thin"))
+    ),
     Encoding("debuglink", ("-gdwarf-5",), post="debuglink"),
     Encoding(
         "unused-types",
@@ -257,6 +298,21 @@ ENCODINGS: tuple[Encoding, ...] = (
         link=("-m32",),
         reference="m32",
         target=("-m32",),
+    ),
+    # 32-bit pointers on 64-bit registers.
+    Encoding(
+        "x32",
+        ("-gdwarf-5", "-mx32"),
+        link=("-mx32",),
+        reference="x32",
+        target=("-mx32",),
+    ),
+    Encoding(
+        "x32-dwarf4",
+        ("-gdwarf-4", "-mx32"),
+        link=("-mx32",),
+        reference="x32",
+        target=("-mx32",),
     ),
     Encoding(
         "class-always",
@@ -284,6 +340,13 @@ ENCODINGS: tuple[Encoding, ...] = (
         reduced=True,
     ),
     Encoding("line-tables", ("-gline-tables-only",), ("clang",), reduced=True),
+    Encoding("recorded4", ("-gdwarf-4", "-grecord-gcc-switches"), ("clang",)),
+    Encoding(
+        "line-tables-recorded",
+        ("-gdwarf-5", "-gline-tables-only", "-grecord-gcc-switches"),
+        ("clang",),
+        reduced=True,
+    ),
     Encoding(
         "split5-lost", ("-gdwarf-5", "-gsplit-dwarf"), post="drop-dwo", reduced=True
     ),
@@ -313,7 +376,7 @@ _ALIGNMENT_ABSENT = (
             "no attribute is what -gstrict-dwarf writes too, and nothing in a C "
             "unit tells the two modes apart",
         )
-        for n in range(14, 18)
+        for n in range(8, 18)
     ),
 )
 
@@ -321,7 +384,7 @@ _ALIGNMENT_ABSENT = (
 #: Targets that pass this union in the same place whatever its members are.
 _ONE_PLACE = (
     *(
-        (f"m32{version}", "i386 passes every aggregate on the stack")
+        (f"m32{version}", "these 32-bit targets pass every union in one place")
         for version in ("", "-dwarf2", "-dwarf4")
     ),
     ("pe", "Windows passes a small aggregate in a general register"),
@@ -333,9 +396,53 @@ _ONE_PLACE = (
             ("gcc12-mips64el", "MIPS n64"),
             ("gcc13-sparc64", "GCC for SPARC V9"),
             ("gcc13-powerpc64", "GCC for PowerPC ELFv1"),
+            ("gcc13-loongarch64", "LoongArch"),
+            ("gcc13-alpha", "Alpha"),
+            ("gcc13-arc", "ARC"),
+            ("gcc13-hppa", "PA-RISC"),
+            ("gcc13-mips", "MIPS o32"),
+            ("gcc13-sh4", "SH-4"),
+            ("gcc13-armel", "soft-float Arm"),
         )
     ),
+    ("gcc13-m68k", "m68k passes a union on the stack"),
 )
+
+
+#: A plain wide vector, and a structure holding one, where they never move.
+_BY_ADDRESS = "Windows passes the address of a copy"
+_VECTOR_STAYS = {
+    False: (("gcc/pe", _BY_ADDRESS),),
+    True: (("pe", _BY_ADDRESS), *_ONE_PLACE[:3]),
+}
+
+
+def _vector_place(
+    name: str,
+    spelling: str,
+    switches: tuple[str, str],
+    width: int = 32,
+    moves: bool = True,
+) -> Construct:
+    """One wide vector passed by value, its unit rebuilt with another switch.
+
+    GCC records the switch by itself, Clang when asked to.
+    """
+    text = (
+        f"typedef float $vec __attribute__((vector_size({width})));"
+        f"struct $rec {{ $vec v; }}; {spelling} $use({spelling} x) {{ return x; }}"
+    )
+    claim = Claim("use", frozenset({"VALUE_ABI_TRAIT_CHANGED"}))
+    old, new = (("-grecord-gcc-switches", switch) for switch in switches)
+    return Construct(
+        name,
+        "c",
+        text,
+        text,
+        (claim,) if moves else (),
+        silent=_VECTOR_STAYS[spelling.startswith("struct")] if moves else (),
+        switches=(old, new),
+    )
 
 
 def _swap(
@@ -434,7 +541,7 @@ _BASE_TYPES: tuple[Construct, ...] = (
         )
         + tuple(
             (f"clang{n}/pe", "a complex passed by reference gets no parameter entry")
-            for n in (14, 15, 16)
+            for n in range(8, 17)
         ),
     ),
     _swap("dec32", "c", "_Decimal32", "float"),
@@ -556,6 +663,21 @@ _DERIVED_TYPES: tuple[Construct, ...] = (
         "_Atomic(int *)",
         "_Atomic(int) *",
         silent=(("dwarf<5", "DW_TAG_atomic_type is new in DWARF 5"),),
+    ),
+    _swap(
+        "atomic_typedef",
+        "c",
+        "$a",
+        "$b",
+        decl="typedef _Atomic(int) $a; typedef _Atomic(unsigned) $b;",
+    ),
+    _swap(
+        "atomic_typedef_chain",
+        "c",
+        "const $c *",
+        "const $d *",
+        decl="typedef short $s; typedef _Atomic $s $a; typedef $a $c;\n"
+        "typedef _Atomic(long) $d;",
     ),
     _swap(
         "atomic_added",
@@ -855,7 +977,7 @@ _RECORDS: tuple[Construct, ...] = (
         _BITS,
         silent=tuple(
             (who, "a bit-field as wide as its type is written as an ordinary member")
-            for who in ("clang14", "clang15")
+            for who in (f"clang{n}" for n in range(8, 16))
         ),
     ),
     _record(
@@ -1370,6 +1492,12 @@ _DECLARATIONS: tuple[Construct, ...] = (
         (Claim("use", frozenset({"VALUE_ABI_TRAIT_CHANGED"})),),
         silent=_ONE_PLACE,
     ),
+    _vector_place("vector_to_register", "$vec", ("-mno-avx", "-mavx")),
+    _vector_place("vector_to_memory", "$vec", ("-mavx2", "-mno-avx")),
+    _vector_place("vector_record_to_register", "struct $rec", ("-mno-avx", "-mavx")),
+    _vector_place("vector_to_zmm", "$vec", ("-mavx2", "-mavx512f"), 64),
+    _vector_place("vector_stays_in_register", "$vec", ("-mavx", "-mavx2"), moves=False),
+    _vector_place("vector_stays_in_memory", "$vec", ("-mavx", "-mavx2"), 64, False),
     Construct(
         "bitfield_after",
         "c",
@@ -1571,6 +1699,7 @@ _DECLARATIONS: tuple[Construct, ...] = (
         "extern const int $v; constexpr int $v = 3;",
         "extern const float $v; constexpr float $v = 3;",
         ("v", VARIABLE),
+        silent=(("clang13", "no entry for a constant folded into its initializer"),),
     ),
     _plain(
         "consteval_fn",

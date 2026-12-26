@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Wire value validation for debug section extension facts."""
 
+import re
 from typing import Any
 
 from .extension_fact_types import ExtensionFact, ReaderSemantics
@@ -58,4 +59,35 @@ DWARF_QUALIFIED_MEMBER_TYPES: ExtensionFact[list[list[Any]]] = ExtensionFact(
     owner="ADR-062",
     encode=_qualified_member_types,
     decode=_qualified_member_types,
+)
+
+
+#: One place per slot; ``N parts`` is a vector split over several registers.
+_VECTOR_PLACE = r"(?:ret|p\d+)@vector:(?:register|memory|unknown|[1-9]\d* parts)"
+_VECTOR_PLACES = re.compile(rf"{_VECTOR_PLACE}(?:\|{_VECTOR_PLACE})*")
+
+
+def _vector_places(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str)
+        and isinstance(places, str)
+        and _VECTOR_PLACES.fullmatch(places)
+        for name, places in value.items()
+    ):
+        raise ValueError("expected a {function: vector places} map")
+    return dict(sorted(value.items()))
+
+
+#: Where each function takes and returns its wide vectors
+#: (``AdvancedDwarfMetadata.vector_places``). Not part of ``value_abi_traits``:
+#: a reader that knows no such slot compares that string whole and would report
+#: the slot itself as a change.
+DWARF_VECTOR_PLACES: ExtensionFact[dict[str, str]] = ExtensionFact(
+    name="abicheck.dwarf_vector_places",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="the registers of wide vectors were not read and are not compared",
+    owner="ADR-062",
+    encode=_vector_places,
+    decode=_vector_places,
 )

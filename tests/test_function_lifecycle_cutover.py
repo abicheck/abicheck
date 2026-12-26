@@ -23,11 +23,17 @@ from abicheck.compare.function_lifecycle import (
     deletion_kind,
     inline_changes,
     is_deleted,
+    paired_identity,
 )
+from abicheck.diff_symbols import _check_inline_transitions
 from abicheck.model.availability import FactStatus
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.declarations import Function
 from abicheck.model.fact import Fact
+from abicheck.model.identity import EntityId, EntityKind
+from abicheck.model.member_kind import MemberKind
 from abicheck.model.semantic_ir import CanonicalEntity
+from abicheck.model.snapshot import AbiSnapshot
 
 #: The oracle's own reading of "usable evidence" (``Fact``'s documented
 #: PRESENT/PARTIAL contract), stated independently of ``Fact.is_present``.
@@ -272,3 +278,56 @@ def test_converting_ctor_oracle_is_not_vacuous() -> None:
 
 def test_converting_ctor_of_missing_entity_is_none() -> None:
     assert converting_ctor_signature("C", None) is None
+
+
+_SIGNATURE_ONLY = EntityId((), EntityKind.FUNCTION, "f", ("sig", "int"))
+_IDENTITIES = {
+    "none": None,
+    "signature": _SIGNATURE_ONLY,
+    "symbol": EntityId((), EntityKind.FUNCTION, "", ("mangled", "_Z1fi")),
+}
+
+
+@pytest.mark.parametrize("new", _IDENTITIES)
+@pytest.mark.parametrize("old", _IDENTITIES)
+def test_a_pair_is_without_a_symbol_only_when_neither_side_has_one(
+    old: str, new: str
+) -> None:
+    """A ``static`` function that the library takes over has a symbol on one
+    side, in either order."""
+    chosen = paired_identity(
+        Function("f", "f", "int", entity_id=_IDENTITIES[old]),
+        Function("f", "f", "int", entity_id=_IDENTITIES[new]),
+    )
+    known = {old, new} - {"none"}
+    if "symbol" in known:
+        assert chosen == _IDENTITIES["symbol"]
+    else:
+        assert chosen == (_SIGNATURE_ONLY if known else None)
+
+
+@pytest.mark.parametrize("internal", [["_ZL1ai"], ["_ZL1ai", "_ZL1bi"], []])
+def test_an_internal_function_does_not_end_the_search(internal: list[str]) -> None:
+    """A file-scope ``static`` that becomes inline takes no symbol from anyone;
+    the functions compared after it still count."""
+
+    def side(inline_internal: bool) -> AbiSnapshot:
+        functions = [
+            Function(
+                name,
+                name,
+                "int",
+                is_static=True,
+                is_inline=inline_internal,
+                member_kind_fact=Fact.present(MemberKind.FREE),
+            )
+            for name in internal
+        ]
+        functions.append(Function("z", "_Z1zi", "int", is_inline=not inline_internal))
+        return AbiSnapshot("l", "1", functions=functions)
+
+    old, new = side(False), side(True)
+    found = _check_inline_transitions(old.function_map, new.function_map, old, new)
+    assert [(c.kind, c.symbol) for c in found] == [
+        (ChangeKind.FUNC_LOST_INLINE, "_Z1zi")
+    ]

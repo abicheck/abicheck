@@ -243,3 +243,33 @@ def test_a_pattern_spelled_through_an_alias_is_reported_once(  # type: ignore[no
     assert kept == ([row] if one_finding else [row, record])
     # Without a finding on the row, the record's own finding is the only one.
     assert defer_to_pattern_rows([record], side, _patterns({})) == [record]
+
+
+@pytest.mark.parametrize(
+    ("changed", "row", "one_finding"),
+    [
+        # The specialization's row does not say that a parameter is a value.
+        (
+            "Tile<type-parameter-0-0, non-type-parameter-0-1>",
+            "Tile<type-param-0, type-param-1>",
+            True,
+        ),
+        ("type-parameter-0-0, is_same_v<type-parameter-0-0, int>", ROW, True),
+        # Another specialization keeps its finding.
+        ("type-parameter-0-0 &", "type-param-0 *", False),
+    ],
+)
+@pytest.mark.parametrize("member", ["", "::get(int)"])
+def test_a_class_row_does_not_restate_its_specialization(
+    changed: str, row: str, one_finding: bool, member: str
+) -> None:
+    pattern = f"n::Box<{changed}>"
+    side = _patterns({row: ["count" if one_finding else "other"]})
+    side.cxx_source_names = {
+        **(side.cxx_source_names or {}),
+        keys.TEMPLATE_CLASS + pattern: json.dumps([[], [["count", "int"]]]),
+    }
+    own = finding(K.CLASS_TEMPLATE_SPECIALIZATION_CHANGED, f"n::Box<{row}>", None)
+    restated = finding(K.TYPE_FIELD_REMOVED, pattern + member, None)
+    kept = defer_to_pattern_rows([own, restated], side, _patterns({}))
+    assert kept == ([own] if one_finding else [own, restated])

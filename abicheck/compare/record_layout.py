@@ -86,6 +86,7 @@ class RecordLayoutIndex:
     # Whether this side is an LP64 x86_64 ELF, the model the return-convention
     # table assumes (compare/record_return_convention.py).
     lp64_x86_64: bool = False
+    pointer_bits: int = 64
     # Record spellings some declared function returns by value.
     returned_by_value: frozenset[str] = frozenset()
 

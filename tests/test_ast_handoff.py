@@ -11,8 +11,10 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Any
 
@@ -220,3 +222,61 @@ def test_the_dump_does_not_depend_on_the_size_the_graph_streams_from(
         )
         dumps.append(json.loads(out.read_text(), object_hook=_without_time))
     assert dumps[0] == dumps[1]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("stream_mib", ["0", "4096"])
+@pytest.mark.parametrize("name", sorted(_HEADERS))
+def test_every_dump_takes_the_cache_locks_in_one_order(
+    name: str, stream_mib: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Two processes that take two of these locks in opposite orders can wait
+    for each other for good. So "held, then waited for" must have no cycle,
+    over the dumps of one request and a request that finds the cache filled."""
+    if not all(map(shutil.which, ("castxml", "clang++", "g++"))):
+        pytest.skip("needs castxml, clang++ and g++")
+    from abicheck.storage import cross_process_lock
+    from abicheck.storage.header_ast_cache import ast_acquisition_scope
+    from abicheck.workflows.dump.native import run_dump
+
+    waits: set[tuple[str, str]] = set()
+    held: dict[str, list[int]] = {}
+    real = cross_process_lock.single_flight
+
+    @contextmanager
+    def recorded(lock: str, **kwargs: Any) -> Any:
+        me = threading.get_ident()
+        waits.update((other, lock) for other, by in held.items() if me in by)
+        with real(lock, **kwargs):
+            held.setdefault(lock, []).append(me)
+            try:
+                yield
+            finally:
+                held[lock].remove(me)
+
+    for module in list(sys.modules.values()):
+        if getattr(module, "single_flight", None) is real:
+            monkeypatch.setattr(module, "single_flight", recorded)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("ABICHECK_AST_FRONTEND", "castxml")
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_STREAM_MIN_MIB", stream_mib)
+    header, library = _library(tmp_path, name)
+    for _request in range(2):
+        with ast_acquisition_scope():
+            for version in ("1.0", "2.0"):
+                run_dump(library, "elf", [header], [], version, "c++")
+    kinds = {tuple(lock.split(":")[0] for lock in pair) for pair in waits}
+    assert {lock.split(":")[0] for lock in held} >= {"ast", "projection"}
+    # A streamed document's projection is locked under the AST's lock.
+    assert ("projection", "ast") not in kinds
+    try:
+        tuple(TopologicalSorter(_graph(waits)).static_order())
+    except CycleError as exc:
+        pytest.fail(f"locks taken in a circle: {exc.args[1]}")
+
+
+def _graph(waits: set[tuple[str, str]]) -> dict[str, set[str]]:
+    after: dict[str, set[str]] = {}
+    for first, then in waits:
+        after.setdefault(then, set()).add(first)
+    return after

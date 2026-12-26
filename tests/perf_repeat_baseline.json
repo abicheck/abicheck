@@ -26,8 +26,7 @@
     "abicheck/compare/debug_layout_view.py(_layout_channel)": 140,
     "abicheck/compare/debug_layout_view.py(debug_layout_view)": 140,
     "abicheck/compare/debug_vocabulary.py(_declaration_gaps)": 28,
-    "abicheck/compare/debug_vocabulary.py(_reworded)": 28,
-    "abicheck/compare/debug_vocabulary.py(_without)": 98,
+    "abicheck/compare/debug_vocabulary.py(_without)": 56,
     "abicheck/compare/debug_vocabulary.py(in_shared_vocabulary)": 14,
     "abicheck/compare/declined_comparisons.py(declined_scope)": 1013,
     "abicheck/compare/dedup_key.py(hashable_value)": 1661,
@@ -68,6 +67,7 @@
     "abicheck/compare/finding_identity/mangled.py(normalize_mangled_name)": 224,
     "abicheck/compare/finding_redundancy.py(root_type_name)": 1204,
     "abicheck/compare/folded_structors.py(described_as_variant)": 14,
+    "abicheck/compare/function_lifecycle.py(_has_no_symbol)": 704,
     "abicheck/compare/function_lifecycle.py(_value)": 1023,
     "abicheck/compare/function_lifecycle.py(is_deleted)": 356,
     "abicheck/compare/function_signature.py(_format_params)": 186,
@@ -309,7 +309,7 @@
     "abicheck/model/signature_normalization.py(_strip_cv_tokens_outside_nesting)": 35,
     "abicheck/model/signature_normalization.py(canonicalize_function_signature_param_type)": 563,
     "abicheck/model/snapshot.py(AbiSnapshot.canonical_ir)": 488,
-    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 6394,
+    "abicheck/model/snapshot.py(AbiSnapshot.declarations)": 6422,
     "abicheck/model/snapshot.py(AbiSnapshot.function_map)": 1196,
     "abicheck/model/snapshot.py(AbiSnapshot.index)": 192,
     "abicheck/model/snapshot.py(AbiSnapshot.type_by_name)": 312,
@@ -389,5 +389,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 246266
+  "total": 246928
 }

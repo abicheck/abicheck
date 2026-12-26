@@ -40,6 +40,7 @@ from ..model.change_catalog.kinds import ChangeKind
 
 if TYPE_CHECKING:
     from ..model.change import Change
+    from ..model.declarations import Function
     from ..model.identity import EntityId
     from ..model.semantic_ir import CanonicalEntity
 
@@ -48,6 +49,7 @@ __all__ = [
     "deletion_kind",
     "inline_changes",
     "is_deleted",
+    "paired_identity",
 ]
 
 
@@ -87,6 +89,19 @@ _BECAME_INLINE_WORDING: dict[bool | None, str] = {
 }
 
 
+def _has_no_symbol(entity_id: EntityId | None) -> bool:
+    return entity_id is not None and entity_id.extra[:1] == ("sig",)
+
+
+def paired_identity(old: Function, new: Function) -> EntityId | None:
+    """The identity of a matched pair: the old side's, unless only the new side
+    has a symbol. CastXML names no symbol for a ``static`` function, and the
+    library that takes it over exports one."""
+    if _has_no_symbol(old.entity_id) and new.entity_id is not None:
+        return new.entity_id
+    return old.entity_id or new.entity_id
+
+
 def inline_changes(
     mangled: str,
     name: str,
@@ -109,7 +124,7 @@ def inline_changes(
     A declaration identified by its signature has no symbol of its own: a
     template pattern, or an internal-linkage function. Whether it is inline
     changes no export, and ``constexpr`` on it is another finding."""
-    if entity_id is not None and entity_id.extra[:1] == ("sig",):
+    if _has_no_symbol(entity_id):
         return []
     o, n = _value(old, "is_inline"), _value(new, "is_inline")
     if o is None or n is None or o == n:

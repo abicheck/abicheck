@@ -33,13 +33,11 @@ meets the fact without knowing it (:class:`ReaderSemantics`):
   wrong, so the name goes on the document-level ``must_understand`` list
   and the older reader refuses the document.
 
-``must_understand_when`` narrows a must-understand fact to the values that
-need it (ADR-079's ``complete`` export read needs no understanding; a
-``partial`` one does), so the common case costs an older reader nothing.
+``must_understand_when`` narrows a must-understand fact to the values that need
+it (ADR-079: a ``partial`` export read), so the rest cost an older reader nothing.
 
 This build *understands* exactly the names in :data:`EXTENSION_FACTS`
-(`wire_extensions.UNDERSTOOD_EXTENSIONS` is derived from it). The catalog
-is static, so what a reader understands is independent of import order.
+(`wire_extensions.UNDERSTOOD_EXTENSIONS` derives from it), in any import order.
 
 Writing and reading a fact on a snapshot is `extension_facts.py`. The
 global schema bump gate uses `snapshot_schema_versions.SCHEMA_BUMP_REASONS`.
@@ -57,6 +55,7 @@ from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPE
 from .castxml_source_contracts import CASTXML_SOURCE_CONTRACTS
 from .debug_extension_values import (
     DWARF_QUALIFIED_MEMBER_TYPES,
+    DWARF_VECTOR_PLACES,
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
 )
@@ -783,6 +782,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         VARIABLE_EMBEDDED_AGGREGATES,
         LEGACY_BITFIELD_UNITS,
         DWARF_QUALIFIED_MEMBER_TYPES,
+        DWARF_VECTOR_PLACES,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         CALLBACK_NOEXCEPT_SPECS,

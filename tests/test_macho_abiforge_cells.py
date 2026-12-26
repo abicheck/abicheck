@@ -20,11 +20,14 @@ from pathlib import Path
 import pytest
 
 from abicheck.macho_metadata import parse_macho_metadata
+from abiforge.model.dwarf_catalog import ENCODINGS
 from abiforge.operators import OP_BY_NAME, matrix
+from abiforge.run import dwarf_catalog
 from abiforge.run.harness import BaselineCache, _as_config, run_operator
 from abiforge.run.toolchains import (
     MACHO_DWARF_GAP,
     capability_gap,
+    discover,
     header_backend_unavailable,
     unavailable,
 )
@@ -121,3 +124,21 @@ def test_macho_dwarf_cells_are_unavailable_not_judged(op_name: str) -> None:
         platform=("darwin", "macho"), evidence="dwarf", header_backend="castxml"
     )
     assert unavailable(cfg) == MACHO_DWARF_GAP
+
+
+@pytest.mark.parametrize(
+    "encoding",
+    [e for e in ENCODINGS if e.image == "macho"],
+    ids=lambda encoding: encoding.name,
+)
+def test_apple_clang_passes_the_dwarf_catalog(encoding) -> None:
+    """Every construct, through the system's compiler, linker and dsymutil."""
+    apple = [tc for tc in discover() if tc.family == "apple-clang"]
+    assert apple, "no Apple clang found"
+    (result,) = dwarf_catalog.run_catalog([apple[0]], [encoding])
+    judged = {
+        name: getattr(result, name)
+        for name in ("missing", "noise", "drift", "undisclosed", "unsupported")
+    }
+    assert result.passed, (result.producer, result.status, result.reason, judged)
+    assert result.checked > 100

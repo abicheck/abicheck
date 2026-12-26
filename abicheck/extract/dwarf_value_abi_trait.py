@@ -18,7 +18,9 @@ how two value-ABI trait fingerprints are compared.
 
 Moved out of ``dwarf_advanced.py`` (at its no-growth ratchet). A trait
 fingerprint is ``"ret:<t>|p0:<t>|..."`` with ``<t>`` one of ``trivial``,
-``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`.
+``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`. ``stated_traits``
+adds a ``<slot>@vector`` part, ``register`` or ``memory``, for a slot holding a
+wide vector (``dwarf_vector_passing``).
 
 Unknown is the answer for an aggregate whose definition the unit does not
 carry: clang's type homing writes ``std::string`` as a declaration-only DIE
@@ -34,6 +36,7 @@ import re
 from typing import Any
 
 from ..dwarf_utils import attr_str, resolve_type_die
+from ..model.dwarf_facts import AdvancedDwarfMetadata
 
 __all__ = [
     "SYSV_MAX_REGISTER_RETURN_BYTES",
@@ -47,6 +50,8 @@ __all__ = [
     "is_user_provided",
     "ret_component",
     "returns_in_registers",
+    "slot_order",
+    "stated_traits",
 ]
 
 #: The trait of a by-value aggregate whose definition this unit does not carry.
@@ -85,10 +90,27 @@ def declared_triviality(type_die: Any) -> str | None:
     return None
 
 
+def slot_order(part: str) -> tuple[int, bool]:
+    """The result first, then each parameter with its own ``@`` part behind it."""
+    slot, extra, _ = part.partition(":")[0].partition("@")
+    return (int(slot[1:]) if slot[1:].isdecimal() else -1), bool(extra)
+
+
+def stated_traits(meta: AdvancedDwarfMetadata) -> dict[str, str]:
+    """Each function's traits with the places of its wide vectors among them."""
+    traits = dict(meta.value_abi_traits)
+    for key, places in meta.vector_places.items():
+        parts = [*filter(None, traits.get(key, "").split("|")), *places.split("|")]
+        traits[key] = "|".join(sorted(parts, key=slot_order))
+    return traits
+
+
 def comparable_traits(old_trait: str, new_trait: str) -> tuple[str, str]:
     """*old_trait* and *new_trait* without each slot either side reads as
     :data:`VALUE_ABI_TRAIT_UNKNOWN`: an unknown triviality is no evidence of a
-    change, in either direction (the other slots are still compared)."""
+    change, in either direction (the other slots are still compared). A
+    ``<slot>@vector`` only one side states is dropped too: the other side's
+    build recorded no switches, or another ``abicheck`` read it."""
 
     def slots(trait: str) -> dict[str, str]:
         return dict(part.split(":", 1) for part in trait.split("|") if ":" in part)
@@ -99,6 +121,7 @@ def comparable_traits(old_trait: str, new_trait: str) -> tuple[str, str]:
         for k, v in (*old_slots.items(), *new_slots.items())
         if v == VALUE_ABI_TRAIT_UNKNOWN
     }
+    unknown |= {k for k in old_slots.keys() ^ new_slots.keys() if "@" in k}
     if not unknown:
         return old_trait, new_trait
 

@@ -280,8 +280,15 @@ def test_qualified_only_public_typedef_seeds_the_surface() -> None:
 def test_typedef_origins_written_when_the_debug_section_is_unreadable() -> None:
     """An unreadable section the fact does not live in must not drop it."""
     snap = _snap(ScopeOrigin.PUBLIC_HEADER)
-    snap.unreadable_sections = (("debug", "future encoding"),)
-    loaded = snapshot_from_dict(json.loads(snapshot_to_json(snap)))
+    document = json.loads(snapshot_to_json(snap))
+    document["sections"].pop("debug", None)
+    document["section_availability"]["debug"] = {
+        "diagnostics": ["future encoding"],
+        "status": "failed",
+    }
+    blocked = snapshot_from_dict(document)
+    assert [kind for kind, _ in blocked.unreadable_sections] == ["debug"]
+    loaded = snapshot_from_dict(json.loads(snapshot_to_json(blocked)))
     assert loaded.typedef_origins == {"foo_version_1_2_3": ScopeOrigin.PUBLIC_HEADER}
 
 

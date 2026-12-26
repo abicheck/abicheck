@@ -27,6 +27,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from ..dwarf_utils import unit_producer
+
 log = logging.getLogger(__name__)
 
 __all__ = [
@@ -140,9 +142,8 @@ def read_cu_units(dwarf: object) -> CuUnits:
             continue
         if getattr(top, "tag", None) in _CODELESS_UNIT_TAGS:
             continue
-        prod_attr = top.attributes.get("DW_AT_producer")
         lang_attr = top.attributes.get("DW_AT_language")
-        producer = decode_attr(prod_attr.value) if prod_attr is not None else None
+        producer = decode_attr(unit_producer(top))
         lang = lang_attr.value if lang_attr is not None else None
         units.append((producer, lang if isinstance(lang, int) else None))
         if ranges is not None:

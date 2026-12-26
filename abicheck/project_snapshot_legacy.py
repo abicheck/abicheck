@@ -45,6 +45,7 @@ from .project_snapshot_store import (
     write_project_manifest,
 )
 from .storage.dto import SECTION_SCHEMA_VERSIONS
+from .storage.extension_facts import sync_model_extension_facts
 from .storage.generation_ledger import FactGenerations
 from .storage.import_v1 import export_legacy_snapshot, import_legacy_snapshot
 from .storage.package import (
@@ -166,6 +167,7 @@ def write_legacy_snapshot_package(
             "extensions) the package stores. Pass the snapshot itself, or "
             "decode a stored document with serialization.snapshot_from_dict."
         )
+    sync_model_extension_facts(snapshot)  # ADR-079: the model field -> its fact
     refuse_unwritable_extensions(snapshot)
     document, carriers = flat_document_and_carriers(snapshot)
     staging = InMemoryObjectStore()
