@@ -48,6 +48,9 @@ list there, so for its implicit members that side has no record. The same is tru
 of every unexported member when no public header defines the template: its
 constructors appear when a declaration first needs the complete type, and the
 template did not change.
+
+Headers read as C record no implicit member of any struct. Beside headers read
+as C++ that says nothing about the class, so the C++ side's are left out too.
 """
 
 from __future__ import annotations
@@ -58,6 +61,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 from ..demangle import demangle
 from ..diff_cxx_rules import owner_class_of
+from ..model.header_lang_mode import read_as_c_beside_cxx
 from ..model.surface_facts import is_binary_exported
 from ..model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
 from ..model.vocabulary import AccessLevel
@@ -187,6 +191,10 @@ def _unlisted(snapshot: AbiSnapshot, peer: AbiSnapshot) -> frozenset[str]:
 def _without_unlisted(
     members: dict[str, _F], own: AbiSnapshot, other: AbiSnapshot
 ) -> dict[str, _F]:
+    if read_as_c_beside_cxx(other.ast_toolchain, own.ast_toolchain):
+        members = {
+            key: f for key, f in members.items() if not is_unexported_implicit_member(f)
+        }
     unlisted = _unlisted(other, own)
     if not unlisted:
         return members

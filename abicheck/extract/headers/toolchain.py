@@ -67,6 +67,7 @@ from .backend_plan import (
     ast_frontend_pin,
     auto_selected,
 )
+from .undecided_language import undecided_header_is_cxx
 
 log = logging.getLogger(__name__)
 
@@ -566,7 +567,7 @@ def _resolve_force_cpp(
     # header in C++ mode under that C `-std=` is rejected by the frontend.
     if explicit_c_standard(gcc_options, gcc_option_tokens):
         return False
-    if _detect_cpp_headers(headers):
+    if undecided_header_is_cxx() or _detect_cpp_headers(headers):
         return True
     return bool(exported_symbols) and _exported_symbols_indicate_cpp(
         exported_symbols, _header_declared_identifiers(headers)

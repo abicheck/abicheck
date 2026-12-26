@@ -67,8 +67,8 @@ don't match the build environment of the analyzed `.so`:
   [Headers that require a macro](#headers-that-require-a-macro-before-inclusion).
 - Best option: feed the real build flags from `compile_commands.json` with `-p build/`
   (see [CLI Usage → Build-context capture](cli-usage.md)).
-- For pure C libraries, set `compile.lang: c` in `.abicheck.yml` (the default is
-  `c++`).
+- For pure C libraries, set `compile.lang: c` in `.abicheck.yml`. Without it the
+  language is [read from the headers and the library](dump-compare-flags.md#language-mode).
 
 ### Headers that require a macro before inclusion
 

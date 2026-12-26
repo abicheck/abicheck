@@ -54,6 +54,7 @@ from ..compare_classify import ResolvedComparePair
 from ..operand_rules import reject_debug_format_for_non_elf
 from ..request_inputs import InputSpec, required_path
 from ..service_requests import CompareRequest
+from .common_language import resolve_in_common_language
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -498,6 +499,13 @@ def _resolve_compare_request_once(
                 )
                 old_res = old_future.result()
                 new_res = new_future.result()
+        if not request.lang_explicit:
+            old_res, new_res = resolve_in_common_language(
+                old_res,
+                new_res,
+                _resolve_old_side if old_fmt is not None else None,
+                _resolve_new_side if new_fmt is not None else None,
+            )
     old, new = old_res.snapshot, new_res.snapshot
     if archive_pair and old.platform != new.platform:
         raise ValidationError("Cannot compare ELF and COFF archive indexes")

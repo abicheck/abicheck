@@ -94,6 +94,28 @@ HEADER_QUALIFIER_BUG_CLASSES = (
         },
     ),
     BugClass(
+        id="extraction.language_guessed_per_side",
+        invariant=(
+            "Without a declared language, two releases are read in one: the "
+            "report equals the one with compile.lang: c++ declared, whichever "
+            "release's headers show C++. A library that exports a declared "
+            "function under its plain name stays C, and a stored snapshot read "
+            "as C proves neither a linkage nor the absence of implicit members."
+        ),
+        fixed_by=(2441,),
+        seed_tests=(
+            "tests/test_common_header_language.py",
+            "tests/unit/workflows/test_common_language.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("castxml", "clang"),
+            "direction": ("gains", "loses"),
+            "edit": ("noexcept", "class", "constructor", "destructor", "parameter"),
+            "operands": ("live", "stored", "mixed"),
+        },
+    ),
+    BugClass(
         id="compare.implicit_member_semantics",
         invariant=(
             "A special member is lost only when the operation it provided is. "
