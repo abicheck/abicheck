@@ -123,4 +123,12 @@ import AbiLean.ClangCalls
 import AbiLean.SyclHostSlots
 import AbiLean.SyclLaunch
 import AbiLean.ScalarSlot
+
+import AbiLean.TypeSpelling
+import AbiLean.ByValueReach
+import AbiLean.ReservedSpace
+import AbiLean.UnnamedRecords
+import AbiLean.DataObjects
+import AbiLean.PointerConversion
+import AbiLean.SymbolBinding
 import AbiLean.ApiVariants.Rows

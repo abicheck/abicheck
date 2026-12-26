@@ -48,10 +48,20 @@ with only a declaration can also qualify the reported assurance. See
   old callers for each format or selector. This note alone changes
   neither the verdict nor the exit code. A `va_list` parameter gets the
   same note.
-- `analysis_assurance.notes` also names public macros that the header pass
-  did not evaluate, such as `#define OPT_A (1 << 2)`. A changed selector
-  value there gives no finding without `--sources`. This note alone
-  changes neither the verdict nor the exit code.
+- Public macro constants of every spelling are compared at header depth:
+  negative and large integers, suffixes, expressions such as `(1 << 2)`,
+  strings, floating literals, lowercase names and function-like macros. A
+  changed value or a removed macro gives `public_macro_value_changed` or
+  `public_macro_removed` (`API_BREAK`, exit 2). Previously most of these gave
+  `NO_CHANGE` (exit 0). This includes version macros, so a release that only
+  changes `LIB_VERSION` now reports it; suppress that symbol if clients do not
+  depend on its value. `analysis_assurance.notes` names a macro that could not
+  be compared. That note changes neither the verdict nor the exit code.
+- A header that the `-H` file includes is no longer private only because it is
+  not listed. A break of an export that it declares now gives exit 4, with or
+  without `--include`. To keep a boundary, pass a header directory or set
+  `scope.public_header_dirs`. A path such as `detail/` or `*_impl.h` also
+  marks a header as private.
 - A new public macro that replaces an enumerator by another integer, such as
   `#define OPT_A 5` next to `enum { OPT_A = 1 }`, now gives
   `public_macro_value_changed` (`API_BREAK`, exit 2). Previously it gave
@@ -59,12 +69,18 @@ with only a declaration can also qualify the reported assurance. See
   frontend, for a single public header with the same file name or for several
   headers, and the same predefined macros and `-D` options. Otherwise `analysis_assurance.notes` says that
   the values were not compared.
-- A C declaration respelled through a typedef to the same type, such as
-  `void *` to `handle_t`, now gives `abi_equivalent_type_changed` (exit 0).
-  Previously it gave a breaking type change (exit 4). A record or another
-  object type behind a pointer, such as `struct s *` to `s_t *`, keeps the
-  break, also when the record is only declared: the typedef
-  can carry an alignment that the header frontends do not record.
+- A declaration respelled to the same type, such as `void *` to `handle_t`,
+  `struct s *` to `s_t *`, `uint8_t *` to `unsigned char *` or `L` to `n::L`,
+  now gives no type change (exit 0). Previously it could give a breaking type
+  change (exit 4). A typedef that carries `aligned` or another layout attribute
+  keeps the break, because the header frontends do not record the attribute.
+  A stored snapshot from an earlier version does not record which type a
+  spelling names: compared with one, the C cases give
+  `abi_equivalent_type_changed` or a break. Dump the baseline again to avoid
+  this.
+- Two types that share one spelling are now reported. A result `T` that named
+  `A::T` (`int`) and now names `B::T` (`double`) gives `func_return_changed`
+  (exit 4), where the CastXML frontend gave `NO_CHANGE`.
 - For public C exports that keep a `void *` parameter at the same position,
   `analysis_assurance.notes` now identifies the unverified payload layout.
   This includes unambiguous typedefs. An opaque handle alone gives no

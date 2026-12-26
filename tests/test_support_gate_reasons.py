@@ -44,7 +44,8 @@ _FORMATS: dict[str, Callable[[], dict[str, object]]] = {
         "public_macro_constants": {
             "@header": "api.h",
             "@producer": "clang",
-            "@environment": "env",
+            "@format": "2",
+            "@external": "",
         }
     },
     "castxml_contracts": lambda: {"castxml_source_contracts": {}},
@@ -96,6 +97,10 @@ _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
             or n.public_macro_constants is None
             or o.public_macro_constants != n.public_macro_constants
         ),
+    ),
+    (
+        "requires a changed source name table",
+        lambda o, n: o.cxx_source_names == n.cxx_source_names,
     ),
     (
         "requires the public header files of both sides",

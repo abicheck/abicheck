@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 501,
+  "count": 506,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -45,6 +45,15 @@
       "severity": "warning",
       "min_evidence": "L2",
       "doc_slug": "aggregate_designator_order_changed",
+      "examples": ""
+    },
+    {
+      "kind": "aggregate_initialization_lost",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "aggregate_initialization_lost",
       "examples": ""
     },
     {
@@ -781,7 +790,7 @@
       "category": "api_break",
       "default_verdict": "API_BREAK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "enum_became_scoped",
       "examples": ""
     },
@@ -817,7 +826,7 @@
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
       "severity": "warning",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "enum_lost_scoped",
       "examples": ""
     },
@@ -871,7 +880,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "L2",
+      "min_evidence": "L1",
       "doc_slug": "enum_underlying_signedness_changed",
       "examples": ""
     },
@@ -2487,6 +2496,15 @@
       "examples": "case194_header_graph_rename_reconciled,case221_public_api_internal_type_renamed"
     },
     {
+      "kind": "public_constant_form_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_constant_form_changed",
+      "examples": ""
+    },
+    {
       "kind": "public_consumer_compiled_dependency_changed",
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
@@ -3558,6 +3576,15 @@
       "examples": ""
     },
     {
+      "kind": "symbol_rebound",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L1",
+      "doc_slug": "symbol_rebound",
+      "examples": ""
+    },
+    {
       "kind": "symbol_renamed_batch",
       "category": "breaking",
       "default_verdict": "BREAKING",
@@ -3843,6 +3870,24 @@
       "severity": "error",
       "min_evidence": "L1",
       "doc_slug": "trivially_copyable_lost",
+      "examples": ""
+    },
+    {
+      "kind": "type_access_changed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "type_access_changed",
+      "examples": ""
+    },
+    {
+      "kind": "type_access_widened",
+      "category": "quality",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "type_access_widened",
       "examples": ""
     },
     {

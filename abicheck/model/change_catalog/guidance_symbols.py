@@ -38,6 +38,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.REBUILD,
+        "Keep each declaration bound to the symbol it had, and give a new implementation a new symbol.",
+        ("symbol_rebound",),
+    ),
+    (
+        Do.REBUILD,
         "Keep the old signature exported and add the new one under a different name, or bump the SONAME.",
         (
             "func_params_changed",
@@ -87,11 +92,15 @@ ROWS: tuple[GuidanceRow, ...] = (
         "Restore the specifier, or announce the source break and release it as a new major version.",
         (
             "func_became_final",
-            "func_became_consteval",
             "func_constexpr_removed",
             "func_virtual_noexcept_added",
             "ctor_explicit_added",
         ),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Keep the function constexpr, or add the consteval form under a new name.",
+        ("func_became_consteval",),
     ),
     (
         Do.CHANGE_SOURCE,
@@ -230,6 +239,7 @@ ROWS: tuple[GuidanceRow, ...] = (
             "method_access_widened",
             "field_access_widened",
             "var_access_widened",
+            "type_access_widened",
             "unspecified_return_now_named",
             "source_level_kind_changed",
             "type_lost_abstract",
@@ -291,6 +301,7 @@ ROWS: tuple[GuidanceRow, ...] = (
             "method_access_changed",
             "field_access_changed",
             "var_access_changed",
+            "type_access_changed",
             "base_class_access_narrowed",
         ),
     ),
@@ -325,6 +336,11 @@ ROWS: tuple[GuidanceRow, ...] = (
             "constexpr_value_changed",
             "public_macro_value_changed",
         ),
+    ),
+    (
+        Do.CHECK_USAGE,
+        "Check for preprocessor conditions on the name, and keep the macro next to the new declaration while consumers test it.",
+        ("public_constant_form_changed",),
     ),
     (
         Do.CHANGE_SOURCE,

@@ -59,7 +59,12 @@ from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
 from ....dumper_clang_errors import _is_missing_cpp_stdlib_header_error
 from ....errors import SnapshotError, ValidationError
 from ....header_utils import iter_directory_headers, resolve_inferred_header_roots
-from ....model import AbiSnapshot, RecordType, replace_with_fact_sync
+from ....model import (
+    AbiSnapshot,
+    RecordType,
+    replace_with_fact_sync,
+    resolved_fact_value,
+)
 from ....model.export_index import export_names_or_modeled_fallback
 from ....model.header_lang_mode import recorded_lang_mode
 from ....model.source_name_table import (
@@ -431,8 +436,13 @@ def _apply_record_facts(t: RecordType, facts: dict[str, Any]) -> RecordType:
         if isinstance(base_facts, list):
             # Direct non-virtual bases only: a virtual base's offset belongs
             # to the most-derived object, and castxml and DWARF record none.
+            # A layout spells ``Eq<struct A>`` what the base list calls ``Eq<A>``.
+            labels = [_bare_base_name(b) for b in resolved_fact_value(t.bases_fact, [])]
+            listed = {normalized_record_name(label): label for label in labels}
             offsets = {
-                _bare_base_name(b["name"]): b["offset_bits"]
+                listed.get(
+                    normalized_record_name(bare := _bare_base_name(b["name"])), bare
+                ): b["offset_bits"]
                 for b in base_facts
                 if isinstance(b, dict)
                 and "name" in b

@@ -89,15 +89,14 @@ def test_a_respelled_typedef_is_the_same_type_at_binary_depth(
     assert answer[0] == ("BREAKING" if differs else "NO_CHANGE"), answer
 
 
-@pytest.mark.known_gap_canary
-def test_canary_a_pointer_to_a_respelled_typedef_from_debug_info(
+def test_a_pointer_to_a_respelled_typedef_from_debug_info(
     tmp_path: Path,
 ) -> None:
     """The same two libraries, dumped without their headers."""
     stored, _ = _stored(tmp_path, "parameter", "gcc")
     verdict, kinds = _answers(stored, "binary", "binary")
-    assert verdict == "BREAKING"
-    assert "func_params_changed" in kinds
+    # The typedef itself is gone from the new debug information.
+    assert (verdict, kinds) == ("COMPATIBLE_WITH_RISK", {"typedef_removed"})
 
 
 def _answers(

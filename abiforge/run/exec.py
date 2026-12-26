@@ -182,6 +182,12 @@ _ATTRIBUTE = re.compile(r"__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)")
 _FUNC_POINTER = re.compile(r"\(\s*\*\s*(\w+)\s*\)\s*\(")
 
 
+# Members a library declares only to hold room. Clients may not name them, so
+# putting part of the room to use moves nothing a client can observe; what
+# matters is where the *other* members are (formal/lean/AbiLean/ReservedSpace.lean).
+_RESERVED = re.compile(r"_*(?:reserved|padding|pad|spare)\d*_*$", re.I)
+
+
 def _field_names(body: str) -> list[str]:
     """The data members ``offsetof`` can name in one record body.
 
@@ -194,6 +200,7 @@ def _field_names(body: str) -> list[str]:
     and a default member initializer (``= 4``, ``{4}``) is not the name. A
     field under a ``protected:``/``private:`` label is skipped too: outside
     the class ``offsetof`` cannot name it (a ``struct`` body starts public).
+    So is a member that only reserves space (``int reserved[4]``).
     """
     names = []
     public = True
@@ -207,10 +214,8 @@ def _field_names(body: str) -> list[str]:
         decl = re.sub(r"\b(?:public|protected|private)\s*:(?!:)", "", decl)
         if not public:
             continue
-        if re.search(r"\bstatic\b", decl):
-            continue  # a static data member: not part of the layout
-        if re.match(r"\s*using\b", decl):
-            continue  # a using-declaration names no storage
+        if re.search(r"\b(?:static|typedef|using|friend)\b", decl):
+            continue  # a static data member or a member type: no part of the layout
         pointer = _FUNC_POINTER.search(decl)
         if pointer:
             names.append(pointer.group(1))
@@ -224,24 +229,27 @@ def _field_names(body: str) -> list[str]:
         m = re.search(r"(\w+)\s*$", decl)
         if m and decl.split() and len(decl.split()) >= 2:
             names.append(m.group(1))
-    return names
+    return [n for n in names if not _RESERVED.match(n)]
 
 
 def _namespace_at(header: str, pos: int) -> str | None:
     """The ``ns::`` qualification (C++ ``namespace`` blocks) open at *pos*.
 
     ``None`` when an enclosing block is one this cannot spell as a prefix
-    (``namespace a::b {``, an anonymous ``namespace {``): a probe there
+    (``namespace a::b {``, an anonymous ``namespace {``, a class body): a probe there
     would name a global record, not the one the header declares.
     """
     stack: list[str | None] = []
     unspellable = "\0"
-    pattern = r"\bnamespace\s+(\w+)\s*\{|\bnamespace\b[^{;]*\{|\{|\}"
+    pattern = (
+        r"\bnamespace\s+(\w+)\s*\{|\bnamespace\b[^{;]*\{|"
+        r"\b(?:class|struct)\s+\w+[^{};()]*\{|\{|\}"
+    )
     for m in re.finditer(pattern, header[:pos]):
         text = m.group(0)
         if m.group(1):
             stack.append(m.group(1))
-        elif text.startswith("namespace"):
+        elif text.startswith(("namespace", "class", "struct")):
             stack.append(unspellable)
         elif text == "{":
             stack.append(None)

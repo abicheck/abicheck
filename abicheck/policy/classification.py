@@ -493,7 +493,7 @@ def excluded_from_verdict_as_persistent_hygiene(
        -- the identical problem is present on OLD and on NEW, so this
        release changed nothing about it.
     2. It resolves, **under the active policy and including any per-finding
-       ``effective_verdict`` override**, to ``COMPATIBLE_WITH_RISK``.
+       ``effective_verdict`` override**, to ``COMPATIBLE_WITH_RISK`` or lower.
 
     Condition 2 is not a formality. Two of the eleven cross-source checks
     carry ``API_BREAK`` by default (``odr_type_variant``,
@@ -516,9 +516,9 @@ def excluded_from_verdict_as_persistent_hygiene(
     """
     if not is_cross_source_persistent(change):
         return False
-    return (
-        effective_category(change, breaking, api_break, compatible, risk)
-        == Verdict.COMPATIBLE_WITH_RISK
+    return effective_category(change, breaking, api_break, compatible, risk) in (
+        Verdict.COMPATIBLE_WITH_RISK,
+        Verdict.COMPATIBLE,
     )
 
 

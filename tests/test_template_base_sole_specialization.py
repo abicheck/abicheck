@@ -114,18 +114,44 @@ def test_the_default_base_is_witnessed_with_or_without_an_alias(name: str) -> No
     assert any(_SET_COUNT in m for m in members["lib::algo::v1::descriptor"])
 
 
-def test_without_the_sole_specialization_rule_no_alias_witnesses_nothing(
+def _without_default_arguments(recorded: dict[str, Any]) -> dict[str, Any]:
+    """Drop the type of every default argument, as an older clang omits it."""
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            if str(node.get("kind", "")).startswith("Template") and (
+                default := node.get("defaultArg")
+            ):
+                default.pop("type", None)
+            for child in node.values():
+                walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+
+    walk(recorded)
+    return recorded
+
+
+def test_only_the_sole_specialization_rule_resolves_an_unread_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from abicheck.extract.headers.clang import template_base_probe
 
+    unread = _without_default_arguments(_probe("no_alias"))
+    assert _members(unread) == _members(_probe("base_alias"))
     monkeypatch.setattr(template_base_probe, "_sole_specialization", lambda *_: None)
-    assert _members(_probe("no_alias")) == {}
+    assert _members(unread) == {}
     assert _members(_probe("base_alias")) != {}
 
 
-def test_a_sibling_specialization_selects_no_unaliased_base() -> None:
-    assert _members(_sibling(_probe("no_alias"))) == {}
+def test_the_default_argument_selects_the_base_beside_a_sibling() -> None:
+    # The sibling is over ``isolated``; the default is ``clustering``.
+    assert _members(_sibling(_probe("no_alias"))) == _members(_probe("base_alias"))
+
+
+def test_a_sibling_specialization_selects_no_base_for_an_unread_default() -> None:
+    assert _members(_sibling(_without_default_arguments(_probe("no_alias")))) == {}
 
 
 def _without_canonical_base_spelling(recorded: dict[str, Any]) -> dict[str, Any]:

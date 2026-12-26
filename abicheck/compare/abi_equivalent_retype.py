@@ -85,6 +85,7 @@ from .parameter_facts import (
     pointee_qualifier_changes,
     return_pointee_qualifier_changes,
 )
+from .same_type_slots import ResolvedSlots
 from .slot_types import UNREAD_DEFAULT, SlotPair, SlotTypes, Written
 from .typedef_respelling import respelled_typedef_positions
 from .typedef_type_identity import pointer_depth
@@ -120,6 +121,11 @@ _REFINED_KINDS = (
 
 _SIGNATURE_KINDS = frozenset(
     {ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.FUNC_RETURN_CHANGED}
+)
+
+
+_PARAMETER_KINDS = frozenset(
+    {ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED}
 )
 
 
@@ -530,7 +536,14 @@ def refine_abi_equivalent_retypes(
     result: list[Change] = []
     stated: set[tuple[object, ...]] = set()
     index = SlotTypes(old, new)
+    resolved = ResolvedSlots(old, new)
     for change in changes:
+        if change.kind in _PARAMETER_KINDS and resolved.hides_parameter_change(
+            change.symbol
+        ):
+            # Another parameter kept its spelling and changed its type.
+            result.append(change)
+            continue
         if _c_field_typedef_respelling(change, old, new, index):
             continue
         if (

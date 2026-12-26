@@ -876,6 +876,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_castxml_friend_templates.py",
             "tests/test_conditional_explicit_evidence.py",
             "tests/test_public_macro_constants.py",
+            "tests/test_public_macro_values.py",
             "tests/test_c_macro_over_enumerator.py",
             "tests/test_clang_deleted_transport.py",
             "tests/test_clang_stdlib_selection.py",
@@ -1042,8 +1043,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "records its type's default (DWARF states it), as a lower bound "
             "on a GCC declaration/definition split; DWARF 4 and records stay "
             "unknown. A declared alignment change is then reported at every "
-            "level whose evidence states declarations, and an unchanged one "
-            "never is. Records packed by a dump option stay unknown too."
+            "level whose evidence states declarations, an unchanged one never."
         ),
         # Edit corpus: a dropped aligned(64) read NO_CHANGE under castxml.
         fixed_by=(1958, 2437),

@@ -59,6 +59,7 @@ from ..model.source_contract_evidence import (
     has_observed_source_contract_evidence,
     observed_source_contract_names,
 )
+from ..model.source_name_table import templates_with_a_head
 from .binary_gate_marker import BINARY_GATE_RULE_ID, is_binary_gate_demoted
 from .rule_provenance import RuleProvenance
 
@@ -130,6 +131,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.AGGREGATE_DESIGNATOR_ORDER_CHANGED: (
         "compiler-confirmed header aggregate declaration order"
     ),
+    ChangeKind.AGGREGATE_INITIALIZATION_LOST: "header class definitions (compare/aggregate_loss)",
     ChangeKind.CLASS_TEMPLATE_FRIEND_REMOVED: "class-template friend grants declared in the header",
     ChangeKind.CONCEPT_TIGHTENED: (
         "header constraint tables (compare/concept_constraints) or L4 source replay"
@@ -150,8 +152,8 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED: (
         "a header-AST declaration with a confirmed-absent export, or L4 replay"
     ),
-    ChangeKind.FUNC_BECAME_CONSTEVAL: "header constraint table (compare/function_constexpr)",
     ChangeKind.FUNC_CONSTEXPR_REMOVED: "header function constexpr facts (compare/function_constexpr)",
+    ChangeKind.FUNC_BECAME_CONSTEVAL: "header source-name table (compare/function_evaluation)",
     ChangeKind.CONSTEXPR_VALUE_CHANGED: "L4 source replay (buildsource/source_diff)",
     ChangeKind.PUBLIC_HEADER_REMOVED: "public header files (compare/header_files)",
     ChangeKind.PUBLIC_INCLUDE_REMOVED: "public header files (compare/header_files)",
@@ -167,6 +169,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CONSTANT_CHANGED: "header macro and constant data (compare/constants)",
     ChangeKind.CONSTANT_REMOVED: "header macro and constant data (compare/constants)",
     ChangeKind.USING_DECLARATION_REMOVED: "header source-name table (compare/source_names)",
+    ChangeKind.TYPE_ACCESS_CHANGED: "header source-name table (compare/source_scopes)",
     ChangeKind.MODULE_EXPORT_REMOVED: "header source-name table (compare/source_names)",
     ChangeKind.NAMESPACE_ALIAS_CHANGED: "header source-name table (compare/source_names)",
     ChangeKind.BASE_MEMBER_HIDDEN: "header source-name table (compare/source_names)",
@@ -219,7 +222,8 @@ class _SubjectIndex:
     #: index cannot match, not proof that nothing was observed.
     run_has_source_evidence: bool
     #: Names of the public-header entities an L4 source pack observed on
-    #: either side (:func:`observed_source_contract_names`). A removed
+    #: either side (:func:`observed_source_contract_names`), and of the
+    #: templates whose heads the headers' source-name table holds. A removed
     #: declaration exists only in the old side's declarations, but its source
     #: entity is what the source producer saw in the header.
     source_names: frozenset[str]
@@ -245,7 +249,10 @@ class _SubjectIndex:
                         run_has_source_evidence = True
                     for key in _keys_of(decl):
                         by_key.setdefault(key, []).append((decl, header_parsed))
-            names = observed_source_contract_names(snapshot)
+            # CastXML lists no function template, so its head is the only trace.
+            names = observed_source_contract_names(snapshot) | templates_with_a_head(
+                snapshot.cxx_source_names or {}
+            )
             if names:
                 run_has_source_evidence = True
                 source_names.update(names)

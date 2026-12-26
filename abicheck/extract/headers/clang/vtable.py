@@ -200,6 +200,7 @@ from typing import Any
 from ....model.signature_normalization import canonicalize_function_signature_param_type
 from .ast_inner import ast_inner
 from .base_resolution import BaseResolver, resolver_for
+from .trailing_return import trailing_return_arrow_end
 
 
 def is_record_definition(node: dict[str, Any]) -> bool:
@@ -306,6 +307,11 @@ def _method_signature_key(node: dict[str, Any]) -> _Signature | None:
     )
     type_obj = node.get("type")
     qual_type = str(type_obj.get("qualType", "")) if isinstance(type_obj, dict) else ""
+    arrow_end = trailing_return_arrow_end(qual_type) if "->" in qual_type else None
+    if arrow_end is not None:
+        # ``auto () const -> int`` is ``int () const``: the result is no part of
+        # the tail, whichever side of the declarator it is written on.
+        qual_type = qual_type[: arrow_end - 2]
     paren_end = _top_level_param_list_close(qual_type)
     # Everything after the parameter list's OWN matching close paren is the
     # cv/ref/exception-spec suffix. An exception specification -- either a

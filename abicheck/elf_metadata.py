@@ -204,7 +204,7 @@ def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
     meta.has_static_tls = meta.has_static_tls or has_static_tls_relocation(elf)
     meta.rdi_load32_offsets = read_rdi_load32_offsets(elf, dynsym_section, meta)
-    meta.rtti_access = read_rtti_access(elf)
+    meta.rtti_access, meta.rtti_base_offsets = read_rtti_access(elf)
     attach_sycl_evidence(elf, meta)
     meta.vtt_entries = read_vtt_entries(elf, meta)
 

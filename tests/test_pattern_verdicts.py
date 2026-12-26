@@ -240,7 +240,8 @@ def test_lost_opaqueness_is_reported_not_silently_demoted() -> None:
     # The layout change itself must NOT have been silently demoted.
     layout = next(c for c in changes if c.kind == ChangeKind.TYPE_SIZE_CHANGED)
     assert layout.effective_verdict is None
-    assert any(m["rule_id"] == "lost-opaque-invariant" for m in ledger)
+    entry = next(m for m in ledger if m["rule_id"] == "lost-opaque-invariant")
+    assert entry["new_category"] == "compatible_with_risk"
 
 
 def test_lost_opaqueness_survives_a_broad_unreachable_only_rule() -> None:
@@ -346,7 +347,16 @@ def test_lost_opaqueness_by_value_use() -> None:
     new = _opaque_snapshot(opaque=True, size=None, by_value=True)
     changes: list[Change] = []
     apply_pattern_verdicts(changes, old, new, evidence_tier=EvidenceTier.HEADER_AWARE)
-    assert any(c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN for c in changes)
+    broken = [c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN]
+    assert [c.effective_verdict for c in broken] == [None]  # the kind's BREAKING
+    # A visible definition does not excuse the value crossing.
+    visible = _opaque_snapshot(opaque=False, size=128, by_value=True)
+    changes = []
+    apply_pattern_verdicts(
+        changes, old, visible, evidence_tier=EvidenceTier.HEADER_AWARE
+    )
+    broken = [c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN]
+    assert [c.effective_verdict for c in broken] == [None]
 
 
 def test_still_hidden_opaque_not_flagged() -> None:

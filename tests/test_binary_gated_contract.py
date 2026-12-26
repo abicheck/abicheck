@@ -37,6 +37,7 @@ from abicheck.model.source_contract_evidence import (
     PUBLIC_SOURCE_VISIBILITIES,
     has_observed_source_contract_evidence,
 )
+from abicheck.model.source_name_table import CONSTRUCTOR, TYPED_HEAD
 from abicheck.policy.binary_gated_contract import (
     BINARY_GATE_RULE_ID,
     BINARY_GATED,
@@ -707,3 +708,34 @@ def test_castxml_records_carry_the_header_observation(tmp_path: Path) -> None:
     binary_removal = _finding(compare(old_b, new_b), ChangeKind.TYPE_REMOVED)
     assert binary_removal.effective_verdict is None
     assert binary_removal.modulation_rule == BINARY_GATE_RULE_ID
+
+
+@pytest.mark.parametrize("side", ["old", "new", "both"])
+@pytest.mark.parametrize(
+    ("row", "symbol", "observed"),
+    [
+        ("function lib::f", "lib::f", True),
+        ("class lib::Box", "lib::Box", True),
+        ("variable lib::v", "lib::v", True),
+        (f"function lib::Box::{CONSTRUCTOR}", "lib::Box::Box", True),
+        ("function lib::f", "", True),
+        (None, "lib::f", False),
+    ],
+)
+def test_a_template_head_is_header_evidence(
+    side: str, row: str | None, symbol: str, observed: bool
+) -> None:
+    """CastXML lists no function template: the head alone shows the header."""
+    old, new = (AbiSnapshot(library="l", version=v) for v in "12")
+    for name, snap in (("old", old), ("new", new)):
+        if row is not None and side in (name, "both"):
+            snap.cxx_source_names = {f"{TYPED_HEAD}{row}": "[]"}
+    change = make_change(
+        ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,
+        symbol=symbol,
+        name="t",
+        old="1",
+        new="2",
+    )
+    demoted = demote_unproven_binary_api_breaks([change], old, new)
+    assert (demoted == []) is observed

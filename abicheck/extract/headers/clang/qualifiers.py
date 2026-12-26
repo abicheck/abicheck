@@ -96,6 +96,10 @@ def _last_top_level_ptr_end(type_str: str) -> int:
     return last
 
 
+#: ``(C::*const)``: the declarator group of a pointer to member function.
+_MEMBER_POINTER_GROUP = re.compile(r"\((?:[A-Za-z_]\w*::)+(\*[^()]*)\)")
+
+
 def field_own_cv_source(desugared: str) -> str:
     """Substring of *desugared* that describes the FIELD's OWN const/
     volatile qualifier, as opposed to its pointee's.
@@ -113,6 +117,13 @@ def field_own_cv_source(desugared: str) -> str:
     ``_desugared_qualtype`` already handles). A non-pointer type has no
     such ambiguity — the whole spelling describes the field itself.
     """
+    group = _declarator_group(desugared)
+    if group is None and (member := _MEMBER_POINTER_GROUP.search(desugared)):
+        group = member[1]
+    if group is not None:
+        # ``int (*const)(const char *)``: only what stands in the innermost
+        # group belongs to the field; the rest describes the function.
+        desugared = group.partition("(")[0]
     end = _last_top_level_ptr_end(desugared)
     return desugared[end:] if end >= 0 else desugared
 

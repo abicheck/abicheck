@@ -64,6 +64,8 @@ def test_public_member_callback_aliases(tmp_path, monkeypatch, backend):
     entries = old["sections"]["semantic_ir"]["payload"]["semantic_ir"]["occurrences"]
     for entry in entries:
         entry["entity"].pop("nested_callable_alias_signature", None)
+    # A dump of that age has no resolved slot types either.
+    old["sections"]["debug"]["extensions"].pop("abicheck.resolved_slot_types")
     older, _ = decode_snapshot(old)
     current, _ = decode_snapshot(new)
     retargeted = {

@@ -28,6 +28,7 @@ from ...compare.spelling_pattern import (
     spellings_possible_in,
 )
 from ...model import EnumType, Function, RecordType, Variable
+from ...model.aggregate_spelling import record_type_spellings
 from ...model.namespace_spelling import namespace_suffix_spellings
 from ...model.specialization_spelling import (
     canonical_specialization_spelling,
@@ -208,9 +209,7 @@ def kept_signature_haystack(
     for var in kept_variables:
         texts.append(var.type)
     for rec in kept_types:
-        texts.extend(f.type for f in rec.fields)
-        texts.extend(rec.resolved_bases())
-        texts.extend(rec.resolved_virtual_bases())
+        texts.extend(record_type_spellings(rec))
     # Deduplicated -- see tests/test_dumper_scoping_haystack.py for why.
     return "\n".join(dict.fromkeys(t for t in texts if t))
 

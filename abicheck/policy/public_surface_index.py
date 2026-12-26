@@ -51,6 +51,7 @@ from ..model.execution_cache import per_object
 from ..model.export_index import build_raw_export_index, macho_callable_names
 from ..model.name_decoration.itanium_structors import plain_complete_destructor
 from ..model.vocabulary import AccessLevel, ScopeOrigin
+from .unused_private_members import UnusedPrivateMembers
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -194,7 +195,12 @@ class PublicSurface:
         default_factory=dict
     )
 
+    #: Members the headers keep to the class itself; see that module.
+    unused_private: UnusedPrivateMembers = UnusedPrivateMembers()
+
     def private_name_changed(self, new: PublicSurface, change: Change) -> bool:
+        if self.unused_private.concerns(change):
+            return True
         if change.kind.value != "field_renamed":
             return False
         if not isinstance(change.old_value, str) or not isinstance(

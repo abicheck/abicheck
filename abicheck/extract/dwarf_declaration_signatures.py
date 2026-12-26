@@ -14,6 +14,12 @@ from ..model.dwarf_facts import (
     DwarfParameterSignature,
     DwarfVariableSignature,
 )
+from ..model.resolved_type import (
+    RETURN_SLOT,
+    VARIABLE_SLOT,
+    parameter_slot,
+    slot_key,
+)
 from ..model.surface_facts import is_binary_exported
 
 _TYPE_WRAPPERS = frozenset(
@@ -62,7 +68,11 @@ def _value_record_identity(parameter: Param) -> str | None:
 
 def capture_dwarf_function_signatures(
     functions: Iterable[Function],
+    slots: Mapping[str, str] | None = None,
 ) -> dict[str, DwarfFunctionSignature]:
+    """*slots* is the resolved-type table of *functions*' own debug information,
+    given when the snapshot will hold another producer's table."""
+    slots = slots or {}
     return {
         function.mangled: DwarfFunctionSignature(
             function.name,
@@ -75,12 +85,14 @@ def capture_dwarf_function_signatures(
                     parameter.pointer_depth,
                     parameter.type_abi_fact,
                     _value_record_identity(parameter),
+                    slots.get(slot_key(parameter_slot(i), function.mangled)),
                 )
-                for parameter in function.params
+                for i, parameter in enumerate(function.params)
             ),
             function.is_variadic,
             function.is_virtual,
             function.return_type_abi_fact,
+            slots.get(slot_key(RETURN_SLOT, function.mangled)),
         )
         for function in functions
         if is_binary_exported(function)
@@ -111,7 +123,9 @@ def capture_signature_typedefs(
 
 def capture_dwarf_variable_signatures(
     variables: Iterable[Variable],
+    slots: Mapping[str, str] | None = None,
 ) -> dict[str, DwarfVariableSignature]:
+    slots = slots or {}
     return {
         variable.mangled: DwarfVariableSignature(
             variable.name,
@@ -119,6 +133,7 @@ def capture_dwarf_variable_signatures(
             variable.is_const,
             variable.alignment_bits_fact,
             variable.type_abi_fact,
+            slots.get(slot_key(VARIABLE_SLOT, variable.mangled)),
         )
         for variable in variables
         if is_binary_exported(variable)

@@ -42,8 +42,11 @@ from .model.castxml_spelling_artifacts import is_castxml_opaque_function_type
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import Confidence
 from .model.fundamental_type import FUNDAMENTAL_KEYWORDS, is_fundamental_type_spelling
+from .model.pointer_declarator import is_pointer_spelling as _is_pointer
+from .model.source_graph_query import looks_like_system_name
 from .model.source_name_table import TEMPLATE_ALIAS, family_rows
 from .model.surface_facts import in_public_surface
+from .model.synthetic_key import synthetic_ctor_owner
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 from .policy.public_use_index import (
     PublicUseIndex,
@@ -89,16 +92,6 @@ class IdiomTag:
 
 
 _FUNC_PTR_RE = re.compile(r"\(\s*\*\s*\)|\(\s*\*[^)]*\)\s*\(")
-
-
-def _is_pointer(type_str: str) -> bool:
-    """Whether the type has a pointer outside its template arguments."""
-    depth = 0
-    for char in type_str:
-        if char == "*" and depth == 0:
-            return True
-        depth += (char == "<") - (char == ">" and depth > 0)
-    return False
 
 
 _STDINT_RE = re.compile(
@@ -587,6 +580,8 @@ def _detect_stl_by_value(graph: SurfaceGraph) -> list[AntiPattern]:
     for fn in graph.snapshot.declarations.functions:
         if not in_public_surface(fn):
             continue
+        if looks_like_system_name(synthetic_ctor_owner(fn.mangled) or fn.mangled):
+            continue  # A member of ``std::map`` that a header instantiates.
         hits: list[str] = []
         ret = std_spelling(fn.return_type, fn.return_type_identities_fact)
         if _is_std_by_value(ret, fn.return_pointer_depth, ParamKind.VALUE):

@@ -12,6 +12,8 @@ name: macOS
 # cell (tests/pytest_sparse_matrix.py) and the Action.
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     paths:
       - 'abicheck/*macho*'
@@ -63,6 +65,7 @@ env:
 
 jobs:
   integration:
+    if: github.event.action != 'closed'
     name: integration (macos-latest)
     runs-on: macos-latest
     # Every cell of the suite takes over two hours on this runner's three cores.
@@ -113,7 +116,7 @@ jobs:
     # Each cell installs a different pixi toolchain onto GITHUB_PATH, so they
     # cannot share a runner. test-action.yml has the Linux cells.
     name: 'dependency-source: ${{ matrix.dependency-source }} on macos-latest'
-    if: github.event.schedule != '37 2 * * 1-6'
+    if: github.event.action != 'closed' && github.event.schedule != '37 2 * * 1-6'
     strategy:
       fail-fast: false
       matrix:

@@ -96,11 +96,44 @@ _RULE_CONSEQUENCE: Mapping[str, str] = MappingProxyType(
             "still exports the symbol. Built consumers keep working; source that "
             "uses it no longer compiles."
         ),
+        "signature.old_version_kept": (
+            "The new signature is a new default symbol version, and the old "
+            "version is still defined. Built consumers keep working; source "
+            "that uses the function meets the new signature when it is compiled "
+            "again."
+        ),
+        "retype.qualifier-behind-pointer": (
+            "Built consumers keep working, because the pointer and every call are "
+            "the same. Source that stores a differently qualified pointer or "
+            "registers a callback of the old type may no longer compile."
+        ),
+        "retype.void-pointer": (
+            "Built consumers keep working, because every object pointer is passed "
+            "the same way. Direct calls compile; a stored pointer to the function "
+            "has another type."
+        ),
+        "retype.array-bound": (
+            "Built consumers keep working, because the exported array is the same "
+            "object. Source can take its size only while the bound is declared."
+        ),
+        "var_removed.export_kept": (
+            "The declaration is gone from the public headers, but the library "
+            "still exports an object of the same kind and size. Built consumers "
+            "keep working; source that names the variable no longer compiles."
+        ),
     }
 )
 _RULE_REMEDY: Mapping[str, str] = MappingProxyType(
     {
         "func_removed.export_kept": (
+            "Put the declaration back in the public header, marked deprecated, "
+            "until the next major version."
+        ),
+        "signature.old_version_kept": (
+            "Keep the old version defined for as long as built consumers use it, "
+            "and mention the new signature in the release notes."
+        ),
+        "var_removed.export_kept": (
             "Put the declaration back in the public header, marked deprecated, "
             "until the next major version."
         ),

@@ -553,3 +553,9 @@ def natural_alignment_bits(spelling: str, abi: BuiltinAbi | None) -> int | None:
     if fact is None or fact.value is None:
         return None
     return fact.value.align * 8
+
+
+def pointer_alignment_bits(abi: BuiltinAbi | None) -> int | None:
+    """The probed alignment (bits) of an object or function pointer."""
+    layout = abi.layout.get("void *") if abi is not None else None
+    return layout[1] * 8 if layout else None

@@ -56,7 +56,7 @@ from ....model.graph_identity import (
 )
 from ....model.identity import canonicalize_type_param_references
 from .ast_inner import ast_inner
-from .function_template_defaults import FUNCTION_NODE_KINDS
+from .template_decl_walk import FUNCTION_NODE_KINDS
 
 __all__ = ["FunctionConstraintIndex"]
 

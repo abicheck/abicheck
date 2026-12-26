@@ -241,6 +241,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 
+from .compare.secondary_override import adds_primary_slot, outside_primary_chain
 from .compare.vtable_evidence import vtable_transition_is_evidenced
 from .compare.vtable_order import only_declaration_order_differs
 from .diff_cxx_rules import (
@@ -554,6 +555,11 @@ def _without_inherited_overrides(
                 for b, b_owner in by_signature.get(virtual_signature_key(f), ())
                 if b_owner != name
                 and _owner_descends_from(name, b_owner, types)
+                # A class always has a destructor, declared or not.
+                and (
+                    virtual_signature_key(f).startswith("~")
+                    or not outside_primary_chain(name, b_owner, types)
+                )
                 and (
                     f.vtable_index is None
                     or b.vtable_index is None
@@ -630,7 +636,13 @@ def _diff_type_vtable(
         )
         for old_entry, new_entry in zip(old_vtable, new_vtable)
     ):
-        return []
+        slots = list(zip(old_vtable, new_vtable))
+        if not adds_primary_slot(
+            slots, old_funcs, new_funcs, new_types
+        ) and not adds_primary_slot(
+            [(new, old) for old, new in slots], new_funcs, old_funcs, old_types
+        ):
+            return []
     # A vtable list read from DWARF names only the virtuals the class itself
     # declares, not the slots it inherits: an override added (or dropped)
     # there grows (or shrinks) the list although it reuses the base's slot.

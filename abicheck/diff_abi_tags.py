@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 
+from .compare.abi_tag_cause import declared_type_of, tag_follows_type_change
 from .compare.template_surface import reconciled_public_functions
 from .detector_registry import registry
 from .diff_helpers import make_change
@@ -66,6 +67,40 @@ def _extract_abi_tags(mangled: str) -> tuple[frozenset[str], str]:
 
     base = _ABI_TAG_RE.sub(_take, mangled)
     return frozenset(tag_list), base
+
+
+def _return_type_cause(
+    old: AbiSnapshot, new: AbiSnapshot, was: str, now: str, moved: frozenset[str]
+) -> Change | None:
+    """The return-type change that moved the ``cxx11`` tag, or ``None``.
+
+    GCC tags a function that returns a tagged type, so ``const char *name()``
+    becoming ``std::string name()`` renames the symbol. The tag is then the
+    effect and the declared type the cause (``compare.abi_tag_cause``).
+    """
+    if moved != {"cxx11"}:
+        return None
+    before, after = declared_type_of(old, was), declared_type_of(new, now)
+    if before is None or after is None:
+        return None
+    sides = [(old, before), (new, after)]
+    if "cxx11" in _extract_abi_tags(now)[0]:
+        sides.reverse()
+    if not tag_follows_type_change(*sides):
+        return None
+    return make_change(
+        ChangeKind.FUNC_RETURN_CHANGED,
+        symbol=was,
+        name=old.function_map[was].name,
+        old_value=before,
+        new_value=after,
+        description=(
+            f"Return type changed: {old.function_map[was].name} "
+            f"({before} -> {after}); the [abi:cxx11] tag of the new type "
+            f"renames the symbol: {was} -> {now}"
+        ),
+        entity_id=old.function_map[was].entity_id,
+    )
 
 
 @registry.detector("abi_tag")
@@ -110,6 +145,11 @@ def _diff_abi_tags(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         if old_tags == new_tags:
             continue  # base matched but tags identical — not a tag change
         used.add(a)
+        if (
+            cause := _return_type_cause(old, new, r, a, old_tags ^ new_tags)
+        ) is not None:
+            changes.append(cause)
+            continue
         gained = sorted(new_tags - old_tags)
         lost = sorted(old_tags - new_tags)
         parts = []

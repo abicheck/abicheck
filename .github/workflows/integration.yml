@@ -32,6 +32,8 @@ name: Integration
 # runner-image change.
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     # Exactly the gate's former filter set. The last four are the lanes' own
     # *infrastructure*, not just their inputs: every leg pip-installs the
@@ -79,6 +81,7 @@ env:
 
 jobs:
   integration:
+    if: github.event.action != 'closed'
     # Nightly too: a pull request runs one part of the long test lists.
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
@@ -388,6 +391,7 @@ jobs:
           fail_ci_if_error: false
 
   integration-windows:
+    if: github.event.action != 'closed'
     # macOS has its own workflow, macos.yml.
     name: integration (windows-latest)
     runs-on: windows-latest
@@ -489,7 +493,7 @@ jobs:
     needs: integration
     # Only the Linux job publishes corpus receipts. Native integration checks
     # have their own result and can finish independently of this gate.
-    if: always() && !cancelled() && needs.integration.result != 'skipped'
+    if: github.event.action != 'closed' && always() && !cancelled() && needs.integration.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -555,7 +559,7 @@ jobs:
     # Build evidence from a real Bazel workspace, on the newest Bazel 9
     # (tests/test_real_build_systems.py). Its own job: each case starts a Bazel
     # server, and a new release must not redden an integration shard.
-    if: github.event.schedule != '37 2 * * 1-6'
+    if: github.event.action != 'closed' && github.event.schedule != '37 2 * * 1-6'
     name: bazel (9.x)
     runs-on: ubuntu-24.04
     timeout-minutes: 30

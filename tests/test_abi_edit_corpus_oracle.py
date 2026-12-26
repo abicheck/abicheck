@@ -985,6 +985,10 @@ def test_a_std_seed_needs_one_cxx_library_on_both_sides(
         ("int b : 4", []),
         ("alignas(4) int b : 4", []),
         ("static int count", []),
+        # A member type is no member of an object.
+        ("typedef ns::L value", []),
+        ("using value = ns::L", []),
+        ("typedef int A; int b; friend struct K", ["b"]),
         ("private:\n  static int count", []),
         # offsetof from outside the class cannot name a non-public member.
         ("private:\n  int hidden", []),

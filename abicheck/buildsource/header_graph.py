@@ -97,9 +97,11 @@ from ..extract.declaration_provenance import (
     classify_origin,
     split_include_roots,
 )
+from ..extract.included_header_ownership import parsed_include_closure
 from ..extract.vendored_include_roots import with_vendored_roots
 from ..fact_provenance import func_fact_key, var_fact_key
 from ..model import AbiSnapshot, ScopeOrigin, resolved_fact_value
+from ..model.aggregate_spelling import member_type_spellings
 from ..model.graph_entity_identity import (
     IDENTITY_STATE_ATTR,
     GraphEntityIdentity,
@@ -320,8 +322,8 @@ def _flat_structural_type_edges(
         # here can only omit an edge, never fabricate a BREAKING finding.
         for base in resolved_fact_value(rt.bases_fact, []):
             emit(src, base, EDGE_TYPE_INHERITS, "base")
-        for fld in rt.fields:
-            emit(src, fld.type, EDGE_TYPE_HAS_FIELD_TYPE, "field")
+        for spelling in member_type_spellings(rt):
+            emit(src, spelling, EDGE_TYPE_HAS_FIELD_TYPE, "field")
     for fn, ident in zip(snapshot.declarations.functions, ids.functions):
         src = endpoint_key(ident)
         emit(src, fn.return_type, EDGE_DECL_HAS_TYPE, "return")
@@ -488,6 +490,9 @@ def build_header_only_graph(
         public_dir_segs=dir_segs,
         have_public_set=have_public_set,
         compile_only_dir_segs=compile_only_dir_segs,
+        include_closure=parsed_include_closure(
+            snapshot, public_header_paths, public_dir_paths, header_paths
+        ),
     )
     # A header's origin is a pure function of its path under this one bound
     # context, and a real graph asks for the same few hundred headers once

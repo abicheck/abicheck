@@ -516,3 +516,20 @@ most for a change to the Action and the rest for reasons of this kind.
 **What this gives up.** An Action test that depends on a workflow or a script
 without naming it is left to the push on `main`. A test added to the rotating
 list runs in one pull request of three and on every push.
+
+## Phase 12 — a closed pull request stops using runners
+
+**Measured.** Over the last 40 merged pull requests, their own runs used 6422
+runner-minutes after the merge, 160 for each: about one more full run. Eight of
+the last 15 used none, because they were merged when their run was over; the
+waste is largest when many are merged while the queue is long.
+
+Every workflow that costs more than a minute or two now also starts on the
+`closed` event. Its concurrency group cancels the unfinished run, and each job
+has the condition `github.event.action != 'closed'`, so the new run starts none.
+A separate job that calls the cancel API would need a runner itself, and would
+wait for it in the queue that it is meant to shorten.
+
+**What this gives up.** The results that arrived after a merge. The push to
+`main` runs the unit tests again; an integration failure on a pull request that
+was merged early surfaces in the nightly run.

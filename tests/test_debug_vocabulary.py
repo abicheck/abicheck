@@ -7,6 +7,7 @@ from itertools import product
 
 import pytest
 
+from abicheck.compare.debug_vocabulary import in_shared_vocabulary
 from abicheck.compare.undefined_records import without_one_sided_definitions
 from abicheck.extract.semantic_normalizer import normalize_header_ast
 from abicheck.model import AbiSnapshot, EnumType, RecordType
@@ -142,3 +143,40 @@ def test_a_left_out_alias_leaves_every_table_of_the_side(
         assert set(view.declarations.typedef_entity_ids) == set(shared)
         assert_snapshot_semantic_ir_consistent(view)
     assert set(full.declarations.typedef_entity_ids) == set(shared + "xyz")
+
+
+@pytest.mark.parametrize(
+    ("gap", "said", "resolved", "common"),
+    [
+        ("atomic", "_Atomic int *", "int*", None),
+        ("rvalue-reference", "int &&", "int&&", "int&"),
+        ("rvalue-reference", "R (*)(R &&)", "{(R&&)->R}*", "{(R&)->R}*"),
+        ("namespace", "a::R *", "a::R*", "R*"),
+    ],
+)
+def test_a_resolved_slot_is_told_in_the_words_both_sides_have(
+    gap: str, said: str, resolved: str, common: str | None
+) -> None:
+    """The slot's type and its spelling lose the same words, on both sides."""
+    full = _side("", "", "", debug_info="dwarf")
+    poor = _side("", "", "", debug_vocabulary_gaps=[gap])
+    for snap in (full, poor):
+        snap.declarations.typedefs["slot"] = said
+        snap.resolved_slot_types = {"typedef\tslot": resolved}
+    for pair in ((full, poor), (poor, full)):
+        told = [side.resolved_slot_types for side in in_shared_vocabulary(*pair)]
+        assert told == [{"typedef\tslot": common or resolved}] * 2
+    assert full.resolved_slot_types == {"typedef\tslot": resolved}
+
+
+def test_slots_that_only_a_scope_told_apart_are_left_out() -> None:
+    full = _side("", "", "", debug_info="dwarf")
+    full.resolved_slot_types = {
+        "field\ta::R\tx": "int",
+        "field\tb::R\tx": "long",
+        "field\ta::S\tx": "a::R",
+    }
+    poor = _side("", "", "", debug_vocabulary_gaps=["namespace"])
+    told, _ = in_shared_vocabulary(full, poor)
+    assert told is not None
+    assert told.resolved_slot_types == {"field\tS\tx": "R"}

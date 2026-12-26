@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Known gaps that comparing real library releases showed.
+"""Answers that comparing real library releases showed to be wrong.
 
-Each test states the wrong answer of today. It fails when the gap closes; the
-entry then leaves docs/contribute/known-gaps.md.
+A canary states the wrong answer of today. It fails when the gap closes; the
+entry then leaves docs/contribute/known-gaps.md, and the test states the right one.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from abicheck.cli import main
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.known_gap_canary,
     pytest.mark.skipif(
         shutil.which("castxml") is None or shutil.which("g++") is None,
         reason="needs castxml and g++",
@@ -49,6 +48,7 @@ def _kinds(tmp: Path, old: str, new: str, body: str) -> set[tuple[str, str]]:
     return {(c["kind"], c["symbol"]) for c in json.loads(report.read_text())["changes"]}
 
 
+@pytest.mark.known_gap_canary
 def test_a_member_template_makes_its_sibling_look_inline(tmp_path: Path) -> None:
     """An inline member template added beside an exported member of that name.
     The exported member is declared as before and stays out of line."""
@@ -71,7 +71,7 @@ def test_a_member_template_makes_its_sibling_look_inline(tmp_path: Path) -> None
     assert ("func_became_inline", "_ZN1MrsERl") in found
 
 
-def test_a_copy_constructor_that_works_again_reads_as_newly_public(
+def test_a_copy_constructor_that_works_again_is_an_added_function(
     tmp_path: Path,
 ) -> None:
     """The copy constructor was declared (deleted) in the same public header."""
@@ -85,4 +85,6 @@ def test_a_copy_constructor_that_works_again_reads_as_newly_public(
         text.format("default"),
         "int owner(const Lock& l) { return l.id; }\n",
     )
-    assert "public_reachability_changed" in {kind for kind, _ in found}
+    kinds = {kind for kind, _ in found}
+    assert "func_added" in kinds
+    assert "public_reachability_changed" not in kinds

@@ -43,6 +43,7 @@ from abicheck.model.source_graph_query import (
 )
 
 from ..compare.edge_query import source_graph_covers
+from ..compare.implicit_member_offers import declared_node_ids
 from ..model.source_graph import EVIDENCE_TIER_L5, SourceGraphSummary
 from ..model.source_graph_coverage import (
     CALL_GRAPH_PASS,
@@ -869,8 +870,7 @@ def _public_reachability_findings(
         source_graph_covers(new, _DECLARES),
     )
     if old_ok or new_ok:
-        old_node_ids = {n.id for n in old.nodes}
-        new_node_ids = {n.id for n in new.nodes}
+        old_node_ids, new_node_ids = declared_node_ids(old), declared_node_ids(new)
         for decl in sorted(new_pub - old_pub if old_ok else ()):
             if decl not in old_node_ids:
                 continue

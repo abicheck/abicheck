@@ -30,7 +30,7 @@ from __future__ import annotations
 import collections
 import dataclasses
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -57,6 +57,7 @@ from .elf_symbol_filter import is_abi_relevant_elf_symbol
 from .extract import (
     dwarf_member_functions as _members,
     dwarf_member_pointer as _member_pointer,
+    dwarf_member_slots as _member_slots,
     dwarf_standard_layout as _sl,
     dwarf_type_identities as _ti,
     dwarf_unnamed_records as _unnamed,
@@ -69,6 +70,8 @@ from .extract.dwarf_declaration_signatures import (
     pointer_depth as _pointer_depth,
 )
 from .extract.dwarf_definition_view import definition_view
+from .extract.dwarf_enum_type import enum_type_facts
+from .extract.dwarf_export_bindings import ExportBindings
 from .extract.dwarf_records import (
     admit_subprogram as _admit_subprogram,
     backfill_variable_alignment as _backfill_variable_alignment,
@@ -101,7 +104,6 @@ from .extract.parse_failures import note_debug_info_read_failure
 from .extract.surface_fact_producers import debug_info_surface_facts
 from .model import (
     AccessLevel,
-    EnumMember,
     EnumType,
     Fact,
     Function,
@@ -158,6 +160,7 @@ class DwarfDeclarations:
     extraction_limitations: tuple[str, ...] = ()
     #: Records the debug info names but never defines.
     undefined_records: tuple[str, ...] = ()
+    resolved_slot_types: dict[str, str] | None = None
 
 
 def extract_dwarf_declarations(
@@ -187,6 +190,7 @@ def extract_dwarf_declarations(
         undefined_records=tuple(
             sorted(builder._declaration_only.keys() - builder._record_by_qualified_name)
         ),
+        resolved_slot_types=builder._identities.slot_types(builder),
         functions=builder.functions,
         variables=builder.variables,
         types=builder.types,
@@ -241,13 +245,15 @@ class _DwarfSnapshotBuilder:
     intersection.
     """
 
-    # Pure-virtual evidence (per library; empty for a builder made without __init__).
+    # Per library; empty for a builder made without __init__.
     _pv = PureVirtualEvidence()
+    _bindings = ExportBindings()
 
     def __init__(self, elf_path: Path, elf_meta: ElfMetadata) -> None:
         elf_path = Path(elf_path)
         self._elf_path = elf_path
         self._pv = PureVirtualEvidence.of(elf_path, elf_meta)
+        self._bindings = ExportBindings.of(elf_path)
         self._filter_transitive_runtime_symbols = not (
             is_cxx_runtime_library(elf_path.name)
             or is_cxx_runtime_library(elf_meta.soname)
@@ -277,7 +283,6 @@ class _DwarfSnapshotBuilder:
             demangled_map = demangle_batch(cpp_names)
             self._demangled_exports = set(demangled_map.values())
 
-        # Results
         self.functions: list[Function] = []
         self.variables: list[Variable] = []
         self.types: list[RecordType] = []
@@ -293,8 +298,9 @@ class _DwarfSnapshotBuilder:
         # Type resolution cache: (cu_offset, die_offset) -> (name, byte_size)
         self._type_cache: dict[tuple[int, int], tuple[str, int]] = {}
 
-        # Qualified names of the types each slot names (dwarf_type_identities).
-        self._identities = _ti.TypeIdentities()
+        self._identities = _ti.TypeIdentities(
+            _member_slots.of_exports(elf_meta, self._demangled_exports)
+        )
         self._alignments = _RecordAlignments()
 
         # Dedup: prevent double-registration of types/enums across CUs
@@ -303,7 +309,6 @@ class _DwarfSnapshotBuilder:
         self._seen_func_mangles: set[str] = set()
         self._seen_var_mangles: set[str] = set()
 
-        # FIX-I: throttle duplicate-type/enum debug messages to first occurrence
         self._logged_type_dups: set[str] = set()
         self._logged_enum_dups: set[str] = set()
         # Opaque enum declarations, kept only where no definition is found.
@@ -338,52 +343,31 @@ class _DwarfSnapshotBuilder:
         # CU that never defines it itself). Populated unconditionally at the
         # point such a DIE is encountered, regardless of whether the real
         # definition has been walked yet -- DWARF's per-CU emission order
-        # does not guarantee the real definition comes first (see
-        # extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring for the general version of
-        # this ordering problem), so resolving through
-        # ``_record_by_qualified_name`` is deferred to extract.dwarf_vptr_resolution.finalize_vptr_offsets
-        # time, once every CU is known, rather than attempted eagerly here.
+        # does not guarantee the real definition comes first, so resolving
+        # through ``_record_by_qualified_name`` is deferred to
+        # extract.dwarf_vptr_resolution.finalize_vptr_offsets, once every CU is
+        # known (its docstring has the general version of the problem).
         self._die_key_to_qualified_name: dict[tuple[int, int], str] = {}
         # ADR-063 T9, see _dvc: qualified name -> disagreeing field subset.
         self._vtable_evidence_conflicts: dict[str, set[str]] = {}
         self._declaration_only: dict[str, str] = {}
         self._record_leaf_owner: dict[str, str | None] = {}
-        # id(derived RecordType) -> ordered list of (base bare name, this
-        # edge's own bit offset or None, (CU offset, base DIE offset) or
-        # None), ONE ENTRY PER DW_TAG_inheritance CHILD -- not a dict keyed
-        # by base name. A derived class can directly inherit two distinct
-        # bases sharing the same bare name in different namespaces (e.g.
-        # `D : one::A, two::A`); a bare-name-keyed dict (the shape this
-        # started as) collapses the second edge onto the first, corrupting
-        # both the offset and the DIE identity for whichever edge lost —
-        # reproduced with exactly that shape (Codex review): a polymorphic
-        # `one::A` at real offset 0 and a non-polymorphic `two::A` at a
-        # non-zero offset, where the second write to a shared key made the
-        # true offset-0 candidate unrecoverable. Only non-virtual edges are
-        # appended (mirroring `base_offsets`'s own population condition — a
-        # virtual base's offset is dynamic and can never be primary), one
-        # entry per edge regardless of how many other edges share its bare
-        # name. Captured at inheritance-edge-processing time (while the base
-        # DIE is still directly at hand) since a base is not guaranteed to
-        # already be in ``_record_die_index`` at that point -- DWARF's
-        # per-CU DIE emission order does not correlate with declaration
-        # order (see extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring).
+        # id(derived RecordType) -> one (base bare name, this edge's own bit
+        # offset or None, (CU offset, base DIE offset) or None) PER
+        # DW_TAG_inheritance CHILD. Not a dict keyed by base name: `D : one::A,
+        # two::A` has two bases with one bare name, and the second write would
+        # replace the offset and DIE identity of the first. Only non-virtual
+        # edges are appended (a virtual base's offset is dynamic and can never
+        # be primary). Captured while the edge is processed, because DWARF's
+        # DIE order does not promise the base in ``_record_die_index`` by then.
         self._base_edges_by_record: dict[
             int, list[tuple[str, int | None, tuple[int, int] | None]]
         ] = {}
-        # id(derived RecordType) -> ordered list of (virtual base bare name,
-        # (CU offset, base DIE offset) or None) -- the virtual-base
-        # counterpart of ``_base_edges_by_record`` above, minus an offset
-        # field (a virtual base's own subobject offset is inherently
-        # dynamic, never something this resolution derives). Exists so
-        # extract.dwarf_vptr_resolution.finalize_vptr_offsets's virtual-primary-base fallback tier can
-        # resolve a namespaced virtual base by DIE identity the same way
-        # the non-virtual primary-base walk already does, instead of a
-        # bare-name lookup that silently fails once a namespace is involved
-        # (`ns::E : virtual A` failing to resolve via `ns::A`'s already-known
-        # offset -- Codex review, fresh evidence, the same class of gap as
-        # the earlier namespace-ambiguity finding, just for the virtual-only
-        # fallback tier that finding predates).
+        # id(derived RecordType) -> one (virtual base bare name, (CU offset,
+        # base DIE offset) or None) per virtual edge: the counterpart of
+        # ``_base_edges_by_record`` without an offset, which is dynamic. The
+        # virtual-primary-base tier of finalize_vptr_offsets resolves
+        # `ns::E : virtual A` by DIE identity with it, not by a bare name.
         self._virtual_base_edges_by_record: dict[
             int, list[tuple[str, tuple[int, int] | None]]
         ] = {}
@@ -442,6 +426,8 @@ class _DwarfSnapshotBuilder:
         # entirely inherited — needs every record type in self.types, not
         # just this CU's (see extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring).
         self._alignments.finish()
+        members = self._identities.members
+        self.functions += self._bindings.unnamed(self._seen_func_mangles, members)
         finalize_vptr_offsets(
             self.types,
             record_die_index=self._record_die_index,
@@ -493,6 +479,7 @@ class _DwarfSnapshotBuilder:
 
             if tag == "DW_TAG_namespace" and die_name:
                 next_scope = f"{scope}::{die_name}" if scope else die_name
+                self._identities.members.namespace(die, next_scope)
                 # Anonymous namespace: no segment (dwarf_scope.py docstring).
                 next_scope_path = (
                     *scope_path,
@@ -527,6 +514,8 @@ class _DwarfSnapshotBuilder:
                 self._process_enum(die, CU, scope, scope_path, children)
             elif tag == "DW_TAG_typedef":
                 self._process_typedef(die, CU, scope, scope_path)
+            elif tag in ("DW_TAG_imported_declaration", "DW_TAG_imported_module"):
+                self._identities.members.imported(die, CU, scope)
 
             # Only descend into containers that can hold ABI-relevant nested decls
             # (see _DESCEND_TAGS) — pushing leaf DIEs' (usually empty) child lists
@@ -585,6 +574,15 @@ class _DwarfSnapshotBuilder:
             return
 
         exported = self._export_match(mangled, name)
+        if not _members.is_member_scope(scope_path):
+
+            def bound(export: str) -> Function:
+                memo = self._member_scopes.parameter_memo
+                return self._build_function(
+                    *(die, CU, "", export, export, export, is_deleted), memo=memo
+                )
+
+            self._bindings.note(die, mangled, self._exported_names, bound)
         if _members.is_unemitted_structor(die, mangled, exported, self._exported_names):
             return
         visibility = _admit_subprogram(
@@ -799,7 +797,7 @@ class _DwarfSnapshotBuilder:
             visibility=Visibility.PUBLIC,
             **debug_info_surface_facts(exported=var_export),
             is_const=is_const,
-            **dwarf_variable_layout_facts(die, CU),
+            **dwarf_variable_layout_facts(die, CU, self._alignments),
             entity_id=_dwarf_variable_entity_id(  # ADR-063 Phase 2: dwarf_scope
                 scope_path, name, mangled, bool(linkage_name)
             ),
@@ -928,7 +926,8 @@ class _DwarfSnapshotBuilder:
             ),
         )
         self.types.append(rec)
-        self._identities.of_bases(rec, die, children, CU)
+        self.enums += _unnamed.owned_enumerators(die, children, CU, scope_path, rec)
+        self._identities.of_record(rec, die, children, CU)
         kids = children if children is not None else list(die.iter_children())
         self._alignments.add(rec, die, kids)
         _sl.collector_for(self).add(die, children, rec)
@@ -1281,15 +1280,12 @@ class _DwarfSnapshotBuilder:
             if child.tag != "DW_TAG_member":
                 continue  # e.g. a nested type declaration, not a data member
             for inner in self._process_field(child, CU):
-                flattened.append(
-                    replace(
-                        inner,
-                        offset_bits=_add_bit_offsets(
-                            inner.offset_bits, outer_offset_bits
-                        ),
-                        access=outer_access,
-                    )
+                # The same object: the facts noted of it are joined by identity.
+                inner.offset_bits = _add_bit_offsets(
+                    inner.offset_bits, outer_offset_bits
                 )
+                inner.access = outer_access
+                flattened.append(inner)
         return flattened
 
     def _resolve_base_name_and_key(
@@ -1388,22 +1384,12 @@ class _DwarfSnapshotBuilder:
         if not declared:
             self._seen_enum_names.add(qualified)
 
-        underlying = "int"
-        if "DW_AT_type" in die.attributes:
-            underlying, _ = self._resolve_type(die, CU)
-        members: list[EnumMember] = []
-        kids = children if children is not None else die.iter_children()
-        for child in kids:
-            if child.tag == "DW_TAG_enumerator":
-                m_name = _attr_str(child, "DW_AT_name")
-                m_val = _attr_int(child, "DW_AT_const_value")
-                if m_name:
-                    members.append(EnumMember(name=m_name, value=m_val))
-
+        underlying, scoped = enum_type_facts(die, CU, self._resolve_type)
         enum = EnumType(
             name=qualified,
-            members=members,
+            members=_unnamed.read_enumerators(die, children),
             underlying_type=underlying,
+            is_scoped=scoped,
             source_location=self._resolve_decl_file(die, CU),
             entity_id=entity_id_for_enum(scope_path, leaf_name),
         )
@@ -1464,8 +1450,8 @@ class _DwarfSnapshotBuilder:
             except Exception:  # noqa: BLE001
                 log.debug("Failed to process typedef target for %s", qualified)
 
-        # ADR-063 Phase 2. EntityId sidecar keyed like self.typedefs (mirrors
-        # dumper_castxml.py's/dumper_clang.py's parse_typedef_entity_ids).
+        self._identities.typedef(qualified, die, CU)
+        # ADR-063 Phase 2. EntityId sidecar keyed like self.typedefs.
         self.typedef_entity_ids[qualified] = entity_id_for_typedef(scope_path, name)
 
         if qualified not in self.typedef_abi_facts:
@@ -1490,8 +1476,7 @@ class _DwarfSnapshotBuilder:
             return "?"
         if type_die.tag == "DW_TAG_typedef":
             return self._resolve_underlying_type(type_die, CU, depth + 1)
-        name, _ = self._die_to_type_name(type_die, CU, depth=0)
-        return name
+        return _unnamed.typedef_target(die, CU, self._resolve_type)
 
     # -------------------------------------------------------------------
     # Visibility filtering

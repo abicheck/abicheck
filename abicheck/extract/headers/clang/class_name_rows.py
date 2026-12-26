@@ -1,21 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a derived class hides, re-exports and inherits non-publicly.
 
-These rows of ``model/source_name_table`` need every class of the translation
-unit, so ``source_names`` collects the classes first.
+These rows of ``model/source_name_table``, and those of the classes a class
+befriends, need every class of the translation unit, so ``source_names``
+collects the classes first.
 """
 
 from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 
 from ....model import source_name_table as keys
 from ....model.source_name_table import CONSTRUCTOR, Member
 
-__all__ = ["ClassNames", "class_name_rows"]
+__all__ = ["ClassNames", "class_name_rows", "friend_class_rows"]
 
 
 @dataclass
@@ -115,3 +116,30 @@ def class_name_rows(classes: Classes) -> Iterator[tuple[str, str, str]]:
             }
             if hidden:
                 yield (keys.HIDDEN + key, keys.encode_members(hidden), record.file)
+
+
+def friend_class_rows(
+    friends: Iterable[tuple[str, str, str]],
+    declarations: Iterable[Member],
+    classes: Classes,
+) -> Iterator[tuple[str, str, str]]:
+    """The row of each ``(class, befriended class, file)`` in *friends*."""
+    declared = {
+        f"{owner}::{name}" if owner else name
+        for kind, owner, name, *_ in declarations
+        if kind == "type"
+    }
+    for owner, spelled, file in friends:
+        name = spelled.split(" ", 1)[-1].lstrip(":")
+        if not all(map(str.isidentifier, name.split("::"))):
+            continue  # a specialization, or a parameter of the template
+        # A member class has its owner's access already.
+        if not name.startswith(f"{owner}::"):
+            state = (
+                "defined"
+                if name in classes
+                else ""
+                if name in declared
+                else keys.FRIEND_ONLY
+            )
+            yield f"{keys.FRIEND_CLASS}{owner} {name}", state, file

@@ -89,19 +89,26 @@ def adjustment_cases(cxx, work):
             yield old, new, before, after, actual
 
 
-def expected_slots(order):
-    return [f"_ZN5Right1{name}Ev" for name in order]
-
-
 def matches(old, new, verdict, findings):
     if old == new:
         return verdict == "NO_CHANGE" and not findings
-    before, after = expected_slots(old), expected_slots(new)
-    expected = [("Right", ", ".join(before), ", ".join(after))]
-    expected.extend(
-        (symbol, f"position {i}", f"position {after.index(symbol)}")
-        for i, symbol in enumerate(before)
-    )
+    # An override of the second base's virtual also has a slot in the primary
+    # table of ``Both``, after ``Left``'s (Itanium C++ ABI 2.5.2).
+    left = "_ZN4Left4leftEv"
+    tables = {
+        "Right": tuple([f"_ZN5Right1{name}Ev" for name in side] for side in (old, new)),
+        "Both": tuple(
+            [left, *(f"_ZN4Both1{name}Ev" for name in side)] for side in (old, new)
+        ),
+    }
+    expected = []
+    for owner, (before, after) in tables.items():
+        expected.append((owner, ", ".join(before), ", ".join(after)))
+        expected.extend(
+            (symbol, f"position {i}", f"position {after.index(symbol)}")
+            for i, symbol in enumerate(before)
+            if after.index(symbol) != i
+        )
     rows = [
         (f.symbol, f.old_value, f.new_value)
         for f in findings

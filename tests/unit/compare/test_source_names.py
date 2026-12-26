@@ -19,6 +19,7 @@ from abicheck.model import (
     AbiSnapshot,
     Function,
     RecordType,
+    TypeField,
     Variable,
     Visibility,
     source_name_table as keys,
@@ -351,8 +352,12 @@ def test_a_template_layout_no_record_shows(fields: Any, expected: str) -> None:
     new = {**MARK, row: [[], fields]}
     assert found(snap(old), snap(new)) == [(expected, "Box")]
     # A recorded instantiation has its own layout finding.
-    shown = [RecordType(name="Box<int>", kind="struct")]
+    members = [TypeField(name="a", type="int")]
+    shown = [RecordType(name="Box<int>", kind="struct", fields=members)]
     assert found(snap(old, types=shown), snap(new, types=shown)) == []
+    # One that lists no member shows none of the change.
+    empty = [RecordType(name="Box<int>", kind="struct")]
+    assert found(snap(old, types=empty), snap(new, types=empty)) == [(expected, "Box")]
 
 
 def test_a_variable_template_specialization() -> None:

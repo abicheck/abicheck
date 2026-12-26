@@ -486,6 +486,19 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "public_constant_form_changed",
+        _R,
+        impact="A named constant keeps its value but moved between a macro, an "
+        "enumerator and a constant object. Ordinary uses rebuild and read the "
+        "same number. Source can still notice the form: #if and #ifdef see only "
+        "a macro, a macro has no scope or address and replaces every later use "
+        "of the name, and the type of the expression can differ.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "public_not_exported",
         _R,
         impact="A public header declares an entity that promises an external symbol "
