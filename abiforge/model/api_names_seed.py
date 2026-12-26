@@ -110,7 +110,7 @@ FIXTURES: dict[str, Fixture] = {
     "dtor": Fixture(
         "class",
         "struct NmDt { NmDt(); ~NmDt(); int v; };",
-        "NmDt dt; r += dt.v;",
+        "NmDt dt; r += dt.v + 10 * noexcept(dt.~NmDt());",
         "NmDt::NmDt() : v(1) {}\nNmDt::~NmDt() {}",
     ),
     # -- access
@@ -207,7 +207,7 @@ FIXTURES: dict[str, Fixture] = {
     "explicit": Fixture(
         "class",
         "template <class T> struct NmEx { explicit(sizeof(T) > 4) NmEx(T n) : v(n) {} T v; };",
-        "NmEx<int> ex(1); r += ex.v;",
+        "NmEx<int> ex(1); NmEx<int> ey = 1; r += ex.v + ey.v;",
         since=202002,
     ),
     "designated": Fixture(

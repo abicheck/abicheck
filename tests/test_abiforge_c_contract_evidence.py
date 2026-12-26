@@ -43,6 +43,6 @@ def test_public_macro_and_private_control(tmp_path: Path, change: bool) -> None:
     assert row == {
         "old_client": [17, 17],
         "compiles": [True, not change],
-        "L2": "NO_CHANGE",
+        "L2": "API_BREAK" if change else "NO_CHANGE",
         "L4": "API_BREAK" if change else "NO_CHANGE",
     }

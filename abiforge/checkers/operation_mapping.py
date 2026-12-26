@@ -173,7 +173,6 @@ NO_RULE = {
     "compiled-value": "ENUM_MEMBER_REMOVED ENUM_MEMBER_VALUE_CHANGED"
     " SERIALIZATION_TAG_CHANGED VAR_LOST_CONST",
     "storage-protection": "VAR_BECAME_CONST",
-    "header-visibility": "OPAQUE_INVARIANT_BROKEN TYPE_BECAME_OPAQUE",
 }
 
 

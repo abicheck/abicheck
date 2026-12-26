@@ -1,0 +1,138 @@
+# library | language | header globs under usr/include | extra -I directories
+# The held-out set of 2026-12-25. Fixed, with its release steps, before any diff was read.
+libwebp | c | webp/*.h
+libavif | c | avif/*.h
+libheif | c | libheif/*.h
+openjpeg | c | openjpeg-2*/*.h
+lcms2 | c | lcms2*.h
+opus | c | opus/*.h | opus
+flac | c | FLAC/*.h
+libsndfile | c | sndfile.h
+libass | c | ass/*.h
+x264 | c | x264*.h
+x265 | c | x265*.h
+dav1d | c | dav1d/*.h
+aom | c | aom/*.h
+libvpx | c | vpx/*.h
+nghttp2 | c | nghttp2/*.h
+c-ares | c | ares*.h
+libssh2 | c | libssh2*.h
+mbedtls | c | mbedtls/*.h psa/*.h
+nettle | c | nettle/*.h
+libgcrypt | c | gcrypt.h
+gpgme | c | gpgme.h
+krb5 | c | mit-krb5/*.h mit-krb5/*/*.h | mit-krb5
+openldap | c | ldap*.h lber*.h
+libcap | c | sys/capability.h sys/psx_syscall.h
+libseccomp | c | seccomp*.h
+libsystemd | c | systemd/*.h
+util-linux | c | blkid/*.h libmount/*.h
+libnl3 | c | libnl3/netlink/*.h libnl3/netlink/route/*.h | libnl3
+libpcap | c | pcap/*.h pcap.h
+json-c | c | json-c/*.h
+cjson | c | cjson/*.h
+mariadb | c | mariadb/*.h mariadb/mariadb/*.h | mariadb
+hiredis | c | hiredis/*.h
+librdkafka | c | librdkafka/rdkafka.h librdkafka/rdkafka_mock.h
+lua | c | lua5.4/*.h | lua5.4
+fuse3 | c | fuse3/*.h | fuse3
+libbpf | c | bpf/*.h
+elfutils | c | elfutils/*.h libelf.h gelf.h
+numactl | c | numa*.h
+hwloc | c | hwloc.h hwloc/*.h
+gsl | c | gsl/*.h
+suitesparse | c | suitesparse/*.h | suitesparse
+glfw | c | GLFW/*.h
+vulkan | c | vulkan/*.h
+libva | c | va/*.h
+libinput | c | libinput.h
+xkbcommon | c | xkbcommon/*.h
+gstreamer | c | gstreamer-1.0/gst/*.h gstreamer-1.0/gst/base/*.h | gstreamer-1.0 glib-2.0
+pango | c | pango-1.0/pango/*.h | pango-1.0 glib-2.0 harfbuzz cairo freetype2 fribidi
+gdk-pixbuf | c | gdk-pixbuf-2.0/gdk-pixbuf/*.h | gdk-pixbuf-2.0 glib-2.0
+gtk4 | c | gtk-4.0/gtk/*.h gtk-4.0/gdk/*.h gtk-4.0/gsk/*.h | gtk-4.0 glib-2.0 pango-1.0 harfbuzz cairo gdk-pixbuf-2.0 graphene-1.0 freetype2 fribidi
+libsoup3 | c | libsoup-3.0/libsoup/*.h | libsoup-3.0 glib-2.0
+ncurses | c | curses.h term.h menu.h form.h panel.h
+mpfr | c | mpfr.h
+dbus | c | dbus-1.0/dbus/*.h | dbus-1.0
+cups | c | cups/*.h
+bluez | c | bluetooth/*.h
+mosquitto | c | mosquitto*.h
+libxslt | c | libxslt/*.h libexslt/*.h | libxml2
+graphviz | c | graphviz/*.h | graphviz
+proj | c | proj.h geodesic.h proj_experimental.h
+libsecret | c | libsecret-1/libsecret/*.h | libsecret-1 glib-2.0
+pipewire | c | pipewire-0.3/pipewire/*.h pipewire-0.3/pipewire/extensions/*.h | pipewire-0.3 spa-0.2
+openal | c | AL/*.h
+range-v3 | c++ | range/v3/*/*.hpp range/v3/*.hpp concepts/*.hpp
+cereal | c++ | cereal/*.hpp cereal/types/*.hpp cereal/archives/*.hpp
+catch2 | c++ | catch2/*.hpp catch2/*/*.hpp
+googletest | c++ | gtest/*.h gmock/*.h
+google-benchmark | c++ | benchmark/*.h
+glm | c++ | glm/*.hpp glm/gtc/*.hpp glm/gtx/*.hpp glm/ext/*.hpp
+cgal | c++ | CGAL/*.h
+gdal | c++ | gdal/*.h | gdal
+websocketpp | c++ | websocketpp/*.hpp websocketpp/*/*.hpp
+asio | c++ | asio/*.hpp asio/ip/*.hpp asio/ssl/*.hpp asio/experimental/*.hpp
+rapidjson | c++ | rapidjson/*.h
+flatbuffers | c++ | flatbuffers/*.h
+capnproto | c++ | capnp/*.h kj/*.h
+thrift | c++ | thrift/*.h thrift/protocol/*.h thrift/transport/*.h thrift/server/*.h
+exiv2 | c++ | exiv2/*.hpp
+poppler-cpp | c++ | poppler/cpp/*.h | poppler/cpp
+libraw | c++ | libraw/*.h
+openexr | c++ | OpenEXR/*.h | OpenEXR Imath
+imath | c++ | Imath/*.h | Imath
+openimageio | c++ | OpenImageIO/*.h | Imath OpenEXR
+opencolorio | c++ | OpenColorIO/*.h
+assimp | c++ | assimp/*.h assimp/*.hpp
+bullet | c++ | bullet/BulletCollision/*/*.h bullet/BulletDynamics/*/*.h bullet/LinearMath/*.h | bullet
+fltk | c++ | FL/*.H
+vtk | c++ | vtk-9.*/vtk*.h
+pcl | c++ | pcl-1.*/pcl/*.h pcl-1.*/pcl/*/*.h | eigen3
+armadillo | c++ | armadillo armadillo_bits/config.hpp
+xtensor | c++ | xtensor/*.hpp xtensor/*/*.hpp
+xsimd | c++ | xsimd/*.hpp xsimd/types/*.hpp xsimd/config/*.hpp
+highway | c++ | hwy/*.h hwy/contrib/*/*.h
+cli11 | c++ | CLI/*.hpp
+cxxopts | c++ | cxxopts.hpp
+gflags | c++ | gflags/*.h
+glog | c++ | glog/*.h
+double-conversion | c++ | double-conversion/*.h
+simdjson | c++ | simdjson.h
+tinyxml2 | c++ | tinyxml2.h
+cpprestsdk | c++ | cpprest/*.h pplx/*.h
+cpp-httplib | c++ | httplib.h
+libpqxx | c++ | pqxx/*.hxx
+soci | c++ | soci/*.h
+hunspell | c++ | hunspell/*.hxx hunspell/*.h
+xapian | c++ | xapian/*.h xapian.h
+cryptopp | c++ | crypto++/*.h cryptopp/*.h
+ceres | c++ | ceres/*.h | eigen3
+dlib | c++ | dlib/*.h dlib/*/*_abstract.h
+opencascade | c++ | opencascade/gp*.hxx opencascade/NCollection*.hxx opencascade/Standard*.hxx opencascade/TopoDS*.hxx opencascade/TCollection*.hxx | opencascade
+openvdb | c++ | openvdb/*.h openvdb/tree/*.h openvdb/tools/*.h openvdb/math/*.h | Imath
+tl-expected | c++ | tl/*.hpp
+ms-gsl | c++ | gsl/*
+utfcpp | c++ | utf8cpp/*.h utf8cpp/utf8/*.h utf8.h utf8/*.h | utf8cpp
+date | c++ | date/*.h
+pybind11 | c++ | pybind11/*.h
+sdbus-c++ | c++ | sdbus-c++/*.h
+libcamera | c++ | libcamera/libcamera/*.h libcamera/libcamera/base/*.h | libcamera
+matroska | c++ | matroska/*.h ebml/*.h
+snappy | c++ | snappy*.h
+tesseract | c++ | tesseract/*.h
+uhd | c++ | uhd/*.hpp uhd/types/*.hpp uhd/utils/*.hpp uhd/usrp/*.hpp
+draco | c++ | draco/*/*.h draco/*/*/*.h
+spatialindex | c++ | spatialindex/*.h spatialindex/tools/*.h
+osmium | c++ | osmium/*.hpp osmium/*/*.hpp
+qt5 | c++ | x86_64-linux-gnu/qt5/QtCore/*.h x86_64-linux-gnu/qt5/QtGui/*.h x86_64-linux-gnu/qt5/QtWidgets/*.h x86_64-linux-gnu/qt5/QtNetwork/*.h | qt5 qt5/QtCore qt5/QtGui qt5/QtWidgets qt5/QtNetwork
+qt6-declarative | c++ | qt6/QtQml/*.h qt6/QtQuick/*.h | qt6 qt6/QtCore qt6/QtGui qt6/QtQml qt6/QtQuick qt6/QtNetwork qt6/QtQmlIntegration qt6/QtQmlModels
+kf5-coreaddons | c++ | KF5/KCoreAddons/*.h KF5/KCoreAddons/*/*.h | KF5/KCoreAddons qt5 qt5/QtCore
+libphonenumber | c++ | phonenumbers/*.h
+libyuv | c++ | libyuv/*.h libyuv.h
+log4cplus | c++ | log4cplus/*.h log4cplus/*/*.h
+fcl | c++ | fcl/*/*.h fcl/*/*/*.h | eigen3
+muparser | c++ | muParser*.h
+ginac | c++ | ginac/*.h
+z3 | c++ | z3*.h

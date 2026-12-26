@@ -8,6 +8,7 @@ import platform
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,7 +18,12 @@ from abicheck.compare.source_replay_twins import (
     SOURCE_REPLAY_EVIDENCE,
     drop_replay_twins,
 )
-from abicheck.extract.headers.macro_constants import observe
+from abicheck.extract.declaration_provenance import build_public_set
+from abicheck.extract.headers.macro_constants import (
+    MACRO_TABLE,
+    observe,
+    public_macro_constants,
+)
 from abicheck.model import AbiSnapshot
 from abicheck.model.change import Change
 from abicheck.serialization import load_snapshot, save_snapshot
@@ -122,10 +128,10 @@ def test_only_active_owned_constants(tmp_path: Path) -> None:
     assert {n: v for n, v in table.items() if not n.startswith("@")} == {
         "GUARD": "?guard",
         "VALUE": "10",
-        "EXPR": "?",
-        "CALL": "?",
-        "LARGE": "?",
-        "FLAG": "?",
+        "EXPR": "=( 1 + 3 )",
+        "CALL": "(x)=2",
+        "LARGE": "=65535",
+        "FLAG": "=1U",
     }
     changed = observe(begin.replace("BUILD 8", "BUILD 9") + end, header)
     assert changed and json.loads(changed)["@environment"] != table["@environment"]
@@ -198,15 +204,17 @@ _LICENSE = "/* Copyright.\n   #ifndef OTHER */\n// one line\n"
             "?guard",
         ),
         # Something of the header is outside it, so it is a default value.
-        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "?"),
-        ("int f;\n#ifndef OPT_A\n#define OPT_A 1\nint g;\n#endif\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\n#if X\nint f;\n#endif\n", "?"),
-        ("#ifndef OPT_A\n#define OPT_A 1\n#else\nint f;\n#endif\n", "?"),
-        ("#if !defined(OPT_A) && X\n#define OPT_A 1\nint f;\n#endif\n", "?"),
-        ("#ifndef API_H\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n#endif\n", "?"),
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "1"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\nint f;\n", "1"),
+        ("int f;\n#ifndef OPT_A\n#define OPT_A 1\nint g;\n#endif\n", "1"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#endif\n#if X\nint f;\n#endif\n", "1"),
+        ("#ifndef OPT_A\n#define OPT_A 1\n#else\nint f;\n#endif\n", "1"),
+        ("#if !defined(OPT_A) && X\n#define OPT_A 1\nint f;\n#endif\n", "1"),
+        ("#ifndef API_H\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n#endif\n", "1"),
+        # A guard's name decides when the test does not span the header.
+        ("#ifndef API_H\n#define API_H 1\n#endif\nint f;\n", "?"),
         # A header of nothing but one default, such as a configuration header.
-        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n", "?"),
+        ("#pragma once\n#ifndef OPT_A\n#define OPT_A 1\n#endif\n", "1"),
     ],
 )
 def test_only_a_conditional_around_the_header_is_its_guard(
@@ -214,6 +222,62 @@ def test_only_a_conditional_around_the_header_is_its_guard(
 ) -> None:
     header = tmp_path / "api.h"
     header.write_text(source)
-    text = f'# 1 "a.c"\n# 1 "{_marker(header)}" 1\n#define OPT_A 1\n# 2 "a.c" 2\n'
+    name = "OPT_A" if "OPT_A" in source else "API_H"
+    text = f'# 1 "a.c"\n# 1 "{_marker(header)}" 1\n#define {name} 1\n# 2 "a.c" 2\n'
     table = json.loads(observe(text, header) or "{}")
-    assert table["OPT_A"] == value
+    assert table[name] == value
+
+
+@pytest.mark.parametrize("flag", ["", " 3"])
+@pytest.mark.parametrize("called_public", [True, False])
+def test_an_included_header_is_public_when_the_caller_says_so(
+    tmp_path: Path, flag: str, called_public: bool
+) -> None:
+    """Also one the compiler calls a system header, as any in ``/usr/include``."""
+    include = tmp_path / "lib"
+    include.mkdir()
+    header, part = include / "api.h", include / "part.h"
+    header.write_text('#include "part.h"\n#define OWN 1\n')
+    part.write_text(
+        "#ifndef PART_H\n#define PART_H 1\n#define LIMIT 7\nint f;\n#endif\n"
+    )
+    text = (
+        f'# 1 "a.c"\n# 1 "{_marker(header)}" 1\n# 1 "{_marker(part)}" 1{flag}\n'
+        f"#define PART_H 1\n#define LIMIT 7\nint f;\n"
+        f'# 2 "{_marker(header)}" 2\n#define OWN 1\n# 2 "a.c" 2\n'
+    )
+    payload = observe(text, header)
+    assert payload
+    headers, dirs, known = build_public_set(
+        [header], [include] if called_public else None
+    )
+    parser = SimpleNamespace(
+        _have_public_set=known,
+        _pub_header_segs=headers,
+        _pub_dir_segs=dirs,
+        _root={MACRO_TABLE: payload},
+    )
+    table = public_macro_constants(parser, "clang")
+    assert table
+    own = {n: v for n, v in table.items() if not n.startswith("@")}
+    expected = {"OWN": "1"} | (
+        {"LIMIT": "7", "PART_H": "?guard"} if called_public else {}
+    )
+    assert own == expected
+    assert any(n.endswith(" LIMIT") for n in table) is not called_public
+
+
+def test_several_headers_make_one_inventory(tmp_path: Path) -> None:
+    first, second = tmp_path / "a.h", tmp_path / "b.h"
+    first.write_text("#define A 1\n")
+    second.write_text("#define B 2\n")
+    text = (
+        f'# 1 "x.c"\n# 1 "{_marker(first)}" 1\n#define A 1\n# 2 "x.c" 2\n'
+        f'# 1 "{_marker(second)}" 1\n#define B 2\n# 3 "x.c" 2\n'
+    )
+    payload = observe(text, first, second)
+    assert payload
+    table = json.loads(payload)
+    assert (table["A"], table["B"]) == ("1", "2")
+    # A header the text does not show was not read.
+    assert observe(text.partition(f'# 1 "{_marker(second)}"')[0], first, second) is None

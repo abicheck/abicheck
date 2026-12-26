@@ -23,7 +23,9 @@ declaration change as a header-tier kind, under a different ``ChangeKind`` and
 different wording, so the exact and identity keys in
 :mod:`abicheck.compare.finding_dedup` never see the pair as equal.
 
-Every replay kind must be accounted for in exactly one of three places:
+Every replay kind is either replay-only or related to header-tier kinds. One
+kind can be a duplicate of one header kind and another facet of a second, but
+each pair of kinds has one relation:
 
 * :data:`REPLAY_TWINS` -- a *duplicate*: the replay copy is dropped when a
   header-tier (or binary-tier) finding names the same entity, one for one.
@@ -61,6 +63,7 @@ from ..model.change_catalog.assembled import (
     RISK_KINDS,
 )
 from ..model.change_catalog.kinds import ChangeKind
+from .graph_risk_names import HEADER_GRAPH_LOCATION
 
 #: The evidence bucket the L4 source replay tags its findings with (set by
 #: ``buildsource.evidence_report`` before the disposition pipeline runs).
@@ -71,6 +74,7 @@ SOURCE_REPLAY_EVIDENCE = "source_only"
 #: two producers ``evidence_report`` tags ``source_only``.
 REPLAY_EMITTER_MODULES: tuple[str, ...] = (
     "abicheck/buildsource/source_diff.py",
+    "abicheck/compare/macro_definition_change.py",
     "abicheck/buildsource/default_arguments.py",
     "abicheck/buildsource/concept_diff.py",
     "abicheck/buildsource/template_signature.py",
@@ -214,9 +218,31 @@ class DistinctFacet:
 
 
 REPLAY_TWINS: tuple[ReplayTwin, ...] = (
+    # Both tiers judge two macro definitions with one function
+    # (``compare.macro_definition_change``).
     ReplayTwin(
         ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
         frozenset({ChangeKind.PUBLIC_MACRO_VALUE_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
+        frozenset({ChangeKind.PUBLIC_MACRO_VERSION_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+    # A macro that became a declaration: the header tier also compares its
+    # value and its arguments, so it may state more.
+    ReplayTwin(
+        ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+        frozenset(
+            {
+                ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+                ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+                ChangeKind.PUBLIC_MACRO_REMOVED,
+            }
+        ),
         _symbol,
         _symbol,
     ),
@@ -239,6 +265,19 @@ REPLAY_TWINS: tuple[ReplayTwin, ...] = (
     ReplayTwin(
         ChangeKind.INLINE_FUNCTION_REMOVED,
         frozenset({ChangeKind.INLINE_FUNCTION_REMOVED}),
+        _inline_removal_name,
+        _inline_removal_name,
+    ),
+    # A public inline body, fingerprinted by both tiers. The dependency kind
+    # reports the same edit when the body also calls or reads something else.
+    ReplayTwin(
+        ChangeKind.INLINE_BODY_CHANGED,
+        frozenset(
+            {
+                ChangeKind.INLINE_BODY_CHANGED,
+                ChangeKind.PUBLIC_CONSUMER_COMPILED_DEPENDENCY_CHANGED,
+            }
+        ),
         _inline_removal_name,
         _inline_removal_name,
     ),
@@ -321,6 +360,17 @@ REPLAY_TWINS += (
     ReplayTwin(ChangeKind.CONCEPT_CONSTRAINT_CHANGED, _CONCEPT_KINDS, _symbol, _symbol),
 )
 
+# A template's body: the header's source-name rows (compare/template_declarations)
+# and the replay both fingerprint it, under the template's qualified name.
+REPLAY_TWINS += (
+    ReplayTwin(
+        ChangeKind.TEMPLATE_BODY_CHANGED,
+        frozenset({ChangeKind.TEMPLATE_BODY_CHANGED}),
+        _symbol,
+        _symbol,
+    ),
+)
+
 DISTINCT_FACETS: tuple[DistinctFacet, ...] = (
     DistinctFacet(
         ChangeKind.TEMPLATE_BODY_CHANGED,
@@ -335,7 +385,6 @@ DISTINCT_FACETS: tuple[DistinctFacet, ...] = (
 #: Each reason is one line; a kind moves out of here once a counterpart exists.
 REPLAY_ONLY: dict[ChangeKind, str] = {
     ChangeKind.GENERATED_HEADER_CHANGED: "generated-header content is diffed only by the replay",
-    ChangeKind.INLINE_BODY_CHANGED: "inline body fingerprints exist only in the replay",
     ChangeKind.ODR_SOURCE_CONFLICT: "cross-TU source ODR disagreement has no header-tier kind",
     ChangeKind.SOURCE_FACT_COVERAGE_INCOMPLETE: "replay bookkeeping about its own coverage, not an ABI fact",
     ChangeKind.BUILD_OPTION_REACHES_PUBLIC_SYMBOL: "L5 graph reachability fact; the header tier has no graph",
@@ -360,6 +409,15 @@ def _severity(kind: ChangeKind) -> int:
     return 1
 
 
+def _is_replay(change: Change) -> bool:
+    """A finding from the graph of the headers shares the replay's evidence
+    bucket, but it is the header tier's copy."""
+    return (
+        change.evidence_category == SOURCE_REPLAY_EVIDENCE
+        and change.source_location != HEADER_GRAPH_LOCATION
+    )
+
+
 def _pair_one_twin(
     changes: list[Change], twin: ReplayTwin
 ) -> list[tuple[Change, Change]]:
@@ -373,7 +431,7 @@ def _pair_one_twin(
     header_by_key: dict[str, list[int]] = {}
     header_by_fallback: dict[str, list[int]] = {}
     for i, c in enumerate(changes):
-        if c.kind in twin.header and c.evidence_category != SOURCE_REPLAY_EVIDENCE:
+        if c.kind in twin.header and not _is_replay(c):
             key = twin.header_key(c)
             if key is not None:
                 header_by_key.setdefault(key, []).append(i)
@@ -384,7 +442,7 @@ def _pair_one_twin(
     used: set[int] = set()
     pairs: list[tuple[Change, Change]] = []
     for i, c in enumerate(changes):
-        if c.kind is not twin.replay or c.evidence_category != SOURCE_REPLAY_EVIDENCE:
+        if c.kind is not twin.replay or not _is_replay(c):
             continue
         if c.source_device_target is not None:
             continue  # The header observation belongs to the host context.

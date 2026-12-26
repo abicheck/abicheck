@@ -38,6 +38,7 @@ from ..model.graph_join import JoinState
 from .dwarf_declaration_signatures import (
     capture_dwarf_function_signatures,
     capture_dwarf_variable_signatures,
+    capture_signature_typedefs,
 )
 
 if TYPE_CHECKING:
@@ -131,6 +132,9 @@ def dwarf_layout_types_or_empty(
         declarations.variables
     )
     _record_vtable_slots(header_functions, declarations.functions)
+    dwarf_meta.signature_typedefs = capture_signature_typedefs(
+        declarations.functions, declarations.variables, declarations.typedefs
+    )
     return list(declarations.types) if is_clang_backend else []
 
 

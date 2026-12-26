@@ -83,6 +83,8 @@ _SPECIFIERS = (
         expected=frozenset({"CTOR_EXPLICIT_REMOVED"}),
         **_RISK,
         **_HEADERS,
+        constructs=("special_member",),
+        edit_classes=("special_member/explicit_removed",),
     ),
     _op(
         "ctor_explicit_added",
@@ -92,6 +94,8 @@ _SPECIFIERS = (
         expected=frozenset({"CTOR_EXPLICIT_ADDED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        constructs=("special_member",),
+        edit_classes=("special_member/explicit_added",),
     ),
     _op(
         "class_became_final",
@@ -101,6 +105,7 @@ _SPECIFIERS = (
         expected=frozenset({"TYPE_BECAME_FINAL"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("class/final_added",),
     ),
     _op(
         "class_lost_final",
@@ -112,6 +117,7 @@ _SPECIFIERS = (
         expected=frozenset({"TYPE_LOST_FINAL"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("class/final_removed",),
     ),
     _op(
         "override_specifier_added",
@@ -140,6 +146,8 @@ _SPECIFIERS = (
         expected=frozenset({"FUNC_NOEXCEPT_REMOVED"}),
         **_RISK,
         **_HEADERS,
+        constructs=("method",),
+        edit_classes=("method/noexcept_removed",),
     ),
     _op(
         "method_access_narrowed",
@@ -151,6 +159,8 @@ _SPECIFIERS = (
         expected=frozenset({"METHOD_ACCESS_CHANGED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        constructs=("method",),
+        edit_classes=("method/access_narrowed",),
     ),
     _op(
         "field_access_narrowed",
@@ -160,6 +170,7 @@ _SPECIFIERS = (
         expected=frozenset({"FIELD_ACCESS_CHANGED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("class/field_access_narrowed",),
     ),
     _op(
         "field_became_mutable",
@@ -170,6 +181,7 @@ _SPECIFIERS = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         **_HEADERS,
+        edit_classes=("class/field_mutable_change",),
     ),
     _op(
         "hidden_friend_added",
@@ -184,6 +196,7 @@ _SPECIFIERS = (
         verdict_min="COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
         **_HEADERS,
+        edit_classes=("hidden_friend/friend_function_added",),
     ),
     _op(
         "hidden_friend_removed",
@@ -197,6 +210,7 @@ _SPECIFIERS = (
         expected=frozenset({"HIDDEN_FRIEND_REMOVED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("hidden_friend/friend_function_removed",),
     ),
     _op(
         "enum_became_scoped",
@@ -296,6 +310,8 @@ _MEMBERS = (
         _replace("x.calc", "  int m(int a);\n", "  static int m(int a);\n"),
         "a static member takes no this: callers pass the object where a is expected",
         expected=frozenset({"FUNC_STATIC_CHANGED"}),
+        constructs=("method",),
+        edit_classes=("method/static_added",),
     ),
     _op(
         "method_ref_qualified",
@@ -310,6 +326,8 @@ _MEMBERS = (
         expected=frozenset({"FUNC_REF_QUAL_CHANGED"}),
         rules=(_binary_mangled("FUNC_REF_QUAL_CHANGED"),),
         **_BINARY,
+        constructs=("method",),
+        edit_classes=("method/ref_qualifier_change",),
     ),
     _op(
         "method_deleted",
@@ -348,6 +366,8 @@ _MEMBERS = (
             ),
         ),
         **_BINARY,
+        constructs=("method",),
+        edit_classes=("method/deleted",),
     ),
     _op(
         "const_overload_removed",
@@ -361,6 +381,8 @@ _MEMBERS = (
         "calls on a const Calc no longer compile and their symbol is gone",
         expected=frozenset({"REMOVED_CONST_OVERLOAD"}),
         any_of=(_REMOVED,),
+        constructs=("method",),
+        edit_classes=("method/overload_removed",),
     ),
     _op(
         "overload_added",
@@ -435,6 +457,7 @@ _LINKAGE = (
         # not a failure.
         expected=frozenset({"INLINE_NAMESPACE_MOVED"}),
         **_BINARY,
+        edit_classes=("inline_namespace/inline_namespace_bumped",),
     ),
     _op(
         "abi_tag_added",
@@ -529,6 +552,7 @@ _LINKAGE = (
         edit_classes=(
             "inheritance/base_add_nonvirtual",
             "class_virtual/became_polymorphic",
+            "class/standard_layout_lost",
         ),
     ),
     _op(
@@ -546,7 +570,10 @@ _LINKAGE = (
             "class",
             "class_virtual",
         ),
-        edit_classes=("class_virtual/became_polymorphic",),
+        edit_classes=(
+            "class_virtual/became_polymorphic",
+            "class/standard_layout_lost",
+        ),
     ),
     _op(
         "method_became_pure_virtual",
@@ -571,6 +598,7 @@ _LINKAGE = (
                 "observable",
             ),
         ),
+        edit_classes=("class/became_abstract",),
     ),
 )
 
@@ -584,6 +612,7 @@ _QUALIFIERS = (
         expected=frozenset({"FIELD_LOST_MUTABLE"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        edit_classes=("class/field_mutable_change",),
     ),
     _op(
         "field_lost_const",
@@ -594,6 +623,7 @@ _QUALIFIERS = (
         expected=frozenset({"FIELD_LOST_CONST"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        edit_classes=("class/field_cv_change",),
     ),
     _op(
         "field_lost_volatile",
@@ -604,6 +634,7 @@ _QUALIFIERS = (
         expected=frozenset({"FIELD_LOST_VOLATILE"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("class/field_cv_change",),
     ),
     _op(
         "static_member_access_narrowed",
@@ -617,6 +648,8 @@ _QUALIFIERS = (
         expected=frozenset({"VAR_ACCESS_CHANGED"}),
         **_SOURCE_BREAK,
         **_HEADERS,
+        constructs=("static_member",),
+        edit_classes=("static_member/static_member_access_narrowed",),
     ),
     _op(
         "type_lost_abstract",
@@ -662,6 +695,7 @@ _DEFAULTS = (
         expected=frozenset({"FIELD_DEFAULT_INITIALIZER_CHANGED"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        edit_classes=("class/member_initializer_changed",),
     ),
     _op(
         "field_default_initializer_removed",
@@ -672,6 +706,7 @@ _DEFAULTS = (
         expected=frozenset({"FIELD_DEFAULT_INITIALIZER_REMOVED"}),
         **_RISK,
         **_HEADERS,
+        edit_classes=("class/member_initializer_removed",),
     ),
     _op(
         "field_deprecated_removed",
@@ -681,6 +716,8 @@ _DEFAULTS = (
         expected=frozenset({"FIELD_DEPRECATED_REMOVED"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        constructs=("deprecation",),
+        edit_classes=("deprecation/deprecated_removed",),
     ),
     _op(
         "static_member_access_widened",
@@ -694,6 +731,8 @@ _DEFAULTS = (
         expected=frozenset({"VAR_ACCESS_WIDENED"}),
         **_COMPAT_ONLY,
         **_HEADERS,
+        constructs=("static_member",),
+        edit_classes=("static_member/static_member_access_widened",),
     ),
     _op(
         "param_default_value_changed",
@@ -855,6 +894,8 @@ _SHAPES = (
             ),
         ),
         **_RISK,
+        constructs=("special_member",),
+        edit_classes=("special_member/ctor_overload_added",),
     ),
     _op(
         "vtt_grew",

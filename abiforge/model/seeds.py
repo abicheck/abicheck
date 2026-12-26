@@ -18,6 +18,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import (
     HEADER as NM_HEADER,
     ROLES as NM_ROLES,
@@ -93,11 +94,20 @@ class Seed:
     # ``.cpp``) compiled into the same library. A header takes each role's
     # header text, a translation unit its source text.
     extra_files: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # An extra header whose text is blank is one this release does not have.
     # The dump is given the library directory as a literal include root
     # (``abicheck dump -H edit_seed.h -I DIR``), so the headers the umbrella
     # reaches under it are public. Otherwise the directory is compile context
     # only (``--gcc-options -IDIR``), and a header beside the -H file is not.
     include_root: bool = False
+    # Every extra header is given to the dump beside the main one, as ``-H DIR``
+    # gives an installed tree.
+    installs_headers: bool = False
+
+    @property
+    def extra_headers(self) -> tuple[str, ...]:
+        """The extra files a public header tree installs beside the main one."""
+        return tuple(p for p, _ in self.extra_files if self.installs_headers)
 
     @property
     def extra_sources(self) -> tuple[str, ...]:
@@ -2043,6 +2053,23 @@ BTF_SEED = _fact_seed("c_btf", BTF_GATE, BTF_ROLES)
 SPIRV_SEED = _fact_seed("c_sycl_mod", SPIRV_GATE, SPIRV_ROLES)
 
 
+# Declaration edits of a public header (``abiforge.model.api_basis``;
+# ``abiforge.operators.api_basis``), one gated seed per family.
+API_BASIS_SEEDS: tuple[Seed, ...] = tuple(
+    Seed(
+        f.seed,
+        f.lang,
+        f.header_template,
+        f.source_template,
+        f.roles,
+        gate_role=f.gate,
+        extra_files=f.extra_files,
+        installs_headers=bool(f.extra_files),
+    )
+    for f in API_FAMILIES
+)
+
+
 SEEDS: tuple[Seed, ...] = (
     C_SEED,
     CXX_SEED,
@@ -2067,5 +2094,6 @@ SEEDS: tuple[Seed, ...] = (
     FACTS_SEED,
     BTF_SEED,
     SPIRV_SEED,
+    *API_BASIS_SEEDS,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

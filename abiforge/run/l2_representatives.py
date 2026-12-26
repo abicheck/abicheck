@@ -264,14 +264,16 @@ def check_verdict(family, variant, verdict, code):
         "callback_pointer_return",
         "callback_large_return",
     }
-    valid = (
-        (code == 0 and verdict in {"NO_CHANGE", "COMPATIBLE"})
-        if compatible
-        else (code == 4 and verdict == "BREAKING")
-    )
-    if not valid:
+    if compatible:
+        expected, valid = "compatible", verdict in {"NO_CHANGE", "COMPATIBLE"}
+    elif (family, variant) == ("calls", "assignment"):
+        # Calls pass the class as before; a client may still copy it bytewise.
+        expected, valid = "risk", verdict == "COMPATIBLE_WITH_RISK"
+    else:
+        expected, valid = "breaking", verdict == "BREAKING"
+    if not valid or code != (4 if expected == "breaking" else 0):
         raise ValueError(
-            f"{family}/{variant}: expected {'compatible' if compatible else 'breaking'} verdict, got {verdict} (exit {code})"
+            f"{family}/{variant}: expected {expected} verdict, got {verdict} (exit {code})"
         )
 
 

@@ -293,8 +293,9 @@ PARITY_CASES: list[tuple[str, str, str, str | None, str | None, str, str, str, s
     ),
     # ── Issue #96 — Incomplete type → complete type (type became opaque) ─────
     # When a struct goes from complete definition to forward-declaration only,
-    # callers can no longer sizeof/use it directly → BREAKING.
-    # abicheck detects TYPE_BECAME_OPAQUE; ABICC detects this too.
+    # source that sizes it or reads a member no longer compiles; a built client
+    # keeps running, since the library's record is the same → API_BREAK.
+    # ABICC detects it too, and calls it binary-incompatible.
     # See: https://github.com/lvc/abi-compliance-checker/issues/96
     # Note: v2 src still has the full definition (to produce a valid .so);
     # the opaque change is only visible in the header (what callers see).
@@ -307,9 +308,9 @@ PARITY_CASES: list[tuple[str, str, str, str | None, str | None, str, str, str, s
         "struct Blob { int x; int y; };\nstruct Blob* alloc_blob(void);",
         "struct Blob;\nstruct Blob* alloc_blob(void);",
         "c",
+        "API_BREAK",
         "BREAKING",
-        "BREAKING",
-        "parity",
+        "divergence",
     ),
     # ── Issue #125 — Inline functions not checked ─────────────────────────────
     # When the header marks a function as inline, callers may stop linking against

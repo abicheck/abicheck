@@ -57,12 +57,14 @@ from ....model.concept_constraint import (
     ASSERTION_INVENTORY,
     ASSERTION_KEY_PREFIX,
     CONCEPT_KEY_PREFIX,
+    IMMEDIATE_KEY_PREFIX,
     LAMBDA_KEY_PREFIX,
     MEMBER_KEY_PREFIX,
     OVERLOAD_KEY_PREFIX,
     REF_ATOM_PREFIX,
     TEMPLATE_KEY_PREFIX,
     constraint_digest as _digest,
+    encode_bound_atom,
     encode_conjunctive,
     encode_dependent_atom,
     encode_fold_atom,
@@ -75,6 +77,7 @@ from .ast_inner import ast_inner
 from .constraints import FunctionConstraintIndex, requirement_parameter_positions
 from .context import is_builtin_file, node_file
 from .dependent_references import dependent_references
+from .integer_bounds import integer_bound
 from .lambda_aliases import direct_lambda_record, primary_lambda_call_operator
 from .lambda_pack_folds import normalize_pack_folds
 from .source_spans import source_span_reader
@@ -269,6 +272,10 @@ class _Collector:
         instantiated: bool,
     ) -> None:
         kind = node.get("kind", "")
+        if kind in _FUNCTION_KINDS and node.get("immediate") is True:
+            symbol = node.get("mangledName")
+            if symbol and (header := self._header(node, file)):
+                self._record(IMMEDIATE_KEY_PREFIX + symbol, "consteval", header)
         if kind == "ConceptDecl":
             self._concept(node, children, scope, file)
         elif kind in _TEMPLATE_PATTERNS:
@@ -648,6 +655,12 @@ class _Collector:
                 )
                 return
         atom = _digest("atom", self._index.serialize(expr, names))
+        if (bound := integer_bound(expr)) is not None:
+            refs = dependent_references(bound.operand, names, header, self._read_span)
+            if None not in refs:
+                spelled = self._index.serialize(bound.operand, names)
+                operand = _digest(spelled, json.dumps(refs), bound.constant_type)
+                atom = encode_bound_atom(atom, operand, bound.opcode, bound.constant)
         yield self._with_dependent_references(atom, expr, names, header)
 
 

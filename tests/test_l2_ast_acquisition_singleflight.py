@@ -1099,6 +1099,7 @@ def test_cold_castxml_acquisition_shares_the_producer_run(
     monkeypatch.setattr(castxml_backend, "ast_cache_store", lambda *a, **k: store)
     monkeypatch.setattr(castxml_backend, "_write_castxml_cache", lambda *a, **k: None)
     produced = ElementTree.Element("GCC_XML")
+    declaration = ElementTree.SubElement(produced, "Function", name="api")
     runs = 0
 
     def one_run(*args: object, **kwargs: object) -> object:
@@ -1118,7 +1119,9 @@ def test_cold_castxml_acquisition_shares_the_producer_run(
         )
 
     assert runs == 1
-    assert first is second is produced
+    # Each result may carry joined facts on a root of its own; the parsed
+    # declarations are the run's, not a second copy.
+    assert all(len(root) == 1 and root[0] is declaration for root in (first, second))
     # `cc`, not the requested `c++`: the producer's own C-mode compiler
     # selection is what both consumers are told.
     assert first_meta == second_meta == [("cc", False)]

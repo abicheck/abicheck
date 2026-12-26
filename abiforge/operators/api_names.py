@@ -6,11 +6,12 @@ from the Itanium C++ ABI. The execution oracle checks each one: the client of
 the edited fixture compiles against the old header and must (or must not)
 compile against the new one.
 
-Four template edits (an assertion, an ``explicit`` condition, a deduction
-guide, a specialization) break only a client whose own argument the changed
-expression answers differently for. The library alone cannot say which, so
-their ground truth is COMPATIBLE_WITH_RISK, and the pinned client uses an
-argument that survives.
+Three template edits (an assertion, a deduction guide, a specialization)
+break only a client whose own argument the changed expression answers
+differently for. The library alone cannot say which, so their ground truth is
+COMPATIBLE_WITH_RISK, and the pinned client uses an argument that survives. An
+``explicit`` condition that makes more types explicit rejects a client of each
+of them, and the pinned client is one.
 
 Every edit is visible in the public header text, so the evidence floor is the
 primary ``{B,H}`` configuration; nothing here needs debug info or sources.
@@ -109,6 +110,7 @@ def _op(
         "precondition",
         _headers_without_native_gcc if name in _NOT_IN_NATIVE_GCC else _headers,
     )
+    kw.setdefault("constructs", (base.construct,))
     return EditOp(
         name,
         (role, GATE),
@@ -116,7 +118,6 @@ def _op(
         why,
         expected=frozenset(kinds.split()),
         touches=(role,),
-        constructs=(base.construct,),
         **kw,
     )
 
@@ -139,6 +140,7 @@ _LOOKUP = (
         "USING_DECLARATION_REMOVED",
         "NmUd::g(const char *) now hides NmUb::g(int): d.g(3) no longer compiles",
         **_SOURCE_BREAK,
+        edit_classes=("using_declaration/using_removed",),
     ),
     _op(
         "inheriting_constructor_dropped",
@@ -147,6 +149,7 @@ _LOOKUP = (
         "USING_DECLARATION_REMOVED",
         "NmId has no constructor from int any more",
         **_SOURCE_BREAK,
+        edit_classes=("using_declaration/inheriting_ctor_removed",),
     ),
     _op(
         "namespace_using_dropped",
@@ -155,6 +158,7 @@ _LOOKUP = (
         "USING_DECLARATION_REMOVED",
         "nm_dst::Tok no longer names a type; the entity itself is unchanged",
         **_SOURCE_BREAK,
+        edit_classes=("using_declaration/using_removed",),
     ),
     _op(
         "using_directive_dropped",
@@ -163,6 +167,7 @@ _LOOKUP = (
         "USING_DECLARATION_REMOVED",
         "nm_api::nm_dir no longer finds nm_v1::nm_dir",
         **_SOURCE_BREAK,
+        edit_classes=("using_declaration/using_directive_removed",),
     ),
     _op(
         "namespace_alias_dropped",
@@ -171,6 +176,7 @@ _LOOKUP = (
         "NAMESPACE_ALIAS_CHANGED",
         "nm_al is no longer declared",
         **_SOURCE_BREAK,
+        edit_classes=("using_declaration/namespace_alias_removed",),
     ),
     _op(
         "namespace_alias_retargeted",
@@ -179,6 +185,7 @@ _LOOKUP = (
         "NAMESPACE_ALIAS_CHANGED",
         "nm_al::Al names nothing in the new target",
         **_SOURCE_BREAK,
+        edit_classes=("using_declaration/namespace_alias_retargeted",),
     ),
     _op(
         "overload_hides_base_member",
@@ -189,6 +196,7 @@ _LOOKUP = (
         source=FIXTURES["hide"].source
         + "\nint NmHd::g(const char *s) { return s != 0; }",
         **_SOURCE_BREAK,
+        edit_classes=("class/base_member_hidden",),
     ),
     _op(
         "deleted_overload_added",
@@ -197,6 +205,8 @@ _LOOKUP = (
         "DELETED_OVERLOAD_ADDED",
         "g(3) now resolves to the deleted overload",
         **_SOURCE_BREAK,
+        constructs=("method",),
+        edit_classes=("method/overload_added",),
     ),
     _op(
         "destructor_declared_beside_implicit_copy",
@@ -207,6 +217,8 @@ _LOOKUP = (
         "the implicit copy instead ([class.copy.ctor]/8): clients still build, "
         "and no exported symbol moves",
         **_CLEAN,
+        constructs=("special_member",),
+        edit_classes=("special_member/move_removed",),
     ),
     _op(
         "array_delete_takes_size",
@@ -221,6 +233,8 @@ _LOOKUP = (
         "count (Itanium C++ ABI 2.7): the library returns an address past the "
         "cookie, and an old client frees that address",
         **_BREAKING,
+        constructs=("operator_function",),
+        edit_classes=("operator_function/allocation_function_change",),
     ),
     _op(
         "destructor_became_throwing",
@@ -228,12 +242,14 @@ _LOOKUP = (
         _swap("dtor", "~NmDt();", "~NmDt() noexcept(false);"),
         "FUNC_NOEXCEPT_REMOVED",
         "a destructor is non-throwing unless declared otherwise "
-        "([except.spec]/8): a client's noexcept(NmDt()) flips and a class with "
+        "([except.spec]/8): a client's noexcept(dt.~NmDt()) flips and a class with "
         "an NmDt member loses its non-throwing destructor",
         source=FIXTURES["dtor"].source.replace(
             "NmDt::~NmDt()", "NmDt::~NmDt() noexcept(false)"
         ),
         **_RISK,
+        constructs=("special_member",),
+        edit_classes=("special_member/dtor_exception_spec_change",),
     ),
 )
 
@@ -254,6 +270,8 @@ _ACCESS = (
         "METHOD_ACCESS_WIDENED",
         "a private member function becomes callable; its symbol is unchanged",
         **_CLEAN,
+        constructs=("method",),
+        edit_classes=("method/access_widened",),
     ),
     _op(
         "field_pointee_became_const",
@@ -271,6 +289,7 @@ _ACCESS = (
         "CLASS_TEMPLATE_FRIEND_REMOVED",
         "a client's NmReader specialization loses access to NmFr::v",
         **_SOURCE_BREAK,
+        edit_classes=("class/friend_class_removed",),
     ),
 )
 
@@ -291,6 +310,7 @@ _CONSTANTS = (
         "FUNC_CONSTEXPR_REMOVED",
         "nm_cube(3) is no longer a constant expression",
         **_SOURCE_BREAK,
+        edit_classes=("inline_function/constexpr_removed",),
     ),
     _op(
         "scoped_enum_became_unsigned",
@@ -410,6 +430,7 @@ _TEMPLATES = (
         "CONCEPT_REMOVED",
         "NmSized is no longer declared",
         **_SOURCE_BREAK,
+        edit_classes=("concept/concept_removed",),
     ),
     _op(
         "explicit_condition_tightened",
@@ -418,7 +439,9 @@ _TEMPLATES = (
         "CTOR_EXPLICIT_CONDITION_CHANGED",
         "copy-initializing NmEx from a 3 or 4 byte value needs an explicit "
         "conversion now",
-        **_RISK,
+        **_SOURCE_BREAK,
+        constructs=("special_member",),
+        edit_classes=("special_member/explicit_added",),
     ),
     _op(
         "designators_reordered",

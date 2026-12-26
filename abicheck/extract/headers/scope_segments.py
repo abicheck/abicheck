@@ -39,6 +39,8 @@ above.
 
 from __future__ import annotations
 
+from typing import Any
+
 from ...model.identity import (
     Anonymous,
     EntityId,
@@ -200,6 +202,15 @@ def flat_names(path: ScopePath) -> tuple[str, ...]:
         for seg in path
         if isinstance(seg, Namespace | Record | InlineNamespace)
     )
+
+
+def castxml_scope(scope: tuple[str, ...], node: dict[str, Any]) -> tuple[str, ...]:
+    """*scope* with clang's named namespace or record *node* entered, as CastXML
+    states it: a member of ``n::v1`` has the context ``n`` when ``v1`` is inline.
+    Every join of the two readers by a scoped name needs this spelling."""
+    if node.get("kind") == "NamespaceDecl" and node.get("isInline"):
+        return scope
+    return (*scope, str(node["name"]))
 
 
 def strip_record_scopes(path: ScopePath) -> ScopePath:

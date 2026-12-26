@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from abicheck.compare.template_pattern_rows import defer_to_pattern_rows
-from abicheck.model import AbiSnapshot, source_name_table as keys
+from abicheck.model import AbiSnapshot, RecordType, TypeField, source_name_table as keys
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.identity import EntityId, EntityKind, Namespace, Record
@@ -99,3 +101,52 @@ def test_everything_else_is_kept() -> None:
     missing = AbiSnapshot(library="l", version="1")
     assert defer_to_pattern_rows([pattern], unmodelled, unmodelled) == [pattern]
     assert defer_to_pattern_rows([pattern], missing, same) == [pattern]
+
+
+def _patterns(members: dict[str, list[str]], *records: tuple[str, str]) -> AbiSnapshot:
+    """A template ``n::Box`` with the patterns *members*, and pattern *records*
+    that hold one field each."""
+    table = {
+        keys.TEMPLATES_MODELLED: "",
+        keys.TEMPLATE_MEMBERS + "n::Box": json.dumps(members),
+    }
+    types = [
+        RecordType(name=name, kind="class", fields=[TypeField(name=field, type="int")])
+        for name, field in records
+    ]
+    return AbiSnapshot(library="l", version="1", cxx_source_names=table, types=types)
+
+
+ROW = "type-param-0, typename enable_if<is_integral<type-param-0>::value>::type"
+RECORD = "n::Box<type-parameter-0-0, enable_if_t<is_integral<type-parameter-0-0>>>"
+
+
+@pytest.mark.parametrize(
+    ("members", "records", "one_finding"),
+    [
+        # The record keeps the alias that the row resolved.
+        ({ROW: ["count", "get"]}, [(RECORD, "count")], True),
+        # Another record spells its own row; the one that is left is paired.
+        (
+            {ROW: ["count"], "type-param-0 *": ["count"]},
+            [(RECORD, "count"), ("n::Box<type-parameter-0-0 *>", "count")],
+            True,
+        ),
+        # The row lacks the record's field: it describes another pattern.
+        ({ROW: ["other"]}, [(RECORD, "count")], False),
+        # Two rows could be meant.
+        ({ROW: ["count"], "type-param-0 &": ["count"]}, [(RECORD, "count")], False),
+    ],
+)
+def test_a_pattern_spelled_through_an_alias_is_reported_once(  # type: ignore[no-untyped-def]
+    members, records, one_finding
+) -> None:
+    side = _patterns(members, *records)
+    row = finding(K.CLASS_TEMPLATE_SPECIALIZATION_CHANGED, f"n::Box<{ROW}>", None)
+    leaf = RECORD.removeprefix("n::")
+    entity = EntityId((NS,), EntityKind.TYPE, leaf)
+    record = finding(K.TYPE_REMOVED, RECORD, entity)
+    kept = defer_to_pattern_rows([row, record], side, _patterns({}))
+    assert kept == ([row] if one_finding else [row, record])
+    # Without a finding on the row, the record's own finding is the only one.
+    assert defer_to_pattern_rows([record], side, _patterns({})) == [record]

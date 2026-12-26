@@ -74,6 +74,13 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 
 ## Open and partially open gaps
 
+#### A changed deduced result of an `extern template` instance is graded as a changed body (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** `extern template struct A<int>;` stays, and the body of its member `auto get()` returns `double` where it returned `int`. An old client reads the wrong register. The finding is `template_body_changed`, a risk. Clang deduces the result of an instance only when something uses it, its symbol does not state it, and CastXML lists no such instance, so neither header reader has the two types. Closing it needs a probe that asks the compiler for the type of a call on each instance the headers declare `extern`. Owner: `extract/headers/clang/template_instances.py`.
+<!-- canary: tests/test_template_use_variants_integration.py::test_canary_a_deduced_result_of_an_extern_instance -->
+
+`false-clean` — the finding is there, and its grade does not say that the old program fails.
+
 ### Parser inputs: corrupt input reads as empty or escapes as an untyped exception
 
 Found by the parser fuzz oracle in `tests/test_parser_fuzz_oracle.py`
@@ -273,6 +280,34 @@ current emitter, which is unchanged.
 `false-clean` — a gcc-backend dump reports a gained export or a lost `inline` as a plain addition.
 <!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_keeps_an_unexported_declaration_public -->
 
+#### A member removed and another of its type put in its place reads as a rename (2026-12-25)
+
+**Status (2026-12-25): OPEN — the two are the same header text.** A release that drops `int id` and puts an unrelated `int fresh` at the same offset is reported as `FIELD_RENAMED` (`API_BREAK`): both names are in the finding, and the source does not compile, but an old program still runs only when the library kept the member's meaning. A binary and its headers do not say whether it did. When the types differ, the pair reads as a removed and changed member and is `BREAKING`. The generated pairs of edits (`abiforge/model/pairs`) insert members of another type for this reason.
+`false-clean` — a binary break of a program built before reads as a source break.
+<!-- canary: tests/test_replaced_declaration.py::test_a_member_in_the_place_of_another_reads_as_a_rename -->
+
+#### A pointer to an alias that means another type is not seen by CastXML (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrowed.** `p::T *at()` that becomes `q::T *at()`, with `T` an `int` in `p` and a `long` in `q`, is printed as `T*` on both sides by CastXML, and for a pointer or a reference to a fundamental type it records only the size of the address. Clang reports the change as breaking. The fundamental type cannot go into `type_identities_fact`: its readers take a stated identity for a record or an enum, and a respelled `int *` then reads as another type (tried and reverted on 2026-12-25; eight tests of respellings failed). It needs a fact of its own for the pointee. Owner: `extract/headers/castxml/abi_fundamental.py`.
+<!-- canary: tests/test_one_spelling_two_types.py::test_canary_a_pointer_to_an_alias_that_castxml_prints_without_its_scope -->
+
+`false-clean` — one backend misses a retyped pointee when the alias keeps its spelling.
+
+
+#### Two client uses that an operator for another class can break are not reported (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrowed.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. Neither use is visible in the library's headers, and reporting every such addition would flag each new class that has an operator. CastXML also writes an inline `A(...)` as `A()`, so a class it converts from is not seen when no export names the constructor. A class template of the library that converts to both classes is read on both backends since 2026-12-25. Owner: `abicheck/compare/operator_operands.py`.
+`false-clean` — a source break in an unusual client reads as compatible.
+<!-- canary: tests/test_operator_operands.py::test_a_client_class_of_both_types_is_not_reported -->
+
+
+#### From debug information alone, a pointer to a respelled typedef reads as another type (2026-12-25)
+
+**Status (2026-12-25): OPEN.** `int take(id_type *v)` respelled as `int take(unsigned *v)`, with `typedef unsigned id_type;`, is one type. Two DWARF dumps without headers report `func_params_changed`, `BREAKING`; a result, a variable and a value parameter respelled the same way are judged right, and so are snapshots that hold headers. The compiler leaves the unused typedef out of the new debug information, so only the old side can resolve the name. Owner: `compare/function_signature.py`.
+`false-positive` — a respelling fails a binary-only comparison.
+<!-- canary: tests/test_binary_depth_typedefs_integration.py::test_canary_a_pointer_to_a_respelled_typedef_from_debug_info -->
+
+
 #### Stripped ELF misses loss of a public C++ base path
 
 **PARTIAL.** On little-endian x86-64 ELF, the binary comparison detects loss
@@ -344,6 +379,14 @@ and exception-handler behavior with identical export names.
 **Status (2026-11-01): PARTIAL, narrowed.** Fixed 2026-11-01: a bundle check runs at `depth: headers`. `check-target` takes the OLD side from `resolve-baseline`'s `member-snapshots-dir` (not `binaries-dir`), refuses a baseline whose member snapshots do not all carry header evidence, dumps each candidate member against its own `public_headers:` (run-plan `member_headers`, `workflows/bundle_candidate_snapshots`), and compares the two snapshot directories with `--depth headers`, so the fan-out is budgeted at the headers rung. `BUNDLE_CHECK_DEPTHS` is `{binary, headers}`; a header-depth bundle needs `public_headers:` on every member. Still open: (c) no measured peak-memory/wall-clock receipt for a large header-depth bundle on the 16 GB runner (a run that overruns fails loudly, it does not pass), and (d) no first-party Action declares a bundle-facts output. `tests/test_bundle_header_depth_routing.py`.
 `hygiene` — A large header-depth bundle check is not proven to fit the 16 GB runner, and no Action emits a bundle-facts document. [Full write-up](known-gaps/a-kind-bundle-check-still-cannot-run-at-depth-headers-only-the.md)
 <!-- no-canary: residual is a missing runner-scale memory receipt and Action wiring; it is measured (scripts/bench_release_memory.py), not asserted -->
+
+#### What the comparison of public macros and header bodies does not see (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrowed.** Macros are compared as the definitions the public headers leave active, one header or a directory of them, by what they expand to, also when a release adds or drops a system header. Not reported: a constant of the same value whose spelling a client makes a string or pastes (`16` to `(4 * 4)`), a definition in a branch the parse did not take, and a macro that a header saves with `#pragma push_macro` (an informational note says that it was not compared). `API_VERSION_MAJOR` and `_MINOR` alone are reported as a value change unless they carry the name of the library. [Full write-up](known-gaps/public-macros-and-header-bodies-not-compared.md)
+<!-- canary: tests/test_public_macro_clients.py::test_a_macro_edit_that_is_not_reported -->
+
+`false-clean` — Such an edit reads `NO_CHANGE` while a client that depends on it does something else after a rebuild.
+
 
 #### Header-pass body coverage is one blanket unit, not per body (2026-10-11)
 
@@ -590,19 +633,6 @@ extraction profile, compared on both sides.
 
 **Status (2026-11-09): OPEN.** `using V = fakevec::vec<float>;` held by a public struct field, rebuilt so the alias names `basic_vec<float, avx512_tag>` instead of `basic_vec<float, avx2_tag>` (same size, alignment and members; no exported function takes `V`), reads `typedef_base_changed` (BREAKING) on `V` under both the header lane and, since extractor generation 45 records namespace-scope functions and the typedefs they reach, the DWARF-only lane. The struct's layout and every exported mangling are unchanged, so the release is compatible with risk. A retarget whose old and new targets are distinct record identities is gated whatever their layout; telling a layout-identical retarget from one a consumer's code would observe needs the record layouts the snapshot already holds. `false-positive`. Owner: `compare/` typedef detector and `policy/` classification.
 <!-- canary: tests/test_dwarf_dependency_scope_integration.py::test_a_field_only_alias_retarget_does_not_gate -->
-
-#### A C++ result or member respelled through a scoped typedef still gates as a type change (2026-12-23)
-
-**Status (2026-12-23): OPEN.** `compare/typedef_type_identity.py` proves that a slot respelled through a typedef keeps its type, but only for file-scope declarations with an unqualified, unambiguous alias. For `namespace m { typedef void *handle; void *open(int); }` respelled to `handle open(int)`, the snapshot does not state the scope in which the frontend looked the name up, so the comparison keeps `func_return_changed`. Parameters of a mangled function are not affected, because the mangled name encodes them. The same gap covers a template specialization spelled with and without its default arguments: a result, field, base or variable respelled from `sycl::buffer<float>` to `sycl::buffer<float, 1>` gates, as does a public alias to one with the clang backend, and a constructor parameter with CastXML reads `overload_set_rerouted`. `abiforge/receipts/sycl_surface/coverage.json` lists every such cell of the SYCL surface. Closing this needs a resolved type spelling per slot from both header backends. Owner: `extract/headers/`.
-`false-positive` — the same C++ type under a namespace or class typedef name gates at exit 4.
-<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_scoped_typedef_result_respelling_reads_as_a_return_change -->
-<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_a_result_with_its_default_template_argument_written_reads_as_a_return_change -->
-
-#### An object type behind a pointer respelled through a typedef gates as a type change (2026-12-23)
-
-**Status (2026-12-23): OPEN.** With `typedef struct rec rec_t;`, `int use(struct rec *)` respelled to `int use(rec_t *)` reads `func_params_changed`. The typedef `struct rec rec_t __attribute__((aligned(16)))` gives the same snapshot from both header frontends, and there the new library may use aligned moves that crash an old client, so `compare/typedef_type_identity.py` keeps the finding. The rule covers every object type, also a record that is only declared, reached through a user typedef behind a pointer or an array, and a record passed by value. Closing this needs the alignment and the other attributes of a typedef as extracted facts. The same missing facts hide an attribute added to an alias that both sides spell the same way, and `address_space`, which CastXML also omits from a directly spelled pointee (GCC ignores it for C on x86-64). With CastXML, a respelling of `void *` or a pointer alias to an `address_space` type now reads exit 0, where it gave exit 4 before. Owner: `extract/headers/`.
-`false-positive` — the same C type under a plain typedef name gates at exit 4. `false-negative` — an attribute change on an unchanged alias name gives no finding.
-<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_respelling_a_complete_pointee_reads_as_a_parameter_change -->
 
 #### An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW (2026-11-08)
 
@@ -926,6 +956,17 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 **Status (2026-11-17): OPEN, narrow.** The PE identity decoder (`extract/export_symbol_identity.py`, `msvc_export_function`) strips i686 stdcall/fastcall decoration only from the `_`-prefixed export spelling (`_stdcall_fn@4`). lld writes the same exports without the leading underscore (`stdcall_fn@4`, `@fast_fn@4`), so the leaf name keeps its `@N` and the extern-C reading and entity identity are not decoded for them. Reproducer: a `clang --target=i686-windows-gnu -shared -fuse-ld=lld` DLL exporting a `__stdcall` function; `extract_pe` returns the export as `stdcall_fn@4` with leaf `stdcall_fn@4`. The headerless and header-built PE routes share this decoder, so the fix lands there once. Out of the current Linux focus (i686/PE). Owner: `extract/export_symbol_identity.py`.
 
 <!-- canary: tests/test_pe_noheader_export_identity.py::test_canary_lld_undecorated_i686_stdcall_leaf_is_not_decoded -->
+
+### Wrong answers on real library releases (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/release-edits/held-out/END-TO-END.md)) showed these. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name; with CastXML, a deleted copy constructor that becomes defaulted reads as `public_reachability_changed`.
+<!-- canary: tests/test_real_release_gap_canaries.py::test_a_member_template_makes_its_sibling_look_inline -->
+<!-- canary: tests/test_real_release_gap_canaries.py::test_a_copy_constructor_that_works_again_reads_as_newly_public -->
+
+### Real library releases that are compared badly or not at all (2026-12-25)
+
+**Status (2026-12-25): OPEN.** From the same study. (1) Headers that need a compiler option (`-fPIC` for Qt) or an extension Clang lacks (`std::tr2::direct_bases` in Open CASCADE) are dropped, and their edits are missed; the report lists the dropped headers. (2) Headers that move to a versioned include directory make the pair not comparable (heif, openjp2). (3) cpprest and fcl, which include much of Boost, need more than 12 GB. (4) Two instantiations of one function template over unrelated lambdas are paired and read as a parameter change (sdbus-c++). (5) A static assertion that a macro of another library brings into an inline function reads as this library's (GStreamer, from GLib). (6) A release number held by a single macro that no other macro confirms (`X_VERSION` 1807 to 1883) reads as an API break.
+<!-- no-canary: needs the released packages, which are not in the repository -->
 
 ## Do not re-attempt
 

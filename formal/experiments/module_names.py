@@ -125,10 +125,7 @@ def check_pair(
         if renamed
         else [("exported_not_public", old_symbol, None, old_symbol, None)]
     )
-    expected.extend(
-        ("public_not_exported", symbol, symbol, None, None)
-        for symbol in ("_ZL4seed", "_ZL5state")
-    )
+    # ``static`` gives ``seed`` and ``state`` internal linkage: nothing exports them.
     findings = sorted(
         (c.kind.value, c.symbol, c.old_value, c.new_value, c.modulation_reason)
         for c in result.changes

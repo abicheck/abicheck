@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from ....model.inline_reach import InlineReach
@@ -11,6 +12,7 @@ from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import _is_bare_system_dir, classify_origin
 from ...path_aliases import source_header_alias_segments
 from .inline_reach import collect_inline_reach
+from .private_access import collect_private_access
 
 
 def scoped_inline_reach(
@@ -44,8 +46,11 @@ def scoped_inline_reach(
         )
 
     try:
-        return collector(
+        reach = collector(
             root, lambda file: origin(file) is ScopeOrigin.PUBLIC_HEADER, is_dependency
+        )
+        return replace(
+            reach, private_access=collect_private_access(root, is_dependency)
         )
     except (KeyError, TypeError, ValueError, RecursionError) as exc:
         # A failed collection is an explicit partial fact, never an empty

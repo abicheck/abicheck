@@ -69,6 +69,7 @@ def assert_callable_alias_reports(
     castxml_compiler=None,
     assert_handle_stability=False,
     public_headers=(),
+    exit_code=4,
 ):
     flag = f"-std={standard}"
     libraries = [tmp_path / side / "libaliases.so" for side in ("old", "new")]
@@ -112,7 +113,7 @@ def assert_callable_alias_reports(
             text=True,
             timeout=90,
         )
-        assert proc.returncode == 4, proc.stderr
+        assert proc.returncode == exit_code, proc.stderr
         report_changes = json.loads(output.read_text())["changes"]
         changes = {
             row["symbol"]: row

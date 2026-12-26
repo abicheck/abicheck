@@ -23,6 +23,9 @@ EDIT_KINDS = {
     "embedded-union-add-member": "UNION_FIELD_ADDED",
     "embedded-union-bitfield-width": "FIELD_BITFIELD_CHANGED",
 }
+#: The added ``int id`` is declared first, so ``Tensor t{{1}}`` now sets it and
+#: not ``spare[0]``: a rebuilt client writes other bytes.
+FIRST_MEMBER_EDIT = "embedded-union-add-member"
 EDITS = tuple(edit for edit in HEADERS if edit.name in EDIT_KINDS)
 
 
@@ -35,7 +38,11 @@ def test_embedded_union_member_change(tmp_path: Path, backend: str, edit) -> Non
     kind = EDIT_KINDS[edit.name]
     (case,) = header_campaign(tmp_path, "g++", "c++17", backend, edits=(edit,))
     assert case["old_client_compiles"] is edit.compatible
-    assert case["checker"]["findings"] == [(kind, "Tensor")]
+    new_first = edit.name == FIRST_MEMBER_EDIT
+    expected = [(kind, "Tensor")]
+    if new_first:
+        expected.append(("UNION_FIRST_MEMBER_CHANGED", "Tensor"))
+    assert sorted(case["checker"]["findings"]) == expected
 
     cli = CliRunner()
     snapshots = []
@@ -67,7 +74,13 @@ def test_embedded_union_member_change(tmp_path: Path, backend: str, edit) -> Non
     if not edit.compatible:
         assert compared.exit_code == 4, compared.output
     changes = json.loads(report.read_text())["changes"]
-    assert [(c["kind"], c["symbol"], c["field_name"]) for c in changes] == [
+    first = [c for c in changes if c["kind"] == "union_first_member_changed"]
+    assert [(c["symbol"], c["old_value"], c["new_value"]) for c in first] == (
+        [("Tensor", "spare", "id")] if new_first else []
+    )
+    assert [
+        (c["kind"], c["symbol"], c["field_name"]) for c in changes if c not in first
+    ] == [
         (kind.lower(), "Tensor", "layout.id"),
     ]
 

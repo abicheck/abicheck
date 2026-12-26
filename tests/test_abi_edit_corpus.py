@@ -232,7 +232,7 @@ def test_operator_names_are_unique_and_nonempty() -> None:
 
 def test_seed_names_are_unique() -> None:
     names = [s.name for s in SEEDS]
-    assert len(names) == len(set(names)) == 23
+    assert len(names) == len(set(names)) == 36
 
 
 def test_every_template_placeholder_is_a_known_role() -> None:
@@ -282,10 +282,14 @@ def test_base_render_has_both_files_and_guards() -> None:
 
 # Standard headers a dump reads in about a second: under 5,000 preprocessed lines.
 _LIGHT_HEADERS = {
-    "cstdint", "cstdlib", "stdarg.h", "stdint.h", "time.h",
+    "cstdint", "cstdlib", "initializer_list", "stdarg.h", "stddef.h", "stdint.h",
+    "time.h",
 }  # fmt: skip
-# Seeds that exist to expose a type of an expensive standard header.
-_STANDARD_LIBRARY_SEEDS = {"cxx_stdlib", "cxx_alt", "cxx_callback"}
+# Seeds that exist to expose a type of an expensive standard header: ``<string>``,
+# ``<functional>``, and for ``<=>`` and coroutines ``<compare>``, ``<coroutine>``.
+_STANDARD_LIBRARY_SEEDS = {
+    "cxx_stdlib", "cxx_alt", "cxx_callback", "cxx_special", "cxx_language",
+}  # fmt: skip
 
 
 def test_only_dedicated_seeds_include_an_expensive_standard_header() -> None:

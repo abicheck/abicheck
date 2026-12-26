@@ -50,6 +50,39 @@ def _designators() -> HeaderTrial:
 # A diagnostic that needs source replay remains unconfirmed on B+H.
 TRIALS = {
     "AGGREGATE_DESIGNATOR_ORDER_CHANGED": _designators(),
+    "CLASS_TEMPLATE_SPECIALIZATION_CHANGED": HeaderTrial(
+        "Rank<type-param-0 *>",
+        "template<class T> struct Rank { enum { n = 0 }; }; template<class T> struct Rank<T *> { enum { n = 1 }; };",
+        "template<class T> struct Rank { enum { n = 0 }; };",
+        "int main(){return Rank<int *>::n - 1;}",
+        new="255",
+    ),
+    "CONCEPT_ADDED": HeaderTrial(
+        "Sized",
+        "",
+        "template<class T> concept Sized = sizeof(T)>2;",
+        "template<class T> constexpr bool Sized = true; static_assert(Sized<int>); int main() {}",
+    ),
+    "FUNCTION_TEMPLATE_SPECIALIZATION_ADDED": HeaderTrial(
+        "_Z4rankIiEiT_",
+        "template<class T> int rank(T) { return 1; }",
+        "template<class T> int rank(T) { return 1; } template<> inline int rank<int>(int) { return 2; }",
+        "int main(){return rank(0) - 1;}",
+        new="1",
+    ),
+    "INITIALIZER_LIST_CONSTRUCTOR_ADDED": HeaderTrial(
+        "Bag::{ctor}",
+        "#include <initializer_list>\ntemplate<class T> struct Bag { int n; Bag(T, T) : n(0) {} };",
+        "#include <initializer_list>\ntemplate<class T> struct Bag { int n; Bag(T, T) : n(0) {} Bag(std::initializer_list<T>) : n(1) {} };",
+        "int main(){return Bag<int>{1, 2}.n;}",
+        new="1",
+    ),
+    "TEMPLATE_PARAMETER_LIST_CHANGED": HeaderTrial(
+        "Pair",
+        "template<class A, class B> struct Pair { int id; };",
+        "template<class A> struct Pair { int id; };",
+        "int main(){return Pair<int, int>{}.id;}",
+    ),
     "CLASS_TEMPLATE_FRIEND_REMOVED": HeaderTrial(
         "Box",
         "template<class T> struct Reader; struct Box { private: int x; template<class> friend struct Reader; };",
@@ -86,6 +119,18 @@ TRIALS = {
         "struct Holder { int *p; };",
         "struct Holder { const int *p; };",
         "int main(){int n = 1; Holder h{&n}; *h.p=0; return n;}",
+    ),
+    "FOREIGN_INCLUDE_REMOVED": HeaderTrial(
+        "edit_seed.h",
+        "#include <limits.h>\nint l2_limit();",
+        "int l2_limit();",
+        "int main(){return INT_MAX != 2147483647;}",
+    ),
+    "FUNC_BECAME_CONSTEVAL": HeaderTrial(
+        "_Z4cubei",
+        "constexpr int cube(int x){return x*x*x;}",
+        "consteval int cube(int x){return x*x*x;}",
+        "int main(int n, char**){return cube(n)-1;}",
     ),
     "FUNC_CONSTEXPR_REMOVED": HeaderTrial(
         "_Z4cubei",
