@@ -114,6 +114,7 @@ tests/test_castxml_schema_completeness.py
 tests/test_castxml_var_access_value.py
 tests/test_change_catalog_dimensions.py
 tests/test_change_entity_id_carrier.py
+tests/test_changed_detector_mutation_gaps.py
 tests/test_changekind_completeness.py
 tests/test_changekind_coverage.py
 tests/test_changekind_decision_catalog.py

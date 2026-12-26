@@ -323,11 +323,8 @@ def _detect_newly_deleted_functions(
     drift_old_by_new_key = ctor_dtor_drift_old_by_new_key(
         old_all, new_all, (old_snapshot, new_snapshot)
     )
-    new_elf = getattr(new_snapshot, "elf", None)
-    exported = exported_symbol_names(new_elf, FUNCTION_SYMBOL_TYPES)
-    old_exported = exported_symbol_names(
-        getattr(old_snapshot, "elf", None), FUNCTION_SYMBOL_TYPES
-    )
+    exported = exported_symbol_names(new_snapshot.elf, FUNCTION_SYMBOL_TYPES)
+    old_exported = exported_symbol_names(old_snapshot.elf, FUNCTION_SYMBOL_TYPES)
     # "Not exported now and not exported before" is a proven absence only
     # where each side's table was read (I4, ``export_table_covered``): a
     # read table's empty *function* export set is authoritative (a
@@ -820,7 +817,6 @@ def _check_method_access_changes(
             old_index.entity_for(f_old),
             new_index.entity_for(f_new),
             entity_id=f_old.entity_id or f_new.entity_id,
-            is_variable=False,
         )
     return changes
 
