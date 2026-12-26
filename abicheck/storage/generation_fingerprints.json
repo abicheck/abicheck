@@ -310,7 +310,7 @@
       "abicheck/extract/headers/clang/template_instances.py": "01eecef9b69058269e4d550a219604c4ee8d1c8519f4f3de39f01577ccbb4ba3",
       "abicheck/extract/headers/clang/template_layout.py": "1c47810b77ff02037d117ee1818ba2be9277d3ecfde26de54ff45aa304d01798",
       "abicheck/extract/headers/clang/template_param_indexes.py": "ecf235a368c854601f5c618eb78ebfd28448e95e091d355aba1b5631d31de1a9",
-      "abicheck/extract/headers/clang/template_rows.py": "7c3047df38088d79a8fc0c66ee59df80ee520da37b09927d43007587f1d84736",
+      "abicheck/extract/headers/clang/template_rows.py": "cd07441a555a40e791fa2c971b7fbff42dc3172ad563100d81f7d3aa70ddf415",
       "abicheck/extract/headers/clang/template_shape.py": "63cd50174a070ce25167d86da533e87c9eef0cc9765a63449a6fe4121e291d8d",
       "abicheck/extract/headers/clang/templates.py": "b1c5101dc2c02bffff6e9314928902601c4029b71398ac13a43cb0f045d0be08",
       "abicheck/extract/headers/clang/trailing_return.py": "8e6866588d3f468374a8c65bc15a4d2b593322792857bb6c48190f03b9323aaa",
@@ -447,10 +447,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "c56f56326d34f1fc05e6507cc18f7197916ff3ba7037e3ea2cdfd30949e6c42c",
+    "fingerprint": "325d69e46e6432805f7b899a5e5437206cea5bab81021b0199bfe6592a36e47a",
     "generation": 150,
     "pending_release": true,
-    "reason": "Canonical slot types and template attributes join the header source-name table."
+    "reason": "partial specialization arguments spell packs and constant parameters one way"
   },
   "resolver": {
     "files": {

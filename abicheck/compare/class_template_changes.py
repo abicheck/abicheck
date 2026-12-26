@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.type_trait_shorthands import expand_trait_aliases
 from .pattern_types import PatternTypes
 from .template_class_patterns import PatternSide, class_pattern_changes
 from .template_declarations import (
@@ -78,10 +79,11 @@ def _pattern_side(side: SourceNameSide) -> PatternSide:
 
 
 def _specialization(symbol: str) -> str:
-    """The partial specialization *symbol* is or belongs to, or ``""``, with
-    its parameters spelled as the list of written specializations does."""
-    name = symbol[: symbol.rfind(">") + 1]
-    return name.replace("type-parameter-0-", "type-param-")
+    """The partial specialization *symbol* is or belongs to, or ``""``, in one
+    spelling: a pattern can keep ``std::is_same_v<T, U>`` where the list of
+    written specializations has ``is_same<T, U>::value``."""
+    name = expand_trait_aliases(symbol[: symbol.rfind(">") + 1])
+    return keys.positional_parameters(name).replace("std::", "")
 
 
 def class_template_changes(
@@ -91,7 +93,7 @@ def class_template_changes(
     whether a name that lost its definition is still declared in another form."""
     modelled = all(keys.SPECIALIZATIONS_MODELLED in s.table for s in (old, new))
     specialized = list(specialization_changes(old, new)) if modelled else []
-    stated = {change.symbol for change in specialized}
+    stated = {_specialization(change.symbol) for change in specialized}
     incomparable = incomparable_classes(old.table, new.table)
     found = [
         change

@@ -17,3 +17,6 @@
   longer `type_removed` when the new headers only stop using it.
 - `glibcxx_dual_abi_changed` no longer appears when a type changed to `std::string`
   from one declared in an inline namespace.
+- An edit of a partial specialization with a constant parameter or a parameter
+  pack, such as `Box<T, N>` or `Node<T, Rest...>`, is reported once. It was
+  reported as two findings under two spellings.
