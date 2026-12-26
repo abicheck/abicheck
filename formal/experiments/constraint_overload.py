@@ -117,9 +117,9 @@ def replay(root: Path, cc: str, backend: str, edition: str, *, reduced: bool):
         )
         static = compare_snapshots(before, after)
         header_findings = sorted((c.kind.value, c.symbol) for c in static.changes)
-        expected_static = (
-            [("concept_constraint_changed", "Preferred")] if release else []
-        )
+        # Another concept is another constraint; a larger bound only tightens it.
+        kind = {1: "concept_constraint_changed", 2: "concept_tightened"}.get(release)
+        expected_static = [(kind, "Preferred")] if kind else []
         if header_findings != expected_static:
             raise ValueError((backend, release, header_findings, expected_static))
         result = compare_snapshots(

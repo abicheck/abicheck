@@ -269,9 +269,15 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     ),
     _E(
         "type_became_opaque",
-        _B,
-        impact="Type became forward-declaration only; old code using sizeof or accessing fields fails.",
-        description_template="Type became opaque (forward-declaration only): {name} — stack allocation no longer possible",
+        _A,
+        impact="The public header no longer defines the type, only declares it. "
+        "Code that creates one, reads a member or names an enumerator does not "
+        "compile any more. A built consumer keeps the size, offsets and values it "
+        "compiled in, and works only while the library keeps them too. Where "
+        "debug information on both sides defines the type, a change is reported "
+        "on its own. Otherwise `layout_unverifiable` says that nobody compared "
+        "them.",
+        description_template="Type became opaque (forward-declaration only): {name} — code that needs its definition no longer compiles",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -509,6 +515,16 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         _B,
         impact="Old code interprets the union member with wrong type layout.",
         description_template="Union field type changed: {name}::{detail}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_DH,),
+    ),
+    _E(
+        "union_first_member_changed",
+        _R,
+        impact="Another member is now declared first in the union. Every member still starts at offset 0, so built consumers are unaffected. A consumer that is rebuilt and writes `{value}` without naming a member initializes the new first member, with a conversion or other bits.",
+        description_template="First member of {name} changed: {old} → {new}",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

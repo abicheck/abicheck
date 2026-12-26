@@ -242,28 +242,28 @@ def _verdict(
 @pytest.mark.parametrize(
     ("before", "after", "verdict", "kind"),
     [
-        ("void *", "handle_t", "COMPATIBLE_WITH_RISK", "abi_equivalent_type_changed"),
-        ("alias_t", "void *", "COMPATIBLE_WITH_RISK", "abi_equivalent_type_changed"),
+        ("void *", "handle_t", "NO_CHANGE", None),
+        ("alias_t", "void *", "NO_CHANGE", None),
         (
             "struct rec *",
             "rec_p",
-            "COMPATIBLE_WITH_RISK",
-            "abi_equivalent_type_changed",
+            "NO_CHANGE",
+            None,
         ),
         ("void *", "rec_p", "BREAKING", "func_params_changed"),
         ("void *", "handle_t *", "BREAKING", "func_params_changed"),
-        ("int", "count_t", "COMPATIBLE_WITH_RISK", "abi_equivalent_type_changed"),
+        ("int", "count_t", "NO_CHANGE", None),
         (
             "void *",
             "nothing_t *",
-            "COMPATIBLE_WITH_RISK",
-            "abi_equivalent_type_changed",
+            "NO_CHANGE",
+            None,
         ),
         (
             "int (*)(int, void *)",
             "cb_t",
-            "COMPATIBLE_WITH_RISK",
-            "abi_equivalent_type_changed",
+            "NO_CHANGE",
+            None,
         ),
         # An alias that carries an attribute is recorded like one that does not.
         ("struct rec *", "rec_t *", "BREAKING", "func_params_changed"),
@@ -277,9 +277,13 @@ def _verdict(
 )
 @pytest.mark.parametrize("language", ["c", "cpp"])
 def test_parameter_respelling_keeps_real_breaks(
-    before: str, after: str, verdict: str, kind: str, language: str
+    before: str, after: str, verdict: str, kind: str | None, language: str
 ) -> None:
-    assert _verdict(before, after, language=language) == (verdict, {kind})
+    """Another name for one type is no change of the slot."""
+    assert _verdict(before, after, language=language) == (
+        verdict,
+        {kind} if kind else set(),
+    )
 
 
 @pytest.mark.parametrize(
@@ -411,7 +415,7 @@ def test_cxx_needs_a_file_scope_declaration(symbol: str, proved: bool) -> None:
         )
 
     verdict = compare(side("1", "void *"), side("2", "handle_t")).verdict.value
-    assert verdict == ("COMPATIBLE_WITH_RISK" if proved else "BREAKING")
+    assert verdict == ("NO_CHANGE" if proved else "BREAKING")
 
 
 _API = """struct payload {{ {member} data; }};
@@ -477,7 +481,7 @@ def test_cli_live_and_stored_agree(tmp_path: Path, backend: str, slot: str) -> N
             *("-o", root / "snapshot.json"),
         )
     for side, code, kinds in (
-        ("same", 0, {"abi_equivalent_type_changed"}),
+        ("same", 0, set()),
         ("bad", 4, None),
     ):
         old, new = tmp_path / "old", tmp_path / side
@@ -567,10 +571,12 @@ def test_a_parameter_has_its_adjusted_type(
 )
 @pytest.mark.parametrize("slot", ["parameter", "result", "variable", "field"])
 @pytest.mark.parametrize("global_scope", [True, False])
-def test_a_cxx_slot_is_proven_only_at_file_scope(
-    before: str, after: str, slot: str, global_scope: bool
+@pytest.mark.parametrize("scoped_aliases", [True, False])
+def test_a_cxx_slot_in_a_scope_needs_the_scope_of_its_aliases(
+    before: str, after: str, slot: str, global_scope: bool, scoped_aliases: bool
 ) -> None:
-    """Inside a C++ namespace the same words can name another type."""
+    """Inside a C++ namespace the same words can name another type, and a
+    snapshot from before schema v25 does not say which scope declares a name."""
 
     def side(version: str, spelling: str) -> AbiSnapshot:
         scope = "" if global_scope else "ns::"
@@ -597,6 +603,7 @@ def test_a_cxx_slot_is_proven_only_at_file_scope(
             library="libdemo.so",
             version=version,
             typedefs=dict(TYPEDEFS),
+            typedefs_qualified=dict(TYPEDEFS) if scoped_aliases else {},
             types=[RecordType(name="rec", kind="struct"), holder],
             functions=[function],
             variables=[variable],
@@ -605,12 +612,10 @@ def test_a_cxx_slot_is_proven_only_at_file_scope(
         )
 
     kinds = {c.kind.value for c in compare(side("1", before), side("2", after)).changes}
-    if global_scope:
-        # Some respellings are recognized earlier and give no finding at all.
-        assert kinds <= {"abi_equivalent_type_changed"}
-        assert kinds or slot in {"parameter", "field"}
-    else:
-        assert "abi_equivalent_type_changed" not in kinds
+    if scoped_aliases or (global_scope and slot != "field"):
+        assert not kinds
+    elif slot != "parameter":  # also proven by the unchanged mangled name
+        assert kinds - {"abi_equivalent_type_changed"}
 
 
 @pytest.mark.parametrize(
@@ -912,4 +917,4 @@ def test_an_option_that_changes_a_type_is_not_called_equivalent(
     assert result.exit_code == (4 if narrow else 0), result.output
     kinds = {c["kind"] for c in json.loads(out.read_text())["changes"]}
     assert ("func_params_changed" in kinds) is narrow
-    assert ("abi_equivalent_type_changed" in kinds) is not narrow
+    assert kinds or not narrow

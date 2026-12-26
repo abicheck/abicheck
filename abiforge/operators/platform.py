@@ -751,6 +751,7 @@ _ALT = (
         "hscale lives only in the header: callers passing an int no longer compile",
         expected=frozenset({"HEADER_ONLY_FUNCTION_PARAMS_CHANGED"}),
         **_SOURCE_BREAK,
+        edit_classes=("inline_function/inline_signature_changed",),
     ),
     _alt(
         "internal_helper_hidden",
@@ -875,6 +876,7 @@ _CXX = (
         "longer compile, built ones carry their own copy",
         expected=frozenset({"INLINE_FUNCTION_REMOVED"}),
         **_SOURCE_BREAK,
+        edit_classes=("inline_function/inline_removed",),
     ),
     _xa(
         "char_param_became_char8",

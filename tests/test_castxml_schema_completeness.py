@@ -219,9 +219,8 @@ class TestFieldDefaultInitializerChanged:
         assert ChangeKind.FIELD_DEFAULT_INITIALIZER_CHANGED in _kinds(r)
         assert r.verdict == Verdict.COMPATIBLE
 
-    def test_initializer_gained_is_not_flagged(self):
-        """Matches PARAM_DEFAULT_VALUE_*'s convention: gaining a default is
-        purely additive and never itself reported."""
+    def test_initializer_gained_is_a_value_change(self):
+        """``Cfg{}`` holds zero before a rebuild and the initializer after it."""
         t_old = RecordType(
             name="Cfg",
             kind="struct",
@@ -236,7 +235,8 @@ class TestFieldDefaultInitializerChanged:
         )
         r = compare(_snap(types=[t_old]), _snap(types=[t_new]))
         assert ChangeKind.FIELD_DEFAULT_INITIALIZER_REMOVED not in _kinds(r)
-        assert ChangeKind.FIELD_DEFAULT_INITIALIZER_CHANGED not in _kinds(r)
+        assert ChangeKind.FIELD_DEFAULT_INITIALIZER_CHANGED in _kinds(r)
+        assert r.verdict == Verdict.COMPATIBLE
 
     def test_skipped_when_not_header_aware(self):
         """Not header-tier-confirmed on both sides: None must not be read as

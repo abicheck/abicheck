@@ -394,13 +394,20 @@ def replay(
             or old.owner != new.owner
         )
         qualifier_changed = old.qualified != new.qualified
+        # A member function pointer that becomes ``const`` holds the same value,
+        # so only a rebuild notices.
+        only_method_const = member_type_changed and old == new._replace(
+            method_const=old.method_const,
+            qualified=old.qualified,
+            spelling=old.spelling,
+        )
         findings = sorted(
             (finding.kind, finding.symbol, finding.old_value, finding.new_value)
             for finding in result.findings
         )
         verdict, expected = "NO_CHANGE", []
         if member_type_changed:
-            verdict = "BREAKING"
+            verdict = "API_BREAK" if only_method_const else "BREAKING"
             expected = [(SIGNATURE_CHANGE, EXPORT, before, after)]
         elif qualifier_changed:
             verdict, kind = (
@@ -421,8 +428,8 @@ def replay(
                 old, new, compiler_family, standard
             )
         # In the by-value replay, the qualifier changes the member type itself.
-        same_frozen_type = not member_type_changed and (
-            indirection != "" or not qualifier_changed
+        same_frozen_type = only_method_const or (
+            not member_type_changed and (indirection != "" or not qualifier_changed)
         )
         frozen = observe_client(paths[old], paths[new]) if same_frozen_type else ()
         expected_frozen = (

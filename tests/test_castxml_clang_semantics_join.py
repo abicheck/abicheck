@@ -268,7 +268,13 @@ def test_semantics_cache_rejects_a_corrupt_fact(field: str, invalid: object) -> 
     assert valid_semantics_sidecar({**sidecar, field: invalid}) is None
 
 
-def test_a_c_parse_that_spells_no_alignment_is_never_joined(tmp_path: Path) -> None:
+def test_a_c_parse_that_spells_no_joined_fact_runs_no_clang(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_process(*args: object, **kwargs: object) -> None:
+        raise AssertionError("clang was run")
+
+    monkeypatch.setattr("subprocess.Popen", no_process)
     header = tmp_path / "api.h"
     header.write_text("int f(void) __THROW;\n")
     root = Element("CastXML")
@@ -279,7 +285,10 @@ def test_a_c_parse_that_spells_no_alignment_is_never_joined(tmp_path: Path) -> N
         gcc_path=None, gcc_prefix=None, gcc_options=None, gcc_option_tokens=(),
         sysroot=None, nostdinc=False, lang="c", extra_hash_dirs=(),
     )  # fmt: skip
-    assert out is root and out.get(SEMANTICS_ATTR) is None
+    # Known and empty: the header spells no attribute either.
+    assert {
+        kind for kind, facts in json.loads(out.get(SEMANTICS_ATTR, "")).items() if facts
+    } == {"source_names"}
 
 
 def _doc(producer: str, functions: list[dict]) -> dict:

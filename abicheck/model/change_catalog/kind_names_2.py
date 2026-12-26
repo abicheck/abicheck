@@ -339,6 +339,13 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ("CONSUMER_PROBE_REJECTED", "consumer_probe_rejected", None),
     ("CONCEPT_TIGHTENED", "concept_tightened", None),
     ("CONCEPT_REMOVED", "concept_removed", None),
+    ("CONCEPT_ADDED", "concept_added", None),
+    (
+        "CLASS_TEMPLATE_SPECIALIZATION_CHANGED",
+        "class_template_specialization_changed",
+        None,
+    ),
+    ("TEMPLATE_PARAMETER_LIST_CHANGED", "template_parameter_list_changed", None),
     ("STATIC_ASSERT_CHANGED", "static_assert_changed", None),
     ("DEDUCTION_GUIDE_SET_CHANGED", "deduction_guide_set_changed", None),
     (
@@ -481,7 +488,22 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     (
         "PUBLIC_MACRO_VALUE_CHANGED",
         "public_macro_value_changed",
-        "Public macro constant changed → API_BREAK. The header preprocessor observes small integers and source replay covers additional definitions.",
+        "Public macro constant or invocation form changed → API_BREAK.",
+    ),
+    (
+        "PUBLIC_MACRO_ADDED",
+        "public_macro_added",
+        "new public macro, object-like or function-like → COMPATIBLE",
+    ),
+    (
+        "PUBLIC_MACRO_EXPANSION_CHANGED",
+        "public_macro_expansion_changed",
+        "public macro expands to other text whose effect on a use is not proved → RISK",
+    ),
+    (
+        "PUBLIC_MACRO_VERSION_CHANGED",
+        "public_macro_version_changed",
+        "the library's own release-number macro changed → COMPATIBLE",
     ),
     (
         "DEFAULT_ARGUMENT_CHANGED",

@@ -87,6 +87,7 @@ ROWS: tuple[GuidanceRow, ...] = (
         "Restore the specifier, or announce the source break and release it as a new major version.",
         (
             "func_became_final",
+            "func_became_consteval",
             "func_constexpr_removed",
             "func_virtual_noexcept_added",
             "ctor_explicit_added",
@@ -145,6 +146,9 @@ ROWS: tuple[GuidanceRow, ...] = (
             "ctor_explicit_removed",
             "ctor_explicit_condition_changed",
             "variable_template_pattern_changed",
+            "class_template_specialization_changed",
+            "function_template_specialization_added",
+            "initializer_list_constructor_added",
         ),
     ),
     (
@@ -270,7 +274,10 @@ ROWS: tuple[GuidanceRow, ...] = (
             "var_added_elf_only",
             "var_export_added",
             "type_added",
+            "concept_added",
             "constant_added",
+            "public_macro_added",
+            "public_header_added",
             "typedef_added",
             "hidden_friend_added",
             "type_field_added_compatible",

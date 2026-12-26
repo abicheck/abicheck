@@ -30,7 +30,7 @@ RANK_CHANGED = SyclHeaderEdit(
     _HEADER.replace("RANK", "2"),
     _HEADER.replace("RANK", "3"),
     _CLIENT,
-    ("header_only_function_params_changed", "template_param_type_changed"),
+    ("header_only_function_params_changed",),
     ("sycl::int4, 2,", "sycl::int4, 3,"),
     persist=True,
 )
@@ -39,6 +39,7 @@ BODY_ONLY = replace(
     RANK_CHANGED,
     name="device_unsampled_image_accessor_body_changed",
     new=RANK_CHANGED.old.replace("accessor.size()", "accessor.size() + 0"),
-    expected=(),
+    expected=("template_body_changed",),
+    expected_verdict="COMPATIBLE_WITH_RISK",
     client_edit=None,
 )

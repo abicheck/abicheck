@@ -64,6 +64,12 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.CONCEPT_CONSTRAINT_CHANGED,
     # tests/test_concept_constraints_l2.py
     ChangeKind.CONCEPT_REMOVED,
+    ChangeKind.CONCEPT_ADDED,
+    # tests/test_template_declarations_integration.py
+    ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED,
+    ChangeKind.FUNCTION_TEMPLATE_SPECIALIZATION_ADDED,
+    ChangeKind.INITIALIZER_LIST_CONSTRUCTOR_ADDED,
+    ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
     ChangeKind.STATIC_ASSERT_CHANGED,
     # tests/test_deduction_guides_cli.py
     ChangeKind.DEDUCTION_GUIDE_SET_CHANGED,
@@ -174,6 +180,14 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.PUBLIC_TYPEDEF_TARGET_CHANGED,
     # L4 source-replay removals / constexpr body — tests/test_l3l4l5_new_kinds.py.
     ChangeKind.PUBLIC_MACRO_REMOVED,
+    ChangeKind.PUBLIC_HEADER_ADDED,  # test_public_header_files.py
+    ChangeKind.PUBLIC_HEADER_REMOVED,
+    ChangeKind.PUBLIC_INCLUDE_REMOVED,
+    ChangeKind.FOREIGN_INCLUDE_REMOVED,
+    ChangeKind.FUNC_BECAME_CONSTEVAL,  # test_language_construct_edits_integration.py
+    ChangeKind.PUBLIC_MACRO_ADDED,
+    ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
+    ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
     ChangeKind.INLINE_FUNCTION_REMOVED,
     ChangeKind.PUBLIC_TYPEDEF_REMOVED,
     # ADR-038 C.8 fact-set/coverage — tests/test_fact_set.py.
@@ -303,6 +317,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.UNION_FIELD_ADDED,
     ChangeKind.UNION_FIELD_REMOVED,
     ChangeKind.UNION_FIELD_TYPE_CHANGED,
+    ChangeKind.UNION_FIRST_MEMBER_CHANGED,  # test_union_alternatives.py
     ChangeKind.USED_RESERVED_FIELD,
     ChangeKind.VAR_ACCESS_CHANGED,
     ChangeKind.VAR_ACCESS_WIDENED,

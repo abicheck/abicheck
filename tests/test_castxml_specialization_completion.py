@@ -76,6 +76,31 @@ CASES = {
         "int f(Arr<char, 4> *);",
         "Arr<char, 4>",
     ),
+    # The parenthesis is the argument's, not that of an unnamed entity.
+    "function_pointer_argument": (
+        _ONE,
+        _TWO,
+        "int f(Box<int (*)(int)> *);",
+        "Box<int (*)(int)>",
+    ),
+    "member_function_pointer_argument": (
+        _ONE,
+        _TWO,
+        "struct Has { int get(int) const; }; int f(Box<int (Has::*)(int) const> *);",
+        "Box<int (Has::*)(int) const>",
+    ),
+    "nullptr_argument": (
+        _ONE,
+        _TWO,
+        "int f(Box<decltype(nullptr)> *);",
+        "Box<decltype(nullptr)>",
+    ),
+    "function_type_argument": (
+        "template <class T> struct Slot { T *value; };\n",
+        "template <class T> struct Slot { long head; T *value; };\n",
+        "int f(Slot<void (int, char)> *);",
+        "Slot<void (int, char)>",
+    ),
     "reached_through_another": (
         _ONE + "template <class T> struct Hold { Box<T> *box; };\n",
         _TWO + "template <class T> struct Hold { Box<T> *box; };\n",

@@ -18,7 +18,7 @@ from abiforge.run.sycl_toolchains import SyclToolchain, record
 
 _PARAMS = "header_only_function_params_changed"
 _REMOVED = "inline_function_removed"
-_TEMPLATE_PARAM = "template_param_type_changed"
+_BODY = "template_body_changed"
 
 _REDUCTION = """template <class Buffer, class Handler, class Op>
 inline auto make_reduction(Buffer &buffer, Handler &h, Op op) {
@@ -255,6 +255,9 @@ class SyclHeaderEdit:
     expected_verdict: str | None = None
     persist: bool = False
     finding_symbol: str | None = None
+    #: The body names the edited type as well. An older Clang does not record the
+    #: template arguments of a dependent call, so the finding on it may be missing.
+    body_too: bool = False
 
 
 def _atomic_capability_edit(owner: str) -> SyclHeaderEdit:
@@ -678,7 +681,7 @@ void load(sycl::queue &q, int *in, int *out) {
     });
 }
 """,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("load_sample(global_ptr)", "load_sample(local_ptr)"),
     ),
     SyclHeaderEdit(
@@ -698,8 +701,9 @@ void load(sycl::queue &q, int *in, int *out) {
     });
 }
 """,
-        ("func_return_changed", "template_return_type_changed"),
+        ("func_return_changed",),
         ("global_space", "generic_space"),
+        body_too=True,
     ),
     SyclHeaderEdit(
         "multi_ptr_decoration_changed",
@@ -717,7 +721,7 @@ void copy(sycl::queue &q, int *in, int *out) {
     });
 }
 """,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("sycl::access::decorated::no", "sycl::access::decorated::yes"),
     ),
     SyclHeaderEdit(
@@ -728,9 +732,10 @@ void copy(sycl::queue &q, int *in, int *out) {
         _MULTI_PTR_READ_CLIENT.replace(
             "*out = *make_pointer(in);", "*make_pointer(in) = 23;"
         ),
-        ("func_return_changed", "template_return_type_changed"),
+        ("func_return_changed",),
         ("*make_pointer(in) = 23;", "*out = *make_pointer(in);"),
         persist=True,
+        body_too=True,
     ),
     SyclHeaderEdit(
         "multi_ptr_return_element_const_respelling",
@@ -769,8 +774,9 @@ void load(sycl::queue &q, int *in, int *out) {
     });
 }
 """,
-        ("func_return_changed", "template_return_type_changed"),
+        ("func_return_changed",),
         ("source = global_ptr", "source = local_ptr"),
+        body_too=True,
     ),
     SyclHeaderEdit(
         "atomic_ref_default_order_changed",
@@ -780,7 +786,7 @@ void load(sycl::queue &q, int *in, int *out) {
             "sycl::memory_order>(0)", "sycl::memory_order>(4)"
         ),  # acq_rel
         _ATOMIC_REF_CLIENT,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("sycl::memory_order::relaxed", "sycl::memory_order::acq_rel"),
     ),
     SyclHeaderEdit(
@@ -791,7 +797,7 @@ void load(sycl::queue &q, int *in, int *out) {
             "sycl::memory_scope>(3)", "sycl::memory_scope>(2)"
         ),  # work_group
         _ATOMIC_REF_CLIENT,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("sycl::memory_scope::device", "sycl::memory_scope::work_group"),
     ),
     SyclHeaderEdit(
@@ -802,7 +808,7 @@ void load(sycl::queue &q, int *in, int *out) {
             "sycl::access::address_space>(1)", "sycl::access::address_space>(4)"
         ),  # generic_space
         _ATOMIC_REF_CLIENT,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         (
             "sycl::access::address_space::global_space",
             "sycl::access::address_space::generic_space",
@@ -885,8 +891,9 @@ void use_array(sycl::queue &q, int *out) {
     });
 }
 """,
-        ("func_return_changed", "template_return_type_changed"),
+        ("func_return_changed",),
         ("sycl::marray<int, 4>", "sycl::marray<int, 8>"),
+        body_too=True,
     ),
     SyclHeaderEdit(
         "vec_parameter_width_changed",
@@ -900,7 +907,7 @@ void use_vec(sycl::queue &q, int *out) {
     });
 }
 """,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("sycl::vec<int, 4>", "sycl::vec<int, 8>"),
     ),
     SyclHeaderEdit(
@@ -921,6 +928,7 @@ void test_half(sycl::queue &q, float *out) {
 """,
         ("func_return_changed",),
         ("decltype(value), sycl::half", "decltype(value), float"),
+        body_too=True,
     ),
     SyclHeaderEdit(
         "explicit_vector_swizzle_removed",
@@ -978,7 +986,7 @@ unsigned count_pixels(const sycl::sampled_image<2> &image) {
     return sampled_pixel_count(image);
 }
 """,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("sycl::sampled_image<2>", "sycl::sampled_image<3>"),
     ),
     SyclHeaderEdit(
@@ -992,7 +1000,7 @@ sycl::int4 read_pixel(
     return read_host_pixel(image);
 }
 """,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("sycl::access_mode::read>", "sycl::access_mode::read_write>"),
     ),
     SyclHeaderEdit(
@@ -1055,7 +1063,7 @@ void fetch(sycl::queue &q, sycl::buffer<int, 1> &buffer, int *out) {
     });
 }
 """,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         ("sycl::access_mode::read>", "sycl::access_mode::read_write>"),
     ),
     SyclHeaderEdit(
@@ -1073,7 +1081,7 @@ void extent(sycl::queue &q, unsigned *out) {
     });
 }
 """,
-        (_PARAMS, _TEMPLATE_PARAM),
+        (_PARAMS,),
         (
             "sycl::local_accessor<int, 1> values(sycl::range<1>(2), h)",
             "sycl::local_accessor<int, 2> values(sycl::range<2>(1, 2), h)",
@@ -1343,7 +1351,8 @@ def judge_header(
         return [f"provider failed to build: {built.stderr[-2000:]}"]
 
     expected = set(edit.expected)
-    accepts = {"old": True, "new": not expected}
+    # A client compiles against another body.
+    accepts = {"old": True, "new": expected <= {_BODY}}
     contexts = ("host", "device") if edit.device_only else ("host",)
     snapshots = {context: {} for context in contexts}
     problems = []
@@ -1401,6 +1410,8 @@ def judge_header(
         for finding in result.findings
         if finding.symbol == symbol or finding.symbol.startswith(f"{symbol}(")
     }
+    if edit.body_too:
+        actual.discard(_BODY)
     verdict = edit.expected_verdict or ("API_BREAK" if expected else "NO_CHANGE")
     if actual != expected or result.verdict != verdict:
         problems.append(

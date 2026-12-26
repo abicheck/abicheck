@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import re
 
+from .compare.reexported_names import reexported_names
 from .compare.type_map_pair import TypeMap
 from .model import (
     AbiSnapshot,
@@ -55,7 +56,8 @@ from .type_reachability import directly_referenced_stdlib_types
 #: separately as ``USED_RESERVED_FIELD``) and the ABICC-parity
 #: ``_diff_reserved_fields`` detector itself.
 _RESERVED_FIELD_RE = re.compile(
-    r"^_{0,2}(reserved|pad|padding|spare|unused|mbz|fill|filler)\d*$",
+    r"^_{0,2}(?:(?:[a-z]+_){0,2}(?:reserved|pad|padding|spare|unused|p?dummy)"
+    r"|mbz|fill|filler)_?\d*(?:b|bits?\d*)?$",
     re.IGNORECASE,
 )
 
@@ -66,15 +68,18 @@ def _is_reserved_field_name(name: str) -> bool:
 
 #: Registered name heuristic (design-hardening Phase 5): a placeholder field
 #: name only *lowers* -- a reserved->real rename becomes the compatible
-#: ``used_reserved_field`` instead of a removal plus an addition, and
-#: ``_diff_reserved_fields`` requires the field's offset and size unchanged.
+#: ``used_reserved_field`` instead of a removal plus an addition, and only when
+#: the new member lies inside the reserved bytes (``compare.member_moves``,
+#: ``_diff_reserved_fields``).
 RESERVED_FIELD = register_name_heuristic(
     "reserved_field",
     owner=__name__,
     effect=NameHeuristicEffect.LOWER_CONFIDENCE,
     lowers_from=(
+        "FIELD_BITFIELD_CHANGED",
         "FIELD_RENAMED",
         "STRUCT_FIELD_REMOVED",
+        "TYPE_FIELD_OFFSET_CHANGED",
         "TYPE_FIELD_REMOVED",
         "TYPE_FIELD_TYPE_CHANGED",
     ),
@@ -129,12 +134,15 @@ def surface_type_maps(
 
     def side(snap: AbiSnapshot) -> TypeMap[RecordType]:
         return build_type_map(
-            t
-            for t in snap.declarations.types
-            if not (records_only and t.is_union)
-            and _is_abi_surface_type(
-                t, exclude_stdlib=excl, directly_referenced=directly_referenced
-            )
+            (
+                t
+                for t in snap.declarations.types
+                if not (records_only and t.is_union)
+                and _is_abi_surface_type(
+                    t, exclude_stdlib=excl, directly_referenced=directly_referenced
+                )
+            ),
+            reexported_names(snap),
         )
 
     return side(old), side(new)

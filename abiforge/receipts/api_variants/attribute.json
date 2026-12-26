@@ -1,0 +1,26 @@
+{
+ "attribute/format_added": {
+  "digest": "15646637f452f72a",
+  "instances": 9,
+  "measured": [
+   "attribute/format_added,-,format_check_gained,-,global,-,c++17"
+  ],
+  "open": {}
+ },
+ "attribute/nodiscard_added": {
+  "digest": "7fff04dedb77649a",
+  "instances": 4,
+  "measured": [
+   "attribute/nodiscard_added,-,methods_became_nodiscard,-,namespace,-,c++20"
+  ],
+  "open": {}
+ },
+ "attribute/noreturn_removed": {
+  "digest": "035820c11950054b",
+  "instances": 6,
+  "measured": [
+   "attribute/noreturn_removed,-,noreturn_withdrawn,-,global,-,c++20"
+  ],
+  "open": {}
+ }
+}

@@ -227,8 +227,10 @@ def diff_by_key(
 # compare/type_map_pair.py; build/lookup helpers stay here ──
 
 
-def build_type_map(types: Iterable[Q]) -> TypeMap[Q]:
-    return TypeMap(types)
+def build_type_map(
+    types: Iterable[Q], reexported: Mapping[str, str] | None = None
+) -> TypeMap[Q]:
+    return TypeMap(types, reexported)
 
 
 def typedef_diff_maps(

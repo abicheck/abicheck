@@ -42,6 +42,7 @@ from .model.castxml_spelling_artifacts import is_castxml_opaque_function_type
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_status import Confidence
 from .model.fundamental_type import FUNDAMENTAL_KEYWORDS, is_fundamental_type_spelling
+from .model.source_name_table import TEMPLATE_ALIAS, family_rows
 from .model.surface_facts import in_public_surface
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 from .policy.public_use_index import (
@@ -91,10 +92,7 @@ _FUNC_PTR_RE = re.compile(r"\(\s*\*\s*\)|\(\s*\*[^)]*\)\s*\(")
 
 
 def _is_pointer(type_str: str) -> bool:
-    """Whether the type itself has a pointer, not one of its template arguments
-    (``std::iterator_traits<const T *>`` is a class)."""
-    if "*" not in type_str or "<" not in type_str:
-        return "*" in type_str
+    """Whether the type has a pointer outside its template arguments."""
     depth = 0
     for char in type_str:
         if char == "*" and depth == 0:
@@ -222,7 +220,15 @@ def _resolve_pointee(
 def _recognise_handle(graph: SurfaceGraph) -> dict[str, IdiomTag]:
     out: dict[str, IdiomTag] = {}
     c_profile = graph.snapshot.language_profile == "c"
+    # ``template <class T> using P = T *`` points to an argument, not a token.
+    templates = {
+        spelled
+        for name in family_rows(graph.snapshot.cxx_source_names or {}, TEMPLATE_ALIAS)
+        for spelled in (name, name.rpartition("::")[2])
+    }
     for alias, target in sorted(graph.snapshot.declarations.typedefs.items()):
+        if alias in templates:
+            continue
         t = target.strip()
         # A function-pointer typedef is a callback, never an opaque token --
         # including castxml's pre-generation-16 ``FunctionType*`` spelling,
@@ -419,11 +425,11 @@ class AntiPattern:
 #: one), plus ``std::max_align_t`` (``::max_align_t`` from ``<stddef.h>``: a
 #: struct on glibc, ``long double`` on libc++, laid out by the platform C ABI
 #: either way): passing them by value crosses no C++ library type, so clang's
-#: as-written ``std::size_t`` must read like castxml's ``unsigned long``.
+#: as-written ``std::size_t`` must read like castxml's ``unsigned long``, also
+#: as an argument of the library's own template (``Slot<std::nullptr_t>``).
 _STD_SCALAR_ALIAS_RE = re.compile(
-    r"^(?:const\s+|volatile\s+)*(?:::)?std::(?:size_t|ptrdiff_t|nullptr_t|max_align_t|streamsize|streamoff"
-    r"|byte|u?int(?:_least|_fast)?(?:8|16|32|64)_t|u?intmax_t|u?intptr_t)"
-    r"(?:\s+const|\s+volatile)*$"
+    r"(?<![\w:])(?:::)?std::(?:size_t|ptrdiff_t|nullptr_t|max_align_t|streamsize|streamoff"
+    r"|byte|u?int(?:_least|_fast)?(?:8|16|32|64)_t|u?intmax_t|u?intptr_t)(?![\w:])"
 )
 
 
@@ -434,7 +440,7 @@ def _is_std_by_value(type_str: str, pointer_depth: int, kind: ParamKind) -> bool
     the boundary); it is passing/returning the container itself that is fragile.
     A ``std::`` alias of a fundamental type is not a library type at all.
     """
-    if "std::" not in type_str or _STD_SCALAR_ALIAS_RE.match(type_str.strip()):
+    if "std::" not in _STD_SCALAR_ALIAS_RE.sub("", type_str):
         return False
     if pointer_depth >= 1 or _is_pointer(type_str) or "&" in type_str:
         return False

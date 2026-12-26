@@ -368,3 +368,72 @@ def access_level(el: Element) -> AccessLevel:
     if raw == "private":
         return AccessLevel.PRIVATE
     return AccessLevel.PUBLIC
+
+
+_RECORD_TAGS = ("Class", "Struct", "Union")
+
+
+def _mentioned_types(ctx: CastxmlParserContext, el: Element) -> set[str]:
+    """The classes and typedefs *el*'s own type is made of, by id."""
+    found: set[str] = set()
+    pending = [el]
+    while pending:
+        node = pending.pop()
+        attributes = [node.get(key, "") for key in ("type", "returns", "basetype")]
+        attributes += [a.get("type", "") for a in node.findall("Argument")]
+        for reference in attributes:
+            # A qualified type's id is its target's with the qualifiers after it.
+            target = ctx.id_map.get(reference)
+            if target is None:
+                target = ctx.id_map.get(reference.rstrip("crv"))
+            ident = target.get("id", "") if target is not None else ""
+            if target is not None and ident not in found:
+                found.add(ident)
+                if target.tag not in _RECORD_TAGS:
+                    pending.append(target)
+    return found
+
+
+def _handed_out(ctx: CastxmlParserContext, private: Element) -> bool:
+    """Whether a member a caller may use, or a friend, gives it an object, a
+    reference or another name of the *private* member class: ``auto`` then
+    copies and destroys what the caller cannot name."""
+    ident, leaf = private.get("id", ""), private.get("name", "")
+    if ident in ctx.handed_out_cache:
+        return ctx.handed_out_cache[ident]
+    named = re.compile(rf"\b{re.escape(leaf)}\b")
+    pending = [ctx.id_map.get(private.get("context", ""))]
+    answer = False
+    while pending and not answer:
+        scope = pending.pop()
+        if scope is None:
+            continue
+        references = scope.get("members", "").split()
+        references += scope.get("befriending", "").split()
+        for member in map(ctx.id_map.get, references):
+            # An element without children is false, so only None is tested.
+            if member is None or access_level(member) is AccessLevel.PRIVATE:
+                continue
+            if member.tag in _RECORD_TAGS:
+                pending.append(member)
+                continue
+            mentioned = _mentioned_types(ctx, member)
+            if ident in mentioned or any(
+                # An instance names its arguments and links to none of them.
+                "<" in (text := ctx.id_map[m].get("name", "")) and named.search(text)
+                for m in mentioned
+            ):
+                answer = True
+                break
+    ctx.handed_out_cache[ident] = answer
+    return answer
+
+
+def in_private_class(ctx: CastxmlParserContext, el: Element) -> bool:
+    """Whether *el* is a member of a class only another class's members use."""
+    owner = ctx.id_map.get(el.get("context", ""))
+    while owner is not None and owner.tag in _RECORD_TAGS:
+        if access_level(owner) is AccessLevel.PRIVATE:
+            return not _handed_out(ctx, owner)
+        owner = ctx.id_map.get(owner.get("context", ""))
+    return False

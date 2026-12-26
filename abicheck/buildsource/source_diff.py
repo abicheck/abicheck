@@ -30,7 +30,9 @@ binary break.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
+from ..compare.source_macro_diff import Declared, changed_macros, removed_macros
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .concept_diff import diff_concepts as _diff_concepts
@@ -307,8 +309,12 @@ def _revision_mismatch_coverage(old: SourceAbiSurface, new: SourceAbiSurface) ->
     )
 
 
-def diff_source_abi(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Change]:
+def diff_source_abi(
+    old: SourceAbiSurface, new: SourceAbiSurface, declared: Declared = ({}, {})
+) -> list[Change]:
     """Return source-replay findings for the old→new source-surface transition.
+
+    *declared* names what the header tier saw declared in the headers of each side.
 
     The result is an ordinary list of :class:`Change` objects ready to fold into
     a ``DiffResult`` and run through the existing verdict/policy pipeline.
@@ -328,7 +334,7 @@ def diff_source_abi(old: SourceAbiSurface, new: SourceAbiSurface) -> list[Change
     changes.extend(_diff_fact_coverage(old, new, compat))
     changes.extend(_diff_generated(old, new, compat))
     changes.extend(_diff_typedefs(old, new, compat))
-    changes.extend(_diff_macros(old, new, compat))
+    changes.extend(_diff_macros(old, new, compat, declared))
     changes.extend(_diff_concepts(old, new, _loc))
     changes.extend(_diff_declarations(old, new))
     changes.extend(_diff_inline_bodies(old, new, compat))
@@ -518,65 +524,24 @@ def _diff_typedefs(
 
 
 def _diff_macros(
-    old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
+    old: SourceAbiSurface,
+    new: SourceAbiSurface,
+    compat: FactCompatibility,
+    declared: Declared,
 ) -> list[Change]:
     """Compare public macro replacements and invocation forms on comparable surfaces."""
-    old_m = _by_identity(old.reachable_macros)
-    new_m = _by_identity(new.reachable_macros)
-    changes: list[Change] = []
-    for key in (
-        sorted(set(old_m) & set(new_m)) if compat.structured_content_comparable else ()
-    ):
-        ov, nv = old_m[key], new_m[key]
-        name = nv.qualified_name
-        before, after = ov.value, nv.value
-        old_form, new_form = (
-            ov.relations.get("macro_form"),
-            nv.relations.get("macro_form"),
-        )
-        if old_form and new_form and old_form != new_form:
-            before, after = f"{old_form}: {before}", f"{new_form}: {after}"
-        if before != after:
-            changes.append(
-                Change(
-                    kind=ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
-                    symbol=name,
-                    description=(
-                        f"Public macro {name!r} value changed: "
-                        f"{before!r} -> {after!r}. Consumers that baked in "
-                        "the old value must be recompiled against the new headers."
-                    ),
-                    old_value=before,
-                    new_value=after,
-                    source_location=_loc(nv),
-                )
-            )
+    found = []
+    if compat.structured_content_comparable:
+        found = changed_macros(old, new, declared)
     # A removal needs comparable surfaces and affirmative new-side facts.
     # Missing extraction on the replacement cannot establish disappearance.
-    for key in (
-        sorted(set(old_m) - set(new_m))
-        if _surface_has_facts(new)
+    if (
+        _surface_has_facts(new)
         and compat.structured_facts_comparable
         and source_families_allow_absence(new, "macros")
-        else []
     ):
-        ov = old_m[key]
-        name = ov.qualified_name
-        changes.append(
-            Change(
-                kind=ChangeKind.PUBLIC_MACRO_REMOVED,
-                symbol=name,
-                description=(
-                    f"Public macro {name!r} was removed from the headers. Source "
-                    "that referenced it no longer compiles; there is no binary "
-                    "footprint."
-                ),
-                old_value=ov.value,
-                new_value="",
-                source_location=_loc(ov),
-            )
-        )
-    return changes
+        found += removed_macros(old, new, declared)
+    return [replace(change, source_location=_loc(entity)) for entity, change in found]
 
 
 # -- declarations: default args, constexpr, generated headers ----------------

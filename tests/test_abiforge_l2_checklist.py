@@ -17,6 +17,12 @@ from abiforge.operators import matrix
 from abiforge.run import l2_checklist as runner, l2_checklist_elf as elf
 
 CLEAN = Observation("NO_CHANGE", ())
+#: The three witnesses that break no client compiled against the old release.
+MILDER = {
+    "SYMBOL_VERSION_DEFINED_REMOVED": "COMPATIBLE_WITH_RISK",
+    "HANDLE_TYPE_CHANGED": "API_BREAK",
+    "OPAQUE_INVARIANT_BROKEN": "COMPATIBLE_WITH_RISK",
+}
 HOST = Toolchain("gcc", 14, "gcc", "g++")
 
 
@@ -29,7 +35,7 @@ def test_fixed_denominator_and_registry_ground_truth(
 ) -> None:
     c, cpp = _profile("c"), _profile("c++")
     model.check_inventory(c, cpp)
-    assert len(model.targets()) == 102
+    assert len(model.targets()) == 101
     assert not model.REGISTRY.keys() & model.NATIVE.keys()
     assert {
         t.edit for t in model.targets().values() if t.seed == "elf"
@@ -110,11 +116,7 @@ def test_every_witness_needs_the_right_finding_and_control(
     kind: str, backend: str
 ) -> None:
     alternate = model.alternatives(backend).get(kind)
-    verdict = (
-        "COMPATIBLE_WITH_RISK"
-        if kind == "SYMBOL_VERSION_DEFINED_REMOVED"
-        else "BREAKING"
-    )
+    verdict = MILDER.get(kind, "BREAKING")
     found = Observation(verdict, _witness(kind, backend))
     first, *rest = found.findings
     status, reason = assess(kind, backend, found, CLEAN)
@@ -172,7 +174,7 @@ def test_failed_build_retains_each_affected_obligation(
     monkeypatch.setattr(runner, "_registry_pair", unavailable)
     monkeypatch.setattr(elf, "replay", unavailable)
     report = runner.audit(tmp_path, "castxml")
-    assert report["counts"] == {"failed": 102}
+    assert report["counts"] == {"failed": 101}
     assert report["diagnostics"]["VAR_REMOVED_ELF_ONLY"]["case"] == "elf/unlisted"
     assert report["diagnostics"]["FUNC_REMOVED_ELF_ONLY"]["case"] == "elf/unlisted"
     assert all(

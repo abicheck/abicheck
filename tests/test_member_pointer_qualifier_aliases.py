@@ -220,12 +220,14 @@ def test_member_pointer_qualifier_alias_live_and_saved(
         category_changed = before.indirection != after.indirection
         if (
             category_changed
-            or before.method_const != after.method_const
             or before.array_bounds != after.array_bounds
             or before.field_type != after.field_type
             or before.owner != after.owner
         ):
             kind, verdict, code = SIGNATURE_CHANGE, "BREAKING", 4
+        elif before.method_const != after.method_const:
+            # The pointer holds the same value; only a rebuild notices.
+            kind, verdict, code = SIGNATURE_CHANGE, "API_BREAK", 2
         elif before.qualified:
             kind, verdict, code = QUALIFIER_CHANGE, "API_BREAK", 2
         else:

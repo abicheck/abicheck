@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Restore CastXML omissions backed by a Clang deletion declaration."""
+"""Restore CastXML omissions backed by a Clang declaration."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from os.path import realpath
 from xml.etree.ElementTree import Element
 
 from ....model import Fact, Function
+from ....model.identity import Namespace
 from ....model.source_contract_evidence import (
     CASTXML_DELETED_COMPARISON,
     CASTXML_DELETED_METHOD,
@@ -14,6 +15,7 @@ from ....model.source_contract_evidence import (
 from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
 from ..clang.context import _Decl
+from ..clang.deleted_comparisons import literal_operator
 from ..clang.functions import parse_functions as parse_clang_functions
 from ..scope_segments import record_segment
 from .context import CastxmlParserContext
@@ -38,13 +40,12 @@ def restore_deleted_declarations(
 
     entries = []
     methods: set[str] = set()
+    literals: set[str] = set()
     for scope, file, node in rows:
         if node["mangledName"] in declared:
             continue
-        owner = owners.get("::".join(scope))
         if (
-            owner is None
-            or classify_origin(
+            classify_origin(
                 file,
                 ctx.pub_header_segs,
                 ctx.pub_dir_segs,
@@ -52,6 +53,14 @@ def restore_deleted_declarations(
             )
             is not ScopeOrigin.PUBLIC_HEADER
         ):
+            continue
+        if literal_operator(node):
+            literals.add(node["mangledName"])
+            path = tuple(Namespace(name) for name in scope)
+            entries.append(_Decl(node, tuple(scope), file, "", scope_path=path))
+            continue
+        owner = owners.get("::".join(scope))
+        if owner is None:
             continue
         if node["name"].isidentifier():
             owner_file = ctx.id_map.get(owner.get("file", ""))
@@ -79,6 +88,8 @@ def restore_deleted_declarations(
         default_value=lambda parameter: None,
     )
     for fn in additions:
+        if fn.mangled in literals:
+            continue
         fn.declared_in_headers_fact = Fact.present(
             True,
             producer=CASTXML_DELETED_METHOD

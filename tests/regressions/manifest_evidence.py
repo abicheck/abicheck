@@ -686,6 +686,7 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_special_member_identity.py",
             "tests/test_special_member_identity_integration.py",
+            "tests/test_constructor_pairing.py",
         ),
         axes={
             "variant": ("C1", "C2", "C3", "D0", "D1", "D2"),

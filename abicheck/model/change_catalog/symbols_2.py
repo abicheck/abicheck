@@ -87,6 +87,16 @@ SYMBOLS_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "func_became_consteval",
+        _A,
+        impact="A public function became consteval. Every call must now be a constant expression, so source that passes it a run-time value no longer compiles, and its address cannot be taken.",
+        description_template="Function became consteval: {name}",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "func_constexpr_removed",
         _A,
         impact="A public function lost constexpr. Old source that evaluates a call in a required constant expression can fail to compile.",
