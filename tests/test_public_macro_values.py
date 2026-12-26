@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from _line_markers import in_marker
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.compare.public_macro_constants import (
@@ -587,8 +588,8 @@ def test_a_cut_stream_gives_no_inventory(tmp_path: Path) -> None:
     first, second = tmp_path / "a.h", tmp_path / "b.h"
     first.write_text("#define A 1\n")
     second.write_text("#define B 1\n")
-    begin = f'# 1 "agg.c"\n# 1 "{first}" 1\n#define A 1\n# 2 "agg.c" 2\n'
-    whole = begin + f'# 1 "{second}" 1\n#define B 1\n# 3 "agg.c" 2\n'
+    begin = f'# 1 "agg.c"\n# 1 "{in_marker(first)}" 1\n#define A 1\n# 2 "agg.c" 2\n'
+    whole = begin + f'# 1 "{in_marker(second)}" 1\n#define B 1\n# 3 "agg.c" 2\n'
     payload = observe(whole, first, second)
     assert payload is not None
     assert json.loads(payload).keys() >= {"A", "B"}

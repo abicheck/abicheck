@@ -326,7 +326,7 @@ def _closure_only(xml_in: str, xml_out: str, root: str, seeds_out: str) -> int:
     keep, seeds = ownership_closure(tree.getroot(), [root])
     prune_to(tree.getroot(), keep)
     tree.write(xml_out)
-    Path(seeds_out).write_text(json.dumps({"seeds": seeds}))
+    Path(seeds_out).write_text(json.dumps({"seeds": seeds}), encoding="utf-8")
     return 0
 
 

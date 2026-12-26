@@ -374,7 +374,7 @@ def make_header(src: Path, out_h: Path) -> None:
             return
     if src.suffix == ".c":
         lines = []
-        for line in src.read_text().splitlines():
+        for line in src.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith(("/*", "*", "//")):
                 lines.append(line)
@@ -385,7 +385,7 @@ def make_header(src: Path, out_h: Path) -> None:
                     lines.append(decl + ";")
             elif "}" not in stripped:
                 lines.append(line)
-        out_h.write_text("\n".join(lines))
+        out_h.write_text("\n".join(lines), encoding="utf-8")
 
 
 def _best_h(name: str, bdir_h: Path, src_dir: Path) -> Path:
@@ -1324,7 +1324,8 @@ def run_abicc_xml(
             f"  <version>{ver}</version>\n"
             f"{headers_line}"
             f"  <libs>{so}</libs>\n"
-            f"</descriptor>\n"
+            f"</descriptor>\n",
+            encoding="utf-8",
         )
         return True
 
@@ -1999,14 +2000,16 @@ def _freeze_tools(results: list[dict], tool_names: list[str], out_path: Path) ->
             case_entry = dict(frozen["results_by_case"].get(r["case"], {}))
             case_entry.update(entry)
             frozen["results_by_case"][r["case"]] = case_entry
-    out_path.write_text(json.dumps(frozen, indent=2, sort_keys=True) + "\n")
+    out_path.write_text(
+        json.dumps(frozen, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 def _load_frozen(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return None
 

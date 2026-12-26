@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from _line_markers import in_marker
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.compare.public_macro_constants import diff_public_macro_constants
@@ -103,7 +104,7 @@ def test_public_macro_client(
 def test_only_active_owned_constants(tmp_path: Path) -> None:
     header = tmp_path / "api.h"
     header.write_text("#if !defined(GUARD)\n#define GUARD 1\nint api(void);\n#endif\n")
-    begin = f'# 1 "agg.c"\n#define BUILD 8\n# 1 "{header}" 1\n'
+    begin = f'# 1 "agg.c"\n#define BUILD 8\n# 1 "{in_marker(header)}" 1\n'
     end = '# 2 "agg.c" 2\n'
     body = """#define GUARD 1
 #define API 4
@@ -234,7 +235,7 @@ def test_only_a_conditional_around_the_header_is_its_guard(
     header = tmp_path / "api.h"
     header.write_text(source)
     name = "OPT_A" if "OPT_A" in source else "API_H"
-    text = f'# 1 "a.c"\n# 1 "{header}" 1\n#define {name} 1\n# 2 "a.c" 2\n'
+    text = f'# 1 "a.c"\n# 1 "{in_marker(header)}" 1\n#define {name} 1\n# 2 "a.c" 2\n'
     table = json.loads(observe(text, header) or "{}")
     assert table[name] == value
 
@@ -253,9 +254,9 @@ def test_an_included_header_is_public_when_the_caller_says_so(
         "#ifndef PART_H\n#define PART_H 1\n#define LIMIT 7\nint f;\n#endif\n"
     )
     text = (
-        f'# 1 "a.c"\n# 1 "{header}" 1\n# 1 "{part}" 1{flag}\n'
+        f'# 1 "a.c"\n# 1 "{in_marker(header)}" 1\n# 1 "{in_marker(part)}" 1{flag}\n'
         f"#define PART_H 1\n#define LIMIT 7\nint f;\n"
-        f'# 2 "{header}" 2\n#define OWN 1\n# 2 "a.c" 2\n'
+        f'# 2 "{in_marker(header)}" 2\n#define OWN 1\n# 2 "a.c" 2\n'
     )
     payload = observe(text, header)
     assert payload
@@ -283,12 +284,14 @@ def test_several_headers_make_one_inventory(tmp_path: Path) -> None:
     first.write_text("#define A 1\n")
     second.write_text("#define B 2\n")
     text = (
-        f'# 1 "x.c"\n# 1 "{first}" 1\n#define A 1\n# 2 "x.c" 2\n'
-        f'# 1 "{second}" 1\n#define B 2\n# 3 "x.c" 2\n'
+        f'# 1 "x.c"\n# 1 "{in_marker(first)}" 1\n#define A 1\n# 2 "x.c" 2\n'
+        f'# 1 "{in_marker(second)}" 1\n#define B 2\n# 3 "x.c" 2\n'
     )
     payload = observe(text, first, second)
     assert payload
     table = json.loads(payload)
     assert (table["A"], table["B"]) == ("1", "2")
     # A header the text does not show was not read.
-    assert observe(text.partition(f'# 1 "{second}"')[0], first, second) is None
+    assert (
+        observe(text.partition(f'# 1 "{in_marker(second)}"')[0], first, second) is None
+    )

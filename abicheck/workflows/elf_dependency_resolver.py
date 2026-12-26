@@ -342,8 +342,9 @@ def _seed_root(
     """
     # When a sysroot is active, resolve the binary under it.
     root_path = binary
-    if prefix and binary.is_absolute() and not binary.is_relative_to(Path(prefix)):
-        target_path = Path(prefix) / str(binary).lstrip("/")
+    # `root`, not `is_absolute()`: on Windows `/usr/bin/app` has no drive.
+    if prefix and binary.root and not binary.is_relative_to(Path(prefix)):
+        target_path = Path(_under_prefix(prefix, str(binary)))
         if target_path.is_file():
             root_path = target_path
     root_path = root_path.resolve()
@@ -379,8 +380,14 @@ def _seed_root(
 
 
 def _under_prefix(prefix: str, directory: str) -> str:
-    """Where the walk looks for *directory*: inside the sysroot, when one is set."""
-    return os.path.join(prefix, directory.lstrip("/")) if prefix else directory
+    """Where the walk looks for *directory*: inside the sysroot, when one is set.
+
+    A Windows host spells a target's ``/opt/lib`` as ``\\opt\\lib``. Joined with
+    its leading separator, it would replace the sysroot.
+    """
+    if not prefix:
+        return directory
+    return os.path.join(prefix, directory.lstrip("/" + os.sep))
 
 
 def missing_search_paths(
@@ -438,7 +445,7 @@ def _build_search_order(
 
     # Step 2: LD_LIBRARY_PATH.
     for d in ld_dirs:
-        full = os.path.join(prefix, d.lstrip("/")) if prefix else d
+        full = _under_prefix(prefix, d)
         search.append((full, "ld_library_path"))
 
     # Step 3: DT_RUNPATH — only for direct DT_NEEDED.
@@ -459,7 +466,7 @@ def _build_search_order(
         else _default_dirs_for_triple(_FALLBACK_TRIPLE)
     )
     for d in _dirs:
-        full = os.path.join(prefix, d.lstrip("/")) if prefix else d
+        full = _under_prefix(prefix, d)
         search.append((full, "default"))
 
     # Extra user-specified search paths.

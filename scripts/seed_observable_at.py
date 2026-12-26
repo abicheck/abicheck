@@ -363,7 +363,9 @@ def detector_modules() -> dict[str, set[str]]:
         rel = Path(path).relative_to(REPO / "abicheck").as_posix()
         if rel.startswith("model/change_catalog/") or "/tests/" in rel:
             continue
-        for m in re.finditer(r"ChangeKind\.([A-Z0-9_]+)\b", Path(path).read_text()):
+        for m in re.finditer(
+            r"ChangeKind\.([A-Z0-9_]+)\b", Path(path).read_text(encoding="utf-8")
+        ):
             out[m.group(1).lower()].add(rel)
     return out
 
@@ -648,7 +650,7 @@ def _split_owner(
             (CATALOG / f"{family}.py").write_text(fam_text)
     if not dry_run:
         (CATALOG / f"{sibling_stem}.py").write_text(new_text)
-        path.write_text(owner_text)
+        path.write_text(owner_text, encoding="utf-8")
     return sibling_stem, len(decs)
 
 

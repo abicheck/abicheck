@@ -1,0 +1,9 @@
+### Fixed
+
+- **`deps --root` on a Windows host looks inside the root** — `--search-path`,
+  `--ld-library-path` and the default directories of a target, such as
+  `/opt/lib`, were looked up on the host's own drive instead, so a directory
+  that exists only in the image was refused and its libraries were not found.
+- **Reports and generated sources are read and written as UTF-8 on every
+  host** — `aggregate` read a report in the Windows code page, which garbled or
+  refused one with a non-ASCII name.

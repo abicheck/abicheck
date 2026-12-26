@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy
 import platform
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -38,7 +38,7 @@ REPORT = {
 def _different(change, *, code: int = 4) -> list[str]:
     report = copy.deepcopy(REPORT)
     change(report)
-    roots = (Path("/w"), Path("/elsewhere/w"))
+    roots = (PurePosixPath("/w"), PurePosixPath("/elsewhere/w"))
     return list(
         differences(
             project(Answer(4, REPORT), *roots), project(Answer(code, report), *roots)

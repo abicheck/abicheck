@@ -700,7 +700,7 @@ def _measure_one(n: int, backend: str, repeat: int) -> dict[str, Any]:
 
 def _rss_mib() -> float:
     """This process's resident set, from ``/proc/self/statm``."""
-    with open("/proc/self/statm") as fh:
+    with open("/proc/self/statm", encoding="utf-8") as fh:
         return int(fh.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024)
 
 
@@ -711,7 +711,7 @@ def _peak_rss_mib() -> float:
     sampler under the GIL misses a peak that occurs inside one C-level
     ``json`` call, which is exactly where this step's peak lives.
     """
-    with open("/proc/self/status") as fh:
+    with open("/proc/self/status", encoding="utf-8") as fh:
         for line in fh:
             if line.startswith("VmHWM:"):
                 return int(line.split()[1]) / 1024.0

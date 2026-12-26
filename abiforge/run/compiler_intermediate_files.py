@@ -46,16 +46,17 @@ def _artifact(path: Path, source: str) -> str:
         prefix = stream.read(32)
     if not prefix:
         return "empty"
-    if prefix.lstrip().startswith(b".file") and path.read_text().split() == [
+    if prefix.lstrip().startswith(b".file") and path.read_text(
+        encoding="utf-8"
+    ).split() == [
         ".file",
         '"probe.cc"',
     ]:
         return "incomplete-assembly"
     kind = stage_artifact(path)
-    if (
-        kind == "preprocessed"
-        and source.splitlines()[1].replace("RESULT", "43") not in path.read_text()
-    ):
+    if kind == "preprocessed" and source.splitlines()[1].replace(
+        "RESULT", "43"
+    ) not in path.read_text(encoding="utf-8"):
         raise ValueError(
             f"{path}: preprocessed output does not contain the fixture tokens"
         )

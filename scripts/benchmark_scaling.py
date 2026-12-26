@@ -1830,7 +1830,7 @@ def _run_scenario(
 def _write_json_out(json_out: Path, report: dict[str, object]) -> None:
     """Persist *report* as indented JSON to *json_out*, creating parent dirs."""
     json_out.parent.mkdir(parents=True, exist_ok=True)
-    json_out.write_text(json.dumps(report, indent=2))
+    json_out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\nWrote {json_out}")
 
 

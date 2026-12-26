@@ -10,6 +10,7 @@ parameter types too, and the path starts with the checkout.
 from __future__ import annotations
 
 import itertools
+from pathlib import Path
 
 import pytest
 
@@ -209,6 +210,8 @@ def test_a_same_named_type_whose_layout_changed_is_not_called_unchanged() -> Non
 
 
 def _function(file: str, body: str, mangled: str = "_ZL5clampi") -> SourceEntity:
+    if file.startswith("/"):  # absolute on a host with drive letters too
+        file = Path.cwd().anchor + file[1:]
     placed = internal_declaration(file, body)
     return SourceEntity(
         id="e",

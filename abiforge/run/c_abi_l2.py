@@ -607,7 +607,7 @@ def _check_report(
         f"json={report}",
         expected={"BREAKING": 4, "API_BREAK": 2}.get(verdict, 0),
     )
-    data = json.loads(report.read_text())
+    data = json.loads(report.read_text(encoding="utf-8"))
     changes = {(row["kind"], row["symbol"]) for row in data["changes"]}
     if data["verdict"] != verdict or required - changes or (not required and changes):
         raise ValueError(f"{report}: {data['verdict']}, {sorted(changes)}")
