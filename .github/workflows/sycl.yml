@@ -7,6 +7,8 @@ name: SYCL
 # output through shared code; `ci:full` does not apply here, dispatch does.
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     paths:
       - 'abicheck/**/*sycl*'
@@ -54,6 +56,7 @@ env:
 
 jobs:
   sycl-dpcpp:
+    if: github.event.action != 'closed'
     # SYCL findings on libraries built by the real DPC++ compiler
     # (tests/test_sycl_icpx.py). Its own workflow: the pinned compiler is a ~1 GB
     # conda-forge install, and few pull requests touch what it checks. The

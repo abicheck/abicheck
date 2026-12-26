@@ -27,6 +27,11 @@ LINUX_ELF = ("linux", "elf")
 # Written out from what each edit emits (x86 asm, ``-m``/``-z x86-64-v3``
 # switches, the SysV x86-64 calling convention), not read from the operators.
 X86_ONLY = {
+    # An ms_abi callback behind a macro (abiforge/model/common_c.py).
+    "c_callback_attribute_spelled_out",
+    "c_callback_convention_dropped",
+    "c_callback_macro_renamed",
+    "c_callback_parameter_added",
     # Frozen-client obligations registered for the Linux x86-64 map.
     "array_element_stride_grew",
     "exception_base_became_private",

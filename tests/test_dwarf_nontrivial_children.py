@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 import abicheck.dwarf_advanced as dwa
+import abicheck.extract.dwarf_value_abi_trait as trait
 
 
 class Die:
@@ -38,6 +39,9 @@ class Die:
         name: str = "",
         linkage: str = "",
         defaulted: int | None = None,
+        deleted: int | None = None,
+        virtuality: int | None = None,
+        declaration: int | None = None,
         artificial: int | None = None,
         children: tuple[Any, ...] = (),
     ) -> None:
@@ -54,6 +58,13 @@ class Die:
             self.attributes["DW_AT_defaulted"] = SimpleNamespace(value=defaulted)
         if artificial is not None:
             self.attributes["DW_AT_artificial"] = SimpleNamespace(value=artificial)
+        for key, value in (
+            ("DW_AT_deleted", deleted),
+            ("DW_AT_virtuality", virtuality),
+            ("DW_AT_declaration", declaration),
+        ):
+            if value is not None:
+                self.attributes[key] = SimpleNamespace(value=value)
         self._children = list(children)
 
     def iter_children(self):
@@ -66,7 +77,7 @@ CU = object()
 @pytest.fixture
 def no_type_lookup(monkeypatch):
     """No member resolves to a type unless a test says so."""
-    monkeypatch.setattr(dwa, "_resolve_type_die", lambda die, cu: None)
+    monkeypatch.setattr(trait, "resolve_type_die", lambda die, cu: None)
 
 
 def _check(children, *, class_name: str = "C", cu=CU) -> bool:
@@ -74,29 +85,94 @@ def _check(children, *, class_name: str = "C", cu=CU) -> bool:
     return dwa._check_children_nontrivial(type_die, class_name, None, cu)
 
 
-def test_a_base_class_is_conservatively_non_trivial(no_type_lookup) -> None:
-    assert _check([Die("DW_TAG_inheritance", 1)]) is True
+def _bases_resolve_to(monkeypatch, target) -> None:
+    monkeypatch.setattr(trait, "resolve_type_die", lambda die, cu: target)
+
+
+def test_a_base_class_makes_a_class_non_trivial_when_it_is_itself(monkeypatch) -> None:
+    """Itanium C++ ABI 3.1.2 asks about copy, move and destruction, which a
+    trivial base leaves trivial."""
+    plain = Die("DW_TAG_structure_type", 9)
+    owning = Die(
+        "DW_TAG_structure_type",
+        9,
+        children=(Die("DW_TAG_subprogram", 3, name="~B"),),
+    )
+    for base, expected in ((plain, False), (owning, True)):
+        _bases_resolve_to(monkeypatch, base)
+        assert _check([Die("DW_TAG_inheritance", 1)]) is expected
+
+
+def test_a_virtual_base_or_function_is_non_trivial(monkeypatch) -> None:
+    _bases_resolve_to(monkeypatch, Die("DW_TAG_structure_type", 9))
+    assert _check([Die("DW_TAG_inheritance", 1, virtuality=1)]) is True
+    assert _check([Die("DW_TAG_subprogram", 3, name="f", virtuality=1)]) is True
+
+
+@pytest.mark.parametrize(
+    ("ctors", "nontrivial"),
+    [
+        (({"deleted": 1},), True),
+        (({"deleted": 1}, {"deleted": 1}), True),
+        (({"deleted": 1}, {"defaulted": 1}), False),
+        (({"deleted": 1}, {}), True),
+        (({"defaulted": 1},), False),
+        # Defaulted after the first declaration: user-provided.
+        (({"defaulted": 2},), True),
+    ],
+)
+def test_deleted_and_defaulted_copies(
+    monkeypatch, no_type_lookup, ctors, nontrivial
+) -> None:
+    for module in (dwa, trait):
+        monkeypatch.setattr(module, "is_copy_or_move_ctor", lambda *a: True)
+    children = [
+        Die("DW_TAG_subprogram", 3 + i, name="C", **flags)
+        for i, flags in enumerate(ctors)
+    ]
+    assert _check(children) is nontrivial
+
+
+@pytest.mark.parametrize("tag", ["DW_TAG_inheritance", "DW_TAG_member"])
+def test_a_part_this_unit_only_declares_leaves_the_answer_unknown(
+    monkeypatch, tag
+) -> None:
+    whole = Die("DW_TAG_structure_type", 1, name="C", children=(Die(tag, 2),))
+    for part, unknown in (
+        (Die("DW_TAG_structure_type", 9, declaration=1), True),
+        (Die("DW_TAG_structure_type", 9), False),
+    ):
+        _bases_resolve_to(monkeypatch, part)
+        got = dwa._value_abi_trait_for_type(whole, CU)
+        assert got == (trait.VALUE_ABI_TRAIT_UNKNOWN if unknown else "trivial")
+
+
+def test_an_unresolvable_base_leaves_the_answer_unknown(no_type_lookup) -> None:
+    whole = Die(
+        "DW_TAG_structure_type", 1, name="C", children=(Die("DW_TAG_inheritance", 2),)
+    )
+    assert dwa._value_abi_trait_for_type(whole, CU) == trait.VALUE_ABI_TRAIT_UNKNOWN
 
 
 def test_a_member_of_a_non_trivial_aggregate_makes_the_class_non_trivial(
     monkeypatch,
 ) -> None:
     inner = Die("DW_TAG_structure_type", 9)
-    monkeypatch.setattr(dwa, "_resolve_type_die", lambda die, cu: inner)
+    monkeypatch.setattr(trait, "resolve_type_die", lambda die, cu: inner)
     monkeypatch.setattr(dwa, "_is_nontrivial_aggregate", lambda t, cache, CU: True)
     assert _check([Die("DW_TAG_member", 2)]) is True
 
 
 def test_a_member_of_a_trivial_aggregate_is_not_non_trivial(monkeypatch) -> None:
     inner = Die("DW_TAG_structure_type", 9)
-    monkeypatch.setattr(dwa, "_resolve_type_die", lambda die, cu: inner)
+    monkeypatch.setattr(trait, "resolve_type_die", lambda die, cu: inner)
     monkeypatch.setattr(dwa, "_is_nontrivial_aggregate", lambda t, cache, CU: False)
     assert _check([Die("DW_TAG_member", 2)]) is False
 
 
 def test_a_scalar_member_is_never_non_trivial(monkeypatch) -> None:
     scalar = Die("DW_TAG_base_type", 7)
-    monkeypatch.setattr(dwa, "_resolve_type_die", lambda die, cu: scalar)
+    monkeypatch.setattr(trait, "resolve_type_die", lambda die, cu: scalar)
     called = []
     monkeypatch.setattr(
         dwa, "_is_nontrivial_aggregate", lambda *a, **k: called.append(a) or True
@@ -113,7 +189,7 @@ def test_a_member_without_a_compile_unit_is_not_resolved(monkeypatch) -> None:
     def fail(*_a):
         raise AssertionError("no CU: the member type must not be resolved")
 
-    monkeypatch.setattr(dwa, "_resolve_type_die", fail)
+    monkeypatch.setattr(trait, "resolve_type_die", fail)
     assert _check([Die("DW_TAG_member", 2)], cu=None) is False
 
 
@@ -169,10 +245,10 @@ def test_the_first_non_trivial_child_decides_the_answer(monkeypatch) -> None:
         seen.append(die.offset)
         return None
 
-    monkeypatch.setattr(dwa, "_resolve_type_die", resolve)
+    monkeypatch.setattr(trait, "resolve_type_die", resolve)
     children = [
-        Die("DW_TAG_inheritance", 1),
+        Die("DW_TAG_inheritance", 1, virtuality=1),
         Die("DW_TAG_member", 2),
     ]
     assert _check(children) is True
-    assert seen == [], "a base class decides the answer before any member is resolved"
+    assert seen == [], "a virtual base decides the answer before any member is resolved"

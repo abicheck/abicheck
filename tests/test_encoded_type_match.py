@@ -276,11 +276,15 @@ def test_an_incomplete_specialization_is_unmeasured_only_if_its_template_is_defi
     public: dict[str, bool] | None,
     defined: bool,
 ) -> None:
-    """A template that is only declared stays opaque: ``type_became_opaque``."""
+    """A template that is only declared stays opaque: ``type_became_opaque``.
+
+    A snapshot lists only the library's own templates, so a system header's
+    specialization is unmeasured whatever the listing says."""
     record = _record(origin, opaque=True)
     graph = _graph(*nodes) if nodes else None
     snapshot = _snapshot(record, class_template_defined=public, surface_graph=graph)
-    assert uninstantiated(snapshot, record, _snapshot(record)) is defined
+    unmeasured = defined or origin is ScopeOrigin.SYSTEM_HEADER
+    assert uninstantiated(snapshot, record, _snapshot(record)) is unmeasured
 
 
 @pytest.mark.parametrize(

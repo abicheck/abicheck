@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import re
 
-from ..model.macro_constants import evaluate
 from ..model.macro_definitions import MacroTable
 from ..model.name_heuristics import (
     NameHeuristicEffect,
@@ -85,7 +84,7 @@ def _numbers(name: str, table: MacroTable) -> int | str | None:
     d = table.context(name)
     if d is None or d.params is not None:
         return None
-    constant = evaluate(table.expansion(name), cxx=False)
+    constant = table.constant(name, cxx=False)
     value = None if constant is None else constant.value
     if isinstance(value, str) and value.isdecimal():
         return int(value)

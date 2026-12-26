@@ -44,6 +44,7 @@ from .model import (
     Variable,
     resolved_fact_value,
 )
+from .model.aggregate_spelling import member_type_spellings
 from .model.debug_evidence import debug_info_evidence
 from .model.evidence_status import EvidenceTier
 from .model.execution_cache import request_key
@@ -175,8 +176,8 @@ def _build_type_refs(snap: AbiSnapshot) -> dict[str, frozenset[str]]:
     type_refs: dict[str, frozenset[str]] = {}
     for rec in snap.declarations.types:
         refs: set[str] = set()
-        for f in rec.fields:
-            refs |= _type_identifiers(f.type)
+        for spelling in member_type_spellings(rec):
+            refs |= _type_identifiers(spelling)
         bases = resolved_fact_value(rec.bases_fact, [])
         virtual_bases = resolved_fact_value(rec.virtual_bases_fact, [])
         for base in bases:

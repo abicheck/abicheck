@@ -60,6 +60,7 @@ from ..model.semantic_ir_legacy_adapter import (
 )
 from ..model.special_member_identity import dynamic_exception_types
 from ..model.type_indirection import unresolved_pair_verdict
+from .attribute_grades import gained_grade
 from .declined_comparisons import record_declined
 from .detection_memo import memoized
 from .diagnostic_attributes import grade_lost_attributes
@@ -626,6 +627,7 @@ def _check_contract_attributes_change(
                 detail=", ".join(gained),
                 new_value=", ".join(gained),
                 entity_id=entity_id,
+                effective_verdict=gained_grade(gained),
             )
         )
     if lost:

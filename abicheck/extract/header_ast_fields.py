@@ -72,6 +72,7 @@ from .headers.clang.template_default_entries import (
 )
 from .headers.clang.typedefs import resolved_record_alias_targets
 from .headers.macro_constants import public_macro_constants
+from .headers.resolved_slots import header_resolved_slots, state_enum_field_facts
 from .semantic_normalizer import normalize_header_ast
 
 __all__ = ["AST_SCOPE_ATTRIBUTES", "HeaderAstFields", "PrenormalizedHeaderAst"]
@@ -450,6 +451,8 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     constant_entity_ids = parser.parse_constant_entity_ids()
     defaults, arities, defined = _template_tables(parser, producer)
     lambda_calls = _lambda_call_kinds(parser, producer, typedefs_qualified)
+    slots = header_resolved_slots(parser, producer)
+    state_enum_field_facts(parser, producer, types, enums, slots)
     return HeaderAstFields(
         functions=functions,
         variables=variables,
@@ -464,6 +467,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
         public_record_reexports=_record_reexports(parser, producer),
+        resolved_slot_types=slots,
         castxml_source_contracts=parser_castxml_source_contracts(parser),
         public_macro_constants=public_macro_constants(parser, producer),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),

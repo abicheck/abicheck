@@ -16,6 +16,7 @@ from ....model.identity import Namespace, entity_id_for_type
 from ....model.type_label import qualified_spelling
 from .ast_inner import ast_inner
 from .callable_alias_types import member_pointer_owner_id, record_alias_target_id
+from .completed_template_ids import completed_template_ids
 from .context import _Decl, qualified_name
 from .lexical_declarations import LexicalDeclarationIndex
 from .member_pointer_references import (
@@ -217,6 +218,12 @@ class TypeIdentityIndex:
             if e.node.get("name")
         }
         self.known = self.names | self.aliases.keys() | self.call_traits.keys()
+        self.completed = {
+            short: full
+            for short, full in completed_template_ids(root).items()
+            if short not in self.known
+        }
+        self.known |= self.completed.keys()
         self.record_names = {
             "::".join((*e.scope, e.node["name"])) for e in records if e.node.get("name")
         }
@@ -456,7 +463,8 @@ class TypeIdentityIndex:
             if len(matches) > 1:
                 return _AMBIGUOUS
             if matches:
-                return next(iter(matches))
+                match = next(iter(matches))
+                return self.completed.get(match, match)
         return None
 
     def parameter_call_trait(

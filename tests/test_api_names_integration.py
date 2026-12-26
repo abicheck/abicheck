@@ -290,7 +290,7 @@ CASES: dict[str, Case] = {
             Side(form % "b", 'extern "C" int f(int v) { return v; }'),
             "",
             "a::f(3)",
-            "inline_namespace_version_bumped",
+            "using_declaration_removed",
         )
         for name, form in (
             ("declared_alone", 'namespace %s { extern "C" int f(int); }'),

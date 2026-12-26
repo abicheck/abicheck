@@ -13,10 +13,8 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.checker_policy import ChangeKind, Verdict
-from abicheck.compare.glibcxx_dual_abi import without_retyped
-from abicheck.model import AbiSnapshot, Function, Visibility
-
-PAIR = [("_Z4makev", "_Z4makeB5cxx11v")]
+from abicheck.compare.abi_tag_cause import tag_follows_type_change
+from abicheck.model import AbiSnapshot, Function, RecordType, Visibility
 
 
 @pytest.mark.parametrize(
@@ -33,14 +31,12 @@ PAIR = [("_Z4makev", "_Z4makeB5cxx11v")]
         ("lib::error*", "std::string*", False),
     ],
 )
-@pytest.mark.parametrize("forward", [True, False])
 def test_a_changed_type_is_not_an_abi_flip(
-    before: str, after: str, is_flip: bool, forward: bool
+    before: str, after: str, is_flip: bool
 ) -> None:
-    old, new = {PAIR[0][0]: before}, {PAIR[0][1]: after}
-    if not forward:
-        old, new = {PAIR[0][0]: after}, {PAIR[0][1]: before}
-    assert without_retyped(PAIR, old, new) == (PAIR if is_flip else [])
+    error = RecordType(name="error", qualified_name="lib::error", kind="class")
+    side = AbiSnapshot(library="libx.so", version="1", types=[error])
+    assert tag_follows_type_change((side, after), (side, before)) is not is_flip
 
 
 def _function(namespace: str, tagged: bool) -> Function:
@@ -53,7 +49,8 @@ def _function(namespace: str, tagged: bool) -> Function:
     )
 
 
-def test_each_function_that_gains_the_tag_is_named() -> None:
+@pytest.mark.parametrize("forward", [True, False])
+def test_each_function_that_changes_its_tag_is_named(forward: bool) -> None:
     """Two functions of one name are two findings, and neither blames the build."""
     spaces = ["alpha", "beta"]
     old, new = (
@@ -61,12 +58,15 @@ def test_each_function_that_gains_the_tag_is_named() -> None:
             library="libx.so",
             version=str(tagged),
             functions=[_function(space, tagged) for space in spaces],
+            types=[RecordType(name="error", qualified_name="lib::error", kind="class")],
         )
-        for tagged in (False, True)
+        for tagged in (not forward, forward)
     )
     result = compare(old, new)
-    tags = [c for c in result.changes if c.kind is ChangeKind.ABI_TAG_CHANGED]
-    assert sorted(c.symbol for c in tags) == ["_ZN4beta4makeEv", "_ZN5alpha4makeEv"]
+    retyped = [c for c in result.changes if c.kind is ChangeKind.FUNC_RETURN_CHANGED]
+    assert sorted(c.symbol for c in retyped) == sorted(
+        f.mangled for f in old.declarations.functions
+    )
     kinds = {c.kind for c in result.changes}
     assert ChangeKind.GLIBCXX_DUAL_ABI_CHANGED not in kinds
     assert result.verdict is Verdict.BREAKING

@@ -5044,14 +5044,14 @@ def test_node_helpers_on_non_dict_and_missing_loc() -> None:
 
 
 def test_canonical_expr_and_typedef_underlying_edges() -> None:
-    from abicheck.dumper_clang import _canonical_expr, _typedef_underlying
+    from abicheck.dumper_clang import _canonical_expr
+    from abicheck.extract.headers.clang.typedefs import typedef_underlying
 
     # A non-dict node is returned verbatim; a dict keeps type.qualType.
     assert _canonical_expr("leaf") == "leaf"
     out = _canonical_expr({"kind": "X", "type": {"qualType": "int"}, "inner": ["y"]})
     assert out == {"kind": "X", "type": "int", "inner": ["y"]}
-    # Typedef with a non-dict type → empty underlying.
-    assert _typedef_underlying({"type": None}) == ""
+    assert typedef_underlying({"type": None}) == ""  # a non-dict type
 
 
 def test_index_decl_id_qualified_names() -> None:

@@ -17,7 +17,7 @@ from types import MappingProxyType
 DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
         "abi_surface": frozenset({"abi_surface_explosion"}),
-        "abi_tag": frozenset({"abi_tag_changed"}),
+        "abi_tag": frozenset({"abi_tag_changed", "func_return_changed"}),
         "access_levels": frozenset(
             {
                 "field_access_changed",
@@ -82,145 +82,69 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "ctor_overload_ambiguity": frozenset({"ctor_overload_ambiguity_risk"}),
+        "debug_declarations": frozenset(
+            {
+                "declaration_renamed",
+                "func_return_changed",
+                "var_type_changed",
+                "var_value_changed",
+            }
+        ),
         "deduction_guides": frozenset({"deduction_guide_set_changed"}),
         "dwarf": frozenset(
-            {
-                "aggregate_designator_order_changed",
-                "base_class_access_narrowed",
-                "base_class_position_changed",
-                "base_class_virtual_changed",
-                "class_template_friend_removed",
-                "dwarf_info_missing",
-                "enum_became_scoped",
-                "enum_last_member_value_changed",
-                "enum_lost_scoped",
-                "enum_member_added",
-                "enum_member_removed",
-                "enum_member_value_changed",
-                "enum_underlying_signedness_changed",
-                "enum_underlying_size_changed",
-                "field_bitfield_changed",
-                "field_renamed",
-                "flexible_array_member_changed",
-                "layout_unverifiable",
-                "struct_alignment_changed",
-                "struct_field_offset_changed",
-                "struct_field_removed",
-                "struct_field_type_changed",
-                "struct_packing_changed",
-                "struct_return_convention_changed",
-                "struct_size_changed",
-                "type_added",
-                "type_alignment_changed",
-                "type_base_changed",
-                "type_became_abstract",
-                "type_became_final",
-                "type_became_opaque",
-                "type_field_added",
-                "type_field_added_compatible",
-                "type_field_offset_changed",
-                "type_field_removed",
-                "type_field_type_changed",
-                "type_lost_abstract",
-                "type_lost_final",
-                "type_removed",
-                "type_size_changed",
-                "type_vtable_changed",
-                "union_field_added",
-                "union_field_removed",
-                "union_field_type_changed",
-                "union_first_member_changed",
-                "used_reserved_field",
-            }
+            """
+aggregate_designator_order_changed base_class_access_narrowed
+base_class_position_changed base_class_virtual_changed
+class_template_friend_removed dwarf_info_missing enum_became_scoped
+enum_last_member_value_changed enum_lost_scoped enum_member_added
+enum_member_removed enum_member_value_changed enum_underlying_signedness_changed
+enum_underlying_size_changed field_bitfield_changed field_renamed
+flexible_array_member_changed layout_unverifiable struct_alignment_changed
+struct_field_offset_changed struct_field_removed struct_field_type_changed
+struct_packing_changed struct_return_convention_changed struct_size_changed
+type_added type_alignment_changed type_base_changed type_became_abstract
+type_became_final type_became_opaque type_field_added
+type_field_added_compatible type_field_offset_changed type_field_removed
+type_field_type_changed type_lost_abstract type_lost_final type_removed
+type_size_changed type_vtable_changed union_field_added union_field_removed
+union_field_type_changed union_first_member_changed used_reserved_field
+            """.split()
         ),
         "dwarf_layout_coherence": frozenset({"header_binary_context_mismatch"}),
         "elf": frozenset(
-            {
-                "allocator_replacement_added",
-                "allocator_replacement_removed",
-                "bind_now_disabled",
-                "branch_protection_improved",
-                "branch_protection_weakened",
-                "cet_protection_improved",
-                "cet_protection_weakened",
-                "common_symbol_risk",
-                "dt_relr_introduced",
-                "dt_relr_removed",
-                "dynamic_loading_flags_changed",
-                "elf_abi_flags_changed",
-                "elf_class_changed",
-                "elf_endianness_changed",
-                "elf_init_fini_changed",
-                "elf_machine_changed",
-                "elf_osabi_changed",
-                "executable_stack",
-                "executable_stack_removed",
-                "exported_object_alias_changed",
-                "exported_object_alignment_reduced",
-                "fortify_source_weakened",
-                "func_visibility_protected_changed",
-                "hash_style_removed",
-                "ifunc_introduced",
-                "ifunc_removed",
-                "imported_symbol_added",
-                "imported_symbol_removed",
-                "interpreter_changed",
-                "needed_added",
-                "needed_order_changed",
-                "needed_removed",
-                "os_deployment_floor_raised",
-                "pie_disabled",
-                "relro_weakened",
-                "rpath_changed",
-                "rpath_type_changed",
-                "runpath_changed",
-                "runtime_floor_raised",
-                "soname_changed",
-                "soname_missing",
-                "stack_canary_removed",
-                "static_tls_introduced",
-                "static_tls_removed",
-                "sycl_device_export_removed",
-                "sycl_device_function_abi_changed",
-                "sycl_device_global_size_changed",
-                "sycl_image_coverage_unknown",
-                "sycl_image_packaging_changed",
-                "sycl_image_target_removed",
-                "sycl_kernel_argument_abi_changed",
-                "sycl_kernel_aspect_required",
-                "sycl_kernel_device_resources_increased",
-                "sycl_kernel_launch_size_required",
-                "sycl_kernel_removed",
-                "sycl_spec_constant_default_changed",
-                "sycl_spec_constant_removed",
-                "sycl_spec_constant_size_changed",
-                "sycl_spirv_builtin_storage_class_changed",
-                "sycl_spirv_builtin_storage_class_unverified",
-                "symbol_binding_became_unique",
-                "symbol_binding_changed",
-                "symbol_binding_lost_unique",
-                "symbol_binding_strengthened",
-                "symbol_elf_visibility_changed",
-                "symbol_leaked_from_dependency_changed",
-                "symbol_moved_version_node",
-                "symbol_size_changed",
-                "symbol_size_changed_const_object",
-                "symbol_size_changed_internal",
-                "symbol_type_changed",
-                "symbol_version_defined_added",
-                "symbol_version_defined_removed",
-                "symbol_version_node_removed",
-                "symbol_version_required_added",
-                "symbol_version_required_added_compat",
-                "symbol_version_required_removed",
-                "symbolic_binding_mode_changed",
-                "text_relocation_introduced",
-                "text_relocation_removed",
-                "var_type_changed",
-                "version_script_missing",
-                "writable_executable_segment",
-                "x86_isa_baseline_raised",
-            }
+            """
+allocator_replacement_added allocator_replacement_removed bind_now_disabled
+branch_protection_improved branch_protection_weakened cet_protection_improved
+cet_protection_weakened common_symbol_risk dt_relr_introduced dt_relr_removed
+dynamic_loading_flags_changed elf_abi_flags_changed elf_class_changed
+elf_endianness_changed elf_init_fini_changed elf_machine_changed
+elf_osabi_changed executable_stack executable_stack_removed
+exported_object_alias_changed exported_object_alignment_reduced
+fortify_source_weakened func_visibility_protected_changed hash_style_removed
+ifunc_introduced ifunc_removed imported_symbol_added imported_symbol_removed
+interpreter_changed needed_added needed_order_changed needed_removed
+os_deployment_floor_raised pie_disabled relro_weakened rpath_changed
+rpath_type_changed runpath_changed runtime_floor_raised soname_changed
+soname_missing stack_canary_removed static_tls_introduced static_tls_removed
+sycl_device_export_removed sycl_device_function_abi_changed
+sycl_device_global_size_changed sycl_image_coverage_unknown
+sycl_image_packaging_changed sycl_image_target_removed
+sycl_kernel_argument_abi_changed sycl_kernel_aspect_required
+sycl_kernel_device_resources_increased sycl_kernel_launch_size_required
+sycl_kernel_removed sycl_spec_constant_default_changed
+sycl_spec_constant_removed sycl_spec_constant_size_changed
+sycl_spirv_builtin_storage_class_changed
+sycl_spirv_builtin_storage_class_unverified symbol_binding_became_unique
+symbol_binding_changed symbol_binding_lost_unique symbol_binding_strengthened
+symbol_elf_visibility_changed symbol_leaked_from_dependency_changed
+symbol_moved_version_node symbol_size_changed symbol_size_changed_const_object
+symbol_size_changed_internal symbol_type_changed symbol_version_defined_added
+symbol_version_defined_removed symbol_version_node_removed
+symbol_version_required_added symbol_version_required_added_compat
+symbol_version_required_removed symbolic_binding_mode_changed
+text_relocation_introduced text_relocation_removed var_type_changed
+version_script_missing writable_executable_segment x86_isa_baseline_raised
+            """.split()
         ),
         "elf_deleted_fallback": frozenset({"func_deleted_elf_fallback"}),
         "elf_layout": frozenset(
@@ -310,45 +234,20 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "functions": frozenset(
-            {
-                "calling_convention_changed",
-                "ctor_explicit_added",
-                "ctor_explicit_removed",
-                "func_added",
-                "func_became_consteval",
-                "func_became_inline",
-                "func_constexpr_removed",
-                "func_contract_attribute_added",
-                "func_contract_attribute_removed",
-                "func_deleted",
-                "func_deleted_dwarf",
-                "func_exception_spec_changed",
-                "func_export_added",
-                "func_language_linkage_changed",
-                "func_lost_inline",
-                "func_noexcept_added",
-                "func_noexcept_removed",
-                "func_params_changed",
-                "func_ref_qual_changed",
-                "func_removed",
-                "func_removed_elf_only",
-                "func_return_changed",
-                "func_variadic_added",
-                "func_variadic_removed",
-                "func_virtual_added",
-                "func_virtual_noexcept_added",
-                "func_virtual_removed",
-                "func_visibility_changed",
-                "header_only_function_params_changed",
-                "hidden_friend_added",
-                "hidden_friend_removed",
-                "initializer_list_constructor_added",
-                "inline_function_removed",
-                "template_param_type_changed",
-                "type_vtable_changed",
-                "value_abi_trait_changed",
-                "virtual_method_added",
-            }
+            """
+calling_convention_changed ctor_explicit_added ctor_explicit_removed func_added
+func_became_inline func_constexpr_removed func_contract_attribute_added
+func_contract_attribute_removed func_deleted func_deleted_dwarf
+func_exception_spec_changed func_export_added func_language_linkage_changed
+func_lost_inline func_noexcept_added func_noexcept_removed func_params_changed
+func_ref_qual_changed func_removed func_removed_elf_only func_return_changed
+func_variadic_added func_variadic_removed func_virtual_added
+func_virtual_noexcept_added func_virtual_removed func_visibility_changed
+header_only_function_params_changed hidden_friend_added hidden_friend_removed
+initializer_list_constructor_added inline_function_removed
+template_param_type_changed type_vtable_changed value_abi_trait_changed
+virtual_method_added
+            """.split()
         ),
         "glibcxx_dual_abi": frozenset({"glibcxx_dual_abi_flip_detected"}),
         "glibcxx_dual_abi_selection": frozenset(
@@ -383,6 +282,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "trivially_copyable_lost",
                 "vptr_introduced",
             }
+        ),
+        "linkage_names": frozenset(
+            {"func_added", "func_removed", "symbol_rebound", "var_removed"}
         ),
         "llvm_bitcode": frozenset(
             {
@@ -541,84 +443,52 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "replaced_declarations": frozenset(
-            {
-                "calling_convention_changed",
-                "ctor_explicit_added",
-                "ctor_explicit_removed",
-                "func_became_inline",
-                "func_contract_attribute_added",
-                "func_contract_attribute_removed",
-                "func_deleted",
-                "func_exception_spec_changed",
-                "func_language_linkage_changed",
-                "func_lost_inline",
-                "func_noexcept_added",
-                "func_noexcept_removed",
-                "func_params_changed",
-                "func_ref_qual_changed",
-                "func_return_changed",
-                "func_static_changed",
-                "func_variadic_added",
-                "func_variadic_removed",
-                "func_virtual_added",
-                "func_virtual_noexcept_added",
-                "func_virtual_removed",
-                "hidden_friend_added",
-                "hidden_friend_removed",
-                "method_access_changed",
-                "method_access_widened",
-                "param_default_value_added",
-                "param_default_value_changed",
-                "param_default_value_removed",
-                "type_vtable_changed",
-                "var_access_changed",
-                "var_access_widened",
-            }
+            """
+calling_convention_changed ctor_explicit_added ctor_explicit_removed
+func_became_inline func_contract_attribute_added func_contract_attribute_removed
+func_deleted func_exception_spec_changed func_language_linkage_changed
+func_lost_inline func_noexcept_added func_noexcept_removed func_params_changed
+func_ref_qual_changed func_return_changed func_static_changed
+func_variadic_added func_variadic_removed func_virtual_added
+func_virtual_noexcept_added func_virtual_removed hidden_friend_added
+hidden_friend_removed method_access_changed method_access_widened
+param_default_value_added param_default_value_changed
+param_default_value_removed type_vtable_changed var_access_changed
+var_access_widened
+            """.split()
         ),
         "reserved_fields": frozenset({"used_reserved_field"}),
         "result_const": frozenset({"func_return_changed"}),
         "runtime_needed_unresolved": frozenset({"runtime_needed_unresolved"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
         "source_names": frozenset(
+            """
+aggregate_initialization_lost base_member_hidden class_template_friend_removed
+class_template_specialization_changed constant_changed ctor_explicit_added
+deleted_overload_added enum_member_removed enum_member_value_changed
+field_access_changed field_bitfield_changed field_renamed func_added
+func_became_consteval func_constexpr_removed func_contract_attribute_added
+func_contract_attribute_removed func_noexcept_removed func_params_changed
+func_return_changed func_static_changed function_template_specialization_added
+header_only_function_params_changed hidden_friend_removed
+initializer_list_constructor_added inline_function_removed
+mandatory_template_param_added module_export_removed namespace_alias_changed
+overload_added overload_ambiguity_introduced param_default_value_added
+template_body_changed template_parameter_list_changed
+tls_constant_initialization_lost type_access_changed type_access_widened
+type_alignment_changed type_base_changed type_became_abstract type_became_final
+type_field_added type_field_offset_changed type_field_removed
+type_field_type_changed type_removed type_vtable_changed typedef_added
+typedef_base_changed typedef_removed using_declaration_removed var_removed
+var_type_changed variable_template_pattern_changed
+            """.split()
+        ),
+        "source_scopes": frozenset(
             {
-                "base_member_hidden",
-                "class_template_friend_removed",
-                "class_template_specialization_changed",
-                "deleted_overload_added",
-                "field_access_changed",
-                "field_bitfield_changed",
-                "func_added",
-                "func_contract_attribute_added",
-                "func_contract_attribute_removed",
-                "func_noexcept_removed",
-                "func_params_changed",
-                "func_return_changed",
-                "function_template_specialization_added",
-                "header_only_function_params_changed",
-                "initializer_list_constructor_added",
-                "inline_function_removed",
-                "inline_namespace_version_bumped",
-                "module_export_removed",
-                "namespace_alias_changed",
-                "overload_ambiguity_introduced",
-                "overload_added",
-                "param_default_value_added",
-                "template_body_changed",
-                "template_parameter_list_changed",
-                "tls_constant_initialization_lost",
-                "type_alignment_changed",
-                "type_base_changed",
-                "type_field_added",
-                "type_field_offset_changed",
-                "type_field_removed",
-                "type_field_type_changed",
+                "type_access_changed",
+                "type_access_widened",
                 "type_removed",
-                "type_vtable_changed",
-                "typedef_added",
-                "typedef_base_changed",
-                "typedef_removed",
                 "using_declaration_removed",
-                "variable_template_pattern_changed",
             }
         ),
         "standalone_spirv": frozenset(
@@ -669,10 +539,21 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "type_identities": frozenset(
             {
+                "field_bitfield_changed",
+                "field_renamed",
                 "func_params_changed",
                 "func_return_changed",
+                "type_alignment_changed",
+                "type_field_added",
+                "type_field_removed",
                 "type_field_type_changed",
+                "type_removed",
+                "typedef_base_changed",
+                "union_field_added",
+                "union_field_removed",
                 "union_field_type_changed",
+                "union_first_member_changed",
+                "used_reserved_field",
                 "var_type_changed",
             }
         ),
@@ -682,46 +563,37 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "type_visibility": frozenset({"type_visibility_changed"}),
         "typedefs": frozenset(
             {
+                "field_bitfield_changed",
+                "field_renamed",
+                "type_field_added",
+                "type_field_removed",
+                "type_field_type_changed",
+                "type_removed",
                 "typedef_added",
                 "typedef_base_changed",
                 "typedef_removed",
                 "typedef_version_sentinel",
-            }
-        ),
-        "types": frozenset(
-            {
-                "aggregate_designator_order_changed",
-                "base_class_access_narrowed",
-                "base_class_position_changed",
-                "base_class_virtual_changed",
-                "class_template_friend_removed",
-                "field_bitfield_changed",
-                "field_renamed",
-                "flexible_array_member_changed",
-                "struct_packing_changed",
-                "struct_return_convention_changed",
-                "type_added",
-                "type_alignment_changed",
-                "type_base_changed",
-                "type_became_abstract",
-                "type_became_final",
-                "type_became_opaque",
-                "type_field_added",
-                "type_field_added_compatible",
-                "type_field_offset_changed",
-                "type_field_removed",
-                "type_field_type_changed",
-                "type_lost_abstract",
-                "type_lost_final",
-                "type_removed",
-                "type_size_changed",
-                "type_vtable_changed",
                 "union_field_added",
                 "union_field_removed",
                 "union_field_type_changed",
                 "union_first_member_changed",
                 "used_reserved_field",
             }
+        ),
+        "types": frozenset(
+            """
+aggregate_designator_order_changed base_class_access_narrowed
+base_class_position_changed base_class_virtual_changed
+class_template_friend_removed field_bitfield_changed field_renamed
+flexible_array_member_changed struct_packing_changed
+struct_return_convention_changed type_added type_alignment_changed
+type_base_changed type_became_abstract type_became_final type_became_opaque
+type_field_added type_field_added_compatible type_field_offset_changed
+type_field_removed type_field_type_changed type_lost_abstract type_lost_final
+type_removed type_size_changed type_vtable_changed union_field_added
+union_field_removed union_field_type_changed union_first_member_changed
+used_reserved_field
+            """.split()
         ),
         "undeclared_exports": frozenset(
             {
@@ -735,11 +607,16 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         ),
         "unions": frozenset(
             {
+                "field_bitfield_changed",
                 "field_renamed",
+                "type_field_added",
+                "type_field_removed",
+                "type_field_type_changed",
                 "union_field_added",
                 "union_field_removed",
                 "union_field_type_changed",
                 "union_first_member_changed",
+                "used_reserved_field",
             }
         ),
         "unnamed_types": frozenset({"unnamed_type_in_public_abi"}),

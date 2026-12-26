@@ -62,6 +62,31 @@ _CS = ContractSubject
 
 SYMBOLS_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
+        "type_access_changed",
+        _A,
+        impact="A nested class, enumeration or typedef became protected or "
+        "private. The type and every symbol that mentions it are unchanged, so "
+        "existing binaries keep working, but source that names it from outside "
+        "the class no longer compiles.",
+        policy_overrides={"sdk_vendor": _C},
+        description_template="Nested type access level narrowed: {name} ({old} → {new})",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "type_access_widened",
+        _C,
+        impact="A nested class, enumeration or typedef became more accessible "
+        "(e.g. private→public); this only grants new source-level access.",
+        description_template="Nested type access level widened: {name} ({old} → {new})",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "field_access_widened",
         _C,
         impact="A field's access level widened (e.g. private→protected or "
@@ -87,20 +112,20 @@ SYMBOLS_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
-        "func_became_consteval",
+        "func_constexpr_removed",
         _A,
-        impact="A public function became consteval. Every call must now be a constant expression, so source that passes it a run-time value no longer compiles, and its address cannot be taken.",
-        description_template="Function became consteval: {name}",
+        impact="A public function lost constexpr. Old source that evaluates a call in a required constant expression can fail to compile.",
+        description_template="Function lost constexpr: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
         observable_at=(_OBS_H,),
     ),
     _E(
-        "func_constexpr_removed",
+        "func_became_consteval",
         _A,
-        impact="A public function lost constexpr. Old source that evaluates a call in a required constant expression can fail to compile.",
-        description_template="Function lost constexpr: {name}",
+        impact="A public function became consteval. Every call must now be a constant expression, so old source that passes a run-time argument, or takes the function's address, no longer compiles. A built consumer keeps the copy compiled into it.",
+        description_template="Function became consteval: {name}",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

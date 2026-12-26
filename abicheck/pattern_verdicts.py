@@ -52,6 +52,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .compare.callable_alias_targets import equivalent_callable_aliases
+from .compare.dependency_presence import DependencyPresence
+from .compare.nameless_types import AliasOwnedTags, alias_target_changes
+from .compare.same_type_slots import same_alias_target
 from .compare.source_only_retarget import retargets_a_handle
 from .idioms import (
     AntiPattern,
@@ -65,6 +68,7 @@ from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.declarator_qualifiers import canonicalize_literal_exception_suffix
 from .model.evidence_status import EvidenceTier, ReachabilityState
+from .model.source_name_table import TEMPLATE_ALIAS, family_rows
 from .policy.classification import Verdict
 from .policy.public_use_index import (
     PublicUseIndex,
@@ -161,6 +165,18 @@ class _TypeNameIndex:
 
     def short_name_count(self, short: str) -> int:
         return len(self.by_short.get(short, ()))
+
+
+def _is_alias_template(alias: str, snapshot: AbiSnapshot) -> bool:
+    """Whether every alias of the bare name *alias* is an alias template."""
+    leaf = alias.rpartition("::")[2]
+    named = {
+        name
+        for name in snapshot.declarations.typedefs_qualified
+        if name == alias or name.rpartition("::")[2] == leaf
+    }
+    templates = family_rows(snapshot.cxx_source_names or {}, TEMPLATE_ALIAS)
+    return bool(named) and named <= templates.keys()
 
 
 def _tags_for(
@@ -399,11 +415,7 @@ def _emit_lost_invariants(
         key = (ChangeKind.OPAQUE_INVARIANT_BROKEN, name)
         if key in existing:
             continue
-        why = (
-            "definition now visible"
-            if definition_now_visible
-            else "now passed by value"
-        )
+        why = "now passed by value" if by_value_use else "definition now visible"
         edges = [f"{name} was opaque in old; {why} in new"]
         change = Change(
             kind=ChangeKind.OPAQUE_INVARIANT_BROKEN,
@@ -448,20 +460,31 @@ def _emit_lost_invariants(
 
     # --- Handle token type changed ----------------------------------------
     equivalent_aliases: set[str] | None = None
+    dependency = DependencyPresence(old, new)
+    tags_of = AliasOwnedTags(old, new)
     for alias, tags in old_idioms.items():
         if not any(t.idiom == Idiom.HANDLE for t in tags):
+            continue
+        # A dependency's alias is no token this library hands out.
+        if dependency.owns_alias(alias):
             continue
         if (
             alias not in old.declarations.typedefs
             or alias not in new.declarations.typedefs
         ):
             continue
+        if _is_alias_template(alias, old) and _is_alias_template(alias, new):
+            continue  # A pattern spelled with its parameters: no token type.
         old_target = old.declarations.typedefs[alias].strip()
         new_target = new.declarations.typedefs[alias].strip()
         if canonicalize_literal_exception_suffix(
             old_target
         ) == canonicalize_literal_exception_suffix(new_target):
             continue
+        if alias_target_changes(alias, old_target, new_target) is not None:
+            continue  # An unnamed type: its members are compared on their own.
+        if tags_of.same_handle(alias, old_target, new_target):
+            continue  # The tag's own finding says what a client loses.
         if equivalent_aliases is None:
             equivalent_aliases = equivalent_callable_aliases(
                 old.canonical_ir,
@@ -469,7 +492,11 @@ def _emit_lost_invariants(
                 old.declarations.typedefs,
                 new.declarations.typedefs,
             )
-        if alias in equivalent_aliases or _every_declaration_kept(alias, old, new):
+        if (
+            alias in equivalent_aliases
+            or same_alias_target(alias, old, new)
+            or _every_declaration_kept(alias, old, new)
+        ):
             continue
         key = (ChangeKind.HANDLE_TYPE_CHANGED, alias)
         if key in existing:

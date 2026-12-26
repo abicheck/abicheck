@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.checker import compare
-from abicheck.compare.canonical_slot_types import drop_same_type_respellings
+from abicheck.compare.canonical_slot_types import drop_canonical_respellings
 from abicheck.model import AbiSnapshot, Function, Param, Variable, Visibility
 from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.model.canonical_type_spelling import builtin_canonical_spelling
@@ -231,8 +231,11 @@ def test_one_type_in_two_spellings_is_no_change(tmp_path: Path, frontend: str) -
     assert _reported(*reversed(live)) == {}
     stored = _snapshot(old, frontend, tmp_path / "old.json")
     assert _reported(stored, live[1]) == {}
-    # The rows are what answers: without them the spellings are compared.
-    bare = [replace(snapshot, cxx_source_names=None) for snapshot in live]
+    # The recorded types answer: without them the spellings are compared.
+    bare = [
+        replace(snapshot, cxx_source_names=None, resolved_slot_types=None)
+        for snapshot in live
+    ]
     assert len(_reported(*bare)) > len(_SAME)
     assert len(_reported(bare[0], live[1])) > len(_SAME)
 
@@ -498,5 +501,5 @@ def test_a_slot_of_another_size_is_kept(slot: str, size: int) -> None:
         symbol="f",
         description="",
     )
-    kept = drop_same_type_respellings([change], snapshot("T", 8), snapshot("U", size))
+    kept = drop_canonical_respellings([change], snapshot("T", 8), snapshot("U", size))
     assert kept == ([change] if size == 4 else [])

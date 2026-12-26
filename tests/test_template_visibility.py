@@ -75,7 +75,11 @@ def _side(folder: Path, shape: str, template: str) -> tuple[Path, Path, int]:
     subprocess.run(
         ["g++", "-g", "-shared", "-fPIC", str(source), "-o", str(library)], check=True
     )
-    # A consumer's own compiler, with the public header and nothing else.
+    return library, header, _consumer_offset(folder, spelled)
+
+
+def _consumer_offset(folder: Path, spelled: str) -> int:
+    """Where a consumer's compiler, given only the public header, puts ``v``."""
     probe = subprocess.run(
         ["g++", "-xc++", "-", f"-I{folder}", "-S", "-o", "-"],
         input=f'#include <cstddef>\n#include "api.hpp"\n'
@@ -83,10 +87,10 @@ def _side(folder: Path, shape: str, template: str) -> tuple[Path, Path, int]:
         capture_output=True, text=True, check=False,
     )  # fmt: skip
     if probe.returncode:
-        return library, header, -1
+        return -1
     lines = probe.stdout.splitlines()
     value = lines[lines.index("at:") + 1].split()
-    return library, header, 0 if value[0] == ".zero" else int(value[1])
+    return 0 if value[0] == ".zero" else int(value[1])
 
 
 @pytest.mark.parametrize("edit", sorted(EDITS))
@@ -104,14 +108,13 @@ def test_the_command_line_reports_what_a_consumer_can_see(tmp_path, shape, edit)
     )  # fmt: skip
     data = json.loads(report.read_text())
     moved = before != after
-    if shape == "incomplete_specialization":
-        # What moved is the template a consumer sees, not the hidden Box<int>.
-        assert {c["symbol"] for c in data["changes"]} == (
-            set() if edit == "none" else {"Box"}
-        )
-        return
-    assert done.returncode == (4 if moved else 0), done.stderr
-    assert (data["verdict"] == "BREAKING") is moved
+    # A consumer can instantiate the visible template itself, whatever happens
+    # to the one specialization the library declares.
+    spelled = SHAPES[shape][1].replace("<int>", "<long>")
+    other = [_consumer_offset(tmp_path / side, spelled) for side in ("old", "new")]
+    any_moved = moved or other[0] != other[1]
+    assert done.returncode == (4 if any_moved else 0), done.stderr
+    assert (data["verdict"] == "BREAKING") is any_moved
     assert (
         any(
             c["kind"].endswith("field_offset_changed") and "Box<int>" in c["symbol"]

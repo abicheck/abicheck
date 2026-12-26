@@ -228,7 +228,7 @@ def test_operator_names_are_unique_and_nonempty() -> None:
 
 def test_seed_names_are_unique() -> None:
     names = [s.name for s in SEEDS]
-    assert len(names) == len(set(names)) == 36
+    assert len(names) == len(set(names)) == 41
 
 
 def test_every_template_placeholder_is_a_known_role() -> None:
@@ -285,6 +285,7 @@ _LIGHT_HEADERS = {
 # ``<functional>``, and for ``<=>`` and coroutines ``<compare>``, ``<coroutine>``.
 _STANDARD_LIBRARY_SEEDS = {
     "cxx_stdlib", "cxx_alt", "cxx_callback", "cxx_special", "cxx_language",
+    "cxx_common_std",
 }  # fmt: skip
 
 
@@ -312,8 +313,8 @@ def test_every_operator_changes_the_rendered_text() -> None:
         if op.rebuild is not None or op.new_evidence is not None:
             continue  # a rebuild or an evidence change keeps the source
         edit = op.edit(seed.roles)
-        base = (seed.render(), seed.build_args())
-        edited = (seed.render(edit), seed.build_args(edit))
+        base = (seed.render(), seed.render_extra(), seed.build_args())
+        edited = (seed.render(edit), seed.render_extra(edit), seed.build_args(edit))
         assert edited != base, f"{op.name} on {seed.name} is an identity edit"
 
 

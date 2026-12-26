@@ -619,6 +619,7 @@ class TestSupportPredicateSemantics:
             "public_macro_constants",
             "public_macro_declarations",
             "public_macro_enumerators",
+            "source_scopes",
         }
 
         gated = {

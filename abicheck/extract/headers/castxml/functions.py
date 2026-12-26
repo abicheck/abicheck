@@ -52,10 +52,12 @@ from .calling_convention import (
 from .clang_semantics_join import function_decl_key, special_member_key
 from .context import VIRTUAL_CAPABLE_TAGS, CastxmlParserContext
 from .cxx_header_evidence import cxx_only_files
+from .declaration_links import ASM_LABEL_ATTR
 from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_declarations
 from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
 from .explicit_instantiation import castxml_explicit_instantiation_fact
+from .internal_linkage_keys import separate_shared_static_keys
 from .location import (
     access_level,
     decl_is_public,
@@ -76,6 +78,7 @@ from .out_of_line_inline import declared_inline_out_of_line
 from .pack_index_parameters import pack_index_parameter_type, pack_index_return_type
 from .return_by_value import castxml_return_by_value_fact, parameter_call_trait
 from .scope import scope_path
+from .transfer_constructors import transfer_constructor_key
 from .type_resolution import (
     adjusted_parameter_type_id,
     is_global_scope,
@@ -488,14 +491,9 @@ def parse_function_element(
     # exported_dynamic|exported_static union dumper_castxml.py's own
     # sibling variable-level override already uses.
     #
-    # Deliberately NOT gated on ``mangled.startswith("_Z")`` (an earlier
-    # revision was): that hard-coded the Itanium mangling prefix, so a
-    # Windows CI leg's real MSVC-targeting castxml -- which decorates a
-    # guessed C-linkage function with its own ``?...@@...`` prefix, never
-    # Itanium's ``_Z`` -- silently never matched the condition at all,
-    # leaving the bogus MSVC-decorated guess standing even though the
-    # real export table already confirmed the bare name (confirmed via a
-    # real Windows CI failure, Codex review, PR #943). Nothing else in
+    # Deliberately NOT gated on ``mangled.startswith("_Z")``: a castxml that
+    # targets MSVC decorates a guessed C-linkage function with its own
+    # ``?...@@...`` prefix (a real Windows CI failure, PR #943). Nothing else in
     # this condition is ABI-specific: `mangled not in
     # (exported_dynamic|exported_static)` already means "not itself a
     # real observed export" regardless of what guessed prefix produced
@@ -506,11 +504,12 @@ def parse_function_element(
     # parser records both outcomes (``SpellingChoice``) so bind() can make it
     # for another export table without the AST.
     guessed = mangled
+    labelled = el.get(ASM_LABEL_ATTR) == "1"
     spelling_lookup = SpellingLookup(
         guessed=guessed,
         bare_name=name,
         file=el.get("file", ""),
-        candidate=el.tag == "Function" and is_global_scope(ctx, el),
+        candidate=el.tag == "Function" and not labelled and is_global_scope(ctx, el),
     )
     override = bind_spelling(spelling_lookup, ctx.exports, cxx_only_files(ctx))
 
@@ -520,24 +519,30 @@ def parse_function_element(
     vtable_index = _parse_vtable_index(el.get("vtable_index")) if is_virtual else None
 
     # Detect extern "C": explicit extern attribute OR no mangled name (C
-    # linkage); the bare-name spelling below is extern "C" too.
+    # linkage); the bare-name spelling below is extern "C" too. castxml also
+    # omits the mangled name of a C++ function with internal linkage.
+    unmangled_static = (
+        ctx.is_cxx
+        and not raw_mangled
+        and el.tag == "Function"
+        and el.get("static") == "1"
+    )
     linkage = el.get("language_linkage")
     base_extern_c = (
         linkage == "C"
         if linkage in {"C", "C++"}
         else el.get("extern") == "1"
-        or (
-            not raw_mangled
-            and el.tag == "Function"
-            # castxml names no function with internal linkage. In a namespace
-            # that is a C++ function, not one with C linkage.
-            and not (el.get("static") == "1" and scope_path(ctx, el))
-        )
+        or (not raw_mangled and el.tag == "Function" and not unmangled_static)
     )
 
     source_loc, loc_el = function_source_location(ctx, el)
     decl_key = function_decl_key(
         _decl_scope(ctx, el), name, len(params), el.get("const") == "1"
+    )
+    transfer_key = (
+        transfer_constructor_key(qualified_scope, [p.type for p in params])
+        if el.tag == "Constructor" and all(p.default is not None for p in params[1:])
+        else ""
     )
     is_const = el.get("const") == "1"
     is_volatile = el.get("volatile") == "1"
@@ -552,6 +557,7 @@ def parse_function_element(
                 (
                     raw_mangled,
                     spelling,
+                    transfer_key,
                     special_member_key(el.tag, qualified_scope, params),
                     decl_key,
                 ),
@@ -633,7 +639,7 @@ def parse_function_element(
     unnamed_special = el.tag in ("Constructor", "Destructor") and not raw_mangled
     lookup = ExportLookup(
         candidates=(raw_mangled,) if raw_mangled else (),
-        bare_name=name,
+        bare_name="" if labelled else name,
         linker_spelling=mangled,
         public_without_export=unnamed_special
         and access == AccessLevel.PUBLIC
@@ -645,9 +651,7 @@ def parse_function_element(
     ctx.last_export_lookup = lookup
     visibility_ = bound.visibility
 
-    # Hoisted so the identity constructor is handed the identical values
-    # the model object records, rather than a second, independently
-    # recomputed opinion about the same facts (ADR-063 Phase 2).
+    # Hoisted: the identity and the model object get one value (ADR-063 Phase 2).
     explicit_fact = function_explicit_fact(ctx, el, loc_el)
     return Function(
         name=name,
@@ -763,6 +767,7 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
                 ctx.export_lookups[id(func)] = ctx.last_export_lookup
             if ctx.last_spelling_choice is not None:
                 ctx.spelling_choices[id(func)] = ctx.last_spelling_choice
+    separate_shared_static_keys([func for _, func in parsed])
     _record_dependencies(ctx, parsed)
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + same-signature converting template);

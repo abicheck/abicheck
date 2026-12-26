@@ -18,9 +18,20 @@ from ..model import castxml_source_contract as native_keys, source_name_table as
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
+from .aggregate_loss import aggregate_losses
+from .class_template_changes import (
+    class_template_changes,
+    pattern_types,
+    template_parameter_changes,
+    without_stated_friends,
+)
+from .constant_variables import constant_expression_losses
 from .declaration_equality import renamer, same_function
 from .diagnostic_attributes import grade_lost_attributes
-from .namespace_alias_reach import moved_c_functions
+from .function_evaluation import evaluation_changes
+from .inline_namespace_findings import unstated_short_name_changes
+from .member_replacement import MemberReplacement
+from .offered_names import predefined_operator
 from .overload_ambiguity import callable_key
 from .pattern_member_types import PatternAliases
 from .rebuilt_selection import (
@@ -33,15 +44,12 @@ from .retargeted_template_use import (
     unresolved_alias_use,
 )
 from .scope_names import finding, narrowed_member_classes, withdrawn_friends
-from .short_names import short_name_changes
 from .source_name_side import SourceNameSide
 from .special_members import lost_special_members
 from .specialization_aliases import specialized_aliases
 from .template_declarations import (
     body_changes,
-    parameter_changes,
     record_name,
-    specialization_changes,
     template_additions,
 )
 from .template_functions import (
@@ -49,8 +57,8 @@ from .template_functions import (
     Signature,
     template_function_changes,
 )
-from .template_heads import function_head_changes, function_heads
-from .template_layouts import template_layout_changes, template_pattern
+from .template_heads import function_heads
+from .template_layouts import template_pattern
 from .template_overloads import template_overload_changes
 from .typedef_attributes import typedef_attribute_changes
 
@@ -69,16 +77,28 @@ def _listed(members: list[Member]) -> str:
     return ", ".join(_spelled(m) for m in members)
 
 
-def _survives(member: Member, new: SourceNameSide) -> bool:
+def _survives(member: Member, old: SourceNameSide, new: SourceNameSide) -> bool:
     """Whether the member itself is still declared (its own removal or
     signature change is another detector's finding)."""
     kind, owner, name, _, symbol, _ = member
     if kind == "function" and name != CONSTRUCTOR:
-        return not symbol or symbol in new.functions
+        pattern = f"{keys.TEMPLATE_FUNCTION}{owner}::{name}"
+        return (
+            not symbol
+            or symbol in new.functions
+            # The headers need not name an instance of a class template.
+            or (pattern in old.table and old.table[pattern] == new.table.get(pattern))
+        )
     return not owner or kind == "variable" or owner in new.types or kind == "type"
 
 
-def _class_using_losses(name: str, value: str, new: SourceNameSide) -> list[Member]:
+def _class_using_losses(
+    name: str,
+    value: str,
+    old: SourceNameSide,
+    new: SourceNameSide,
+    replacement: MemberReplacement,
+) -> list[Member]:
     """The members *name*'s using-declaration exposed that lookup no longer
     finds through the class."""
     owner, _, leaf = name.rpartition("::")
@@ -88,11 +108,18 @@ def _class_using_losses(name: str, value: str, new: SourceNameSide) -> list[Memb
     nonpublic = keys.decode_strings(new.table.get(keys.NONPUBLIC_BASES + owner))
     lost = []
     for member in sorted(keys.decode_members(value)):
-        if member in kept or not _survives(member, new):
+        if any(m[:4] == member[:4] for m in kept) or not _survives(member, old, new):
+            continue
+        served = replacement.serves(name, member)
+        if served:
             continue
         if member[0] == "function" and member[3] in own:
+            if served is False:
+                lost.append(member)
             continue
-        if any(m[:4] == member[:4] for m in kept):
+        if new.left_base(owner, member[1]):
+            # Neither the declaration nor inheritance finds the member now.
+            lost.append(member)
             continue
         if (
             leaf == CONSTRUCTOR
@@ -115,7 +142,11 @@ def _gained_overloads(old: SourceNameSide, new: SourceNameSide) -> Iterator[Chan
         if not (offered or name in before):
             continue
         known = {m[:4] for m in keys.decode_members(before.get(name))}
-        own = keys.decode_strings(old.table.get(keys.OWN + name))
+        # A using-declaration of another class's function with these parameters
+        # replaces it, which ``MemberReplacement`` judges.
+        own = {m[3] for m in known if m[0] == "function"} | set(
+            keys.decode_strings(old.table.get(keys.OWN + name))
+        )
         gained = [
             m
             for m in sorted(keys.decode_members(value))
@@ -136,14 +167,16 @@ def _gained_overloads(old: SourceNameSide, new: SourceNameSide) -> Iterator[Chan
             )
 
 
-def _using_declarations(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
+def _using_declarations(
+    old: SourceNameSide, new: SourceNameSide, replacement: MemberReplacement
+) -> Iterator[Change]:
     after = new.rows(keys.USING)
     for name, value in sorted(old.rows(keys.USING).items()):
         owner, _, leaf = name.rpartition("::")
         if owner in old.types:
             if owner not in new.types:
                 continue
-            lost = _class_using_losses(name, value, new)
+            lost = _class_using_losses(name, value, old, new, replacement)
         else:
             if new.declares(name):
                 continue
@@ -320,7 +353,11 @@ def _deleted_overloads(old: SourceNameSide, new: SourceNameSide) -> Iterator[Cha
         # A signature that was callable before is ``func_deleted``'s.
         if signature in before or symbol in old.functions:
             continue
-        if not old.callables.get(name):
+        owner, _, leaf = name.rpartition("::")
+        if not old.callables.get(name) and not (
+            owner in old.types
+            and predefined_operator(leaf, signature.removeprefix(name))
+        ):
             continue
         yield finding(
             ChangeKind.DELETED_OVERLOAD_ADDED,
@@ -487,6 +524,20 @@ def _variable_templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Ch
             )
 
 
+def _still_named(name: str, new: SourceNameSide) -> bool:
+    """Whether a class template's name has another declaration.
+
+    A using-declaration is none: ``compare/retained_names`` decides whether the
+    template it reaches is the same one, and grades the removal by that."""
+    return (
+        name in new.typedefs
+        or name in new.callables
+        or keys.TEMPLATE_ALIAS + name in new.table
+        or _inherited(name, keys.TEMPLATE_CLASS, new)
+        or _inherited(name, keys.TEMPLATE_ALIAS, new)
+    )
+
+
 def _plain_overloads(side: SourceNameSide, name: str) -> list[Signature]:
     """The functions called *name* that are no templates."""
     return [
@@ -507,7 +558,11 @@ def _alias_targets(
     aliases = new.rows(keys.TEMPLATE_ALIAS)
     for name, target in sorted(old.rows(keys.TEMPLATE_ALIAS).items()):
         current = aliases.get(name)
-        if current == target or name.rpartition("::")[0] in gone:
+        scope = name.rpartition("::")[0]
+        if scope in gone or (
+            current is not None
+            and pattern_types(old).same(target, pattern_types(new), current, scope)
+        ):
             continue
         if current is None and (
             new.declares(name) or _inherited(name, keys.TEMPLATE_ALIAS, new)
@@ -552,7 +607,11 @@ def _template_aliases(
 def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
     if any(keys.TEMPLATES_MODELLED not in side.table for side in (old, new)):
         return
-    yield from template_layout_changes(old, new)
+    definitions = list(
+        class_template_changes(old, new, lambda name: _still_named(name, new))
+    )
+    yield from definitions
+    rest = without_stated_friends(definitions, old.table)
     old_classes, new_classes = (
         side.rows(keys.TEMPLATE_CLASS).keys() for side in (old, new)
     )
@@ -573,10 +632,11 @@ def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
             )
         ):
             continue
+        current = functions.get(name)
         yield from template_function_changes(
             name,
-            value,
-            functions.get(name),
+            rest(name, value),
+            None if current is None else rest(name, current),
             OverloadContext(
                 (old.template_defaults, new.template_defaults),
                 (
@@ -589,13 +649,11 @@ def _templates(old: SourceNameSide, new: SourceNameSide) -> Iterator[Change]:
             ),
         )
     recorded = frozenset(map(record_name, new.functions.values()))
-    yield from function_head_changes(old.table, new.table, recorded)
+    yield from template_parameter_changes(old, new, recorded)
     yield from _template_aliases(old, new, gone)
     yield from template_additions(old, new)
     if all(keys.SPECIALIZATIONS_MODELLED in side.table for side in (old, new)):
         yield from body_changes(old, new)
-        yield from parameter_changes(old, new)
-        yield from specialization_changes(old, new)
         yield from added_function_specializations(old.table, new.table)
         yield from added_template_list_constructors(old.table, new.table)
 
@@ -679,9 +737,9 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     before, after = _side(old, old.cxx_source_names), _side(new, new.cxx_source_names)
     return [
         *_module_exports(before, after),
-        *_using_declarations(before, after),
+        *_using_declarations(before, after, MemberReplacement(old, new)),
         *_gained_overloads(before, after),
-        *short_name_changes(old, new),
+        *unstated_short_name_changes(old, new),
         *withdrawn_friends(before, after),
         *narrowed_member_classes(before, after),
         *_namespace_aliases(before, after),
@@ -692,8 +750,14 @@ def diff_source_names(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         *_nodiscard_types(before, after),
         *typedef_attribute_changes(before, after),
         *_templates(before, after),
-        *moved_c_functions(old, new),
-        *template_overload_changes(old.cxx_source_names, new.cxx_source_names),
+        *template_overload_changes(before.table, after.table),
         *_variable_templates(before, after),
         *_special_members(before, after),
+        *aggregate_losses(before.table, after.table, after.types),
+        *evaluation_changes(old, new),
+        *constant_expression_losses(
+            before.rows(keys.CONSTANT_VARIABLE),
+            after.rows(keys.CONSTANT_VARIABLE),
+            {e.qualified_name or e.name for e in new.declarations.enums},
+        ),
     ]

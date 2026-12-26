@@ -57,6 +57,12 @@ from ..model.entities import RecordType
 from ..model.export_index import build_raw_export_index
 from ..model.fact import Fact
 from ..model.owner_recovery import is_mangled_identity
+from ..model.resolved_type import (
+    RETURN_SLOT,
+    VARIABLE_SLOT,
+    parameter_slot,
+    slot_key,
+)
 from ..model.surface_facts import (
     headers_discarded_surface_facts,
     is_export_confirmed_absent,
@@ -71,6 +77,7 @@ __all__ = [
     "binary_level_declarations",
     "binary_level_function",
     "binary_level_variable",
+    "dwarf_slot_types",
     "export_only_declarations",
     "pair_layout_scope",
 ]
@@ -182,6 +189,18 @@ def _dwarf_function_signatures(snap: AbiSnapshot) -> dict[str, DwarfFunctionSign
 def _dwarf_variable_signatures(snap: AbiSnapshot) -> dict[str, DwarfVariableSignature]:
     dwarf = snap.declarations.debug_layout
     return (dwarf.variable_signatures or {}) if dwarf is not None else {}
+
+
+def dwarf_slot_types(snap: AbiSnapshot) -> dict[str, str] | None:
+    """The resolved type of each slot the kept DWARF signatures describe."""
+    found: dict[str, str | None] = {}
+    for symbol, function in _dwarf_function_signatures(snap).items():
+        found[slot_key(RETURN_SLOT, symbol)] = function.resolved_return_type
+        for i, parameter in enumerate(function.params):
+            found[slot_key(parameter_slot(i), symbol)] = parameter.resolved_type
+    for symbol, variable in _dwarf_variable_signatures(snap).items():
+        found[slot_key(VARIABLE_SLOT, symbol)] = variable.resolved_type
+    return {key: text for key, text in found.items() if text is not None} or None
 
 
 def _with_dwarf_variable_signature(

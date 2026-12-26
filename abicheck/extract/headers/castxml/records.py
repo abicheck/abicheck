@@ -61,6 +61,7 @@ from ..scope_segments import flat_names
 from .abi_fundamental import castxml_type_abi_fact
 from .context import CastxmlParserContext
 from .data_size import data_size_bits, pod_for_layout
+from .friend_only_records import friend_only_records
 from .location import (
     access_level,
     decl_is_public,
@@ -87,6 +88,7 @@ from .type_resolution import (
     type_name,
 )
 from .unnamed_records import (
+    embedded_aggregates,
     owned_aggregate,
     parse_bitfield_bits,
     record_field_elements,
@@ -126,7 +128,10 @@ def parse_types(ctx: CastxmlParserContext) -> list[RecordType]:
                     typedef_name_for[struct_id] = td_name
 
     types = []
+    unnamed = friend_only_records(ctx)
     for el in ctx.record_els:
+        if el.get("id", "") in unnamed:
+            continue
         if is_public_record_type(ctx, el):
             types.append(build_record_type(ctx, el))
         else:
@@ -299,7 +304,9 @@ def build_record_type(
         size_bits=size,
         alignment_bits=optional_int_attr(el, "align"),
         fields=[] if is_opaque else parse_record_fields(ctx, el),
-        embedded_aggregates=None if is_opaque else _embedded_aggregates(ctx, el),
+        embedded_aggregates=None
+        if is_opaque
+        else (embedded_aggregates(ctx, el) or None),
         anonymous_aggregates=None if is_opaque else _anonymous_groups(ctx, el),
         cxx_friend_templates=friend_templates(ctx, el),
         bases=bases,
@@ -362,18 +369,6 @@ def build_record_type(
     )
 
 
-def _embedded_aggregates(
-    ctx: CastxmlParserContext, el: Any
-) -> dict[str, EmbeddedAggregate] | None:
-    result = {
-        name: shape
-        for child in record_field_elements(ctx, el)
-        if (name := child.get("name"))
-        and (shape := owned_aggregate(ctx, child.get("type", ""), el.get("id")))
-    }
-    return result or None
-
-
 def _anonymous_groups(
     ctx: CastxmlParserContext, record: Any, depth: int = 0
 ) -> dict[str, EmbeddedAggregate] | None:
@@ -399,7 +394,9 @@ def _anonymous_groups(
         groups[anchor] = EmbeddedAggregate(
             tag.tag.lower(),
             tuple(
-                EmbeddedAggregateMember(m.name, m.type, m.bitfield_bits) for m in flat
+                # A nameless type has no spelling here: only grouping is compared.
+                EmbeddedAggregateMember(m.name, m.type or "<unnamed>", m.bitfield_bits)
+                for m in flat
             ),
         )
         for key, shape in (_anonymous_groups(ctx, tag, depth + 1) or {}).items():

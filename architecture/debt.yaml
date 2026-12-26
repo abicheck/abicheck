@@ -146,7 +146,7 @@
     },
     {
       "path": "abicheck/buildsource/preprocessor_facts.py",
-      "baseline_lines": 891,
+      "baseline_lines": 886,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -399,7 +399,7 @@
     },
     {
       "path": "abicheck/contract_evidence_collect.py",
-      "baseline_lines": 1103,
+      "baseline_lines": 1102,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -432,7 +432,7 @@
     },
     {
       "path": "abicheck/diff_cxx_rules.py",
-      "baseline_lines": 1244,
+      "baseline_lines": 1241,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -443,7 +443,7 @@
     },
     {
       "path": "abicheck/diff_filtering.py",
-      "baseline_lines": 950,
+      "baseline_lines": 878,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -487,7 +487,7 @@
     },
     {
       "path": "abicheck/diff_symbols.py",
-      "baseline_lines": 1239,
+      "baseline_lines": 1238,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -509,7 +509,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1060,
+      "baseline_lines": 1036,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -553,7 +553,7 @@
     },
     {
       "path": "abicheck/dwarf_advanced.py",
-      "baseline_lines": 904,
+      "baseline_lines": 899,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -564,7 +564,7 @@
     },
     {
       "path": "abicheck/dwarf_snapshot.py",
-      "baseline_lines": 1624,
+      "baseline_lines": 1609,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -586,7 +586,7 @@
     },
     {
       "path": "abicheck/export_surface.py",
-      "baseline_lines": 1236,
+      "baseline_lines": 1235,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -773,7 +773,7 @@
     },
     {
       "path": "abicheck/type_reachability.py",
-      "baseline_lines": 1223,
+      "baseline_lines": 1221,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

@@ -67,6 +67,7 @@ from ..model.glibcxx_dual_abi import (
     spells_dual_abi_type,
 )
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
+from .abi_tag_cause import CXX11_TAG, declared_type_of, tag_follows_type_change
 from .exported_by_mangled import (
     INCOMPLETE_EXPORT_READS,
     dual_abi_function_names,
@@ -236,38 +237,29 @@ def pair_remangled_exports(o: ExportNames, n: ExportNames) -> list[tuple[str, st
     return pairs
 
 
-def _declared_types(snapshot: AbiSnapshot) -> dict[str, str]:
-    """The result or variable type of each exported declaration a header or
-    debug info states, by mangled name."""
-    types = {
-        f.mangled: f.return_type
-        for f in snapshot.declarations.functions
-        if f.mangled and f.return_type
-    }
-    types.update(
-        (m, v.type) for m, v in exported_variables_by_mangled(snapshot).items()
+def _rebuilt_under_the_other_abi(
+    pair: tuple[str, str],
+    sides: tuple[tuple[AbiSnapshot, ExportNames], tuple[AbiSnapshot, ExportNames]],
+) -> bool:
+    """Whether *pair* is one declaration under two ABIs, not a changed type.
+
+    Only a pair that differs in nothing but the ``[abi:cxx11]`` tag is in
+    doubt: a parameter spells its own ABI. There the untagged side's declared
+    type decides (``compare.abi_tag_cause``); an unknown type keeps the flip.
+    """
+    names = [side[1].demangled[m] for side, m in zip(sides, pair, strict=True)]
+    tagged = [CXX11_TAG in name for name in names]
+    if tagged[0] == tagged[1] or names[0].replace(CXX11_TAG, "") != names[1].replace(
+        CXX11_TAG, ""
+    ):
+        return True
+    types = [
+        (side[0], declared_type_of(side[0], m))
+        for side, m in zip(sides, pair, strict=True)
+    ]
+    return not tag_follows_type_change(
+        types[tagged.index(True)], types[tagged.index(False)]
     )
-    return types
-
-
-def without_retyped(
-    pairs: list[tuple[str, str]], old: Mapping[str, str], new: Mapping[str, str]
-) -> list[tuple[str, str]]:
-    """The *pairs* whose declarations keep their type (*old* and *new*:
-    :func:`_declared_types`). libstdc++ tags a function or variable whose type its
-    parameters do not show, so ``error make()`` -> ``std::string make()`` is
-    re-mangled under one selection. A pair stays unless both sides state its type,
-    the two differ, and one names no dual-ABI type."""
-
-    def retyped(before: str | None, after: str | None) -> bool:
-        return (
-            bool(before and after)
-            and normalize_dual_abi_spelling(before or "")
-            != normalize_dual_abi_spelling(after or "")
-            and spells_dual_abi_type(before) != spells_dual_abi_type(after)
-        )
-
-    return [(a, b) for a, b in pairs if not retyped(old.get(a), new.get(b))]
 
 
 def _is_library_record(t: RecordType) -> bool:
@@ -408,10 +400,12 @@ def _diff_glibcxx_dual_abi_selection(
     pairs = (
         []
         if old_names.incomplete or new_names.incomplete
-        else pair_remangled_exports(old_names, new_names)
+        else [
+            pair
+            for pair in pair_remangled_exports(old_names, new_names)
+            if _rebuilt_under_the_other_abi(pair, ((old, old_names), (new, new_names)))
+        ]
     )
-    if pairs:
-        pairs = without_retyped(pairs, _declared_types(old), _declared_types(new))
     records = (
         _affected_records(old, new, layout_must_differ=not named_flip)
         if flipped or macro_flip

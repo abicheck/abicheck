@@ -2,13 +2,15 @@
 """Scope of a comparison of public macros, such as option selectors.
 
 The header pass reads the macros of the public headers. A macro it saw but did
-not record, or two inventories taken in different contexts, were not compared:
-the report must not read as if they were. An inventory of an older snapshot
+not record, one that depends on a different environment, or two inventories taken
+in different contexts, were not compared: the report must not read as if they
+were. An inventory of an older snapshot
 holds plain integers only. Nothing here says that a value changed.
 """
 
 from __future__ import annotations
 
+from ...compare.macro_environment import differing_through_environment
 from ...compare.macro_hidden_names import client_names, tag_names
 from ...compare.public_macro_constants import (
     differing_through_system,
@@ -18,6 +20,7 @@ from ...compare.public_macro_constants import (
 from ...model.macro_definitions import MacroTable
 from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
+    FORMAT_KEY,
     GUARD_VALUE,
     HEADER_KEY,
     NON_INTEGER_VALUES,
@@ -25,15 +28,19 @@ from ...model.public_macro_values import (
     SELF_VALUE,
     UNMODELLED_VALUE,
     UNRECORDED_KEY,
+    client_macros,
+    incomparable_context,
 )
 from ...model.snapshot import AbiSnapshot
 from ._unobserved_finding import UnobservedFinding
 
 MACRO_VALUE_DIMENSION = "public macro values"
 _CONTEXT = {
+    FORMAT_KEY: "layout version",
     PRODUCER_KEY: "frontend",
     HEADER_KEY: "public header",
     ENVIRONMENT_KEY: "set of macros defined before the headers",
+    UNRECORDED_KEY: "set of macros in the headers they include, too large to record",
 }
 
 
@@ -52,32 +59,46 @@ def macro_value_findings(
                 "needs a header parse that shows every public header)"
             )
         return []
-    differing = [
-        text
-        for key, text in _CONTEXT.items()
-        if not left.get(key) or left[key] != right.get(key)
-    ]
-    if left.get(UNRECORDED_KEY) != right.get(UNRECORDED_KEY):
-        differing.append(
-            "set of macros in the headers they include, too large to record"
-        )
-    if differing:
-        return _note(f"the two inventories have a different {', '.join(differing)}")
+    if differing := incomparable_context(left, right):
+        texts = ", ".join(_CONTEXT[key] for key in differing)
+        return _note(f"the two inventories have a different {texts}")
+    outside = differing_through_environment(left, right)
+    elsewhere = _changed_elsewhere(left, right)
+    left, right = client_macros(left), client_macros(right)
+    reasons = [(outside, "depend on a compiler or an option that differs")]
     if has_all_names(old, new):
         unread = {n for n, v in left.items() if v == UNMODELLED_VALUE}
-        unread |= {n for n in left if right.get(n) == UNMODELLED_VALUE}
-        if unread:
-            return _unread(sorted(unread), "have no recorded definition on both sides")
-        if through := differing_through_system(old, new):
-            return _unread(through, "expand through a system header that differs")
-        return _unread(_changed_elsewhere(left, right), "differ in an included header")
+        declared = client_names(old).calls.keys() | tag_names(old)
+        # A name only the new side has is one of the old header when that
+        # declares it.
+        unread |= {
+            n for n in left.keys() | declared if right.get(n) == UNMODELLED_VALUE
+        }
+        reasons += [
+            (sorted(unread), "have no recorded definition on both sides"),
+            (
+                differing_through_system(old, new),
+                "expand through a system header that differs",
+            ),
+            (elsewhere, "differ in an included header"),
+        ]
+    else:
+        names = _no_plain_integer(old, new, left, right)
+        reasons.append((names, "have no plain integer value on both sides"))
+    return _unread(reasons)
+
+
+def _no_plain_integer(
+    old: AbiSnapshot, new: AbiSnapshot, left: dict[str, str], right: dict[str, str]
+) -> list[str]:
+    """What an inventory of plain integers leaves out."""
     after = selector_values(new)
     hidden = {
         name
         for name in client_names(old).calls.keys() | tag_names(old)
         if name not in left and right.get(name, SELF_VALUE) != SELF_VALUE
     }
-    names = sorted(
+    return sorted(
         hidden
         | {
             name
@@ -92,7 +113,6 @@ def macro_value_findings(
             )
         }
     )
-    return _unread(names, "have no plain integer value on both sides")
 
 
 def _changed_elsewhere(left: dict[str, str], right: dict[str, str]) -> list[str]:
@@ -105,13 +125,18 @@ def _changed_elsewhere(left: dict[str, str], right: dict[str, str]) -> list[str]
     )
 
 
-def _unread(names: list[str], why: str) -> list[UnobservedFinding]:
-    if not names:
-        return []
-    sample = ", ".join(ascii(name[:100]) for name in names[:3])
-    return _note(
-        f"{len(names)} macro or declared name(s) of the old header ({sample}) {why}"
-    )
+def _unread(reasons: list[tuple[list[str], str]]) -> list[UnobservedFinding]:
+    """One note. A name counts for the first reason that has it."""
+    said: list[str] = []
+    seen: set[str] = set()
+    for found, why in reasons:
+        names = [name for name in found if name not in seen]
+        seen.update(names)
+        if names:
+            sample = ", ".join(ascii(name[:100]) for name in names[:3])
+            what = f"{len(names)} macro or declared name(s) of the old header"
+            said.append(f"{what} ({sample}) {why}")
+    return _note("; ".join(said)) if said else []
 
 
 def _note(why: str) -> list[UnobservedFinding]:

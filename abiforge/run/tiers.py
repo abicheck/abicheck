@@ -191,6 +191,32 @@ def _api_name_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
 #: (``abiforge.operators.api_names``).
 API_NAMES_PR = _api_name_rows()
 
+#: One guard per seed of the common library edits (``abiforge.operators.common``),
+#: each on another evidence level. The whole product runs over the three lanes
+#: in ``tests/test_abi_edit_corpus_common.py``.
+COMMON_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
+    ("c_sized_tail_added", "c_common", "gcc", {"evidence": "dwarf"}),
+    (
+        "c_versions_signature_changed_old_dropped",
+        "c_versions",
+        "gcc",
+        {"evidence": "binary"},
+    ),
+    (
+        "cxx_aggregate_constructor_added",
+        "cxx_common",
+        "clang",
+        {"evidence": STRIPPED_HEADERS, "header_backend": "clang"},
+    ),
+    ("cxx_std_member_type_narrowed", "cxx_common_std", "gcc", {"evidence": "dwarf"}),
+    (
+        "cxx_implementation_swapped_containers",
+        "cxx_common_body",
+        "gcc",
+        {"evidence": "dwarf"},
+    ),
+)
+
 
 def _api_basis_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
     """One PR row per API basis edit at the primary {B,H} evidence, the two
@@ -456,6 +482,7 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     *SOURCE_EVIDENCE_PR,
     *DEPENDENCY_PR,
     *API_NAMES_PR,
+    *COMMON_PR,
     *API_BASIS_PR,
     *BINARY_FACTS_PR,
     *KIND_REACH_PR,

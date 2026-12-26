@@ -27,8 +27,8 @@ of both headers; the canaries repeat that measurement.
 - **A macro saved with `#pragma push_macro`.** The preprocessed text of gcc and
   clang does not show the pragma, so the value `pop_macro` restores is not known.
   A note names the macro as not compared.
-- **A macro of a header the caller does not call public.** With `-H api.h` through
-  the Python API, or a private directory, a macro another project header defines is
+- **A macro of a header the caller does not call public.** With a private
+  directory or a declared boundary, a macro another project header defines is
   compared only when a public macro expands through it. A note names the others.
 
 ## A release stated by two numbers

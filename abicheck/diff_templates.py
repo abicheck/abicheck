@@ -59,7 +59,7 @@ from .compare.overload_rerouting import rerouted_overload_sets
 from .compare.template_pattern_arity import (
     detect_mandatory_template_param_added,
 )
-from .compare.template_pattern_rows import reconcile_with_recorded_types
+from .compare.template_pattern_rows import defer_to_pattern_rows
 from .compare.template_surface import (
     InstantiationSig,
     aggregate_removed_binding,
@@ -1252,4 +1252,4 @@ def detect_template_patterns(
     out.extend(detect_overload_set_rerouted(old, new))
     out.extend(detect_mandatory_template_param_added(old, new))
     out.extend(detect_unspecified_return_now_named(old, new))
-    return reconcile_with_recorded_types(out, old, new)
+    return defer_to_pattern_rows(out, old, new)

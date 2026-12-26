@@ -72,7 +72,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "dwarf_layout_coherence": frozenset(["layout", "provenance"]),
     "elf": frozenset(["binary", "debug", "declarations", "provenance"]),
     "elf_deleted_fallback": frozenset(["binary", "declarations", "layout"]),
-    "elf_layout": frozenset(["binary", "layout", "provenance"]),
+    "elf_layout": frozenset(
+        ["binary", "debug", "declarations", "layout", "provenance", "types"]
+    ),
     "elf_vtt_entries": frozenset(["binary"]),
     "enum_deprecated": frozenset(["binary", "declarations", "provenance"]),
     "enum_renames": frozenset(["binary", "declarations", "provenance"]),
@@ -303,10 +305,22 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
     "array_cookie": frozenset(["declarations", "types"]),
+    "linkage_names": frozenset(
+        [
+            "binary",
+            "declarations",
+            "layout",
+            "provenance",
+        ]
+    ),
     "result_const": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
     ),
-    "source_names": frozenset(["binary", "debug", "declarations", "types"]),
+    "source_names": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
+    "source_scopes": frozenset(["debug", "declarations", "provenance", "types"]),
+    "debug_declarations": frozenset(["binary", "debug", "declarations"]),
     "module_reexports": frozenset(["debug"]),
     "template_inner_types": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]

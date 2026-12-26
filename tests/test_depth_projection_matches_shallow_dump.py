@@ -43,8 +43,9 @@ own bookkeeping:
 
 from __future__ import annotations
 
+import re
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -99,6 +100,13 @@ _TYPEDEF_ROOT = (
     "declarations and folds the field's type change into that typedef's "
     "retarget as its root cause (compare/finding_redundancy.py); the "
     "projection has no typedef to fold under and reports the field"
+)
+#: The kind that reports an alias naming another type.
+_RETARGET = "typedef_base_changed"
+_RETARGETED_ALIAS = (
+    "both runs read the resolved type of the slot from the same DWARF; the "
+    "binary-only dump reports the retargeted typedef behind it once, and the "
+    "projection, which has no typedef to name, reports the function"
 )
 _ELF_ONLY_MODE = (
     "the projection runs in elf_only_mode (no surface is declared), where an "
@@ -336,6 +344,9 @@ class Run:
     grouped: frozenset[str] = frozenset()
     #: Each finding folded into a root type's change, with that root.
     folded: tuple[tuple[Finding, str], ...] = ()
+    #: Functions whose slot kept its spelling and names another type through an
+    #: alias the run reports as retargeted.
+    behind_alias: frozenset[str] = frozenset()
     #: The full change behind each finding, so a failure names the values.
     details: dict[Finding, str] = field(default_factory=dict)
 
@@ -357,6 +368,11 @@ class Run:
                 ((c.kind.value, c.symbol), c.caused_by_type)
                 for c in result.redundant_changes
                 if c.caused_by_type
+            ),
+            _behind_alias(
+                old,
+                new,
+                {c.symbol for c in result.changes if c.kind.value == _RETARGET},
             ),
             {
                 (c.kind.value, c.symbol): (
@@ -380,6 +396,34 @@ class Run:
 
     def declares_on_both_sides(self, symbol: str) -> bool:
         return all(symbol in side for side in self.declared)
+
+
+def _behind_alias(
+    old: AbiSnapshot, new: AbiSnapshot, retargeted: set[str]
+) -> frozenset[str]:
+    """Each function with a slot spelled through one of the *retargeted* aliases
+    on both sides, whose resolved type differs."""
+    before, after = old.resolved_slot_types or {}, new.resolved_slot_types or {}
+    peers = {f.mangled: f for f in new.declarations.functions}
+    found = set()
+    for function in old.declarations.functions:
+        peer = peers.get(function.mangled)
+        if peer is None:
+            continue
+        spelled = {"return": (function.return_type, peer.return_type)}
+        for i, (p, q) in enumerate(zip(function.params, peer.params)):
+            spelled[f"param{i}"] = (p.type, q.type)
+        for slot, (was, now) in spelled.items():
+            key = f"{slot}\t{function.mangled}"
+            if (
+                was == now
+                and retargeted & set(re.findall(r"\w+", was))
+                and key in before
+                and key in after
+                and before[key] != after[key]
+            ):
+                found.add(function.mangled)
+    return frozenset(found)
 
 
 def _unexplained(projected_run: Run, oracle_run: Run) -> dict[str, list[Finding]]:
@@ -459,6 +503,10 @@ def _projected_only_reason(finding: Finding, projected: Run, oracle: Run) -> str
         return _SURFACE_SCOPE
     if kind == "struct_field_type_changed" and oracle.folded_under_typedef(finding):
         return _TYPEDEF_ROOT
+    if kind in {"func_return_changed", "func_params_changed"} and (
+        sym in oracle.behind_alias
+    ):
+        return _RETARGETED_ALIAS
     if kind in PAIRED_REMOVAL_READINGS and any(
         (removal, sym) in oracle.findings
         for removal in ("func_removed", "func_removed_elf_only")
@@ -588,3 +636,17 @@ def test_a_dispatch_group_excuses_only_its_own_removals(
     oracle = _run({("cpu_dispatch_isa_dropped", "<isa:avx>")}, grouped=grouped)
     reason = _projected_only_reason(("func_removed", "_Z3fooAVX"), _run(set()), oracle)
     assert (reason == _GROUPED_REMOVALS) is excused
+
+
+@pytest.mark.parametrize(
+    ("behind", "excused"),
+    [(frozenset({"f"}), True), (frozenset({"g"}), False), (frozenset(), False)],
+    ids=["behind_the_alias", "another_function", "no_alias"],
+)
+def test_a_retargeted_alias_excuses_only_the_functions_behind_it(
+    behind: frozenset[str], excused: bool
+) -> None:
+    oracle = replace(_run({_RETARGET_T}), behind_alias=behind)
+    for kind in ("func_return_changed", "func_params_changed"):
+        reason = _projected_only_reason((kind, "f"), _run(set()), oracle)
+        assert (reason == _RETARGETED_ALIAS) is excused

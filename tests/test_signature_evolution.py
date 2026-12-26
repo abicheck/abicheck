@@ -31,7 +31,6 @@ from abicheck.compare.call_interface import (
 )
 from abicheck.compare.injected_class_parameter import names_own_class
 from abicheck.compare.namespace_alias_reach import (
-    moved_c_functions,
     reached_through_alias,
 )
 from abicheck.compare.namespace_move import (
@@ -357,33 +356,6 @@ def test_only_a_symbol_can_be_renamed_with_its_namespace(exported: bool | None) 
     groups = find_namespace_move_groups(set(old), set(new))
     assert groups
     assert bool(emit_namespace_move_batches(groups, old)) is (exported is not False)
-
-
-@pytest.mark.parametrize("new_name", ["lib::v1::f", "lib::v2::f", "other::f"])
-@pytest.mark.parametrize("alias", [None, "lib::v2"])
-@pytest.mark.parametrize("inline", [False, True])
-def test_a_moved_c_function_breaks_only_the_source(
-    new_name: str, alias: str | None, inline: bool
-) -> None:
-    function = Function(name="f", mangled="f", return_type="int", is_extern_c=True)
-    rows = {keys.C_FUNCTION + new_name: ""}
-    if alias:
-        rows[keys.NAMESPACE_ALIAS + "lib::v1"] = alias
-        if inline:
-            rows[keys.INLINE_NAMESPACE + alias] = ""
-    old = _snap([function], cxx_source_names={keys.C_FUNCTION + "lib::v1::f": ""})
-    found = [
-        c.effective_verdict
-        for c in moved_c_functions(old, _snap([function], cxx_source_names=rows))
-    ]
-    if new_name == "lib::v1::f":
-        assert not found
-    elif new_name == "lib::v2::f" and alias and inline:
-        assert found == [Verdict.COMPATIBLE]
-    else:
-        assert found == [Verdict.API_BREAK]
-    # A side that does not say where its C functions are proves no move.
-    assert not list(moved_c_functions(old, _snap([function], cxx_source_names={})))
 
 
 @pytest.mark.parametrize(

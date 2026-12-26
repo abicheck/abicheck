@@ -58,6 +58,9 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     # declarations are kept.
     "abicheck.extract.headers.castxml.preprocessed_text",
     "abicheck.extract.headers.macro_constants",
+    "abicheck.extract.headers.macro_environment",
+    # The typedef attributes and missing enum tags read from that text.
+    "abicheck.extract.headers.castxml.typedef_attributes",
     # Writes the public header files and their includes into the same table.
     "abicheck.extract.headers.header_files",
     # Decide which of the files the parse reached belong in it.

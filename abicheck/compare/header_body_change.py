@@ -115,7 +115,7 @@ def _through_private_bodies(
 
 def _full_name(body: str) -> str | None:
     """The name of a body with its scope: a label can be the last part only."""
-    demangled = demangle(body.removeprefix(_decl_node_id("")))
+    demangled = demangle(body[len(_decl_node_id("")) :])
     parts = split_demangled_signature(demangled) if demangled else None
     return parts[0] if parts else None
 

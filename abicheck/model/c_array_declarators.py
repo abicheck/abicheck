@@ -52,3 +52,16 @@ def flexible_array_element_spelling(spelling: str) -> str | None:
         return None
     start, end = match.span("bound")
     return spelling[:start].rstrip() + spelling[end:]
+
+
+def with_incomplete_bound(spelling: str) -> str:
+    """*spelling* with a zero outer bound written as an incomplete one.
+
+    ``T[0]`` (GNU) and ``T[]`` (C99) are one flexible array: neither takes
+    storage in its record, and both are indexed with the stride of ``T``.
+    """
+    match = _flexible_array_match(spelling)
+    if match is None:
+        return spelling
+    start, end = match.span("bound")
+    return f"{spelling[:start].rstrip()}[]{spelling[end:]}"

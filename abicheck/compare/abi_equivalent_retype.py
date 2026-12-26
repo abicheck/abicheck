@@ -84,8 +84,9 @@ from .parameter_facts import (
     ParameterView,
     pointee_qualifier_changes,
     return_pointee_qualifier_changes,
-    swapped_positions,
 )
+from .parameter_order import reordered
+from .same_type_slots import ResolvedSlots
 from .slot_types import UNREAD_DEFAULT, SlotPair, SlotTypes, Written
 from .typedef_respelling import respelled_typedef_positions
 from .typedef_type_identity import pointer_depth
@@ -124,6 +125,11 @@ _SIGNATURE_KINDS = frozenset(
 )
 
 
+_PARAMETER_KINDS = frozenset(
+    {ChangeKind.FUNC_PARAMS_CHANGED, ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED}
+)
+
+
 class _Slot(Enum):
     """What a changed spelling says about the type behind it."""
 
@@ -149,13 +155,8 @@ def _params_retyped(
     old_params, new_params = old_fn.params, new_fn.params
     if len(old_params) != len(new_params) or not old_params:
         return None
-    if swapped_positions(
-        [p.type for p in old_params],
-        [p.name for p in old_params],
-        [p.type for p in new_params],
-        [p.name for p in new_params],
-    ):
-        return None  # a caller's values reach other parameters
+    if reordered(old_params, new_params):
+        return None
     slots = index.parameters[symbol]
     vouched: frozenset[int] | None = None
     answer: _Slot | None = None
@@ -538,7 +539,14 @@ def refine_abi_equivalent_retypes(
     result: list[Change] = []
     stated: set[tuple[object, ...]] = set()
     index = SlotTypes(old, new)
+    resolved = ResolvedSlots(old, new)
     for change in changes:
+        if change.kind in _PARAMETER_KINDS and resolved.hides_parameter_change(
+            change.symbol
+        ):
+            # Another parameter kept its spelling and changed its type.
+            result.append(change)
+            continue
         if _c_field_typedef_respelling(change, old, new, index):
             continue
         if (

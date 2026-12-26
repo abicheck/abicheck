@@ -94,6 +94,7 @@ from typing import TYPE_CHECKING
 
 from .diff_cxx_rules import owner_class_of
 from .model import ScopeOrigin
+from .model.aggregate_spelling import record_type_spellings
 from .model.identity_tiers import SnapshotLocalIdentity, snapshot_local_identity
 from .model.vocabulary import NON_PUBLIC_ORIGINS
 
@@ -893,10 +894,7 @@ def _walk_reached_records(
                 continue
             if exclude_export_only and rec.origin is ScopeOrigin.EXPORT_ONLY:
                 continue
-            texts = [f.type for f in rec.fields] + [
-                *rec.resolved_bases(),
-                *rec.resolved_virtual_bases(),
-            ]
+            texts = record_type_spellings(rec)
             # Both direct and virtual bases are ABI-reachable through the
             # derived type (virtual inheritance still embeds the base
             # subobject + vtable path), same as surface.py's own closure

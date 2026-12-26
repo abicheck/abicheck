@@ -168,12 +168,18 @@ class PatternAliases:
         if name in ARITHMETIC or name not in self._namesakes:
             return name
         target = self._targets.get(f"{owner}::{name}")
-        if target is None:
+        if target is None and len(self._namesakes[name]) == 1:
             # An enclosing scope or a base declares it: which one does not
             # matter while all of them agree.
-            if len(self._namesakes[name]) != 1:
-                return name
             (target,) = self._namesakes[name]
+        while target is None:
+            full = f"{owner}::{name}" if owner else name
+            if full in self._entities.get(name, ()):
+                return name
+            target = self._targets.get(full)
+            if target is None and not owner:
+                return name
+            owner = owner.rpartition("::")[0]
         words = target.split()
         if whole and "type-param-" not in target and len(words) > 1:
             return target

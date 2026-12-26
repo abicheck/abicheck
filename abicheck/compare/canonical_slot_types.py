@@ -30,9 +30,9 @@ from ..model.identity import Namespace, Record
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CANONICAL_TYPE
 from ..model.synthetic_key import synthetic_ctor_owner
-from .parameter_facts import swapped_positions
+from .parameter_order import reordered
 
-__all__ = ["drop_same_type_respellings"]
+__all__ = ["drop_canonical_respellings"]
 
 _Table = Mapping[str, str]
 
@@ -123,14 +123,7 @@ def _reordered(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
     before, after = _sides(change, old, new)
     if before is None or after is None:
         return False
-    return bool(
-        swapped_positions(
-            [p.type for p in before.params],
-            [p.name for p in before.params],
-            [p.type for p in after.params],
-            [p.name for p in after.params],
-        )
-    )
+    return reordered(before.params, after.params)
 
 
 def _size_changed(
@@ -236,7 +229,7 @@ def _constructor_respelled(
     return not differing[change.kind is ChangeKind.FUNC_ADDED]
 
 
-def drop_same_type_respellings(
+def drop_canonical_respellings(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without those that only respell the type of a slot."""

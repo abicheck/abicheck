@@ -26,6 +26,16 @@ to `(float, long)`: an ABI that assigns by position delivers wrong values (catal
 case 201). The evidence is `formal/lean/AbiLean/SyclEvolution.lean` and its
 clients, built with g++ and DPC++ and run with both libraries.
 
+**2026-12-25 amendment.** Two proofs of the last edit form no longer depend
+on facts that cannot reach the call. Parameters without names, or with
+duplicate names, are paired by position when both lists have equal arity and
+the same representation in every slot. An old `void` caller reads no result,
+so any new result returned in one scalar register is preserved, including
+`bool`, narrow and unsigned integers and `float`. A `long double` stays
+unknown, because an x87 result must be popped by the caller; a result that
+needs a hidden pointer stays broken. A debug-information-only comparison is
+still Q3.
+
 Governed by and extending:
 
 - [ADR-009](009-verdict-system-and-exit-codes.md): verdicts and exit codes, whose mapping is unchanged.

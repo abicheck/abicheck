@@ -16,6 +16,8 @@ name: Python compatibility
 
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
   workflow_dispatch:
   schedule:
@@ -34,6 +36,7 @@ env:
 
 jobs:
   smoke:
+    if: github.event.action != 'closed'
     name: smoke (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -122,6 +125,7 @@ jobs:
             tests/test_castxml_free_examples.py
 
   free-threading:
+    if: github.event.action != 'closed'
     # The free-threaded (PEP 703, no-GIL) interpreter. abicheck's release
     # fan-out, include-probe pool and AST acquisition table are shared-memory
     # thread code whose level-1 concurrency is sized by
@@ -215,7 +219,7 @@ jobs:
     # The full fast suite (same selection as ci.yml's canonical 3.14
     # `unit-tests`, minus coverage) on 3.15 with the GIL. Not on PRs: the
     # free-threading lane runs the same interpreter version there.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     name: full-suite (py${{ matrix.python-version }}, shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 40

@@ -243,6 +243,17 @@ are recorded here rather than edited into the decision.
   Residual: a function template with an unspelled default records nothing, and
   the rollup does not count it (see Not done).
 
+- **Canonical values (2026-12-25): landed.** D1 recorded the *spelled*
+  default, so `N = 8` against `N = 4 * 2`, `T = int` against `T = Alias` and
+  `std::enable_if_t<C>` against `typename std::enable_if<C>::type` read
+  `API_BREAK` although a caller gets the same template argument. The recorded
+  entry is now the value or type the default states: an integral expression
+  folds to its value (a named constant through its compiler-evaluated value), an
+  alias that is the whole default is written as the type it names, and the
+  standard trait shorthands are expanded. An expression that does not fold keeps
+  the spelling above. A constant whose value changes under one name is now a
+  changed default. The field's type and the schema are unchanged.
+
 ## Remaining
 
 1. **Verdict decision (resolved 2026-10-23, superseded 2026-11-09).** castxml
