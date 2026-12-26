@@ -37,3 +37,8 @@ condition = "AND"
 paths = ['''^(b/)?abicheck/storage/generation_fingerprints\.json$''']
 regexTarget = "line"
 regexes = ['''^\s*"abicheck/[A-Za-z0-9_/]+\.py": "[0-9a-f]{64}",?\s*$''']
+
+[[allowlists]]
+description = "Versioned shared-library file names (`libxapian.so.30.12.3`) beside a library whose name contains `api`"
+regexTarget = "secret"
+regexes = ['''^lib[A-Za-z0-9_+-]+\.so(\.[0-9]+)+$''']
