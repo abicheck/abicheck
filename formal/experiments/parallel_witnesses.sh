@@ -30,9 +30,16 @@ python() {
     return 0
   fi
   while (( $(jobs -rp | wc -l) >= witness_slots )); do
-    wait -n || true
+    # bash before 4.3, as on macOS, has no `wait -n`.
+    if (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 403 )); then
+      wait -n || true
+    else
+      sleep 0.1
+    fi
   done
-  { command python "$@" || printf 'python %s\n' "$*" >> "$witness_failures"; } &
+  # `env`, not `command`: bash 3.2 leaves the subshell at a failed `command`,
+  # and the failure is never recorded.
+  { env python "$@" || printf 'python %s\n' "$*" >> "$witness_failures"; } &
 }
 
 finish_witnesses() {

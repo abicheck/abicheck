@@ -35,7 +35,10 @@ OPEN: dict[str, frozenset[str]] = {
 def _config(row: goal.LeanRow):
     op = OP_BY_NAME[row.edit]
     seed = goal.seed_of(op)
-    return default_config(seed.lang, GCC).with_(evidence="headers", stripped=True)
+    # The Lean rows model an ELF library, whatever this host builds.
+    return default_config(seed.lang, GCC).with_(
+        evidence="headers", stripped=True, platform=("linux", "elf")
+    )
 
 
 @pytest.mark.parametrize("track", goal.TRACKS)

@@ -8,6 +8,7 @@ the cells the tier really generates.
 
 from __future__ import annotations
 
+import sys
 from collections import Counter
 
 import pytest
@@ -25,6 +26,12 @@ CLANG18, CLANG19 = (
     Toolchain("clang", 18, "clang-18", "clang++-18"),
     Toolchain("clang", 19, "clang-19", "clang++-19"),
 )
+
+
+@pytest.fixture(autouse=True)
+def _nightly_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The nightly tier runs on Linux; its cells follow the host's object format."""
+    monkeypatch.setattr(sys, "platform", "linux")
 
 
 def _shown(cell: tiers.Cell) -> set[str]:

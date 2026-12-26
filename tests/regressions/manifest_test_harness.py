@@ -113,7 +113,10 @@ TEST_HARNESS_BUG_CLASSES: tuple[BugClass, ...] = (
             "turned up two more unencoded reads of checked-in files."
         ),
         fixed_by=(1244,),
-        seed_tests=("tests/test_repo_text_reads_state_their_encoding.py",),
+        seed_tests=(
+            "tests/test_repo_text_reads_state_their_encoding.py",
+            "tests/test_text_io_states_its_encoding.py",
+        ),
         # `()` per the field's own rule: the seed test parses repository
         # files with `ast`; it invokes no CLI, no `abicheck.service`, and no
         # real workflow run.

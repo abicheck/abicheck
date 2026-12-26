@@ -202,20 +202,22 @@ def test_run_ast_passes_rechecks_deadline_before_parsing_ast(
     unbounded. Must degrade to the advisory diagnostic+[] contract
     (ADR-028 D3), not raise."""
     import json as _json
-    import time
 
     from abicheck import deadline
+
+    now = [0.0]
+    monkeypatch.setattr(deadline, "_clock", lambda: now[0])
 
     ast = _tu(_record("Widget", inner=[_field("x", "int")]))
 
     def fake_run(*_a, **kwargs):
         # Simulate the budget running out while clang was still parsing: by
         # the time it exits successfully, the deadline has already passed.
-        time.sleep(0.05)
+        now[0] = 1.0
         return _spilled(kwargs, _FakeProc(_json.dumps(ast)))
 
     monkeypatch.setattr("abicheck.deadline.run_bounded", fake_run)
-    with deadline.deadline_scope(0.03):
+    with deadline.deadline_scope(0.5):
         outcome = _run_type_pass(_one_unit())
     assert outcome.result == []
     assert any(
@@ -232,9 +234,11 @@ def test_run_ast_passes_rechecks_deadline_before_walking_ast(
     deadline.check() doesn't catch that; must re-check again after the load,
     before the recursive parse_clang_ast_types() walk."""
     import json as _json
-    import time
 
     from abicheck import deadline
+
+    now = [0.0]
+    monkeypatch.setattr(deadline, "_clock", lambda: now[0])
 
     ast = _tu(_record("Widget", inner=[_field("x", "int")]))
 
@@ -247,11 +251,11 @@ def test_run_ast_passes_rechecks_deadline_before_walking_ast(
     real_load = clang_ast_run.json.load
 
     def _slow_load(fh):
-        time.sleep(0.05)
+        now[0] = 1.0
         return real_load(fh)
 
     monkeypatch.setattr(clang_ast_run.json, "load", _slow_load)
-    with deadline.deadline_scope(0.03):
+    with deadline.deadline_scope(0.5):
         outcome = _run_type_pass(_one_unit())
     assert outcome.result == []
     assert any(

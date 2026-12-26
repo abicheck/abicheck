@@ -251,6 +251,17 @@ def parameter_marks(parameter: str) -> tuple[str, bool, bool]:
 _TYPE_PARAMETER = re.compile(r"\btype-param-(\d+)\b(?!-)")
 
 
+#: Clang's spelling: ``type-parameter-0-1``, ``non-type-parameter-0-1``, and
+#: ``auto-non-type-parameter-0-1`` for a value of a deduced type.
+_CLANG_PARAMETER = re.compile(r"(?<![\w-])(?:[a-z]+-)*type-parameter-0-(?=\d)")
+
+
+def positional_parameters(spelled: str) -> str:
+    """*spelled* with the parameters of the outermost level, types and values
+    alike, named as the rows name them."""
+    return _CLANG_PARAMETER.sub("type-param-", spelled)
+
+
 def type_parameters(spelled: str) -> list[int]:
     """The template parameters of the outermost level *spelled* names, in order."""
     return [int(index) for index in _TYPE_PARAMETER.findall(spelled)]

@@ -148,9 +148,9 @@ def write_castxml_aggregate(headers: Iterable[Path], suffix: str) -> Path:
     """
     agg_dir = Path(tempfile.mkdtemp(prefix=AGGREGATE_DIR_PREFIX))
     preamble = agg_dir / PREAMBLE_FILENAME
-    preamble.write_text(CASTXML_HEADER_PREAMBLE)
+    preamble.write_text(CASTXML_HEADER_PREAMBLE, encoding="utf-8")
     agg_path = agg_dir / f"aggregate{suffix}"
-    agg_path.write_text(castxml_aggregate_text(headers, preamble))
+    agg_path.write_text(castxml_aggregate_text(headers, preamble), encoding="utf-8")
     return agg_path
 
 

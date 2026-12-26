@@ -38,7 +38,7 @@ def record_integer_macros(
     try:
         with TemporaryDirectory(prefix="abicheck-macros-") as scratch:
             source = Path(scratch) / "aggregate.h"
-            source.write_text(clang_aggregate_text(headers))
+            source.write_text(clang_aggregate_text(headers), encoding="utf-8")
             argv = command(source)
             tail = clang_ast_dump_tail(str(source))
             if argv[-len(tail) :] != tail:
