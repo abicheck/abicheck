@@ -142,7 +142,10 @@ that explicitly or it will move jobs around for no gain.
 
 **Measured.** The scheduled mutation job carries `timeout-minutes: 355`, after a
 recorded 240-minute overrun. The PR lane is already diff-scoped
-(`--scope-run-to-diff`) and is not the problem.
+(`--scope-run-to-diff`); its cost was mutmut's stats pass over the whole test
+selection (~50 minutes, even for a diff with no mutant), so it now tries the
+test files that import the changed module first
+(`scripts/mutation_quick_pass.py`, measured 54 min -> 1.4 min on one PR).
 
 **Target.** Bounded, disjoint mutant shards with complete receipts before any
 baseline is accepted or published. `--require-baseline` already refuses to let a
