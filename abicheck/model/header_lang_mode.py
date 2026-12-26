@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-__all__ = ["RESOLVED_LANG_MODE_KEY", "recorded_lang_mode"]
+__all__ = ["RESOLVED_LANG_MODE_KEY", "read_as_c_beside_cxx", "recorded_lang_mode"]
 
 #: ``ast_toolchain`` key holding the resolved mode.
 RESOLVED_LANG_MODE_KEY = "resolved_lang_mode"
@@ -51,3 +51,17 @@ def recorded_lang_mode(ast_toolchain: Mapping[str, object] | None) -> str | None
         if isinstance(value := tc.get(f"{prefix}{RESOLVED_LANG_MODE_KEY}"), str)
     }
     return legs.pop() if len(legs) == 1 else None
+
+
+def read_as_c_beside_cxx(
+    own: Mapping[str, object] | None, peer: Mapping[str, object] | None
+) -> bool:
+    """Whether the headers behind *own* were read as C and those behind *peer*
+    as C++.
+
+    Without a declared language each side is guessed from its own text, so one
+    ``noexcept`` more or less can decide it. What only the language decides (the
+    linkage of a plain declaration, the implicit members of a struct) was then
+    not observed on the C side.
+    """
+    return recorded_lang_mode(own) == "c" and recorded_lang_mode(peer) == "c++"

@@ -85,6 +85,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_bundle_signature_dwarf_conventions.py",
                 "tests/test_source_replay_validation.py",
                 "tests/test_sycl_source_replay.py",
+                # The language of a header neither release declares.
+                "tests/test_common_header_language.py",
             ),
         ),
         Family(
@@ -572,6 +574,7 @@ _F1 = (
     # DWARF-only libraries read as lacking the convention DWARF records.
     "evidence.sufficiency_ignores_a_second_source",
     "compare.unprovable_state_reported_as_transition",
+    "extraction.language_guessed_per_side",
     "report.unrecognized_status_shown_as_a_known_one",
     "lifecycle.repeated_narrowing_pass_intersects_instead_of_unions",
     "lifecycle.done_flag_set_before_the_work_it_guards",
