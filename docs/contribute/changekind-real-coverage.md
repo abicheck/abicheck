@@ -464,7 +464,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `std_reexport_removed` | API_BREAK | 0 | 0 | 1 |
 | `tail_padding_reuse_changed` | RISK | 0 | 0 | 1 |
 | `template_param_default_changed` | API_BREAK | 4 | 0 | 5 |
-| `template_param_list_changed` | API_BREAK | 0 | 0 | 2 |
+| `template_parameter_list_changed` | API_BREAK | 0 | 0 | 2 |
 | `tls_constant_initialization_lost` | BREAKING | 0 | 0 | 1 |
 | `type_access_changed` | API_BREAK | 0 | 0 | 1 |
 | `type_access_widened` | COMPATIBLE | 0 | 0 | 1 |

@@ -20,7 +20,7 @@ from ..model.identity import InlineNamespace, Record
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import decode_strings, family_rows
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
-from .scope_lookup import ScopeLookup, scope_lookup
+from .declared_scopes import ScopeLookup, scope_lookup
 from .type_map_pair import type_map_key
 from .version_namespaces import VersionedNames
 
@@ -111,8 +111,8 @@ def _inline_namespaces(
     old: ScopeLookup, new: ScopeLookup, snapshots: tuple[AbiSnapshot, AbiSnapshot]
 ) -> Iterator[Change]:
     """A namespace that stopped being inline while it keeps its members."""
-    after = family_rows(new.table, keys.INLINE_NAMESPACE)
-    dropped = family_rows(old.table, keys.INLINE_NAMESPACE).keys() - after.keys()
+    after = family_rows(new.table, keys.NAMESPACE_TYPES)
+    dropped = family_rows(old.table, keys.NAMESPACE_TYPES).keys() - after.keys()
     versions = VersionedNames(old, new, snapshots) if dropped else None
     for namespace in sorted(dropped):
         outer = old.transparent(namespace.rpartition("::")[0])
@@ -166,9 +166,9 @@ def _inline_namespaces(
 def _replaced_versions(old: ScopeLookup, new: ScopeLookup) -> Iterator[Change]:
     """Types whose inline namespace another one replaced: ``a::S`` is still a
     type, and ``a::v1::S`` names nothing."""
-    after = family_rows(new.table, keys.INLINE_NAMESPACE)
+    after = family_rows(new.table, keys.NAMESPACE_TYPES)
     for namespace, types in sorted(
-        family_rows(old.table, keys.INLINE_NAMESPACE).items()
+        family_rows(old.table, keys.NAMESPACE_TYPES).items()
     ):
         if namespace in after:
             continue

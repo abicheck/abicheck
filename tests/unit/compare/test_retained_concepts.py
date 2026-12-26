@@ -20,11 +20,11 @@ def _side(
     """``concept I`` and ``template <concept T> T id(T)`` in *space*, with
     *offered* named from ``a`` by using-declarations."""
     rows = {
-        keys.SCOPES_MODELLED: "",
+        keys.SCOPE_NAMES_MODELLED: "",
         keys.EVALUATION_MODELLED: "",
         keys.TEMPLATES_MODELLED: keys.HEADS_MODELLED,
         f"{keys.TEMPLATE_FUNCTION}{space}::id": _ID,
-        f"{keys.TEMPLATE_HEAD}function {space}::id": _HEAD,
+        f"{keys.TYPED_HEAD}function {space}::id": _HEAD,
     }
     for leaf in offered:
         rows[f"{keys.SCOPE_NAME}a::{leaf}"] = json.dumps([f"{space}::{leaf}"])

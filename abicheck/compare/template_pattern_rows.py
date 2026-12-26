@@ -52,7 +52,7 @@ _CHANGED = frozenset(
 #: Reported by record comparisons only, so a row change keeps them.
 _RESPELLED_ONLY = frozenset({ChangeKind.FUNC_ADDED, ChangeKind.OVERLOAD_SET_REROUTED})
 _ALIASES = frozenset({ChangeKind.TYPEDEF_BASE_CHANGED, ChangeKind.TYPEDEF_REMOVED})
-#: What a ``TEMPLATE_CLASS`` or ``TEMPLATE_MEMBERS`` row states of the class.
+#: What a ``TEMPLATE_CLASS`` or ``PATTERN_FACTS`` row states of the class.
 _CLASSES = frozenset(
     {
         ChangeKind.TYPE_FIELD_TYPE_CHANGED,
@@ -68,7 +68,7 @@ _CLASSES = frozenset(
         ChangeKind.TYPE_VTABLE_CHANGED,
     }
 )
-#: What a ``TEMPLATE_MEMBERS`` row states of the class's members.
+#: What a ``PATTERN_FACTS`` row states of the class's members.
 _MEMBERS = frozenset(
     {
         ChangeKind.FUNC_STATIC_CHANGED,
@@ -167,11 +167,11 @@ def _member_owner(change: Change) -> str | None:
     names = [getattr(part, "name", None) for part in entity.scope]
     if not names or any(name and "<" in name for name in names):
         return None
-    return keys.TEMPLATE_MEMBERS + "::".join(_scope(entity))
+    return keys.PATTERN_FACTS + "::".join(_scope(entity))
 
 
 def _row_constant(row: str, leaf: str) -> str:
-    """The value a ``TEMPLATE_MEMBERS`` row gives the static member *leaf*."""
+    """The value a ``PATTERN_FACTS`` row gives the static member *leaf*."""
     return str(json.loads(row).get("variables", {}).get(leaf, ["", ""])[1])
 
 
@@ -187,7 +187,7 @@ def _row_states_constant(
         keys.TEMPLATE_SPECIALIZATION + owner in table for table in (old, new)
     ):
         return False
-    row = keys.TEMPLATE_MEMBERS + strip_template_args(owner)
+    row = keys.PATTERN_FACTS + strip_template_args(owner)
     if row not in old or row not in new:
         return False
     before, after = _row_constant(old[row], leaf), _row_constant(new[row], leaf)

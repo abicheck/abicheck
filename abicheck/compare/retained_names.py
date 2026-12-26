@@ -31,7 +31,7 @@ from ..model.synthetic_key import synthetic_ctor_owner
 from ..model.type_identifiers import IDENT_RE
 from .name_equivalence import NameEquivalence
 from .retained_contract import base_accesses, fact_values
-from .scope_lookup import (
+from .declared_scopes import (
     batch_member_names,
     debug_scope_lookups,
     function_name,

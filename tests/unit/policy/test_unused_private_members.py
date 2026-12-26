@@ -22,7 +22,7 @@ ROWS = {
     f"{keys.UNUSED_PRIVATE}type C::N": "",
     f"{keys.UNUSED_PRIVATE}values C::E": "",
     **{f"{keys.UNUSED_PRIVATE}symbol {s}": "" for s in (INLINE, EXPORTED, OVERRIDER)},
-    keys.SCOPES_MODELLED: "",
+    keys.SCOPE_NAMES_MODELLED: "",
 }
 
 
@@ -88,7 +88,7 @@ def test_missing_evidence_keeps_the_finding() -> None:
     # No export table: the symbol may be exported.
     assert not unused_private_members(snap(elf=False)).concerns(inline)
     # Headers read without the scope facts, or not read at all.
-    unread = {k: v for k, v in ROWS.items() if k != keys.SCOPES_MODELLED}
+    unread = {k: v for k, v in ROWS.items() if k != keys.SCOPE_NAMES_MODELLED}
     for rows in (unread, {}, None):
         members = unused_private_members(snap(rows))
         assert not members.concerns(inline)

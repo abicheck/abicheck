@@ -95,7 +95,7 @@ def test_a_constant_is_its_value(tmp_path: Path, kind: str, old: str, new: str) 
         root = ast(tmp_path, text)
         bind_default_constants(root, {"two": 2})
         entries = {key: value for key, value, _ in source_name_entries(root)}
-        return entries[keys.TEMPLATE_MEMBERS + "K"]
+        return entries[keys.PATTERN_FACTS + "K"]
 
     assert (row(old) == row(new)) is same
 

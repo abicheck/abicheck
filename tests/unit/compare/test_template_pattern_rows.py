@@ -97,7 +97,7 @@ def test_a_layout_finding_is_the_rows_when_both_sides_have_one(kind) -> None:  #
 def test_a_member_finding_is_the_rows_unless_a_specialization_owns_it(
     kind: ChangeKind, entity: EntityKind, leaf: str
 ) -> None:
-    table = rows("{}", "template-members n::Box")
+    table = rows("{}", "pattern-facts n::Box")
     pattern = finding(kind, leaf, EntityId((NS, Record("Box")), entity, leaf))
     assert defer_to_pattern_rows([pattern], table, table) == []
     own = finding(kind, leaf, EntityId((NS, Record("Box<int>")), entity, leaf))

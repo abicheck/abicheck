@@ -118,12 +118,12 @@ class TemplateRows:
         self._add(keys.TEMPLATE_CLASS + qualified, json.dumps([bases, fields]), file)
         facts = class_member_facts(record, levels, file)
         value = json.dumps(facts, sort_keys=True)
-        self._add(keys.TEMPLATE_MEMBERS + qualified, value, file)
+        self._add(keys.PATTERN_FACTS + qualified, value, file)
 
     def flush(self) -> None:
         for key, (head, file) in self._heads.items():
-            self._add(keys.TEMPLATE_HEAD + key, json.dumps(head, sort_keys=True), file)
+            self._add(keys.TYPED_HEAD + key, json.dumps(head, sort_keys=True), file)
         for name, (heads, file) in self._functions.items():
             ordered = sorted(heads, key=lambda h: json.dumps(h, sort_keys=True))
             value = json.dumps(ordered, sort_keys=True)
-            self._add(f"{keys.TEMPLATE_HEAD}function {name}", value, file)
+            self._add(f"{keys.TYPED_HEAD}function {name}", value, file)

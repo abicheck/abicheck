@@ -16,7 +16,7 @@ from .name_equivalence import NameEquivalence
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
-    from .scope_lookup import ScopeLookup
+    from .declared_scopes import ScopeLookup
 
 __all__ = ["VersionedNames"]
 

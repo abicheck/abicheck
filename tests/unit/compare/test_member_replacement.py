@@ -68,7 +68,7 @@ def _lost(
         cxx_source_names={
             f"using D::{row[2]}": json.dumps([row]),
             "nonpublic-bases D": json.dumps(["B"]),
-            keys.SCOPES_MODELLED: "",
+            keys.SCOPE_NAMES_MODELLED: "",
         },
     )
     new = AbiSnapshot(
@@ -76,7 +76,7 @@ def _lost(
         version="2",
         types=[base, *types],
         functions=[_fn("B"), *functions],
-        cxx_source_names={keys.SCOPES_MODELLED: "", **table},
+        cxx_source_names={keys.SCOPE_NAMES_MODELLED: "", **table},
     )
     kinds = {c.kind.value for c in diff_source_names(old, new)}
     assert kinds <= {"using_declaration_removed"}

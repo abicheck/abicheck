@@ -13,7 +13,7 @@ importing the library's copy; a snapshot without the rows decides nothing.
 
 from __future__ import annotations
 
-from ..compare.scope_lookup import batch_member_names
+from ..compare.declared_scopes import batch_member_names
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function

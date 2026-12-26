@@ -40,7 +40,7 @@ from ..model.resolved_type import (
     slot_key,
     typedef_of_slot,
 )
-from ..model.source_name_table import INLINE_NAMESPACE, decode_strings, family_rows
+from ..model.source_name_table import NAMESPACE_TYPES, decode_strings, family_rows
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import shape_changes
@@ -229,7 +229,7 @@ class ResolvedSlots:
         """Each side's inline namespaces, a nested one before its own scope."""
         old, new = (
             sorted(
-                family_rows(side.cxx_source_names or {}, INLINE_NAMESPACE),
+                family_rows(side.cxx_source_names or {}, NAMESPACE_TYPES),
                 key=len,
                 reverse=True,
             )
@@ -265,7 +265,7 @@ class ResolvedSlots:
                 for t in ts
             }
             # CastXML places a type without a mangled member in the outer scope.
-            rows = family_rows(snapshot.cxx_source_names or {}, INLINE_NAMESPACE)
+            rows = family_rows(snapshot.cxx_source_names or {}, NAMESPACE_TYPES)
             listed = {
                 f"{space}::{leaf}"
                 for space, types in rows.items()

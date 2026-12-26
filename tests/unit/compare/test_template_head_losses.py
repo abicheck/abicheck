@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""``compare/template_heads`` against the rule it implements.
+"""``compare/template_head_losses`` against the rule it implements.
 
 The oracle enumerates argument lists over a small universe and asks, by the
 language rule for one argument and one parameter, which head accepts which.
@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from abicheck.compare.template_heads import CONDITION, MANDATORY, head_loss
+from abicheck.compare.template_head_losses import CONDITION, MANDATORY, head_loss
 from abicheck.compare.type_identity_changes import identity_change
 from abicheck.model import Fact, source_name_table as keys
 from abicheck.model.type_identifiers import type_identifiers
@@ -156,7 +156,7 @@ def test_deduction_needs_the_exact_value_type() -> None:
 
 
 def rows(*overloads: tuple[list[Any], list[Any], bool | None]) -> dict[str, Any]:
-    return {f"{keys.TEMPLATE_HEAD}function f": [list(row) for row in overloads]}
+    return {f"{keys.TYPED_HEAD}function f": [list(row) for row in overloads]}
 
 
 def table(extra: dict[str, Any]) -> dict[str, Any]:
@@ -214,7 +214,7 @@ def test_a_class_stops_being_an_aggregate(
 def pattern(name: str, fields: list[Any], **members: Any) -> dict[str, Any]:
     return {
         keys.TEMPLATE_CLASS + name: [[], fields],
-        keys.TEMPLATE_MEMBERS + name: members,
+        keys.PATTERN_FACTS + name: members,
     }
 
 
@@ -306,4 +306,4 @@ def test_rows_are_json() -> None:
     """The tables above are what a dump stores: strings."""
     stored = snap(table(rows((SIG, [T], None)))).cxx_source_names
     assert stored is not None
-    assert json.loads(stored[f"{keys.TEMPLATE_HEAD}function f"]) == [[SIG, [T], None]]
+    assert json.loads(stored[f"{keys.TYPED_HEAD}function f"]) == [[SIG, [T], None]]

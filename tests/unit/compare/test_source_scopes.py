@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from abicheck.checker import compare
-from abicheck.compare.scope_lookup import scope_lookup
+from abicheck.compare.declared_scopes import scope_lookup
 from abicheck.compare.source_scopes import diff_source_scopes
 from abicheck.diff_namespaces import detect_inline_namespace_version_bump
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol
@@ -51,7 +51,7 @@ ACCESS = ("public", "protected", "private")
 
 def snap(rows: dict[str, Any], **extra: Any) -> AbiSnapshot:
     table = {k: v if isinstance(v, str) else json.dumps(v) for k, v in rows.items()}
-    table[keys.SCOPES_MODELLED] = ""
+    table[keys.SCOPE_NAMES_MODELLED] = ""
     return AbiSnapshot(library="lib.so", version="1", cxx_source_names=table, **extra)
 
 
@@ -162,7 +162,7 @@ def test_c_linkage_names(old: AbiSnapshot, new: AbiSnapshot, lost: list[str]) ->
 
 def test_a_namespace_that_stops_being_inline_loses_its_short_names() -> None:
     functions = [fn("f", "_ZN1a2v11fEi", exported=True)]
-    inline = snap({f"{keys.INLINE_NAMESPACE}a::v1": ""}, functions=functions)
+    inline = snap({f"{keys.NAMESPACE_TYPES}a::v1": ""}, functions=functions)
     plain = snap({}, functions=functions)
     lost = [("using_declaration_removed", "a::v1")]
     assert found(inline, plain) == lost
@@ -173,7 +173,7 @@ def test_a_namespace_that_stops_being_inline_loses_its_short_names() -> None:
     one = snap({f"{keys.SCOPE_NAME}a::f": ["a::v1::f"]}, functions=functions)
     assert found(inline, one) == []
     two = [*functions, fn("g", "_ZN1a2v11gEi", exported=True)]
-    old = snap({f"{keys.INLINE_NAMESPACE}a::v1": ""}, functions=two)
+    old = snap({f"{keys.NAMESPACE_TYPES}a::v1": ""}, functions=two)
     new = snap({f"{keys.SCOPE_NAME}a::f": ["a::v1::f"]}, functions=two)
     assert found(old, new) == lost
 
@@ -255,7 +255,7 @@ def test_a_function_that_left_its_scope_is_lost(
 @pytest.mark.parametrize(
     "rows,after,answer",
     [
-        ({f"{keys.INLINE_NAMESPACE}l::v": ""}, "_ZN1l1vli2_kEy", "kept"),
+        ({f"{keys.NAMESPACE_TYPES}l::v": ""}, "_ZN1l1vli2_kEy", "kept"),
         ({}, "_ZN1l1vli2_kEy", "lost"),
         ({f"{keys.USING_DIRECTIVE}l m": ""}, "_ZN1mli2_kEy", "kept"),
     ],

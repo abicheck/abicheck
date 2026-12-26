@@ -78,7 +78,7 @@ def test_two_versions_leave_no_single_counterpart() -> None:
 
 
 def _snapshot(text: str, inline: dict[str, list[str]]) -> AbiSnapshot:
-    rows = {f"{keys.INLINE_NAMESPACE}{n}": json.dumps(t) for n, t in inline.items()}
+    rows = {f"{keys.NAMESPACE_TYPES}{n}": json.dumps(t) for n, t in inline.items()}
     return AbiSnapshot(
         library="lib.so",
         version="1",

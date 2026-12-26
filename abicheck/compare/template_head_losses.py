@@ -213,7 +213,7 @@ def _finding(name: str, family: str, loss: Loss, old: Head, new: Head) -> Change
     else:
         text = f"no longer accepts every argument list it did: {detail}"
     return _change(
-        ChangeKind.TEMPLATE_PARAM_LIST_CHANGED,
+        ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
         name,
         f"{family.capitalize()} template {name} {text} ({before} -> {after})",
         before,
@@ -257,7 +257,9 @@ def _function(
             split = sum(accepts(signature, o[0]) for o in old) < len(serving)
             if split and all(reason == CONDITION for reason, _ in losses):
                 change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
-                change.modulation_rule = "template_param_list_changed.split_overload"
+                change.modulation_rule = (
+                    "template_parameter_list_changed.split_overload"
+                )
                 change.modulation_reason = (
                     "More overloads share this signature than before, so their "
                     "conditions together may still cover every old call."
@@ -289,7 +291,7 @@ def template_head_changes(
 ) -> Iterator[Change]:
     """Findings about templates both tables hold a head for. *accepts* judges
     whether one function signature serves the calls of another."""
-    old_rows, new_rows = (family_rows(t, keys.TEMPLATE_HEAD) for t in (before, after))
+    old_rows, new_rows = (family_rows(t, keys.TYPED_HEAD) for t in (before, after))
     for key in sorted(old_rows.keys() & new_rows.keys()):
         if old_rows[key] == new_rows[key]:
             continue

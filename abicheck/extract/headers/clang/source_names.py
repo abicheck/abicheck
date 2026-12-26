@@ -31,7 +31,7 @@ from .return_type import return_type
 from .source_scopes import scope_entries
 from .special_members import special_members
 from .template_default_entries import positional_spelling
-from .template_rows import TemplateRows
+from .template_head_rows import TemplateRows
 from .template_shape import aggregate_facts, template_head
 from .written_parameters import parameter_list
 from .written_types import resolved_text
@@ -48,7 +48,7 @@ SourceNameEntry = tuple[str, str, str]
 
 #: The rows of headers that spell none of these constructs.
 NO_SOURCE_NAMES: list[SourceNameEntry] = [
-    (keys.SCOPES_MODELLED, "", ""),
+    (keys.SCOPE_NAMES_MODELLED, "", ""),
     (keys.TEMPLATES_MODELLED, keys.HEADS_MODELLED, ""),
     (keys.EVALUATION_MODELLED, "", ""),
 ]

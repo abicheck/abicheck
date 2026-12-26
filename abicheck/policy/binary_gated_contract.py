@@ -167,7 +167,7 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.PARAM_DEFAULT_VALUE_REMOVED: (
         "header default-argument spellings (parameter_facts) or L4 source replay"
     ),
-    ChangeKind.TEMPLATE_PARAM_LIST_CHANGED: "header template parameter lists (compare/template_heads)",
+    ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED: "header template parameter lists (compare/template_head_losses)",
     ChangeKind.TEMPLATE_PARAM_DEFAULT_CHANGED: "header template-parameter defaults (compare/template_param_defaults, compare/template_default_table)",
 }
 

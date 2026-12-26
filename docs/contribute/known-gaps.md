@@ -160,7 +160,7 @@ dependency walk and debug roots to every member. No open gap remains.
 
 #### With castxml a private nested class of an uninstantiated template is not compared (2026-12-25)
 
-**Status (2026-12-25): OPEN.** CastXML writes no record for `template <class T> struct Box { ... private: struct In { T a; }; In i; };` when nothing in the headers instantiates `Box`. The pattern rows both backends share (`extract/headers/clang/template_rows.py`) cover public nested classes only, so a field added to `In`, which grows every `Box<T>` a caller instantiates, reads `NO_CHANGE` with castxml; clang reports it from its own pattern record. Closing it needs a layout-only row: a caller cannot name `In`, so its removal or its members' names are not findings. `false-clean` on castxml. Owner: `extract/headers/clang/`, `compare/template_class_patterns.py`.
+**Status (2026-12-25): OPEN.** CastXML writes no record for `template <class T> struct Box { ... private: struct In { T a; }; In i; };` when nothing in the headers instantiates `Box`. The pattern rows both backends share (`extract/headers/clang/template_head_rows.py`) cover public nested classes only, so a field added to `In`, which grows every `Box<T>` a caller instantiates, reads `NO_CHANGE` with castxml; clang reports it from its own pattern record. Closing it needs a layout-only row: a caller cannot name `In`, so its removal or its members' names are not findings. `false-clean` on castxml. Owner: `extract/headers/clang/`, `compare/template_class_patterns.py`.
 <!-- canary: tests/test_template_contract_integration.py::test_castxml_misses_a_private_nested_class_of_a_pattern -->
 
 #### The typed `compare()` route omits `exported_not_public` that the CLI reports for the same catalog case (2026-11-08)

@@ -15,7 +15,7 @@ from abicheck.model import AbiSnapshot, Fact, RecordType, source_name_table as k
 from abicheck.model.identity import EntityId, EntityKind, Namespace
 
 _MODELLED = {
-    keys.SCOPES_MODELLED: "",
+    keys.SCOPE_NAMES_MODELLED: "",
     keys.EVALUATION_MODELLED: "",
     keys.TEMPLATES_MODELLED: keys.HEADS_MODELLED,
 }
@@ -136,7 +136,7 @@ def _aliased(target: str, inline: dict[str, str]) -> AbiSnapshot:
     return AbiSnapshot(
         library="lib.so",
         version="1",
-        cxx_source_names={keys.INLINE_NAMESPACE + k: v for k, v in inline.items()},
+        cxx_source_names={keys.NAMESPACE_TYPES + k: v for k, v in inline.items()},
         resolved_slot_types={"typedef\ta::P": target, "return\tf": target},
     )
 

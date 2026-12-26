@@ -458,7 +458,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
-        "template_param_list_changed",
+        "template_parameter_list_changed",
         _A,
         impact="A template no longer accepts every template argument list it did: "
         "a parameter was removed, changed its kind or type, or a condition such as "

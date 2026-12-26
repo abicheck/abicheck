@@ -537,7 +537,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "mandatory_template_param_added",
                 "module_export_removed",
                 "namespace_alias_changed",
-                "template_param_list_changed",
+                "template_parameter_list_changed",
                 "tls_constant_initialization_lost",
                 "type_alignment_changed",
                 "type_base_changed",

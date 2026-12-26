@@ -49,7 +49,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .compare.trivial_copy_use import ValueUses, passing_is_unchanged
+from .compare.value_uses import ValueUses, passing_is_unchanged
 from .compare.type_map_pair import Side, TypeMapPair
 from .compare.uninstantiated_records import uninstantiated
 from .compare.vtable_evidence import castxml_operator_polymorphic_types

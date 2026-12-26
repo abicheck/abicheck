@@ -32,7 +32,7 @@ from .template_class_patterns import (
     class_pattern_changes,
     pattern_bases,
 )
-from .template_heads import template_head_changes
+from .template_head_losses import template_head_changes
 from .template_signature import (
     TemplateSignature as Signature,
     accepts_every_call,

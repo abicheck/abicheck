@@ -50,10 +50,10 @@ TEMPLATE_VARIABLE = "template-variable "
 #: template -> JSON of its template parameters (``extract/headers/clang/
 #: template_shape.template_head``); a function's value is a list of
 #: ``[signature row, head, explicit]``, one per overload.
-TEMPLATE_HEAD = "template-head "
+TYPED_HEAD = "typed-head "
 #: ``<class template>`` -> JSON object of the class-level and member facts
 #: :data:`TEMPLATE_CLASS` leaves out (``template_shape.class_member_facts``).
-TEMPLATE_MEMBERS = "template-members "
+PATTERN_FACTS = "pattern-facts "
 #: ``<class template><arguments>`` of a written explicit specialization.
 TEMPLATE_SPECIALIZATION = "template-specialization "
 #: ``<class>``, or a class template's name -> JSON: ``{"members": [name, ...]}``
@@ -100,7 +100,7 @@ HEADS_MODELLED = "heads"
 SCOPE_NAME = "scope-name "
 #: ``<namespace>`` whose names its enclosing namespace also offers -> JSON list
 #: of the types and type templates it declares; empty in older snapshots.
-INLINE_NAMESPACE = "inline-namespace "
+NAMESPACE_TYPES = "inline-namespace-types "
 #: ``<qualified name>`` of a C-linkage function or variable declared in a
 #: namespace -> its symbol. The global name has a row only beside another one.
 C_LINKAGE_NAME = "c-linkage-name "
@@ -117,7 +117,7 @@ NONPUBLIC_ENUMERATOR = "nonpublic-enumerator "
 #: constructors and mutable members.
 UNUSED_PRIVATE = "unused-private "
 #: Present when the scope families above were collected.
-SCOPES_MODELLED = "scopes-modelled"
+SCOPE_NAMES_MODELLED = "scope-names-modelled"
 
 #: The leaf a constructor is recorded under.
 CONSTRUCTOR = "{ctor}"

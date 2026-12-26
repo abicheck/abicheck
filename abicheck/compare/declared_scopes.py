@@ -153,11 +153,11 @@ class ScopeLookup:
         constraints: Mapping[str, str] | None = None,
     ) -> None:
         self.table = table
-        self._inline = frozenset(family_rows(table, keys.INLINE_NAMESPACE))
+        self._inline = frozenset(family_rows(table, keys.NAMESPACE_TYPES))
         #: The names in full of the types declared in an inline namespace, for
         #: a producer that leaves the namespace out.
         self.versioned: dict[str, set[str]] = {}
-        for space, declared in family_rows(table, keys.INLINE_NAMESPACE).items():
+        for space, declared in family_rows(table, keys.NAMESPACE_TYPES).items():
             for leaf in decode_strings(declared):
                 full = f"{space}::{leaf}"
                 self.versioned.setdefault(self.transparent(full), set()).add(full)
@@ -394,7 +394,7 @@ def resolve_type(name: str, scope: str, side: ScopeLookup) -> str | None:
 def scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
     """The lookup of *snapshot*; ``None`` when its scopes were not modelled."""
     table = snapshot.cxx_source_names
-    if table is None or keys.SCOPES_MODELLED not in table:
+    if table is None or keys.SCOPE_NAMES_MODELLED not in table:
         return None
     return _lookup(snapshot, table)
 
@@ -428,7 +428,7 @@ def _inline_namespaces(snapshot: AbiSnapshot) -> dict[str, str]:
                 break
             path.append(segment.name)
             if isinstance(segment, InlineNamespace):
-                table[keys.INLINE_NAMESPACE + "::".join(path)] = ""
+                table[keys.NAMESPACE_TYPES + "::".join(path)] = ""
     return table
 
 

@@ -375,7 +375,7 @@ PROBES: dict[str, Probe] = {
         "int use(Box<char, char>* b) { return b->t; }",
         header_reaches=False,  # producer is the clang header parse (ADR-085), not castxml
     ),
-    "template_param_list_changed": _inline(
+    "template_parameter_list_changed": _inline(
         "template <int N> struct Vec { int v[N]; };\nint use(int*);",
         "template <class T> struct Vec { T v[2]; };\nint use(int*);",
         "int use(int* p) { return *p; }",

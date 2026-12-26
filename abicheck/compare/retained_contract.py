@@ -37,10 +37,10 @@ from .constant_variables import lost_constant_expression
 from .implicit_member_offers import ROW_NAME
 from .implicit_member_surface import offered_operation
 from .offered_names import OfferedNames
-from .scope_lookup import function_name
+from .declared_scopes import function_name
 from .special_members import SERVED_BY
 from .template_class_patterns import PatternSide, class_pattern_changes
-from .template_heads import head_loss, template_head_changes
+from .template_head_losses import head_loss, template_head_changes
 from .template_signature import TemplateSignature, accepts_every_call
 
 if TYPE_CHECKING:
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from ..model.declarations import Function
     from ..model.entities import RecordType
     from ..model.fact import Fact
-    from .scope_lookup import ScopeLookup
+    from .declared_scopes import ScopeLookup
 
 __all__ = ["RetainedContract", "base_accesses", "fact_values"]
 
@@ -61,11 +61,11 @@ _MEMBER_NAME = re.compile(r"([{;])(\w*)::")
 #: The rows that state a class template's own pattern and its members'.
 _CLASS_ROWS = (
     keys.TEMPLATE_CLASS,
-    keys.TEMPLATE_MEMBERS,
+    keys.PATTERN_FACTS,
     keys.TEMPLATE_SPECIALIZATION,
-    keys.TEMPLATE_HEAD + "class ",
-    keys.TEMPLATE_HEAD + "alias ",
-    keys.TEMPLATE_HEAD + "variable ",
+    keys.TYPED_HEAD + "class ",
+    keys.TYPED_HEAD + "alias ",
+    keys.TYPED_HEAD + "variable ",
 )
 
 
@@ -383,7 +383,7 @@ class RetainedContract:
             and not any(
                 head_loss(_decoded(before[key]), _decoded(after[key]))
                 for key in before
-                if key.startswith(keys.TEMPLATE_HEAD)
+                if key.startswith(keys.TYPED_HEAD)
             )
             and pair.same_parameters()
             and self.offers.same_offers(name, target)
@@ -504,7 +504,7 @@ class _TemplatePair:
         return accepts_every_call(old, new, self._same_text)
 
     def same_head(self, kind: str) -> bool:
-        family = f"{keys.TEMPLATE_HEAD}{kind} "
+        family = f"{keys.TYPED_HEAD}{kind} "
         before, after = self._rows(family)
         if before is None:
             return True

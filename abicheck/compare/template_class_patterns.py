@@ -3,7 +3,7 @@
 
 CastXML writes no record for a template nothing instantiates, and the clang
 backend's pattern record has no offsets, nested classes or alignment. The rows
-``TEMPLATE_CLASS`` and ``TEMPLATE_MEMBERS`` carry the pattern for both, with
+``TEMPLATE_CLASS`` and ``PATTERN_FACTS`` carry the pattern for both, with
 the template's parameters spelled by position, so they decide what changed in a
 pattern; ``compare/template_pattern_rows`` drops what a record comparison said
 about it. The layout of a template both sides instantiate with the same
@@ -437,7 +437,7 @@ def _members(
     # A removed member may have moved to a base this table describes.
     for base in bases:
         stem = strip_template_args(base).removeprefix("typename ")
-        taken |= _offered(new.table.get(keys.TEMPLATE_MEMBERS + stem))
+        taken |= _offered(new.table.get(keys.PATTERN_FACTS + stem))
     if new_facts.get("final") and not old_facts.get("final"):
         yield _finding(
             ChangeKind.TYPE_BECAME_FINAL,
@@ -473,7 +473,7 @@ def class_pattern_changes(
     declared in another form."""
     compared = {strip_template_args(n) for n in old.instances() & new.instances()}
     before, after = (side.rows(keys.TEMPLATE_CLASS) for side in (old, new))
-    facts = [side.rows(keys.TEMPLATE_MEMBERS) for side in (old, new)]
+    facts = [side.rows(keys.PATTERN_FACTS) for side in (old, new)]
     for name, value in sorted(before.items()):
         if name not in after:
             if (

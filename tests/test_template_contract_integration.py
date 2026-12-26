@@ -49,25 +49,25 @@ CASES = {
         "template <unsigned N> int sz() { return 0; }",
         "template <signed char N> int sz() { return 0; }",
         "int c() { return sz<300>(); }",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "function_type_to_value": Case(
         "template <class T> int k() { return 0; }",
         "template <int N> int k() { return 0; }",
         "int c() { return k<char>(); }",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "function_gains_enable_if": Case(
         "template <class T> T same(T x) { return x; }",
         _ENABLED % "std::is_integral<T>::value",
         "double c() { return same(1.5); }",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "function_tightens_enable_if": Case(
         _ENABLED % "std::is_arithmetic<T>::value",
         _ENABLED % "std::is_integral<T>::value",
         "double c() { return same(1.5); }",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "function_tightens_defaulted_type": Case(
         _OLD_STYLE % "std::is_arithmetic<T>::value",
@@ -110,25 +110,25 @@ CASES = {
         "template <class T, class U = int> struct Box { T v; };",
         "template <class T> struct Box { T v; };",
         "Box<int, char> c;",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "class_type_to_value": Case(
         "template <class T> struct Tag { int v; };",
         "template <int N> struct Tag { int v; };",
         "Tag<char> c;",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "class_value_type_narrowed": Case(
         "template <unsigned N> struct Buf { int v; };",
         "template <signed char N> struct Buf { int v; };",
         "Buf<300> c;",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "class_loses_pack": Case(
         "template <class... T> struct Pk { int v; };",
         "template <class T> struct Pk { int v; };",
         "Pk<int, char> c;",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     ),
     "class_gains_pack": Case(
         "template <class T> struct Pk { int v; };",
@@ -263,7 +263,7 @@ CASES = {
 }
 
 CONTRACT_KINDS = {
-    "template_param_list_changed",
+    "template_parameter_list_changed",
     "mandatory_template_param_added",
     "aggregate_initialization_lost",
 } | {case.kind for case in CASES.values() if case.kind}
@@ -444,7 +444,7 @@ def test_another_argument_is_no_statement_about_the_template(
     assert not found.keys() & {
         "mandatory_template_param_added",
         "default_template_arg_changed",
-        "template_param_list_changed",
+        "template_parameter_list_changed",
     }, found
 
 

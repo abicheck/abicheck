@@ -13,7 +13,7 @@ from abiforge.model.common_edits import ENUMERATOR_VALUE_VERDICT, Form, Step
 #: What a report may not say when only the arguments of a use change.
 TEMPLATE_KEPT = (
     "MANDATORY_TEMPLATE_PARAM_ADDED",
-    "TEMPLATE_PARAM_LIST_CHANGED",
+    "TEMPLATE_PARAMETER_LIST_CHANGED",
     "TEMPLATE_PARAM_DEFAULT_CHANGED",
     "DEFAULT_TEMPLATE_ARG_CHANGED",
 )
@@ -121,9 +121,9 @@ def _head_steps() -> list[Step]:
                     breaks,
                     why,
                     kinds=(
-                        "TEMPLATE_PARAM_LIST_CHANGED MANDATORY_TEMPLATE_PARAM_ADDED"
+                        "TEMPLATE_PARAMETER_LIST_CHANGED MANDATORY_TEMPLATE_PARAM_ADDED"
                         if edit == "parameter_added"
-                        else "TEMPLATE_PARAM_LIST_CHANGED",
+                        else "TEMPLATE_PARAMETER_LIST_CHANGED",
                     )
                     if breaks != "none"
                     else (),
@@ -227,7 +227,7 @@ def _default_steps() -> list[Step]:
             constrained("int"),
             "source",
             "an argument the old condition accepted is rejected",
-            kinds=("TEMPLATE_PARAM_DEFAULT_CHANGED TEMPLATE_PARAM_LIST_CHANGED",),
+            kinds=("TEMPLATE_PARAM_DEFAULT_CHANGED TEMPLATE_PARAMETER_LIST_CHANGED",),
             sibling="cxx_enable_if_parameter_renamed",
             constructs=("template",),
             edit_classes=("template/default_argument_change",),

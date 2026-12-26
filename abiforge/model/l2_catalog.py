@@ -59,7 +59,7 @@ REGISTRY = {
         "cxx_member_constant_enumerator_to_constexpr",
         "cm_cxx_member_constant_enumerator_to_constexpr::kSize",
     ),
-    "TEMPLATE_PARAM_LIST_CHANGED": Target(
+    "TEMPLATE_PARAMETER_LIST_CHANGED": Target(
         "cxx_common",
         "cxx_head_member_of_class_kind_changed",
         "cm_cxx_head_member_of_class_type_c::In",

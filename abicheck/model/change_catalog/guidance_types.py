@@ -242,7 +242,7 @@ ROWS: tuple[GuidanceRow, ...] = (
     (
         Do.CHANGE_SOURCE,
         "Keep the old template parameters and add only defaulted ones or a pack after them, or publish the new form under a new name.",
-        ("template_param_list_changed",),
+        ("template_parameter_list_changed",),
     ),
     (
         Do.CHANGE_SOURCE,

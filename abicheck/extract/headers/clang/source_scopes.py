@@ -121,7 +121,7 @@ class _Place:
 
 class _Scopes:
     def __init__(self, root: dict[str, Any]) -> None:
-        self.entries: list[tuple[str, str, str]] = [(keys.SCOPES_MODELLED, "", "")]
+        self.entries: list[tuple[str, str, str]] = [(keys.SCOPE_NAMES_MODELLED, "", "")]
         self._ids: dict[str, str] = {}
         self._offers: list[tuple[str, str, str]] = []
         self._c_names: dict[str, dict[str, str]] = defaultdict(dict)
@@ -151,7 +151,7 @@ class _Scopes:
         for name, files in self._inline.items():
             types = json.dumps(sorted(self._types.get(name, ())))
             self.entries += (
-                (keys.INLINE_NAMESPACE + name, types, file) for file in files
+                (keys.NAMESPACE_TYPES + name, types, file) for file in files
             )
         for owner, (names, files) in self._friend_classes.items():
             value = json.dumps(sorted(names))

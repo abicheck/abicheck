@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..compare.scope_lookup import function_name
+from ..compare.declared_scopes import function_name
 from ..model.export_index import (
     all_export_names,
     build_raw_export_index_from_elf,
@@ -22,7 +22,7 @@ from ..model.export_read import ExportReadState
 from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
 from ..model.source_name_table import (
     CONSTRUCTOR,
-    SCOPES_MODELLED,
+    SCOPE_NAMES_MODELLED,
     UNUSED_PRIVATE,
     family_rows,
 )
@@ -106,7 +106,7 @@ def _constructed_class(function: Function) -> str | None:
 
 def unused_private_members(snap: AbiSnapshot) -> UnusedPrivateMembers:
     table = snap.cxx_source_names or {}
-    if SCOPES_MODELLED not in table:
+    if SCOPE_NAMES_MODELLED not in table:
         return UnusedPrivateMembers()
     names: dict[str, set[str]] = {
         kind: set() for kind in ("type", "symbol", "values", "closed")

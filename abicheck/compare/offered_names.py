@@ -17,7 +17,7 @@ from ..model import source_name_table as keys
 from ..model.source_name_table import CONSTRUCTOR, Member
 
 if TYPE_CHECKING:
-    from .scope_lookup import ScopeLookup
+    from .declared_scopes import ScopeLookup
 
 __all__ = ["OfferedNames", "predefined_operator"]
 
