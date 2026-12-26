@@ -26,6 +26,9 @@ _SHORTHAND = re.compile(
     rf"\bstd::(?:(?P<type>{_TRANSFORMATIONS})_t|(?P<value>{_PREDICATES})_v)(?=<)"
 )
 
+_MEMBER = re.compile(r"::(?:value|type)\b")
+_TRAIT = re.compile(rf"(?<![\w:])std::(?:{_TRANSFORMATIONS}|{_PREDICATES})(?=<)")
+
 
 def expand_trait_aliases(spelling: str) -> str:
     """*spelling* with every ``std::X_t<...>`` and ``std::X_v<...>`` expanded.
@@ -51,6 +54,19 @@ def expand_trait_aliases(spelling: str) -> str:
         spelling = f"{head}{spelling[match.end() : end]}::{member}{spelling[end:]}"
         start = len(head)
     return spelling
+
+
+def without_trait_namespace(spelling: str) -> str:
+    """*spelling* with ``std::`` left out before a trait whose member it names:
+    Clang prints ``is_same<T, U>::value`` in the arguments it resolved. Any
+    other ``std::`` tells two entities apart and stays."""
+    out, start = [], 0
+    for match in _TRAIT.finditer(spelling):
+        end = _closing(spelling, match.end())
+        if end is not None and _MEMBER.match(spelling, end):
+            out.append(spelling[start : match.start()])
+            start = match.start() + len("std::")
+    return "".join((*out, spelling[start:]))
 
 
 def _closing(text: str, start: int) -> int | None:

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.extract.headers.ast_config import _CPP_ONLY_PATTERNS, _detect_cpp_headers
+from abicheck.extract.headers.castxml.inline_variables import declared_inline
 from abicheck.extract.headers.toolchain import _resolve_force_cpp
 
 
@@ -91,3 +92,15 @@ def test_declared_inline_is_false_for_missing_or_bad_locations(tmp_path: Path) -
     assert declared_inline(f"{header}:99", "v") is False
     assert declared_inline(f"{header}:x", "v") is False
     assert declared_inline(str(tmp_path / "missing.h") + ":1", "v") is False
+
+
+@pytest.mark.parametrize("mark", ["\x85", "\u2028", "\x0b", "\x0c", "\x1c", "é"])
+def test_a_line_number_counts_the_lines_a_compiler_counts(
+    tmp_path: Path, mark: str
+) -> None:
+    """``str.splitlines`` also ends a line at characters no compiler does."""
+    header = tmp_path / "api.h"
+    text = f"// note: {mark}\ninline int x = 1;\nint y = 2;\n"
+    header.write_text(text, encoding="utf-8")
+    found = [line for line in range(5) if declared_inline(f"{header}:{line}", "x")]
+    assert found == [2]

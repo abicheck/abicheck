@@ -66,7 +66,7 @@ def _bytes(text: str) -> bytes:
 def read_properties(path: Path) -> dict[str, dict[str, bytes | int]]:
     sets: dict[str, dict[str, bytes | int]] = {}
     current: dict[str, bytes | int] = {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("["):
             current = sets.setdefault(line[1:-1], {})
             continue
