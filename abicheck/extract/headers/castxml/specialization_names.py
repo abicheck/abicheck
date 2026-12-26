@@ -202,13 +202,24 @@ def complete_specialization_leaf(
 
 
 def _member_mangled_scope(ctx: CastxmlParserContext, el: Any) -> list[str] | None:
+    """The scope path of the first member whose enclosing scope is *el* itself.
+
+    A template argument list the parser ends too early (an ``enable_if``
+    expression over a dependent name, as in libc++'s ``vector::assign``) leaves
+    components that follow the member's own name, and its path is one too deep.
+    """
+    own = el.get("name") or ""
     for member_id in el.get("members", "").split():
         member = ctx.resolve(member_id)
         mangled = member.get("mangled") if member is not None else None
         if not mangled:
             continue
         components = itanium_scope_components(mangled)
-        if components and len(components) >= 2:
+        if (
+            components
+            and len(components) >= 2
+            and (not own or _same_component(components[-2], own))
+        ):
             return components[:-1]
     return None
 
@@ -217,6 +228,7 @@ def _same_component(mangled: str, castxml: str) -> bool:
     """Whether a mangled scope component (template arguments kept raw,
     ``BoxIiE``) names castxml's segment (``Box<int>``)."""
     bare = castxml.split("<", 1)[0]
+    mangled = re.sub(r"\[abi:[^\]]*\]", "", mangled)
     return mangled == bare or mangled.startswith(bare + "I")
 
 

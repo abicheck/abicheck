@@ -452,7 +452,7 @@ def _oracle_with(
         exe = tmp_path / consumer.id / "call"
         exe.parent.mkdir(parents=True, exist_ok=True)
         exe.with_suffix(".c").write_text("int main(void){return 0;}\n")
-        return ConsumerSet({"call": exe}, {"call": RunResult(0, "v=1\n", "")}), {
+        return ConsumerSet({"call": exe}, {"call": RunResult(0, "v=1\n", "")}, 2017), {
             "sizeof(point)": "8"
         }
 

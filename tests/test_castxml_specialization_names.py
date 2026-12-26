@@ -116,6 +116,38 @@ def test_inline_namespaces_from_member_mangling(
     assert inline_namespace_segments(ctx, el, segments) == expected
 
 
+#: Clang 18's mangling of libc++'s ``std::vector<int>::assign``. Its template
+#: arguments hold an ``enable_if`` expression over a dependent name.
+_ASSIGN = (
+    "_ZNSt3__16vectorIiNS_9allocatorIiEEE6assignIPiTnNS_9enable_ifIXaasr31__has_"
+    "forward_iterator_categoryIT_EE5valuesr16is_constructibleIiNS_15iterator_"
+    "traitsIS7_E9referenceEEE5valueEiE4typeELi0EEEvS7_S7_"
+)
+_VECTOR_OWN = "_ZNSt3__16vectorIiNS_9allocatorIiEEE5clearB8ne180100Ev"
+
+
+@pytest.mark.parametrize(
+    ("members", "name", "segments", "expected"),
+    [
+        ((_ASSIGN,), "vector<int>", ["std"], ["std"]),
+        ((_ASSIGN, _VECTOR_OWN), "vector<int>", ["std"], ["std", "__1"]),
+        ((_VECTOR_OWN, _ASSIGN), "vector<int>", ["std"], ["std", "__1"]),
+        # a member of another record, one level deeper or beside it
+        (("_ZN1a2v11X1Y1fEv",), "X", ["a"], ["a"]),
+        (("_ZN1a2v11Y1fEv", "_ZN1a2v11X1fEv"), "X", ["a"], ["a", "v1"]),
+        # an ABI tag is not part of the name castxml writes
+        (("_ZN1a2v11XB3tag1fEv",), "X", ["a"], ["a", "v1"]),
+        (("_ZN1a2v11XB3tagIiE1fEv",), "X<int>", ["a"], ["a", "v1"]),
+    ],
+)
+def test_only_a_member_of_the_record_itself_gives_its_scope(
+    members: tuple[str, ...], name: str, segments: list[str], expected: list[str]
+) -> None:
+    ctx, el = _record(*members)
+    el.set("name", name)
+    assert inline_namespace_segments(ctx, el, segments) == expected
+
+
 def test_no_mangled_member_keeps_castxml_scope() -> None:
     ctx, el = _record()
     assert inline_namespace_segments(ctx, el, ["crypto"]) == ["crypto"]

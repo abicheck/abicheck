@@ -318,7 +318,8 @@ def _confirmed_operators(
         "".join(
             f"subroutine abi_probe_{i}\nuse {module}, only: {name}\nend subroutine\n"
             for i, name in enumerate(candidates)
-        )
+        ),
+        encoding="utf-8",
     )
     try:
         completed = run_bounded(

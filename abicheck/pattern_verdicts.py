@@ -346,6 +346,31 @@ def _emit_new_antipatterns(
     return out
 
 
+def _token_changed(
+    old: AbiSnapshot, new: AbiSnapshot, alias: str, old_target: str, new_target: str
+) -> bool:
+    """Whether one typedef named *alias* stopped meaning *old_target*.
+
+    ``typedefs`` keeps a single target per bare name, and many classes declare
+    a ``pointer``: a new header can make another class's typedef the one kept.
+    The qualified names tell a changed typedef from two different ones. A side
+    without them (an old baseline) leaves the bare comparison as it is.
+    """
+    if canonicalize_literal_exception_suffix(
+        old_target
+    ) == canonicalize_literal_exception_suffix(new_target):
+        return False
+    before = old.declarations.typedefs_qualified
+    after = new.declarations.typedefs_qualified
+    if not before or not after:
+        return True
+    return any(
+        target.strip() == old_target and after.get(name, target).strip() != old_target
+        for name, target in before.items()
+        if name.rsplit("::", 1)[-1] == alias
+    )
+
+
 def _emit_lost_invariants(
     changes: list[Change],
     old: AbiSnapshot,
@@ -458,9 +483,7 @@ def _emit_lost_invariants(
             continue  # A pattern spelled with its parameters: no token type.
         old_target = old.declarations.typedefs[alias].strip()
         new_target = new.declarations.typedefs[alias].strip()
-        if canonicalize_literal_exception_suffix(
-            old_target
-        ) == canonicalize_literal_exception_suffix(new_target):
+        if not _token_changed(old, new, alias, old_target, new_target):
             continue
         if alias_target_changes(alias, old_target, new_target) is not None:
             continue  # An unnamed type: its members are compared on their own.

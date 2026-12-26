@@ -56,7 +56,7 @@ def _artifact(path: Path) -> tuple[str, ...]:
 
 def read_dependency_rule(path: Path) -> tuple[str, ...]:
     """Read a simple compiler depfile with one unescaped target."""
-    lines = path.read_text().replace("\\\n", " ").splitlines()
+    lines = path.read_text(encoding="utf-8").replace("\\\n", " ").splitlines()
     if len(lines) != 1:
         raise ValueError(f"{path}: expected one dependency rule")
     # This fixture uses a single unescaped target and paths without spaces.

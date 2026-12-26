@@ -1527,20 +1527,19 @@ def test_run_ast_passes_bounded_by_local_cap_not_full_scan_budget(
     assert seen_remaining[0] is not None and 0 < seen_remaining[0] <= 120.5
 
 
-def test_run_ast_passes_rechecks_deadline_before_parsing_ast(monkeypatch) -> None:
+def test_run_ast_passes_rechecks_deadline_before_parsing(monkeypatch, clock) -> None:
     """Codex review (PR #591): the same post-subprocess gap as the L2/L4
     clang paths — clang can exit successfully right as the budget expires,
     but json.loads()+parse_clang_ast_calls() used to run unbounded. Must
     degrade to the advisory diagnostic+[] contract (ADR-028 D3), not raise."""
     import json as _json
-    import time
 
     from abicheck import deadline
 
     def fake_run(*_a, **kwargs):
         # Simulate the budget running out while clang was still parsing: by
         # the time it exits successfully, the deadline has already passed.
-        time.sleep(0.05)
+        clock.advance(0.05)
         return _spilled(kwargs, _FakeProc(_json.dumps(_EMPTY_TU)))
 
     monkeypatch.setattr("abicheck.deadline.run_bounded", fake_run)
@@ -1553,13 +1552,12 @@ def test_run_ast_passes_rechecks_deadline_before_parsing_ast(monkeypatch) -> Non
     )
 
 
-def test_run_ast_passes_rechecks_deadline_before_walking_ast(monkeypatch) -> None:
+def test_run_ast_passes_rechecks_deadline_before_walking(monkeypatch, clock) -> None:
     """Codex review (PR #591, round 4): json.loads() on a huge L5 call-graph
     AST can itself consume the rest of the budget -- the existing pre-load
     deadline.check() doesn't catch that; must re-check again after the load,
     before the recursive parse_clang_ast_calls() walk."""
     import json as _json
-    import time
 
     from abicheck import deadline
     from abicheck.buildsource import clang_ast_run
@@ -1571,7 +1569,7 @@ def test_run_ast_passes_rechecks_deadline_before_walking_ast(monkeypatch) -> Non
     real_load = clang_ast_run.json.load
 
     def _slow_load(fh):
-        time.sleep(0.05)
+        clock.advance(0.05)
         return real_load(fh)
 
     monkeypatch.setattr(clang_ast_run.json, "load", _slow_load)

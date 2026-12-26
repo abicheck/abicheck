@@ -101,6 +101,8 @@ _INTERNAL_MODULES = (
     "abicheck.storage.castxml_array_migration",
     "abicheck.storage.castxml_base_offset_migration",
     "abicheck.storage.castxml_noexcept_migration",
+    "abicheck.storage.destructor_noexcept_migration",
+    "abicheck.storage.macho_data_exports",
     "abicheck.storage.dwarf_field_size_migration",
     "abicheck.storage.clang_vtable_base_migration",
     "abicheck.storage.decode_memo",

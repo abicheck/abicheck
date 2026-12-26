@@ -33,7 +33,9 @@ def address_ir(
     try:
         with TemporaryDirectory(prefix="abicheck-address-") as scratch:
             source = Path(scratch) / ("addresses.cpp" if cpp else "addresses.c")
-            source.write_text(clang_aggregate_text(headers) + "".join(anchors))
+            source.write_text(
+                clang_aggregate_text(headers) + "".join(anchors), encoding="utf-8"
+            )
             cmd = command(source)
             tail = clang_ast_dump_tail(str(source))
             if cmd[-len(tail) :] != tail:

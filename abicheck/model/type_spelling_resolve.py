@@ -41,6 +41,8 @@ import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from .specialization_spelling import split_top_level
+
 if TYPE_CHECKING:
     from .entities import RecordType
 
@@ -95,6 +97,57 @@ def split_components(name: str) -> list[str]:
 
 def _stem(component: str) -> str:
     return component.split("<", 1)[0].strip()
+
+
+def _abbreviates(spelling: str, identity: str) -> bool:
+    """Whether *spelling* is *identity* without the defaulted template arguments
+    the source leaves out (``vector<int>`` for
+    ``std::vector<int, std::allocator<int>>``). A scope it writes must be one of
+    the identity's: ``detail::Box<int>`` is not ``api::Box<int, X>``."""
+    *scope, spelled = split_components(spelling) or [""]
+    *outer, recorded = split_components(identity) or [""]
+    enclosing = iter([_stem(part) for part in outer])
+    if not all(_stem(part) in enclosing for part in scope):
+        return False
+    if not (spelled.endswith(">") and recorded.endswith(">")):
+        return False
+    head, _, given = spelled[:-1].partition("<")
+    recorded_head, _, stated = recorded[:-1].partition("<")
+    if head != recorded_head:
+        return False
+    args = [a.strip() for a in split_top_level(given, ",")] if given else []
+    full = [a.strip() for a in split_top_level(stated, ",")]
+    return len(args) < len(full) and all(
+        _unscoped(a) == _unscoped(b) for a, b in zip(args, full)
+    )
+
+
+def _specializations(name: str) -> list[str]:
+    """*name* and every specialization written inside its template arguments."""
+    found = [name]
+    for chain in _CHAIN.finditer(name):
+        depth = 0
+        for end in range(chain.end(), len(name)):
+            depth += {"<": 1, ">": -1}.get(name[end], 0)
+            if depth <= 0:
+                break
+        else:
+            continue
+        if end > chain.end() and chain.start() > 0:
+            found.append(name[chain.start() : end + 1])
+    return found
+
+
+def _abbreviated(spelling: str, identity: str) -> str | None:
+    """The one type in *identity* that *spelling* abbreviates.
+
+    An identity states its slot's outer type, and *spelling* can be one of that
+    type's arguments. A type whose own arguments hold another match is not the
+    one meant: its default argument would have to name the type itself.
+    """
+    hits = {s for s in _specializations(identity) if _abbreviates(spelling, s)}
+    inner = [h for h in hits if not hits & set(_specializations(h)[1:])]
+    return inner[0] if len(inner) == 1 else None
 
 
 def record_key(rec: RecordType) -> str:
@@ -209,7 +262,10 @@ class TypeResolver:
         norm = normalize_spelling(spelling.removeprefix("::"))
         leaf = split_components(norm)[-1] if norm else norm
         for ident in identities:
-            if ident in self.records and split_components(ident)[-1] == leaf:
+            if (
+                ident in self.records
+                and normalize_spelling(split_components(ident)[-1]) == leaf
+            ):
                 return ident
         if scope and not rooted:
             # C++ lookup: the innermost enclosing scope that declares the name
@@ -230,6 +286,11 @@ class TypeResolver:
             return self._normalized[qualified]
         if norm in self._normalized:
             return self._normalized[norm]
+        # Only now: the lookups above find an exactly spelled nested type.
+        for ident in identities:
+            meant = _abbreviated(norm, normalize_spelling(ident))
+            if meant in self._normalized:
+                return self._normalized[meant]
         if not rooted and len(split_components(norm)) == 1 and "<" not in norm:
             owners = self._by_leaf.get(norm, [])
             if len(owners) == 1:

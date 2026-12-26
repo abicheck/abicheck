@@ -177,7 +177,8 @@ def _build(root: Path, header: str, library: str, *flags: str) -> None:
     (root / "api.h").write_text(header + "\n")
     (root / "api.c").write_text(f'#include "api.h"\n{library}\n')
     subprocess.run(
-        "gcc -O2 -g0 -s -shared -fPIC -w api.c -o libapi.so".split() + [*flags],
+        "gcc -std=gnu17 -O2 -g0 -s -shared -fPIC -w api.c -o libapi.so".split()
+        + [*flags],
         cwd=root,
         check=True,
     )
@@ -198,7 +199,9 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
             f'#include "old/api.h"\nint main(void) {{ {case.client} }}\n'
         )
         subprocess.run(
-            "gcc -O0 -w client.c -Lold -lapi -o client".split(), cwd=root, check=True
+            "gcc -std=gnu17 -O0 -w client.c -Lold -lapi -o client".split(),
+            cwd=root,
+            check=True,
         )
         ran = {
             side: subprocess.run(

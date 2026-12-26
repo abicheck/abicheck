@@ -74,13 +74,6 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 
 ## Open and partially open gaps
 
-
-#### A virtual function's moved slot is not reported when headers are given
-
-**Status (2026-12-25): OPEN.** CastXML and Clang state no vtable slot, and the slot DWARF states is not copied to a header snapshot's functions.
-`false-clean` — the class's size and vtable findings still make the verdict `BREAKING`, but no finding names the moved method. [Full write-up](known-gaps/a-virtual-s-moved-slot-is-not-reported-when-headers-are-given.md)
-<!-- canary: tests/test_vtable_inherited_destructor_slot.py::test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers -->
-
 #### Debug information alone misses some class facts
 
 **Status (2026-12-25): OPEN.** GCC describes a class whose vtable a library does not emit only by a declaration, and DWARF does not record that a class is `final`.
@@ -192,6 +185,13 @@ dependency walk and debug roots to every member. No open gap remains.
 **Status (2026-11-10): PARTIAL.** GCC (13) splits a variable declared in a header and defined in a unit into a declaration DIE and a definition DIE linked by `DW_AT_specification`, and writes an alignment specifier spelled only on the definition (`extern int v;` / `int v __attribute__((aligned(64))) = 1;`, or `alignas(16) int A::x = 1;`) on neither; clang folds both into one DIE and keeps it. So a split DIE without `DW_AT_alignment` records its type's default only as a lower bound (`PARTIAL`, `extract/dwarf_variable_alignment.py`, extractor generation 51). That covers the common layout too: a header that spells no specifier on a variable its unit defines (the header-spelled side keeps its exact `DW_AT_alignment`). `compare/declaration_facts.alignment_changes` closes the bound above with the object's address alignment (an object aligned to A sits at a multiple of A; `compare/declared_alignment.placement_bits`), so a header specifier dropped or added reads `var_alignment_changed` whenever the address rules the other side's value out. Still open: when the linker happens to place the bound-only side at least as aligned as the other side's declaration (and always for a definition-only specifier, whose object the specifier itself keeps aligned), nothing is provable: no `var_alignment_changed`, and an address reduction is demoted with `address-alignment-with-unknown-declared-requirement` rather than keeping its RISK. Closing it needs the specifier from another source (the unit's preprocessed source at L4/L5). Owner: `extract/` (DWARF).
 <!-- canary: tests/test_rebuild_toolchain_drift_integration.py::test_gcc_dwarf_loses_a_definition_only_alignas -->
 `false-clean` — From a GCC-built DWARF snapshot, an exported object whose definition-only `alignas` is dropped reports the address reduction demoted to COMPATIBLE; a header specifier change is missed only when the new placement still satisfies both sides.
+
+#### An enum that new debug info only declares reads as having lost its enumerators (2026-12-25)
+
+**Status (2026-12-25): OPEN.** When every unit of the new library holds only `enum class E : int;`, a debug-info-only comparison reports each old enumerator as `enum_member_removed` (BREAKING). The declaration does not say that the enumerators are gone. Before 2026-12-25 the whole enum read as `type_removed`. Owner: `dwarf_snapshot.py`.
+
+`false-positive` — a snapshot has no way to state that an enum's enumerators were not observed. [Full write-up](known-gaps/declaration-only-debug-enum-reads-as-emptied.md)
+<!-- canary: tests/test_dwarf_opaque_enum.py::test_unobserved_enumerators_read_as_removed -->
 
 #### `dumper.dump()` never runs the clang record-layout pass (2026-11-05)
 

@@ -18,7 +18,7 @@
 
 The build/source artifact-mode lane is deliberately a small, fixed 10-case
 proof rather than the full example catalog.  Its JSON summary is insufficient
-as a gate: it can report ten PASSes while result rows are absent, duplicated,
+as a gate: it can report every case as PASS while result rows are absent, duplicated,
 or skipped.  This checker validates the rows themselves.
 """
 

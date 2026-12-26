@@ -766,9 +766,9 @@ _DEFAULTS = (
         ("x.defs",),
         _replace(
             "x.defs",
-            "int fill(int* __restrict p, int n);",
+            "int fill(int* __restrict__ p, int n);",
             "int fill(int* p, int n);",
-            source=("int fill(int* __restrict p, int n)", "int fill(int* p, int n)"),
+            source=("int fill(int* __restrict__ p, int n)", "int fill(int* p, int n)"),
         ),
         "a top-level restrict on a parameter is not part of the function type "
         "or its mangled name; only the aliasing promise changes",

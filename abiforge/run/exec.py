@@ -115,12 +115,21 @@ def _run(exe: Path, lib_dir: Path, args: Sequence[str] = ()) -> RunResult:
 class ConsumerSet:
     exes: dict[str, Path]
     baseline: dict[str, RunResult]
+    library_year: int
 
 
 def build_consumers(
-    seed: Seed, consumer: ResolvedConsumer, old: Built, out_dir: Path
+    seed: Seed,
+    consumer: ResolvedConsumer,
+    old: Built,
+    out_dir: Path,
+    library_year: int,
 ) -> ConsumerSet:
-    """Compile each shape against the old header and link it to the old library."""
+    """Compile each shape against the old header and link it to the old library.
+
+    *library_year* is the standard the library was built under: a client newer
+    than its library cannot use what the library's own standard left out.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     exes: dict[str, Path] = {}
     baseline: dict[str, RunResult] = {}
@@ -131,6 +140,7 @@ def build_consumers(
         cmd = compile_cmd(consumer.toolchain, consumer.std, consumer.flags, debug=False)
         cmd += [
             "-w",
+            f"-DEDIT_LIBRARY_STD={library_year}",
             "-I",
             str(old.dir),
             "-o",
@@ -158,7 +168,7 @@ def build_consumers(
             )
         exes[shape] = exe
         baseline[shape] = first
-    return ConsumerSet(exes, baseline)
+    return ConsumerSet(exes, baseline, library_year)
 
 
 # --- layout probe ----------------------------------------------------------
@@ -376,7 +386,11 @@ class ExecutionOracle:
                 self._consumers[ckey]
                 if ckey in self._consumers
                 else build_consumers(
-                    seed, consumer, old, base / f"consumers-{consumer.id}"
+                    seed,
+                    consumer,
+                    old,
+                    base / f"consumers-{consumer.id}",
+                    config.std.year,
                 )
             )
             probe = (
@@ -473,7 +487,14 @@ class ExecutionOracle:
             cmd = compile_cmd(
                 consumer.toolchain, consumer.std, consumer.flags, debug=False
             )
-            cmd += ["-w", "-fsyntax-only", "-I", str(new.dir), str(src)]
+            cmd += [
+                "-w",
+                "-fsyntax-only",
+                f"-DEDIT_LIBRARY_STD={consumers.library_year}",
+                "-I",
+                str(new.dir),
+                str(src),
+            ]
             proc = _compile(cmd, f"new-header compile of {shape} {tag}")
             if compiler_crashed(proc):
                 # A crashed or killed compiler says nothing about the source.

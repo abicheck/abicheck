@@ -7,7 +7,8 @@ member typedefs follow the target ISA) is built twice, once per side, and
 compared through the CLI. Two library shapes:
 
 * the corpus shape itself: the library's own surface does not change, so
-  every dependency finding is recorded out of contract and nothing gates;
+  nothing gates. The one vector type ``State`` holds is in contract, because a
+  client of the library uses it; every other dependency finding is out;
 * a derived shape where the vector's storage follows the ISA and the library
   exports a function taking it by value: the library's own break (``State``'s
   size and layout, the vector the library names, the re-mangled export) stays
@@ -48,6 +49,10 @@ pytestmark = [
 SHAPE = "header_only_dependency_internals"
 DEP = CORPUS / SHAPE / "dep"
 REASON = "dependency_internal_unreachable"
+
+#: The vector the library's public ``State`` holds by value, on the new side.
+#: ``V`` spells it ``basic_vec<float>``, without its defaulted ABI argument.
+HELD_VECTOR = "basic_vec<float, fakesimd::fixed_size_abi<16, fakesimd::x86_avx512_tag>>"
 
 #: Kinds whose subject in this shape is always one of the dependency's.
 DEPENDENCY_KINDS = {
@@ -182,19 +187,21 @@ def test_dependency_internals_are_recorded_out_of_contract(compared) -> None:
         "var_added",
         "type_added",
     }
-    wrong = [
+    in_contract = [
         (c["kind"], c["symbol"], c["contract_relevance"], c["contract_reason_code"])
         for c in dependency
         if c["contract_relevance"] != "PROVEN_OUT_OF_CONTRACT"
         or c["contract_reason_code"] != REASON
     ]
-    assert wrong == []
+    assert in_contract == [
+        ("type_added", HELD_VECTOR, "IN_CONTRACT", "public_root_membership")
+    ]
     assert all(c["gate_contribution"] == 0 for c in dependency)
     reasons = {
         e["reason_code"]: e["matched_count"]
         for e in report["disposition_audit"]["scope_reasons"]
     }
-    assert reasons[REASON] >= len(dependency)
+    assert reasons[REASON] >= len(dependency) - len(in_contract)
 
 
 def test_the_library_break_alone_gates(compared) -> None:

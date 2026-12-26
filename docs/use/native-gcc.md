@@ -55,12 +55,13 @@ known limitations. `analysis_assurance.status` stays `partial`, including
 when comparing saved snapshots; a breaking verdict can still be conclusive.
 
 Initial scope: Linux ELF and header-only C/C++, one translation unit built
-from the selected headers, tested on GCC 13/14. Dump manifests, SYCL/device
+from the selected headers, tested on GCC 13, 14 and 16. Dump manifests, SYCL/device
 contexts and source-ABI replay are rejected.
 The snapshot does not record names that no declaration carries: using-declarations
 and directives, namespace aliases, hidden base members, deleted overloads,
 uninstantiated templates, friend templates, `static_assert` conditions, variable
-template specializations, deduction guides and the `pure`/`const` attributes. Use
+template specializations, deduction guides, `explicit(...)` conditions, `constinit`
+on `thread_local` variables and the `pure`/`const` attributes. Use
 CastXML, Clang or `hybrid` to compare those. A native header graph, full
 macro comparison and complex template coverage remain future work. No
 implicit Clang header-graph acquisition runs for this backend. The snapshot

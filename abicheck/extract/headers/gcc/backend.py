@@ -120,7 +120,8 @@ class GccBackend:
                     "".join(
                         "#include " + json.dumps(str(p.resolve())) + "\n"
                         for p in request.headers
-                    )
+                    ),
+                    encoding="utf-8",
                 )
 
                 def read() -> list[dict[str, Any]]:

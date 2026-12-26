@@ -311,6 +311,8 @@ class _DwarfSnapshotBuilder:
 
         self._logged_type_dups: set[str] = set()
         self._logged_enum_dups: set[str] = set()
+        # Opaque enum declarations, kept only where no definition is found.
+        self._declared_enums: dict[str, EnumType] = {}
 
         # (CU offset, DIE offset) -> the RecordType built from that DIE.
         # Used only by extract.dwarf_vptr_resolution.finalize_vptr_offsets to resolve a base class to its
@@ -418,6 +420,8 @@ class _DwarfSnapshotBuilder:
             if low_memory:
                 free_cu_die_cache(CU)
 
+        opaque = self._declared_enums.keys() - self._seen_enum_names
+        self.enums += [self._declared_enums[name] for name in sorted(opaque)]
         # Second pass: resolve vptr_offset_bits for types whose vtable is
         # entirely inherited — needs every record type in self.types, not
         # just this CU's (see extract.dwarf_vptr_resolution.finalize_vptr_offsets's own docstring).
@@ -1344,17 +1348,10 @@ class _DwarfSnapshotBuilder:
         scope_path: ScopePath = (),
         children: list[Any] | None = None,
     ) -> None:
-        """Extract an enum from DWARF.
-
-        *children* is the pre-materialized child DIE list from the main traversal,
-        reused to avoid a second ``iter_children()``.
-        """
+        """Extract an enum; *children* is its child list when already read."""
         name = _attr_str(die, "DW_AT_name")
-        if not name:
+        if not name or _is_compiler_internal(name):
             return
-        if _is_compiler_internal(name):
-            return
-
         qualified = f"{scope}::{name}" if scope else name
         self._process_enum_named(die, CU, qualified, scope_path, name, children)
 
@@ -1376,27 +1373,30 @@ class _DwarfSnapshotBuilder:
         """
         self._identities.name(die, qualified)
         byte_size = _attr_int(die, "DW_AT_byte_size")
-        if byte_size == 0 or "DW_AT_declaration" in die.attributes:
-            return  # its enumerators are in the definition, or nowhere
+        if byte_size == 0:
+            return
         if qualified in self._seen_enum_names:
             if qualified not in self._logged_enum_dups:
                 self._logged_enum_dups.add(qualified)
                 log.debug("Duplicate enum skipped (first-wins): %s", qualified)
             return
-        self._seen_enum_names.add(qualified)
+        declared = "DW_AT_declaration" in die.attributes
+        if not declared:
+            self._seen_enum_names.add(qualified)
 
         underlying, scoped = enum_type_facts(die, CU, self._resolve_type)
-        members = _unnamed.read_enumerators(die, children)
-        self.enums.append(
-            EnumType(
-                name=qualified,
-                members=members,
-                underlying_type=underlying,
-                is_scoped=scoped,
-                source_location=self._resolve_decl_file(die, CU),
-                entity_id=entity_id_for_enum(scope_path, leaf_name),
-            )
+        enum = EnumType(
+            name=qualified,
+            members=_unnamed.read_enumerators(die, children),
+            underlying_type=underlying,
+            is_scoped=scoped,
+            source_location=self._resolve_decl_file(die, CU),
+            entity_id=entity_id_for_enum(scope_path, leaf_name),
         )
+        if declared:
+            self._declared_enums.setdefault(qualified, enum)
+        else:
+            self.enums.append(enum)
 
     # -------------------------------------------------------------------
     # Typedef extraction

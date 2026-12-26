@@ -108,7 +108,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `kabi_symbol_namespace_changed` | BREAKING | 1 | 0 | 0 |
 | `kabi_symbol_removed` | BREAKING | 0 | 0 | 1 |
 | `layer_coverage_asymmetric` | RISK | 0 | 0 | 1 |
-| `layout_unverifiable` | RISK | 0 | 0 | 5 |
+| `layout_unverifiable` | RISK | 0 | 0 | 6 |
 | `libcpp_abi_version_changed` | RISK | 0 | 0 | 1 |
 | `library_version_downgraded` | RISK | 0 | 0 | 1 |
 | `long_double_abi_changed` | BREAKING | 1 | 0 | 0 |
@@ -147,7 +147,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `rpath_type_changed` | RISK | 0 | 0 | 1 |
 | `rtti_inheritance_changed` | BREAKING | 0 | 0 | 3 |
 | `runpath_changed` | COMPATIBLE | 2 | 0 | 0 |
-| `runtime_floor_raised` | RISK | 1 | 0 | 3 |
+| `runtime_floor_raised` | RISK | 1 | 0 | 4 |
 | `runtime_needed_unresolved` | RISK | 0 | 0 | 1 |
 | `runtime_symbol_provider_changed` | RISK | 0 | 0 | 1 |
 | `runtime_weak_resolution_changed` | RISK | 0 | 0 | 1 |
@@ -259,7 +259,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 1 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
-| `enum_member_removed` | BREAKING | 1 | 0 | 6 |
+| `enum_member_removed` | BREAKING | 1 | 0 | 7 |
 | `enum_member_renamed` | API_BREAK | 1 | 0 | 0 |
 | `enum_member_value_changed` | BREAKING | 2 | 0 | 1 |
 | `enum_underlying_signedness_changed` | BREAKING | 0 | 0 | 1 |
@@ -317,7 +317,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_alignment_changed` | BREAKING | 1 | 0 | 5 |
 | `type_base_changed` | BREAKING | 3 | 0 | 3 |
 | `type_became_abstract` | API_BREAK | 0 | 0 | 2 |
-| `type_became_opaque` | API_BREAK | 1 | 0 | 4 |
+| `type_became_opaque` | API_BREAK | 1 | 0 | 5 |
 | `type_field_added` | BREAKING | 2 | 0 | 2 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 29 |

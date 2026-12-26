@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy
 import platform
 import shutil
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -80,6 +80,13 @@ def test_time_and_workspace_are_not() -> None:
         report["changes"][0]["source_location"] = "/elsewhere/w/old/r.hpp:1"
 
     assert not _different(later)
+
+
+@pytest.mark.parametrize("spelled", [r"D:\w\old\r.hpp:1", "D:/w/old/r.hpp:1"])
+def test_either_spelling_of_a_windows_workspace_is_the_root(spelled: str) -> None:
+    root = PureWindowsPath("D:/w")
+    answer = project(Answer(0, {"at": spelled}), root)  # type: ignore[arg-type]
+    assert answer["report"]["at"].replace("\\", "/") == "<root>/old/r.hpp:1"
 
 
 def test_run_ids_are_positions_and_the_canonical_id_stays() -> None:

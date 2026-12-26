@@ -47,14 +47,17 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ..model.elf_facts import SymbolType
+from ..model.execution_cache import per_object
+from ..model.export_index import build_raw_export_index, macho_callable_names
 from ..model.name_decoration.itanium_structors import plain_complete_destructor
 from ..model.vocabulary import AccessLevel, ScopeOrigin
 from .unused_private_members import UnusedPrivateMembers
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ..model.change import Change
     from ..model.declarations import Function
-    from ..model.elf_facts import ElfMetadata
     from ..model.entities import EnumType, RecordType
     from ..model.snapshot import AbiSnapshot
 
@@ -236,8 +239,28 @@ def _symbol_keys(name: str, mangled: str) -> set[str]:
     return keys
 
 
-def observed_complete_destructor(fn: Function, elf: ElfMetadata) -> str | None:
-    """Join a public synthetic destructor declaration to its exact ELF D1."""
+def exports_function(snap: AbiSnapshot) -> Callable[[str], bool]:
+    """Whether *snap*'s binary exports a function under an exact linker name."""
+    elf = snap.elf
+    if elf is not None:
+        aliases = elf.symbol_aliases
+        return lambda symbol: any(
+            item.is_default and item.sym_type is SymbolType.FUNC
+            for item in aliases.get(symbol, ())
+        )
+
+    def names(side: AbiSnapshot) -> frozenset[str]:
+        index = build_raw_export_index(side)
+        return macho_callable_names(index) if index else frozenset()
+
+    exported = per_object(names)  # on demand: few surfaces ask at all
+    return lambda symbol: symbol in exported(snap)
+
+
+def observed_complete_destructor(
+    fn: Function, exported: Callable[[str], bool]
+) -> str | None:
+    """Join a public synthetic destructor declaration to its exact exported D1."""
     if (
         fn.origin is not ScopeOrigin.PUBLIC_HEADER
         or fn.access is not AccessLevel.PUBLIC
@@ -247,12 +270,7 @@ def observed_complete_destructor(fn: Function, elf: ElfMetadata) -> str | None:
     if fn.name.rpartition("::")[2] != f"~{owner.rpartition('::')[2]}":
         return None
     symbol = plain_complete_destructor(owner)
-    if symbol is not None and any(
-        item.is_default and item.sym_type is SymbolType.FUNC
-        for item in elf.symbol_aliases.get(symbol, ())
-    ):
-        return symbol
-    return None
+    return symbol if symbol is not None and exported(symbol) else None
 
 
 # Origins that justify demoting a finding out of the public surface.

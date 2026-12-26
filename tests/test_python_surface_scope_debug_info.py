@@ -126,7 +126,11 @@ def test_internal_churn_does_not_break_importers(
     # Without debug info the layout is unread, so the run may be unconfirmed.
     assert code == 0 or (flags == ("-g0",) and code == 1), report["changes"]
     demoted = report["surface_scope"]["out_of_surface_changes"]
-    if flags == ("-g",) or churn == "function-removed":
+    if (churn, flags) == ("type-became-opaque", ("-g",)):
+        # Debug info that only declares a type does not say the type is gone.
+        notes = report["analysis_assurance"]["notes"]
+        assert any("does not define o" in note for note in notes), notes
+    elif flags == ("-g",) or churn == "function-removed":
         assert demoted, "the churn is disclosed, not dropped"
         assert {c["reason"] for c in demoted} == {"off-python-surface"}
 

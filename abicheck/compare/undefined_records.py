@@ -93,6 +93,9 @@ def _view(snap: AbiSnapshot, dropped: set[str], lacking: set[str]) -> AbiSnapsho
             types=[t for t in store.types if _name(t) not in dropped],
             enums=[e for e in store.enums if _name(e) not in dropped],
             typedefs={k: v for k, v in store.typedefs.items() if k not in dropped},
+            typedef_entity_ids={
+                k: v for k, v in store.typedef_entity_ids.items() if k not in dropped
+            },
             debug_layout=layout,
         )
         object.__setattr__(result, "semantic_ir", ir.attached(kept))

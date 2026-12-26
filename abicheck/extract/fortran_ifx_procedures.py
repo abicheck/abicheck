@@ -132,7 +132,8 @@ def _measure_batch(
                 "end subroutine",
                 "",
             ]
-        )
+        ),
+        encoding="utf-8",
     )
     obj = source.with_suffix(".o")
     try:

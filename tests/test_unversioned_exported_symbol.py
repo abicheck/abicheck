@@ -266,9 +266,11 @@ def _require_tools(*tools: str) -> None:
 
 
 def _build(tmp: Path, name: str, script: str | None, linker: str = "bfd") -> Path:
-    """Build ``lib<name>.so``; a configured toolchain that fails is a failure."""
+    """Build ``lib<name>.so``; a configured toolchain that fails is a failure.
+    ``importer`` libraries also need a versioned symbol of the C library."""
     src = tmp / "a.c"
-    src.write_text(_SOURCE)
+    calls = 'int puts(const char *);\nint log_fn(void){return puts("");}\n'
+    src.write_text(_SOURCE + (calls if name.startswith("importer") else ""))
     out = tmp / f"lib{name}.so"
     cmd = ["gcc", "-shared", "-fPIC", str(src), "-o", str(out)]
     cmd += [f"-fuse-ld={linker}", f"-Wl,-soname,lib{name}.so.1"]
@@ -298,11 +300,18 @@ def _bind_to_local(lib: Path, symbol: str) -> None:
 def _objdump_bindings(lib: Path) -> dict[str, ElfVersionBinding]:
     """The oracle: ``objdump -T``'s version column for each of ``_FUNCS`` --
     ``Base`` for the base definition, empty for no version, else a name.
-    An unversioned library has no version column at all."""
+    An unversioned library has no version column at all, unless it imports a
+    versioned symbol: objdump then prints ``Base`` for every index-1 export,
+    although the library states no version definition it could be bound to."""
     out = subprocess.run(
         ["objdump", "-T", str(lib)], capture_output=True, text=True, check=True
     ).stdout
     has_versions = "Base" in out or bool(re.search(r"\sV\d\s", out))
+    defines_versions = "Version definitions:" in (
+        subprocess.run(
+            ["objdump", "-p", str(lib)], capture_output=True, text=True, check=True
+        ).stdout
+    )
     found: dict[str, ElfVersionBinding] = {}
     for line in out.splitlines():
         fields = line.split()
@@ -311,7 +320,7 @@ def _objdump_bindings(lib: Path) -> dict[str, ElfVersionBinding]:
         # `<addr> g DF .text <size> [version] <name>`
         tail = fields[fields.index(".text") + 2 : -1]
         version = tail[0] if tail else ""
-        if not has_versions or not version:
+        if not has_versions or not version or not defines_versions:
             found[fields[-1]] = _B.UNVERSIONED
         elif version == "Base":
             found[fields[-1]] = _B.BASE
@@ -354,6 +363,10 @@ _CASES = [
     ("unversionedinside", "V1 { global: named_fn; };\n", "bfd", "other_fn"),
     ("nolocal", "V1 { global: named_fn; };\n", "gold", "base_fn"),
     ("unversionedlib", None, "bfd", None),
+    ("importer", None, "bfd", None),
+    ("importergold", None, "gold", None),
+    ("importerlld", None, "lld", None),
+    ("importermixed", "V1 { global: named_fn; };\n", "bfd", None),
 ]
 
 

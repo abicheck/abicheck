@@ -16,6 +16,7 @@ from abiforge.model.edit_contract import check_edit, compose_edits
 from abiforge.model.opkit import EditOp
 from abiforge.operators import OPERATORS, SEEDS
 from formal.experiments import assurance, certificates, layout_fragment, native_evidence
+from tests._linux_host import linux_host as linux_host
 
 CFG = default_config("c", Toolchain("gcc", 14, "gcc", "g++"))
 
@@ -60,6 +61,7 @@ def test_closed_scope():
     )
 
 
+@pytest.mark.usefixtures("linux_host")
 def test_registry_contracts():
     checked = 0
     for seed in SEEDS:

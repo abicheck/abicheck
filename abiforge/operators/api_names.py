@@ -56,8 +56,10 @@ _NOT_IN_NATIVE_GCC = frozenset(
     {
         "class_template_friend_dropped",
         "class_template_method_const_lost",
+        "constinit_lost_for_dynamic_initializer",
         "deduction_guide_retargeted",
         "deleted_overload_added",
+        "explicit_condition_tightened",
         "function_template_dropped",
         "function_template_parameter_added",
         "function_template_return_dropped",

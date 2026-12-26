@@ -110,6 +110,30 @@ def test_a_name_the_scanner_cannot_clear_stays_the_librarys(name: str) -> None:
     assert is_user_specializable_std_symbol(name) is True
 
 
+@pytest.mark.parametrize(
+    ("arguments", "program_defined"),
+    [("IRKiS3_E", False), ("IRiSsE", False), ("IR6MyTypeS4_E", True)],
+)
+@pytest.mark.parametrize(
+    "expression",
+    [
+        # std::forward<_Tp>(__t) < std::forward<_Up>(__u)
+        "ltcl7forwardIT_Efp_Ecl7forwardIT0_Efp0_E",
+        "ltfp_fp0_",
+        "clfp_fp0_E",
+        "clL_Z1fvEE",  # not read: a literal
+    ],
+)
+def test_a_decltype_result_does_not_hide_the_arguments(
+    expression: str, arguments: str, program_defined: bool
+) -> None:
+    """``std::less<void>::operator()``, as GCC 16 exports it. The expression is
+    the standard library's own; only the arguments can name a program's type."""
+    name = f"_ZNKSt4lessIvEcl{arguments}EDT{expression}EOT_OT0_"
+    readable = not expression.startswith("clL")
+    assert is_user_specializable_std_symbol(name) is (program_defined or not readable)
+
+
 def test_a_non_customization_point_is_never_user_specializable() -> None:
     assert (
         is_user_specializable_std_symbol("_ZNSt6vectorIiSaIiEE9push_backERKi") is False

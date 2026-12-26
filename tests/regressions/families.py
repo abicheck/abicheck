@@ -59,6 +59,8 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_l2_pointer_layout.py",
+                # A stored default from before the reader observed the fact.
+                "tests/test_destructor_noexcept_migration.py",
                 "tests/test_unmeasured_template_and_anonymous_members.py",
                 "tests/test_l2_pointer_layout_integration.py",
                 "tests/test_layout_build_config_unverified.py",
@@ -128,6 +130,8 @@ FAMILIES: dict[str, Family] = {
                 # Live files and stored snapshots of deleted files agree on a
                 # C++ artifact export only one side describes.
                 "tests/test_cxx_artifact_export_pairing.py",
+                # Dump route x section x stored age for a Mach-O export's kind.
+                "tests/test_macho_data_exports_are_variables.py",
             ),
         ),
         Family(
@@ -603,6 +607,7 @@ _F1 = (
     "report.unestablished_result_reads_as_success",
     "storage.legacy_availability_collapse",
     "storage.cross_generation_spelling_drift",
+    "storage.stored_default_read_as_observed_after_reader_learned_it",
     "storage.short_decode_mistaken_for_complete_decode",
     "classification.two_agreeing_sources_read_as_unknown",
     "classification.default_branch_asserts_more_than_inputs",
@@ -619,6 +624,8 @@ _F1 = (
 _F2 = (
     # `bundle_provider_changed` paired the kinds a headerless diff emits only.
     "evidence.derived_finding_keyed_on_one_tiers_kinds",
+    # The header-free Mach-O route held vtables and typeinfo as functions.
+    "extract.export_kind_depends_on_dump_route",
     "compare.export_listed_on_both_sides_read_as_changed",
     "classification.recovered_fact_overrides_decided_one",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
@@ -846,6 +853,7 @@ _F7 = (
     "tests.gate_rescores_a_finding_from_its_kind",
     "abiforge.coverage_floor_left_to_the_draw",
     "abiforge.verdict_vocabulary_lags_the_product",
+    "abiforge.absent_attribute_read_as_absent_entity",
     "tests.fixture_fabricates_a_state_the_types_forbid",
     "tests.locale_dependent_repo_text_read",
     "tests.host_dependent_expectation",
@@ -906,6 +914,15 @@ _F14 = (
     "extraction.dwarf_array_bound_erased",
     "extraction.dwarf_out_of_line_definition_dropped",
     "extraction.dwarf_lane_drops_a_recorded_fact",
+    "extraction.portable_fact_read_on_one_architecture",
+    "extraction.declared_entity_dropped_with_its_definition",
+    "extraction.known_build_option_not_told_to_debug_reader",
+    "compare.bare_alias_pairs_two_typedefs",
+    "extraction.fact_of_one_source_dropped_beside_another",
+    "extraction.one_of_two_spellings_read",
+    "extraction.compatibility_shim_adds_declarations",
+    "extraction.compiler_identity_includes_its_install_path",
+    "extraction.slot_spelling_differs_from_its_record",
     "compare.declaration_order_read_as_vtable_order",
     "extraction.variable_alignment_misread_as_declared",
 )

@@ -49,6 +49,8 @@ _LAST_MEMBER = frozenset({"enum_last_member_value_changed"})
 #: The fact that shows a source read the entity, even one without members.
 _WITNESS = {
     "field.offset": "record.size",
+    # A member that states no width is a plain one, so its place shows the list.
+    "field.width": "field.offset",
     "field.type": "record.size",
     "field.size": "record.size",
     "base.offset": "record.size",
@@ -276,6 +278,13 @@ class _Verifier:
         status, reason = results[best]
         return answer(status, reason, keys[best], used)
 
+    @staticmethod
+    def _no_width(side: _Facts, key: Key) -> str | None:
+        """What a report calls the width of a member that is no bit-field;
+        ``None`` where the member itself is missing or its list is not whole."""
+        there = Key(key.entity, "field.type", key.slot) in side.values
+        return "None" if there and side.absent(key) else None
+
     def _decide(self, claim: Claim, rule: ClaimRule, key: Key) -> tuple[Status, str]:
         if key in self.conflicts:
             return "conflicting_evidence", _DISPUTED
@@ -292,11 +301,21 @@ class _Verifier:
                     return "conflicting_evidence", _DISPUTED
                 if taken := self._successor(key):
                     new = self.new.values.get(taken)
+            if rule.aspect == "field.width" and (old is None) != (new is None):
+                old = self._no_width(self.old, key) if old is None else old
+                new = self._no_width(self.new, after) if new is None else new
             if old is None or new is None:
                 gone = self.old.absent(key) or self.new.absent(key)
                 if gone:
                     return "contradicted", "present on one side only, not changed"
                 return "insufficient_evidence", "fact missing on a side"
+            if (
+                old == new
+                and rule.aspect == "function.params"
+                and after.entity != key.entity
+            ):
+                # The export was renamed; ``char`` and ``signed char`` read alike.
+                return "insufficient_evidence", "types share a representation"
             if old == new and rule.aspect == "record.vtable" and _nameless(old):
                 return "insufficient_evidence", "slots share a name"
             if old == new:
@@ -587,6 +606,13 @@ class _Verifier:
                     assert target is not None
                     for named in slots:
                         reported[target, named].add(claim.kind)
+            if claim.kind == "type_vtable_changed":
+                # It may name the moved method. That accounts for the table of
+                # the class that declares the method, and for no other table.
+                for side in (self.old, self.new):
+                    method = side.values.get(Key(claim.entity, "function.name"))
+                    if isinstance(method, str) and "::" in method:
+                        reported[method.rpartition("::")[0], ""].add(claim.kind)
         out = []
         for key in sorted(self.old.values.keys() | self.new.values.keys()):
             if key in self.conflicts or (

@@ -463,7 +463,16 @@ def _assert_clean_against_fresh(key: str, fresh: Path, work: Path) -> None:
             assert reclassified == ("pe_corpus_version",)
         assert (
             _undeclared_respellings(
-                document, current_document, generation, reclassified_data=reclassified
+                document,
+                current_document,
+                generation,
+                reclassified_data=reclassified,
+                # The instantiations the corpus headers name.
+                completed_specializations=(
+                    ("Box<int, 4>", "Box<double, 2>", "Box<corpus::Point, 2>")
+                    if sample == "clang_snapshot" and generation < 150
+                    else ()
+                ),
             )
             == []
         ), library

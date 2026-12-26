@@ -26,7 +26,6 @@ from __future__ import annotations
 import platform
 import shutil
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -410,7 +409,7 @@ def test_clang_header_dump_rechecks_deadline_on_cache_hit(
 
 
 def test_clang_header_dump_rechecks_deadline_after_cache_load(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, clock, tmp_path: Path
 ) -> None:
     """Codex review (PR #591, round 3): json.loads() on a warm cache hit can
     itself consume the rest of the budget for a huge cached AST -- the
@@ -442,7 +441,7 @@ def test_clang_header_dump_rechecks_deadline_after_cache_load(
     real_json_loads = dumper_cache.json.loads
 
     def _slow_loads(text: str) -> Any:
-        time.sleep(0.05)
+        clock.advance(0.05)
         return real_json_loads(text)
 
     monkeypatch.setattr(dumper_cache.json, "loads", _slow_loads)
@@ -470,7 +469,7 @@ def test_clang_header_dump_no_output_raises(
 
 
 def test_clang_header_dump_rechecks_deadline_before_loading_ast(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, clock, tmp_path: Path
 ) -> None:
     """Codex review (PR #591): a --budget that expires exactly as clang exits
     successfully must not silently let the (potentially huge) AST JSON load +
@@ -493,7 +492,7 @@ def test_clang_header_dump_rechecks_deadline_before_loading_ast(
     def _run(cmd, **kwargs):
         # Simulate the budget running out while clang was still parsing: by
         # the time it exits successfully, the deadline has already passed.
-        time.sleep(0.05)
+        clock.advance(0.05)
         _write_stdout_file(kwargs, '{"kind": "TranslationUnitDecl", "inner": []}')
         return _fake_proc()
 

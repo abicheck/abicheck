@@ -16,6 +16,9 @@ from abiforge.model.config import Toolchain
 from abiforge.model.expect import Expectation
 from abiforge.operators import OP_BY_NAME, matrix
 from abiforge.run import floor_guards as guards, tiers, toolchains as tcs
+from tests._linux_host import linux_host as linux_host
+
+pytestmark = pytest.mark.usefixtures("linux_host")
 
 GCC13, GCC14 = (
     Toolchain("gcc", 13, "gcc-13", "g++-13"),

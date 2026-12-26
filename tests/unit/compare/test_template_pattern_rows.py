@@ -16,6 +16,7 @@ from abicheck.model import (
 )
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.change_catalog.registry import Verdict
 from abicheck.model.identity import EntityId, EntityKind, Namespace, Record
 
 NS = Namespace("n")
@@ -243,3 +244,53 @@ def test_a_pattern_spelled_through_an_alias_is_reported_once(  # type: ignore[no
     assert kept == ([row] if one_finding else [row, record])
     # Without a finding on the row, the record's own finding is the only one.
     assert defer_to_pattern_rows([record], side, _patterns({})) == [record]
+
+
+def _specialized(spelled: str, listed: str, *fields: str) -> AbiSnapshot:
+    """``n::Box`` with one partial specialization, spelled as each row family does,
+    and a second one that nothing edits."""
+    laid_out = json.dumps([[], [[field, "int"] for field in fields]])
+    members = {listed: list(fields), "type-param-0 *": ["other"]}
+    table = {
+        keys.TEMPLATES_MODELLED: "",
+        f"template-class n::Box<{spelled}>": laid_out,
+        "template-class n::Box<type-parameter-0-0 *>": '[[], [["other", "int"]]]',
+        "template-members n::Box": json.dumps(members),
+    }
+    return AbiSnapshot(library="l", version="1", cxx_source_names=table)
+
+
+@pytest.mark.parametrize("verdict", [Verdict.BREAKING, Verdict.API_BREAK])
+@pytest.mark.parametrize(
+    "kind", [K.TYPE_FIELD_REMOVED, K.TYPE_FIELD_TYPE_CHANGED, K.TYPE_BASE_CHANGED]
+)
+@pytest.mark.parametrize(
+    ("spelled", "listed"),
+    [
+        ("type-parameter-0-0 &", "type-param-0 &"),
+        ("Set<non-type-parameter-0-0>", "Set<type-param-0>"),
+        ("class-non-type-parameter-0-0", "type-param-0"),
+        ("auto-non-type-parameter-0-0", "type-param-0"),
+        ("auto-pointer-non-type-parameter-0-0", "type-param-0"),
+        ("template-parameter-0-0<int>", "type-param-0<int>"),
+        ("is_same_v<type-parameter-0-0, int>", "is_same<type-param-0, int>::value"),
+    ],
+)
+def test_one_edit_of_a_partial_specialization_is_one_finding(
+    spelled: str, listed: str, kind: ChangeKind, verdict: Verdict
+) -> None:
+    old = _specialized(spelled, listed, "kept", "gone")
+    new = _specialized(spelled, listed, "kept")
+    selected = finding(
+        K.CLASS_TEMPLATE_SPECIALIZATION_CHANGED, f"n::Box<{listed}>", None
+    )
+    selected.effective_verdict = verdict
+    row = finding(kind, f"n::Box<{spelled}>", None)
+    sibling = finding(kind, "n::Box<type-parameter-0-0 *>", None)
+    # A break is not left out in favor of a finding with a lower grade.
+    stated = [selected] if verdict is Verdict.BREAKING else [selected, row]
+    assert defer_to_pattern_rows([selected, row, sibling], old, new) == [
+        *stated,
+        sibling,
+    ]
+    assert defer_to_pattern_rows([row, sibling], old, new) == [row, sibling]
