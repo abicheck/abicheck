@@ -40,6 +40,10 @@ WORKFLOW_DIR = REPO_ROOT / ".github" / "workflows"
 #: Checked-in repository text is UTF-8 regardless of the host's locale.
 ENCODING = "utf-8"
 
+#: The condition that skips a job when its pull request closes, and never
+#: otherwise (tests/test_closed_pull_request.py).
+UNLESS_CLOSED = "github.event.action != 'closed'"
+
 
 def read_repo_text(path: Path) -> str:
     """Read a checked-in repository text file with its encoding stated."""

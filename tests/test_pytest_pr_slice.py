@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from _workflow_exec import bash_executable, require_bash
-from _workflow_files import REPO_ROOT, read_repo_text
+from _workflow_files import REPO_ROOT, UNLESS_CLOSED, read_repo_text
 
 from tests import pytest_pr_slice as pr_slice
 
@@ -152,7 +152,7 @@ def test_only_an_ordinary_pull_request_is_sliced(name: str) -> None:
 
 def test_the_linux_integration_lane_and_its_floor_run_nightly() -> None:
     jobs = _workflow("integration.yml")["jobs"]
-    assert "if" not in jobs["integration"]
+    assert jobs["integration"]["if"] == UNLESS_CLOSED
     floor = next(
         step["run"]
         for step in jobs["edit-corpus-coverage"]["steps"]

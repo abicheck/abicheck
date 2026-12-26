@@ -39,6 +39,8 @@ name: Clang latest
 # headers, which this clang parses) that no commit would trigger.
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'abicheck/extract/**'
       - 'abicheck/dumper*.py'
@@ -85,6 +87,7 @@ env:
 
 jobs:
   clang:
+    if: github.event.action != 'closed'
     name: clang-sensitive (${{ matrix.leg }} clang)
     runs-on: ubuntu-24.04
     timeout-minutes: 30

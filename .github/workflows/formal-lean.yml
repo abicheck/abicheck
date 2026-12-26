@@ -27,6 +27,8 @@ name: formal (Lean / TLA+)
 
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'abicheck/policy/finding_disposition/**'
       - 'abicheck/dwarf_metadata.py'
@@ -73,7 +75,7 @@ jobs:
   plan:
     # The jobs this pull request runs: tests/pr_job_turns.py.
     name: plan
-    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -93,7 +95,7 @@ jobs:
 
   lean-and-tla:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla'))) }}
     name: lean build, table drift, TLA+ disposition
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -475,7 +477,7 @@ jobs:
 
   language-scenarios:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'language-scenarios')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'language-scenarios'))) }}
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -754,7 +756,7 @@ jobs:
 
   cxx26-witnesses:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'cxx26-witnesses')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'cxx26-witnesses'))) }}
     name: C++26 language witnesses
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -1107,7 +1109,7 @@ jobs:
 
   linux-l2-checklist:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-l2-checklist')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-l2-checklist'))) }}
     name: Linux L2 diagnostic checklist (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -1172,7 +1174,7 @@ jobs:
 
   linux-coverage-map:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-coverage-map')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-coverage-map'))) }}
     name: Linux x86-64 ABI map (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -1285,7 +1287,7 @@ jobs:
     # The whole matrix: about 750 cells. A pull request runs the API basis
     # edits in the edit corpus (integration.yml) and the checked-in receipt in
     # tests/test_api_goal.py.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -1332,7 +1334,7 @@ jobs:
     # About 13000 library pairs, each with gcc, clang and both header backends:
     # 90 minutes on four cores. A pull request checks the receipts and the
     # schedule (tests/test_api_variants.py) and a sample of the pairs.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
