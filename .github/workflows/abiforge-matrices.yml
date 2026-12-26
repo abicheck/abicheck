@@ -5,6 +5,8 @@ name: AbiForge matrices
 # every campaign the diff can reach. All of them run weekly.
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     paths:
       - 'abiforge/**'
@@ -29,6 +31,7 @@ permissions:
 
 jobs:
   abi3-wheels:
+    if: github.event.action != 'closed'
     name: CPython Stable ABI wheel campaign
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -61,6 +64,7 @@ jobs:
           if-no-files-found: ignore
 
   intel-wheel-coverage:
+    if: github.event.action != 'closed'
     name: Validate Intel PyPI constraint coverage
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -75,6 +79,7 @@ jobs:
           --expected-pairs 587 --require-accounted
 
   plan:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:

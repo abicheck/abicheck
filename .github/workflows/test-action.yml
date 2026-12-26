@@ -5,6 +5,8 @@ permissions:
 
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'action.yml'
       - 'action/**'
@@ -57,6 +59,7 @@ jobs:
 
   # ── Snapshot + runner-gcc scenarios (ubuntu, dependency-source: none) ────
   test-action-scenarios:
+    if: github.event.action != 'closed'
     name: 'Action scenarios (ubuntu, dependency-source: none)'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -625,6 +628,7 @@ jobs:
   #     header-only source graph, i.e. castxml, i.e. the default conda-forge
   #     source this cell provisions; it reuses the cell's case01 binaries.
   test-dependency-source-conda-forge:
+    if: github.event.action != 'closed'
     name: 'dependency-source: ${{ matrix.dependency-source }} on ${{ matrix.os }}'
     strategy:
       fail-fast: false

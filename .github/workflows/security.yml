@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     # Only what this workflow analyses can change its answer on a PR:
     # first-party Python (CodeQL + bandit), the dependency manifest
@@ -58,6 +60,7 @@ jobs:
   # nothing. pip-audit/bandit run after Analyze under `!cancelled()`, so a
   # CodeQL failure never hides their result and vice versa.
   security:
+    if: github.event.action != 'closed'
     name: Security Scan & CodeQL
     runs-on: ubuntu-latest
     timeout-minutes: 25
