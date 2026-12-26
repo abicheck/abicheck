@@ -3,8 +3,8 @@
  "sources": [
   "scenarios"
  ],
- "revision": "b6b71157d74509d32cb08ab6554cf97e51332591",
- "count": 11803,
+ "revision": "8f7515a03452deace77b2aa46b7b4cd85729b469",
+ "count": 11804,
  "unreached": [
   "abicheck/_compiler_options.py::_forwarded_driver_mode_override",
   "abicheck/_compiler_options.py::_opaque_option_source_tokens",
@@ -4988,6 +4988,7 @@
   "abicheck/extract/dwarf_records.py::is_static_data_member",
   "abicheck/extract/dwarf_records.py::legacy_bitfield_unit_override",
   "abicheck/extract/dwarf_records.py::local_vptr_member_offset_bits",
+  "abicheck/extract/dwarf_records.py::member_byte_offset",
   "abicheck/extract/dwarf_records.py::record_kind_from_tag",
   "abicheck/extract/dwarf_records.py::value_cv",
   "abicheck/extract/dwarf_records.py::variable_is_const",

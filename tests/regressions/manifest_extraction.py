@@ -1003,7 +1003,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         # Found by the generated edit corpus (#1958) while expanding its operators.
         # 2424: an -flto instance keeps its parameters on the DIE it points to.
-        fixed_by=(1958, 1980, 2424),
+        fixed_by=(1958, 1980, 2424, 2440),
         seed_tests=(
             "tests/test_dwarf_lane_extractor_parity.py",
             "tests/test_dwarf_member_functions_unit.py",

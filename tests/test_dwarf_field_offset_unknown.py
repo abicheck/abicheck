@@ -17,6 +17,7 @@ from __future__ import annotations
 import itertools
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -163,7 +164,10 @@ def test_anonymous_member_with_an_unknown_inner_offset_is_failed(monkeypatch) ->
         attributes = {"DW_AT_type": object()}
 
         def iter_children(self):  # type: ignore[no-untyped-def]
-            return iter([_Die()])
+            return iter([_Named()])
+
+    class _Named(_Die):
+        attributes = {"DW_AT_name": SimpleNamespace(value=b"a")}
 
     class _Union(_Die):
         tag = "DW_TAG_union_type"
@@ -175,3 +179,43 @@ def test_anonymous_member_with_an_unknown_inner_offset_is_failed(monkeypatch) ->
 
     assert fact.status is FactStatus.FAILED
     assert any("inner member offset is unknown" in d for d in fact.diagnostics)
+
+
+@pytest.mark.parametrize("unevaluable_level", [None, 0, 1, 2])
+def test_offsets_of_nested_anonymous_members_add_up_or_are_unknown(
+    monkeypatch, unevaluable_level: int | None
+) -> None:
+    """Three anonymous structs inside each other, 4, 8 and 16 bytes in: the
+    named field is at their sum, and an unknown one leaves no offset to give."""
+    from abicheck import dwarf_metadata as dm
+    from abicheck.model.fact import FactStatus
+
+    class _Die:
+        def __init__(self, tag: str, children=(), target=None, **attributes) -> None:
+            self.tag, self.children, self.target = tag, children, target
+            self.attributes = {
+                f"DW_AT_{key}": SimpleNamespace(value=value)
+                for key, value in attributes.items()
+            }
+
+        def iter_children(self):  # type: ignore[no-untyped-def]
+            return iter(self.children)
+
+    member = _Die("DW_TAG_member", name=b"x", data_member_location=1)
+    for level, start in enumerate((16, 8, 4)):
+        # DW_OP_deref: the offset depends on memory.
+        location = [0x06] if level == unevaluable_level else start
+        member = _Die(
+            "DW_TAG_member",
+            target=_Die("DW_TAG_structure_type", [member]),
+            type=0,
+            data_member_location=location,
+        )
+    monkeypatch.setattr(dm, "_resolve_ref", lambda die, attr, cu: die.target)
+    monkeypatch.setattr(dm, "_resolve_type", lambda die, cu, cache: ("int", 4))
+    monkeypatch.setattr(dm, "_member_abi_fundamental", lambda die, cu: None)
+    fact = dm._expand_anonymous_member(member, None, {}, dm.member_byte_offset(member))
+    if unevaluable_level is None:
+        assert [(f.name, f.byte_offset) for f in fact.value] == [("x", 29)]
+    else:
+        assert fact.status is FactStatus.FAILED

@@ -177,7 +177,9 @@ Several mechanisms guard test quality so coverage can't be "filled" without veri
   warns `Mutation drift not checked` (failing every detector-test PR in two minutes
   measured nothing), and the weekly run records the baseline instead of drifting
   against it. **Run cost is scoped to what a gate reads:** with no baseline, a PR
-  run executes only the changed functions' mutants (`scripts/mutation_scope.py`), and a
+  run executes only the changed functions' mutants (`scripts/mutation_scope.py`), on the
+  nearest test files first and on the whole selection only when those do not kill them all
+  (`scripts/mutation_quick_pass.py`), and a
   full-population run is split across 12 shard jobs by *function* (`mutation_scope.
   shard_assignment`; module-level shards could not fit `diff_platform.py` under the job
   ceiling), and a weekly run with no committed
