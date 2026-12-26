@@ -89,9 +89,11 @@ from .clang_literals import constexpr_literal_relations
 from .clang_macros import macros_from_preprocessor
 from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
+    _child_access,
     _ClassifyContext,
     _default_member_access,
     _function_relations,
+    _initial_running_access,
     _is_accessible,
     _is_concept_node,
     _is_constant_var_node,
@@ -101,6 +103,7 @@ from .clang_node_predicates import (
     _is_typedef_node,
     _is_variable_node,
     _location,
+    _non_public_member_name,
 )
 from .clang_nodes import (
     _collect_files,
@@ -183,8 +186,8 @@ from .launcher_env import effective_directory
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
 #: 0.32 records the resolved record target of qualified type aliases.
-#: 0.33 hashes a record as written, without members clang adds per use.
-CLANG_EXTRACTOR_VERSION = "0.33"
+#: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
+CLANG_EXTRACTOR_VERSION = "0.34"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -352,6 +355,10 @@ def _emit_node(
         if accessible:
             _emit_template(node, ctx, tu, scope, file)
         return True
+    if not accessible:
+        if member := _non_public_member_name(node, ctx, file, kind, enclosing_kind):
+            tu.non_public_members.append(member)
+        return False
     if _is_concept_node(kind, name, accessible):
         _emit_concept(node, ctx, tu, scope, file)
     elif _is_function_node(kind, name, accessible):
@@ -372,24 +379,6 @@ def _child_scope(scope: list[str], kind: str | None, name: str) -> list[str]:
     if kind in _SCOPE_NODE_KINDS and name:
         return [*scope, name]
     return scope
-
-
-def _initial_running_access(
-    accessible: bool, kind: str | None, node: dict[str, Any], access: str
-) -> str:
-    """Compute the initial ``running_access`` for iterating a node's children.
-
-    - Non-accessible subtree: preserve the inherited access so the whole subtree
-      stays hidden wholesale.
-    - ``CXXRecordDecl``: open with the tag's default (``class`` → private,
-      ``struct``/``union`` → public).
-    - Everything else (namespace, linkage spec, TU): no restriction → ``"public"``.
-    """
-    if not accessible:
-        return access
-    if kind == "CXXRecordDecl":
-        return _default_member_access(node)
-    return "public"
 
 
 def _walk_children(
@@ -428,7 +417,9 @@ def _walk_children(
             tu,
             scope=child_scope,
             current_file=file,
-            access=child.get("access", running_access),
+            access=_child_access(child, running_access)
+            if accessible
+            else running_access,
             enclosing_kind=enclosing_kind,
         )
     return file
@@ -455,8 +446,8 @@ def _walk(
 
     ``access`` is the C++ member access that applies to ``node`` (established by
     the enclosing record's default + ``AccessSpecDecl`` sections, or carried on
-    the node itself in newer clang). A private/protected member is never emitted
-    and its whole subtree stays non-public, matching the castxml path (Codex
+    the node itself in newer clang). A private/protected member is recorded by
+    linker name only and its whole subtree stays non-public, matching the castxml path (Codex
     review #339, P2).
     """
     if not isinstance(node, dict):

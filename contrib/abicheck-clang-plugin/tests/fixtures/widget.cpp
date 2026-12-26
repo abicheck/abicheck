@@ -7,6 +7,10 @@
 namespace demo {
 
 Widget::Widget() : w_(0) {}
+Widget::Widget(int w) : w_(w) {}
+void Widget::resize(int w) { w_ = w; }
+int Widget::sHidden = 0;
+int inspect(const Widget &w) { return w.w_; }
 int Widget::area() const { return w_ * w_; }
 int add(int a, int b) { return a + b; }
 bool toggle(bool on) { return !on; }

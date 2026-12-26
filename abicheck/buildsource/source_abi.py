@@ -419,6 +419,8 @@ class SourceAbiTu:
     constexpr_values: list[SourceEntity] = field(default_factory=list)
     source_edges: list[dict[str, Any]] = field(default_factory=list)
     diagnostics: list[str] = field(default_factory=list)
+    #: Linker names of private/protected members declared in public headers.
+    non_public_members: list[str] = field(default_factory=list)
     #: Every file the extractor actually read for this TU — the source plus all
     #: transitively included headers (public, private, generated, forced). The
     #: per-TU cache (ADR-030 D8) hashes these so an edit to *any* included header
@@ -472,6 +474,7 @@ class SourceAbiTu:
             "read_files": list(self.read_files),
             "fact_set": dict(self.fact_set),
             "coverage": dict(self.coverage),
+            **({"non_public_members": m} if (m := self.non_public_members) else {}),
         }
 
     @classmethod
@@ -485,6 +488,7 @@ class SourceAbiTu:
         # clean list of non-empty strings.
         rf_raw = d.get("read_files")
         read_files = [str(p) for p in rf_raw if p] if isinstance(rf_raw, list) else []
+        npm = d.get("non_public_members")
         fs_raw = d.get("fact_set")
         fact_set = dict(fs_raw) if isinstance(fs_raw, dict) else {}
 
@@ -507,6 +511,7 @@ class SourceAbiTu:
             source_edges=_edge_list(d.get("source_edges")),
             diagnostics=list(d.get("diagnostics", [])),
             read_files=read_files,
+            non_public_members=[str(m) for m in npm] if isinstance(npm, list) else [],
             fact_set=fact_set,
             coverage=_string_dict(d.get("coverage")),
         )
@@ -519,6 +524,7 @@ _SURFACE_ROOT_KEYS: tuple[str, ...] = (
     "exported_symbols",
     "public_header_declarations",
     "forced_public",
+    "non_public_members",
 )
 _SURFACE_MAPPING_KEYS: tuple[str, ...] = (
     "source_decl_to_binary_symbol",

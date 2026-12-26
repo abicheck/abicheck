@@ -42,6 +42,11 @@ from ..model.graph_facts import (
     register_fact,
 )
 from ..model.graph_identity import header_node_id
+from ..model.non_public_members import (
+    EXPORT_REASON_ATTR,
+    NON_PUBLIC_MEMBER,
+    non_public_member_exports,
+)
 from ..model.source_graph import (
     _FULL_WALK_SOURCE_EDGES_PRODUCER,
     DEPENDENCY_EDGE_KINDS,
@@ -156,6 +161,8 @@ def _augment_with_source_abi(
         if n.kind == "link_unit" and target_id and n.attrs.get("target_id") == target_id
     ]
 
+    member_exports = non_public_member_exports(surface.mappings)
+
     def export_symbol(symbol: str, confidence: str) -> str:
         sid = _symbol_node_id(symbol)
         graph.add_node(
@@ -165,6 +172,9 @@ def _augment_with_source_abi(
                 label=symbol,
                 provenance="source_abi",
                 confidence=CONF_HIGH,
+                attrs={EXPORT_REASON_ATTR: NON_PUBLIC_MEMBER}
+                if symbol in member_exports
+                else {},
             )
         )
         if target_id:
