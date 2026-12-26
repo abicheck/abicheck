@@ -31,7 +31,6 @@ findings of its ``TEMPLATE_CLASS`` row.
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from collections.abc import Iterator, Mapping
 
@@ -86,8 +85,16 @@ _STORAGE = _CLASSES & {
     ChangeKind.TYPE_FIELD_REMOVED,
     ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
 }
-#: A parameter as clang records and ``TEMPLATE_CLASS`` rows spell it.
-_PARAMETER = re.compile(r"(?:[a-z]+-)*parameter-0-")
+#: How clang records and ``TEMPLATE_CLASS`` rows spell a parameter, by its kind.
+#: One that ends another comes after it.
+_PARAMETERS = (
+    "class-non-type-parameter-0-",
+    "auto-pointer-non-type-parameter-0-",
+    "auto-non-type-parameter-0-",
+    "non-type-parameter-0-",
+    "template-parameter-0-",
+    "type-parameter-0-",
+)
 #: What a ``PATTERN_FACTS`` row states of the class's members.
 _MEMBERS = frozenset(
     {
@@ -410,7 +417,9 @@ def _from_head(change: Change) -> bool:
 
 def _by_position(name: str) -> str:
     """*name* with its parameters spelled as the ``TEMPLATE_MEMBERS`` rows do."""
-    return _PARAMETER.sub("type-param-", name)
+    for spelled in _PARAMETERS:
+        name = name.replace(spelled, "type-param-")
+    return name
 
 
 def _patterns_around(change: Change) -> Iterator[str]:

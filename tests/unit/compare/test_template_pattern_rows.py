@@ -270,6 +270,8 @@ def _specialized(spelled: str, listed: str, *fields: str) -> AbiSnapshot:
         ("type-parameter-0-0 &", "type-param-0 &"),
         ("Set<non-type-parameter-0-0>", "Set<type-param-0>"),
         ("class-non-type-parameter-0-0", "type-param-0"),
+        ("auto-non-type-parameter-0-0", "type-param-0"),
+        ("auto-pointer-non-type-parameter-0-0", "type-param-0"),
         ("template-parameter-0-0<int>", "type-param-0<int>"),
         ("is_same_v<type-parameter-0-0, int>", "is_same<type-param-0, int>::value"),
     ],

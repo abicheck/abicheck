@@ -225,7 +225,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.template_default_uses::<module>::re:'\\\\b(?:typename|decltype|sizeof)\\\\b|expr:|::type\\\\b|_[tv]\\\\b|\\\\(|type...": "spelling",
     "abicheck.compare.template_default_uses::<module>::re:'\\\\btype-param-(\\\\d+)\\\\b(?!-)'": "spelling",
     "abicheck.compare.template_default_uses::_completed::re:'(?<![\\\\w:])(' + '|'.join(map(re.escape, sorted(defaults))) + ')<'": "spelling",
-    "abicheck.compare.template_pattern_rows::<module>::re:'(?:[a-z]+-)*parameter-0-'": "spelling",
     "abicheck.compare.template_pattern_rows::_from_head::affix.startswith:'<'": "own_format",
     "abicheck.compare.template_pattern_rows::_is_specialization::affix.endswith:'>'": "spelling",
     "abicheck.compare.template_pattern_rows::_row_states_constant::affix.startswith:'expr:'": "own_format",
