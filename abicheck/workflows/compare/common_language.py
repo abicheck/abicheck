@@ -60,14 +60,19 @@ def _keeps_every_declaration(before: AbiSnapshot, after: AbiSnapshot) -> bool:
     it, and another frontend can step in for one that failed.
     """
     old, new = before.declarations, after.declarations
-    return before.ast_producer == after.ast_producer and all(
-        {d.name for d in ours} <= {d.name for d in theirs}
-        for ours, theirs in (
-            (old.functions, new.functions),
-            (old.variables, new.variables),
-            (old.types, new.types),
-            (old.enums, new.enums),
+    return (
+        before.ast_producer == after.ast_producer
+        and all(
+            {d.name for d in ours} <= {d.name for d in theirs}
+            for ours, theirs in (
+                (old.functions, new.functions),
+                (old.variables, new.variables),
+                (old.types, new.types),
+                (old.enums, new.enums),
+            )
         )
+        and old.typedefs.keys() <= new.typedefs.keys()
+        and old.constants.keys() <= new.constants.keys()
     )
 
 

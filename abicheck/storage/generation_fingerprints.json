@@ -306,7 +306,7 @@
       "abicheck/extract/headers/header_files.py": "fd89536c331ca2296c21d75fcbde717743d41cc7fb118e19606ef0bac1ac8288",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "86b100c5611b06798e110e5349fa4a402246ead40ede9b3c7a331f9b81e3dd84",
-      "abicheck/extract/headers/manifest.py": "c9c39dca21e05d551496e13cae4796ef0fdc0b6ebab7f730d517d5ffb0ea704b",
+      "abicheck/extract/headers/manifest.py": "30515abc86685993c3dcd325fce1205c4ed5af36c92075da185fec18f7354c55",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
@@ -403,10 +403,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "65bd8a5f93ea3ef20d58560d69c845155ab6305c13956e7fa75a32fb71969e76",
+    "fingerprint": "246792fec920896e5fd149e953157700251e6215e2684ad688b7bebc53a04954",
     "generation": 150,
     "pending_release": true,
-    "reason": "a dump records the same facts for the same inputs; only compare, when it reads a second time a side whose language nothing decides, asks for C++"
+    "reason": "a dump records the same facts for the same inputs; a manifest's pool workers now inherit the caller's context as the serial path does"
   },
   "resolver": {
     "files": {
@@ -425,13 +425,13 @@
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "6a04776c5bcb0c1653e115bf0999de1bfb7625a3e60fcfc591f1a188b20d2927",
+      "abicheck/workflows/compare/resolve.py": "e12f531c04b3f7021613021ea228ea8f44253c28d31b550ee1c1c78742905225",
       "abicheck/workflows/elf_dependency_resolver.py": "5aec302027f2a4693a855dec58cf57d30bea8363e3f859a4b3a517ba167fff4e"
     },
-    "fingerprint": "21830b7bc81f81a44240390f79441de386ce47680d1b136181fe973a2d9960fd",
+    "fingerprint": "d6e942c5a578fc3e7fc78531ee03efcf5db3ec5e6841710ee1d3349ba54775d9",
     "generation": 10,
     "pending_release": true,
-    "reason": "compare may resolve one side a second time in the language of the other; what one resolution derives is unchanged"
+    "reason": "compare may resolve one side a second time in the language of the other, under the same isolation; what one resolution derives is unchanged"
   },
   "source": {
     "files": {

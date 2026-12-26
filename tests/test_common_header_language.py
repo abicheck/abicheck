@@ -74,7 +74,13 @@ def _run(root: Path, *args: str) -> None:
 
 
 def _compare(
-    root: Path, old: str, new: str, lang: str | None, frontend: str, *libraries: Path
+    root: Path,
+    old: str,
+    new: str,
+    lang: str | None,
+    frontend: str,
+    *libraries: Path,
+    options: tuple[str, ...] = (),
 ) -> tuple[str, list[tuple[str, str]]]:
     sides = {}
     for side, text in (("old", old), ("new", new)):
@@ -92,7 +98,7 @@ def _compare(
         "compare",
         *map(str, libraries),
         *("-H", f"old={sides['old']}", "-H", f"new={sides['new']}"),
-        *("--config", str(config), "-o", f"json={report}"),
+        *("--config", str(config), "-o", f"json={report}", *options),
     )
     return _findings(report)
 
@@ -161,6 +167,44 @@ def test_headers_that_are_not_cxx_keep_their_declarations(
     assert verdict == "BREAKING"
     assert "type_size_changed" in kinds
     assert "func_language_linkage_changed" not in kinds
+
+
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+def test_a_declaration_only_c_sees_is_not_lost(
+    frontend: str, tmp_path: Path, unrelated: Path
+) -> None:
+    if shutil.which(frontend) is None:
+        pytest.skip(f"needs {frontend}")
+    old = "#ifndef __cplusplus\ntypedef int only_in_c;\n#endif\nint stop(int);\n"
+    new = "typedef long only_in_c;\nint stop(int) noexcept;\n"
+    _, findings = _compare(tmp_path, old, new, None, frontend, unrelated, unrelated)
+    assert ("typedef_base_changed", "only_in_c") in findings
+
+
+def test_the_second_reading_is_isolated_like_the_first(
+    tmp_path: Path, unrelated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.workflows import side_isolation
+
+    if not side_isolation.isolation_supported():
+        pytest.skip("side isolation needs Linux")
+    pair = _PAIRS["constructor"]
+    expected = _compare(tmp_path, *pair, "c++", "castxml", unrelated, unrelated)
+    forked: list[int] = []
+    real = side_isolation._run_children
+
+    def spy(ctx: object, fns: list) -> list:
+        forked.append(len(fns))
+        return real(ctx, fns)
+
+    monkeypatch.setattr(side_isolation, "_run_children", spy)
+    low_memory = ("--performance-profile", "low-memory")
+    guessed = _compare(
+        tmp_path, *pair, None, "castxml", unrelated, unrelated, options=low_memory
+    )
+    assert guessed == expected
+    # One child per side, and one more for the side read again.
+    assert forked == [1, 1, 1]
 
 
 @pytest.mark.parametrize("edit", ["noexcept", "class"])

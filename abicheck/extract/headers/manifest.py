@@ -41,14 +41,13 @@ implementation has been replaced by the real one.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 from collections.abc import Callable, Sequence
 from concurrent.futures import as_completed
 from dataclasses import dataclass, field, replace as _dataclasses_replace
 from pathlib import Path
 from typing import Any
-
-import abicheck.deadline as deadline
 
 from ...dump_manifest import DumpManifest, IncludeEntry, TranslationUnit
 from ...model import EnumType, Function, RecordType, Variable
@@ -77,10 +76,6 @@ from ..progress import track
 from ..semantic_normalizer import normalize_header_ast
 from ..tu_jobs import _tu_jobs
 from .castxml.hidden_declarations import parser_preprocessor_hidden
-from .clang.streaming import (
-    streaming_prune_suppressed,
-    suppress_streaming_prune,
-)
 from .toolchain import (
     _parser_ast_fallback_reason,
     _parser_ast_supported,
@@ -355,31 +350,10 @@ def _run_tu_fragments(
     # already known to be doomed (Codex review, PR #636). The final
     # `results`-to-`fragments` pass below is what restores declared order
     # for the merge step, which still needs it.
-    # contextvars don't cross a ThreadPoolExecutor boundary, so a worker
-    # submitted here would otherwise see no active deadline and each TU's
-    # clang/castxml invocation would silently fall back to its fixed default
-    # timeout regardless of an active deadline.deadline_scope (e.g. `scan
-    # --budget`) around the caller -- the same class of gap PR #591 already
-    # closed for source_replay.py's L4 pool via _deadline_bound_worker.
-    deadline_ts = deadline.current_deadline_ts()
-
-    # Same contextvar-boundary problem, for a second ambient signal (Codex
-    # review, PR #840): `suppress_streaming_prune()` -- set around this
-    # whole call whenever a full/unscoped dump was requested -- would
-    # otherwise be invisible to a pooled worker thread, silently letting the
-    # opt-in streaming pruner drop dependency-header declarations a
-    # full-scope request explicitly asked to keep, exactly the bug this
-    # PR's own suppression mechanism exists to prevent. Captured once here
-    # and re-established inside each worker the same way.
-    prune_suppressed = streaming_prune_suppressed()
-
-    def _run_one_with_deadline(tu: TranslationUnit) -> TuFragment:
-        with deadline.with_deadline_ts(deadline_ts):
-            if prune_suppressed:
-                with suppress_streaming_prune():
-                    return _run_one(tu)
-            return _run_one(tu)
-
+    # contextvars don't cross a ThreadPoolExecutor boundary, so each TU runs in
+    # its own copy of this context. A worker that lost it would parse with no
+    # deadline, prune declarations a full-scope request keeps, or read headers
+    # in another language than the serial path does.
     # Deliberately NOT a `with ThreadPoolExecutor(...) as pool:` block: that
     # context manager's __exit__ calls shutdown(wait=True), which blocks
     # until every already-running future finishes -- silently re-imposing
@@ -390,7 +364,8 @@ def _run_tu_fragments(
     pool = BudgetedExecutor(jobs)
     results: list[TuFragment | None] = [None] * len(tus)
     future_to_index = {
-        pool.submit(_run_one_with_deadline, tu): i for i, tu in enumerate(tus)
+        pool.submit(contextvars.copy_context().run, _run_one, tu): i
+        for i, tu in enumerate(tus)
     }
     done = as_completed(future_to_index)
     for fut in track(done, _TU_PROGRESS, len(tus)):

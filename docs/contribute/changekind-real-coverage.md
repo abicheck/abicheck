@@ -324,7 +324,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_size_changed` | BREAKING | 19 | 1 | 19 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 6 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 1 |
-| `typedef_base_changed` | BREAKING | 2 | 0 | 14 |
+| `typedef_base_changed` | BREAKING | 2 | 0 | 15 |
 | `typedef_removed` | API_BREAK | 2 | 0 | 3 |
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
 | `union_field_removed` | BREAKING | 1 | 0 | 0 |

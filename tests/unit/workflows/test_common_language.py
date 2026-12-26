@@ -18,13 +18,18 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 
 from abicheck.errors import SnapshotError
+from abicheck.extract.headers import manifest
 from abicheck.extract.headers.toolchain import _resolve_force_cpp
-from abicheck.extract.headers.undecided_language import undecided_headers_are_cxx
+from abicheck.extract.headers.undecided_language import (
+    undecided_header_is_cxx,
+    undecided_headers_are_cxx,
+)
 from abicheck.model import AbiSnapshot, Fact, Function, Visibility
 from abicheck.workflows.artifact.execute import SideResolution
 from abicheck.workflows.compare.common_language import resolve_in_common_language
@@ -45,6 +50,11 @@ def _side(mode: str | None, *names: str, exported: bool = False) -> SideResoluti
     snapshot = AbiSnapshot(library="lib.so", version="1", functions=functions)
     snapshot.ast_toolchain = {"resolved_lang_mode": mode} if mode else {}
     return SideResolution(snapshot, (), None)
+
+
+def _with(side: SideResolution, field: str, *names: str) -> SideResolution:
+    setattr(side.snapshot.declarations, field, dict.fromkeys(names, "int"))
+    return side
 
 
 def _never() -> SideResolution:
@@ -102,3 +112,44 @@ def test_only_an_undecided_header_changes_language(
     with undecided_headers_are_cxx():
         assert _resolve_force_cpp(lang, [header], options, ()) is expected
     assert not _resolve_force_cpp(lang, [header], options, ())
+
+
+@pytest.mark.parametrize("field", ["typedefs", "constants"])
+def test_a_reading_that_loses_a_typedef_or_a_constant_is_not_kept(field: str) -> None:
+    old, new = _with(_side("c", "f"), field, "a", "b"), _side("c++", "f")
+    fewer = _with(_side("c++", "f"), field, "a")
+    more = _with(_side("c++", "f"), field, "a", "b", "wider")
+    assert resolve_in_common_language(old, new, lambda: fewer, _never) == (old, new)
+    assert resolve_in_common_language(old, new, lambda: more, _never) == (more, new)
+
+
+@pytest.mark.parametrize("jobs", [1, 3], ids=["serial", "pool"])
+@pytest.mark.parametrize("cxx", [True, False])
+def test_every_translation_unit_is_read_in_the_callers_language(
+    cxx: bool, jobs: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pool worker and the serial path resolve undecided headers alike."""
+    monkeypatch.setattr(manifest, "_tu_jobs", lambda count: jobs)
+    monkeypatch.setattr(
+        manifest, "run_tu_fragment", lambda tu, **kw: (tu, undecided_header_is_cxx())
+    )
+    with undecided_headers_are_cxx() if cxx else nullcontext():
+        read = manifest._run_tu_fragments(
+            ("a", "b", "c"),
+            header_ast_parser=None,
+            backend="auto",
+            compiler="c++",
+            gcc_path=None,
+            gcc_prefix=None,
+            gcc_options=None,
+            gcc_option_tokens=(),
+            sysroot=None,
+            nostdinc=False,
+            lang=None,
+            exported_dynamic=set(),
+            exported_static=set(),
+            public_header_paths=[],
+            public_dir_paths=[],
+            extra_hash_dirs=(),
+        )
+    assert read == [("a", cxx), ("b", cxx), ("c", cxx)]

@@ -8,4 +8,6 @@
   missed a struct that stopped being trivially copyable. `compare` now reads the
   C side again as C++ when the other side is C++ and its library exports no
   declared function under the plain C name. For a stored snapshot, which cannot
-  be read again, an unproven C linkage is unknown rather than a change.
+  be read again, an unproven C linkage is unknown rather than a change; dump C++
+  headers with `compile.lang: c++` so that changes only C++ shows are seen. The
+  first reading stays when the headers are not valid C++ or lose a declaration.

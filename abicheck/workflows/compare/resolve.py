@@ -458,6 +458,26 @@ def _resolve_compare_request_once(
     # `allow_parallel` permits two *threads*; two live binaries may still go
     # to two concurrent child processes without it (`concurrent_children_apply`).
     concurrent = not tuning.sequential_sides and not resolve_sides_sequentially(request)
+    isolated = tuning.isolate_sides or (
+        concurrent and concurrent_children_apply(tuning, old_fmt, new_fmt)
+    )
+
+    def _in_children(*sides: Callable[[], SideResolution]) -> list[SideResolution]:
+        deadline_ts = deadline.current_deadline_ts()
+        return run_cold_isolated(
+            sides,
+            lambda fn: functools.partial(_deadline_bound_side_worker, deadline_ts, fn),
+            concurrent=not tuning.isolate_sides,
+        )
+
+    def _again(
+        side: Callable[[], SideResolution], fmt: str | None
+    ) -> Callable[[], SideResolution] | None:
+        """*side* under the same isolation; ``None`` if it is not a live one."""
+        if fmt is None:
+            return None
+        return (lambda: _in_children(side)[0]) if isolated else side
+
     # One header-graph bisection memo per request, joined by an enclosing
     # release fan-out's; the side workers below inherit it (copy_context).
     with (
@@ -465,17 +485,8 @@ def _resolve_compare_request_once(
         header_graph_bisection_scope(),
         unparseable_header_scope(),
     ):
-        if tuning.isolate_sides or (
-            concurrent and concurrent_children_apply(tuning, old_fmt, new_fmt)
-        ):
-            _deadline_ts = deadline.current_deadline_ts()
-            old_res, new_res = run_cold_isolated(
-                (_resolve_old_side, _resolve_new_side),
-                lambda fn: functools.partial(
-                    _deadline_bound_side_worker, _deadline_ts, fn
-                ),
-                concurrent=not tuning.isolate_sides,
-            )
+        if isolated:
+            old_res, new_res = _in_children(_resolve_old_side, _resolve_new_side)
         elif not (concurrent and allow_parallel):
             old_res = _resolve_old_side()
             new_res = _resolve_new_side()
@@ -503,8 +514,8 @@ def _resolve_compare_request_once(
             old_res, new_res = resolve_in_common_language(
                 old_res,
                 new_res,
-                _resolve_old_side if old_fmt is not None else None,
-                _resolve_new_side if new_fmt is not None else None,
+                _again(_resolve_old_side, old_fmt),
+                _again(_resolve_new_side, new_fmt),
             )
     old, new = old_res.snapshot, new_res.snapshot
     if archive_pair and old.platform != new.platform:
