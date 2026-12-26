@@ -160,7 +160,7 @@ from .model import (
 )
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
-from .model.header_only_definition import is_internal_free_function
+from .model.header_only_definition import inline_exports_nothing
 from .model.snapshot_reliability import (
     both_header_aware,
     both_state_pointee_qualifiers,
@@ -217,8 +217,8 @@ def _check_inline_transitions(
     for mangled, f_old, f_new in _matched_pairs(
         old_map, new_map, (old_snapshot, new_snapshot)
     ):
-        if is_internal_free_function(f_old) and is_internal_free_function(f_new):
-            continue  # ``inline`` decides nothing without external linkage
+        if inline_exports_nothing(f_old, f_new):
+            continue
         changes += inline_changes(
             mangled,
             f_old.name,

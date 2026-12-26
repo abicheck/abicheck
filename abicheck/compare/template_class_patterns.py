@@ -58,7 +58,9 @@ class PatternSide:
 
     def instances(self) -> set[str]:
         """The records laid out from a primary template: a written explicit
-        specialization is a class of its own and says nothing about it."""
+        specialization is a class of its own and says nothing about it, nor does
+        a record that lists none of the members its template declares, as clang's
+        of ``H<int>::R`` that the header names in a declaration only."""
         own = {_compact(name) for name in self.rows(keys.TEMPLATE_SPECIALIZATION)}
         return {
             name
@@ -67,7 +69,16 @@ class PatternSide:
             and not record.is_template_pattern
             and not record.is_opaque
             and _compact(name) not in own
+            and (
+                record.fields
+                or (record.bases_fact is not None and record.bases_fact.value)
+                or not self._declares_members(name)
+            )
         }
+
+    def _declares_members(self, instance: str) -> bool:
+        row = self.table.get(keys.TEMPLATE_CLASS + strip_template_args(instance))
+        return row is not None and any(json.loads(row))
 
     def exports_member(self, member: str) -> bool:
         """Whether the library exports an instantiation of *member*."""

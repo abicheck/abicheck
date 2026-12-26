@@ -183,6 +183,16 @@ def _states_attributes(*sides: AbiSnapshot) -> bool:
     )
 
 
+def _one_template(before: str | None, after: str | None) -> bool:
+    """Whether both name a specialization of one class template."""
+    return (
+        before is not None
+        and after is not None
+        and "<" in before
+        and strip_template_args(before) == strip_template_args(after)
+    )
+
+
 def _only_renamed(before: str, after: str, renamed: RenamedTypes) -> bool:
     """Whether the two resolved texts differ in the names of types that kept
     the name a caller writes. What such a type changed is reported on it."""
@@ -232,6 +242,10 @@ class _SlotChanges:
             return None
         if pair is not None or old == new:
             return pair
+        if slot[0] == FIELD_SLOT and _one_template(before, after):
+            # The alias is written the same and a default argument completes it
+            # to another instance; its record measures what that lays out.
+            return None
         names = IDENT_RE.findall(old.spelling)
         if any(name.rpartition("::")[2] in self._reported for name in names):
             return None

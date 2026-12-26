@@ -314,6 +314,16 @@ LAYOUTS = {
         "template <class T> struct Box { struct It { T *p; T *e; }; It v; };",
         "type_field_added",
     ),
+    # Named in a declaration only: clang lays the instance out and lists nothing.
+    "class_of_a_declared_instance": (
+        "typedef unsigned long long A;\n"
+        "template <class T> struct Box { struct R { T v; A m; }; R r; };\n"
+        "Box<char>::R *make();",
+        "typedef unsigned long long A;\n"
+        "template <class T> struct Box { struct R { T v; }; R r; };\n"
+        "Box<char>::R *make();",
+        "type_field_removed",
+    ),
     # The specialization is laid out on its own and says nothing about ``Box``.
     "primary_beside_a_specialization": (
         "template <class T> struct Box { T v; };\n"

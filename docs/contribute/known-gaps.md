@@ -303,26 +303,12 @@ current emitter, which is unchanged.
 `false-clean` — a binary break of a program built before reads as a source break.
 <!-- canary: tests/test_replaced_declaration.py::test_a_member_in_the_place_of_another_reads_as_a_rename -->
 
-#### A pointer to an alias that means another type is not seen by CastXML (2026-12-25)
-
-**Status (2026-12-25): OPEN, narrowed.** `p::T *at()` that becomes `q::T *at()`, with `T` an `int` in `p` and a `long` in `q`, is printed as `T*` on both sides by CastXML, and for a pointer or a reference to a fundamental type it records only the size of the address. Clang reports the change as breaking. The fundamental type cannot go into `type_identities_fact`: its readers take a stated identity for a record or an enum, and a respelled `int *` then reads as another type (tried and reverted on 2026-12-25; eight tests of respellings failed). It needs a fact of its own for the pointee. Owner: `extract/headers/castxml/abi_fundamental.py`.
-<!-- canary: tests/test_one_spelling_two_types.py::test_canary_a_pointer_to_an_alias_that_castxml_prints_without_its_scope -->
-
-`false-clean` — one backend misses a retyped pointee when the alias keeps its spelling.
-
 
 #### Two client uses that an operator for another class can break are not reported (2026-12-25)
 
 **Status (2026-12-25): OPEN, narrowed.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. Neither use is visible in the library's headers, and reporting every such addition would flag each new class that has an operator. CastXML also writes an inline `A(...)` as `A()`, so a class it converts from is not seen when no export names the constructor. A class template of the library that converts to both classes is read on both backends since 2026-12-25. Owner: `abicheck/compare/operator_operands.py`.
 `false-clean` — a source break in an unusual client reads as compatible.
 <!-- canary: tests/test_operator_operands.py::test_a_client_class_of_both_types_is_not_reported -->
-
-
-#### From debug information alone, a pointer to a respelled typedef reads as another type (2026-12-25)
-
-**Status (2026-12-25): OPEN.** `int take(id_type *v)` respelled as `int take(unsigned *v)`, with `typedef unsigned id_type;`, is one type. Two DWARF dumps without headers report `func_params_changed`, `BREAKING`; a result, a variable and a value parameter respelled the same way are judged right, and so are snapshots that hold headers. The compiler leaves the unused typedef out of the new debug information, so only the old side can resolve the name. Owner: `compare/function_signature.py`.
-`false-positive` — a respelling fails a binary-only comparison.
-<!-- canary: tests/test_binary_depth_typedefs_integration.py::test_canary_a_pointer_to_a_respelled_typedef_from_debug_info -->
 
 
 #### Stripped ELF misses loss of a public C++ base path
@@ -1045,9 +1031,8 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 ### Wrong answers on real library releases (2026-12-25)
 
-**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/release-edits/held-out/END-TO-END.md)) showed these. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name; with CastXML, a deleted copy constructor that becomes defaulted reads as `public_reachability_changed`.
+**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/release-edits/held-out/END-TO-END.md)) showed this. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name.
 <!-- canary: tests/test_real_release_gap_canaries.py::test_a_member_template_makes_its_sibling_look_inline -->
-<!-- canary: tests/test_real_release_gap_canaries.py::test_a_copy_constructor_that_works_again_reads_as_newly_public -->
 
 ### Real library releases that are compared badly or not at all (2026-12-25)
 

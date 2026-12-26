@@ -26,6 +26,7 @@ from .source_graph_query import itanium_has_internal_linkage
 from .surface_facts import is_export_confirmed_absent, is_header_declared
 
 __all__ = [
+    "inline_exports_nothing",
     "is_free_function",
     "is_header_only_function",
     "is_header_only_variable",
@@ -48,6 +49,14 @@ def is_internal_free_function(fn: Function) -> bool:
     """A file-scope ``static`` function: each including unit compiles its own."""
     return is_free_function(fn) and (
         fn.is_static or itanium_has_internal_linkage(fn.mangled)
+    )
+
+
+def inline_exports_nothing(old: Function, new: Function) -> bool:
+    """Whether ``inline`` on *new* or *old* is no edit: the old function had no
+    external linkage, so becoming inline takes no symbol from a client."""
+    return is_internal_free_function(old) and (
+        new.is_inline or is_internal_free_function(new)
     )
 
 

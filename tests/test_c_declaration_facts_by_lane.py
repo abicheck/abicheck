@@ -57,6 +57,7 @@ ATTRIBUTES = {
 VERDICTS = {
     ("unavailable", "added"): "API_BREAK",
     ("unavailable", "removed"): "COMPATIBLE",
+    ("warn_unused_result", "removed"): "COMPATIBLE",
 }
 
 

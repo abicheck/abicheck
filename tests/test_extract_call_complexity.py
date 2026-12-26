@@ -39,6 +39,7 @@ from _call_counts import profile_call_counts, superlinear_call_sites
 from _cpp_corpus import build_library, dump_library, toolchain_available
 
 from abicheck.checker import compare
+from abicheck.model.execution_cache import clear_all_caches
 
 pytestmark = [
     pytest.mark.integration,
@@ -106,6 +107,9 @@ def test_compare_of_dumped_libraries_grows_subquadratically(
             ),
             "2.0",
         )
+        # A memoized body is entered on a miss only, and a type's short name is
+        # the same in every library: one warmed by an earlier run is not counted.
+        clear_all_caches()
         holder = {}
         c = profile_call_counts(lambda: holder.setdefault("r", compare(old, new)))
         assert len(holder["r"].changes) >= max(1, round(n * change_fraction))

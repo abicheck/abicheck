@@ -17,7 +17,8 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from ..model import source_name_table as keys
-from ..model.fact import Fact, FactStatus
+from ..model.availability import FactStatus
+from ..model.fact import Fact
 from ..model.surface_facts import is_binary_exported
 from .declared_scopes import function_name
 
