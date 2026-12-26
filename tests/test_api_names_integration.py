@@ -283,6 +283,21 @@ CASES: dict[str, Case] = {
         "n::S{5}.x",
         "using_declaration_removed",
     ),
+    # CastXML writes a C function without its namespace.
+    **{
+        f"c_function_moved_to_another_namespace_{name}": Case(
+            Side(form % "a", 'extern "C" int f(int v) { return v; }'),
+            Side(form % "b", 'extern "C" int f(int v) { return v; }'),
+            "",
+            "a::f(3)",
+            "inline_namespace_version_bumped",
+        )
+        for name, form in (
+            ("declared_alone", 'namespace %s { extern "C" int f(int); }'),
+            ("in_a_block_inside", 'namespace %s { extern "C" { int f(int); } }'),
+            ("in_a_block_around", 'extern "C" { namespace %s { int f(int); } }'),
+        )
+    },
     # CastXML gives a constructor no symbol, so its class is read from its key.
     **{
         f"constructor_ties_with_a_longer_one_{name}": Case(

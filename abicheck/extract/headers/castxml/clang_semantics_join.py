@@ -403,6 +403,8 @@ _CPP_JOIN_TEXT = re.compile(
     rb"|\bnamespace\s+\w+\s*=|~\s*\w+\s*\(|\binline\s+namespace\b|\bfriend\b"
     rb"|\boperator\s*\"\""
 )
+#: A C function in a namespace, which CastXML writes without one.
+_C_IN_NAMESPACE = re.compile(rb'\A(?s:(?=.*\bnamespace\b)(?=.*\bextern\s+"C"))')
 #: A contract attribute, or a macro named after one.
 _CONTRACT_ATTRIBUTE_TEXT = re.compile(
     rb"(?i:nodiscard|noreturn|may_?alias|address_space|warn_unused|returns_twice|assume_aligned|alloc_(?:size|align))"
@@ -414,8 +416,7 @@ _CONTRACT_ATTRIBUTE_TEXT = re.compile(
 def _spells(headers: Iterable[Path], *triggers: re.Pattern[bytes]) -> bool:
     """Request a compiler check for what one of *triggers* may introduce.
 
-    A spelling in a comment or an inactive branch can only trigger the
-    parse. Only a Clang declaration can establish a deletion.
+    A spelling in a comment or an inactive branch only triggers the parse.
     """
     for header in headers:
         try:
@@ -488,7 +489,7 @@ def join_clang_semantics(
     wants_cpp_semantics = cxx and (
         (language_standard_year(edition) or 0) >= 2020
         or concept_header_scan(headers)
-        or _spells(spelling, _CPP_JOIN_TEXT)
+        or _spells(spelling, _CPP_JOIN_TEXT, _C_IN_NAMESPACE)
     )
     wants_attributes = _spells(spelling, _CONTRACT_ATTRIBUTE_TEXT)
     # Record returns, parameters and typed callback arguments need

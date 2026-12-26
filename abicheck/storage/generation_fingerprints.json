@@ -6,7 +6,7 @@
       "abicheck/dumper.py": "3cbc8b9dd0646045fd074435444ff0496684a75b302c4a5cb38e96607b0ff71d",
       "abicheck/dumper_clang.py": "5c0c70aae8f9f15dd90dd10b4fbee999f3cee91e24bd1438d98662ae195c8510",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
-      "abicheck/dwarf_metadata.py": "138cafcfffac2fa6f3fc4b36dfda795f9cbc281b6475c82a898e270cac19ee2b",
+      "abicheck/dwarf_metadata.py": "e0f7ef8fd69edb7507dd728dd628bfd6e21f37363680bc57f60d44624e7b6062",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "602c445b8a5da7cd6621f6dd19c7d315a7e63d218b3a31e54a2f9cba137f1dc0",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
@@ -68,7 +68,7 @@
       "abicheck/extract/dwarf_member_functions.py": "484e79f9d42f4b3557aef3e9af95c5d3696548c6f0ec81f2ea46a1ea12097067",
       "abicheck/extract/dwarf_member_pointer.py": "afcd9d0fde5db2abae8f241b9e6ec65ef71072705d0411ffebdd1d364272283e",
       "abicheck/extract/dwarf_producer.py": "414e1f6809c9996ca161a36b342c77f297ee4fda80e9e292a9dbf454139274d0",
-      "abicheck/extract/dwarf_records.py": "47d49f29eaf01c4caeaf8189e2d0493557387b8f1361f59f7aaa9f19635f997c",
+      "abicheck/extract/dwarf_records.py": "dbaeca9ebf67100736747408ae2b897c3a15c9911308fc69b99285a16cbf26f2",
       "abicheck/extract/dwarf_reduced_units.py": "f6b7e80ecc78e830db3d7b58b0e6e65d2fc9f5c12f51d246243b77cd63595e58",
       "abicheck/extract/dwarf_refs.py": "45019d053c918f989945fa334e3473722ad8cad7d890e46cfd29200148838eaa",
       "abicheck/extract/dwarf_scope.py": "5800a9ceff3f490a98f4625f7fb86389c7787a765220962db8166dc6326d440b",
@@ -138,7 +138,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "317c2a8acd15a17cdc6fca78f49af2fc8871f890c41a9f50b5dde2051f3cc665",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "5df67678491f21bb1f538e58e34c16fe977ac97e59a4efafd0516c8f54147979",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "a928d54fbbbfb871d1af48c251635676e106a81fc7676337cf1c800ecb568628",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "901458749738174fa1df47a53053fbffca65034a40e47e697cfb1f8727dbc63c",
       "abicheck/extract/headers/castxml/context.py": "af70f516bab6cf38da9e70c320c922eb3966d1d35bc0856b04d0d08aa096e3a5",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "f7e02c40306a3487735e85943e3db48817cc05597af064ea622ab4989373cc6c",
@@ -165,7 +165,7 @@
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "a9c3b0ab2669a5e1334b452ff6c820cf2317c0142c69c50ade2a361e241f0116",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "e94dd4fd7447c6384fc63b5fc3cd5005e332df4665fec2b88dc057ddaf69dd80",
-      "abicheck/extract/headers/castxml/probe.py": "c07f76aa77445ba5fec0f11fcb4b2af04826f1b9ebee89de95980be0a6ab7766",
+      "abicheck/extract/headers/castxml/probe.py": "b84b6f2a3d4587e550189f03fc88a49045f989b43e62e64f57c484b969b53add",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
       "abicheck/extract/headers/castxml/records.py": "958c4c543818a2d5755693614f045de4ba8257f9f428908024a94516585482a5",
       "abicheck/extract/headers/castxml/return_by_value.py": "abc15501dad2277d55fd93cfd763b8fb39a4a53941a9a9869bf6e16e0a0876b6",
@@ -310,7 +310,7 @@
       "abicheck/extract/headers/header_files.py": "fd89536c331ca2296c21d75fcbde717743d41cc7fb118e19606ef0bac1ac8288",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "86b100c5611b06798e110e5349fa4a402246ead40ede9b3c7a331f9b81e3dd84",
-      "abicheck/extract/headers/manifest.py": "c9c39dca21e05d551496e13cae4796ef0fdc0b6ebab7f730d517d5ffb0ea704b",
+      "abicheck/extract/headers/manifest.py": "30515abc86685993c3dcd325fce1205c4ed5af36c92075da185fec18f7354c55",
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
@@ -319,7 +319,8 @@
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
       "abicheck/extract/headers/sysinc.py": "60843f1fff2a3cd7bd5fb656d753ee8f9f53af662ffca0843ab7b3661daeee92",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
-      "abicheck/extract/headers/toolchain.py": "3f682b193ded07219fc749a77940dfff014b54dd8411e9b9677fec4611c628a1",
+      "abicheck/extract/headers/toolchain.py": "a6ace1e979a6f5ede2b62a3754bc502f10200805578ecae42f52ea866c6a9b6b",
+      "abicheck/extract/headers/undecided_language.py": "23666c64bbc7ffa4870cc176c5180b93f319f5f52784e8b89ed8f9c95987820b",
       "abicheck/extract/headers/unnamed_enums.py": "93e86819f0c6fc315eef184cb4f429950966707bacf89593ee9b9a3de2c16552",
       "abicheck/extract/headers/using_enum.py": "5d99d7b3ccdfff2a6930e4ac711136640394d6563d3ea99f9f6f73e0b698da62",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
@@ -407,10 +408,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "df1575a2ddf25b3ad6c79c76bb6ec64456ed490d841c58a89e41d8c2dca42582",
+    "fingerprint": "2ab3bb565c631725c88d082de19e79945c7b585988943cd86e375a0df57e9153",
     "generation": 150,
     "pending_release": true,
-    "reason": "Canonical slot types and template attributes join the header source-name table"
+    "reason": "Canonical slot types and template attributes join the header source-name table; a C function in a namespace asks Clang too"
   },
   "resolver": {
     "files": {
@@ -429,13 +430,13 @@
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
+      "abicheck/workflows/compare/resolve.py": "e12f531c04b3f7021613021ea228ea8f44253c28d31b550ee1c1c78742905225",
       "abicheck/workflows/elf_dependency_resolver.py": "5aec302027f2a4693a855dec58cf57d30bea8363e3f859a4b3a517ba167fff4e"
     },
-    "fingerprint": "0aba158a6bbb1b136bd5b8a0d804e50e2c55f260456be34b85c99faa56fc0a2e",
+    "fingerprint": "d6e942c5a578fc3e7fc78531ee03efcf5db3ec5e6841710ee1d3349ba54775d9",
     "generation": 10,
     "pending_release": true,
-    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots. Constructor export matching compares variadic parameters. Graph reconciliation compares files relative to each side's source root and symbols by the name they declare. The error type for an unreadable root or dependency changed. Cross-tier evidence proofs are resolved together. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates."
+    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots. Constructor export matching compares variadic parameters. Graph reconciliation compares files relative to each side's source root and symbols by the name they declare. The error type for an unreadable root or dependency changed. Cross-tier evidence proofs are resolved together. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates. Compare may resolve one side a second time in the language of the other, under the same isolation."
   },
   "source": {
     "files": {

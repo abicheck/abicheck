@@ -57,15 +57,7 @@ jobs:
         with:
           # Pinned to the canonical Python (repo_facts.json's
           # `canonical_python`, matching the coverage-floor lane in
-          # unit-tests below). This job's
-          # repo-facts step recomputes `fast_test_cases_collected` via
-          # `pytest --collect-only`, which has been observed to drift by a
-          # small, unexplained amount even between environments that match on
-          # Python version and every dependency version — this pin removes
-          # one plausible variable. `gen_repo_facts.py --check` treats that
-          # one field's drift as non-fatal (WARN, not ERROR) precisely
-          # because it isn't reliably reproducible; see that script's
-          # docstring for what was actually tried.
+          # unit-tests below).
           python-version: '3.14'
           cache: 'pip'
       # One install, not two. This job used to `pip install "mypy==1.19.1"`
@@ -74,9 +66,7 @@ jobs:
       # dependency set. `[dev]` already pins the *same* exact mypy
       # (pyproject.toml's "mypy==1.19.1", for the same reproducible-drift-gate
       # reason the standalone pin cited), so installing it up front satisfies
-      # both steps. `[dev]` (not the bare package) is also what repo-facts'
-      # fast_test_cases_collected needs, since it runs pytest --collect-only
-      # (see scripts/gen_repo_facts.py).
+      # both steps.
       - name: Keep this job's temporary files off the shared /tmp
         # Needed by the repo-scan tests below (same reason as `unit-tests`'
         # identical step: something prunes `/tmp` on these runners mid-job).

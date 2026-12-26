@@ -36,6 +36,7 @@ boundary by execution rather than take it on faith.
 from __future__ import annotations
 
 import getpass
+import os
 
 import pytest
 from _workflow_exec import find_run_step, have_bash, make_workspace, run_step
@@ -112,3 +113,44 @@ class TestFlagCancelledRunUnderHostileEventName:
     ) -> None:
         _, summary = _flag_step(tmp_path, "pull_request")
         assert "baseline drift" not in summary
+
+
+@pytest.mark.parametrize("diff_only", ["true", "false"])
+@pytest.mark.parametrize(
+    "branch",
+    ["main", "$(touch pwned)", "`touch pwned`", 'x"; touch pwned; "', "a b * --json"],
+)
+def test_the_gate_receives_the_base_branch_as_one_argument(
+    tmp_path, branch: str, diff_only: str
+) -> None:
+    """A fork chooses branch names: one reaches the gate whole, never the shell."""
+    workspace = make_workspace(tmp_path)
+    stubs = workspace / "stubs"
+    stubs.mkdir()
+    for name in ("python", "python3"):
+        stub = stubs / name
+        stub.write_text(
+            '#!/bin/sh\nfor a in "$@"; do printf \'%s\\n\' "$a"; done >> argv\n'
+        )
+        stub.chmod(0o755)
+    result = run_step(
+        find_run_step(
+            MUTATION_WORKFLOW, "mutmut", "Run mutation testing (diff-scoped)"
+        ),
+        workspace=workspace,
+        env={
+            "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}",
+            "BASE_REF": branch,
+            "DIFF_ONLY": diff_only,
+            "REQUIRE_BASELINE": "false",
+            "HAS_BASELINE": "false",
+            "SHARD": "1/16",
+            "GITHUB_STEP_SUMMARY": str(workspace / "summary"),
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    argv = (workspace / "argv").read_text(encoding="utf-8").splitlines()
+    passed = [argv[i + 1] for i, a in enumerate(argv) if a == "--base-ref"]
+    assert passed == [f"origin/{branch}"] * (3 if diff_only == "true" else 2)
+    assert ("scripts/mutation_quick_pass.py" in argv) == (diff_only == "true")
+    assert not (workspace / "pwned").exists()

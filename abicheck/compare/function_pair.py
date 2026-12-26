@@ -14,6 +14,8 @@ from ..model.callback_noexcept import (
 from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import replace_with_fact_sync
+from ..model.header_lang_mode import read_as_c_beside_cxx
+from ..model.surface_facts import is_binary_exported
 from ..name_classification import canonicalize_type_name
 from . import export_transition as _export_transition
 from .c_union_arguments import union_argument_transport_change
@@ -152,6 +154,24 @@ def _contextual_callback_signatures(
     )
 
 
+def _observed_linkage(
+    signature: FunctionSignature, f: Function, own: AbiSnapshot, peer: AbiSnapshot
+) -> FunctionSignature:
+    """*signature* without a C linkage that only the guessed language implies.
+
+    Beside headers read as C++, ``int f();`` read as C has C linkage because of
+    the guess. The library's own export of the plain name confirms it; without
+    one the linkage is unknown.
+    """
+    if (
+        not signature.is_extern_c
+        or is_binary_exported(f)
+        or not read_as_c_beside_cxx(own.ast_toolchain, peer.ast_toolchain)
+    ):
+        return signature
+    return replace(signature, is_extern_c=None)
+
+
 def compare_function_pair(
     mangled: str,
     f_old: Function,
@@ -177,6 +197,8 @@ def compare_function_pair(
     old = signatures[0].signature_for(f_old)
     new = signatures[1].signature_for(f_new)
     if snapshots is not None:
+        old = _observed_linkage(old, f_old, *snapshots)
+        new = _observed_linkage(new, f_new, *reversed(snapshots))
         old, new = _contextual_gcc_calling_abi(mangled, old, new, snapshots)
         if snapshots[0].from_headers or snapshots[1].from_headers:
             old, new = with_callable_alias_spellings(mangled, old, new, f_old, f_new)
