@@ -210,8 +210,8 @@ def test_a_same_named_type_whose_layout_changed_is_not_called_unchanged() -> Non
 
 
 def _function(file: str, body: str, mangled: str = "_ZL5clampi") -> SourceEntity:
-    if file.startswith("/"):  # absolute on a host with drive letters too
-        file = Path.cwd().anchor + file[1:]
+    if file.startswith("/"):  # rooted, but not absolute on a Windows host
+        file = str(Path(file).absolute())
     placed = internal_declaration(file, body)
     return SourceEntity(
         id="e",

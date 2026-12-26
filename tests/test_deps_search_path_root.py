@@ -28,19 +28,17 @@ import posixpath
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner, Result
 
 from abicheck.cli import main
 from abicheck.serialization import load_snapshot
-from abicheck.workflows import elf_dependency_resolver
+from abicheck.workflows import elf_dependency_resolver as resolver
 
 #: A path no host is expected to have.
 INSIDE = "/opt/abicheck-only-in-root/lib"
-#: The same as this host spells it.
-SPELLED = str(Path(INSIDE))
 
 
 def _run(*args: str | Path) -> Result:
@@ -53,6 +51,11 @@ def _image(root: Path, *, with_dir: bool = True) -> Path:
     if with_dir:
         (root / INSIDE.lstrip("/")).mkdir(parents=True)
     return root
+
+
+def _named(result: Result) -> str:
+    """The output with a Windows host's separators, escaped or not, as ``/``."""
+    return result.output.replace("\\\\", "/").replace("\\", "/")
 
 
 def _args(command: str, tmp_path: Path, *, in_old: bool, in_new: bool) -> list[str]:
@@ -79,7 +82,7 @@ def test_a_directory_inside_a_root_is_accepted(
     args = _args(command, tmp_path, in_old=in_old, in_new=in_new)
     result = _run(*args, "--search-path", INSIDE, "--dry-run")
     assert result.exit_code == 0, result.output
-    assert SPELLED in result.output
+    assert INSIDE in _named(result)
 
 
 @pytest.mark.parametrize("command", ["tree", "compare"])
@@ -90,7 +93,22 @@ def test_a_directory_that_exists_nowhere_is_still_refused(
     args = _args(command, tmp_path, in_old=False, in_new=False)
     result = _run(*args, "--search-path", INSIDE, "--dry-run")
     assert result.exit_code == 64, result.output
-    assert repr(SPELLED) in result.output
+    assert INSIDE in _named(result)
+
+
+@pytest.mark.parametrize("sep", ["/", "\\"])
+@pytest.mark.parametrize("directory", ["/opt/lib", "/lib", "/a b/c/d"])
+def test_a_target_directory_stays_inside_the_root_on_every_host(
+    monkeypatch: pytest.MonkeyPatch, sep: str, directory: str
+) -> None:
+    """A Windows ``Path`` turns ``/opt/lib`` into ``\\opt\\lib``, which a plain
+    join puts at the drive's root, outside the sysroot."""
+    paths = ntpath if sep == "\\" else posixpath
+    monkeypatch.setattr(resolver, "os", SimpleNamespace(path=paths, sep=sep))
+    root = "D:\\image" if sep == "\\" else "/image"
+    joined = resolver._under_prefix(root, directory.replace("/", sep))
+    assert joined.replace("\\", "/") == root.replace("\\", "/") + directory
+    assert resolver._under_prefix("", directory) == directory
 
 
 def test_without_a_root_the_host_is_what_is_checked(tmp_path: Path) -> None:
@@ -99,42 +117,6 @@ def test_without_a_root_the_host_is_what_is_checked(tmp_path: Path) -> None:
     assert refused.exit_code == 64, refused.output
     accepted = _run("deps", "tree", app, "--search-path", tmp_path, "--dry-run")
     assert accepted.exit_code == 0, accepted.output
-
-
-_STEPS = ("ld_library_path", "default", "search_path")
-
-
-@pytest.mark.parametrize(
-    ("paths", "prefix", "expected"),
-    [
-        (ntpath, r"D:\img", r"D:\img\opt\lib"),
-        (posixpath, "/img", "/img/opt/lib"),
-    ],
-)
-@pytest.mark.parametrize("step", ["ld_library_path", "default", "search_path"])
-def test_every_step_looks_inside_the_root_on_either_host(
-    monkeypatch: pytest.MonkeyPatch,
-    paths: ModuleType,
-    prefix: str,
-    expected: str,
-    step: str,
-) -> None:
-    r"""On Windows ``/opt/lib`` is ``\opt\lib``, which used to replace the root."""
-    monkeypatch.setattr(
-        elf_dependency_resolver, "os", SimpleNamespace(path=paths, sep=paths.sep)
-    )
-    spelled = paths.normpath("/opt/lib")
-    dirs = {s: [spelled] if s == step else [] for s in _STEPS}
-    order = elf_dependency_resolver._build_search_order(
-        None,
-        Path("."),
-        [],
-        dirs["ld_library_path"],
-        dirs["search_path"],
-        prefix,
-        dirs["default"],
-    )
-    assert [(paths.normpath(d), reason) for d, reason in order] == [(expected, step)]
 
 
 # ── the same directory, really searched ──────────────────────────────────────

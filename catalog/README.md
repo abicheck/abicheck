@@ -152,11 +152,11 @@ the way it previously did (stale at a 169-case catalog for several releases).
   The one declared escape hatch is a case-level `known_gap`: it only turns a verdict
   mismatch into `XFAIL` (not a silent PASS) when `ground_truth.json` explicitly records
   the gap (`docs/contribute/examples-validation-runbook.md`).
-- **Build/source coverage is a 10-case lane, not every L3/L4/L5 catalog entry —**
+- **Build/source coverage is a 13-case lane, not every L3/L4/L5 catalog entry —**
   **but it is every entry that lane *can* prove.** `--artifact-variant build-source`
-  needs a real compilable `v1`/`v2` pair; of the catalog's L3/L4/L5 cases, only 7
-  are `single-library`-owned (`case98`, `case105`, `case122`, `case130`-`case133`)
-  and all 7 are in `BUILD_SOURCE_PROOF_CASES` (plus `case01`/`case04`/`case129` as
+  needs a real compilable `v1`/`v2` pair; of the catalog's L3/L4/L5 cases, only 8
+  are proven this way (`case98`, `case105`, `case122`, `case130`-`case133`, `case214`)
+  and all 8 are in `BUILD_SOURCE_PROOF_CASES` (plus `case01`/`case04`/`case28`/`case40`/`case129` as
   L0/L1 regression smoke for the variant itself). The other 15 L3-L5 cases are
   `g20`/`l3l4l5`/`reconcile`-owned: they ship committed snapshot fixtures instead
   of compilable sources by design (some, like `case160`-`162`'s L5 source-graph

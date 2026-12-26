@@ -24,7 +24,8 @@ arity table states the same change with its own symbol.
 
 A clang header record of a partial specialization is a pattern too: when
 ``compare/source_names`` reports the specialization, it graded the members the
-selected definition lost, and the record's own findings restate that.
+selected definition lost, and the record's own findings restate that. So do the
+findings of its ``TEMPLATE_CLASS`` row.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from collections.abc import Iterator, Mapping
 from ..model import source_name_table as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.export_entity_name import entity_name_components
 from ..model.identity import EntityId, EntityKind, scope_names
 from ..model.snapshot import AbiSnapshot
@@ -73,6 +75,25 @@ _CLASSES = frozenset(
         ChangeKind.TYPE_BECAME_FINAL,
         ChangeKind.TYPE_VTABLE_CHANGED,
     }
+)
+#: The ones about where the class keeps its data.
+_STORAGE = _CLASSES & {
+    ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+    ChangeKind.TYPE_BASE_CHANGED,
+    ChangeKind.TYPE_FIELD_ADDED,
+    ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE,
+    ChangeKind.TYPE_FIELD_REMOVED,
+    ChangeKind.TYPE_FIELD_OFFSET_CHANGED,
+}
+#: How clang records and ``TEMPLATE_CLASS`` rows spell a parameter, by its kind.
+#: One that ends another comes after it.
+_PARAMETERS = (
+    "class-non-type-parameter-0-",
+    "auto-pointer-non-type-parameter-0-",
+    "auto-non-type-parameter-0-",
+    "non-type-parameter-0-",
+    "template-parameter-0-",
+    "type-parameter-0-",
 )
 #: What a ``PATTERN_FACTS`` row states of the class's members.
 _MEMBERS = frozenset(
@@ -396,7 +417,7 @@ def _from_head(change: Change) -> bool:
 
 def _positional(name: str) -> str:
     """*name* with its parameters spelled as a specialization's row does."""
-    for parameter in ("non-type-parameter-0-", "type-parameter-0-"):
+    for parameter in _PARAMETERS:
         name = name.replace(parameter, "type-param-")
     return name
 
@@ -414,7 +435,7 @@ def _patterns_around(change: Change) -> Iterator[str]:
     if (entity := change.entity_id) is None:
         # A row finding names its class, or a member of it, in the symbol.
         owner = change.symbol.partition("(")[0]
-        while "type-parameter-" in owner:
+        while "-parameter-" in owner:
             yield _positional(owner)
             owner = owner.rpartition("::")[0]
         return
@@ -425,7 +446,7 @@ def _patterns_around(change: Change) -> Iterator[str]:
 
 
 def _is_pattern_of(full: str, name: str) -> bool:
-    return full.partition("<")[0] == name and "type-parameter-" in full
+    return full.partition("<")[0] == name and "-parameter-" in full
 
 
 def _field_names(row: str) -> set[str]:
@@ -471,12 +492,20 @@ def _written_otherwise(snap: AbiSnapshot, name: str) -> dict[str, str]:
     return out
 
 
+def _is_stronger(change: Change, stated: Verdict | None) -> bool:
+    """Whether the row finding *change* says what a specialization's finding
+    graded *stated* does not: that one speaks of storage and lost members."""
+    if change.entity_id is not None or change.kind not in _CLASSES:
+        return False
+    return change.kind not in _STORAGE or stated is Verdict.API_BREAK
+
+
 def _without_restated_patterns(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
-    """*changes* without record findings of a reported partial specialization."""
+    """*changes* without other findings of a reported partial specialization."""
     reported = {
-        change.symbol
+        change.symbol: change.effective_verdict
         for change in changes
         if change.kind is ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED
         and "type-param-" in change.symbol
@@ -487,8 +516,17 @@ def _without_restated_patterns(
         for side in (old, new):
             for spelled, pattern in _written_otherwise(side, name).items():
                 if pattern in reported:
-                    reported.add(spelled)
-    return [c for c in changes if not reported.intersection(_patterns_around(c))]
+                    reported.setdefault(spelled, reported[pattern])
+    return [
+        change
+        for change in changes
+        if change.kind is ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED
+        or all(
+            _is_stronger(change, reported[pattern])
+            for pattern in _patterns_around(change)
+            if pattern in reported
+        )
+    ]
 
 
 def defer_to_pattern_rows(

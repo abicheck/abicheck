@@ -598,7 +598,7 @@ def test_extract_rechecks_deadline_before_parsing_xml(monkeypatch) -> None:  # t
             extractor.extract(_cu(source="foo.cpp"), public_header_roots=["foo.h"])
 
 
-def test_extract_rechecks_deadline_after_parsing_xml(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_extract_rechecks_deadline_after_parsing_xml(monkeypatch, clock) -> None:  # type: ignore[no-untyped-def]
     """Codex review (PR #591, round 4): DefusedET.parse() on a large per-TU
     castxml XML file can itself consume the rest of the budget -- the
     existing pre-parse deadline.check() doesn't catch that; must re-check
@@ -625,7 +625,7 @@ def test_extract_rechecks_deadline_after_parsing_xml(monkeypatch) -> None:  # ty
     real_parse = castxml_mod.parse_castxml_xml
 
     def _slow_parse(path):
-        time.sleep(0.05)
+        clock.advance(0.05)
         return real_parse(path)
 
     monkeypatch.setattr(castxml_mod, "parse_castxml_xml", _slow_parse)

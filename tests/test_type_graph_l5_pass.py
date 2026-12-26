@@ -196,6 +196,7 @@ def test_run_ast_passes_bounded_by_local_cap_not_full_scan_budget(
 
 def test_run_ast_passes_rechecks_deadline_before_parsing_ast(
     monkeypatch,
+    clock,
 ) -> None:
     """Codex review (PR #591): clang can exit successfully right as the
     budget expires, but json.loads()+parse_clang_ast_types() used to run
@@ -205,19 +206,16 @@ def test_run_ast_passes_rechecks_deadline_before_parsing_ast(
 
     from abicheck import deadline
 
-    now = [0.0]
-    monkeypatch.setattr(deadline, "_clock", lambda: now[0])
-
     ast = _tu(_record("Widget", inner=[_field("x", "int")]))
 
     def fake_run(*_a, **kwargs):
         # Simulate the budget running out while clang was still parsing: by
         # the time it exits successfully, the deadline has already passed.
-        now[0] = 1.0
+        clock.advance(0.05)
         return _spilled(kwargs, _FakeProc(_json.dumps(ast)))
 
     monkeypatch.setattr("abicheck.deadline.run_bounded", fake_run)
-    with deadline.deadline_scope(0.5):
+    with deadline.deadline_scope(0.03):
         outcome = _run_type_pass(_one_unit())
     assert outcome.result == []
     assert any(
@@ -228,6 +226,7 @@ def test_run_ast_passes_rechecks_deadline_before_parsing_ast(
 
 def test_run_ast_passes_rechecks_deadline_before_walking_ast(
     monkeypatch,
+    clock,
 ) -> None:
     """Codex review (PR #591, round 4): json.loads() on a huge L5 type-graph
     AST can itself consume the rest of the budget -- the existing pre-load
@@ -236,9 +235,6 @@ def test_run_ast_passes_rechecks_deadline_before_walking_ast(
     import json as _json
 
     from abicheck import deadline
-
-    now = [0.0]
-    monkeypatch.setattr(deadline, "_clock", lambda: now[0])
 
     ast = _tu(_record("Widget", inner=[_field("x", "int")]))
 
@@ -251,11 +247,11 @@ def test_run_ast_passes_rechecks_deadline_before_walking_ast(
     real_load = clang_ast_run.json.load
 
     def _slow_load(fh):
-        now[0] = 1.0
+        clock.advance(0.05)
         return real_load(fh)
 
     monkeypatch.setattr(clang_ast_run.json, "load", _slow_load)
-    with deadline.deadline_scope(0.5):
+    with deadline.deadline_scope(0.03):
         outcome = _run_type_pass(_one_unit())
     assert outcome.result == []
     assert any(

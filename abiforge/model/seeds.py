@@ -1058,12 +1058,12 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "  [[deprecated]] int legacy;\nprivate:\n  static int total;\npublic:\n"
         "  int sum() const;\n};\n"
         "int tune(int a, int b = 3);\nint shrink(int a, int b = 5);\n"
-        "int fill(int* __restrict p, int n);\n"
+        "int fill(int* __restrict__ p, int n);\n"
         'extern "C" int cfun(int a);',
         "int Cfg::total = 0;\nint Cfg::sum() const { return depth + mode + total; }\n"
         "int tune(int a, int b) { return a + b; }\n"
         "int shrink(int a, int b) { return a - b; }\n"
-        "int fill(int* __restrict p, int n) { return p ? n : 0; }\n"
+        "int fill(int* __restrict__ p, int n) { return p ? n : 0; }\n"
         'extern "C" int cfun(int a) { return a * 3; }',
     ),
     # A virtual gaining noexcept, a second converting constructor, a VTT

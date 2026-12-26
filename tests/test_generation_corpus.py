@@ -179,6 +179,7 @@ def _undeclared_respellings(
     new_generation: int = EXTRACTOR_GENERATION,
     *,
     reclassified_data: tuple[str, ...] = (),
+    completed_specializations: tuple[str, ...] = (),
 ) -> list[str]:
     old_s, new_s = _spellings(old), _spellings(new)
     # A generation in between that declares it retired an extractor-artifact
@@ -193,6 +194,17 @@ def _undeclared_respellings(
         assert generation < 99 <= new_generation
         assert ("variable", name) not in old_s
         old_s[("variable", name)] = old_s.pop(("return", name))
+    # Generation 150 records the specializations clang completes. The caller
+    # names each one, so any other new entity still fails.
+    for name in completed_specializations:
+        assert generation < 150 <= new_generation
+        assert ("type", name) in new_s and ("type", name) not in old_s
+        new_s = {
+            key: spelling
+            for key, spelling in new_s.items()
+            if key != ("type", name)
+            and not (key[0] == "field" and key[1].startswith(f"{name}."))
+        }
     assert set(old_s) == set(new_s), "the entity sets must match first"
     return [
         f"{key}: {old_s[key]!r} -> {new_s[key]!r}"

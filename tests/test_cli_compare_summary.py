@@ -137,9 +137,9 @@ def test_command_discovery() -> None:
     runner = CliRunner()
     root = runner.invoke(main, ["--help"])
     assert root.exit_code == 0
-    words = " ".join(root.stdout.split())  # the terminal's width decides the lines
-    assert "saved ABI snapshots" in words
-    assert "declared release matrix" in words
+    text = " ".join(root.stdout.split())  # the terminal's width sets the breaks
+    assert "saved ABI snapshots" in text
+    assert "declared release matrix" in text
     for flag in ("--help", "--help-all"):
         help_text = runner.invoke(main, ["compare", flag]).stdout
         intro = help_text.split("Exit codes", 1)[0]

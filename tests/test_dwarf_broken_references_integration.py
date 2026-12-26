@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,10 @@ from elftools.elf.elffile import ELFFile
 from abicheck.dumper import dump
 from abicheck.errors import SnapshotError
 
-pytestmark = pytest.mark.integration
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(sys.platform != "linux", reason="patches an ELF section"),
+]
 
 _SOURCE = """
 struct R { int m; int get(int) const; static int count; };

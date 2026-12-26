@@ -381,7 +381,7 @@ def test_stored_extraction_limitation_qualifies_report_and_comment(
     ]
     result = runner.invoke(main, compare_args)
     assert result.exit_code == 1, result.output
-    data = json.loads(report.read_text())
+    data = json.loads(report.read_text(encoding="utf-8"))
     assert data["verdict"] == "NO_CHANGE"
     notes = data["analysis_assurance"]["notes"]
     warnings = [note for note in notes if "unresolved type spellings" in note]
@@ -396,7 +396,7 @@ def test_stored_extraction_limitation_qualifies_report_and_comment(
     save_snapshot(_snapshot("int"), new)
     result = runner.invoke(main, compare_args)
     assert result.exit_code == 0, result.output
-    assert "unresolved type spellings" not in report.read_text()
+    assert "unresolved type spellings" not in report.read_text(encoding="utf-8")
     assert "unresolved type spellings" not in markdown.read_text(encoding="utf-8")
 
 

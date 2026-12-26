@@ -342,9 +342,9 @@ def _seed_root(
     """
     # When a sysroot is active, resolve the binary under it.
     root_path = binary
-    # `root`, not `is_absolute()`: on Windows `/usr/bin/app` has no drive.
-    if prefix and binary.root and not binary.is_relative_to(Path(prefix)):
-        target_path = Path(_under_prefix(prefix, str(binary)))
+    # ``anchor``: a Windows host does not call a target's ``/usr/bin/x`` absolute.
+    if prefix and binary.anchor and not binary.is_relative_to(Path(prefix)):
+        target_path = Path(prefix).joinpath(*binary.parts[1:])
         if target_path.is_file():
             root_path = target_path
     root_path = root_path.resolve()
@@ -382,12 +382,12 @@ def _seed_root(
 def _under_prefix(prefix: str, directory: str) -> str:
     """Where the walk looks for *directory*: inside the sysroot, when one is set.
 
-    A Windows host spells a target's ``/opt/lib`` as ``\\opt\\lib``. Joined with
-    its leading separator, it would replace the sysroot.
+    A Windows host spells a target's ``/opt/lib`` with backslashes once it has
+    been a ``Path``. Joined as it is, it would replace the sysroot.
     """
     if not prefix:
         return directory
-    return os.path.join(prefix, directory.lstrip("/" + os.sep))
+    return os.path.join(prefix, directory.replace(os.sep, "/").lstrip("/"))
 
 
 def missing_search_paths(

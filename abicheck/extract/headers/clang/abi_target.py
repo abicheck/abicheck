@@ -171,12 +171,15 @@ def binary_exported_names(snap: Any) -> frozenset[str]:
 
     Only binary-exported names count: a header-only declaration's mangled
     name is clang's own default ABI, and mixing it in would read as "both
-    ABIs" and drop the token the primary pass applied.
+    ABIs" and drop the token the primary pass applied. The export table is
+    read too, as in the primary pass: a header may declare none of the exports.
     """
+    from ....model.export_index import snapshot_export_names
     from ....model.surface_facts import is_binary_exported
 
     decls = (*snap.declarations.functions, *snap.declarations.variables)
-    return frozenset(d.mangled for d in decls if d.mangled and is_binary_exported(d))
+    declared = (d.mangled for d in decls if d.mangled and is_binary_exported(d))
+    return snapshot_export_names(snap).union(declared)
 
 
 def binary_abi_tokens(

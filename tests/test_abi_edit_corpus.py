@@ -36,7 +36,6 @@ from abiforge.model.config import (
     HEADER_BACKENDS,
     Toolchain,
     default_config,
-    host_platform,
 )
 from abiforge.model.expect import issue_keys
 from abiforge.model.seeds import BUILD_ROLES, SEED_BY_NAME, SEEDS
@@ -197,11 +196,12 @@ def test_sparse_corpus_retains_every_axis_value_and_known_cells() -> None:
     # Dropping a cell must not drop a result only that cell could show.
     assert {_outcome(*cell) for cell in selected} == {_outcome(*cell) for cell in full}
     compilers = {(c[0].name, c[2]) for c in selected}
-    names = ["short_wchar", "cet_disabled"]
-    if host_platform()[1] == "elf":  # elsewhere no compiler shows it
-        names.append("gnu_unique_disabled")
-    for name in names:
-        assert {(name, "gcc"), (name, "clang")} <= compilers
+    full_compilers = {(c[0].name, c[2]) for c in full}
+    for name in ("short_wchar", "cet_disabled", "gnu_unique_disabled"):
+        both = {(name, "gcc"), (name, "clang")}
+        # An ELF-only edit has no cell on another host.
+        assert both <= full_compilers or sys.platform != "linux"
+        assert both & full_compilers <= compilers
     assert {
         _cell_id(op, seed, compiler, backend)
         for op, seed, compiler, backend in selected

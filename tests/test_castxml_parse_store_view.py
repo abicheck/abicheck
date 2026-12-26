@@ -341,13 +341,13 @@ class TestCastxmlCacheBehaviour:
             with pytest.raises(deadline.DeadlineExceeded):
                 _castxml_dump([Path("h.h")], [])
 
-    def test_cache_hit_rechecks_deadline_after_parse(self, tmp_path, monkeypatch):
+    def test_cache_hit_rechecks_deadline_after_parse(
+        self, tmp_path, monkeypatch, clock
+    ):
         """Codex review (PR #591, round 3): DefusedET.parse() on a warm cache
         hit can itself consume the rest of the budget for a huge cached XML
         tree -- the existing pre-parse deadline.check() doesn't catch that;
         must re-check again after the parse before handing the root off."""
-        import time
-
         monkeypatch.setattr(_cx, "_resolve_selected_tool", lambda _: "/mock/castxml")
         cache_xml = tmp_path / "cached.xml"
         from xml.etree.ElementTree import ElementTree
@@ -366,7 +366,7 @@ class TestCastxmlCacheBehaviour:
         # The warm-cache parse this exercises is `_read_castxml_cache`'s parse of
         # the stored payload, so slow down the parser the castxml backend holds.
         def _slow_parse(text):
-            time.sleep(0.05)
+            clock.advance(0.05)
             return parse_castxml_text(text)
 
         monkeypatch.setattr(_cx, "parse_castxml_text", _slow_parse)
@@ -375,7 +375,7 @@ class TestCastxmlCacheBehaviour:
                 _castxml_dump([Path("h.h")], [])
 
     def test_fresh_run_rechecks_deadline_after_writing_cache(
-        self, tmp_path, monkeypatch
+        self, tmp_path, monkeypatch, clock
     ):
         """Codex review (PR #591, round 10): after a fresh (non-cached)
         castxml run parses successfully, castxml_dump() still re-reads the
@@ -384,7 +384,6 @@ class TestCastxmlCacheBehaviour:
         can itself consume real time on a huge fresh XML tree, but nothing
         re-checked the deadline after it. Must re-check before returning."""
         import subprocess
-        import time
         from xml.etree.ElementTree import Element as _Element, ElementTree
 
         monkeypatch.setattr(_cx, "_resolve_selected_tool", lambda _: "/mock/castxml")
@@ -408,7 +407,7 @@ class TestCastxmlCacheBehaviour:
             )
 
         def _slow_publish(self, key, payload, dep_paths, memo=None):
-            time.sleep(0.05)
+            clock.advance(0.05)
 
         monkeypatch.setattr(TuParseStore, "publish", _slow_publish)
 

@@ -29,6 +29,7 @@ from ...errors import UnusableInputError
 from ...extract.binary_identity import stamp_binary_identity
 from ...extract.surface_fact_producers import export_table_surface_facts
 from ...model import AbiSnapshot, Function, Visibility
+from ...storage.macho_data_exports import hold_macho_data_exports_as_variables
 from ...storage.snapshot_load_normalization import stamp_macho_elf_binding
 from ..snapshot_factory import new_snapshot
 from .image_dwarf import with_image_dwarf
@@ -133,5 +134,6 @@ def extract_macho(
         scope_fallback=scope_fallback,
     )
     stamp_binary_identity(snapshot, path)  # the .pyi lookup starts from source_path
+    hold_macho_data_exports_as_variables(snapshot)
     stamp_macho_elf_binding(snapshot)
     return snapshot

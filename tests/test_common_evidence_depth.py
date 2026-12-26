@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import itertools
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -249,20 +248,9 @@ def test_real_library_with_headers_on_one_side_is_unchanged(
         [(c["kind"], c.get("symbol")) for c in report["changes"]],
         _beside(tmp_path),
     )
-    if sys.platform in ("linux", "darwin"):
-        # ELF + DWARF, and Mach-O + the adjacent dSYM's DWARF: both sides carry
-        # type evidence at the common rung (the binary route reads the dSYM DWARF).
-        assert (report["verdict"], result.exit_code) == ("NO_CHANGE", 0)
-    else:
-        # abicheck does not read DWARF types from a MinGW PE DLL, so the
-        # binary-rung pair has no type evidence on either side: an unconfirmed
-        # no-change, never a clean pass or a break.
-        assert (report["verdict"], result.exit_code) == ("UNCONFIRMED", 1)
-        assert report["unconfirmed"]["observed_verdict"] == "NO_CHANGE"
-        assert report["unconfirmed"]["sides_without_type_evidence"] == [
-            "old",
-            "new",
-        ], _beside(tmp_path)
+    # ELF + DWARF, Mach-O + the adjacent dSYM's DWARF, and the DWARF inside a
+    # MinGW DLL: both sides carry type evidence at the common rung.
+    assert (report["verdict"], result.exit_code) == ("NO_CHANGE", 0), _beside(tmp_path)
 
 
 @pytest.mark.parametrize("blocked_side", ["old", "new"])

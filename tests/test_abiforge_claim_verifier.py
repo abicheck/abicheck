@@ -743,3 +743,95 @@ def test_a_whole_table_with_another_overload(old: str, new: str, status: str) ->
     pair = side("old", "_ZN1C1fEf"), side("new", "_ZN1C1fEs")
     claim = Claim("type_vtable_changed", "C", "", old, new, "BREAKING")
     assert _status(pair, claim) == [status]
+
+
+_MEMBER = Key("R", "field.type", "a")
+_WIDTH = Key("R", "field.width", "a")
+_PLACE = Key("R", "field.offset", "a")
+
+
+@pytest.mark.parametrize("old", [None, 1, 8])
+@pytest.mark.parametrize("new", [None, 1, 8])
+@pytest.mark.parametrize("told", [(None, 1), (None, 8), (1, None), (8, 1), (1, 8)])
+def test_a_plain_member_counts_as_having_no_width(
+    old: int | None, new: int | None, told: tuple[int | None, int | None]
+) -> None:
+    """A member that becomes a bit-field, or stops being one, changed width."""
+    closed = frozenset({"field.width", "field.type", "field.offset"})
+    evidence = tuple(
+        Evidence(
+            side,
+            "dwarf",
+            X86,
+            {_MEMBER: "int", _PLACE: 0} | ({} if width is None else {_WIDTH: width}),
+            closed,
+        )
+        for side, width in (("old", old), ("new", new))
+    )
+    said = [f"bits={width}" for width in told]
+    claim = Claim("field_bitfield_changed", "R::a", "", *said, "BREAKING")
+    expected = "independently_checked" if told == (old, new) else "contradicted"
+    if old is new is None:
+        # No bit-field on either side, so nothing here measures widths.
+        expected = "insufficient_evidence"
+    assert _status(evidence, claim) == [expected]
+
+
+@pytest.mark.parametrize("closed", [True, False])
+def test_a_missing_member_is_not_a_member_without_a_width(closed: bool) -> None:
+    aspects = frozenset({"field.width", "field.type", "field.offset"})
+    aspects = aspects if closed else frozenset()
+    other = {Key("R", "field.type", "b"): "int", Key("R", "field.offset", "b"): 0}
+    added = {_MEMBER: "int", _PLACE: 32, _WIDTH: 8}
+    evidence = (
+        Evidence("old", "dwarf", X86, other, aspects),
+        Evidence("new", "dwarf", X86, other | added, aspects),
+    )
+    claim = Claim(
+        "field_bitfield_changed", "R::a", "", "bits=None", "bits=8", "BREAKING"
+    )
+    assert _status(evidence, claim) != ["independently_checked"]
+
+
+@pytest.mark.parametrize("renamed", [True, False])
+@pytest.mark.parametrize("new", [("signed:8",), ("signed:32",)])
+def test_a_renamed_export_is_not_refuted_by_equal_parameter_sizes(
+    renamed: bool, new: tuple[str, ...]
+) -> None:
+    """``f(char)`` and ``f(signed char)`` read alike, but the symbol changed."""
+    closed = frozenset({"*function.name", "*symbol.binding"})
+    symbols = ("_Z1fc", "_Z1fa" if renamed else "_Z1fc")
+    evidence = tuple(
+        Evidence(
+            side,
+            "dwarf",
+            X86,
+            {
+                Key(symbol, "function.name"): "f",
+                Key(symbol, "function.params"): params,
+                Key(symbol, "symbol.binding"): "global",
+            },
+            closed,
+        )
+        for side, symbol, params in zip(
+            ("old", "new"), symbols, (("signed:8",), new), strict=True
+        )
+    )
+    claim = Claim(
+        "func_params_changed", "_Z1fc", "", "(char)", "(signed char)", "BREAKING"
+    )
+    equal = "insufficient_evidence" if renamed else "contradicted"
+    expected = equal if new == ("signed:8",) else "independently_checked"
+    assert _status(evidence, claim) == [expected]
+
+
+def test_a_moved_method_accounts_for_the_table_of_its_own_class() -> None:
+    """A finding that names ``C::f`` states a change of ``C``'s table only."""
+    sides = _both(_table("C::f", "C::g"), _table("C::g", "C::f"))
+    claim = Claim("type_vtable_changed", "_ZN1C1fEv", decision="BREAKING")
+    assert verify(sides, (claim,)).omissions == ()
+    assert [o.key.entity for o in verify(sides, ()).omissions] == ["C"]
+    inherited = _both(
+        _table("C::f", "C::g", name="D"), _table("C::g", "C::f", name="D")
+    )
+    assert [o.key.entity for o in verify(inherited, (claim,)).omissions] == ["D"]
