@@ -9,6 +9,7 @@
   L4 coverage line counts such an export as accounted for. The same holds for a
   `friend` function that moves to a non-public section. Facts collected with the
   Clang plugin need a rebuilt plugin.
-  The Clang extractor version is now 0.34, so a comparison with a stored L4
-  baseline warns that body and template hashes may not be comparable until the
-  baseline is refreshed.
+  The Clang extractor version is now 0.34. Against an L4 baseline stored by
+  another extractor version, `compare` withholds the source-replay findings and
+  reports `source_fact_coverage_incomplete`; dump the baseline again to get
+  them back.

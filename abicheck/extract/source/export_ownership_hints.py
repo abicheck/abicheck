@@ -27,7 +27,11 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from ...buildsource.source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
+    from abicheck.buildsource.source_abi import (
+        SourceAbiSurface,
+        SourceAbiTu,
+        SourceEntity,
+    )
 
 #: The surface root that lists the linker names of the private and protected
 #: members declared in public headers. Kept on the surface so that a relink
@@ -49,7 +53,7 @@ def non_public_member_entities(surface: SourceAbiSurface | None) -> list[SourceE
     if surface is None:
         return []
     # Imported here: ``buildsource`` imports this module while it loads.
-    from ...buildsource.source_abi import SourceEntity
+    from abicheck.buildsource.source_abi import SourceEntity
 
     return [
         SourceEntity(id=name, kind="function", qualified_name=name, mangled_name=name)

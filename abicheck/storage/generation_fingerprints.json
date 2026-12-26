@@ -536,10 +536,10 @@
       "abicheck/buildsource/type_graph_index.py": "c4e0f9493fe1da27d1da1fe13fdaa638c258c5c88942927058b00af407d60369",
       "abicheck/buildsource/type_graph_names.py": "3341f2c4dd5747c0af858bdb4bdcea5deef29e14685d752b3048f375d05747e9",
       "abicheck/extract/source/__init__.py": "7fdecd5f95dbbd761e5af541a39a631528ccda92f4de5f845e0c0cd2b8ffc388",
-      "abicheck/extract/source/export_ownership_hints.py": "8e8565a4f94e762a21727900f2694d206f38096ac279a8fb68d54425a2fcc993",
+      "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "54dc693d921b2a869d8b870f956c2b805f6b9f3db45bd3a947a385feadd1deca",
+    "fingerprint": "0683b6380500170d443f593049b4d74fe840545a81709786682239a064861301",
     "generation": 26,
     "pending_release": true,
     "reason": "The linker rules for non-public member exports moved to extract/source and are now covered by the source fingerprint; the Clang extractor version is 0.34."
