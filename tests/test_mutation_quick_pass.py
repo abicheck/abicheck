@@ -7,7 +7,6 @@ one that some test kills passes it, whichever tests those are.
 from __future__ import annotations
 
 import itertools
-import json
 import sys
 from pathlib import Path
 
@@ -42,6 +41,7 @@ def test_the_verdict_is_the_whole_selections(tmp_path: Path, nearest) -> None:
                 if not stored.exists():
                     stored.write_text("killed" if kills & set(runs[-1]) else "survived")
                 survived |= stored.read_text() == "survived"
+            (results / "mutmut-cicd-stats.json").write_text('{"timeout": 0}')
             return int(survived)
 
         assert quick.run_gate(gate, selection, nearest, results) == int(
@@ -57,9 +57,18 @@ def test_the_verdict_is_the_whole_selections(tmp_path: Path, nearest) -> None:
             stored.unlink()
 
 
-@pytest.mark.parametrize("timeouts", [0, 1])
+@pytest.mark.parametrize(
+    ("stats", "reruns"),
+    [
+        ('{"total": 1, "survived": 0, "timeout": 0}', 0),
+        ('{"total": 1, "survived": 0, "timeout": 1}', 1),
+        ('{"total": 1, "survived": 0}', 1),
+        ("{", 1),
+        (None, 1),
+    ],
+)
 def test_a_timeout_under_the_nearest_tests_is_not_an_answer(
-    tmp_path: Path, timeouts: int
+    tmp_path: Path, stats: str | None, reruns: int
 ) -> None:
     """The gate counts a timeout as detected, but mutmut derives the limit from
     the selected tests' durations. Nothing of the first run may outlive it."""
@@ -74,14 +83,14 @@ def test_a_timeout_under_the_nearest_tests_is_not_an_answer(
         if len(leftovers) == 2:
             return 1
         results.mkdir()
-        stats = {"total": 1, "survived": 0, "timeout": timeouts}
-        (results / "mutmut-cicd-stats.json").write_text(json.dumps(stats))
+        if stats is not None:
+            (results / "mutmut-cicd-stats.json").write_text(stats)
         receipt.write_text("{}")
         return 0
 
     code = quick.run_gate(gate, selection, ["a"], results, receipt)
-    assert code == timeouts
-    assert leftovers == [(False, False)] * (1 + timeouts)
+    assert code == reruns
+    assert leftovers == [(False, False)] * (1 + reruns)
 
 
 def test_the_selection_is_restored_when_the_gate_is_interrupted(tmp_path) -> None:

@@ -80,8 +80,9 @@ def run_gate(
         try:
             selection.write_text("\n".join(nearest) + "\n", encoding="utf-8")
             code = gate()
-            timeouts = (load_cicd_stats(results) or {}).get("timeout", 0)
-            if code == 0 and not timeouts:
+            # Unreadable statistics leave the timeouts unknown, not zero.
+            timeouts = (load_cicd_stats(results) or {}).get("timeout")
+            if code == 0 and timeouts == 0:
                 print("mutation-quick-pass: the nearest tests are enough")
                 return 0
         finally:
