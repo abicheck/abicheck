@@ -31,7 +31,7 @@
       "abicheck/extract/cache_input_digest.py": "b1c2e44668c8efffafb6a53d81bcd0827500d07640e2e700052ee30c3f5bc733",
       "abicheck/extract/cache_tree_bounds.py": "ddcab1b232888997e20ad4c32e545e2e7469b22461c6b466a3c3b32d61ebde55",
       "abicheck/extract/castxml_compiler_emulation.py": "bd35af10452fa116f392005789a4008e8e14a26c02d692236686c1780404f3bb",
-      "abicheck/extract/castxml_header_compat.py": "c34c37127e33284c63df282697cf4056ac3812be049da30b3ae8f642c023e382",
+      "abicheck/extract/castxml_header_compat.py": "4ec411e836deaaee5666c22d24a8d371a908209c1e6bc75aa1384e12dc9f64e7",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
       "abicheck/extract/compiler_driver.py": "1349b8f212c8cc5c6a8b6a577ab5f8f72446fca63a774a33c4399f59d20b27e6",
       "abicheck/extract/consumer_imports.py": "c50971a1e5790e87a74604e73d6ac102a35b9427d69da985533dbc0cca9082c5",
@@ -162,7 +162,7 @@
       "abicheck/extract/headers/castxml/functions.py": "07ea3570d2a2174ca5ef392aeeaf94b07906c7f29d65beb72be0f1257b951f11",
       "abicheck/extract/headers/castxml/header_code.py": "57ab8ead8b2a0d21a3374862be90d388ecc0cfee50636a4874f465998bcacb70",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
-      "abicheck/extract/headers/castxml/inline_variables.py": "521a45871bdf6b75b527d97fb6cb21cbf4b685748bf59fd630d65a87d3ab4359",
+      "abicheck/extract/headers/castxml/inline_variables.py": "4477dba1b6e986f4832d831b32e1c3a4b525da56824093f0f0afe7a528ea8624",
       "abicheck/extract/headers/castxml/internal_linkage_keys.py": "1b9c288e79146035dd81a09574843bc13702cb6b2d4997ac2bfdfc5c7cdaee70",
       "abicheck/extract/headers/castxml/location.py": "8a95dd5863e3b11a693d2c5580b312e5e55bc0e3b285837ead1ef793bb748172",
       "abicheck/extract/headers/castxml/macro_function_types.py": "596ff62e19c4aa790e429cfea071f15a764d8eb3d35f8a75515892913e8f7131",
@@ -202,7 +202,7 @@
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
       "abicheck/extract/headers/clang/abi_target.py": "2332941ddd9977c3f887b9ae3316bee3555e32ecd85a955ed45d5e7ab11adb16",
-      "abicheck/extract/headers/clang/address_probe.py": "16d4851f2b2185aa5b7e0bac102d6c0a952fb41f141cb2be907d9cbd0969df31",
+      "abicheck/extract/headers/clang/address_probe.py": "7e8becc8b98ff9156315be00a4a41f888216166bb442642859aa8ed7994fe67f",
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "575cf24c083c60fa93ca3adad3cfdd81edb66127a62f6bda3029aad093f87a1f",
       "abicheck/extract/headers/clang/attributes.py": "91ee411000477c4d247d1a1abb50ff89d6b99ea80cea9562bb73073f47521e59",
@@ -258,7 +258,7 @@
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "50d911728b30ef73e3259c2c9906d43f5ed6caaf7d9a7322c2c52e638249ff3a",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
-      "abicheck/extract/headers/clang/macro_probe.py": "756dea9a0a1cfed070f6675e441e62649682a18c1a3be1b076ca95d47761122a",
+      "abicheck/extract/headers/clang/macro_probe.py": "e5cb867339f0a350e12fd06d0b9d8c89f30f99ccfdb4f01211d5d0a4775b2360",
       "abicheck/extract/headers/clang/macro_qualifier.py": "5d1be3a012f8433bdb26e232633a92673f0dfbc68ecb82942336e36d8e53f59f",
       "abicheck/extract/headers/clang/macro_specialization_arguments.py": "8a577be7c5f51ead590873653096615ef0b98b3a62966b5cea1a6b22ff5d3c82",
       "abicheck/extract/headers/clang/member_layout.py": "5dd8d4a67b84cced2e16e876847af6de1b8195443cf91343f37978c9d6dda7c3",
@@ -306,7 +306,7 @@
       "abicheck/extract/headers/clang/template_instances.py": "01eecef9b69058269e4d550a219604c4ee8d1c8519f4f3de39f01577ccbb4ba3",
       "abicheck/extract/headers/clang/template_layout.py": "1c47810b77ff02037d117ee1818ba2be9277d3ecfde26de54ff45aa304d01798",
       "abicheck/extract/headers/clang/template_param_indexes.py": "ecf235a368c854601f5c618eb78ebfd28448e95e091d355aba1b5631d31de1a9",
-      "abicheck/extract/headers/clang/template_rows.py": "7c3047df38088d79a8fc0c66ee59df80ee520da37b09927d43007587f1d84736",
+      "abicheck/extract/headers/clang/template_rows.py": "cd07441a555a40e791fa2c971b7fbff42dc3172ad563100d81f7d3aa70ddf415",
       "abicheck/extract/headers/clang/template_shape.py": "63cd50174a070ce25167d86da533e87c9eef0cc9765a63449a6fe4121e291d8d",
       "abicheck/extract/headers/clang/templates.py": "b1c5101dc2c02bffff6e9314928902601c4029b71398ac13a43cb0f045d0be08",
       "abicheck/extract/headers/clang/trailing_return.py": "8e6866588d3f468374a8c65bc15a4d2b593322792857bb6c48190f03b9323aaa",
@@ -327,8 +327,8 @@
       "abicheck/extract/headers/convention_macros.py": "c26b26fa9232c8a02bd99a246c80219e7911e699f6396c1ba4b3bea52985f48b",
       "abicheck/extract/headers/cxx_literal_scan.py": "2ab3acdc86636a84e57439b2c27d03138f7d4ebb2291c156cd69af0964285c48",
       "abicheck/extract/headers/gcc/__init__.py": "7af60db1abfcfe17ecf135eb0bc8ce9ae3089d3c6101324c087d6cc78dab8b50",
-      "abicheck/extract/headers/gcc/acquisition.py": "f7ea1e5f5a15f8a4a58a1bdee6f0deca8ede99dece51885754176ba8beff1246",
-      "abicheck/extract/headers/gcc/backend.py": "786fa71ba8fdc928b6efc4a2db88b768b2c435c96258788b779c966087c1cb44",
+      "abicheck/extract/headers/gcc/acquisition.py": "1cc45b441b64d21fb82a08cb6047fe806626c1525dc4fc681b5cd82fd6803e9f",
+      "abicheck/extract/headers/gcc/backend.py": "8e5bde80058dc4c65432697b383038e57e3fc217f035c0a37f76a035e3676041",
       "abicheck/extract/headers/gcc/build.py": "10e4bcbe5b0e9233775773d847213fffb40fd5a3597dcb4aa16161efb82663a1",
       "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
@@ -442,10 +442,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "c4ad36b3c383d480b04ff21bd4ec49fcb7ae51b4950ef19150c4e560e8ed93e6",
+    "fingerprint": "dbeb1819966e59d768c0bba58f5497a631d31ab55edb6bf9a28fe75489a517d5",
     "generation": 150,
     "pending_release": true,
-    "reason": "Text is UTF-8 on every host; on Windows a target's /opt/lib is looked up inside the sysroot"
+    "reason": "Text is UTF-8 on every host; a template argument pack is spelled with ... only where it expands"
   },
   "resolver": {
     "files": {
@@ -470,7 +470,7 @@
     "fingerprint": "b2fbdcdd554230b2a8a9732b5b214c8ae3673d56ee8524eb98ed516d4d52abe0",
     "generation": 10,
     "pending_release": true,
-    "reason": "Text is UTF-8 on every host; on Windows a target's /opt/lib is looked up inside the sysroot"
+    "reason": "Text is UTF-8 on every host; a template argument pack is spelled with ... only where it expands"
   },
   "source": {
     "files": {
@@ -536,6 +536,6 @@
     "fingerprint": "389395528ddc30e01150e0e1afcb954f98b76d0816f61a396e7a3e25895e6f5b",
     "generation": 26,
     "pending_release": true,
-    "reason": "Build evidence records link steps, targets, export-map digests and more ABI flags for every build system, and marks options that belong to other targets. Redact the home directory only where a path names it. A class fingerprint hashes the class as written: members the compiler adds because one translation unit uses the class no longer enter it. CastXML C source replay now records public macros and file dependencies from its own preprocessor when XML lacks a macro inventory. A CMake build directory's File API reply names the target of each replayed source and its public headers. Clang source replay records the file and body of a function with internal linkage, and the linker reports two different ones under one identity. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates. The template graph records each defined class template that has a specialization, with its minimum argument count."
+    "reason": "Text is UTF-8 on every host; a template argument pack is spelled with ... only where it expands"
   }
 }

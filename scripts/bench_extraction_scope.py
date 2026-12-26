@@ -292,7 +292,7 @@ def measure(args: argparse.Namespace) -> dict[str, object]:
     closure = run_measured(closure_argv)
     if closure["returncode"] != 0:
         raise RuntimeError(f"closure failed: {closure['stderr_tail']}")
-    closure["seeds"] = json.loads(seeds_file.read_text())["seeds"]
+    closure["seeds"] = json.loads(seeds_file.read_text(encoding="utf-8"))["seeds"]
     closure["xml_mb"] = round(xml_closure.stat().st_size / 1e6, 1)
     result["closure"] = closure
 
@@ -363,7 +363,7 @@ def _yaml_list(key: str, values: list[str]) -> list[str]:
 
 def _dump(args: argparse.Namespace, frontend: str, work: Path) -> dict[str, object]:
     config = work / f"abicheck-{frontend}.yml"
-    config.write_text(_dump_config(shlex.split(args.flags), frontend))
+    config.write_text(_dump_config(shlex.split(args.flags), frontend), encoding="utf-8")
     out = work / f"snapshot-{frontend}.json"
     argv = [sys.executable, "-m", "abicheck", "dump", args.binary]
     argv += ["--config", str(config)]

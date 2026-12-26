@@ -129,7 +129,7 @@ def _observe(
     (directory / "src").mkdir(parents=True)
     (directory / "out").mkdir()
     source = MALFORMED if malformed else SOURCE
-    (directory / _INPUT).write_text(source)
+    (directory / _INPUT).write_text(source, encoding="utf-8")
     result = run(
         [cc, "-std=c++17", *LINK_FLAGS, "-v", *profile.flags, _INPUT, "-o", _PRIMARY],
         directory,
@@ -226,7 +226,7 @@ def main() -> None:
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = replay(Path(tmp), args.cc, compact=args.compact)
-    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ one public reader is run under a locale that is not UTF-8.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -18,6 +19,19 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 _NAMES = ["libé", "библиотека", "lib\U0001f600"]
+
+
+def _untyped(source: str) -> list[int]:
+    """The lines with such a call on a value whose type ruff cannot tell."""
+    return [
+        call.lineno
+        for call in ast.walk(ast.parse(source))
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and call.func.attr in ("read_text", "write_text")
+        and len(call.args) <= (call.func.attr == "write_text")
+        and not any(k.arg in ("encoding", None) for k in call.keywords)
+    ]
 
 
 def _unstated(*targets: str | Path) -> subprocess.CompletedProcess[str]:
@@ -34,8 +48,14 @@ def _unstated(*targets: str | Path) -> subprocess.CompletedProcess[str]:
 
 @pytest.mark.repo_scan
 def test_text_io_states_its_encoding() -> None:
-    result = _unstated("abicheck", "abiforge", "scripts")
+    roots = ("scripts", "abiforge", "abicheck")
+    result = _unstated(*roots)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert not {
+        str(path): lines
+        for path in (REPO_ROOT / "abicheck").rglob("*.py")
+        if (lines := _untyped(path.read_text(encoding="utf-8")))
+    }
 
 
 def test_the_scan_sees_an_unstated_encoding(tmp_path: Path) -> None:
@@ -44,6 +64,8 @@ def test_the_scan_sees_an_unstated_encoding(tmp_path: Path) -> None:
         "from pathlib import Path\nPath('a').read_text()\n", encoding="utf-8"
     )
     assert _unstated(source).returncode == 1
+    assert _untyped("a.read_text()\na.write_text(b)\n") == [1, 2]
+    assert not _untyped("a.read_text(encoding='utf-8')\na.write_text(b, 'utf-8')\n")
 
 
 @pytest.mark.parametrize("name", _NAMES)

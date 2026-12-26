@@ -37,13 +37,9 @@ python() {
       sleep 0.1
     fi
   done
-  # Not `command python || ...`: under `set -e`, bash 3.2 ends the subshell at
-  # the failed `command`, and the failure is never recorded.
-  {
-    set +e
-    command python "$@"
-    (( $? == 0 )) || printf 'python %s\n' "$*" >> "$witness_failures"
-  } &
+  # `env`, not `command`: bash 3.2 leaves the subshell at a failed `command`,
+  # and the failure is never recorded.
+  { env python "$@" || printf 'python %s\n' "$*" >> "$witness_failures"; } &
 }
 
 finish_witnesses() {

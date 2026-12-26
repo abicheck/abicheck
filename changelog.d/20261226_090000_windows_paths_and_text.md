@@ -7,3 +7,6 @@
 - **Reports and generated sources are read and written as UTF-8 on every
   host** — `aggregate` read a report in the Windows code page, which garbled or
   refused one with a non-ASCII name.
+- An edit of a partial specialization with a constant parameter or a parameter
+  pack, such as `Box<T, N>` or `Node<T, Rest...>`, is reported once. It was
+  reported as two findings under two spellings.

@@ -184,7 +184,9 @@ def _audit_case(
     probe = run_tool(
         [str(interpreter), "-I", "-c", _IMPORT_PROBE, str(payload)], import_log
     )
-    observed = json.loads(import_log.read_text()) if probe.exit == 0 else {}
+    observed = (
+        json.loads(import_log.read_text(encoding="utf-8")) if probe.exit == 0 else {}
+    )
     if case.missing_symbol:
         # glibc and musl both put the symbol and diagnostic after the path.
         diagnostic = (
@@ -199,7 +201,7 @@ def _audit_case(
 
     report = out / "audit.json"
     audit = audit_wheel(wheel, report, floor="3.12" if ordinary else None)
-    data = json.loads(report.read_text()) if audit.exit == 0 else {}
+    data = json.loads(report.read_text(encoding="utf-8")) if audit.exit == 0 else {}
     expected = [(second, value) for value in case.findings]
     if ordinary:
         expected.extend((member, "cpython-312") for member in (first, second))

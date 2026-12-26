@@ -211,7 +211,9 @@ def main() -> None:
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     result = campaign(root, args.backend)
-    (root / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
+    (root / "summary.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

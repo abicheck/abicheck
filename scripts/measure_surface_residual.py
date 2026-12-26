@@ -221,7 +221,9 @@ def main(argv: list[str] | None = None) -> int:
         results += cat
     summary = _summary(results, skipped)
     if args.json:
-        args.json.write_text(json.dumps(summary, indent=2, default=str) + "\n")
+        args.json.write_text(
+            json.dumps(summary, indent=2, default=str) + "\n", encoding="utf-8"
+        )
     print(
         f"pairs measured {summary['pairs_measured']}, failed {len(summary['pairs_failed'])}, "
         f"skipped (layout) {len(skipped)}"

@@ -190,7 +190,7 @@ FORMS.update(WS1_FORMS)  # domain + Linux batches; see seed_observable_forms_ws1
 
 # kind  CODE  [# note].  Kinds absent here (or coded U) stay UNCLASSIFIED.
 DECISIONS_FILE = Path(__file__).with_name("seed_observable_decisions.txt")
-DECISIONS_TEXT = DECISIONS_FILE.read_text()
+DECISIONS_TEXT = DECISIONS_FILE.read_text(encoding="utf-8")
 
 # Kinds that stay UNCLASSIFIED on purpose, with the reason. Kept here so the
 # reviewer sees what was considered and not classified (not used by --apply).
@@ -319,7 +319,7 @@ def taxonomy_files() -> list[Path]:
     """Files under the change catalog that hold ``_E(...)`` entry rows."""
     found = []
     for path in sorted(CATALOG.glob("*.py")):
-        if re.search(r"^    _E\($", path.read_text(), re.M):
+        if re.search(r"^    _E\($", path.read_text(encoding="utf-8"), re.M):
             found.append(path)
     return found
 
@@ -327,7 +327,9 @@ def taxonomy_files() -> list[Path]:
 def taxonomy_owner() -> dict[str, str]:
     owner: dict[str, str] = {}
     for path in taxonomy_files():
-        for m in re.finditer(r'_E\(\s*\n\s*"([a-z0-9_]+)"', path.read_text()):
+        for m in re.finditer(
+            r'_E\(\s*\n\s*"([a-z0-9_]+)"', path.read_text(encoding="utf-8")
+        ):
             owner[m.group(1)] = path.name
     return owner
 
@@ -472,7 +474,7 @@ def _ruff_format(path: Path, text: str) -> str:
         ["ruff", "format", "--stdin-filename", str(path), "-"],
         input=text,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
     return proc.stdout
@@ -548,7 +550,7 @@ def _register_in_family(
         lines.insert(ext + 1, f"SOURCE_ENTRIES.extend({list_name})\n")
         return lines
     path = CATALOG / f"{family}.py"
-    lines = path.read_text().splitlines(keepends=True)
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     fam = family.upper()
     imp = max(
         i for i, ln in enumerate(lines) if re.match(rf"from \.{family}_\d+ import ", ln)
@@ -647,9 +649,9 @@ def _split_owner(
             "".join(_register_in_family(family, sibling_stem, list_name, None)),
         )
         if not dry_run:
-            (CATALOG / f"{family}.py").write_text(fam_text)
+            (CATALOG / f"{family}.py").write_text(fam_text, encoding="utf-8")
     if not dry_run:
-        (CATALOG / f"{sibling_stem}.py").write_text(new_text)
+        (CATALOG / f"{sibling_stem}.py").write_text(new_text, encoding="utf-8")
         path.write_text(owner_text, encoding="utf-8")
     return sibling_stem, len(decs)
 
@@ -657,7 +659,11 @@ def _split_owner(
 def apply_decisions(dry_run: bool) -> dict[str, int]:
     """Apply the decisions. Overflowing owners are split into numbered siblings."""
     owner = taxonomy_owner()
-    applied = [p.name for p in taxonomy_files() if "observable_at=(" in p.read_text()]
+    applied = [
+        p.name
+        for p in taxonomy_files()
+        if "observable_at=(" in p.read_text(encoding="utf-8")
+    ]
     if applied:
         raise SystemExit(
             "taxonomy already carries observable_at lines in "
@@ -674,7 +680,7 @@ def apply_decisions(dry_run: bool) -> dict[str, int]:
     counts: dict[str, int] = {}
     for name, decs in sorted(by_file.items()):
         path = CATALOG / name
-        original = path.read_text().splitlines(keepends=True)
+        original = path.read_text(encoding="utf-8").splitlines(keepends=True)
         spans = {k: (s, e) for k, s, e in _entry_spans(original)}
         # Try the in-place form first.
         lines = list(original)
@@ -708,7 +714,7 @@ def apply_decisions(dry_run: bool) -> dict[str, int]:
         if text.count("\n") <= PRODUCTION_LINE_CAP:
             counts[name] = len(decs)
             if not dry_run:
-                path.write_text(text)
+                path.write_text(text, encoding="utf-8")
             continue
         sibling, n = _split_owner(path, original, decs, spans, taken, dry_run)
         counts[name] = n
@@ -755,9 +761,9 @@ def write_baseline() -> int:
     unclassified = sorted(
         k for k, e in REGISTRY.entries.items() if e.observable_at is UNCLASSIFIED
     )
-    data = json.loads(BASELINE.read_text())
+    data = json.loads(BASELINE.read_text(encoding="utf-8"))
     data["unclassified"] = unclassified
-    BASELINE.write_text(json.dumps(data, indent=2) + "\n")
+    BASELINE.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return len(unclassified)
 
 

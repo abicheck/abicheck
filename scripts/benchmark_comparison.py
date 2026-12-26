@@ -139,7 +139,7 @@ PINNED_74_CASE_RE = re.compile(r"^case(?:0[1-9]|[1-6][0-9]|7[0-3])_|^case26b_")
 # To add/change a verdict, edit catalog/ground_truth.json only.
 _GT_PATH = example_catalog.GROUND_TRUTH_PATH
 try:
-    _gt_data = json.loads(_GT_PATH.read_text())
+    _gt_data = json.loads(_GT_PATH.read_text(encoding="utf-8"))
     if "verdicts" not in _gt_data:
         raise ValueError("missing top-level verdicts key")
     for _k, _v in _gt_data["verdicts"].items():
@@ -580,7 +580,7 @@ def _cmake_declared_source(case_dir: Path, version: str) -> Path | None:
     if not cmakelists.is_file():
         return None
     try:
-        text = cmakelists.read_text()
+        text = cmakelists.read_text(encoding="utf-8")
     except OSError:
         return None
     m = re.search(rf"{version.upper()}_SOURCES\s+([^\s)]+)", text)
@@ -604,12 +604,12 @@ def _plugin_pack_is_target_specific(
     by design, so the cross-contamination check is skipped for that pair.
     """
     try:
-        manifest = json.loads((pack / "manifest.json").read_text())
+        manifest = json.loads((pack / "manifest.json").read_text(encoding="utf-8"))
         fact_files = sorted((pack / "source_facts").glob("*.jsonl"))
         records = [
             json.loads(line)
             for path in fact_files
-            for line in path.read_text().splitlines()
+            for line in path.read_text(encoding="utf-8").splitlines()
             if line
         ]
     except (OSError, json.JSONDecodeError) as exc:
@@ -703,7 +703,8 @@ def _build_plugin_side(
     cmake_flags = flag_string.replace("\\", "\\\\").replace('"', '\\"')
     injection.write_text(
         f'set(CMAKE_C_FLAGS "${{CMAKE_C_FLAGS}} {cmake_flags}")\n'
-        f'set(CMAKE_CXX_FLAGS "${{CMAKE_CXX_FLAGS}} {cmake_flags}")\n'
+        f'set(CMAKE_CXX_FLAGS "${{CMAKE_CXX_FLAGS}} {cmake_flags}")\n',
+        encoding="utf-8",
     )
     env = {**os.environ, "CC": clang, "CXX": clangxx}
     try:
@@ -808,7 +809,7 @@ def _collect_ast_build_source_pack(
     if not compile_db.exists():
         return None, f"{case}/{version}: no compile_commands.json from CMake"
     try:
-        entries = json.loads(compile_db.read_text())
+        entries = json.loads(compile_db.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         return None, f"{case}/{version}: unreadable compile_commands.json: {exc}"
     src_resolved = src.resolve()
@@ -821,7 +822,7 @@ def _collect_ast_build_source_pack(
     if not matching:
         return None, f"{case}/{version}: no compile_commands.json entry for {src}"
     side_db = root / f"{version}.ast_compile_commands.json"
-    side_db.write_text(json.dumps(matching))
+    side_db.write_text(json.dumps(matching), encoding="utf-8")
     # The "clang" extractor shells out to a bare "clang" by default
     # (collect_inline_pack's clang_bin default) -- absent on hosts that only
     # ship a versioned clang-18, same gap as the case115/case64 overrides
@@ -1084,7 +1085,7 @@ def run_abicheck_full(
             elapsed_ms=(time.monotonic() - started) * 1000,
         )
     out = compare.stdout + compare.stderr
-    (rdir / f"{case}_abicheck_full.txt").write_text(out)
+    (rdir / f"{case}_abicheck_full.txt").write_text(out, encoding="utf-8")
     return ToolResult(
         verdict=_abicheck_verdict_from_compare(compare.stdout, compare.returncode),
         raw_output="".join(logs) + out,
@@ -1191,7 +1192,7 @@ def _run_abicheck_dump_compare(
             elapsed_ms=(time.monotonic() - started) * 1000,
         )
     out = result.stdout + result.stderr
-    (rdir / f"{case}_abicheck{suffix}.txt").write_text(out)
+    (rdir / f"{case}_abicheck{suffix}.txt").write_text(out, encoding="utf-8")
     return ToolResult(
         verdict=_abicheck_verdict_from_compare(result.stdout, result.returncode),
         raw_output=out,
@@ -1271,7 +1272,7 @@ def run_abidiff(
         return ToolResult(verdict="TIMEOUT", elapsed_ms=(time.monotonic() - _t0) * 1000)
     elapsed_ms = (time.monotonic() - _t0) * 1000
     out = r.stdout + r.stderr
-    (rdir / f"{case}_abidiff{suffix}.txt").write_text(out)
+    (rdir / f"{case}_abidiff{suffix}.txt").write_text(out, encoding="utf-8")
 
     # abidiff exit bitmask: bit0=tool-err, bit1=app-err, bit2=compat, bit3=breaking
     if r.returncode & 1 or r.returncode & 2:
@@ -1358,7 +1359,7 @@ def run_abicc_xml(
     elapsed_ms = (time.monotonic() - _t0) * 1000
 
     out = r.stdout + r.stderr
-    (rdir / f"{case}_abicc_xml.txt").write_text(out)
+    (rdir / f"{case}_abicc_xml.txt").write_text(out, encoding="utf-8")
 
     # Read verdict from output: ABICC may exit non-zero on GCC header warnings
     # (bug #78040) while still producing a correct compatibility report.
@@ -1453,7 +1454,7 @@ def run_abicc_dumper(
     elapsed_ms = (time.monotonic() - _t_start) * 1000
 
     out = r.stdout + r.stderr
-    (rdir / f"{case}_abicc_dumper.txt").write_text(out)
+    (rdir / f"{case}_abicc_dumper.txt").write_text(out, encoding="utf-8")
 
     m_pct = re.search(r"Binary compatibility: (\d+(?:\.\d+)?)%", out)
     if m_pct:
@@ -2787,7 +2788,7 @@ def _run_bundle_case(
         )
     elapsed_ms = (time.monotonic() - started) * 1000
     out = r.stdout + r.stderr
-    (rdir / f"{name}_abicheck_bundle.txt").write_text(out)
+    (rdir / f"{name}_abicheck_bundle.txt").write_text(out, encoding="utf-8")
     try:
         payload = json.loads(r.stdout)
     except (json.JSONDecodeError, AttributeError):
@@ -2847,7 +2848,7 @@ def _run_snapshot_pair_case(
         )
     elapsed_ms = (time.monotonic() - started) * 1000
     out = r.stdout + r.stderr
-    (rdir / f"{name}_abicheck_snapshot_pair.txt").write_text(out)
+    (rdir / f"{name}_abicheck_snapshot_pair.txt").write_text(out, encoding="utf-8")
     return ToolResult(
         verdict=_abicheck_verdict_from_compare(r.stdout, r.returncode),
         raw_output=out,
@@ -2870,8 +2871,8 @@ def _run_l3l5_case(name: str, entry: dict[str, Any]) -> ToolResult:
     started = time.monotonic()
     try:
         case_dir = example_catalog.case_dir(name)
-        old = json.loads((case_dir / "old.json").read_text())
-        new = json.loads((case_dir / "new.json").read_text())
+        old = json.loads((case_dir / "old.json").read_text(encoding="utf-8"))
+        new = json.loads((case_dir / "new.json").read_text(encoding="utf-8"))
         tier = entry.get("min_evidence")
         from abicheck.policy.classification import compute_verdict  # noqa: PLC0415
 
@@ -3552,7 +3553,7 @@ def _run_evidence_tiers(args: Any) -> None:
         "results": rows,
     }
     out = REPORT_DIR / "evidence_tier_report.json"
-    out.write_text(json.dumps(report, indent=2))
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\n  Report: {out}\n")
 
 
@@ -3648,12 +3649,12 @@ def main() -> None:
     _print_accuracy_summary(results, active_tools, selected_tools)
 
     summary = REPORT_DIR / "comparison_summary.json"
-    summary.write_text(json.dumps(results, indent=2))
+    summary.write_text(json.dumps(results, indent=2), encoding="utf-8")
 
     # Release-pinnable artifact: metadata + accuracy + results in one file.
     report = _collect_metadata(results, active_tools, args.suite)
     report_path = REPORT_DIR / "benchmark_report.json"
-    report_path.write_text(json.dumps(report, indent=2))
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     print(f"\n  Reports: {REPORT_DIR}/")
     print(f"  Summary: {summary}")

@@ -411,11 +411,11 @@ def _build_fixture(
     header = tmp_dir / "api.h"
     src = tmp_dir / "api.cpp"
     if memory_shaped:
-        header.write_text(_synthesize_memory_header(n))
-        src.write_text(_synthesize_memory_source(n))
+        header.write_text(_synthesize_memory_header(n), encoding="utf-8")
+        src.write_text(_synthesize_memory_source(n), encoding="utf-8")
     else:
-        header.write_text(_synthesize_header(n))
-        src.write_text(_synthesize_source(n))
+        header.write_text(_synthesize_header(n), encoding="utf-8")
+        src.write_text(_synthesize_source(n), encoding="utf-8")
     so = tmp_dir / "libhgperf.so"
     proc = subprocess.run(
         [
