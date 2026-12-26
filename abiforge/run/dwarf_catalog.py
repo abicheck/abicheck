@@ -22,18 +22,26 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
 from collections.abc import Iterable, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
+from itertools import count
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from abiforge.checkers.abicheck import CHECKER, extraction_disclosures, snapshot
+from abiforge.checkers.abicheck import (
+    CHECKER,
+    extraction_disclosures,
+    round_trip_snapshot,
+    snapshot,
+)
 from abiforge.model.config import Toolchain
 from abiforge.model.dwarf_catalog import (
     CONSTRUCTS,
@@ -49,6 +57,19 @@ from abiforge.run import toolchains
 LIBRARY = "libdwarf_catalog.so"
 #: GCC cross compilers whose libraries are PE images.
 _MINGW = {"mingw64": "x86_64-w64-mingw32", "mingw32": "i686-w64-mingw32"}
+#: How each 64-bit GCC cross compiler spells the narrower data models that x86
+#: calls ``-m32`` and ``-mx32``. A target without an entry has no such model.
+_NARROWER = {
+    "-m32": {
+        "powerpc64": ("-m32",),
+        "powerpc64le": ("-m32",),
+        "sparc64": ("-m32",),
+        "s390x": ("-m31",),
+        "mips64el": ("-mabi=32",),
+        "riscv64": ("-march=rv32gc", "-mabi=ilp32d"),
+    },
+    "-mx32": {"mips64el": ("-mabi=n32",), "aarch64": ("-mabi=ilp32",)},
+}
 _POST_TOOLS = {
     "dwp": "dwp",
     "llvm-dwp": "llvm-dwp",
@@ -57,6 +78,7 @@ _POST_TOOLS = {
     "dwz-sup": "dwz",
     "dwz-lost": "dwz",
     "debuglink": "objcopy",
+    "zstd": "objcopy",
 }
 
 
@@ -82,6 +104,47 @@ _CODEGEN_KINDS = frozenset(
 
 class Unavailable(RuntimeError):
     """The host cannot build a cell; never a pass."""
+
+
+class Impossible(Unavailable):
+    """No release of the tools writes such a file, so no library has it."""
+
+
+class Crashed(Unavailable):
+    """The compiler itself failed on one construct under these switches."""
+
+    def __init__(self, construct: Construct) -> None:
+        super().__init__(f"the compiler crashes on {construct.name}")
+        self.construct = construct
+
+
+#: What a driver says of a switch it does not have, as against one it has but
+#: cannot carry out here (a missing library or assembler).
+_NO_SWITCH = re.compile(
+    r"unrecognized (command-line option|argument)|unsupported (argument|option)"
+    r"|unknown argument|is ambiguous; use"
+)
+#: Clang of a compiler built without the back end of the asked target.
+_NO_BACKEND = re.compile(
+    r"No available targets are compatible with triple"
+    r"|unsupported option 'SVML' for target"  # what icx says first
+)
+#: dwz(1): "DW_FORM_addrx and .debug_addr ... are not supported yet" (0.17 too).
+_NO_DWZ = "Unknown debugging section .debug_addr"
+
+
+#: Units GNU dwp 2.42 and llvm-dwp 14, 18 and 20 were each seen to fail on, one by
+#: one: no library built so has a package.
+_NEVER_PACKED = {
+    ("clang8", "llvm-dwp"): "llvm-dwp crashes on a string offset table of Clang 8",
+    ("gcc13-hppa", "dwp"): "no dwp reads PA-RISC objects",
+    ("gcc13-m68k", "dwp"): "no dwp reads m68k objects",
+    ("gcc13-mips", "dwp"): "no dwp reads big-endian MIPS objects",
+}
+#: What dwp and llvm-dwp say of an object whose architecture they do not read.
+_CANNOT_PACK = re.compile(
+    r"internal error in make_object|compile unit exceeds \.debug_info section range"
+)
 
 
 @dataclass
@@ -123,12 +186,28 @@ def _run(cmd: Sequence[object], cwd: Path) -> subprocess.CompletedProcess[str]:
         )
     except subprocess.TimeoutExpired as exc:
         raise Unavailable(f"{Path(str(cmd[0])).name} did not finish") from exc
+    except OSError as exc:
+        raise Unavailable(f"{Path(str(cmd[0])).name} did not start: {exc}") from exc
+
+
+def _says(pattern: re.Pattern[str], cmd: Sequence[object]) -> bool:
+    """Whether *cmd* explains its failure so; not when it does not finish."""
+    try:
+        return pattern.search(_run(cmd, Path.cwd()).stderr) is not None
+    except Unavailable:
+        return False
 
 
 def _checked(cmd: Sequence[object], cwd: Path) -> None:
-    proc = _run(cmd, cwd)
+    _raise_failure(cmd, _run(cmd, cwd))
+
+
+def _raise_failure(
+    cmd: Sequence[object], proc: subprocess.CompletedProcess[str]
+) -> None:
     if proc.returncode:
-        raise Unavailable(f"{Path(str(cmd[0])).name}: {proc.stderr.strip()[-600:]}")
+        why = f"{Path(str(cmd[0])).name}: {proc.stderr.strip()[-600:]}"
+        raise (Impossible if _NO_DWZ in proc.stderr else Unavailable)(why)
 
 
 def _suffix(construct: Construct) -> str:
@@ -136,11 +215,14 @@ def _suffix(construct: Construct) -> str:
 
 
 def _compile(tc: Toolchain, construct: Construct, flags: Iterable[str]) -> list[str]:
+    flags = tuple(flags)
+    # Code for Windows has no -fPIC, and Clang before 14 refuses it there.
+    windows = tc.arch in _MINGW or any("mingw" in flag for flag in flags)
     return [
         tc.driver(construct.lang),
         f"-std={construct.standard()}",
         "-O0",
-        "-fPIC",
+        *(() if windows else ("-fPIC",)),
         # Its 32-bit helper lives in a libc archive a -nostdlib link leaves out.
         "-fno-stack-protector",
         *flags,
@@ -157,18 +239,21 @@ def supported(
 ) -> bool:
     """Whether *tc* compiles both sides of *construct* (asked, never assumed).
 
-    An attribute the target ignores leaves an edit that changes nothing.
+    An attribute or a switch the target ignores leaves an edit that changes
+    nothing.
     """
-    ignored = "ignored-attributes" if tc.family == "clang" else "attributes"
+    clang = tc.family in ("clang", "apple-clang")
+    ignored = "ignored-attributes" if clang else "attributes"
+    unused = ("-Werror=unused-command-line-argument",) if clang else ()
     with TemporaryDirectory(prefix="dwarf-catalog-probe-") as tmp:
         work = Path(tmp)
         for side in ("old", "new"):
             (work / f"{construct.name}{_suffix(construct)}").write_text(
                 construct.source(side), encoding="utf-8"
             )
-            if _run(
-                _compile(tc, construct, (f"-Werror={ignored}", *target)), work
-            ).returncode:
+            asked = (f"-Werror={ignored}", *target, *construct.flags(side))
+            asked += unused if any(construct.switches) else ()
+            if _run(_compile(tc, construct, asked), work).returncode:
                 return False
     return True
 
@@ -186,7 +271,12 @@ def build(
         (work / f"{construct.name}{_suffix(construct)}").write_text(
             construct.source(side), encoding="utf-8"
         )
-        _checked(_compile(tc, construct, ("-w", *encoding.flags)), work)
+        flags = ("-w", *encoding.flags, *construct.flags(side))
+        command = _compile(tc, construct, flags)
+        proc = _run(command, work)
+        if toolchains.compiler_crashed(proc):
+            raise Crashed(construct)
+        _raise_failure(command, proc)
     if encoding.image != "elf":
         _link_image(tc, encoding, [f"{c.name}.o" for c in constructs], work)
         return work / LIBRARY
@@ -233,6 +323,13 @@ def _link_image(
             command.append("-Wl,--image-base=0x10000000")
         _checked(command, work)
         return
+    if tc.family == "apple-clang":
+        # The system's own linker and dsymutil, the ones a macOS build uses.
+        lookup = ("-undefined", "dynamic_lookup")
+        command = [tc.cxx, *encoding.target, "-dynamiclib", *lookup, *objects]
+        _checked([*command, "-o", LIBRARY], work)
+        _checked(["xcrun", "dsymutil", LIBRARY, "-o", f"{LIBRARY}.dSYM"], work)
+        return
     linker = _tool(f"ld64.lld-{tc.version}", "ld64.lld-18", "ld64.lld")
     # Before LLVM 15 dsymutil drops the variables of DWARF 5 units.
     dsymutil = _tool("dsymutil-20", "dsymutil-19", "dsymutil-18", "dsymutil")
@@ -256,14 +353,14 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
     step = encoding.post
     tool = _POST_TOOLS.get(step)
     if tool in ("objcopy", "dwp"):
-        # The host's reads its own architecture only.
-        tool = _tool(_beside(tc, tool))
+        # The host's objcopy reads its own architecture only; GNU dwp reads any
+        # but MIPS, and a RISC-V binutils ships none.
+        own = _beside(tc, tool)
+        tool = _tool(own, "dwp") if tool == "dwp" else _tool(own)
     elif tool:
         tool = _tool(tool)
     if step in ("dwp", "llvm-dwp"):
-        # Named inputs: GNU dwp -e crashes on some skeletons.
-        units = sorted(p.name for p in work.glob("*.dwo"))
-        _checked([tool, *units, "-o", f"{LIBRARY}.dwp"], work)
+        _pack(tc, step, tool, work)
         _drop_dwo(work)
     elif step == "drop-dwo":
         _drop_dwo(work)
@@ -278,10 +375,45 @@ def _post(tc: Toolchain, encoding: Encoding, work: Path) -> None:
             raise Unavailable("dwz wrote no supplementary file")
         if step == "dwz-lost":
             (work / "common.debug").unlink()
+    elif step == "zstd":
+        _checked([tool, "--compress-debug-sections=zstd", LIBRARY], work)
     elif step == "debuglink":
         _checked([tool, "--only-keep-debug", LIBRARY, f"{LIBRARY}.debug"], work)
         _checked([tool, "--strip-debug", LIBRARY], work)
         _checked([tool, f"--add-gnu-debuglink={LIBRARY}.debug", LIBRARY], work)
+
+
+def _pack(tc: Toolchain, step: str, tool: str, work: Path) -> None:
+    # Named inputs: GNU dwp -e crashes on some skeletons.
+    units = sorted(p.name for p in work.glob("*.dwo"))
+    never = _NEVER_PACKED.get((tc.id, step))
+    command = [tool, *units, "-o", f"{LIBRARY}.dwp"]
+    proc = _run(command, work)
+    _raise_unpacked(command, proc, never)
+    if not _packed(work) and step == "dwp":
+        # GNU dwp skips the sections of a MIPS object and still succeeds.
+        tool = command[0] = _tool("llvm-dwp")
+        _raise_unpacked(command, _run(command, work), never)
+    if not _packed(work):
+        if never:
+            raise Impossible(never)
+        raise Unavailable(f"{tool} packs no unit of {tc.arch}")
+
+
+def _raise_unpacked(
+    command: list[str], proc: subprocess.CompletedProcess[str], never: str | None
+) -> None:
+    """Only a failure seen before is the limit *never* names: not a tool that is
+    missing or did not finish, nor a full disk."""
+    seen = toolchains.compiler_crashed(proc) or _CANNOT_PACK.search(proc.stderr)
+    if never and proc.returncode and seen:
+        raise Impossible(never)
+    _raise_failure(command, proc)
+
+
+def _packed(work: Path) -> bool:
+    package = work / f"{LIBRARY}.dwp"
+    return package.exists() and b".debug_info.dwo" in package.read_bytes()
 
 
 def _drop_dwo(work: Path) -> None:
@@ -321,6 +453,34 @@ def _judge(old: Any, new: Any) -> tuple[Finding, ...]:
     return judgement.findings
 
 
+def on_target(tc: Toolchain, encoding: Encoding) -> Encoding | None:
+    """*encoding* in the switches of *tc*'s architecture, ``None`` if it has no
+    such data model."""
+    (model,) = set(encoding.target) & _NARROWER.keys() or {None}
+    if model is None or (tc.arch not in _LINUX and tc.arch not in _MINGW):
+        return encoding
+    switches = _NARROWER[model].get(tc.arch)
+    if switches is None:
+        return None
+
+    def spelled(flags: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(s for f in flags for s in (switches if f == model else (f,)))
+
+    return replace(
+        encoding,
+        flags=spelled(encoding.flags),
+        link=spelled(encoding.link),
+        target=spelled(encoding.target),
+    )
+
+
+def _as_written_by(producer: str, encoding: Encoding) -> Encoding:
+    """*encoding* with what is known of *producer*, built now or recorded."""
+    if producer in encoding.reduced_by:
+        return replace(encoding, reduced=True, writes_unused=True)
+    return encoding
+
+
 def run_cell(
     tc: Toolchain, encoding: Encoding, constructs: Sequence[Construct], work: Path
 ) -> CellResult:
@@ -332,26 +492,51 @@ def run_cell(
         result.status = "not-applicable"
         result.reason = f"{tc.id} builds no {encoding.image} library"
         return result
-    flags = encoding.flags
-    if encoding.image == "elf" and toolchains.rejects_flags(tc, flags):
-        result.status, result.reason = "unavailable", f"{tc.id} rejects {flags}"
+    reference = on_target(tc, ENCODING_BY_NAME[encoding.reference])
+    spelled = on_target(tc, encoding)
+    if spelled is None or reference is None:
+        result.status = "not-applicable"
+        result.reason = f"{tc.arch} has no data model like {encoding.target}"
+        return result
+    spelled = _as_written_by(tc.id, spelled)
+    encoding, flags = spelled, spelled.flags
+    # Like the cells, the probe links no libc: a cross compiler has none for a
+    # second data model.
+    if encoding.image == "elf" and toolchains.rejects_flags(tc, (*flags, "-nostdlib")):
+        absent = _says(_NO_SWITCH, [tc.cc, *flags, "-fsyntax-only", "-xc", os.devnull])
+        result.status = "not-applicable" if absent else "unavailable"
+        result.reason = f"{tc.id} rejects {flags}"
         return result
     usable = [c for c in constructs if supported(tc, c, encoding.target)]
-    result.unsupported = [c.name for c in constructs if c not in usable]
-    try:
-        build(tc, encoding, "old", usable, work / "old")
-        build(tc, encoding, "new", usable, work / "new")
-        build(tc, ENCODING_BY_NAME[encoding.reference], "old", usable, work / "ref")
-    except Unavailable as exc:
-        result.status, result.reason = "unavailable", str(exc)
-        return result
-    return judge_cell(result, encoding, usable, work)
+    for attempt in count():
+        result.unsupported = [c.name for c in constructs if c not in usable]
+        if not usable:
+            command = [tc.cc, *encoding.target, "-fsyntax-only", "-xc", os.devnull]
+            absent = _says(_NO_BACKEND, command)
+            result.status = "not-applicable" if absent else "unavailable"
+            result.reason = f"{tc.id} compiles no construct for {encoding.name}"
+            return result
+        built = work / str(attempt)
+        try:
+            build(tc, encoding, "old", usable, built / "old")
+            build(tc, encoding, "new", usable, built / "new")
+            build(tc, reference, "old", usable, built / "ref")
+            break
+        except Crashed as exc:
+            usable.remove(exc.construct)
+        except Unavailable as exc:
+            impossible = isinstance(exc, Impossible)
+            result.status = "not-applicable" if impossible else "unavailable"
+            result.reason = str(exc)
+            return result
+    return judge_cell(result, encoding, usable, built)
 
 
 def judge_cell(
     result: CellResult, encoding: Encoding, usable: Sequence[Construct], work: Path
 ) -> CellResult:
     """Judge the libraries built in *work*'s ``old``, ``new`` and ``ref``."""
+    encoding = _as_written_by(result.producer, encoding)
     try:
         old, new, ref = (
             snapshot(
@@ -368,6 +553,13 @@ def judge_cell(
         )
         findings = _judge(old, new)
         drift = _judge(ref, old)
+        with TemporaryDirectory(prefix="dwarf-saved-") as kept:
+            saved = [
+                round_trip_snapshot(snap, Path(kept) / f"{at}.abi.json")
+                for at, snap in enumerate((old, new))
+            ]
+        if set(_judge(*saved)) != set(findings):
+            raise ValueError("saved snapshots compare differently from fresh ones")
     except Exception as exc:  # noqa: BLE001 - any checker failure is the cell's answer
         result.status, result.reason = "error", f"{type(exc).__name__}: {exc}"[:600]
         return result
@@ -480,9 +672,13 @@ def summarize(results: Sequence[CellResult]) -> dict[str, Any]:
 _LINUX = {
     **{
         arch: "linux-gnu"
-        for arch in "aarch64 riscv64 powerpc64le powerpc64 s390x sparc64".split()
+        for arch in (
+            "aarch64 riscv64 powerpc64le powerpc64 s390x sparc64 loongarch64 "
+            "alpha arc hppa m68k mips sh4"
+        ).split()
     },
     "arm": "linux-gnueabihf",
+    "armel": "linux-gnueabi",
     "mips64el": "linux-gnuabi64",
 }
 
@@ -500,13 +696,31 @@ def cross_toolchains() -> list[Toolchain]:
     return found
 
 
+class IntelToolchain(Toolchain):
+    """``icx``: Clang with Intel's own back end, versioned by the oneAPI year."""
+
+    @property
+    def id(self) -> str:
+        return f"icx{self.version}"
+
+
+def intel_toolchains() -> list[Toolchain]:
+    cc, cxx = shutil.which("icx"), shutil.which("icpx")
+    if cc is None or cxx is None:
+        return []
+    said = _run([cc, "--version"], Path.cwd()).stdout
+    found = re.search(r"oneAPI DPC\+\+/C\+\+ Compiler (\d+)\.", said)
+    return [IntelToolchain("clang", int(found[1]), cc, cxx)] if found else []
+
+
 def _which_prefix(arch: str) -> list[str]:
     if arch in _MINGW:
         names = (f"{_MINGW[arch]}-gcc-posix", f"{_MINGW[arch]}-gcc")
         return (
             [next(filter(shutil.which, names))] if any(map(shutil.which, names)) else []
         )
-    return [cc for cc in (f"{arch}-{_LINUX[arch]}-gcc",) if shutil.which(cc)]
+    cpu = arch.removesuffix("el") if arch == "armel" else arch
+    return [cc for cc in (f"{cpu}-{_LINUX[arch]}-gcc",) if shutil.which(cc)]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -518,7 +732,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args(argv)
     every = [t for t in toolchains.build_toolchains() if t.gnu_like]
-    every += cross_toolchains()
+    every += [*cross_toolchains(), *intel_toolchains()]
     producers = [t for t in every if not args.producer or t.id in args.producer]
     missing = set(args.producer) - {t.id for t in producers}
     if missing or not producers:

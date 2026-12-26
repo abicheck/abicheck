@@ -83,6 +83,7 @@ from .extract.dwarf_abi_fact import dwarf_type_abi_fact
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
 from .extract.dwarf_address_size import address_type_size
+from .extract.dwarf_atomic import atomic_name
 from .extract.dwarf_definition_view import definition_view
 from .extract.dwarf_records import (
     bitfield_offset_bits,
@@ -95,7 +96,6 @@ from .extract.dwarf_template_names import declared_name
 from .extract.dwarf_variable_alignment import omits_union_members, record_alignment
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
-from .model.atomic_spelling import atomic_spelling
 from .model.availability import FactStatus
 from .model.dwarf_facts import (
     DwarfMetadata as DwarfMetadata,
@@ -268,6 +268,8 @@ def _process_typedef(
     except Exception:  # noqa: BLE001
         return
 
+    if _member_pointer.is_member_pointer(target):
+        return
     tag = target.tag
     target_name = _attr_str(target, "DW_AT_name")
 
@@ -623,18 +625,18 @@ def _compute_type_info(
             _attr_size(die),
         )
 
+    if _member_pointer.is_indirect(die):
+        spelled = _member_pointer.indirect_type_name(
+            die, CU, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
+        )
+        return (spelled, address_type_size(die, CU))
+
     if tag in ("DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"):
         return _compute_record_type_info(die)
 
     if tag == "DW_TAG_enumeration_type":
         name = _attr_str(die, "DW_AT_name") or "<enum>"
         return (f"enum {name}", _attr_size(die))
-
-    if tag in _member_pointer.INDIRECT_TYPE_TAGS:
-        spelled = _member_pointer.indirect_type_name(
-            die, CU, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
-        )
-        return (spelled, address_type_size(die, CU))
 
     if tag in ("DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"):
         suffix = " &&" if tag == "DW_TAG_rvalue_reference_type" else " &"
@@ -699,7 +701,7 @@ def _compute_qualified_type_info(
     ):
         return (member, size)
     if qualifier == "_Atomic":
-        return (atomic_spelling(inner_name), size)
+        return (atomic_name(die, CU, inner_name), size)
     return (f"{qualifier} {inner_name}", size)
 
 

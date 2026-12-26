@@ -75,6 +75,23 @@ def test_two_spellings_of_a_specialization_are_one(pattern: str, listed: str) ->
 
 
 @pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("Box<type-param-0, std::X>", "Box<type-param-0, X>"),
+        ("n::std::Box<type-param-0>", "n::Box<type-param-0>"),
+        ("Box<std::is_same<type-param-0, X>>", "Box<is_same<type-param-0, X>>"),
+        (
+            "Box<std::is_same_v<type-param-0, std::X>>",
+            "Box<std::is_same_v<type-param-0, X>>",
+        ),
+        ("Box<n::std::is_void_v<X>>", "Box<n::is_void_v<X>>"),
+    ],
+)
+def test_a_namespace_that_tells_two_names_apart_stays(one: str, other: str) -> None:
+    assert _specialization(one) != _specialization(other)
+
+
+@pytest.mark.parametrize(
     "other",
     [
         "Box<type-parameter-1-0>",
