@@ -15,13 +15,10 @@
 
 """Collect one of N disjoint slices of the test modules (``--collect-partition``).
 
-``scripts/gen_repo_facts.py`` counts the fast lane with a full ``pytest
---collect-only`` over ~92,000 tests. In one process that took 107 s of its
-120 s budget on a GitHub runner and tipped over on a slower one. With
-``--collect-partition=K/N`` each process collects only the test modules whose
-path hashes to slice K, so N processes on N cores share the work, and their
-counts sum to the full count: every ``test_*.py`` module lands in exactly one
-slice, and nothing else is a test module.
+With ``--collect-partition=K/N`` a CI shard collects only the test modules whose
+path hashes to slice K, so N shards share the cost of importing and
+parametrizing the suite: every ``test_*.py`` module lands in exactly one slice,
+and nothing else is a test module.
 
 With ``--shard-weights=PATH``, balance files with recorded durations before
 collection. Unrecorded files still belong to their hash slice. Unlike

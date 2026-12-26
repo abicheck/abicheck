@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import shlex
 
@@ -22,6 +23,13 @@ import pytest
 from _workflow_files import REPO_ROOT, read_repo_text
 
 from tests.pr_unit_selection import ACTION_TESTS, environment, ignored, sliced
+
+_WRAPPER_TESTS = {
+    path.relative_to(REPO_ROOT).as_posix()
+    for glob in ACTION_TESTS
+    for path in REPO_ROOT.glob(glob)
+}
+_SCAN_OF_EVERY_WORKFLOW = "tests/test_action_shell_empty_array_expansion.py"
 
 
 @pytest.mark.parametrize(
@@ -37,7 +45,6 @@ from tests.pr_unit_selection import ACTION_TESTS, environment, ignored, sliced
         "abicheck/serialization.py",
         ".github/workflows/check-project.yml",
         ".github/workflows/ci.yml",
-        ".github/workflows/a-new-workflow.yml",
         ".github/actions/setup-castxml/action.yml",
         "tests/conftest.py",
         "tests/_workflow_exec.py",
@@ -56,12 +63,37 @@ def test_a_change_the_wrappers_depend_on_runs_their_tests(path: str) -> None:
     [
         ["abicheck/compare/types.py", "abicheck/extract/headers/base.py"],
         ["abiforge/operators.py", "formal/lean/AbiLean.lean"],
-        [".github/workflows/formal-lean.yml", ".github/AGENTS.md"],
         ["tests/test_diff_types.py", "changelog.d/x.md", "docs/index.md"],
+        ["scripts/mutation_quick_pass.py", "scripts/CLAUDE.md"],
+        ["tests/_detector_mutations.py", ".github/AGENTS.md"],
     ],
 )
 def test_a_change_they_cannot_see_leaves_them_to_main(paths: list[str]) -> None:
-    assert ignored(paths) == ACTION_TESTS
+    assert set(ignored(paths)) == _WRAPPER_TESTS
+
+
+@pytest.mark.parametrize("name", ["mutation", "formal-lean", "performance", "new"])
+def test_a_workflow_no_wrapper_test_reads_runs_only_the_scan_of_all(name: str) -> None:
+    left = set(ignored([f".github/workflows/{name}.yml"]))
+    assert _WRAPPER_TESTS - left == {_SCAN_OF_EVERY_WORKFLOW}
+
+
+def test_a_file_the_wrapper_tests_open_is_a_trigger() -> None:
+    """Every workflow and script a test names in a string literal, read from
+    its syntax tree rather than by the selection's own text search."""
+    named = set()
+    for test in _WRAPPER_TESTS:
+        for node in ast.walk(ast.parse(read_repo_text(REPO_ROOT / test))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                name = node.value.rsplit("/", 1)[-1]
+                for folder in (".github/workflows", "scripts"):
+                    if (
+                        name.endswith((".yml", ".py"))
+                        and (REPO_ROOT / folder / name).is_file()
+                    ):
+                        named.add(f"{folder}/{name}")
+    assert len(named) > 10
+    assert [path for path in sorted(named) if ignored([path])] == []
 
 
 @pytest.mark.parametrize(
@@ -74,7 +106,8 @@ def test_a_change_they_cannot_see_leaves_them_to_main(paths: list[str]) -> None:
         ("abicheck/report/document.py", True),
         ("abicheck/frontends/cli/main.py", True),
         ("scripts/verify.py", True),
-        ("tests/_detector_mutations.py", True),
+        ("tests/_package_fixtures.py", True),
+        ("abicheck/pr_comment_render.py", True),
         # Not a trigger: the tests do not run at all.
         ("abicheck/compare/engine.py", False),
     ],
