@@ -147,7 +147,19 @@ CLIENT_BODY = "client-body "
 #: ``consteval`` overloads. An overload with neither is only a
 #: ``TEMPLATE_FUNCTION`` signature.
 TEMPLATE_EVALUATION = "template-evaluation "
-#: Present when the two families above were collected.
+#: ``<slot>`` -> the canonical type the compiler reads there
+#: (``model/canonical_type_spelling``), for a slot whose written type names a
+#: declaration. A slot is ``result <mangled name>``, ``variable <mangled name>``,
+#: ``field <class>::<name>`` or ``typedef <qualified name>``. JSON rows hold
+#: ``parameters <mangled name>`` as ``[type, ...]``, ``bases <class>`` as
+#: ``[[type, access, virtual], ...]`` and ``constructors <class>`` as
+#: ``[[[[parameter type, has default], ...], access, [property, ...]], ...]``.
+#: No row means that the type is not known.
+CANONICAL_TYPE = "canonical-type "
+#: ``<function><parameters>`` of a function template -> its contract attributes,
+#: comma separated; ``""`` for none.
+TEMPLATE_ATTRIBUTES = "template-attributes "
+#: Present when the two evaluation families above were collected.
 EVALUATION_MODELLED = "evaluation-modelled"
 #: Present when the template declaration families were collected.
 TEMPLATES_MODELLED = "templates-modelled"
@@ -251,6 +263,17 @@ def parameter_marks(parameter: str) -> tuple[str, bool, bool]:
 _TYPE_PARAMETER = re.compile(r"\btype-param-(\d+)\b(?!-)")
 
 
+#: Clang's spelling: ``type-parameter-0-1``, ``non-type-parameter-0-1``, and
+#: ``auto-non-type-parameter-0-1`` for a value of a deduced type.
+_CLANG_PARAMETER = re.compile(r"(?<![\w-])(?:[a-z]+-)*type-parameter-0-(?=\d)")
+
+
+def positional_parameters(spelled: str) -> str:
+    """*spelled* with the parameters of the outermost level, types and values
+    alike, named as the rows name them."""
+    return _CLANG_PARAMETER.sub("type-param-", spelled)
+
+
 def type_parameters(spelled: str) -> list[int]:
     """The template parameters of the outermost level *spelled* names, in order."""
     return [int(index) for index in _TYPE_PARAMETER.findall(spelled)]
@@ -315,6 +338,28 @@ def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
         for key, value in table.items()
         if key.startswith(family)
     }
+
+
+def merged_canonical_types(
+    tables: Iterable[Mapping[str, str] | None],
+) -> list[dict[str, str] | None]:
+    """*tables* without the canonical rows that two of them state differently.
+
+    A type two translation units read differently is not known. The other
+    families keep their own rule for a disagreement.
+    """
+    tables = list(tables)
+    stated: dict[str, str] = {}
+    disputed: set[str] = set()
+    for table in tables:
+        for key, value in (table or {}).items():
+            if key.startswith(CANONICAL_TYPE):
+                if stated.setdefault(key, value) != value:
+                    disputed.add(key)
+    return [
+        None if t is None else {k: v for k, v in t.items() if k not in disputed}
+        for t in tables
+    ]
 
 
 def attribute_vocabulary(table: Mapping[str, str]) -> frozenset[str]:

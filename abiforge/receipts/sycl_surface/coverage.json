@@ -1,542 +1,720 @@
 {
  "runtime": {
   "sdk": {
-   "cells": 2188,
-   "agree": 2188,
+   "cells": 4164,
+   "agree": 4164,
    "known": []
   },
   "castxml": {
-   "cells": 2188,
-   "agree": 2188,
+   "cells": 4164,
+   "agree": 4164,
    "known": [],
-   "stricter": 464,
+   "stricter": 1260,
    "advisories": {
     "PUBLIC_API_EXPOSES_STL_BY_VALUE": 1,
-    "PUBLIC_REACHABILITY_CHANGED": 3
+    "PUBLIC_REACHABILITY_CHANGED": 7
    }
   },
   "clang": {
-   "cells": 2188,
-   "agree": 2188,
+   "cells": 4164,
+   "agree": 4164,
    "known": [],
-   "stricter": 464,
+   "stricter": 1260,
    "advisories": {}
   }
  },
  "usm": {
   "sdk": {
-   "cells": 492,
-   "agree": 492,
+   "cells": 954,
+   "agree": 954,
    "known": []
   },
   "castxml": {
-   "cells": 492,
-   "agree": 492,
+   "cells": 954,
+   "agree": 954,
    "known": [],
-   "stricter": 156,
+   "stricter": 378,
    "advisories": {}
   },
   "clang": {
-   "cells": 492,
-   "agree": 492,
+   "cells": 954,
+   "agree": 954,
    "known": [],
-   "stricter": 156,
+   "stricter": 378,
    "advisories": {}
   }
  },
  "dependencies": {
   "sdk": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": []
   },
   "castxml": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 60,
-   "advisories": {
-    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 1
-   }
+   "stricter": 156,
+   "advisories": {}
   },
   "clang": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 60,
-   "advisories": {
-    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 1
-   }
+   "stricter": 156,
+   "advisories": {}
   }
  },
  "buffer": {
   "sdk": {
-   "cells": 534,
-   "agree": 534,
+   "cells": 996,
+   "agree": 996,
    "known": []
   },
   "castxml": {
-   "cells": 534,
-   "agree": 534,
+   "cells": 996,
+   "agree": 996,
    "known": [],
-   "stricter": 144,
+   "stricter": 336,
    "advisories": {}
   },
   "clang": {
-   "cells": 534,
-   "agree": 504,
-   "known": [
-    "buffer_alias_0to1_cell",
-    "buffer_alias_0to2_cell",
-    "buffer_alias_1to0_cell",
-    "buffer_alias_1to2_cell",
-    "buffer_alias_2to0_cell",
-    "buffer_alias_2to1_cell",
-    "buffer_base_0to1_cell",
-    "buffer_base_0to2_cell",
-    "buffer_base_1to0_cell",
-    "buffer_base_1to2_cell",
-    "buffer_base_2to0_cell",
-    "buffer_base_2to1_cell",
-    "buffer_field_0to1_cell",
-    "buffer_field_0to2_cell",
-    "buffer_field_1to0_cell",
-    "buffer_field_1to2_cell",
-    "buffer_field_2to0_cell",
-    "buffer_field_2to1_cell",
-    "buffer_result_0to1_cell",
-    "buffer_result_0to2_cell",
-    "buffer_result_1to0_cell",
-    "buffer_result_1to2_cell",
-    "buffer_result_2to0_cell",
-    "buffer_result_2to1_cell",
-    "buffer_variable_0to1_cell",
-    "buffer_variable_0to2_cell",
-    "buffer_variable_1to0_cell",
-    "buffer_variable_1to2_cell",
-    "buffer_variable_2to0_cell",
-    "buffer_variable_2to1_cell"
-   ],
-   "stricter": 144,
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 336,
    "advisories": {}
   }
  },
  "span": {
   "sdk": {
-   "cells": 174,
-   "agree": 174,
+   "cells": 306,
+   "agree": 306,
    "known": []
   },
   "castxml": {
-   "cells": 174,
-   "agree": 174,
+   "cells": 306,
+   "agree": 306,
    "known": [],
-   "stricter": 42,
+   "stricter": 102,
    "advisories": {}
   },
   "clang": {
-   "cells": 174,
-   "agree": 174,
+   "cells": 306,
+   "agree": 306,
    "known": [],
-   "stricter": 42,
+   "stricter": 102,
    "advisories": {}
   }
  },
  "element": {
   "sdk": {
-   "cells": 256,
-   "agree": 256,
+   "cells": 476,
+   "agree": 476,
    "known": []
   },
   "castxml": {
-   "cells": 256,
-   "agree": 256,
+   "cells": 476,
+   "agree": 476,
    "known": [],
-   "stricter": 46,
+   "stricter": 130,
    "advisories": {}
   },
   "clang": {
-   "cells": 256,
-   "agree": 256,
+   "cells": 476,
+   "agree": 476,
    "known": [],
-   "stricter": 46,
+   "stricter": 130,
    "advisories": {}
   }
  },
  "accessor": {
   "sdk": {
-   "cells": 894,
-   "agree": 894,
+   "cells": 1686,
+   "agree": 1686,
    "known": []
   },
   "castxml": {
-   "cells": 894,
-   "agree": 864,
-   "known": [
-    "accessor_base_0to1_cell",
-    "accessor_base_0to2_cell",
-    "accessor_base_1to0_cell",
-    "accessor_base_1to2_cell",
-    "accessor_base_2to0_cell",
-    "accessor_base_2to1_cell",
-    "accessor_constructor_0to1_cell",
-    "accessor_constructor_0to2_cell",
-    "accessor_constructor_1to0_cell",
-    "accessor_constructor_1to2_cell",
-    "accessor_constructor_2to0_cell",
-    "accessor_constructor_2to1_cell",
-    "accessor_field_0to1_cell",
-    "accessor_field_0to2_cell",
-    "accessor_field_1to0_cell",
-    "accessor_field_1to2_cell",
-    "accessor_field_2to0_cell",
-    "accessor_field_2to1_cell",
-    "accessor_result_0to1_cell",
-    "accessor_result_0to2_cell",
-    "accessor_result_1to0_cell",
-    "accessor_result_1to2_cell",
-    "accessor_result_2to0_cell",
-    "accessor_result_2to1_cell",
-    "accessor_variable_0to1_cell",
-    "accessor_variable_0to2_cell",
-    "accessor_variable_1to0_cell",
-    "accessor_variable_1to2_cell",
-    "accessor_variable_2to0_cell",
-    "accessor_variable_2to1_cell"
-   ],
-   "stricter": 282,
+   "cells": 1686,
+   "agree": 1686,
+   "known": [],
+   "stricter": 646,
    "advisories": {
-    "LAYOUT_UNVERIFIABLE": 5
+    "LAYOUT_UNVERIFIABLE": 6
    }
   },
   "clang": {
-   "cells": 894,
-   "agree": 864,
-   "known": [
-    "accessor_alias_0to1_cell",
-    "accessor_alias_0to2_cell",
-    "accessor_alias_1to0_cell",
-    "accessor_alias_1to2_cell",
-    "accessor_alias_2to0_cell",
-    "accessor_alias_2to1_cell",
-    "accessor_base_0to1_cell",
-    "accessor_base_0to2_cell",
-    "accessor_base_1to0_cell",
-    "accessor_base_1to2_cell",
-    "accessor_base_2to0_cell",
-    "accessor_base_2to1_cell",
-    "accessor_field_0to1_cell",
-    "accessor_field_0to2_cell",
-    "accessor_field_1to0_cell",
-    "accessor_field_1to2_cell",
-    "accessor_field_2to0_cell",
-    "accessor_field_2to1_cell",
-    "accessor_result_0to1_cell",
-    "accessor_result_0to2_cell",
-    "accessor_result_1to0_cell",
-    "accessor_result_1to2_cell",
-    "accessor_result_2to0_cell",
-    "accessor_result_2to1_cell",
-    "accessor_variable_0to1_cell",
-    "accessor_variable_0to2_cell",
-    "accessor_variable_1to0_cell",
-    "accessor_variable_1to2_cell",
-    "accessor_variable_2to0_cell",
-    "accessor_variable_2to1_cell"
-   ],
-   "stricter": 282,
+   "cells": 1686,
+   "agree": 1686,
+   "known": [],
+   "stricter": 646,
    "advisories": {}
   }
  },
  "host_accessor": {
   "sdk": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": []
   },
   "castxml": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 66,
+   "stricter": 158,
    "advisories": {}
   },
   "clang": {
-   "cells": 270,
-   "agree": 260,
-   "known": [
-    "host_accessor_alias_0to1_cell",
-    "host_accessor_alias_1to0_cell",
-    "host_accessor_base_0to1_cell",
-    "host_accessor_base_1to0_cell",
-    "host_accessor_field_0to1_cell",
-    "host_accessor_field_1to0_cell",
-    "host_accessor_result_0to1_cell",
-    "host_accessor_result_1to0_cell",
-    "host_accessor_variable_0to1_cell",
-    "host_accessor_variable_1to0_cell"
-   ],
-   "stricter": 66,
+   "cells": 490,
+   "agree": 490,
+   "known": [],
+   "stricter": 158,
    "advisories": {}
   }
  },
  "local_accessor": {
   "sdk": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": []
   },
   "castxml": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 66,
+   "stricter": 158,
    "advisories": {}
   },
   "clang": {
-   "cells": 270,
-   "agree": 260,
-   "known": [
-    "local_accessor_alias_0to1_cell",
-    "local_accessor_alias_1to0_cell",
-    "local_accessor_base_0to1_cell",
-    "local_accessor_base_1to0_cell",
-    "local_accessor_field_0to1_cell",
-    "local_accessor_field_1to0_cell",
-    "local_accessor_result_0to1_cell",
-    "local_accessor_result_1to0_cell",
-    "local_accessor_variable_0to1_cell",
-    "local_accessor_variable_1to0_cell"
-   ],
-   "stricter": 66,
+   "cells": 490,
+   "agree": 490,
+   "known": [],
+   "stricter": 158,
    "advisories": {}
   }
  },
  "index": {
   "sdk": {
-   "cells": 2188,
-   "agree": 2188,
+   "cells": 4190,
+   "agree": 4190,
    "known": []
   },
   "castxml": {
-   "cells": 2188,
-   "agree": 2188,
+   "cells": 4190,
+   "agree": 4190,
    "known": [],
-   "stricter": 426,
+   "stricter": 1198,
    "advisories": {
-    "LAYOUT_UNVERIFIABLE": 5
+    "LAYOUT_UNVERIFIABLE": 6
    }
   },
   "clang": {
-   "cells": 2188,
-   "agree": 2188,
+   "cells": 4190,
+   "agree": 4190,
    "known": [],
-   "stricter": 426,
+   "stricter": 1198,
    "advisories": {}
   }
  },
  "vector": {
   "sdk": {
-   "cells": 894,
-   "agree": 894,
+   "cells": 1686,
+   "agree": 1686,
    "known": []
   },
   "castxml": {
-   "cells": 894,
-   "agree": 884,
-   "known": [
-    "vector_alias_0to1_cell",
-    "vector_alias_1to0_cell",
-    "vector_constructor_0to1_cell",
-    "vector_constructor_1to0_cell",
-    "vector_field_0to1_cell",
-    "vector_field_1to0_cell",
-    "vector_result_0to1_cell",
-    "vector_result_1to0_cell",
-    "vector_variable_0to1_cell",
-    "vector_variable_1to0_cell"
-   ],
-   "stricter": 158,
+   "cells": 1686,
+   "agree": 1686,
+   "known": [],
+   "stricter": 450,
    "advisories": {
     "PUBLIC_REACHABILITY_CHANGED": 2,
-    "LAYOUT_UNVERIFIABLE": 5
+    "LAYOUT_UNVERIFIABLE": 6
    }
   },
   "clang": {
-   "cells": 894,
-   "agree": 884,
-   "known": [
-    "vector_alias_0to1_cell",
-    "vector_alias_1to0_cell",
-    "vector_base_0to1_cell",
-    "vector_base_1to0_cell",
-    "vector_field_0to1_cell",
-    "vector_field_1to0_cell",
-    "vector_result_0to1_cell",
-    "vector_result_1to0_cell",
-    "vector_variable_0to1_cell",
-    "vector_variable_1to0_cell"
-   ],
-   "stricter": 158,
+   "cells": 1686,
+   "agree": 1686,
+   "known": [],
+   "stricter": 450,
    "advisories": {}
   }
  },
  "multi_ptr": {
   "sdk": {
-   "cells": 534,
-   "agree": 534,
+   "cells": 996,
+   "agree": 996,
    "known": []
   },
   "castxml": {
-   "cells": 534,
-   "agree": 534,
+   "cells": 996,
+   "agree": 996,
    "known": [],
-   "stricter": 200,
+   "stricter": 440,
    "advisories": {}
   },
   "clang": {
-   "cells": 534,
-   "agree": 526,
-   "known": [
-    "multi_ptr_alias_0to1_cell",
-    "multi_ptr_alias_1to0_cell",
-    "multi_ptr_base_0to1_cell",
-    "multi_ptr_base_1to0_cell",
-    "multi_ptr_result_0to1_cell",
-    "multi_ptr_result_1to0_cell",
-    "multi_ptr_variable_0to1_cell",
-    "multi_ptr_variable_1to0_cell"
-   ],
-   "stricter": 200,
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 440,
    "advisories": {}
   }
  },
  "enumeration": {
   "sdk": {
-   "cells": 2670,
-   "agree": 2670,
+   "cells": 5310,
+   "agree": 5310,
    "known": []
   },
   "castxml": {
-   "cells": 2670,
-   "agree": 2670,
+   "cells": 5310,
+   "agree": 5310,
    "known": [],
-   "stricter": 588,
+   "stricter": 1738,
    "advisories": {}
   },
   "clang": {
-   "cells": 2670,
-   "agree": 2670,
+   "cells": 5310,
+   "agree": 5310,
    "known": [],
-   "stricter": 752,
+   "stricter": 1984,
    "advisories": {}
   }
  },
  "bundle": {
   "sdk": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": []
   },
   "castxml": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 100,
+   "stricter": 220,
    "advisories": {}
   },
   "clang": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 100,
+   "stricter": 220,
    "advisories": {}
   }
  },
  "allocator": {
   "sdk": {
-   "cells": 174,
-   "agree": 174,
+   "cells": 306,
+   "agree": 306,
    "known": []
   },
   "castxml": {
-   "cells": 174,
-   "agree": 174,
+   "cells": 306,
+   "agree": 306,
    "known": [],
-   "stricter": 60,
+   "stricter": 132,
    "advisories": {}
   },
   "clang": {
-   "cells": 174,
-   "agree": 174,
+   "cells": 306,
+   "agree": 306,
    "known": [],
-   "stricter": 60,
+   "stricter": 132,
    "advisories": {}
   }
  },
  "atomic_ref": {
   "sdk": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": []
   },
   "castxml": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 100,
+   "stricter": 220,
    "advisories": {}
   },
   "clang": {
-   "cells": 270,
-   "agree": 270,
+   "cells": 490,
+   "agree": 490,
    "known": [],
-   "stricter": 100,
+   "stricter": 220,
    "advisories": {}
   }
  },
  "image": {
   "sdk": {
-   "cells": 894,
-   "agree": 894,
+   "cells": 1686,
+   "agree": 1686,
    "known": []
   },
   "castxml": {
-   "cells": 894,
-   "agree": 894,
+   "cells": 1686,
+   "agree": 1686,
    "known": [],
-   "stricter": 312,
+   "stricter": 712,
    "advisories": {
-    "LAYOUT_UNVERIFIABLE": 4
+    "LAYOUT_UNVERIFIABLE": 5
    }
   },
   "clang": {
-   "cells": 894,
-   "agree": 894,
+   "cells": 1686,
+   "agree": 1686,
    "known": [],
-   "stricter": 312,
+   "stricter": 712,
    "advisories": {}
   }
  },
  "device_data": {
   "sdk": {
-   "cells": 154,
-   "agree": 154,
+   "cells": 276,
+   "agree": 276,
    "known": []
   },
   "castxml": {
-   "cells": 154,
-   "agree": 154,
+   "cells": 276,
+   "agree": 276,
    "known": [],
-   "stricter": 28,
+   "stricter": 80,
    "advisories": {}
   },
   "clang": {
-   "cells": 154,
-   "agree": 154,
+   "cells": 276,
+   "agree": 276,
    "known": [],
-   "stricter": 28,
+   "stricter": 80,
    "advisories": {}
+  }
+ },
+ "memory": {
+  "castxml": {
+   "cells": 1656,
+   "agree": 1656,
+   "known": [],
+   "stricter": 462,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 1656,
+   "agree": 1656,
+   "known": [],
+   "stricter": 462,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 1656,
+   "agree": 1656,
+   "known": []
+  }
+ },
+ "container": {
+  "castxml": {
+   "cells": 1686,
+   "agree": 1686,
+   "known": [],
+   "stricter": 690,
+   "advisories": {
+    "PUBLIC_REACHABILITY_CHANGED": 5,
+    "LAYOUT_UNVERIFIABLE": 1
+   }
+  },
+  "clang": {
+   "cells": 1686,
+   "agree": 1686,
+   "known": [],
+   "stricter": 690,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 1686,
+   "agree": 1686,
+   "known": []
+  }
+ },
+ "ownership": {
+  "castxml": {
+   "cells": 710,
+   "agree": 710,
+   "known": [],
+   "stricter": 212,
+   "advisories": {
+    "PUBLIC_REACHABILITY_CHANGED": 4
+   }
+  },
+  "clang": {
+   "cells": 710,
+   "agree": 710,
+   "known": [],
+   "stricter": 212,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 710,
+   "agree": 710,
+   "known": []
+  }
+ },
+ "completion": {
+  "castxml": {
+   "cells": 1318,
+   "agree": 1318,
+   "known": [],
+   "stricter": 386,
+   "advisories": {
+    "PUBLIC_REACHABILITY_CHANGED": 8
+   }
+  },
+  "clang": {
+   "cells": 1318,
+   "agree": 1318,
+   "known": [],
+   "stricter": 386,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 1318,
+   "agree": 1318,
+   "known": []
+  }
+ },
+ "command_group": {
+  "castxml": {
+   "cells": 710,
+   "agree": 710,
+   "known": [],
+   "stricter": 258,
+   "advisories": {
+    "PUBLIC_REACHABILITY_CHANGED": 2
+   }
+  },
+  "clang": {
+   "cells": 710,
+   "agree": 710,
+   "known": [],
+   "stricter": 258,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 710,
+   "agree": 710,
+   "known": []
+  }
+ },
+ "selector": {
+  "castxml": {
+   "cells": 482,
+   "agree": 482,
+   "known": [],
+   "stricter": 136,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 482,
+   "agree": 482,
+   "known": [],
+   "stricter": 136,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 482,
+   "agree": 482,
+   "known": []
+  }
+ },
+ "error": {
+  "castxml": {
+   "cells": 710,
+   "agree": 710,
+   "known": [],
+   "stricter": 140,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 710,
+   "agree": 710,
+   "known": [],
+   "stricter": 140,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 710,
+   "agree": 710,
+   "known": []
+  }
+ },
+ "property": {
+  "clang": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 352,
+   "advisories": {}
+  },
+  "castxml": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 352,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 996,
+   "agree": 996,
+   "known": []
+  }
+ },
+ "reduction_operator": {
+  "castxml": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 418,
+   "advisories": {
+    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 3
+   }
+  },
+  "clang": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 418,
+   "advisories": {
+    "PUBLIC_API_EXPOSES_STL_BY_VALUE": 1
+   }
+  },
+  "sdk": {
+   "cells": 996,
+   "agree": 996,
+   "known": []
+  }
+ },
+ "info": {
+  "castxml": {
+   "cells": 1282,
+   "agree": 1282,
+   "known": [],
+   "stricter": 332,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 1282,
+   "agree": 1282,
+   "known": [],
+   "stricter": 332,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 1282,
+   "agree": 1282,
+   "known": []
+  }
+ },
+ "bindless": {
+  "castxml": {
+   "cells": 1318,
+   "agree": 1318,
+   "known": [],
+   "stricter": 404,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 1318,
+   "agree": 1318,
+   "known": [],
+   "stricter": 404,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 1318,
+   "agree": 1318,
+   "known": []
+  }
+ },
+ "graph": {
+  "castxml": {
+   "cells": 984,
+   "agree": 984,
+   "known": [],
+   "stricter": 380,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 984,
+   "agree": 984,
+   "known": [],
+   "stricter": 380,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 984,
+   "agree": 984,
+   "known": []
+  }
+ },
+ "annotated": {
+  "castxml": {
+   "cells": 690,
+   "agree": 690,
+   "known": [],
+   "stricter": 288,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 690,
+   "agree": 690,
+   "known": [],
+   "stricter": 288,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 690,
+   "agree": 690,
+   "known": []
+  }
+ },
+ "work_group_memory": {
+  "castxml": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 340,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 996,
+   "agree": 996,
+   "known": [],
+   "stricter": 340,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 996,
+   "agree": 996,
+   "known": []
+  }
+ },
+ "matrix": {
+  "castxml": {
+   "cells": 974,
+   "agree": 974,
+   "known": [],
+   "stricter": 354,
+   "advisories": {}
+  },
+  "clang": {
+   "cells": 974,
+   "agree": 974,
+   "known": [],
+   "stricter": 360,
+   "advisories": {}
+  },
+  "sdk": {
+   "cells": 974,
+   "agree": 974,
+   "known": []
   }
  }
 }

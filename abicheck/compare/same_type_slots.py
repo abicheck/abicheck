@@ -44,6 +44,7 @@ from ..model.source_name_table import NAMESPACE_TYPES, decode_strings, family_ro
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
 from .embedded_aggregates import shape_changes
+from .parameter_order import reordered
 from .template_default_uses import completed_slot_types
 from .unnamed_layout import (
     canonical_record_text,
@@ -374,6 +375,7 @@ class ResolvedSlots:
         if (
             len(before) != len(after)
             or pair[0].is_variadic != pair[1].is_variadic
+            or reordered(before, after)
             or any(
                 not self.same(
                     slot_key(parameter_slot(i), symbol),

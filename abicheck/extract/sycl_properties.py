@@ -27,6 +27,7 @@ from elftools.elf.relocation import RelocationSection, RelrRelocationSection
 
 from ..model.elf_facts import SyclSpecMemberDefault
 from .elf_bulk_entries import relocations_of
+from .sycl_argument_masks import decode_argument_mask, place_arguments
 from .sycl_aspect_provenance import image_aspect_layout
 from .sycl_cuda_arguments import CUDA_TARGET, is_cuda_fatbinary, read_cuda_arguments
 from .sycl_image_payload import MAX_IMAGE_BYTES, ZSTD_MAGIC, decompress_sycl_payload
@@ -195,9 +196,11 @@ class _LocalSpecialization:
     layout: _SpecializationLayout
     default: str | None
 
-    def member_defaults(self, used_ids: Set[int]) -> list[SyclSpecMemberDefault]:
+    def member_defaults(
+        self, used_ids: Set[int], *, scalars: bool = False
+    ) -> list[SyclSpecMemberDefault]:
         value = self.default
-        if value is None or len(self.layout.members) < 2:
+        if value is None or (len(self.layout.members) < 2 and not scalars):
             return []
         return [
             {"offset": offset, "value": value[2 * offset : 2 * (offset + width)]}
@@ -574,6 +577,8 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
         declared_imports: set[str] | None = set()
         spec_constants_read = True
         kernel_names: set[str] | None = None
+        argument_masks: dict[str, tuple[bool, ...] | None] = {}
+        masks_read = True
         for _slot, name, begin, end in group:
             props = _properties(image, begin, end)
             complete = len(props) * _PROP_SIZE == end - begin
@@ -585,6 +590,8 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                     declared_imports.update(prop for prop, _ in props)
                 else:
                     declared_imports = None
+            if name == _KERNELS and not complete:
+                masks_read = False
             if name == _SPEC and not complete:
                 spec_constants_read = False
             if name == _KERNEL_NAMES:
@@ -595,6 +602,11 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
             for prop, (kind, value, size) in props:
                 if name == _KERNELS:
                     row["kernels"].append(prop)
+                    argument_masks[prop] = decode_argument_mask(
+                        image.read(value, size)
+                        if kind == _TYPE_BYTES and value is not None
+                        else None
+                    )
                 elif name == _REQUIREMENTS and (prop in _SIZED or prop in _SCALAR):
                     # None: present, value unreadable
                     row[prop] = _value(image, prop, kind, value, size)
@@ -627,7 +639,7 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
                 local_constants = _duplicate_specializations(constants)
                 for item in constants:
                     if defaults[item.name] is not None and (
-                        members := item.member_defaults(item.layout.ids)
+                        members := item.member_defaults(item.layout.ids, scalars=True)
                     ):
                         row.setdefault("spec_default_members", {})[item.name] = members
         _finish_work_group(row)
@@ -660,6 +672,8 @@ def read_sycl_kernel_requirements(elf: ELFFile) -> list[dict[str, Any]] | None:
             _read_image_evidence(
                 image, table, kernel_names, registered_entries, row, local_constants
             )
+            if masks_read and "kernel_arguments" in row:
+                place_arguments(row["kernel_arguments"], argument_masks)
         if "kernel_linkage" in row:
             row["kernel_linkage"]["declared_imports"] = (
                 sorted(declared_imports) if declared_imports is not None else None

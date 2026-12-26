@@ -121,7 +121,10 @@ import AbiLean.ClangRoutes
 import AbiLean.ClangI386
 import AbiLean.ClangCalls
 import AbiLean.SyclHostSlots
+import AbiLean.SyclWiderFamilies
 import AbiLean.SyclLaunch
+import AbiLean.SyclDeviceInterface
+import AbiLean.SyclEvolution
 import AbiLean.ScalarSlot
 
 import AbiLean.TypeSpelling

@@ -257,7 +257,7 @@ def _snapshot(
         snap = attach_clang_layout(
             snap,
             headers,
-            [],
+            include_roots,
             lang=lang,
             compile=compile_context,
         )

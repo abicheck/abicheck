@@ -30,6 +30,7 @@ from ..model.source_graph_coverage import (
     same_header_body,
 )
 from ..model.source_graph_query import is_public_dependency_node
+from ..model.special_member_identity import split_demangled_signature
 from .graph_risk_names import HEADER_GRAPH_LOCATION
 
 if TYPE_CHECKING:
@@ -112,6 +113,13 @@ def _through_private_bodies(
     return found
 
 
+def _full_name(body: str) -> str | None:
+    """The name of a body with its scope: a label can be the last part only."""
+    demangled = demangle(body[len(_decl_node_id("")) :])
+    parts = split_demangled_signature(demangled) if demangled else None
+    return parts[0] if parts else None
+
+
 def header_body_change_findings(
     old: SourceGraphSummary, new: SourceGraphSummary, reported: Collection[str] = ()
 ) -> list[Change]:
@@ -129,6 +137,7 @@ def header_body_change_findings(
         Change(
             kind=ChangeKind.INLINE_BODY_CHANGED,
             symbol=label,
+            qualified_name=_full_name(body),
             description=(
                 f"The body of public declaration {label!r} is written in a header "
                 "and changed. Consumers that compiled the old body keep it until "
@@ -153,6 +162,7 @@ def header_body_change_findings(
             Change(
                 kind=ChangeKind.INLINE_BODY_CHANGED,
                 symbol=label,
+                qualified_name=_full_name(body),
                 description=(
                     f"Public declaration {label!r} is written in a header and "
                     f"compiles in {helper!r}, whose body changed. "

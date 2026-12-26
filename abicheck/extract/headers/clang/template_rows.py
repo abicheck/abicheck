@@ -182,11 +182,9 @@ def is_written_specialization(node: dict[str, Any]) -> bool:
 
 def _argument(node: dict[str, Any], levels: Levels) -> str:
     if node.get("isPack"):
-        return "".join(
-            _argument(part, levels) + "..., "
-            for part in ast_inner(node)
-            if isinstance(part, dict)
-        ).removesuffix(", ")
+        # An element that is an expansion says so itself: ``int, Ts...``.
+        parts = [part for part in ast_inner(node) if isinstance(part, dict)]
+        return ", ".join(_argument(part, levels) for part in parts)
     if spelled := _type_text(node):
         return positional_spelling(spelled, levels).replace(
             "type-parameter-0-", "type-param-"
@@ -194,8 +192,11 @@ def _argument(node: dict[str, Any], levels: Levels) -> str:
     if "value" in node:
         return str(node["value"])
     expression = next((c for c in ast_inner(node) if isinstance(c, dict)), {})
+    expansion = "..." if expression.get("kind") == "PackExpansionExpr" else ""
+    if expansion:
+        expression = next(iter(ast_inner(expression)), {})
     named = (expression.get("referencedDecl") or {}).get("name")
-    return positional_spelling(str(named), levels) if named else "?"
+    return (positional_spelling(str(named), levels) if named else "?") + expansion
 
 
 def _borrowed_width(arguments: str, node: dict[str, Any], levels: Levels) -> str:

@@ -16,6 +16,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from ..demangle import demangle_batch
 from ..model import source_name_table as keys
 from ..model.availability import FactStatus
 from ..model.fact import Fact
@@ -142,6 +143,19 @@ def same_function(
     )
 
 
+def _slots_spelled(record: RecordType) -> RecordType:
+    """*record* with its virtual functions as a caller names them: a symbol
+    holds the namespace of the class, which the two need not share."""
+    fact = record.vtable_fact
+    if fact is None or not fact.value:
+        return record
+    symbols = demangle_batch(fact.value)
+    slots = [symbols.get(slot) or slot for slot in fact.value]
+    return dataclasses.replace(
+        record, vtable_fact=dataclasses.replace(fact, value=slots)
+    )
+
+
 def same_record(
     before: RecordType, after: RecordType, spell_old: Spell, spell_new: Spell,
     *, measured: bool,
@@ -157,6 +171,7 @@ def same_record(
     if not before.cxx_friend_templates and not after.cxx_friend_templates:
         skip |= {"cxx_friend_templates"}
     if not measured:
+        before, after = _slots_spelled(before), _slots_spelled(after)
         return _plain(before, spell_old, skip) == _plain(after, spell_new, skip)
     skip |= _MEASURED_RECORD
     fields = {f.name: f for f in after.fields}

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -42,7 +43,9 @@ def run_builtin_layout_dump(
     or inaccessible record, or a C spelling that names no record) costs only
     that probe, and every layout clang did dump is the one it computed (the
     shared tail sets ``-ferror-limit=0``, so rejected probes never stop it).
-    Returns ``None`` when the run itself fails or dumps nothing.
+    A fatal error is different: after a header that is not found, clang lays
+    records out without the members whose types it could not name.
+    Returns ``None`` then, and when the run itself fails or dumps nothing.
     """
     suffix = ".cpp" if force_cpp else ".c"
     with tempfile.NamedTemporaryFile(suffix=suffix, mode="w", delete=False) as probe:
@@ -98,6 +101,9 @@ def run_builtin_layout_dump(
                 )
         except (subprocess.SubprocessError, OSError, AstContextAmbiguousError) as exc:
             log.debug("clang record-layout dump failed: %s", exc)
+            return None
+        if re.search(r": fatal error: ", result.stderr or ""):
+            log.debug("clang layout run stopped: %s", result.stderr)
             return None
         records = parse_record_layout_dump(result.stdout or "", probe_names)
         if not records:

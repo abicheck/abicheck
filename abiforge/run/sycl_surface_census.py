@@ -53,7 +53,35 @@ _NAMES = {
     "bundle_state device_type addressing_mode event_command_status "
     "partition_property partition_affinity_domain local_mem_type fp_config "
     "peer_access",
+    "completion": "device_event",
+    "selector": "filter_selector",
+    "error": "exception errc",
+    "property": "in_order enable_profiling use_host_ptr use_mutex no_init",
+    "reduction_operator": "minimum maximum",
+    "bindless": "image_descriptor image_mem_handle image_mem sampled_image_handle "
+    "unsampled_image_handle bindless_image_sampler external_mem external_semaphore",
+    "graph": "command_graph node node_type dynamic_parameter dynamic_command_group",
+    "annotated": "annotated_ptr annotated_ref",
+    "work_group_memory": "work_group_memory dynamic_work_group_memory",
+    "matrix": "joint_matrix use layout",
 }
+#: The family of a standard wrapper over a SYCL type: ``(wrapper, SYCL name)``,
+#: or the wrapper alone for any other SYCL name.
+_WRAPPED = {
+    ("vector", "event"): "dependencies",
+    "vector": "container",
+    ("function", "device"): "selector",
+    "function": "command_group",
+    **{
+        (name, "event"): "completion"
+        for name in ("optional", "future", "pair", "tuple", "array")
+    },
+    **{
+        (name, "queue"): "ownership"
+        for name in ("optional", "shared_ptr", "unique_ptr", "reference_wrapper")
+    },
+}
+_WRAPPER = re.compile(r"(?:const )?std::(?:__\w+::)?(\w+)<")
 _FAMILY = {name: family for family, names in _NAMES.items() for name in names.split()}
 _SYCL = re.compile(r"(?<![\w:])sycl::(?:_V1::)?((?:\w+::)*)(\w+)")
 #: Functions that the SYCL and C++ runtimes instantiate everywhere, by own name.
@@ -109,8 +137,11 @@ def family(parameter: str) -> str | None:
     the inner type: the space has it in the ``template_argument`` position.
     """
     if match := _SYCL.search(parameter):
-        if parameter.startswith("std::vector") and match[2] == "event":
-            return "dependencies"
+        if wrapper := _WRAPPER.match(parameter):
+            name = wrapper[1]
+            wrapped = _WRAPPED.get((name, match[2])) or _WRAPPED.get(name)
+            if wrapped:
+                return wrapped
         return _FAMILY.get(match[2], "other")
     return "usm" if parameter.endswith("*") else None
 

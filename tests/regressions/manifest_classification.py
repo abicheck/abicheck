@@ -595,13 +595,13 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "PROTECTED visibility) is a risk, not compatible; and a "
             "spelling-only difference the binary vouches for (a typedef "
             "respelled under an unchanged Itanium name) is no change -- "
-            "while a real pointer-level change under the same stale name "
-            "is still reported."
+            "while a pointer-level change under that name is still reported."
         ),
         fixed_by=(1519,),
         seed_tests=(
             "tests/test_deleted_function_bodies.py",
             "tests/test_source_contract_direction.py",
+            "tests/test_canonical_slot_types.py",
             "tests/test_family_f4_heuristics.py",
             "tests/test_definition_hidden_or_exposed.py",
         ),

@@ -28,6 +28,7 @@ from ..model.entities import RecordType, TypeField
 from ..model.fact import Fact
 from ..model.identity import scope_names
 from ..model.snapshot import AbiSnapshot
+from ..model.synthetic_key import synthetic_ctor_owner
 from .call_axis_shadow import abi_of
 from .cxx_type_identity import (
     C_LINKAGE,
@@ -178,6 +179,8 @@ class SlotTypes:
     def _scope(self, symbol: str) -> Scope:
         if self.c_mode:
             return FILE_SCOPE
+        if not symbol.startswith("_Z") and (owner := synthetic_ctor_owner(symbol)):
+            return Scope(owner, in_template="<" in owner)
         old_fn, new_fn = self.functions[symbol]
         if old_fn is not None and new_fn is not None:
             if old_fn.is_extern_c and new_fn.is_extern_c:

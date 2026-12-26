@@ -652,6 +652,35 @@ def test_handle_token_change_emits_break() -> None:
     assert handle.reachability_kind is None
 
 
+@pytest.mark.parametrize(
+    ("old_rows", "new_rows", "reported"),
+    [
+        # The bare name stands for another class's member on each side.
+        ({"A": "Foo", "B": "Bar"}, {"A": "Foo", "B": "Bar"}, False),
+        ({"A": "Foo", "B": "Bar"}, {"A": "Foo", "C": "Bar"}, False),
+        # One of the declarations really names another type now.
+        ({"A": "Foo", "B": "Foo"}, {"A": "Foo", "B": "Bar"}, True),
+        # No declaration is on both sides: the bare names are all there is.
+        ({"A": "Foo"}, {"B": "Bar"}, True),
+        ({}, {}, True),
+    ],
+)
+def test_a_handle_is_compared_with_its_own_declaration(
+    old_rows: dict[str, str], new_rows: dict[str, str], reported: bool
+) -> None:
+    sides = []
+    for target, rows in (("Foo", old_rows), ("Bar", new_rows)):
+        side = _handle_snapshot(f"struct {target} *")
+        side.declarations.typedefs_qualified.update(
+            {f"{owner}::my_handle_t": f"struct {t} *" for owner, t in rows.items()}
+        )
+        sides.append(side)
+    changes: list[Change] = []
+    apply_pattern_verdicts(changes, *sides, evidence_tier=EvidenceTier.HEADER_AWARE)
+    found = any(c.kind == ChangeKind.HANDLE_TYPE_CHANGED for c in changes)
+    assert found is reported
+
+
 def test_builtin_pointer_typedef_is_not_a_handle() -> None:
     # Codex P2: typedef int *ptr_t is a pointer to a builtin, NOT an opaque
     # handle token. A width change int* -> long* must not emit handle_type_changed.

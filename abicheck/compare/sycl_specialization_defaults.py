@@ -68,6 +68,46 @@ def _agreed_spans(
     return agreed
 
 
+def layout_change(
+    name: str,
+    old: str | None,
+    new: str | None,
+    scope: str | None,
+    old_rows: Iterable[dict[str, Any]],
+    new_rows: Iterable[dict[str, Any]],
+) -> Change | None:
+    """A constant that keeps its size and moves or resizes a member.
+
+    A client copies its own struct over the constant, so each byte that changed
+    owner is read as another member.
+    """
+    if old is None or new is None or len(old) != len(new):
+        return None
+    before, after = (
+        _agreed_spans(old_rows, name, old),
+        _agreed_spans(new_rows, name, new),
+    )
+    if not before or not after or before == after:
+        return None
+
+    def describe(spans: tuple[tuple[int, int], ...]) -> str:
+        return ", ".join(f"{(end - at) // 2}@{at // 2}" for at, end in spans)
+
+    location = "" if scope is None else f" on {scope}"
+    return make_change(
+        ChangeKind.SYCL_SPEC_CONSTANT_SIZE_CHANGED,
+        symbol=name,
+        field_name=scope,
+        old=describe(before),
+        new=describe(after),
+        description=(
+            f"SYCL specialization constant {name} kept its {len(old) // 2} bytes and "
+            f"changed its member sizes at byte offsets from {describe(before)} to "
+            f"{describe(after)}{location}."
+        ),
+    )
+
+
 def aggregate_default_changes(
     name: str,
     old: str | None,
@@ -83,7 +123,11 @@ def aggregate_default_changes(
     ):
         return []
     spans = _agreed_spans(old_rows, name, old)
-    if not spans or spans != _agreed_spans(new_rows, name, new):
+    if (
+        not spans
+        or spans == ((0, len(old)),)
+        or spans != _agreed_spans(new_rows, name, new)
+    ):
         return [whole]
     changes = []
     previous_end = 0

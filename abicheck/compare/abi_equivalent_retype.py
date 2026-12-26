@@ -85,6 +85,7 @@ from .parameter_facts import (
     pointee_qualifier_changes,
     return_pointee_qualifier_changes,
 )
+from .parameter_order import reordered
 from .same_type_slots import ResolvedSlots
 from .slot_types import UNREAD_DEFAULT, SlotPair, SlotTypes, Written
 from .typedef_respelling import respelled_typedef_positions
@@ -153,6 +154,8 @@ def _params_retyped(
     """
     old_params, new_params = old_fn.params, new_fn.params
     if len(old_params) != len(new_params) or not old_params:
+        return None
+    if reordered(old_params, new_params):
         return None
     slots = index.parameters[symbol]
     vouched: frozenset[int] | None = None

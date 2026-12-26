@@ -40,6 +40,7 @@ from ..model.export_entity_name import entity_name_components
 from ..model.identity import EntityId, EntityKind, scope_names
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CONSTRUCTOR
+from .canonical_slot_types import drop_canonical_respellings
 from .template_surface import strip_template_args
 
 _CHANGED = frozenset(
@@ -546,4 +547,5 @@ def defer_to_pattern_rows(
                 if _symbol(row) in reported:
                     continue
         kept.append(change)
-    return _specialized_once(_stated_once(kept, before), old, new)
+    kept = _specialized_once(_stated_once(kept, before), old, new)
+    return drop_canonical_respellings(kept, old, new)

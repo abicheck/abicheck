@@ -346,6 +346,25 @@ def _emit_new_antipatterns(
     return out
 
 
+def _every_declaration_kept(alias: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """Whether each typedef named *alias* that both sides declare kept its target.
+
+    ``typedefs`` holds one entry for each bare name, so ``iterator_type`` of one
+    ``std::vector`` specialization can stand against that of another.
+    """
+
+    def declared(snapshot: AbiSnapshot) -> dict[str, str]:
+        return {
+            name: target.strip()
+            for name, target in snapshot.declarations.typedefs_qualified.items()
+            if name == alias or name.endswith(f"::{alias}")
+        }
+
+    before, after = declared(old), declared(new)
+    shared = before.keys() & after.keys()
+    return bool(shared) and all(before[name] == after[name] for name in shared)
+
+
 def _emit_lost_invariants(
     changes: list[Change],
     old: AbiSnapshot,
@@ -473,7 +492,11 @@ def _emit_lost_invariants(
                 old.declarations.typedefs,
                 new.declarations.typedefs,
             )
-        if alias in equivalent_aliases or same_alias_target(alias, old, new):
+        if (
+            alias in equivalent_aliases
+            or same_alias_target(alias, old, new)
+            or _every_declaration_kept(alias, old, new)
+        ):
             continue
         key = (ChangeKind.HANDLE_TYPE_CHANGED, alias)
         if key in existing:

@@ -8,13 +8,13 @@ the AST its clang join parsed.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from ....model import source_name_table as keys
 from ....model.source_name_table import CONSTRUCTOR, Member
-from ....model.vocabulary import ScopeOrigin
-from ...declaration_provenance import classify_origin
 from .ast_inner import ast_inner
+from .canonical_slots import SLOT_KINDS, Slot, canonical_type_rows
 from .class_name_rows import ClassNames, class_name_rows, friend_class_rows
 from .concept_constraints import _type_param_names, _without_auto_constraints
 from .context import (
@@ -29,11 +29,7 @@ from .instance_members import enumerators, instance_members
 from .module_exports import module_export_rows
 from .return_type import return_type
 from .source_scopes import scope_entries
-from .special_members import (
-    handed_out_classes,
-    own_constructors,
-    special_members,
-)
+from .special_members import handed_out_classes, own_constructors, special_members
 from .template_default_entries import positional_spelling
 from .template_head_rows import TemplateRows
 from .template_instances import TemplateInstances
@@ -57,12 +53,7 @@ from .type_attributes import (
 from .written_parameters import parameter_list as _parameters
 from .written_types import resolved_text
 
-__all__ = [
-    "NO_SOURCE_NAMES",
-    "SourceNameEntry",
-    "public_source_names",
-    "source_name_entries",
-]
+__all__ = ["NO_SOURCE_NAMES", "SourceNameEntry", "source_name_entries"]
 
 #: ``(row key, value, declaring header)``.
 SourceNameEntry = tuple[str, str, str]
@@ -128,6 +119,8 @@ class _Collector:
         self._namespaces: dict[str, str] = {}
         self._functions: dict[str, tuple[list[Any], str]] = {}
         self._evaluated: dict[str, tuple[list[Any], str]] = {}
+        #: Function template with its signature -> its contract attributes.
+        self._attributes: dict[str, tuple[frozenset[str], str]] = {}
         self._heads: dict[str, tuple[dict[str, list[list[list[str]]]], str]] = {}
         #: Function template declarations -> ``(scope, access)``.
         self._declared: dict[str, tuple[tuple[str, ...], str]] = {}
@@ -141,6 +134,9 @@ class _Collector:
         self._instance_nodes: list[tuple[str, dict[str, Any]]] = []
         self._usings: list[tuple[str, dict[str, Any], str, str]] = []
         self._templates = TemplateRows(self._add)
+        self.slots: list[Slot] = []
+        #: The names of members of a template and of function templates.
+        self.pattern_names: set[str] = set()
         self._layouts = TemplateLayouts()
         self._instances = TemplateInstances()
         self.entries.extend(NO_SOURCE_NAMES)
@@ -155,6 +151,8 @@ class _Collector:
         self._templates.flush()
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
+        for name, (tokens, file) in self._attributes.items():
+            self._add(keys.TEMPLATE_ATTRIBUTES + name, ",".join(sorted(tokens)), file)
         for name, (evaluated, file) in self._evaluated.items():
             self._add(
                 keys.TEMPLATE_EVALUATION + name, json.dumps(sorted(evaluated)), file
@@ -241,6 +239,10 @@ class _Collector:
             return scope, mode, levels
         owner = "::".join(scope)
         qualified = "::".join((*scope, name))
+        if kind in SLOT_KINDS and not levels:
+            self.slots.append(Slot(node, owner, access, file))
+        elif levels and kind in SLOT_KINDS:
+            self.pattern_names.add(name)
         if kind in _NAMESPACES:
             return self._namespace_row(node, kind, name, scope, file, levels)
         if kind == "VarTemplateDecl":
@@ -602,6 +604,9 @@ class _Collector:
             if node.get("immediate"):
                 named = f"{owner}({', '.join(parameters)})" if constructor else ""
                 self._add(keys.CONSTEVAL + symbol, named, file)
+        if head is not None:
+            known, _ = self._attributes.get(f"{qualified}{params}", (frozenset(), file))
+            self._attributes[f"{qualified}{params}"] = (known | tokens, file)
         if levels and (head is not None or mode == "record"):
             spelled = _without_auto_constraints(_type_text(node))
             result = "" if constructor else return_type(spelled)
@@ -769,31 +774,26 @@ class _Collector:
                 self._function(child, scope, file, "public", "record", levels, child)
 
 
-def source_name_entries(root: dict[str, Any]) -> list[SourceNameEntry]:
-    """Every row of *root*, before any public-header filtering."""
+def source_name_entries(
+    root: dict[str, Any],
+    wanted: Callable[[str], bool] | None = lambda file: True,
+) -> list[SourceNameEntry]:
+    """Every row of *root*, before any public-header filtering.
+
+    Canonical types are read only for the headers that *wanted* accepts, and
+    not at all without it: a C header needs none."""
+    collector = _Collector(root)
+    canonical = (
+        []
+        if wanted is None
+        else canonical_type_rows(root, collector.slots, collector.pattern_names, wanted)
+    )
     return [
-        *_Collector(root).entries,
+        *collector.entries,
+        *canonical,
         *scope_entries(root),
         *(
             (keys.MODULE_EXPORT + name, keys.module_export_value(*state), "")
             for name, state in module_export_rows(root).items()
         ),
     ]
-
-
-def public_source_names(
-    entries: list[SourceNameEntry] | None,
-    headers: list[tuple[str, ...]],
-    dirs: list[tuple[str, ...]],
-    have_public_set: bool,
-) -> dict[str, str] | None:
-    """The rows a public header declares; ``None`` when not modelled."""
-    if entries is None or not have_public_set:
-        return None
-    return {
-        key: value
-        for key, value, file in sorted(entries)
-        if not file
-        or classify_origin(file, headers, dirs, have_public_set=True)
-        == ScopeOrigin.PUBLIC_HEADER
-    }

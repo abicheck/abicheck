@@ -7,6 +7,7 @@ and its machine code tells whether it holds another body.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import platform
 import re
@@ -441,3 +442,20 @@ def test_only_a_public_body_with_no_other_finding_is_reported() -> None:
     assert not header_body_change_findings(old, _graph(""))
     private = _graph("a:b", "private_header"), _graph("c:d", "private_header")
     assert not header_body_change_findings(*private)
+
+
+@pytest.mark.parametrize("scope", ["", "n::", "n::m::", "n::S::"])
+def test_a_finding_names_the_scope_of_its_body(scope: str) -> None:
+    """A label can be the last part of the name, which other scopes have too."""
+    parts = "".join(f"{len(p)}{p}" for p in f"{scope}f".split("::"))
+    symbol = f"_ZN{parts}Ei" if scope else f"_Z{parts}i"
+
+    def graph(print_: str) -> SourceGraphSummary:
+        made = _graph(print_)
+        (node,) = made.nodes
+        return SourceGraphSummary(
+            nodes=[dataclasses.replace(node, id=f"decl://{symbol}")]
+        )
+
+    (found,) = header_body_change_findings(graph("1"), graph("2"))
+    assert found.qualified_name == f"{scope}f"

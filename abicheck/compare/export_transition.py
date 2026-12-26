@@ -63,7 +63,11 @@ from .edge_query import ObservedExportTable
 from .export_names import default_export_names
 from .folded_structors import described_as_variant
 from .module_exports import module_export_changes
-from .parameter_facts import ParameterView, pointer_level_changes
+from .parameter_facts import (
+    ParameterView,
+    parameter_rename_changes,
+    pointer_level_changes,
+)
 
 __all__ = [
     "not_an_addition",
@@ -525,6 +529,25 @@ def regrade_unexported_params(
             )
         regraded.append(change)
     return regraded
+
+
+def unexported_aware_renames(
+    mangled: str,
+    f_old: Function,
+    f_new: Function,
+    v_old: ParameterView,
+    v_new: ParameterView,
+) -> list[Change]:
+    """Renamed and reordered parameters of a matched pair. A reordered list is
+    graded like any parameter change (:func:`regrade_unexported_params`)."""
+    changes = parameter_rename_changes(
+        mangled,
+        f_old.name,
+        v_old,
+        v_new,
+        entity_id=f_old.entity_id or f_new.entity_id,
+    )
+    return regrade_unexported_params(changes, f_old, f_new)
 
 
 def unexported_aware_pointer_levels(
