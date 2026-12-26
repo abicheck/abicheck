@@ -66,6 +66,28 @@ _BODY = "int f(const V &v) { return v.b * 10 + v.a; }"
 _VERSIONED = "namespace n { %snamespace %s { %s } }"
 
 
+_CONSTRUCTED = "namespace n { struct Q { int q; }; %s %s }; }"
+_DISPATCHED = "virtual int g(const S &);"
+
+
+def _versions(*spaces: tuple[str, str]) -> str:
+    """A class with *members* in each namespace; the last namespace is inline."""
+    made = (
+        f"{'inline ' if (name, members) == spaces[-1] else ''}namespace {name} "
+        f"{{ struct S {{ {members} }}; S &make(); }}"
+        for name, members in spaces
+    )
+    return f"namespace n {{ {' '.join(made)} }}"
+
+
+def _defined(space: str, members: str = _DISPATCHED) -> str:
+    parameters = members.partition("(")[2].removesuffix(";")
+    return (
+        f"int n::{space}::S::g({parameters} {{ return 3; }} "
+        f"n::{space}::S &n::{space}::make() {{ static S s; return s; }} "
+    )
+
+
 def _friend(grant: str, extra: str = "") -> Side:
     return Side(
         f"namespace n {{ {extra}class C {{ public: C(); private: {grant}int v; }}; }}",
@@ -261,6 +283,50 @@ CASES: dict[str, Case] = {
         "n::S{5}.x",
         "using_declaration_removed",
     ),
+    # CastXML gives a constructor no symbol, so its class is read from its key.
+    **{
+        f"constructor_ties_with_a_longer_one_{name}": Case(
+            Side(_CONSTRUCTED % (owner, f"S({took});"), f"{owned}::S({took}) {{}}"),
+            Side(
+                _CONSTRUCTED % (owner, f"S({took}); S({took}, int = 0);"),
+                f"{owned}::S({took}) {{}} {owned}::S({took}, int) {{}}",
+            ),
+            "",
+            f"({owned}(n::Q()), 3)",
+            "overload_ambiguity_introduced",
+        )
+        for name, owner, owned, took in (
+            ("by_value", "struct S {", "n::S", "Q"),
+            ("by_reference", "struct S {", "n::S", "const Q &"),
+            (
+                "in_a_class",
+                "struct O { struct S; }; struct O::S {",
+                "n::O::S",
+                "const Q &",
+            ),
+        )
+    },
+    # A virtual function of ``v2`` has another symbol than that of ``v1``.
+    **{
+        f"new_version_of_a_virtual_class_{name}": Case(
+            Side(_versions(("v1", _DISPATCHED)), _defined("v1")),
+            Side(
+                _versions(("v1", _DISPATCHED), ("v2", members)),
+                _defined("v1") + _defined("v2", members),
+            ),
+            "",
+            "n::make().g(n::make())",
+            kind,
+        )
+        for name, members, kind in (
+            ("declared_alike", _DISPATCHED, "func_added"),
+            (
+                "with_an_argument_more",
+                "virtual int g(const S &, int);",
+                "using_declaration_removed",
+            ),
+        )
+    },
     "new_version_beside_two_old_ones": Case(
         Side(
             "namespace n { namespace v1 { int g(); } inline namespace v2 { int g(); } }",

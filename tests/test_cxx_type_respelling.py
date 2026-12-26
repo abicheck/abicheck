@@ -144,8 +144,7 @@ def test_a_returned_type_changes_exactly_when_the_compiler_says_so(
         if (at in changed) is (answer == "1")
         and (answer == "1" or old_names[f"m{at}_"] != new_names[f"m{at}_"])
     ]
-    # Whether ``Item`` is the base's or the global one is not read from the bases.
-    assert wrong == ([("short", "Item")] if backend == "clang" else [])
+    assert not wrong
 
 
 #: What the class declares, the old member and the new member. Each pair is one
