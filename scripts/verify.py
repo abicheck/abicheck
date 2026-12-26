@@ -428,7 +428,7 @@ STEPS: tuple[Step, ...] = (
             "repo-facts",
             _pyscript("scripts/gen_repo_facts.py", "--check"),
             frozenset({PR, FULL}),
-            description="repo_facts.json freshness (test/example counts, version) — CLAUDE.md M1-4",
+            description="repo_facts.json freshness (example count, versions) — CLAUDE.md M1-4",
         ),
         Step(
             # G37 Phase 0. Two steps rather than one, because they fail for
