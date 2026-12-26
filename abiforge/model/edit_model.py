@@ -416,10 +416,6 @@ _ENUM_CLASSES: tuple[tuple[str, str], ...] = (
         "became_opaque",
         "the definition is withdrawn to an opaque declaration (its enumerators go)",
     ),
-    (
-        "declaration_text_only",
-        "the declaration is respelled; every value and the underlying type stay",
-    ),
 )
 
 #: Enum classes a construct cannot have, and the rule that excludes them.
@@ -490,10 +486,6 @@ VARIABLE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
             "became_inline",
             "the object becomes a C++17 inline variable, defined in the header "
             "with vague linkage",
-        ),
-        (
-            "declaration_text_only",
-            "the object's declaration is repeated or respelled; the object is the same",
         ),
     )
 )

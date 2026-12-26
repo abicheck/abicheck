@@ -27,6 +27,7 @@ from .declaration_equality import (
     same_function,
     same_record,
 )
+from .declared_scopes import function_name
 from .nominated_names import nominated_names
 from .scope_lookup import join_scope
 
@@ -182,6 +183,12 @@ def _moved(removed: Collection[str], old: AbiSnapshot, new: AbiSnapshot) -> set[
         # A key abicheck made for a constructor spells its class after a marker.
         return spelled.get(symbol, symbol).replace("__abicheck_ctor__", "::")
 
+    # Beside a deleted overload, a call may no longer reach the function; the
+    # removal stays for ``retained_names`` to judge.
+    refused = {
+        value.partition("\n")[0]
+        for value in keys.family_rows(tables[1] or {}, keys.DELETED).values()
+    }
     declared: dict[str, list[Function]] = {}
     for symbol, function in new.function_map.items():
         declared.setdefault(spell_new(written(symbol)), []).append(function)
@@ -190,6 +197,7 @@ def _moved(removed: Collection[str], old: AbiSnapshot, new: AbiSnapshot) -> set[
         for symbol, function in candidates.items()
         if len(found := declared.get(spell_old(written(symbol)), [])) == 1
         and same_function(function, found[0], tables, spell_old, spell_new)
+        and function_name(found[0]) not in refused
     }
 
 

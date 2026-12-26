@@ -35,7 +35,7 @@ def member_steps() -> list[Step]:
             "none",
             "the compiler declares the same copy operations and adds moves",
             sibling="cxx_copies_deleted",
-            constructs=("class",),
+            edit_classes=("special_member/move_added",),
             fixture="cxx_copies",
         ),
         Step(
@@ -49,7 +49,7 @@ def member_steps() -> list[Step]:
             "compile",
             kinds=("FUNC_DELETED INLINE_FUNCTION_REMOVED",),
             sibling="cxx_defaulted_copies_dropped",
-            constructs=("class",),
+            edit_classes=("special_member/copy_deleted",),
             fixture="cxx_copies",
         ),
         *(
@@ -64,7 +64,11 @@ def member_steps() -> list[Step]:
                 why,
                 kinds=kinds,
                 sibling=f"cxx_copies_{other}_behind_reference",
-                constructs=("class",),
+                edit_classes=(
+                    "special_member/move_added"
+                    if how == "dropped"
+                    else "special_member/copy_deleted",
+                ),
                 fixture="cxx_copies_behind_reference",
             )
             for how, members, breaks, why, kinds, other in (
@@ -104,7 +108,7 @@ def member_steps() -> list[Step]:
             "class by value",
             sibling="cxx_destructor_added_to_value_argument",
             verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-            constructs=("class",),
+            edit_classes=("special_member/dtor_removed",),
         ),
     ]
     plain = _holder("")
@@ -278,7 +282,14 @@ def member_steps() -> list[Step]:
                 why.replace("$", "S"),
                 kinds=("AGGREGATE_INITIALIZATION_LOST",) if breaks != "none" else (),
                 sibling=f"cxx_aggregate_{sibling}",
-                constructs=("class",),
+                edit_classes=(
+                    {
+                        "private_data_added": "struct/insert_tail_absorbed",
+                        "constructor_added": "special_member/ctor_first_added",
+                        "friend_added": "class/friend_class_added",
+                        "method_added": "method/method_added",
+                    }[name],
+                ),
                 fixture="cxx_aggregate",
             )
         )
@@ -297,7 +308,11 @@ def member_steps() -> list[Step]:
             "the class text is unchanged; a header use makes the compiler define "
             "what it already declared",
             sibling="cxx_default_constructor_deleted",
-            constructs=("class",),
+            edit_classes=(
+                "struct/record_added"
+                if name == "base_constructor"
+                else "inline_function/inline_added",
+            ),
             fixture="cxx_first_use",
             point={"use": name},
         )
@@ -326,7 +341,7 @@ def member_steps() -> list[Step]:
                 "DELETED_OVERLOAD_ADDED",
             ),
             sibling="cxx_first_use_of_default_constructor",
-            constructs=("class",),
+            edit_classes=("special_member/default_ctor_lost",),
             fixture="cxx_first_use",
         )
     )

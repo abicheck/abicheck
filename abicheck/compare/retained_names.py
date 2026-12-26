@@ -71,6 +71,8 @@ _RESPELLED = frozenset(
         ChangeKind.TYPEDEF_BASE_CHANGED,
     }
 )
+#: What comparing a moved class with its new self reports beside the slots.
+_PAIRED = frozenset({ChangeKind.TYPE_BASE_CHANGED, ChangeKind.TYPE_VTABLE_CHANGED})
 _SIGNATURES = frozenset(
     {
         ChangeKind.FUNC_PARAMS_CHANGED,
@@ -111,6 +113,7 @@ class _Retained:
         """What the removed name of *change* still names, or ``None``."""
         by_kind: dict[ChangeKind, Callable[[Change], str | None]] = {
             ChangeKind.TYPE_REMOVED: self._type,
+            **dict.fromkeys(_PAIRED, self._moved_type),
             ChangeKind.INLINE_FUNCTION_REMOVED: self._function,
             ChangeKind.VAR_REMOVED: self._variable,
             ChangeKind.CONSTANT_REMOVED: self._constant,
@@ -125,6 +128,11 @@ class _Retained:
             return None  # ``enum T``: the alias left behind takes no ``enum``.
         named = self._types.get(change.entity_id) if change.entity_id else None
         return self._sides.type_target(named or change.qualified_name or change.symbol)
+
+    def _moved_type(self, change: Change) -> str | None:
+        """As :meth:`_type`, for a class no declaration of its own name is left."""
+        target = self._type(change)
+        return None if target == change.symbol else target
 
     def _function(self, change: Change) -> str | None:
         function = self._old_functions.get(change.symbol)
@@ -404,7 +412,7 @@ def refine_retained_names(
 
     Mutates the matching changes in place and returns the same list.
     """
-    kinds = _RESPELLED | _REMOVALS | {ChangeKind.SYMBOL_RENAMED_BATCH}
+    kinds = _RESPELLED | _REMOVALS | _PAIRED | {ChangeKind.SYMBOL_RENAMED_BATCH}
     candidates = [
         change
         for change in changes

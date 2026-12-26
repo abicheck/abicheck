@@ -119,6 +119,11 @@ class Step:
 ENUMERATOR_VALUE_VERDICT = ("API_BREAK", "BREAKING")
 
 
+#: The class of an edit that changes only the text of a declaration whose
+#: construct has no class for that: a union, an enum, a data object.
+RESPELLED = ("typedef/respelled",)
+
+
 def pair(
     forward: Step, reverse_name: str, *, breaks: str, why: str, **changes: object
 ) -> tuple[Step, Step]:

@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from abiforge.model.common_edits import (
     ENUMERATOR_VALUE_VERDICT,
+    RESPELLED,
     Form,
     Seed,
     Step,
@@ -690,13 +691,14 @@ def _access_steps() -> list[Step]:
                 "a client that names the nested type is rejected",
                 kinds=("TYPE_ACCESS_CHANGED",),
                 sibling=f"cxx_nested_{kind}_became_public",
-                constructs=("class",),
+                edit_classes=("class/nested_type_removed",),
                 point={"nested": kind},
             ),
             f"cxx_nested_{kind}_became_public",
             breaks="none",
             why="a private nested type becomes nameable",
             kinds=("TYPE_ACCESS_WIDENED",),
+            edit_classes=("class/nested_type_added",),
         )
         out.append(
             Step(
@@ -708,7 +710,7 @@ def _access_steps() -> list[Step]:
                 "only derived classes can name the nested type",
                 kinds=("TYPE_ACCESS_CHANGED",),
                 sibling=f"cxx_nested_{kind}_became_public",
-                constructs=("class",),
+                edit_classes=("class/nested_type_removed",),
                 fixture=f"cxx_nested_{kind}_became_private",
                 point={"nested": kind},
             )
@@ -750,6 +752,13 @@ def _access_steps() -> list[Step]:
         "static_constant_retyped": "VAR_TYPE_CHANGED CONSTANT_CHANGED VAR_VALUE_CHANGED",
         "constructor_explicit": "CTOR_EXPLICIT_ADDED",
     }
+    classes = {
+        "inline_method_retyped": "method/return_retyped",
+        "inline_method_const": "method/const_added",
+        "nested_enum_renumbered": "enum/enumerator_values_swapped",
+        "static_constant_retyped": "static_member/static_member_retyped",
+        "constructor_explicit": "special_member/explicit_added",
+    }
     for name, (old, new, breaks) in members.items():
         ctor = "$::$() : v(0) {}" + (
             "\n$::$(int n) : v(n) {}" if name == "constructor_explicit" else ""
@@ -790,7 +799,7 @@ def _access_steps() -> list[Step]:
                     else ENUMERATOR_VALUE_VERDICT
                     if name == "nested_enum_renumbered" and label == "public"
                     else None,
-                    constructs=("class",),
+                    edit_classes=(classes[name],),
                     point={"member": name, "access": label},
                 )
             )
@@ -808,7 +817,7 @@ def _access_steps() -> list[Step]:
             "the member's pointer type changes; nothing was exported",
             kinds=("FUNC_STATIC_CHANGED INLINE_FUNCTION_REMOVED",),
             sibling="cxx_public_inline_method_const",
-            constructs=("class",),
+            edit_classes=("method/static_added",),
         )
     )
     return out
@@ -833,19 +842,19 @@ def _namespace_steps() -> list[Step]:
             "r = $_n::S(3);",
         ),
     }
-    construct = {
-        "struct": "struct",
-        "enum": "enum_class",
-        "function": "inline_function",
-        "constant": "header_constant",
-        "class_template": "template",
-        "function_template": "template",
-    }
     classes = {
         "struct": ("struct/declaration_text_only", "struct/record_removed"),
         "enum": ("enum_class/enum_added", "enum_class/enum_removed"),
+        "function": ("", "inline_function/inline_removed"),
+        "constant": ("", "variable/variable_removed"),
         "class_template": ("template/template_added", "template/template_removed"),
         "function_template": ("template/template_added", "template/template_removed"),
+    }
+    # A header-only function or constant leaves only what keeps its name.
+    keeps_name = {
+        "using_declaration": "using_declaration/entity_moved_with_using",
+        "using_directive": "using_declaration/using_directive_added",
+        "inline_namespace": "inline_namespace/inline_namespace_added",
     }
     gone = (
         "TYPE_REMOVED FUNC_REMOVED INLINE_FUNCTION_REMOVED VAR_REMOVED "
@@ -862,7 +871,7 @@ def _namespace_steps() -> list[Step]:
             "namespace $_n { using namespace $_m; }",
             "inline_namespace": f"namespace $_n {{ inline namespace v1 {{ {body} }} }}",
         }
-        kept, removed = classes.get(entity, ("", ""))
+        kept, removed = classes[entity]
         for how, header in keeps.items():
             out.append(
                 Step(
@@ -875,8 +884,7 @@ def _namespace_steps() -> list[Step]:
                     "symbol names it",
                     sibling=f"{fixture}_name_gone",
                     verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-                    constructs=(construct[entity],),
-                    edit_classes=(kept,) if kept else (),
+                    edit_classes=(kept or keeps_name[how],),
                     fixture=fixture,
                     point={"entity": entity, "kept_by": how},
                 )
@@ -891,8 +899,7 @@ def _namespace_steps() -> list[Step]:
                 "the old qualified name finds nothing",
                 kinds=gone,
                 sibling=f"{fixture}_kept_by_using_declaration",
-                constructs=(construct[entity],),
-                edit_classes=(removed,) if removed else (),
+                edit_classes=(removed,),
                 fixture=fixture,
                 point={"entity": entity, "kept_by": "nothing"},
             )
@@ -921,7 +928,7 @@ def _namespace_steps() -> list[Step]:
             "every v1 symbol stays; a rebuild picks v2",
             sibling="cxx_version_namespace_replaced",
             verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-            constructs=("inline_namespace",),
+            edit_classes=("inline_namespace/old_version_kept",),
             fixture="cxx_version_namespace",
         ),
         Step(
@@ -936,7 +943,7 @@ def _namespace_steps() -> list[Step]:
                 "FUNC_LIKELY_RENAMED",
             ),
             sibling="cxx_version_namespace_added_beside",
-            constructs=("inline_namespace",),
+            edit_classes=("inline_namespace/inline_namespace_bumped",),
             fixture="cxx_version_namespace",
         ),
     ]
@@ -971,7 +978,7 @@ def _namespace_steps() -> list[Step]:
             else (),
             sibling=f"cxx_version_namespace_{other}",
             verdict=None if breaks != "none" else ("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-            constructs=("inline_namespace",),
+            edit_classes=("inline_namespace/old_version_kept",),
             fixture="cxx_version_namespace_two_names",
         )
         for how, second, added, breaks, why, other in (
@@ -1053,7 +1060,7 @@ def _constant_steps() -> list[Step]:
                     "none",
                     "the constant expression has the same value and type",
                     sibling=f"{fixture}_changed",
-                    constructs=("header_constant",),
+                    edit_classes=("header_constant/macro_respelled",),
                     fixture=fixture,
                     point={"place": place, "spelling": how},
                 )
@@ -1072,7 +1079,7 @@ def _constant_steps() -> list[Step]:
                 ),
                 sibling=f"{fixture}_respelled_product",
                 verdict=("COMPATIBLE_WITH_RISK", "API_BREAK"),
-                constructs=("header_constant",),
+                edit_classes=("variable/initial_value_change",),
                 fixture=fixture,
                 point={"place": place, "spelling": "another_value"},
             )
@@ -1093,7 +1100,7 @@ def _constant_steps() -> list[Step]:
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED CONSTEXPR_VALUE_CHANGED",),
             sibling="cxx_constant_function_body_respelled",
             verdict=("COMPATIBLE_WITH_RISK", "API_BREAK"),
-            constructs=("header_constant",),
+            edit_classes=("inline_function/inline_body_changed",),
             fixture="cxx_constant_function",
         ),
         Step(
@@ -1104,7 +1111,7 @@ def _constant_steps() -> list[Step]:
             "none",
             "the function computes the same value",
             sibling="cxx_constant_function_body_changed",
-            constructs=("header_constant",),
+            edit_classes=("inline_function/inline_body_refactored",),
             fixture="cxx_constant_function",
         ),
     ]
@@ -1112,6 +1119,16 @@ def _constant_steps() -> list[Step]:
         "struct $ { enum { kSize = 4 }; };",
         "struct $ { static constexpr int kSize = 4; };",
     )
+    form_change = {
+        "enumerator_to_constexpr": (
+            "static_member/static_member_added",
+            "enum/enum_removed",
+        ),
+        "constexpr_to_enumerator": (
+            "static_member/static_member_removed",
+            "enum/enum_added",
+        ),
+    }
     use = "r = $::kSize;"
     for name, a, b in (
         ("enumerator_to_constexpr", enum, member),
@@ -1128,7 +1145,7 @@ def _constant_steps() -> list[Step]:
                 kinds=("PUBLIC_CONSTANT_FORM_CHANGED",),
                 sibling=f"cxx_member_constant_{name}_other_value",
                 verdict=("COMPATIBLE", "COMPATIBLE_WITH_RISK"),
-                constructs=("header_constant",),
+                edit_classes=form_change[name],
                 fixture=f"cxx_member_constant_{name}",
             ),
             Step(
@@ -1144,7 +1161,7 @@ def _constant_steps() -> list[Step]:
                 ),
                 sibling=f"cxx_member_constant_{name}",
                 verdict=ENUMERATOR_VALUE_VERDICT if a is enum else None,
-                constructs=("header_constant",),
+                edit_classes=form_change[name],
                 fixture=f"cxx_member_constant_{name}",
             ),
         ]
@@ -1160,7 +1177,7 @@ def _constant_steps() -> list[Step]:
             "changes",
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="cxx_version_string_added",
-            constructs=("header_constant",),
+            edit_classes=("variable/size_grows",),
             fixture="cxx_version_string",
         ),
         Step(
@@ -1173,7 +1190,7 @@ def _constant_steps() -> list[Step]:
             "references change",
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="cxx_version_string_added",
-            constructs=("header_constant",),
+            edit_classes=("variable/size_grows",),
             fixture="cxx_version_string",
         ),
         Step(
@@ -1184,7 +1201,7 @@ def _constant_steps() -> list[Step]:
             "none",
             "a second constant",
             sibling="cxx_version_string_grew",
-            constructs=("header_constant",),
+            edit_classes=("variable/variable_added",),
             fixture="cxx_version_string",
         ),
         Step(
@@ -1196,7 +1213,7 @@ def _constant_steps() -> list[Step]:
             "the constant's type is part of what sources see, and of nothing else",
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="cxx_constant_namespace_respelled_product",
-            constructs=("header_constant",),
+            edit_classes=("variable/size_grows",),
         ),
     ]
     linkages = {
@@ -1219,7 +1236,11 @@ def _constant_steps() -> list[Step]:
                 "the helper was never exported and keeps its name and signature",
                 sibling="cxx_helper_removed",
                 verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-                constructs=("inline_function",),
+                edit_classes=(
+                    "inline_function/constexpr_added"
+                    if b == "constexpr"
+                    else "inline_function/inline_body_refactored",
+                ),
                 fixture=f"cxx_helper_{a}",
                 point={"from": a, "to": b},
             )
@@ -1234,7 +1255,7 @@ def _constant_steps() -> list[Step]:
             "the name is gone",
             kinds=("INLINE_FUNCTION_REMOVED DECLARATION_RENAMED",),
             sibling="cxx_helper_inline_to_static_inline",
-            constructs=("inline_function",),
+            edit_classes=("inline_function/inline_removed",),
             fixture="cxx_helper_inline",
         )
     )
@@ -1254,7 +1275,7 @@ def _constant_steps() -> list[Step]:
                 "DECLARATION_RENAMED",
             ),
             sibling="cxx_helper_static_inline_to_constexpr",
-            constructs=("inline_function",),
+            edit_classes=("inline_function/became_function_object",),
         )
     )
     for before in ("constexpr", "inline"):
@@ -1270,7 +1291,7 @@ def _constant_steps() -> list[Step]:
                 kinds=("FUNC_BECAME_CONSTEVAL",),
                 sibling=f"cxx_{before}_function_gained_overload",
                 since=202002,
-                constructs=("inline_function",),
+                edit_classes=("inline_function/consteval_added",),
                 fixture=f"cxx_immediate_{before}",
                 point={"from": before},
             ),
@@ -1287,7 +1308,7 @@ def _constant_steps() -> list[Step]:
                 sibling=f"cxx_{before}_became_consteval",
                 verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
                 since=202002,
-                constructs=("inline_function",),
+                edit_classes=("inline_function/inline_added",),
                 fixture=f"cxx_immediate_{before}",
                 point={"from": before},
             ),
@@ -1373,7 +1394,7 @@ def _function_type_steps() -> list[Step]:
             "the suffix finds nothing",
             kinds=("INLINE_FUNCTION_REMOVED DECLARATION_RENAMED",),
             sibling="cxx_literal_operator_parameter_renamed",
-            constructs=("inline_function",),
+            edit_classes=("operator_function/literal_operator_removed",),
         ),
         Step(
             "cxx_decltype_operand_retyped",
@@ -1430,8 +1451,7 @@ def _function_type_steps() -> list[Step]:
             "none",
             "`signed` is `int`",
             sibling="cxx_unscoped_enum_became_unsigned",
-            constructs=("enum_fixed_underlying",),
-            edit_classes=("enum_fixed_underlying/declaration_text_only",),
+            edit_classes=RESPELLED,
             fixture="cxx_enum_sign",
         ),
         Step(
@@ -1456,8 +1476,7 @@ def _function_type_steps() -> list[Step]:
             "none",
             "a scoped enum's underlying type is int when none is written",
             sibling="cxx_scoped_enum_became_unsigned",
-            constructs=("enum_class",),
-            edit_classes=("enum_class/declaration_text_only",),
+            edit_classes=RESPELLED,
             fixture="cxx_scoped_enum_sign",
         ),
         *(

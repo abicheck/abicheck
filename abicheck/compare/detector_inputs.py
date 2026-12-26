@@ -725,6 +725,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         tolerates={
             "cxx_template_defaults": "without it an overload that gained a parameter or a pack keeps its API break, and an argument equal to its default stays spelled",
             "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
+            "cxx_concept_constraints": _LOOKUP,
+            "declarations.constants": _LOOKUP,
+            "resolved_slot_types": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,

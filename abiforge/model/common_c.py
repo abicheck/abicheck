@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from abiforge.model.common_edits import (
     ENUMERATOR_VALUE_VERDICT,
+    RESPELLED,
     Form,
     Seed,
     Step,
@@ -79,7 +80,7 @@ _SLOT_CLASSES = {
     "pointer_result": ("function/declaration_text_only", "function/return_retyped"),
     "field": ("struct/declaration_text_only", "struct/retype_grows"),
     "array_field": ("struct/declaration_text_only", "struct/retype_grows"),
-    "variable": ("variable/declaration_text_only", "variable/size_grows"),
+    "variable": (*RESPELLED, "variable/size_grows"),
     "callback_parameter": ("function/declaration_text_only", "function/param_retyped"),
 }
 
@@ -361,8 +362,7 @@ def _tag_steps() -> list[Step]:
                 "none",
                 "every constant keeps its name, scope and value",
                 sibling="c_unnamed_enum_constant_removed",
-                constructs=("enum",),
-                edit_classes=("enum/declaration_text_only",),
+                edit_classes=RESPELLED,
                 fixture="c_unnamed_enum",
             )
         )
@@ -433,7 +433,7 @@ def _tag_steps() -> list[Step]:
             "the member keeps its type and place under another name",
             kinds=("FIELD_RENAMED",),
             sibling="c_union_member_respelled",
-            constructs=("union",),
+            edit_classes=("union/union_member_renamed",),
             fixture="c_union_member",
         ),
         Step(
@@ -444,7 +444,7 @@ def _tag_steps() -> list[Step]:
             "none",
             "`signed int` is `int`",
             sibling="c_union_member_renamed",
-            constructs=("union",),
+            edit_classes=RESPELLED,
             fixture="c_union_member",
         ),
     ]
@@ -462,6 +462,15 @@ _MACROS: dict[str, tuple[str, str, str]] = {
     "cast": ("((int)1)", "((int)2)", "((int)(1))"),
     "sum": ("(4 + 1)", "(4 + 2)", "(4+1)"),
 }
+
+
+def _form_change(old: str, new: str) -> tuple[str, ...]:
+    """What a constant's declaration loses and gains when its form changes."""
+    if old == "macro":
+        return ("header_constant/macro_became_constant",)
+    gone = {"enumerator": "enum/enum_removed", "const": "variable/variable_removed"}
+    came = {"macro": "header_constant/macro_added", "const": "variable/variable_added"}
+    return (came[new], gone[old])
 
 
 def _constant_steps() -> list[Step]:
@@ -487,7 +496,7 @@ def _constant_steps() -> list[Step]:
                 kinds=("PUBLIC_MACRO_VALUE_CHANGED CONSTANT_CHANGED",),
                 sibling=f"{fixture}_respelled",
                 verdict=("API_BREAK", "BREAKING"),
-                constructs=("header_constant",),
+                edit_classes=("header_constant/macro_value_changed",),
                 fixture=fixture,
                 point={"shape": shape, "edit": "value"},
             ),
@@ -500,7 +509,7 @@ def _constant_steps() -> list[Step]:
                 "the constant expression has the same value",
                 sibling=f"{fixture}_changed",
                 verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-                constructs=("header_constant",),
+                edit_classes=("header_constant/macro_respelled",),
                 fixture=fixture,
                 point={"shape": shape, "edit": "spelling"},
             ),
@@ -525,7 +534,7 @@ def _constant_steps() -> list[Step]:
             kinds=("PUBLIC_MACRO_VALUE_CHANGED CONSTANT_CHANGED",),
             sibling="c_macro_added",
             verdict=("API_BREAK", "BREAKING"),
-            constructs=("header_constant",),
+            edit_classes=("header_constant/macro_value_changed",),
             point={"shape": "string", "edit": "value"},
         ),
         Step(
@@ -538,7 +547,7 @@ def _constant_steps() -> list[Step]:
             kinds=("PUBLIC_MACRO_VALUE_CHANGED CONSTANT_CHANGED",),
             sibling="c_macro_added",
             verdict=("API_BREAK", "BREAKING"),
-            constructs=("header_constant",),
+            edit_classes=("header_constant/macro_value_changed",),
             fixture="c_macro_lowercase",
             point={"shape": "lowercase", "edit": "value"},
         ),
@@ -551,7 +560,7 @@ def _constant_steps() -> list[Step]:
             "a client that names the macro does not compile",
             kinds=("PUBLIC_MACRO_REMOVED CONSTANT_REMOVED",),
             sibling="c_macro_added",
-            constructs=("header_constant",),
+            edit_classes=("header_constant/macro_removed",),
             fixture="c_macro_lowercase",
             point={"shape": "lowercase", "edit": "removed"},
         ),
@@ -564,7 +573,7 @@ def _constant_steps() -> list[Step]:
             "a new name beside the old one",
             sibling="c_macro_removed",
             verdict=("NO_CHANGE", "COMPATIBLE"),
-            constructs=("header_constant",),
+            edit_classes=("header_constant/macro_added",),
             fixture="c_macro_lowercase",
             point={"shape": "lowercase", "edit": "added"},
         ),
@@ -607,7 +616,13 @@ def _constant_steps() -> list[Step]:
                 verdict=("API_BREAK", "BREAKING")
                 if breaks != "none"
                 else ("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-                constructs=("header_constant",),
+                edit_classes=(
+                    "header_constant/macro_value_changed"
+                    if breaks != "none"
+                    else "header_file/include_added"
+                    if new.header.startswith("#include")
+                    else "header_constant/macro_respelled",
+                ),
                 fixture=fixture,
                 point={"shape": shape, "edit": how},
             )
@@ -669,7 +684,7 @@ def _constant_steps() -> list[Step]:
                 if lost
                 else f"c_constant_{old_form}_to_other_value",
                 verdict=None if lost else ("COMPATIBLE", "COMPATIBLE_WITH_RISK"),
-                constructs=("header_constant",),
+                edit_classes=_form_change(old_form, new_form),
                 fixture=f"c_constant_{old_form}",
                 point={"from": old_form, "to": new_form},
             )
@@ -694,7 +709,9 @@ def _constant_steps() -> list[Step]:
                 if old_form != "macro"
                 else "c_constant_macro_to_enumerator",
                 verdict=ENUMERATOR_VALUE_VERDICT if old_form == "enumerator" else None,
-                constructs=("header_constant",),
+                edit_classes=_form_change(
+                    old_form, "macro" if old_form != "macro" else "enumerator"
+                ),
                 fixture=f"c_constant_{old_form}",
                 point={"from": old_form, "to": "other_value"},
             )
@@ -734,7 +751,7 @@ def _constant_steps() -> list[Step]:
                     verdict=("COMPATIBLE", "COMPATIBLE_WITH_RISK") if same else None,
                     sibling=f"c_{label}_constant_to_"
                     + ("other_macro" if same else "macro"),
-                    constructs=("header_constant",),
+                    edit_classes=_form_change("const", "macro"),
                     fixture=f"c_constant_{label}",
                     point={"from": label, "to": suffix},
                 )
@@ -758,7 +775,7 @@ def _constant_steps() -> list[Step]:
             "no symbol exists",
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="c_version_string_added",
-            constructs=("header_constant",),
+            edit_classes=("variable/size_grows",),
             fixture="c_version_string",
         ),
         Step(
@@ -769,7 +786,7 @@ def _constant_steps() -> list[Step]:
             "none",
             "a second constant",
             sibling="c_version_string_grew",
-            constructs=("header_constant",),
+            edit_classes=("variable/variable_added",),
             fixture="c_version_string",
         ),
     ]
@@ -792,7 +809,7 @@ def _function_steps() -> list[Step]:
             "none",
             "old clients carry their own copy; new ones call the export",
             sibling="c_export_became_inline_helper",
-            constructs=("inline_function",),
+            edit_classes=("function/became_out_of_line",),
         ),
         "c_export_became_inline_helper",
         breaks="binary",
@@ -1107,8 +1124,7 @@ def _data_steps() -> list[Step]:
             "none",
             "the types are compatible (C17 6.7.6.2p6) and the object is the same",
             sibling="c_array_bound_dropped",
-            constructs=("variable",),
-            edit_classes=("variable/declaration_text_only",),
+            edit_classes=RESPELLED,
         ),
         "c_array_bound_dropped",
         breaks="source",
@@ -1238,8 +1254,7 @@ def _data_steps() -> list[Step]:
                 "none",
                 "a repeated declaration of the same object",
                 sibling=f"c_variable_alignment_{kind}_raised",
-                constructs=("variable",),
-                edit_classes=("variable/declaration_text_only",),
+                edit_classes=RESPELLED,
                 fixture=f"c_variable_alignment_{kind}",
                 point={"object": kind},
             ),
@@ -1339,7 +1354,7 @@ def _data_steps() -> list[Step]:
             "union already is; members and layout stay",
             sibling="c_union_gained_wide_member",
             verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-            constructs=("union",),
+            edit_classes=RESPELLED,
             fixture="c_transparent_union",
         ),
         Step(
@@ -1354,7 +1369,7 @@ def _data_steps() -> list[Step]:
                 "TYPE_FIELD_ADDED",
             ),
             sibling="c_union_became_transparent",
-            constructs=("union",),
+            edit_classes=("union/union_member_added_grows",),
             fixture="c_transparent_union",
         ),
     ]

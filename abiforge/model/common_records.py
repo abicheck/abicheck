@@ -279,7 +279,6 @@ CONTEXTS: tuple[Context, ...] = (
         "p->",
         "$_c::value",
         langs=_CXX,
-        construct="class",
     ),
     Context(
         "nested_class",
@@ -287,7 +286,6 @@ CONTEXTS: tuple[Context, ...] = (
         "p->in.",
         "$_c",
         langs=_CXX,
-        construct="class",
     ),
     Context(
         "base_class",
@@ -320,7 +318,6 @@ CONTEXTS: tuple[Context, ...] = (
         "",
         reached=False,
         langs=_CXX,
-        construct="class",
         accessors=Form(
             "unsigned long $_size(void);",
             "$::$() {{ static Impl v; v.x = 1; v.{Y} = 2; p_ = &v; }}\n"
@@ -388,6 +385,17 @@ _EDIT_CLASS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _edit_classes(construct: str, edit: BodyEdit) -> tuple[str, ...]:
+    if construct == "struct":
+        return (edit.edit_class,)
+    if construct == "union":
+        # The record is a member of the union: its size carries over.
+        resized = edit.edit_class == "struct/insert_tail_shifts"
+        how = "resized" if resized else "retyped_same_size"
+        return (f"union/union_member_{how}",)
+    return _EDIT_CLASS.get(construct, ())
+
+
 def included_accessors(short: str) -> str:
     """What the public header declares about the record it includes."""
     return ("void $_fill(struct $ *p);\nunsigned long $_size(void);").replace(
@@ -427,9 +435,7 @@ def record_steps(lang: str) -> tuple[Step, ...]:
                     kinds=edit.kinds if reached else (),
                     sibling=sibling,
                     constructs=(context.construct,),
-                    edit_classes=_EDIT_CLASS.get(context.construct, ())
-                    if context.construct != "struct"
-                    else (edit.edit_class,),
+                    edit_classes=_edit_classes(context.construct, edit),
                     fixture=tag,
                     point={"edit": edit.name, "context": context.name},
                 )

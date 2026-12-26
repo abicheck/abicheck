@@ -6,7 +6,7 @@ declarations that a client sees only because the public header includes theirs.
 
 from __future__ import annotations
 
-from abiforge.model.common_edits import Form, Step
+from abiforge.model.common_edits import RESPELLED, Form, Step
 
 _RETYPES: dict[str, tuple[Form, Form, Form, tuple[str, ...], str, str]] = {
     # slot -> (old, retyped, respelled, kinds, edit class, construct)
@@ -64,8 +64,9 @@ def included_steps(short: str) -> list[Step]:
                 "`signed int` is `int`; a parameter's name is a source risk at most",
                 sibling=f"{name}_retyped",
                 verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-                constructs=(construct,),
-                edit_classes=(f"{construct}/declaration_text_only",),
+                edit_classes=RESPELLED
+                if construct == "variable"
+                else (f"{construct}/declaration_text_only",),
                 fixture=name,
                 point={"slot": slot},
             ),

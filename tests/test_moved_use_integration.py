@@ -98,7 +98,7 @@ _EDITS = {
         "typedef enum { X = 1, Y = 2 } E;",
         "typedef enum { X = 1, Y = 3 } E;",
         "E; using b::X; using b::Y",
-        "static_assert(a::Y == 2);",
+        "int c() { return a::Y; }",
     ),
     "function_specialization": _changed(
         "template <class T> int f(T) { return 1; } "
@@ -166,7 +166,8 @@ MOVED = {
         f"struct Peer;\nnamespace a {{ {old} }}",
         f"struct Peer;\nnamespace b {{ {new} }}\nnamespace a {{ using b::{leaf}; }}",
         client,
-        SOURCE,
+        # An old program holds the old number of a named enumerator.
+        BINARY if name == "typedef_name_of_an_enum" else SOURCE,
     )
     for name, (old, new, leaf, client) in _EDITS.items()
 }

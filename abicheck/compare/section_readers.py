@@ -179,9 +179,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "inline_namespace": frozenset(["debug", "declarations"]),
     "integer_model": frozenset(["binary", "declarations"]),
     "kabi": frozenset(["binary"]),
-    "layout_descriptor": frozenset(
-        ["binary", "debug", "declarations", "graph", "types"]
-    ),
+    "layout_descriptor": frozenset(["debug", "declarations", "graph", "types"]),
     "long_double": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
@@ -318,7 +316,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "result_const": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
     ),
-    "source_names": frozenset(["binary", "debug", "declarations", "types"]),
+    "source_names": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "source_scopes": frozenset(["debug", "declarations", "provenance", "types"]),
     "debug_declarations": frozenset(["binary", "debug", "declarations"]),
     "module_reexports": frozenset(["debug"]),

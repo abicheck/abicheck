@@ -379,7 +379,7 @@ def _std_steps() -> list[Step]:
             "none",
             "the functor's text is unchanged; the container default-constructs it",
             sibling="cxx_functor_call_removed",
-            constructs=("class",),
+            edit_classes=("inline_function/inline_added",),
             fixture="cxx_std_functor",
         ),
         Step(
@@ -395,7 +395,7 @@ def _std_steps() -> list[Step]:
             "the object is no longer callable",
             kinds=("INLINE_FUNCTION_REMOVED FUNC_REMOVED DECLARATION_RENAMED",),
             sibling="cxx_functor_first_used_in_header",
-            constructs=("class",),
+            edit_classes=("operator_function/member_operator_removed",),
             fixture="cxx_std_functor",
         ),
         Step(
@@ -413,7 +413,7 @@ def _std_steps() -> list[Step]:
             "the type it stops naming",
             sibling="cxx_public_member_retyped_beside_std",
             verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
-            constructs=("class",),
+            edit_classes=("method/param_retyped",),
             fixture="cxx_std_private",
         ),
         Step(
@@ -428,7 +428,7 @@ def _std_steps() -> list[Step]:
             "a public member changes its representation",
             kinds=("TYPE_FIELD_TYPE_CHANGED",),
             sibling="cxx_private_method_left_std_list",
-            constructs=("class",),
+            edit_classes=("struct/retype_same_layout",),
             fixture="cxx_std_private",
         ),
     ]

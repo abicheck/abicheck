@@ -37,7 +37,6 @@ from .compare.declaration_removed_export_kept import finish_function_changes
 from .compare.declared_renames import declared_prefix_renames
 from .compare.edge_query import export_table_covered
 from .compare.elf_only_demangle import (
-    elf_only_demangled_name,
     prewarm_elf_only_demangling,
 )
 from .compare.enum_using import enum_import_changes
@@ -190,7 +189,6 @@ _UNKNOWN_TYPE = "?"
 # on refactor/diff-platform-per-format switches them to compare.public_surface.
 _reconciled_function_surfaces = reconciled_function_surfaces
 _should_filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols
-_elf_only_demangled_name = elf_only_demangled_name
 _prewarm_elf_only_demangling = prewarm_elf_only_demangling
 
 
@@ -203,9 +201,8 @@ def _check_inline_transitions(
     """Detect inline/non-inline transitions for functions present in both snapshots
     -- including a ctor/dtor pair only visible via ``iter_matched_function_pairs``.
 
-    Declined, not reported, when either side's ``is_inline`` is a stale header-backend
-    value (``inline`` fact family), which would surface as a spurious FUNC_BECAME_INLINE;
-    ``analysis_assurance_degraded_facts`` names the family.
+    Declined when either side's ``is_inline`` is a stale header-backend value;
+    ``analysis_assurance_degraded_facts`` names the ``inline`` fact family.
     """
     if not (
         family_reliable(old_snapshot, "inline")

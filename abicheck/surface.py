@@ -119,14 +119,11 @@ NEVER_FILTER_KIND_NAMES: frozenset[str] = frozenset(
         # The hygiene finding that *reports* an undocumented export. Since
         # ``policy.public_surface_closure._seed_undeclared_exports`` began
         # placing export-table-only symbols in ``all_symbols``, every other
-        # finding about such a symbol is demoted as ``not-exported`` -- so
-        # without this exemption the one finding explaining why they were
-        # demoted would be demoted with them. Same shape as the leak kinds
-        # above: its subject is by construction outside the public surface.
+        # finding about such a symbol is demoted as ``not-exported``, and this
+        # one, which explains why, must not be.
         "exported_not_public",
-        # Constants, C++20 constraints, explicit conditions and type access:
-        # ``symbol`` names no export or reachable type (an uninstantiated
-        # template has none), and all are recorded only from a PUBLIC_HEADER.
+        # ``symbol`` names no export or reachable type here, and all of these
+        # are recorded only from a PUBLIC_HEADER.
         "ctor_explicit_condition_changed",
         "type_access_changed",
         "type_access_widened",

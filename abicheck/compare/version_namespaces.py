@@ -59,6 +59,14 @@ class VersionedNames:
     def has_other_layout(self, name: str) -> bool:
         return self._target(name) is not None and self._other_type(self._whole, name)
 
+    def agrees(self, name: str) -> bool:
+        """Whether *name* finds one declaration, the same in every respect."""
+        return (
+            self._target(name) is not None
+            and not self.differs(name)
+            and not self.has_other_layout(name)
+        )
+
     def _target(self, name: str) -> str | None:
         """What *name* finds; ``None`` when that is nothing or ambiguous, which
         is a finding about the lookup itself."""

@@ -149,11 +149,14 @@ class OfferedNames:
             k: keys.decode_members(v) for k, v in self._rows(0, keys.HIDDEN, name)
         }
         own = {k: keys.decode_strings(v) for k, v in self._rows(0, keys.OWN, name)}
+        now = {k: keys.decode_strings(v) for k, v in self._rows(1, keys.OWN, target)}
         old = self.sides.old
         for leaf, value in self._rows(1, keys.HIDDEN, target):
             for member in keys.decode_members(value):
                 if (
                     member[0] == "function"
+                    # The class answers the same call with its own function.
+                    and member[3] not in now.get(leaf, ())
                     and not any(
                         self._same_member(m, member) for m in before.get(leaf, ())
                     )
