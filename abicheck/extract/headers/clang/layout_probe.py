@@ -45,7 +45,9 @@ def run_builtin_layout_dump(
     Returns ``None`` when the run itself fails or dumps nothing.
     """
     suffix = ".cpp" if force_cpp else ".c"
-    with tempfile.NamedTemporaryFile(suffix=suffix, mode="w", delete=False) as probe:
+    with tempfile.NamedTemporaryFile(
+        encoding="utf-8", suffix=suffix, mode="w", delete=False
+    ) as probe:
         probe_path = Path(probe.name)
     try:
         includes = "".join(f'#include "{h.resolve()}"\n' for h in resolved_headers)

@@ -117,7 +117,7 @@ def _dependency_rule(
     expected_header = " ".join(
         _ESCAPED_TARGET if target == QUOTED_TARGET else target for target in targets
     )
-    rule, *phony = depfile.read_text().replace("\\\n", " ").splitlines()
+    rule, *phony = depfile.read_text(encoding="utf-8").replace("\\\n", " ").splitlines()
     header, _, body = rule.partition(":")
     dependencies = body.split()
     system = profile.mode in ("-M", "-MD")

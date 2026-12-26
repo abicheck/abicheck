@@ -34,7 +34,9 @@ def declared_inline(source_location: str | None, name: str) -> bool:
     if not line_text.isdigit():
         return False
     try:
-        lines = Path(path_text).read_text(errors="replace").splitlines()
+        lines = (
+            Path(path_text).read_text(encoding="utf-8", errors="replace").splitlines()
+        )
     except OSError:
         return False
     line_no = int(line_text)

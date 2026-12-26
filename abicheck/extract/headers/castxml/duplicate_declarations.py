@@ -32,11 +32,16 @@ dependency-header shapes, and ``AbiSnapshot.index`` then warned
   ``swprintf.inl`` declares ``swprintf``/``vswprintf`` bound to the same asm
   name -- one symbol under two source names.
 
+* libstdc++ 16 calls ``std::move`` and ``__resize_and_overwrite`` with the
+  lambdas of ``std::to_string``. Such an instance has no symbol, so castxml
+  gives the bare name as its key, once per lambda.
+
 A group is collapsed to its first declaration (castxml document order, so the
 result is deterministic) only when *every* member is provably a dependency
 declaration -- in a toolchain/system header outside the public set
 (``location.decl_is_system_dependency``) -- and the members' signatures agree
-modulo cv-qualification (exception specification and variadicity equal). The
+modulo cv-qualification (exception specification and variadicity equal), or
+every member takes an unnamed class, which no other code can name. The
 source name is not compared: the shared key already names the one symbol. Anything else -- a member from the library's own
 headers (public, private or of unknown provenance), or signatures that
 genuinely conflict -- is left for the snapshot index, which still warns.
@@ -80,6 +85,10 @@ def _signature(
     )
 
 
+def _takes_an_unnamed_class(func: Function) -> bool:
+    return any("::(unnamed class)" in p.type for p in func.params)
+
+
 def is_benign_duplicate_group(
     funcs: Sequence[Function], dependency: Sequence[bool]
 ) -> bool:
@@ -90,6 +99,8 @@ def is_benign_duplicate_group(
     """
     if len(funcs) < 2 or not all(dependency):
         return False
+    if all(_takes_an_unnamed_class(f) for f in funcs):
+        return True
     first = _signature(funcs[0])
     return all(_signature(f) == first for f in funcs[1:])
 

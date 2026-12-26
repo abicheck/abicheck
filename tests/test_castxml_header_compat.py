@@ -116,12 +116,13 @@ def test_guards_activate_exactly_under_their_documented_conditions(
 def test_deducing_this_is_withdrawn_only_where_clang_refuses_it(
     tmp_path: Path, std: int | None, gnuc: int, castxml: bool
 ) -> None:
-    """``c++config.h`` as GCC 16 writes it: the macro is on in every C++ mode.
-    Clang takes explicit object parameters from C++23 on."""
+    """``c++config.h`` as GCC 16 writes it: the macro is on in every C++ mode
+    unless the compiler is Clang, which defines the feature macro from C++23 on."""
     config = tmp_path / "bits" / "c++config.h"
     config.parent.mkdir()
     config.write_text(
-        "#pragma once\n#define _GLIBCXX_EXPLICIT_THIS_PARAMETER 202110L\n"
+        "#pragma once\n#if __cpp_explicit_this_parameter || !defined(_GLIBCXX_CLANG)\n"
+        "# define _GLIBCXX_EXPLICIT_THIS_PARAMETER 202110L\n#endif\n"
     )
     pre = tmp_path / compat.PREAMBLE_FILENAME
     pre.write_text(compat.CASTXML_HEADER_PREAMBLE)
@@ -135,9 +136,16 @@ def test_deducing_this_is_withdrawn_only_where_clang_refuses_it(
     cmd += ["-x", "c++" if std else "c"]
     cmd += [f"-D__cplusplus={std}L"] if std else []
     cmd += ["-D__castxml__=1"] if castxml else []
+    if castxml and std is not None and std >= 202302:
+        cmd += ["-D__cpp_explicit_this_parameter=202110L"]
     out = subprocess.run([*cmd, str(use)], capture_output=True, text=True, check=True)
     refused = castxml and gnuc >= 16 and std is not None and std < 202302
     assert ("DEDUCES" in out.stdout) is (std is not None and not refused)
+
+
+def test_the_preamble_includes_nothing() -> None:
+    """A file it included would add its declarations to every header parsed."""
+    assert "#include" not in compat.CASTXML_HEADER_PREAMBLE
 
 
 # -- Nothing synthetic reaches a snapshot ------------------------------------

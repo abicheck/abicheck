@@ -34,6 +34,7 @@ from ...model.specialization_spelling import (
     canonical_specialization_spelling,
     specialized_template,
 )
+from ...policy.captured_type_identities import declared_slot_identities
 from ...type_reachability_spelling import stripped_signature_spelling
 
 
@@ -741,7 +742,15 @@ def directly_referenced_dependency_names(
         kept_spellings,
         typedef_alias_names,
     )
-    return _referenced_from_haystack(haystack, spelling_index)
+    # A slot's spelling can leave out defaulted template arguments the record's
+    # own name states (``vector<int>`` for ``std::vector<int, std::allocator<int>>``),
+    # so the identity the compiler resolved the slot to also names a candidate.
+    resolved = declared_slot_identities(kept_functions, kept_variables, kept_types)
+    resolved -= {candidate_spelling(t) for t in kept_types}
+    resolved -= {candidate_spelling(e) for e in kept_enums}
+    return _referenced_from_haystack(haystack, spelling_index) | (
+        resolved & set(identity_of.values())
+    )
 
 
 def name_matches(name: str, kept_identifiers: Container[str]) -> bool:

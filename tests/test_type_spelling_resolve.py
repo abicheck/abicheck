@@ -265,3 +265,72 @@ def test_as_written_specialization_needs_a_resolved_template_head() -> None:
     # The head `B` is not visible from `other::X`: no specialization fallback.
     r = _r("lib::B<lib::tag>", "lib::tag", "other::X")
     assert r.resolve("B<tag>", "other::X") == "B<tag>"
+
+
+@pytest.mark.parametrize(
+    ("spelling", "identity", "named"),
+    [
+        # The record states defaulted arguments the member leaves out.
+        ("vector<int>", "std::vector<int, std::allocator<int>>", True),
+        ("handle<>", "std::handle<std::closer>", True),
+        ("ring<Tag, 4>", "std::ring<lib::Tag, 4, std::pool>", True),
+        ("map<int,long>", "std::map<int, long, std::less<int>>", True),
+        # A different argument, a different template, or a missing argument.
+        ("vector<int>", "std::vector<long, std::allocator<long>>", False),
+        ("vector<int>", "std::list<int, std::allocator<int>>", False),
+        ("vector<int, Pool>", "std::vector<int>", False),
+        ("vector<int, Pool>", "std::vector<int, std::allocator<int>>", False),
+        # The template itself is not one of its specializations.
+        ("vector", "std::vector<int, std::allocator<int>>", False),
+    ],
+)
+def test_a_recorded_identity_may_state_defaulted_arguments(
+    spelling: str, identity: str, named: bool
+) -> None:
+    resolver = TypeResolver([_rec(identity)])
+    expected = identity if named else spelling
+    assert resolver.resolve(spelling, "Owner", (identity,)) == expected
+
+
+@pytest.mark.parametrize("scope", [None, "api::Owner", "detail::Owner"])
+@pytest.mark.parametrize("recorded", [True, False])
+def test_a_nested_specialization_is_not_the_slots_outer_type(
+    scope: str | None, recorded: bool
+) -> None:
+    """The slot records only its outer type; its argument has the same leaf."""
+    outer, inner = "api::Box<int, detail::Box<int>>", "detail::Box<int>"
+    names = [outer, inner] if recorded else [outer]
+    resolver = TypeResolver([_rec(name) for name in names])
+    assert resolver.resolve(inner, scope, (outer,)) == inner
+    assert resolver.resolve(outer, scope, (outer,)) == outer
+    assert resolver.resolve("api::Box<int>", scope, (outer,)) == outer
+
+
+@pytest.mark.parametrize(
+    ("spelling", "identity", "meant"),
+    [
+        ("api::Box<int>", "api::Box<int, api::Box<int, void>>", "api::Box<int, void>"),
+        ("Box<int>", "api::Box<int, api::Box<int, void>>", "api::Box<int, void>"),
+        (
+            "Box<int>",
+            "api::Box<int, api::Box<int, api::Box<int, void>>>",
+            "api::Box<int, void>",
+        ),
+        ("Box<int>", "api::Map<long, api::Box<int, void>>", "api::Box<int, void>"),
+        (
+            "Box<int>",
+            "api::Box<int, api::Box<long, void>>",
+            "api::Box<int, api::Box<long, void>>",
+        ),
+        # Two arguments fit: no guess.
+        ("Box<int>", "api::Map<api::Box<int, A>, api::Box<int, B>>", None),
+    ],
+)
+@pytest.mark.parametrize("recorded", [True, False])
+def test_an_abbreviated_spelling_names_the_innermost_match(
+    spelling: str, identity: str, meant: str | None, recorded: bool
+) -> None:
+    names = {identity, *([meant] if meant and recorded else [])}
+    resolver = TypeResolver([_rec(name) for name in names])
+    want = meant if meant in names else spelling
+    assert resolver.resolve(spelling, "api::Owner", (identity,)) == want
