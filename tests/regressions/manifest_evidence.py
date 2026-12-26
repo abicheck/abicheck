@@ -1024,10 +1024,13 @@ EVIDENCE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_template_default_header_backends.py",
             "tests/test_sycl_source_replay.py",
             "tests/test_sycl_icpx.py",
+            # Exported members the source replay dropped for their access.
+            "tests/test_non_public_member_exports.py",
         ),
         public_surfaces=("cli",),
         axes={
             "family": (
+                "non_public_member",
                 "template",
                 "override",
                 "virtual_dispatch",
