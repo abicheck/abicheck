@@ -17,6 +17,7 @@ from __future__ import annotations
 import itertools
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -163,7 +164,10 @@ def test_anonymous_member_with_an_unknown_inner_offset_is_failed(monkeypatch) ->
         attributes = {"DW_AT_type": object()}
 
         def iter_children(self):  # type: ignore[no-untyped-def]
-            return iter([_Die()])
+            return iter([_Named()])
+
+    class _Named(_Die):
+        attributes = {"DW_AT_name": SimpleNamespace(value=b"a")}
 
     class _Union(_Die):
         tag = "DW_TAG_union_type"
