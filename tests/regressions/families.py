@@ -85,6 +85,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_bundle_signature_dwarf_conventions.py",
                 "tests/test_source_replay_validation.py",
                 "tests/test_sycl_source_replay.py",
+                # The language of a header neither release declares.
+                "tests/test_common_header_language.py",
             ),
         ),
         Family(

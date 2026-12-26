@@ -315,7 +315,8 @@
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
       "abicheck/extract/headers/sysinc.py": "60843f1fff2a3cd7bd5fb656d753ee8f9f53af662ffca0843ab7b3661daeee92",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
-      "abicheck/extract/headers/toolchain.py": "3f682b193ded07219fc749a77940dfff014b54dd8411e9b9677fec4611c628a1",
+      "abicheck/extract/headers/toolchain.py": "a6ace1e979a6f5ede2b62a3754bc502f10200805578ecae42f52ea866c6a9b6b",
+      "abicheck/extract/headers/undecided_language.py": "23666c64bbc7ffa4870cc176c5180b93f319f5f52784e8b89ed8f9c95987820b",
       "abicheck/extract/headers/unnamed_enums.py": "93e86819f0c6fc315eef184cb4f429950966707bacf89593ee9b9a3de2c16552",
       "abicheck/extract/headers/using_enum.py": "5d99d7b3ccdfff2a6930e4ac711136640394d6563d3ea99f9f6f73e0b698da62",
       "abicheck/extract/library_export_facts.py": "02f4f9bdc8ed4ec7215c3f40e4d4183e695d304c44f0ccaa44ec4cd18b72a927",
@@ -402,10 +403,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "50f2e242b30751edadab1ac5ac5a184e67f02082df1c4f80fa0e4aa69b4adfe6",
+    "fingerprint": "65bd8a5f93ea3ef20d58560d69c845155ab6305c13956e7fa75a32fb71969e76",
     "generation": 150,
     "pending_release": true,
-    "reason": "A large header set's stored clang AST has its named specializations completed whichever pass read it first. Read parameters of LTO instances, record return_by_value in the GCC backend, take packed bit-field layout from DWARF when header and binary compilers differ, and let CastXML read GCC 16's standard headers. Keep the members of an unnamed aggregate that carries an attribute in clang. Source-name rows for inline namespaces, friend classes and more contract attributes, on both backends and for C; CastXML drops implicit members of private nested classes. Inline reach reads default arguments, default member initializers, variable initializers and in-class friend bodies; CastXML records an empty reach when the headers hold no code. The Clang backend finds a result's typedef in the base classes. The header graph records the bodies of inline functions, and public macros carry their definitions. Record friend function templates and the friends of class templates, the layout of a class in an inline namespace beside its namesake, the members CastXML hides of a private class that a public member hands out, attributes behind the macros of sys/cdefs.h, and the heads, layouts, instances and specializations of templates; conditional explicit specifiers of member templates and partial specializations. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates. Rows for private classes a member hands out, noexcept in template heads, equality bounds, sizeof as a constant and the parameters that auto invents. Rows for nodiscard types and typedef attributes, and the DWARF typedefs of the stored signatures. Preserve ordinary qualified aliases and resolve proven unary transforms in CastXML. Leave record alignment undecided for a dump given -fpack-struct."
+    "reason": "a dump records the same facts for the same inputs; only compare, when it reads a second time a side whose language nothing decides, asks for C++"
   },
   "resolver": {
     "files": {
@@ -424,13 +425,13 @@
       "abicheck/type_reachability.py": "1fe18d38eef5ebed444a3aac59247f72bbef677755652be333cb631dceaeb0c2",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "dd78a27863197424d092cb9b48f0acc39b010039b57deeebe7eb576f897a904a",
+      "abicheck/workflows/compare/resolve.py": "6a04776c5bcb0c1653e115bf0999de1bfb7625a3e60fcfc591f1a188b20d2927",
       "abicheck/workflows/elf_dependency_resolver.py": "5aec302027f2a4693a855dec58cf57d30bea8363e3f859a4b3a517ba167fff4e"
     },
-    "fingerprint": "0aba158a6bbb1b136bd5b8a0d804e50e2c55f260456be34b85c99faa56fc0a2e",
+    "fingerprint": "21830b7bc81f81a44240390f79441de386ce47680d1b136181fe973a2d9960fd",
     "generation": 10,
     "pending_release": true,
-    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots. Constructor export matching compares variadic parameters. Graph reconciliation compares files relative to each side's source root and symbols by the name they declare. The error type for an unreadable root or dependency changed. Cross-tier evidence proofs are resolved together. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates."
+    "reason": "compare may resolve one side a second time in the language of the other; what one resolution derives is unchanged"
   },
   "source": {
     "files": {
