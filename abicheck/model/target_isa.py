@@ -33,6 +33,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .execution_cache import memoized
+from .producer_switches import producer_words
 
 __all__ = [
     "LEVEL_FEATURES",
@@ -169,7 +170,7 @@ def parse_producer_target_isa(producer: str | None) -> TargetIsa | None:
     """
     if not producer:
         return None
-    toks = producer.split()
+    toks = producer_words(producer)
     arch: str | None = None
     for tok in toks:
         for prefix in _ARCH_FLAGS:

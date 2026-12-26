@@ -415,118 +415,117 @@ def _from_head(change: Change) -> bool:
     return str(change.old_value).startswith("<")
 
 
-def _by_position(name: str) -> str:
-    """*name* with its parameters spelled as the ``TEMPLATE_MEMBERS`` rows do."""
-    for spelled in _PARAMETERS:
-        name = name.replace(spelled, "type-param-")
+def _positional(name: str) -> str:
+    """*name* with its parameters spelled as a specialization's row does."""
+    for parameter in _PARAMETERS:
+        name = name.replace(parameter, "type-param-")
     return name
+
+
+def _record_spelling(name: str) -> str:
+    """*name* of a record with its type parameters spelled as the row does. One
+    with a value parameter stays apart: only its record says whether a contract
+    reaches the pattern, so its findings are kept beside the row's."""
+    return name.replace("type-parameter-0-", "type-param-")
 
 
 def _patterns_around(change: Change) -> Iterator[str]:
     """The partial specializations *change*'s entity is or sits in, spelled as
     the rows spell them."""
     if (entity := change.entity_id) is None:
+        # A row finding names its class, or a member of it, in the symbol.
+        owner = change.symbol.partition("(")[0]
+        while "-parameter-" in owner:
+            yield _positional(owner)
+            owner = owner.rpartition("::")[0]
         return
     path = [*scope_names(entity.scope), entity.leaf_name or ""]
     for index, name in enumerate(path):
         if "type-parameter-" in name:
-            yield "::".join((*path[:index], _by_position(name)))
+            yield "::".join((*path[:index], _record_spelling(name)))
 
 
-def _class_rows(snap: AbiSnapshot, name: str) -> dict[str, set[str]]:
-    """The partial specializations of *name* with a ``TEMPLATE_CLASS`` row."""
-    table = keys.family_rows(snap.cxx_source_names or {}, keys.TEMPLATE_CLASS)
-    return {
-        _by_position(full): set(_row_fields(row))
-        for full, row in table.items()
-        if full.partition("<")[0] == name and "-parameter-" in full
-    }
+def _is_pattern_of(full: str, name: str) -> bool:
+    return full.partition("<")[0] == name and "-parameter-" in full
 
 
-def _pattern_records(snap: AbiSnapshot, name: str) -> dict[str, set[str]]:
-    """The partial specializations of *name* with a record."""
-    return {
-        _by_position(full): {member.name for member in record.fields}
-        for record in snap.declarations.types
-        if (full := record.qualified_name or record.name).partition("<")[0] == name
-        and "-parameter-" in full
-    }
+def _field_names(row: str) -> set[str]:
+    """The fields of a ``TEMPLATE_CLASS`` row."""
+    return {field[0] for field in json.loads(row)[1]}
 
 
-def _written_otherwise(
-    snap: AbiSnapshot, name: str, listed: Mapping[str, set[str]]
-) -> dict[str, str]:
-    """Patterns of the template *name* in *listed* -> their members row, where
-    the two spell an argument differently: ``enable_if_t<...>`` is
-    ``enable_if<...>::type``, and ``is_same_v<...>`` is ``is_same<...>::value``.
+def _written_otherwise(snap: AbiSnapshot, name: str) -> dict[str, str]:
+    """Pattern records and class rows of the template *name* -> the row of the
+    specialization, where that one resolved an alias: ``enable_if_t<...>`` is
+    ``enable_if<...>::type``.
 
-    Such a pair is told by elimination: the only members row not in *listed*
-    whose members include every field of the pattern.
+    Such a pair is told by elimination: the only row none of them spells whose
+    members include every field.
     """
-    rows = keys.decode_member_names(
-        (snap.cxx_source_names or {}).get(keys.TEMPLATE_MEMBERS + name)
-    )
+    table = snap.cxx_source_names or {}
+    rows = keys.decode_member_names(table.get(keys.TEMPLATE_MEMBERS + name))
     patterns = {
         f"{name}<{arguments}>": set(members)
         for arguments, members in rows.items()
         if keys.is_partial(arguments)
     }
+    records = {
+        _record_spelling(full): {member.name for member in record.fields}
+        for record in snap.declarations.types
+        if _is_pattern_of(full := record.qualified_name or record.name, name)
+    }
+    classes = {
+        _positional(full): _field_names(body)
+        for full, body in keys.family_rows(table, keys.TEMPLATE_CLASS).items()
+        if _is_pattern_of(full, name)
+    }
     out = {}
-    for spelled in listed.keys() - patterns.keys():
-        found = [
-            pattern
-            for pattern in patterns.keys() - listed.keys()
-            if listed[spelled] <= patterns[pattern]
-        ]
-        if len(found) == 1:
-            out[spelled] = found[0]
+    for spellings in (records, classes):
+        for spelled in spellings.keys() - patterns.keys():
+            found = [
+                pattern
+                for pattern in patterns.keys() - spellings.keys()
+                if spellings[spelled] <= patterns[pattern]
+            ]
+            if len(found) == 1:
+                out[spelled] = found[0]
     return out
 
 
-def _restates(change: Change, laid_out: set[str], reported: set[str]) -> bool:
-    """Whether the row finding *change* is a reported specialization's edit.
-
-    *laid_out* are the reported ones graded as a layout change: a storage
-    finding is dropped only where its grade is kept."""
-    if change.entity_id is not None or not _is_specialization(change):
+def _is_stronger(change: Change, stated: Verdict | None) -> bool:
+    """Whether the row finding *change* says what a specialization's finding
+    graded *stated* does not: that one speaks of storage and lost members."""
+    if change.entity_id is not None or change.kind not in _CLASSES:
         return False
-    name = _by_position(change.symbol)
-    return (
-        name in laid_out
-        if change.kind in _STORAGE
-        else (change.kind is ChangeKind.FIELD_RENAMED and name in reported)
-    )
+    return change.kind not in _STORAGE or stated is Verdict.API_BREAK
 
 
 def _without_restated_patterns(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without other findings of a reported partial specialization."""
-    selected = {
-        change.symbol: change.effective_verdict is Verdict.BREAKING
+    reported = {
+        change.symbol: change.effective_verdict
         for change in changes
         if change.kind is ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED
         and "type-param-" in change.symbol
     }
-    if not selected:
+    if not reported:
         return changes
-    records, rows = set(selected), set(selected)
-    for name in {symbol.partition("<")[0] for symbol in selected}:
+    for name in {symbol.partition("<")[0] for symbol in reported}:
         for side in (old, new):
-            for reported, listed in (
-                (records, _pattern_records(side, name)),
-                (rows, _class_rows(side, name)),
-            ):
-                for spelled, pattern in _written_otherwise(side, name, listed).items():
-                    if pattern in selected:
-                        reported.add(spelled)
-                        selected.setdefault(spelled, selected[pattern])
-    laid_out = {name for name in rows if selected[name]}
+            for spelled, pattern in _written_otherwise(side, name).items():
+                if pattern in reported:
+                    reported.setdefault(spelled, reported[pattern])
     return [
         change
         for change in changes
-        if not records.intersection(_patterns_around(change))
-        and not _restates(change, laid_out, rows)
+        if change.kind is ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED
+        or all(
+            _is_stronger(change, reported[pattern])
+            for pattern in _patterns_around(change)
+            if pattern in reported
+        )
     ]
 
 

@@ -126,6 +126,7 @@ def test_sync_writes_then_drops_the_fact() -> None:
 def test_a_blocked_binary_section_is_left_alone() -> None:
     snap = AbiSnapshot(library="x", version="1", binary_sha256=_DIGEST)
     snap.unreadable_sections = [("binary", "newer section version")]
+    snap.wire_extensions = WireExtensions()  # as a loaded snapshot has
     sync_model_extension_facts(snap)
     assert BINARY_SHA256.name not in _stored(snap)
 

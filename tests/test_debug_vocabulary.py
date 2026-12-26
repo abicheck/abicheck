@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from itertools import product
+from dataclasses import replace
+from itertools import combinations, product
 
 import pytest
 
@@ -17,9 +18,13 @@ from abicheck.model.debug_vocabulary import (
     DEFINITIONS,
     without_scopes,
 )
-from abicheck.model.identity import entity_id_for_typedef
+from abicheck.model.identity import entity_id_for_type, entity_id_for_typedef
 from abicheck.model.semantic_ir_legacy_adapter import (
     assert_snapshot_semantic_ir_consistent,
+)
+from abicheck.model.semantic_ir_record_layout import (
+    entity_layout,
+    with_restated_record_layout,
 )
 from abicheck.model.undefined_records import UNDEFINED_RECORDS_KEY
 
@@ -143,6 +148,76 @@ def test_a_left_out_alias_leaves_every_table_of_the_side(
         assert set(view.declarations.typedef_entity_ids) == set(shared)
         assert_snapshot_semantic_ir_consistent(view)
     assert set(full.declarations.typedef_entity_ids) == set(shared + "xyz")
+
+
+def _with_typedefs(names: str, **provenance: object) -> AbiSnapshot:
+    targets = dict.fromkeys(names, "int")
+    ids = {name: entity_id_for_typedef((), name) for name in names}
+    snap = AbiSnapshot(
+        library="l",
+        version="1",
+        typedefs=targets,
+        typedef_entity_ids=ids,
+        semantic_ir=normalize_header_ast(
+            types=(),
+            enums=(),
+            typedefs_qualified=targets,
+            typedef_entity_ids=ids,
+            producer="dwarf",
+        ),
+    )
+    snap.dump_provenance = provenance or None
+    return snap
+
+
+@pytest.mark.parametrize(
+    "gone", [set(c) for n in range(1, 4) for c in combinations("ABC", n)]
+)
+def test_a_side_without_some_typedefs_can_still_be_rebuilt(gone: set[str]) -> None:
+    """A typedef leaves with its identity, so a later step may copy the side."""
+    full = _with_typedefs("ABC")
+    silent = _with_typedefs(
+        "".join(sorted(set("ABC") - gone)), **{UNDEFINED_RECORDS_KEY: sorted(gone)}
+    )
+    view, _ = without_one_sided_definitions(full, silent)
+    rebuilt = replace(view)
+    kept = set("ABC") - gone
+    assert set(rebuilt.declarations.typedefs) == kept
+    assert set(rebuilt.declarations.typedef_entity_ids) == kept
+    assert {o.entity_id.leaf_name for o in rebuilt.semantic_ir.occurrences} == kept
+
+
+@pytest.mark.parametrize("before", [(64, 32), (64, None), (None, None)])
+@pytest.mark.parametrize("after", [(192, 64), (64, 64), (192, 32), (8, 8)])
+def test_a_restated_record_carries_its_whole_layout(before, after) -> None:
+    """The size of one definition may not stand beside the alignment of another."""
+
+    def record(layout: tuple[int | None, int | None]) -> RecordType:
+        size, align = layout
+        return RecordType(
+            name="S",
+            kind="struct",
+            size_bits=size,
+            alignment_bits=align,
+            entity_id=entity_id_for_type((), "S"),
+        )
+
+    old, new = record(before), record(after)
+    snap = AbiSnapshot(
+        library="l",
+        version="1",
+        types=[old],
+        semantic_ir=normalize_header_ast(
+            types=[old],
+            enums=(),
+            typedefs_qualified={},
+            typedef_entity_ids={},
+            producer="dwarf",
+        ),
+    )
+    restated = with_restated_record_layout(snap.semantic_ir, [old], [new])
+    (entity,) = restated.occurrences.values()
+    assert tuple(fact.value for fact in entity_layout(entity)) == after
 
 
 @pytest.mark.parametrize(

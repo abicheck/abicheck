@@ -68,7 +68,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from .._compiler_options import split_gcc_options
-from ..dwarf_utils import attr_int, decode_member_location, resolve_type_die
+from ..dwarf_utils import (
+    attr_int,
+    decode_member_location,
+    resolve_type_die,
+    unit_producer,
+)
 from ..model.fact import Fact
 from .dwarf_abi_fact import dwarf_fundamental, dwarf_type_abi_fact
 
@@ -229,11 +234,9 @@ def _packs_records(cu: Any) -> bool:
     if _BUILD_PACKS.get():
         return True
     try:
-        producer = cu.get_top_DIE().attributes.get("DW_AT_producer")
+        return "-fpack-struct" in unit_producer(cu.get_top_DIE())
     except Exception:  # noqa: BLE001 - the walk meets and reports the defect
         return False
-    raw = b"" if producer is None else producer.value
-    return (b"-fpack-struct" if isinstance(raw, bytes) else "-fpack-struct") in raw
 
 
 def record_alignment(die: Any) -> int:
@@ -272,18 +275,16 @@ def _extends_alignment(cu: Any) -> bool | None:
     """:func:`_states_alignments` for a unit before DWARF 5 that names its
     producer, ``None`` for one that does not."""
     attributes = cu.get_top_DIE().attributes
-    producer = attributes.get("DW_AT_producer")
-    if producer is None:
-        return None
-    raw = producer.value
-    name = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
-    if name.startswith(_ASSEMBLY):
-        return None  # declares nothing
+    name = unit_producer(cu.get_top_DIE())
+    if not name or name.startswith(_ASSEMBLY):
+        return None  # says nothing, or declares nothing
     gnu = _GNU.match(name)
     if gnu is not None:
         return (
-            int(gnu[1]) >= 8 and " -g" in name and "-gstrict-dwarf" not in name.split()
+            int(gnu[1]) >= 7 and " -g" in name and "-gstrict-dwarf" not in name.split()
         )
+    if "clang" in name and " -grecord-" in name:
+        return "-gstrict-dwarf" not in name.split()
     language = attributes.get("DW_AT_language")
     return "clang" in name and language is not None and language.value in _LANGUAGES_5
 

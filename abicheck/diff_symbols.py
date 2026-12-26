@@ -55,12 +55,11 @@ from .compare.function_lifecycle import (
     deletion_kind,
     inline_changes,
     is_deleted,
+    paired_identity,
 )
 from .compare.function_pair import compare_function_pair as _check_function_signature
 from .compare.function_removal import check_removed_function
-from .compare.function_signature import (
-    function_signature_index,
-)
+from .compare.function_signature import function_signature_index
 from .compare.header_overloads import default_views, is_header_pattern
 from .compare.naming_conventions import PREFIX_RENAME
 from .compare.parameter_facts import (
@@ -224,7 +223,7 @@ def _check_inline_transitions(
             f_old.name,
             old_index.entity_for(f_old),
             new_index.entity_for(f_new),
-            entity_id=f_old.entity_id or f_new.entity_id,
+            entity_id=paired_identity(f_old, f_new),
             still_exported=None if new_exported is None else mangled in new_exported,
         )
     return changes

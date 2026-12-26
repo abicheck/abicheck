@@ -93,26 +93,25 @@ def elfv2(size: int, pieces: list[Piece], _union: bool) -> Convention:
     return (*found, pieces[0].kind)
 
 
-def _flattened(float_bits: int) -> Rule:
+def _flattened(float_bits: int, word: int = 64) -> Rule:
     """The RISC-V and LoongArch hard-float rule: one or two scalars, at least
     one of them floating, each travel in a register of their own kind. Neither
     compiler counts a pointer as an integer here."""
 
     def rule(size: int, pieces: list[Piece], union: bool) -> Convention:
-        if size > 128:
-            return ("memory",)
+        otherwise = _MEMORY if size > 2 * word else _GENERAL
         if union or len(pieces) > 2:
-            return _GENERAL
+            return otherwise
         if any(p.kind == "FLOAT" and p.size < 32 for p in pieces):
             return None  # only with the half-precision extension
         kinds = [p.kind for p in pieces]
         fits = all(
-            p.size <= (float_bits if p.kind == "FLOAT" else 64)
+            p.size <= (float_bits if p.kind == "FLOAT" else word)
             and p.kind in ("FLOAT", "INTEGER")
             for p in pieces
         )
         if not fits or "FLOAT" not in kinds:
-            return _GENERAL
+            return otherwise
         return ("each", *kinds)
 
     return rule
@@ -204,13 +203,23 @@ def _undecided_overlap(rule: Rule) -> Rule:
     return checked
 
 
-_FLATTENED = {bits: _undecided_overlap(_flattened(bits)) for bits in (32, 64)}
-_S390X = _undecided_overlap(s390x)
+#: By the width of a floating register and of a general one.
+_FLATTENED = {
+    (bits, word): _undecided_overlap(_flattened(bits, word))
+    for bits in (32, 64)
+    for word in (32, 64)
+}
+_S390X = ByUse(_undecided_overlap(s390x), _in_memory)
 _MIPS_N64 = ByUse(_undecided_overlap(_mips_argument), _undecided_overlap(_mips_result))
 _SPARC_V9 = ByUse(_undecided_overlap(_sparc(128)), _undecided_overlap(_sparc(256)))
 _ELFV1 = ByUse(_undecided_overlap(_elfv1_argument), _in_memory)
 #: Targets that pass every aggregate of one size in one place.
-_UNIFORM = {("EM_386", 32), ("EM_ARM", 32), ("EM_RISCV", 64), ("EM_LOONGARCH", 64)}
+_UNIFORM = {
+    *(("EM_386", 32), ("EM_ARM", 32), ("EM_RISCV", 64), ("EM_LOONGARCH", 64)),
+    # Soft-float RV32, MIPS o32, and two that take every aggregate by address.
+    *(("EM_RISCV", 32), ("EM_MIPS", 32), ("EM_PPC", 32)),
+    *(("EM_SPARC", 32), ("EM_SPARC32PLUS", 32)),
+}
 _MACHO: dict[str, Rule | str] = {
     "X86_64": "sysv",
     "ARM64": aapcs64,
@@ -229,21 +238,23 @@ def rule_of(snap: AbiSnapshot) -> Rule | ByUse | str | None:
         return _MACHO.get(cpu)
     flags = elf.e_flags
     target = (elf.machine, elf.elf_class)
-    if target == ("EM_X86_64", 64):
+    if elf.machine == "EM_X86_64":  # x32 classifies its aggregates the same way
         return "sysv"
-    if target == ("EM_AARCH64", 64):
+    if elf.machine == "EM_AARCH64":
         return aapcs64
     if target == ("EM_ARM", 32) and flags & 0x400:  # EF_ARM_ABI_FLOAT_HARD
         return aapcs_vfp
     if target == ("EM_PPC64", 64) and flags & 3 == 2:  # EF_PPC64_ABI
         return elfv2
-    if target == ("EM_RISCV", 64) and flags & 6 in (2, 4):  # EF_RISCV_FLOAT_ABI
-        return _FLATTENED[32 if (flags & 6) == 2 else 64]
+    if elf.machine == "EM_RISCV" and flags & 6 in (2, 4):  # EF_RISCV_FLOAT_ABI
+        return _FLATTENED[32 if (flags & 6) == 2 else 64, elf.elf_class]
     if target == ("EM_LOONGARCH", 64) and flags & 7 in (2, 3):
-        return _FLATTENED[32 if flags & 7 == 2 else 64]
-    if target == ("EM_S390", 64):
+        return _FLATTENED[32 if flags & 7 == 2 else 64, 64]
+    if elf.machine == "EM_S390":
         return _S390X
-    if target == ("EM_MIPS", 64):
+    if target == ("EM_MIPS", 64) or (
+        target == ("EM_MIPS", 32) and flags & 0x20  # EF_MIPS_ABI2: n32
+    ):
         return _MIPS_N64
     if target == ("EM_SPARCV9", 64):
         return _SPARC_V9

@@ -273,6 +273,11 @@ def _specialized(spelled: str, listed: str, *fields: str) -> AbiSnapshot:
         ("auto-non-type-parameter-0-0", "type-param-0"),
         ("auto-pointer-non-type-parameter-0-0", "type-param-0"),
         ("template-parameter-0-0<int>", "type-param-0<int>"),
+        # A members row can keep the spelling of a template parameter.
+        (
+            "template-parameter-0-0<A<non-type-parameter-0-1>>",
+            "template-parameter-0-0<A<type-param-1>>",
+        ),
         ("is_same_v<type-parameter-0-0, int>", "is_same<type-param-0, int>::value"),
     ],
 )
@@ -294,3 +299,47 @@ def test_one_edit_of_a_partial_specialization_is_one_finding(
         sibling,
     ]
     assert defer_to_pattern_rows([row, sibling], old, new) == [row, sibling]
+
+
+@pytest.mark.parametrize("verdict", [None, Verdict.API_BREAK, Verdict.BREAKING])
+@pytest.mark.parametrize("kind", [K.TYPE_VTABLE_CHANGED, K.TYPE_BECAME_ABSTRACT])
+def test_a_change_the_specialization_finding_cannot_state_is_kept(
+    kind: ChangeKind, verdict: Verdict | None
+) -> None:
+    side = _specialized("type-parameter-0-0 &", "type-param-0 &", "kept")
+    selected = finding(
+        K.CLASS_TEMPLATE_SPECIALIZATION_CHANGED, "n::Box<type-param-0 &>", None
+    )
+    selected.effective_verdict = verdict
+    row = finding(kind, "n::Box<type-parameter-0-0 &>", None)
+    assert defer_to_pattern_rows([selected, row], side, side) == [selected, row]
+
+
+@pytest.mark.parametrize(
+    ("changed", "row", "one_finding"),
+    [
+        # The specialization's row does not say that a parameter is a value.
+        (
+            "Tile<type-parameter-0-0, non-type-parameter-0-1>",
+            "Tile<type-param-0, type-param-1>",
+            True,
+        ),
+        ("type-parameter-0-0, is_same_v<type-parameter-0-0, int>", ROW, True),
+        # Another specialization keeps its finding.
+        ("type-parameter-0-0 &", "type-param-0 *", False),
+    ],
+)
+@pytest.mark.parametrize("member", ["", "::get(int)"])
+def test_a_class_row_does_not_restate_its_specialization(
+    changed: str, row: str, one_finding: bool, member: str
+) -> None:
+    pattern = f"n::Box<{changed}>"
+    side = _patterns({row: ["count" if one_finding else "other"]})
+    side.cxx_source_names = {
+        **(side.cxx_source_names or {}),
+        keys.TEMPLATE_CLASS + pattern: json.dumps([[], [["count", "int"]]]),
+    }
+    own = finding(K.CLASS_TEMPLATE_SPECIALIZATION_CHANGED, f"n::Box<{row}>", None)
+    restated = finding(K.TYPE_FIELD_REMOVED, pattern + member, None)
+    kept = defer_to_pattern_rows([own, restated], side, _patterns({}))
+    assert kept == ([own] if one_finding else [own, restated])
