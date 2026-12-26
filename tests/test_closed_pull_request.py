@@ -36,6 +36,8 @@ LEFT_TO_FINISH = {
 _NO_PULL_REQUEST = re.compile(
     r"github\.event_name (!= 'pull_request'|== '(schedule|workflow_dispatch)')"
     r"|github\.event\.schedule == '[^']+'"
+    # `resolve` reports `run`; skipped, it reports nothing.
+    r"|needs\.resolve\.outputs\.run == 'true'"
 )
 
 
@@ -44,7 +46,11 @@ def _pull_request_workflows() -> dict[str, dict[str, Any]]:
     for path in workflow_paths():
         document = _yaml_fast.safe_load(read_repo_text(path))
         triggers = document.get("on", document.get(True))
-        if isinstance(triggers, dict) and "pull_request" in triggers:
+        if not isinstance(triggers, dict):  # `on: pull_request` or a list
+            triggers = dict.fromkeys(
+                [triggers] if isinstance(triggers, str) else triggers
+            )
+        if "pull_request" in triggers:
             found[path.stem] = {**document, "on": triggers}
     return found
 
@@ -89,9 +95,7 @@ def _started(jobs: dict[str, Any]) -> list[str]:
         follows = job.get("needs") and not re.search(
             r"(always|cancelled|failure)\(\)", condition
         )
-        # `resolve` reports `run`; skipped, it reports nothing.
-        waits = "needs.resolve.outputs.run == 'true'" in condition
-        if not follows and not waits and _runs_when_closed(condition):
+        if not follows and _runs_when_closed(condition):
             started.append(name)
     return started
 
@@ -111,11 +115,17 @@ def test_closing_a_pull_request_ends_its_run(name: str) -> None:
     running = {
         "github.workflow": "W",
         "github.event_name": "pull_request",
+        "github.event.action": "synchronize",
         "github.event.pull_request.number": "7",
         "github.ref": "refs/pull/7/merge",
         "github.run_id": "1",
     }
-    closing = {**running, "github.run_id": "2", "github.ref": "refs/heads/main"}
+    closing = {
+        **running,
+        "github.event.action": "closed",
+        "github.run_id": "2",
+        "github.ref": "refs/heads/main",
+    }
     assert "7" in render(group, running)
     assert render(group, running) == render(group, closing)
     assert workflow["concurrency"]["cancel-in-progress"] in (
@@ -134,6 +144,8 @@ def test_closing_a_pull_request_ends_its_run(name: str) -> None:
         (f"{UNLESS_CLOSED} && a == 'b' || c == 'd'", True),
         (f"{UNLESS_CLOSED} && (a == 'b' || c == 'd')", False),
         ("github.event_name == 'schedule'", False),
+        ("!cancelled() && needs.resolve.outputs.run == 'true'", False),
+        ("!cancelled() || needs.resolve.outputs.run == 'true'", True),
         ("github.event_name == 'schedule' || contains(x, 'ci:full')", True),
         ("(github.event_name == 'schedule' && x) || a == 'b'", True),
         ("github.event.schedule != '37 2 * * 1-6'", True),
