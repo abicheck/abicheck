@@ -96,8 +96,12 @@ MOVED = {
     "class_nested_final": _class(
         ("struct N {", "struct N final {"), "struct D : a::S::N {};"
     ),
-    "class_enum_renumbered": _class(
-        ("enum E { p, r };", "enum E { r, p };"), "static_assert(a::S::p == 0);"
+    "class_enum_renumbered": _moved(
+        _CLASS,
+        _CLASS.replace("enum E { p, r };", "enum E { r, p };"),
+        "S",
+        "int c() { return a::S::p; }",
+        BINARY,
     ),
     "class_unnamed_enum_lost": _class(("enum { U = 4 };", "")),
     "class_typedef_changed": _class(
@@ -141,8 +145,8 @@ MOVED = {
         _VIRTUAL,
         _VIRTUAL.replace("int f() { return 1; }", "int f() = 0;"),
         "S",
-        "a::S s;",
-        SOURCE,
+        "int c(a::S &s) { return s.f(); }",
+        BINARY,
     ),
     "template_same": _moved(_TEMPLATE, _TEMPLATE, "B", _USE_T, CLEAN),
     "template_default_parameter_added": _moved(
@@ -273,24 +277,41 @@ def _versions(
 
 
 _E = "enum class E { x };"
+#: The definitions are the same in both versions, so built code goes on; who
+#: wrote the version does not compile. A changed definition is reported on it.
 VERSIONED = {
     "returned_class": _versions(
-        _PLAIN, "a::S f();", "a::S s = f();", "a::S f() { return {}; }", BINARY
+        _PLAIN, "a::S f();", "a::v1::S s = f();", "a::S f() { return {}; }", SOURCE
     ),
     "returned_enum": _versions(
-        _E, "a::E f();", "a::E s = f();", "a::E f() { return {}; }", BINARY
+        _E, "a::E f();", "a::v1::E s = f();", "a::E f() { return {}; }", SOURCE
     ),
     "returned_handle": _versions(
-        "struct O;", "a::O *f();", "a::O *s = f();", "a::O *f() { return 0; }", BINARY
+        "struct O;",
+        "a::O *f();",
+        "a::v1::O *s = f();",
+        "a::O *f() { return 0; }",
+        SOURCE,
     ),
     "returned_specialization": _versions(
         "template <class T> struct V { T *p; };",
         "a::V<int> f();",
-        "a::V<int> s = f();",
+        "a::v1::V<int> s = f();",
         "a::V<int> f() { return {}; }",
-        BINARY,
+        SOURCE,
     ),
-    "field": _versions(_PLAIN, "struct H { a::S s; };", "H h;", "", BINARY),
+    "field": _versions(
+        _PLAIN, "struct H { a::S s; };", "H h; a::v1::S &s = h.s;", "", SOURCE
+    ),
+    "returned_class_that_grew": Case(
+        "namespace a { inline namespace v1 { struct S { int x; }; } }\na::S f();",
+        "namespace a { inline namespace v2 { struct S { int x; long y; }; } }\n"
+        "a::S f();",
+        "a::S s = f();",
+        BINARY,
+        "a::S f() { return {}; }",
+        "a::S f() { return {}; }",
+    ),
     "nothing_built_names_it": _versions(_PLAIN, "", "a::v1::S s;", "", SOURCE),
     "header_only_alias": _versions("typedef int T;", "", "a::v1::T s;", "", SOURCE),
     "one_version": _versions(

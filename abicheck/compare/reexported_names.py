@@ -102,7 +102,12 @@ def moved_unchanged(
     names: Mapping[str, str],
 ) -> bool:
     """Whether a moved class kept what no detector compares under its new
-    name: who may name its members, and which operations it offers."""
+    name: who may name its members, and which operations it offers. A class
+    template is its pattern, which ``retained_names`` compares."""
+    if keys.TEMPLATE_CLASS + (before.qualified_name or before.name) in (
+        old.cxx_source_names or {}
+    ):
+        return False
     spell_old, spell_new = renamer(names), renamer({})
     return same_record(
         before, after, spell_old, spell_new, measured=True

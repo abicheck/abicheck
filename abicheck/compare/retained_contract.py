@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Protocol
 
 from ..model import source_name_table as keys
@@ -237,6 +237,17 @@ class RetainedContract:
             and self._same_slots(before, after)
         )
 
+    def same_table(self, before: RecordType, after: RecordType) -> bool:
+        """:meth:`_same_slots` for built code: ``final`` takes a function from
+        those who override it, and moves no slot."""
+        was, now = fact_values(before.vtable_fact), fact_values(after.vtable_fact)
+        if was is None or now is None or len(was) != len(now):
+            return False
+        return all(
+            self._same_slot(slot, peer, ignore_final=True)
+            for slot, peer in zip(was, now, strict=True)
+        )
+
     def _same_slots(self, before: RecordType, after: RecordType) -> bool:
         """Whether each virtual function kept its place in the vtable."""
         was, now = fact_values(before.vtable_fact), fact_values(after.vtable_fact)
@@ -244,10 +255,14 @@ class RetainedContract:
             return was is now
         return len(was) == len(now) and all(map(self._same_slot, was, now))
 
-    def _same_slot(self, before: str, after: str) -> bool:
+    def _same_slot(
+        self, before: str, after: str, *, ignore_final: bool = False
+    ) -> bool:
         old, new = self.functions[0].get(before), self.functions[1].get(after)
         if _leaf(before) != _leaf(after) or old is None or new is None:
             return _leaf(before) == _leaf(after)
+        if ignore_final:
+            new = replace(new, is_final=old.is_final)
         scopes = (
             side.transparent(function_name(function)).rpartition("::")[0]
             for side, function in ((self.sides.old, old), (self.sides.new, new))

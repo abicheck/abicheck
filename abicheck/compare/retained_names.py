@@ -113,7 +113,8 @@ class _Retained:
         """What the removed name of *change* still names, or ``None``."""
         by_kind: dict[ChangeKind, Callable[[Change], str | None]] = {
             ChangeKind.TYPE_REMOVED: self._type,
-            **dict.fromkeys(_PAIRED, self._moved_type),
+            ChangeKind.TYPE_BASE_CHANGED: self._moved_type,
+            ChangeKind.TYPE_VTABLE_CHANGED: self._moved_table,
             ChangeKind.INLINE_FUNCTION_REMOVED: self._function,
             ChangeKind.VAR_REMOVED: self._variable,
             ChangeKind.CONSTANT_REMOVED: self._constant,
@@ -126,13 +127,20 @@ class _Retained:
     def _type(self, change: Change) -> str | None:
         if is_tag_text(change.old_value):
             return None  # ``enum T``: the alias left behind takes no ``enum``.
+        return self._sides.type_target(self._type_name(change))
+
+    def _type_name(self, change: Change) -> str:
         named = self._types.get(change.entity_id) if change.entity_id else None
-        return self._sides.type_target(named or change.qualified_name or change.symbol)
+        return named or change.qualified_name or change.symbol
 
     def _moved_type(self, change: Change) -> str | None:
         """As :meth:`_type`, for a class no declaration of its own name is left."""
         target = self._type(change)
         return None if target == change.symbol else target
+
+    def _moved_table(self, change: Change) -> str | None:
+        """Where a class went whose slots only spell another owner."""
+        return self._sides.table_target(self._type_name(change))
 
     def _function(self, change: Change) -> str | None:
         function = self._old_functions.get(change.symbol)

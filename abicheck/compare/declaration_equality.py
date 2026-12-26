@@ -214,15 +214,4 @@ def same_class_rows(
             if member.match(key)
         }
 
-    was, now = rows(old, before, spell_old), rows(new, after, spell_new)
-    if any(
-        f.is_compiler_generated is True
-        for snap in (old, new)
-        for f in snap.declarations.functions
-    ):
-        # The implicit members are functions there, and compared as such.
-        was, now = (
-            {k: v for k, v in side.items() if not k.startswith(keys.SPECIAL_MEMBERS)}
-            for side in (was, now)
-        )
-    return was == now
+    return rows(old, before, spell_old) == rows(new, after, spell_new)

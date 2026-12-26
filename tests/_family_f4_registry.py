@@ -274,7 +274,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.declaration_equality::<module>::re:'\\\\b_Z\\\\w+'": "grammar",
     "abicheck.compare.declaration_equality::renamer::re:'(?<!\\\\w)(?<!\\\\w::)(?:' + '|'.join((re.escape(n) for n in sorted(name...": "spelling",
     "abicheck.compare.declaration_equality::same_class_rows.rows::re:f'{re.escape(name)}(?!\\\\w)'": "spelling",
-    "abicheck.compare.declaration_equality::same_class_rows::affix.startswith:keys.SPECIAL_MEMBERS": "own_format",
     "abicheck.compare.inline_namespace_move::inline_namespace_moves::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.reexported_names::_moved::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.reexported_names::enumerators_offered::affix.endswith:f'{target}::{member.name}'": "spelling",

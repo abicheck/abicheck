@@ -90,6 +90,17 @@ class NameEquivalence:
             return None
         return reached[0]
 
+    def table_target(self, written: str) -> str | None:
+        """The class the old class *written* moved to with its vtable: the
+        slots are the same, whatever else is not."""
+        name = self.old.transparent(written)
+        before = self.old.types.get(name, [])
+        reached = [t for t in self.reached(written) if t != name]
+        after = self.new.types.get(reached[0], []) if len(reached) == 1 else []
+        if len(before) != 1 or len(after) != 1 or self.is_exported(name):
+            return None
+        return reached[0] if self._contract.same_table(before[0], after[0]) else None
+
     def concept_target(self, written: str) -> str | None:
         """The concept a removed name still reaches, with one definition."""
         name = self.old.transparent(written)

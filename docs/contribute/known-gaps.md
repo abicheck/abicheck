@@ -700,7 +700,7 @@ extraction profile, compared on both sides.
 
 #### CastXML does not say which inline namespace a type is in (2026-12-25)
 
-**Status (2026-12-25): OPEN, producer limit.** CastXML gives a type declared in an inline namespace the context of the enclosing namespace. When a result moves from `v1::T *` to `v2::T *` because `inline` moved from `v1` to `v2`, both sides read `T *` and the CastXML lane reports no change of the result. The mangled name shows it for parameters, and Clang and DWARF show it everywhere. Owner: `extract/headers/castxml/`.
+**Status (2026-12-25): OPEN, producer limit.** CastXML gives a type declared in an inline namespace the context of the enclosing namespace. When a result moves from `v1::T *` to `v2::T *` because `inline` moved from `v1` to `v2` and both stay declared, both sides read `T *` and the CastXML lane reports no change of the result. The mangled name shows it for parameters, and Clang and DWARF show it everywhere. Owner: `extract/headers/castxml/`.
 <!-- no-canary: the fact is absent from the producer's document -->
 
 #### An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW (2026-11-08)

@@ -333,7 +333,7 @@ _MEMBERS = {
     ),
     "destructor_used_by_the_header": Members(
         _PART + "struct S { Part p; };\ninline void drop(S *s) { delete s; }",
-        _PART + "struct S { Part p; };\nvoid drop(S *s);",
+        _PART + "struct S { Part p; };\ninline void drop(S *) {}",
         "void c(S *s) { s->~S(); }",
         _PART_BODY + _COPY_BODY,
     ),

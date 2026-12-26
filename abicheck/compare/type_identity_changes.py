@@ -183,6 +183,15 @@ def _states_attributes(*sides: AbiSnapshot) -> bool:
     )
 
 
+def _only_renamed(before: str, after: str, renamed: RenamedTypes) -> bool:
+    """Whether the two resolved texts differ in the names of types that kept
+    the name a caller writes. What such a type changed is reported on it."""
+    names = IDENT_RE.findall(before), IDENT_RE.findall(after)
+    return IDENT_RE.sub("", before) == IDENT_RE.sub("", after) and all(
+        a == b or renamed.one_type(a, b) for a, b in zip(*names, strict=True)
+    )
+
+
 class _SlotChanges:
     """Both types of a slot whose equal spellings name two.
 
@@ -219,6 +228,8 @@ class _SlotChanges:
         ):
             return None
         pair = self.slots.resolved_change(slot, old.spelling, new.spelling)
+        if pair is not None and _only_renamed(*pair, renamed):
+            return None
         if pair is not None or old == new:
             return pair
         names = IDENT_RE.findall(old.spelling)
