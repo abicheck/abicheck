@@ -38,6 +38,8 @@ _BUILTIN = frozenset(
     "void bool _Bool char wchar_t char8_t char16_t char32_t short int long "
     "signed unsigned float double __int128 _Float16 __float128 _Complex".split()
 )
+#: Keywords of C++ that are ordinary names in C, where a header can declare them.
+_C_NAMES = frozenset({"bool", "wchar_t", "char8_t", "char16_t", "char32_t"})
 _CONVENTIONS = re.compile(r"\s*__attribute__\(\((\w+)\)\)")
 
 _Part = tuple[str, "tuple[str, ...] | None"]
@@ -47,6 +49,10 @@ class NameLookup:
     """What the parser asks of the AST index that owns the names."""
 
     def name(self, parts: list[_Part], scope: Any, tag: bool, rooted: bool) -> RType:
+        raise NotImplementedError
+
+    def declared_alias(self, word: str, scope: Any) -> RType | None:
+        """The type of the header's own alias *word*, or None without one."""
         raise NotImplementedError
 
     def value_type(self, name: str, scope: Any, called: bool) -> RType:
@@ -188,6 +194,8 @@ class _Parser:
                 tag = True
             elif token in _BUILTIN and base is None:
                 words.append(self.take())
+                if token in _C_NAMES and len(words) == 1:
+                    base = self.names.declared_alias(token, self.scope)
             elif base is None and not words and token == "decltype":
                 base = self._decltype()
             elif base is None and not words and self._is_macro():

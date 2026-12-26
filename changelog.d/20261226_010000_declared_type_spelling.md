@@ -13,3 +13,4 @@
 - **`va_list` is not any pointer** — a C parameter that changes between `va_list` and `void *` is `BREAKING` again.
 - **A destructor whose body the header gives** — losing the library's copy of it is `API_BREAK`, like the other inline members.
 - **`const` on a pointed-to member function type** — it makes another function type, so the parameter change is `BREAKING`.
+- **`typedef int bool;` in a C header** — the Clang header backend reads the name as the header's own type, so a change to `_Bool` stays `BREAKING`.

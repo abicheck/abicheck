@@ -303,3 +303,39 @@ def test_a_header_dump_keeps_what_its_debug_information_resolves(
         assert projected.resolved_slot_types == expected
         slots = other.resolved_slot_types or {}
         assert {key: slots.get(key) for key in expected} == expected
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("name", ["bool", "wchar_t", "char8_t", "char16_t", "char32_t"])
+def test_a_c_header_can_declare_a_cxx_keyword(
+    tmp_path: Path, name: str, backend: str
+) -> None:
+    """``typedef int bool;`` is C; the compiler says which type each name is."""
+    from abicheck.dumper import dump
+
+    if not shutil.which("clang") or not shutil.which(backend):
+        pytest.skip(f"requires clang and {backend}")
+    for index, target in enumerate(("int", "unsigned short")):
+        header = tmp_path / f"api{index}.h"
+        header.write_text(f"typedef {target} {name};\nvoid f({name} *p);\n")
+        source = tmp_path / f"api{index}.c"
+        source.write_text(
+            f'#include "{header.name}"\nvoid f({name} *p) {{ *p = 1; }}\n'
+            f"_Static_assert(__builtin_types_compatible_p({name}, {target}), {json.dumps(name)});\n"
+        )
+        library = tmp_path / f"libapi{index}.so"
+        subprocess.run(
+            ["clang", "-std=c17", "-shared", "-fPIC", "-o", library, source], check=True
+        )
+        snap = dump(
+            library,
+            [header],
+            compiler="cc",
+            gcc_options="-std=c17",
+            header_backend=backend,
+            lang="c",
+        )
+        slots = snap.resolved_slot_types or {}
+        canonical = render(pointer(arithmetic(target) or leaf(target)))
+        assert slots[slot_key(parameter_slot(0), "f")] == canonical

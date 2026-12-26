@@ -410,6 +410,15 @@ class _Resolver(NameLookup):
             raise Unresolved
         return self.entity_type(found)
 
+    def declared_alias(self, word: str, scope: Scope) -> RType | None:
+        try:
+            found = self.scopes.lookup(word, scope, rooted=False, tag=False)
+        except Unresolved:
+            return None
+        if not isinstance(found, Entity) or not found.is_alias:
+            return None
+        return self.entity_type(found)
+
     def value_type(self, name: str, scope: Scope, called: bool) -> RType:
         node = self.scopes.value(name, scope)
         owner = self.scopes.member_scopes[id(node)]
