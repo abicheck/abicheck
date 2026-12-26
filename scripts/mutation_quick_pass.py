@@ -19,10 +19,13 @@
 mutmut traces its whole test selection once, serially, before it tests a
 mutant: about 45 minutes for 800 files, whatever the diff. This runs the gate
 (``check_mutation_score.py``, with the arguments after ``--``) on the test files
-that import a changed module, or that the branch itself changed. A mutant they
-kill is killed by the whole selection too, so a pass is final. Any other answer
-(a survivor, an unresolved mutant, a failed run) says nothing yet: the results
-are deleted and the gate runs again on the whole selection.
+that import a changed module, or that the branch itself changed. A mutant that
+one of them fails on is detected by the suite, so a pass is final. (The whole
+selection can still report such a mutant as a survivor: it drops slow tests
+where a fast one exists, ``mutmut_stable_param_ids.py``.) Any other answer says
+nothing yet: a survivor, an unresolved mutant, a failed run, or a timeout,
+since mutmut allows less time to fewer tests. Then the results are deleted and
+the gate runs again on the whole selection.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
+from mutation_results import load_cicd_stats
 from mutation_scope import REPO_ROOT, _git_changed_paths, _imports_any, _merge_base
 
 GATE = Path(__file__).resolve().parent / "check_mutation_score.py"
@@ -63,7 +67,11 @@ def nearest_tests(
 
 
 def run_gate(
-    gate: Callable[[], int], selection: Path, nearest: list[str], results: Path
+    gate: Callable[[], int],
+    selection: Path,
+    nearest: list[str],
+    results: Path,
+    receipt: Path | None = None,
 ) -> int:
     """*gate*'s exit code, from *nearest* alone when they are enough."""
     whole = selection.read_text(encoding="utf-8")
@@ -71,14 +79,19 @@ def run_gate(
         print(f"mutation-quick-pass: {len(nearest)} nearest test file(s) first")
         try:
             selection.write_text("\n".join(nearest) + "\n", encoding="utf-8")
-            if gate() == 0:
-                print("mutation-quick-pass: the nearest tests kill every mutant")
+            code = gate()
+            timeouts = (load_cicd_stats(results) or {}).get("timeout", 0)
+            if code == 0 and not timeouts:
+                print("mutation-quick-pass: the nearest tests are enough")
                 return 0
         finally:
             selection.write_text(whole, encoding="utf-8")
         print("mutation-quick-pass: not enough; running the whole selection")
         # A stored verdict would be reused, and these are not the answer.
-        shutil.rmtree(results, ignore_errors=True)
+        if results.exists():
+            shutil.rmtree(results)
+        if receipt is not None:
+            receipt.unlink(missing_ok=True)
     return gate()
 
 
@@ -88,6 +101,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--selection", required=True, type=Path)
     parser.add_argument("gate_args", nargs="+", help="after --, the gate's own")
     args = parser.parse_args(argv)
+    outputs = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    outputs.add_argument("--json", type=Path)
+    receipt = outputs.parse_known_args(args.gate_args)[0].json
     from check_mutation_score import load_only_mutate_globs  # noqa: PLC0415
 
     base = _merge_base(args.base_ref)
@@ -110,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         args.selection,
         nearest,
         REPO_ROOT / "mutants",
+        receipt,
     )
 
 

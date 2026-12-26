@@ -1,12 +1,13 @@
 """Tests for scripts/mutation_quick_pass.py.
 
-The invariant: the verdict is the one the whole selection gives, whichever
-tests kill which mutant; only its cost changes.
+The invariant: a mutant that no selected test kills always fails the gate, and
+one that some test kills passes it, whichever tests those are.
 """
 
 from __future__ import annotations
 
 import itertools
+import json
 import sys
 from pathlib import Path
 
@@ -54,6 +55,33 @@ def test_the_verdict_is_the_whole_selections(tmp_path: Path, nearest) -> None:
         )  # fmt: skip
         for stored in results.iterdir():
             stored.unlink()
+
+
+@pytest.mark.parametrize("timeouts", [0, 1])
+def test_a_timeout_under_the_nearest_tests_is_not_an_answer(
+    tmp_path: Path, timeouts: int
+) -> None:
+    """The gate counts a timeout as detected, but mutmut derives the limit from
+    the selected tests' durations. Nothing of the first run may outlive it."""
+    selection = tmp_path / "selection.txt"
+    selection.write_text("a\nb\n", encoding="utf-8")
+    results = tmp_path / "mutants"
+    receipt = tmp_path / "receipt.json"
+    leftovers = []
+
+    def gate() -> int:
+        leftovers.append((results.exists(), receipt.exists()))
+        if len(leftovers) == 2:
+            return 1
+        results.mkdir()
+        stats = {"total": 1, "survived": 0, "timeout": timeouts}
+        (results / "mutmut-cicd-stats.json").write_text(json.dumps(stats))
+        receipt.write_text("{}")
+        return 0
+
+    code = quick.run_gate(gate, selection, ["a"], results, receipt)
+    assert code == timeouts
+    assert leftovers == [(False, False)] * (1 + timeouts)
 
 
 def test_the_selection_is_restored_when_the_gate_is_interrupted(tmp_path) -> None:
