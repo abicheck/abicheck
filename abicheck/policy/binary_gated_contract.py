@@ -59,6 +59,7 @@ from ..model.source_contract_evidence import (
     has_observed_source_contract_evidence,
     observed_source_contract_names,
 )
+from ..model.source_name_table import templates_with_a_head
 from .binary_gate_marker import BINARY_GATE_RULE_ID, is_binary_gate_demoted
 from .rule_provenance import RuleProvenance
 
@@ -221,7 +222,8 @@ class _SubjectIndex:
     #: index cannot match, not proof that nothing was observed.
     run_has_source_evidence: bool
     #: Names of the public-header entities an L4 source pack observed on
-    #: either side (:func:`observed_source_contract_names`). A removed
+    #: either side (:func:`observed_source_contract_names`), and of the
+    #: templates whose heads the headers' source-name table holds. A removed
     #: declaration exists only in the old side's declarations, but its source
     #: entity is what the source producer saw in the header.
     source_names: frozenset[str]
@@ -247,7 +249,10 @@ class _SubjectIndex:
                         run_has_source_evidence = True
                     for key in _keys_of(decl):
                         by_key.setdefault(key, []).append((decl, header_parsed))
-            names = observed_source_contract_names(snapshot)
+            # CastXML lists no function template, so its head is the only trace.
+            names = observed_source_contract_names(snapshot) | templates_with_a_head(
+                snapshot.cxx_source_names or {}
+            )
             if names:
                 run_has_source_evidence = True
                 source_names.update(names)

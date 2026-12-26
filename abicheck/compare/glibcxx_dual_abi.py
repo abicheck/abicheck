@@ -66,6 +66,7 @@ from ..model.glibcxx_dual_abi import (
     selection_from_producer_flags,
     spells_dual_abi_type,
 )
+from ..model.producer_switches import producer_words
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
 from .abi_tag_cause import CXX11_TAG, declared_type_of, tag_follows_type_change
 from .exported_by_mangled import (
@@ -187,7 +188,7 @@ def dual_abi_selection_of(
     mode = snapshot.build_mode
     if mode is not None:
         producer = mode.provenance.raw_producer or ""
-        selected = selection_from_producer_flags(producer.split())
+        selected = selection_from_producer_flags(producer_words(producer))
         if selected is not None:
             return selected
     return _selection_from_names(snapshot, names or export_names(snapshot))

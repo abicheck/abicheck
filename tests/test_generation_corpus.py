@@ -293,6 +293,8 @@ def test_spellings_read_a_stored_package_document_with_its_carriers(
     snap = snapshot_from_dict(_stamped_current(frozen))
     for fact, value in facts:
         write_extension_fact(snap, fact, value)
+        if fact is CXX_CONCEPT_HEADER_SCAN:  # a writer takes it from the model
+            snap.cxx_concept_header_scan = value
     root = tmp_path / "pkg"
     write_legacy_snapshot_package(
         snap, root, artifact_id="a", max_known_schema_version=SCHEMA_VERSION

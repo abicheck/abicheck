@@ -160,6 +160,44 @@ def test_unreadable_without_carriers_refuses_to_write(section: str) -> None:
         snapshot_to_json(stripped)
 
 
+_WRITERS: dict[str, Callable[[Any, Path], object]] = {
+    "single_file": lambda s, _: snapshot_to_json(s),
+    "package": lambda s, out: write_legacy_snapshot_package(
+        s, out / "pkg", artifact_id="a", max_known_schema_version=SCHEMA_VERSION
+    ),
+    "bundle_document": lambda s, _: bundle_facts_to_dict(
+        BundleFacts(per_library_snapshots={"libext.so.1": s})
+    ),
+    "bundle_json": lambda s, out: save_bundle_facts(
+        BundleFacts(per_library_snapshots={"libext.so.1": s}),
+        out / "b.json",
+        format="json",
+    ),
+    "bundle_archive": lambda s, out: save_bundle_facts(
+        BundleFacts(per_library_snapshots={"libext.so.1": s}),
+        out / "b.archive",
+        format="archive",
+    ),
+    "digest": lambda s, _: snapshot_evidence_digest(s),
+}
+
+
+@pytest.mark.parametrize("section", ["types", "declarations"])
+@pytest.mark.parametrize("scan", [None, False, True])
+@pytest.mark.parametrize("writer", sorted(_WRITERS))
+def test_a_model_fact_does_not_stand_in_for_lost_carriers(
+    writer: str, scan: bool | None, section: str, tmp_path: Path
+) -> None:
+    """Recording a model fact creates carriers; they must not hide that the
+    ones holding the unreadable section's state are gone."""
+    snap = snapshot_from_dict(_failed(_document(), section))
+    stripped = dataclasses.replace(
+        snap, wire_extensions=None, cxx_concept_header_scan=scan
+    )
+    with pytest.raises(SnapshotError, match="unreadable section"):
+        _WRITERS[writer](stripped, tmp_path)
+
+
 @pytest.mark.parametrize("carrier", sorted(_CARRIERS))
 def test_a_package_carries_the_carriers(carrier: str, tmp_path: Path) -> None:
     """A directory package stores the carriers (`ArtifactRef.carriers`), so

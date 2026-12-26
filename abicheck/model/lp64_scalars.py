@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The size and register class a C or C++ scalar's spelling has on LP64 Unix.
+"""The size and register class a C or C++ scalar's spelling has on Unix.
 
 For a scalar no producer gave an ABI fact, such as an array's element.
 """
@@ -16,9 +16,10 @@ _SIGNS = frozenset({"signed", "unsigned"})
 _FIXED = {"char": 1, "char8_t": 1, "bool": 1, "_Bool": 1, "char16_t": 2, "char32_t": 4}
 
 
-def lp64_scalar(spelling: str) -> AbiFundamental | None:
+def lp64_scalar(spelling: str, long_bytes: int = 8) -> AbiFundamental | None:
     """*spelling*'s ABI properties; ``None`` for anything else than a scalar
-    whose size every LP64 Unix ABI agrees on (``long double`` is not one)."""
+    whose size every LP64 Unix ABI agrees on (``long double`` is not one).
+    ILP32 differs in *long_bytes* alone, which is 4 there."""
     words = sorted(word for word in spelling.split() if word not in _QUALIFIERS)
     if len(words) == 1 and words[0] in _FLOATS:
         size = _FLOATS[words[0]]
@@ -33,7 +34,9 @@ def lp64_scalar(spelling: str) -> AbiFundamental | None:
         size = 2
     elif rest in ([], ["int"]) and (rest or signs):
         size = 4
-    elif rest in (["long"], ["int", "long"], ["long", "long"], ["int", "long", "long"]):
+    elif rest in (["long"], ["int", "long"]):
+        size = long_bytes
+    elif rest in (["long", "long"], ["int", "long", "long"]):
         size = 8
     else:
         return None

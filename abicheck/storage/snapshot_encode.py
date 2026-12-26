@@ -38,6 +38,7 @@ from ..model.declaration_store import STORE_ATTRIBUTE
 from ..model.snapshot_reliability import FACT_FAMILIES, flag_name
 from .acyclic_json import gc_paused
 from .callback_noexcept_specs import strip_callback_specs_from_payload
+from .dwarf_layout_facts import refuse_flat_vector_places
 from .entity_id_codec import encode_entity_ids, encode_sidecar_entity_ids
 from .enum_codec import encode_platform_enums
 from .extraction_scope_codec import encode_extraction_scope
@@ -399,6 +400,7 @@ def snapshot_to_dict(snap: AbiSnapshot) -> dict[str, Any]:
     refuse_lossy_flattening(snap)
     refuse_flat_module_snapshot(snap)
     _refuse_macho_object_sizes(snap)
+    refuse_flat_vector_places(snap)
     return _snapshot_to_dict(snap, _encode_value, flat_variable_aggregates=True)
 
 

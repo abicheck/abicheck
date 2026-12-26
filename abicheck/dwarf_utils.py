@@ -70,6 +70,21 @@ def attr_str(die: Any, attr: str) -> str:
     return expanded_name(die, name) if attr == "DW_AT_name" else name
 
 
+def unit_producer(top: Any) -> str:
+    """The producer and the switches a unit records, ``""`` for neither.
+
+    Clang writes recorded switches into ``DW_AT_producer``, and for Apple
+    targets into ``DW_AT_APPLE_flags``.
+    """
+    words = (
+        attr_str(top, name)
+        for name in ("DW_AT_producer", "DW_AT_APPLE_flags")
+        if name in top.attributes
+        and isinstance(top.attributes[name].value, (bytes, str))  # else damaged
+    )
+    return " ".join(filter(None, words))
+
+
 def attr_int(die: Any, attr: str) -> int:
     """Return integer value of a DIE attribute, or 0.
 
