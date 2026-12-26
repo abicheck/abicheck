@@ -35,6 +35,12 @@ from .mangled_name_template_args import (
     skip_substitution as _skip_substitution,
     skip_template_args,
 )
+from .source_name_table import (
+    CONSTRUCTOR,
+    TEMPLATE_CLASS,
+    TEMPLATE_FUNCTION,
+    family_rows,
+)
 
 if TYPE_CHECKING:
     from .snapshot import AbiSnapshot
@@ -183,6 +189,9 @@ def _read_component(rest: str, i: int, comps: list[str]) -> tuple[int, bool] | N
     """
     n = len(rest)
     c = rest[i]
+    # ``L`` marks a name with internal linkage: ``_ZN2nsL1fEv`` is ``ns::f``.
+    if c == "L" and i + 1 < n and "0" <= rest[i + 1] <= "9":
+        i, c = i + 1, rest[i + 1]
     if "0" <= c <= "9":
         end = _read_source_name(rest, i, comps)
         return None if end is None else (end, False)
@@ -365,6 +374,11 @@ def public_template_scopes(snapshot: AbiSnapshot) -> PublicTemplateScopes:
             if parsed is not None:
                 for pos in parsed.template_positions:
                     scopes.add(parsed.components[: pos + 1])
+    # CastXML holds no record of a template no header instantiates.
+    table = getattr(snapshot, "cxx_source_names", None) or {}
+    for family in (TEMPLATE_FUNCTION, TEMPLATE_CLASS):
+        for name in family_rows(table, family):
+            scopes.add(tuple(name.removesuffix(f"::{CONSTRUCTOR}").split("::")))
     heads = frozenset((s[0], s[-1]) for s in scopes if len(s) >= 2)
     return PublicTemplateScopes(frozenset(scopes), heads)
 

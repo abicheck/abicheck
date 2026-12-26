@@ -50,3 +50,8 @@ def group_rows(table: Mapping[str, str]) -> dict[str, dict[str, str]]:
 def is_conditional_explicit(value: str) -> bool:
     """Recognize the conditional form of the stored explicit specifier."""
     return value.startswith("explicit(")
+
+
+def explicit_condition(value: str) -> str:
+    """What stands between the parentheses of a conditional specifier."""
+    return value[len("explicit(") : -1] if is_conditional_explicit(value) else ""

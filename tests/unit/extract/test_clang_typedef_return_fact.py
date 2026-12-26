@@ -14,7 +14,7 @@ implementation's helper; ``_LP64`` is the hand-written target layout.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
@@ -64,6 +64,7 @@ class _Entry:
 class _Parser:
     entries: list[_Entry]
     builtin_abi: BuiltinAbi | None = _ABI
+    records: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @property
     def _typedefs(self) -> list[_Entry]:
@@ -71,6 +72,9 @@ class _Parser:
 
     def _qualified(self, entry: _Entry) -> str:
         return entry.qualified
+
+    def _base_lookup_index(self) -> dict[str, dict[str, Any]]:
+        return self.records
 
 
 _TYPEDEFS = _Parser(
@@ -100,6 +104,29 @@ def test_declared_typedefs_keep_the_ones_without_a_fact() -> None:
         "lib::count_t",
         "lib::inner::count_t",
     }
+
+
+@pytest.mark.parametrize("derived_first", [False, True])
+@pytest.mark.parametrize("depth", [1, 2, 3000])
+def test_a_class_answers_for_the_typedefs_of_its_bases(
+    depth: int, derived_first: bool
+) -> None:
+    """``Num`` is ``int`` outside and ``long`` in the last base. A hidden name
+    and a class that is not a base change nothing."""
+    chain = [f"C{at}" for at in range(depth + 1)]
+    records = {
+        name: {"bases": [{"type": {"qualType": base}}]}
+        for name, base in zip(chain, chain[1:])
+    }
+    records |= {chain[-1]: {}, "Other": {}, "Own": records[chain[0]]}
+    if not derived_first:
+        records = dict(reversed(records.items()))
+    entries = [_Entry("Num", "int"), _Entry(f"{chain[-1]}::Num", "long")]
+    entries.append(_Entry("Own::Num", "unsigned int"))
+    declared = declared_typedef_facts(_Parser(entries, records=records))  # type: ignore[arg-type]
+    unsigned = Fact.present(AbiFundamental(FundamentalEncoding.UNSIGNED, 4, 4))
+    for scope, expected in {chain[0]: _LONG, "Other": _INT, "Own": unsigned}.items():
+        assert typedef_return_fact(None, "Num", (scope,), declared) == expected, scope
 
 
 @pytest.mark.parametrize(

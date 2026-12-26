@@ -50,6 +50,7 @@ from ..model.name_decoration import itanium_structors
 from ..model.owner_recovery import itanium_special_member_owner
 from ..model.special_member_identity import demangled_params
 from .detection_memo import memoized
+from .special_member_owner import owner_names
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -239,11 +240,12 @@ def declared_special_members(
     fully-qualified ctor/dtor evidence a header-aware snapshot carries.
     """
     index: dict[tuple[str, str], list[Function]] = {}
+    named = owner_names(snapshot)
     for key, declaration in snapshot.function_map.items():
         parsed = _placeholder_owner(key)
         if parsed is None:
             continue
-        member, owner = parsed
+        member, owner = parsed[0], named(parsed[1])
         if not owner:
             continue
         index.setdefault((member, owner), []).append(declaration)

@@ -75,6 +75,8 @@ def _drop_unobserved_odr_conflicts(d: dict[str, Any]) -> None:
             dwarf.pop(key, None)
     if not dwarf.get("odr_conflicts_observed"):
         dwarf.pop("odr_conflicts_observed", None)
+    if not dwarf.get("signature_typedefs"):
+        dwarf.pop("signature_typedefs", None)
     for key in ("function_signatures", "variable_signatures"):
         if dwarf.get(key) is None:
             dwarf.pop(key, None)

@@ -135,6 +135,9 @@ def _read_members(
             not isinstance(child, dict)
             or child.get("isImplicit")
             or child.get("kind") == "FullComment"
+            # ``#pragma GCC visibility push`` gives every record a
+            # VisibilityAttr child, as ``__attribute__`` gives its own.
+            or (child.get("kind") or "").endswith("Attr")
         ):
             continue
         if (

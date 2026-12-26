@@ -98,6 +98,8 @@ class Probe:
     #: The minimum C++ standard of each side's matrix (``rich="matrix"``).
     cxx_floor: tuple[int, int] = (17, 17)
     client_body: str | None = None
+    #: The text of a second public header, ``b.h``, on each side that has one.
+    second_header: tuple[str | None, str | None] = (None, None)
 
 
 def _inline(
@@ -132,6 +134,13 @@ PROBES: dict[str, Probe] = {
         "S::~S() {}\nint use(S* s) { return s->x; }",
     ),
     "type_became_final": Probe(case="case125_class_became_final"),
+    # The library keeps the definition, so its debug data shows no change.
+    "type_became_opaque": _inline(
+        "struct S { int x; };\nint use(S*);",
+        "struct S;\nint use(S*);",
+        "int use(S* s) { return s->x; }",
+        "struct S { int x; };\nint use(S* s) { return s->x; }",
+    ),
     "typedef_removed": _inline(
         "typedef int Handle;\nstruct S { Handle h; };\nint use(S*);",
         "struct S { int h; };\nint use(S*);",
@@ -267,6 +276,25 @@ PROBES: dict[str, Probe] = {
         "S::~S() {}\nint S::area() const { return w; }",
         "S::~S() {}\nint S::area() const noexcept { return w; }",
     ),
+    "func_became_consteval": _inline(
+        "constexpr int f(int x) { return x + 1; }\nint anchor();",
+        "consteval int f(int x) { return x + 1; }\nint anchor();",
+        "int anchor() { return f(1); }",
+        header_flags=("--set", "compile.std=c++20"),
+    ),
+    # The declarations stay, so only the list of files shows the loss.
+    "public_header_removed": _inline(
+        "#pragma once\nint f(int);",
+        "#pragma once\nint f(int);\nint g(int);",
+        "int f(int x) { return x; }\nint g(int x) { return x; }",
+        second_header=("#pragma once\nint g(int);", None),
+    ),
+    "public_include_removed": _inline(
+        '#pragma once\n#include "b.h"\nint f(int);',
+        "#pragma once\nint f(int);",
+        '#include "b.h"\nint f(int x) { return x; }\nint g(int x) { return x; }',
+        second_header=("#pragma once\nint g(int);", "#pragma once\nint g(int);"),
+    ),
     "public_macro_removed": _inline(
         "#define LIB_MAX 8\nint f(int);",
         "int f(int);",
@@ -279,6 +307,14 @@ PROBES: dict[str, Probe] = {
         "int f(int);",
         "int f(int x) { return x; }",
         rich="sources",
+    ),
+    "ctor_explicit_condition_changed": _inline(
+        "template <class T> struct Box { explicit(sizeof(T) > 4) Box(T) {} };\n"
+        "int anchor();",
+        "template <class T> struct Box { explicit(sizeof(T) > 2) Box(T) {} };\n"
+        "int anchor();",
+        "int anchor() { return 1; }",
+        header_flags=("--set", "compile.std=c++20"),
     ),
     "concept_tightened": _inline(
         "template <class T> concept Small = requires(T t) { t + t; };\n"
@@ -357,6 +393,11 @@ PROBES: dict[str, Probe] = {
         "int f(int);",
         "int f(int x) { return x; }",
         header_reaches=False,  # producer is L4 source replay
+    ),
+    "template_parameter_list_changed": _inline(
+        "template <class T> struct Box { T value; };\nint f(int);",
+        "template <int N> struct Box { int value[N]; };\nint f(int);",
+        "int f(int x) { return x; }",
     ),
     "template_param_default_changed": _inline(
         "template <class T, class U = T> struct Box { T t; U u; };\nint use(Box<char, char>*);",
@@ -494,6 +535,9 @@ def _materialize(kind: str, probe: Probe, root: Path) -> tuple[Path, Path, Path,
             include_line = '#include "a.h"\n' if probe.include_header else ""
             src.write_text(include_line + body + "\n")
             include = d
+            second_header = probe.second_header[tag == "v2"]
+            if second_header is not None:
+                (d / "b.h").write_text(second_header + "\n")
         units = [(src, _defines(probe.new_defines) if tag == "v2" else ())]
         if probe.second_src is not None:
             second = d / "b.cpp"
@@ -564,6 +608,9 @@ def _write_matrix(
 def _rich_args(probe: Probe, old: Path, new: Path) -> list[str]:
     """The richer run's evidence beyond the headers (see ``Probe.rich``)."""
     args = [*probe.header_flags, *(f"-D{m}" for m in probe.parse_defines)]
+    for side, library in (("old", old), ("new", new)):
+        if (second := library.parent / "b.h").is_file():
+            args += ["--header", f"{side}={second}"]
     if probe.rich == "sources":
         args += ["--sources", f"old={old.parent}", "--sources", f"new={new.parent}"]
         args += ["--depth", "source"]

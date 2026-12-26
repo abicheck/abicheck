@@ -1,0 +1,64 @@
+# library | language | header globs under usr/include | extra -I directories
+zlib | c | zlib.h zconf.h
+openssl | c | openssl/*.h
+curl | c | curl/*.h
+sqlite3 | c | sqlite3.h sqlite3ext.h
+glib | c | glib-2.0/glib/*.h glib-2.0/gobject/*.h glib-2.0/gio/*.h | glib-2.0
+libpng | c | libpng16/*.h | libpng16
+libjpeg-turbo | c | jpeglib.h jmorecfg.h jerror.h
+libxml2 | c | libxml2/libxml/*.h | libxml2
+libarchive | c | archive.h archive_entry.h
+libuv | c | uv.h uv/*.h
+libevent | c | event2/*.h
+ffmpeg | c | libavcodec/*.h libavformat/*.h libavutil/*.h
+sdl2 | c | SDL2/*.h | SDL2
+freetype | c | freetype2/freetype/*.h | freetype2
+cairo | c | cairo/*.h | cairo
+pcre2 | c | pcre2.h
+libgit2 | c | git2/*.h
+libssh | c | libssh/*.h
+libpq | c | postgresql/libpq-fe.h postgresql/libpq-events.h postgresql/pg_config_ext.h | postgresql
+libusb | c | libusb-1.0/*.h
+alsa | c | alsa/*.h
+pulseaudio | c | pulse/*.h
+wayland | c | wayland-*.h
+libx11 | c | X11/*.h X11/extensions/*.h
+xz | c | lzma.h lzma/*.h
+zstd | c | zstd.h zdict.h zstd_errors.h
+lz4 | c | lz4*.h
+expat | c | expat.h expat_external.h
+jansson | c | jansson.h
+gmp | c | gmp.h
+hdf5 | c | hdf5/serial/*.h | hdf5/serial
+libzmq | c | zmq.h
+libtiff | c | tiff*.h
+gnutls | c | gnutls/*.h
+harfbuzz | c | harfbuzz/*.h | harfbuzz
+gtk3 | c | gtk-3.0/gtk/*.h gtk-3.0/gdk/*.h | gtk-3.0 glib-2.0 pango-1.0 harfbuzz cairo gdk-pixbuf-2.0 atk-1.0
+libdrm | c | xf86drm.h xf86drmMode.h libdrm/*.h | libdrm
+fmt | c++ | fmt/*.h
+spdlog | c++ | spdlog/*.h spdlog/sinks/*.h
+protobuf | c++ | google/protobuf/*.h google/protobuf/io/*.h google/protobuf/util/*.h
+abseil | c++ | absl/*/*.h
+qt6 | c++ | qt6/QtCore/*.h qt6/QtGui/*.h qt6/QtWidgets/*.h qt6/QtNetwork/*.h | qt6 qt6/QtCore qt6/QtGui qt6/QtWidgets qt6/QtNetwork
+opencv | c++ | opencv4/opencv2/core/*.hpp opencv4/opencv2/*.hpp opencv4/opencv2/imgproc/*.hpp | opencv4
+icu | c++ | unicode/*.h
+eigen | c++ | eigen3/Eigen/src/Core/*.h | eigen3
+re2 | c++ | re2/*.h
+leveldb | c++ | leveldb/*.h
+rocksdb | c++ | rocksdb/*.h rocksdb/utilities/*.h
+yaml-cpp | c++ | yaml-cpp/*.h yaml-cpp/node/*.h
+jsoncpp | c++ | jsoncpp/json/*.h | jsoncpp
+onetbb | c++ | oneapi/tbb/*.h
+poco | c++ | Poco/*.h Poco/Net/*.h Poco/Util/*.h
+xerces-c | c++ | xercesc/*/*.hpp
+grpc | c++ | grpcpp/*.h grpcpp/support/*.h grpcpp/impl/*.h grpc/*.h
+sfml | c++ | SFML/*/*.hpp
+boost | c++ | boost/filesystem/*.hpp boost/regex/v5/*.hpp boost/asio/*.hpp boost/program_options/*.hpp boost/thread/*.hpp boost/container/*.hpp boost/json/*.hpp
+libtorrent | c++ | libtorrent/*.hpp
+llvm | c++ | llvm/IR/*.h llvm/Support/*.h llvm/ADT/*.h llvm/Object/*.h
+clang | c++ | clang/AST/*.h clang/Basic/*.h clang/Frontend/*.h clang/Tooling/*.h
+nlohmann-json | c++ | nlohmann/json.hpp nlohmann/json_fwd.hpp nlohmann/*.hpp
+gtkmm3 | c++ | gtkmm-3.0/gtkmm/*.h | gtkmm-3.0 gtk-3.0 glibmm-2.4 gdkmm-3.0 giomm-2.4 pangomm-1.4 cairomm-1.0 atkmm-1.6 sigc++-2.0 glib-2.0 cairo pango-1.0 harfbuzz gdk-pixbuf-2.0 atk-1.0 freetype2
+pugixml | c++ | pugixml.hpp pugiconfig.hpp
+taglib | c++ | taglib/*.h | taglib

@@ -207,6 +207,11 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # reads it needs L2.
     "ctor_overload_ambiguity_risk": "L2",
     "concept_removed": "L2",
+    "concept_added": "L2",
+    "class_template_specialization_changed": "L2",
+    "function_template_specialization_added": "L2",
+    "initializer_list_constructor_added": "L2",
+    "template_parameter_list_changed": "L2",
     "overload_added": "L0",
     # G23 Phase D — ecosystem detectors (all read symbol-level manifests / names).
     "unnamed_type_in_public_abi": "L0",  # exported mangled symbol names
@@ -375,6 +380,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "typedef_added": "L1",
     "typedef_removed": "L1",
     "union_field_removed": "L1",
+    "union_first_member_changed": "L1",
     "field_bitfield_changed": "L1",
     "field_renamed": "L1",
     "aggregate_designator_order_changed": "L2",
@@ -547,7 +553,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     # macro/inline/typedef leaves no artifact footprint, and a constexpr function
     # body change alters only compile-time evaluation — all L4-only.
     "public_macro_removed": "L4",
-    # An integer value is read from the headers; see CASE_TIER_FLOOR for others.
+    # Read from two headers of one name; see CASE_TIER_FLOOR for others.
     "public_macro_value_changed": "L2",
     "inline_function_removed": "L4",
     "public_typedef_removed": "L4",
@@ -691,7 +697,7 @@ KINDLESS_CASE_TIER: dict[str, str] = {
 
 # Cases whose instance of a kind needs more evidence than the kind's minimum.
 CASE_TIER_FLOOR: dict[str, str] = {
-    # The macro expands to an attribute, which only source replay records.
+    # The two headers have different names, so only source replay compares macros.
     "case214_calling_convention_macro_redefined_after_use": "L4",
 }
 

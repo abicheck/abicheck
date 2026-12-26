@@ -207,7 +207,8 @@ def test_the_library_break_alone_gates(compared) -> None:
         assert report["exit"]["code"] == 0
         return
     assert report["verdict"] == "BREAKING"
-    # Exactly the library's own break: State and the vector it holds. The
+    # The library's own header now defines the macro, with another value.
+    # Else exactly the library's own break: State and the vector it holds. The
     # record carries its defaulted ABI argument, spelled as the header writes
     # it, as both header backends name it (extractor generation 132).
     vec = "basic_vec<float, fakesimd::native_abi>"
@@ -216,6 +217,7 @@ def test_the_library_break_alone_gates(compared) -> None:
         ("type_field_offset_changed", "State"),
         ("type_size_changed", vec),
         ("type_field_type_changed", vec),
+        ("public_macro_value_changed", "FAKESIMD_STORAGE"),
     }
     # The re-mangled lib::scale(V, float) is a consequence of that layout
     # change: folded into the root finding (ADR-067: a disposition, not a

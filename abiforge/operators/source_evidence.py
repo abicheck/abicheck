@@ -104,6 +104,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "against it; the binary carries no trace of it",
         "COMPATIBLE_WITH_RISK",
         "API_BREAK",
+        edit_classes=("header_constant/macro_value_changed",),
     ),
     _op(
         "src_macro_removed",
@@ -114,6 +115,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "a consumer naming the macro no longer compiles",
         "API_BREAK",
         "API_BREAK",
+        edit_classes=("header_constant/macro_removed",),
     ),
     _op(
         "src_default_argument_changed",
@@ -139,6 +141,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "consumers now disagree on its behavior, the library is unchanged",
         "COMPATIBLE_WITH_RISK",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("inline_function/inline_body_changed",),
     ),
     _op(
         "src_empty_callback_wrapped",
@@ -151,6 +154,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
         "then throws on invocation; a nonempty callback still works",
         "COMPATIBLE_WITH_RISK",
         "COMPATIBLE_WITH_RISK",
+        edit_classes=("inline_function/inline_body_changed",),
     ),
     _op(
         "src_template_body_changed",

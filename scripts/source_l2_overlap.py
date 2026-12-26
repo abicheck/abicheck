@@ -83,6 +83,8 @@ class Row:
 L2_ONLY_KINDS: frozenset[str] = frozenset(
     {
         "CLASS_TEMPLATE_FRIEND_REMOVED",
+        "INITIALIZER_LIST_CONSTRUCTOR_ADDED",
+        "LAYOUT_UNVERIFIABLE",
         "AGGREGATE_DESIGNATOR_ORDER_CHANGED",
         "ANON_FIELD_CHANGED",
         "BASE_CLASS_ACCESS_NARROWED",
@@ -122,6 +124,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "FIELD_RENAMED",
         "FLEXIBLE_ARRAY_MEMBER_CHANGED",
         "FUNC_ADDED",
+        "FUNC_BECAME_CONSTEVAL",
         "FUNC_BECAME_INLINE",
         "FUNC_CONSTEXPR_REMOVED",
         "FUNC_CONTRACT_ATTRIBUTE_ADDED",
@@ -200,6 +203,7 @@ L2_ONLY_KINDS: frozenset[str] = frozenset(
         "UNION_FIELD_ADDED",
         "UNION_FIELD_REMOVED",
         "UNION_FIELD_TYPE_CHANGED",
+        "UNION_FIRST_MEMBER_CHANGED",
         "USED_RESERVED_FIELD",
         "VAR_ACCESS_CHANGED",
         "VAR_ACCESS_WIDENED",
@@ -265,7 +269,9 @@ _JUDGED: dict[str, Row] = {
     ),
     "GENERATED_HEADER_CHANGED": Row(L4_ONLY, note="generated-header provenance"),
     "INLINE_BODY_CHANGED": Row(
-        L4_ONLY, note="body fingerprint; DWARF/symbols carry no body"
+        L4_ONLY,
+        note="body fingerprint; the header tier emits the kind from "
+        "compare/header_body_change, outside the L2 modules read here",
     ),
     "INLINE_FUNCTION_REMOVED": Row(
         DUPLICATE,
@@ -273,10 +279,19 @@ _JUDGED: dict[str, Row] = {
         "_check_removed_function (export confirmed absent) both emit it",
     ),
     "ODR_SOURCE_CONFLICT": Row(L4_ONLY, note="ODR check across source definitions"),
-    "PUBLIC_MACRO_REMOVED": Row(L4_ONLY, note="macros are not in the L2 model"),
-    "PUBLIC_MACRO_VALUE_CHANGED": Row(
-        L4_ONLY, note="macro replacement text; L2 has no macro kind"
-    ),
+    **{
+        kind: Row(
+            L4_ONLY,
+            note="macro definition; the header tier emits the kind from "
+            "compare/public_macro_constants, outside the L2 modules read here",
+        )
+        for kind in (
+            "PUBLIC_MACRO_EXPANSION_CHANGED",
+            "PUBLIC_MACRO_REMOVED",
+            "PUBLIC_MACRO_VALUE_CHANGED",
+            "PUBLIC_MACRO_VERSION_CHANGED",
+        )
+    },
     "PUBLIC_TYPEDEF_REMOVED": Row(
         NEAR_DUPLICATE, "TYPEDEF_REMOVED", "public typedef removed from the headers"
     ),

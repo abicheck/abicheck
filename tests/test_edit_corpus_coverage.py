@@ -694,6 +694,7 @@ def _year_oracle(construct: str, std: str) -> bool:
         "enum_class": {"c++": 2011},
         # C89 coverage uses GNU __inline__ on the supported GCC/Clang pair.
         "concept": {"c++": 2020},
+        "coroutine": {"c++": 2020},
         "no_unique_address": {"c++": 2020},
         "noexcept_type": {"c++": 2017},
         "deduced_return": {"c++": 2014},  # auto f() { ... }: C++14
@@ -706,6 +707,10 @@ def _year_oracle(construct: str, std: str) -> bool:
         "abi_tag": {"c++": 2011},
         "hidden_friend": {"c++": 2011},
         "using_declaration": {"c++": 2011},
+        "method": {"c++": 2011},
+        "special_member": {"c++": 2011},
+        "operator_function": {"c++": 2011},
+        "static_member": {"c++": 2011},
         "restrict_pointer": {"c": 1999},
         "flexible_array": {"c": 1999},
         "atomic": {"c": 2011},
@@ -722,7 +727,9 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
     conflicts = {("std_string", "packed"), ("std_string", "short_enums")}
     # Edits C has no spelling for (written out, not read from the model):
     # overloads, default arguments, exception specifications and language
-    # linkage; scoped enums; inline variables; alias-declarations.
+    # linkage; scoped enums; inline variables; alias-declarations; constexpr
+    # functions (C23 has constexpr objects only); immediate functions, function
+    # objects, deduced results, ABI tags, shared empty members and constinit.
     cxx_only_edits = {
         ("function", "default_argument_changed"),
         ("function", "exception_spec_change"),
@@ -732,6 +739,16 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
         ("enum_fixed_underlying", "scoped_change"),
         ("variable", "became_inline"),
         ("typedef", "respelled"),
+        ("inline_function", "constexpr_added"),
+        ("inline_function", "constexpr_removed"),
+        ("callback", "callback_noexcept_change"),
+        ("inline_function", "consteval_added"),
+        ("inline_function", "consteval_removed"),
+        ("inline_function", "became_function_object"),
+        ("inline_function", "deduced_result_changed"),
+        ("attribute", "abi_tag_change"),
+        ("struct", "no_unique_address_change"),
+        ("variable", "tls_initialization_change"),
     }
     total = 0
     for p in space.all_points():

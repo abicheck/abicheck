@@ -225,13 +225,19 @@ def test_a_thread_local_that_needs_a_dynamic_initializer(symbol: str) -> None:
 
 
 def test_contract_attributes() -> None:
-    table = [{"attributes _Z1f": "pure"}, {"attributes _Z1f": "nodiscard,noreturn"}]
+    table = [
+        {"attributes _Z1f": "pure"},
+        {"attributes _Z1f": "noreturn,warn_unused_result"},
+    ]
     functions = [fn("f", "_Z1f", contract_attributes=["noreturn"])]
     assert found(*(snap(t, functions=functions) for t in table)) == [
         ("func_contract_attribute_added", "_Z1f"),
         ("func_contract_attribute_removed", "_Z1f"),
     ]
     assert found(*(snap(t) for t in table)) == []
+
+
+ADDED = "overload_added"
 
 
 @pytest.mark.parametrize(
@@ -242,15 +248,33 @@ def test_contract_attributes() -> None:
         ([sig("T0", "T0")], [sig("int", "T0")], "func_return_changed"),
         ([sig("T0", "T0")], [sig("int", "T0"), sig("T0")], "func_return_changed"),
         ([sig("T0", "T0")], [sig("int", "T0*")], "header_only_function_params_changed"),
-        ([sig("T0", "T0")], [sig("T0", "T0", "int=")], None),
+        # int (*)(int) can no longer be initialized with it.
+        (
+            [sig("T0", "T0")],
+            [sig("T0", "T0", "int=")],
+            "header_only_function_params_changed",
+        ),
+        ([sig("T0", "T0")], [sig("T0", "T0=")], "param_default_value_added"),
+        ([sig("T0", "T0")], [sig("T0", "T0", "int="), sig("T0", "T0")], ADDED),
         (
             [sig("T0", "T0")],
             [sig("T0", "T0", "int")],
             "header_only_function_params_changed",
         ),
         ([sig("T0", "T0=")], [sig("T0", "T0")], "header_only_function_params_changed"),
-        ([sig("T0", "T0")], [sig("T0", "T0="), sig("T0")], None),
-        ([sig("T0")], [sig("T0", quals="const")], None),
+        (
+            [sig("T0", "T0")],
+            [sig("T0", "T0="), sig("T0")],
+            [ADDED, "param_default_value_added"],
+        ),
+        *(
+            (
+                [sig("T0")],
+                [sig("T0", quals=quals)],
+                "header_only_function_params_changed",
+            )
+            for quals in ("const", "&", "const &&")
+        ),
         (
             [sig("T0", quals="const")],
             [sig("T0")],
@@ -260,13 +284,16 @@ def test_contract_attributes() -> None:
 )
 @pytest.mark.parametrize("name", ["n::f", "n::Box::{ctor}"])
 def test_a_template_function(
-    name: str, before: Any, after: Any, expected: str | None
+    name: str, before: Any, after: Any, expected: str | list[str]
 ) -> None:
     row = keys.TEMPLATE_FUNCTION + name
     old = snap({**MARK, row: before})
     new = snap({**MARK, **({} if after is None else {row: after}), "x": ""})
     display = name.replace("{ctor}", "Box")
-    assert found(old, new) == ([(expected, display)] if expected else [])
+    kinds = [expected] if isinstance(expected, str) else expected
+    if display != name:  # a constructor has no address to become ambiguous
+        kinds = ["func_added" if kind == ADDED else kind for kind in kinds]
+    assert found(old, new) == [(kind, display) for kind in kinds]
     # Without the marker the families were never collected.
     assert found(snap({row: before}), new) == []
 

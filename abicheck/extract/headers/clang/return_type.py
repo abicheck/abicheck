@@ -187,6 +187,18 @@ def trailing_return_arrow_end(s: str) -> int | None:
     return None
 
 
+#: What stands before the parameter list inside the wrapper: one declarator
+#: operator, then any more of them with their qualifiers. A pointer to a
+#: pointer to function is spelled ``int (**(int))(int)`` and a const one
+#: ``int (*const *(int))(int)``.
+_DECLARATOR_PREFIX_RE = re.compile(
+    r"(?:\*|&&?|\^|.*::\*)"
+    r"(?:\s*(?:\*|&&?|\^|const\b|volatile\b|restrict\b|__restrict(?:__)?\b|"
+    r"_N(?:onnull|ullable|ull_unspecified)\b|[\w:<>, ]*::\*))*",
+    re.DOTALL,
+)
+
+
 def _is_spiral_wrapper_prefix(interior: str, leading: str) -> bool:
     """Whether a first top-level group's *interior* is a SPIRAL-declarator
     wrapper (a pointer, reference, or pointer-to-member declarator around a
@@ -195,7 +207,7 @@ def _is_spiral_wrapper_prefix(interior: str, leading: str) -> bool:
     immediately BEFORE the group, used to rule out the latter.
 
     The wrapper's declarator prefix -- everything before its own first
-    nested top-level group -- is exactly one of ``*``, ``&``, ``&&``, ``^``
+    nested top-level group -- starts with one of ``*``, ``&``, ``&&``, ``^``
     (a Clang Blocks-extension block-pointer declarator), or a
     POINTER-TO-MEMBER declarator, ``<qualified-class-name>::*`` (e.g.
     ``C::*``, or a qualified/templated class name like ``Ns::C<int>::*``)
@@ -240,8 +252,7 @@ def _is_spiral_wrapper_prefix(interior: str, leading: str) -> bool:
     spans = _top_level_paren_spans(interior)
     if not spans:
         return False
-    prefix = interior[: spans[0][0]].strip()
-    if prefix not in ("*", "&", "&&", "^") and not prefix.endswith("::*"):
+    if not _DECLARATOR_PREFIX_RE.fullmatch(interior[: spans[0][0]].strip()):
         return False
     # A sigil immediately followed by a parenthesized group is not enough
     # on its own -- a `decltype` operand can spell an unrelated expression

@@ -26,6 +26,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .consumer_compiled_dependency import consumer_compiled_dependency_findings
+from .header_body_change import header_body_change_findings
 from .virtual_dispatch_set import virtual_dispatch_set_findings
 
 if TYPE_CHECKING:
@@ -37,6 +38,9 @@ def source_graph_risk_findings(
     old: SourceGraphSummary, new: SourceGraphSummary
 ) -> list[Change]:
     """Every graph-risk finding between *old* and *new*, in detector order."""
-    return virtual_dispatch_set_findings(
-        old, new
-    ) + consumer_compiled_dependency_findings(old, new)
+    dependencies = consumer_compiled_dependency_findings(old, new)
+    return [
+        *virtual_dispatch_set_findings(old, new),
+        *dependencies,
+        *header_body_change_findings(old, new, {c.symbol for c in dependencies}),
+    ]

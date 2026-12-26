@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Wording helper shared by the source-graph risk detectors.
+"""Wording and location shared by the source-graph risk detectors.
 
 Both detectors name a few example targets in a finding's description, so the
 helper lives in one leaf module instead of being copied into each detector.
@@ -28,6 +28,9 @@ if TYPE_CHECKING:
 
 #: How many example targets a description names per direction before "+N more".
 EXAMPLE_LIMIT = 2
+
+#: Where a finding read from the graph of the headers says it comes from.
+HEADER_GRAPH_LOCATION = "[L2_HEADER_GRAPH]"
 
 
 def example_names(targets: Sequence[str], labels: dict[str, str], prefix: str) -> str:

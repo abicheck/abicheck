@@ -119,3 +119,50 @@ def test_cli_compare_with_dropped_header_is_not_complete(tmp_path) -> None:
     aa = json.loads(report.read_text())["analysis_assurance"]
     assert aa["status"] == "partial"
     assert any("sycl.h" in n and "dropped" in n for n in aa["notes"])
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    shutil.which("castxml") is None
+    or shutil.which("gcc") is None
+    or shutil.which("clang") is None,
+    reason="needs castxml, clang and gcc",
+)
+@pytest.mark.parametrize("dropped", ["old", "new", "both", "neither"])
+@pytest.mark.parametrize(
+    "declaration",
+    ["int g(int);\n", "int g(int);\nint k(long);\nextern int count;\n"],
+)
+def test_a_dropped_header_proves_no_reachability_change(
+    tmp_path, dropped: str, declaration: str
+) -> None:
+    """One side's CastXML drops a header that the other side parses. Its
+    declarations did not enter or leave the public headers."""
+    src = tmp_path / "a.c"
+    src.write_text(
+        "int f(int x){return x;}\nint g(int x){return x;}\n"
+        "int k(long x){return (int)x;}\nint count;\n"
+    )
+    lib = tmp_path / "liba.so"
+    subprocess.run(["gcc", "-shared", "-fPIC", "-o", str(lib), str(src)], check=True)
+    args = ["compare", str(lib), str(lib)]
+    for side in ("old", "new"):
+        inc = tmp_path / side
+        inc.mkdir()
+        refuse = dropped in (side, "both")
+        (inc / "a.h").write_text("int f(int);\n")
+        (inc / "b.h").write_text(
+            ("#ifdef __castxml__\n#error no\n#endif\n" if refuse else "")
+            + declaration
+            + "static inline int call_g(int x){return g(x);}\n"
+            + (
+                "static inline int call_k(int x){return k(x);}\n"
+                * ("k(" in declaration)
+            )
+        )
+        args += ["--header", f"{side}={inc}"]
+    report = tmp_path / "r.json"
+    res = CliRunner().invoke(main, [*args, "-o", f"json={report}"])
+    assert report.exists(), res.output
+    kinds = {c["kind"] for c in json.loads(report.read_text())["changes"]}
+    assert "public_reachability_changed" not in kinds

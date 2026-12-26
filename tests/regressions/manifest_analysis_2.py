@@ -622,6 +622,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         seed_tests=(
             "tests/test_inline_reach.py",
             "tests/test_inline_reach_internal_contract_integration.py",
+            "tests/test_private_method_reach.py",
             "tests/test_field_shapes.py",
         ),
         public_surfaces=("cli",),

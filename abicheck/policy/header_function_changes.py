@@ -15,7 +15,16 @@ from ..model.export_index import (
 from ..model.snapshot import AbiSnapshot
 from ..model.surface_facts import is_export_confirmed_absent, is_header_declared
 
-_HEADER_ONLY_API_KINDS = frozenset(
+#: A changed qualifier gives an inline member another symbol. An old client
+#: carries its own copy of the old one, so only the old side decides.
+_QUALIFIER_KINDS = frozenset(
+    {
+        ChangeKind.FUNC_CV_CHANGED,
+        ChangeKind.FUNC_REF_QUAL_CHANGED,
+        ChangeKind.FUNC_STATIC_CHANGED,
+    }
+)
+_HEADER_ONLY_API_KINDS = _QUALIFIER_KINDS | frozenset(
     {
         ChangeKind.FUNC_DELETED,
         ChangeKind.FUNC_RETURN_CHANGED,
@@ -57,11 +66,14 @@ def qualify_header_function_changes(
         name = change.symbol
         if name in exports or not (
             _header_only(old_functions.get(name))
-            and _header_only(new_functions.get(name))
+            and (
+                _header_only(new_functions.get(name))
+                or (change.kind in _QUALIFIER_KINDS and name not in new_functions)
+            )
         ):
             continue
         change.effective_verdict = Verdict.API_BREAK
         change.modulation_rule = f"{change.kind.value}.unexported_header"
         change.modulation_reason = (
-            "Both snapshots confirm the inline declaration has no library export."
+            "The binaries confirm the inline declaration has no library export."
         )

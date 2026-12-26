@@ -63,24 +63,26 @@ def test_an_edit_is_defined_only_in_the_standards_it_is(
 
 
 @pytest.mark.parametrize(
-    ("construct", "std", "defined"),
+    ("construct", "edit", "std", "defined"),
     [
-        ("no_unique_address", "c++17", False),
-        ("no_unique_address", "c++20", True),
-        ("concept", "c++17", False),
-        ("concept", "c++20", True),
+        ("no_unique_address", "any", "c++17", False),
+        ("no_unique_address", "any", "c++20", True),
+        ("concept", "concept_added", "c++17", False),
+        ("concept", "concept_added", "c++20", True),
         # The C89 corpus fixture uses __inline__ on GCC and Clang.
-        ("inline_function", "c89", True),
+        ("inline_function", "inline_added", "c89", True),
         # _BitInt is C23 (ISO/IEC 9899:2024).
-        ("bit_int", "c17", False),
-        ("bit_int", "c23", True),
+        ("bit_int", "any", "c17", False),
+        ("bit_int", "any", "c23", True),
     ],
 )
 def test_a_construct_is_infeasible_before_its_standard(
-    construct: str, std: str, defined: bool
+    construct: str, edit: str, std: str, defined: bool
 ) -> None:
     lang = STANDARD_BY_NAME[std].lang
-    point = Point(construct, lang, std, "baseline", "gcc", "gcc", "headers.castxml")
+    point = Point(
+        construct, lang, std, "baseline", "gcc", "gcc", "headers.castxml", edit
+    )
     why = infeasible(point)
     if defined:
         assert why is None, why

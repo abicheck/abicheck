@@ -91,6 +91,7 @@ def test_unicode_template_default_survives_saved_compare(
 
     target = ("template_param_default_changed", "api::Choice")
     marker = ("constant_changed", "api::marker")
+    added = ("public_macro_added", "DEFAULT_TEMPLATE")
     for before, after, expected in (
         ("named", "numeric", set()),
         ("named", "direct", set()),
@@ -98,7 +99,7 @@ def test_unicode_template_default_survives_saved_compare(
         ("target", "named", {target}),
         ("named", "character", {marker}),
         ("named", "both", {target, marker}),
-        ("named", "macro", set()),
+        ("named", "macro", {added}),
     ):
         report = tmp_path / f"{before}-to-{after}.json"
         proc = subprocess.run(

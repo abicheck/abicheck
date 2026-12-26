@@ -952,3 +952,29 @@ def test_an_admitted_export_is_tagged_public_reachable(
     if reachable:
         assert change.reachability_kind == "direct_public_symbol"
         assert change.reachability_proof_path == "lib::box::run (public inline body)"
+
+
+def test_private_access_survives_storage_and_a_merge_only_narrows_it() -> None:
+    """A member is closed only when every unit that declares it says so."""
+    closed = InlineReach(private_access={"_Zg": (), "_Zh": ("_Zpeek",)})
+    other = InlineReach(private_access={"_Zg": None, "_Zh": ("class ns::F",)})
+    assert InlineReach.from_json(closed.to_json()) == closed
+    assert InlineReach.from_json(other.to_json()) == other
+    merged = merge_inline_reach([closed, other])
+    assert merged is not None
+    assert merged.private_access == {"_Zg": None, "_Zh": ("_Zpeek", "class ns::F")}
+    # A document from before the field closes no member.
+    old = InlineReach.from_json({"reached": {}, "symbols": {}, "unresolved": []})
+    assert old.private_access == {}
+    assert "private_access" not in old.to_json()
+    # A unit without the fact leaves the union partial, which closes no member.
+    partial = merge_inline_reach([closed, None])
+    assert partial is not None
+    assert any(text.startswith("<") for text in partial.unresolved)
+
+
+@pytest.mark.parametrize("bad", [[], {"_Zg": "x"}, {"_Zg": [1]}, "_Zg"])
+def test_malformed_private_access_is_rejected(bad: object) -> None:
+    document = {**InlineReach().to_json(), "private_access": bad}
+    with pytest.raises(TypeError):
+        InlineReach.from_json(document)

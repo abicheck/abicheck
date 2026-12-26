@@ -41,7 +41,7 @@ operation suppresses the implicit *move* operations, and a move expression
 then selects the copy operation ([class.copy.ctor]/8). While the class still
 has a usable public copy counterpart, the lost move is not a removal. The same
 holds for an implicit member a declared public one replaces under another key:
-``S()`` by ``S(int = 0)``, or ``~S`` by a destructor the header backend mangles.
+``S()`` by ``S(int = 0)`` or by a constructor template with a parameter pack, or ``~S`` by a destructor the header backend mangles.
 
 A specialization one side's headers only name (``sycl::item<1> *``) has no member
 list there, so for its implicit members that side has no record. The same is true
@@ -53,7 +53,7 @@ template did not change.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, TypeVar
 
 from ..demangle import demangle
@@ -61,6 +61,7 @@ from ..diff_cxx_rules import owner_class_of
 from ..model.surface_facts import is_binary_exported
 from ..model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
 from ..model.vocabulary import AccessLevel
+from .aggregate_templates import takes_no_values
 from .uninstantiated_records import measured_types, unlisted_nonpublic
 
 if TYPE_CHECKING:
@@ -197,10 +198,12 @@ def _without_unlisted(
 
 
 def drop_replaced_implicit_members(
-    old_map: dict[str, _F], new_map: dict[str, _F]
+    old_map: dict[str, _F], new_map: dict[str, _F], names: Mapping[str, str]
 ) -> dict[str, _F]:
     """*old_map* without the implicit members the new class still answers for:
-    with the same operation under another key, or a move with its copy."""
+    with the same operation under another key, a move with its copy, or the
+    default constructor with a constructor template that *names*, the source
+    names of the new release, records."""
     gone = {
         key: operation
         for key in old_map.keys() - new_map.keys()
@@ -221,6 +224,10 @@ def drop_replaced_implicit_members(
         for key, (owner, member, form) in gone.items()
         if (owner, member, form) in offered
         or (form == "move" and (owner, member, "copy") in offered)
+        or (
+            form == "default"
+            and takes_no_values(names, _TEMPLATE_ARGUMENTS.sub("", owner))
+        )
     }
     return {key: f for key, f in old_map.items() if key not in served}
 
@@ -257,4 +264,5 @@ def drop_orphan_implicit_members(
             for k, f in new_map.items()
             if not _is_orphan_implicit_member(k, f, new_records, present)
         }
-    return drop_replaced_implicit_members(old_map, new_map), new_map
+    names = new.cxx_source_names or {}
+    return drop_replaced_implicit_members(old_map, new_map, names), new_map

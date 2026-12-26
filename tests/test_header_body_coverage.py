@@ -26,7 +26,7 @@ import json
 
 import pytest
 
-from abicheck.buildsource.call_graph import collect_function_bodies
+from abicheck.buildsource.header_bodies import collect_function_bodies
 from abicheck.buildsource.header_graph import build_header_only_graph
 from abicheck.buildsource.header_graph_ast_projection import (
     merge_header_graph_ast_projections,
@@ -300,7 +300,7 @@ def test_projection_merge_and_cache_keep_bodies() -> None:
     a = project_header_graph_ast(_ast({"f": []}))
     b = project_header_graph_ast(_ast({"g": []}))
     merged = merge_header_graph_ast_projections([a, b])
-    assert merged.function_bodies == {"_Z1fv", "_Z1gv"}
+    assert set(merged.function_bodies) == {"_Z1fv", "_Z1gv"}
     decoded = decode_projection(encode_projection(merged))
     assert decoded is not None
     assert decoded.function_bodies == merged.function_bodies
@@ -346,5 +346,5 @@ def test_streamed_projection_records_the_same_bodies(tmp_path) -> None:
     path = tmp_path / "tu.ast.json"
     path.write_text(json.dumps(ast), encoding="utf-8")
     streamed = project_header_graph_ast_file(path)
-    assert streamed.function_bodies == {"_Z1fv"}
+    assert set(streamed.function_bodies) == {"_Z1fv"}
     assert streamed.function_bodies == project_header_graph_ast(ast).function_bodies

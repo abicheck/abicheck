@@ -126,7 +126,7 @@ def test_old_castxml_array_spelling_compares_clean(
     assert any("castxml array spelling" in n for n in baseline.load_notices) is migrated
 
 
-@pytest.mark.parametrize("position", ["return", "param", "variable"])
+@pytest.mark.parametrize("position", ["return", "variable"])
 def test_real_array_resize_still_reported(position: str) -> None:
     """Control: the migration reads the old count as N+1, so a genuine
     double[2] -> double[3] resize (old stored as double[1]) still diffs. Only
@@ -143,7 +143,26 @@ def test_real_array_resize_still_reported(position: str) -> None:
     assert all(c.modulation_rule != GENERATION_DRIFT_RULE for c in changes)
 
 
-@pytest.mark.parametrize("position", ["return", "param", "variable"])
+@pytest.mark.parametrize(
+    ("before", "after", "reported"),
+    [
+        ("double[2]", "double[3]", False),
+        ("double*", "double[3]", False),
+        ("double[2][2]", "double[2][3]", True),
+        ("double(*)[2]", "double(*)[3]", True),
+        ("double[2]", "long[2]", True),
+    ],
+)
+def test_only_the_outer_extent_of_a_parameter_is_dropped(
+    before: str, after: str, reported: bool
+) -> None:
+    """``f(double p[3])`` declares ``f(double *p)`` ([dcl.fct]/5): the outer
+    extent is no part of the type, an inner one is."""
+    old, new = (_snapshot("param", spelling, "castxml") for spelling in (before, after))
+    assert bool(compare(old, new).changes) is reported
+
+
+@pytest.mark.parametrize("position", ["return", "variable"])
 @pytest.mark.parametrize("producer", ["hybrid", None])
 def test_unmigrated_extent_shift_still_demoted(
     position: str, producer: str | None

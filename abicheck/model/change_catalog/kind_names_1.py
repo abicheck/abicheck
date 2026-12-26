@@ -168,6 +168,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ("UNION_FIELD_ADDED", "union_field_added", "Union field changes"),
     ("UNION_FIELD_REMOVED", "union_field_removed", None),
     ("UNION_FIELD_TYPE_CHANGED", "union_field_type_changed", None),
+    ("UNION_FIRST_MEMBER_CHANGED", "union_first_member_changed", None),
     ("TYPEDEF_BASE_CHANGED", "typedef_base_changed", "Typedef changes"),
     ("FIELD_BITFIELD_CHANGED", "field_bitfield_changed", "Bitfield changes"),
     (
@@ -359,7 +360,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     (
         "TYPE_BECAME_OPAQUE",
         "type_became_opaque",
-        "complete → forward-decl only → BREAKING",
+        "complete → forward-decl only → API_BREAK",
     ),
     (
         "TYPE_BECAME_FINAL",
@@ -428,7 +429,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     (
         "FIELD_DEFAULT_INITIALIZER_REMOVED",
         "field_default_initializer_removed",
-        "Default member initializer changes (header/castxml only). Gaining one is -- not tracked (matches PARAM_DEFAULT_VALUE_*'s convention: an added default -- is purely additive, never itself flagged). -- lost implicit init → uninitialized-read risk → COMPATIBLE_WITH_RISK",
+        "Default member initializer changes (header only). Gaining one is a value change from none. -- lost implicit init → uninitialized-read risk → COMPATIBLE_WITH_RISK",
     ),
     (
         "FIELD_DEFAULT_INITIALIZER_CHANGED",
@@ -664,5 +665,40 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "ARRAY_COOKIE_CHANGED",
         "array_cookie_changed",
         "new T[n] starts or stops storing the element count → arrays freed at the wrong address → BREAKING",
+    ),
+    (
+        "FUNCTION_TEMPLATE_SPECIALIZATION_ADDED",
+        "function_template_specialization_added",
+        None,
+    ),
+    (
+        "INITIALIZER_LIST_CONSTRUCTOR_ADDED",
+        "initializer_list_constructor_added",
+        None,
+    ),
+    (
+        "PUBLIC_HEADER_ADDED",
+        "public_header_added",
+        "a public header file is new → COMPATIBLE",
+    ),
+    (
+        "PUBLIC_HEADER_REMOVED",
+        "public_header_removed",
+        "a public header file is gone, whatever became of its declarations → API_BREAK",
+    ),
+    (
+        "PUBLIC_INCLUDE_REMOVED",
+        "public_include_removed",
+        "a public header no longer brings another public header → API_BREAK",
+    ),
+    (
+        "FOREIGN_INCLUDE_REMOVED",
+        "foreign_include_removed",
+        "a public header no longer includes a header of another library → RISK",
+    ),
+    (
+        "FUNC_BECAME_CONSTEVAL",
+        "func_became_consteval",
+        "a public function takes constant arguments only → API_BREAK",
     ),
 )
