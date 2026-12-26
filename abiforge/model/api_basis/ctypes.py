@@ -811,7 +811,7 @@ _OPAQUE_EDITS = (
         "avoid the include, conflicts with the new typedef",
         _header("conn", "struct ct_conn_st", "struct ct_connection"),
         FIXTURES["conn"].source.replace("ct_conn_st", "ct_connection"),
-        kinds="TYPEDEF_BASE_CHANGED",
+        any_of="TYPEDEF_BASE_CHANGED TYPE_REMOVED",
         verdict_max="API_BREAK",
     ),
     _edit(

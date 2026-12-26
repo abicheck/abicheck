@@ -1,16 +1,5 @@
 # Copyright 2026 Nikolay Petrov
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# SPDX-License-Identifier: Apache-2.0
 
 """The depth-projectable snapshot facts each detector and rule reads.
 
@@ -64,14 +53,28 @@ _CANONICAL = (
     "optional canonical occurrences: None falls back to the declaration "
     "store, exactly as for any snapshot no normalizer ran on"
 )
+_RESOLVED_SLOTS = (
+    "a slot no producer resolved is judged by its written spelling, as before"
+)
 _FROM_HEADERS = (
     "a provenance flag the binary projection sets to the projected view's "
     "own truth (no header evidence), not an emptied input"
 )
+_OWNERS = "whose header declares an alias; without it the presence finding stays"
 _LOOKUP = (
     "auxiliary type/typedef lookups enriching symbol checks; where binary "
     "clears them it also erases the signatures they enrich (elf_only_mode), "
     "so nothing is compared against the emptied tables"
+)
+_OFFERED = (
+    "only proves that a missing special member is still offered implicitly; "
+    "the binary projection clears it together with the header declarations "
+    "whose disappearance it explains"
+)
+_CONSTANTS = (
+    "only says whether an unexported object is a constant each client defines, "
+    "to join its two linkages; the binary projection clears it together with "
+    "the header evidence that admits such an object to the comparison"
 )
 _REEXPORTS = (
     "names a scope re-exports, so a type that kept its old name is compared "
@@ -98,6 +101,12 @@ _SOURCE_NAMES = (
     "them every removal stays reported"
 )
 _NAMES_AND_REEXPORTS = f"{_REEXPORTS}; {_SOURCE_NAMES}"
+_ALL_NAMES = f"{_OFFERED}; {_NAMES_AND_REEXPORTS}"
+_TEMPLATE_FACTS = {
+    "class_template_defined": _TEMPLATE_DEFINED,
+    "surface_graph": _TEMPLATE_GRAPH,
+}
+_ALL_TEMPLATE_FACTS = {"cxx_source_names": _ALL_NAMES, **_TEMPLATE_FACTS}
 _BUILD_MODE = (
     "re-derived from the always-present mangled symbols when the recorded "
     "L3 build mode is absent (_effective_build_mode)"
@@ -124,6 +133,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "header_char_signedness": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -136,14 +146,17 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         },
     ),
     "integer_model": _NONE,
-    "elf_layout": _NONE,
+    "elf_layout": DetectorInputs(
+        tolerates={
+            "cxx_source_names": _OFFERED,
+            "declarations.types": "only lowers the grade of a virtual table growth of a class that is final; without the records the growth keeps its break",
+        }
+    ),
     "elf_vtt_entries": _NONE,
     "fingerprint_renames": _NONE,
     "functions": DetectorInputs(
         tolerates={
-            "cxx_concept_constraints": "names consteval functions: a side without "
-            "the table yields no consteval finding",
-            "cxx_source_names": _NAMES_AND_REEXPORTS,
+            "cxx_source_names": _ALL_NAMES,
             "cxx_template_defaults": "a constructor template only withdraws an aggregate-initialization finding",
             "class_template_defined": _TEMPLATE_DEFINED,
             "canonical_ir": _CANONICAL,
@@ -157,14 +170,14 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "ctor_overload_ambiguity": DetectorInputs(
         tolerates={
-            "surface_graph": _TEMPLATE_GRAPH,
-            "class_template_defined": _TEMPLATE_DEFINED,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
     ),
     "variables": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "cxx_source_names": _SOURCE_NAMES,
             "class_template_defined": _TEMPLATE_DEFINED,
             "declarations.typedefs": _LOOKUP,
@@ -176,11 +189,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_defaults": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -188,11 +200,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_renames": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -200,10 +211,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "pointer_levels": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
@@ -212,11 +222,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "access_levels": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
@@ -226,22 +235,20 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "symbol_renames": DetectorInputs(
         tolerates={
-            "cxx_source_names": _REEXPORTS,
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.enums": _LOOKUP,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
         },
     ),
     "param_restrict": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -249,11 +256,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_pointee_qualifier": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -261,11 +267,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_return_pointee_qualifier": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -273,20 +278,17 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_deprecated": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
         },
     ),
     "func_override_specifier": DetectorInputs(
         tolerates={
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_ALL_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -300,13 +302,13 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "silences the detector",
             "declarations.enums": "cleared only with from_headers, which already "
             "silences the detector",
+            "declarations.typedefs": _LOOKUP,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "func_final_specifier": DetectorInputs(
         tolerates={
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_ALL_TEMPLATE_FACTS,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -314,8 +316,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         tolerates={
             "cxx_source_names": "names the inline namespaces a caller does not "
             "write; without them a function that moved into one is not paired",
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -323,17 +324,17 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_deprecated": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
         },
     ),
     "param_va_list": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "canonical_ir": _CANONICAL,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
@@ -350,6 +351,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "var_access": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.typedefs": _LOOKUP,
             "canonical_ir": _CANONICAL,
             "from_headers": _FROM_HEADERS,
@@ -369,6 +371,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "dwarf_layout_coherence": _NONE,
     "long_double": DetectorInputs(
         tolerates={
+            "declarations.constants": _CONSTANTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -378,9 +381,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "template_inner_types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_ALL_TEMPLATE_FACTS,
         },
     ),
     "visibility_leak": _NONE,
@@ -435,6 +436,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _DWARF_SCOPE,
             "declarations.types": _DWARF_SCOPE,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "elf_deleted_fallback": _NONE,
@@ -460,7 +462,12 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.types": _LOOKUP,
         },
     ),
-    "var_values": DetectorInputs(tolerates={"from_headers": _FROM_HEADERS}),
+    "var_values": DetectorInputs(
+        tolerates={
+            "declarations.constants": _CONSTANTS,
+            "from_headers": _FROM_HEADERS,
+        }
+    ),
     "type_kind_changes": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
@@ -535,7 +542,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "types": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
-            "cxx_source_names": _NAMES_AND_REEXPORTS,
+            "cxx_source_names": _ALL_NAMES,
             "class_template_defined": _TEMPLATE_DEFINED,
             "class_template_min_args": _TEMPLATE_DEFINED,
             "castxml_source_contracts": "template pattern inventories are compared only when both XML dialects report definitions",
@@ -545,16 +552,16 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _LOOKUP,
             "from_headers": _FROM_HEADERS,
             "surface_graph": _GRAPH,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "overload_additions": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "cxx_template_defaults": "only reads a template argument equal to its default as left out",
-            "cxx_source_names": _SOURCE_NAMES,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "declarations.types": _LOOKUP,
         },
     ),
@@ -568,14 +575,13 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs": _LOOKUP,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _OWNERS,
         },
     ),
     "method_qualifiers": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_ALL_TEMPLATE_FACTS,
         },
     ),
     "unions": DetectorInputs(
@@ -584,6 +590,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
+            "resolved_slot_types": _RESOLVED_SLOTS,
         },
     ),
     "typedefs": DetectorInputs(
@@ -595,6 +602,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _OWNERS,
         },
     ),
     "unnamed_types": _NONE,
@@ -610,10 +618,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "overload_ambiguity": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.types": _LOOKUP,
@@ -650,39 +657,42 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         requires=frozenset({"castxml_source_contracts"}),
         tolerates={
             "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "cxx_concept_constraints": "written constraints cover subjects missing a structural observation",
             "declarations.types": _LOOKUP,
         },
     ),
     "value_passing": DetectorInputs(
         tolerates={
+            "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "declarations.types": _LOOKUP,
         },
     ),
     "type_identities": DetectorInputs(
         tolerates={
-            "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            "cxx_source_names": _ALL_NAMES,
+            "declarations.constants": _CONSTANTS,
+            **_TEMPLATE_FACTS,
             "declarations.types": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
+            "declarations.typedef_entity_ids": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "from_headers": _FROM_HEADERS,
+            "resolved_slot_types": _RESOLVED_SLOTS,
+            "cxx_template_defaults": (
+                "without both tables a template-id keeps the text its declaration "
+                "has, as before a changed default was written out"
+            ),
         },
     ),
     "result_const": DetectorInputs(
         tolerates={
             "cxx_source_names": _REEXPORTS,
-            "class_template_defined": _TEMPLATE_DEFINED,
-            "surface_graph": _TEMPLATE_GRAPH,
+            **_TEMPLATE_FACTS,
             "declarations.types": _LOOKUP,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -694,11 +704,30 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "deduction_guides": DetectorInputs(requires=frozenset({"cxx_deduction_guides"})),
     "array_cookie": DetectorInputs(requires=frozenset({"declarations.types"})),
+    "source_scopes": DetectorInputs(
+        requires=frozenset({"cxx_source_names"}),
+        tolerates={
+            "cxx_concept_constraints": _LOOKUP,
+            "declarations.constants": _LOOKUP,
+            "declarations.enums": _LOOKUP,
+            "declarations.typedefs_qualified": _LOOKUP,
+            "declarations.types": _LOOKUP,
+            "resolved_slot_types": _RESOLVED_SLOTS,
+            "cxx_template_defaults": _LOOKUP,
+        },
+    ),
+    "debug_declarations": DetectorInputs(
+        requires=frozenset({"resolved_slot_types"}),
+        tolerates={"from_headers": _FROM_HEADERS},
+    ),
     "source_names": DetectorInputs(
         requires=frozenset({"cxx_source_names"}),
         tolerates={
             "cxx_template_defaults": "without it an overload that gained a parameter or a pack keeps its API break, and an argument equal to its default stays spelled",
             "castxml_source_contracts": "only suppresses a variable-template row the native contracts already report",
+            "cxx_concept_constraints": _LOOKUP,
+            "declarations.constants": _LOOKUP,
+            "resolved_slot_types": _LOOKUP,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "declarations.types": _LOOKUP,
@@ -710,6 +739,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "module_reexports": "only compare interfaces with observations on both sides"
         },
     ),
+    "linkage_names": _NONE,
     "function_presence": _NONE,
     # The ELF export table decides; a declared record only vetoes (lost vtable).
     "type_visibility": DetectorInputs(

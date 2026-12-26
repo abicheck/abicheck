@@ -13,8 +13,13 @@ from typing import Any
 from ..model import AbiSnapshot, EnumType, RecordType
 from ..model.debug_vocabulary import DEFINITIONS, vocabulary_gaps
 from ..model.undefined_records import undefined_records
+from .union_members import union_members_known
 
-__all__ = ["with_undecided_alignments", "without_one_sided_definitions"]
+__all__ = [
+    "with_undecided_alignments",
+    "with_undescribed_unions",
+    "without_one_sided_definitions",
+]
 
 _SHOWN = 5
 _WORD = 64
@@ -93,11 +98,9 @@ def _view(snap: AbiSnapshot, dropped: set[str], lacking: set[str]) -> AbiSnapsho
         object.__setattr__(result, "semantic_ir", ir.attached(kept))
         result.invalidate_indexes()
     if lacking:
-        names = sorted(lacking)
-        more = f" and {len(names) - _SHOWN} more" if len(names) > _SHOWN else ""
         result.dump_provenance = _stating(
             snap,
-            f"debug info does not define {', '.join(names[:_SHOWN])}{more}, defined "
+            f"debug info does not define {_listed(sorted(lacking))}, defined "
             "on the other side; they were not compared",
         )
     return result
@@ -127,13 +130,42 @@ def with_undecided_alignments(old: AbiSnapshot, new: AbiSnapshot) -> AbiSnapshot
     )
     if not undecided:
         return new
-    more = f" and {len(undecided) - _SHOWN} more" if len(undecided) > _SHOWN else ""
-    result = copy.copy(new)
-    result.dump_provenance = _stating(
+    return _with_limitation(
         new,
-        "debug info leaves the alignment of "
-        f"{', '.join(undecided[:_SHOWN])}{more} open; it was not compared",
+        f"debug info leaves the alignment of {_listed(undecided)} open; it was not "
+        "compared",
     )
+
+
+def with_undescribed_unions(old: AbiSnapshot, new: AbiSnapshot) -> AbiSnapshot:
+    """*new*, stating which unions of both sides its debug info gives a size and
+    no members, as GCC does for a transparent union: another member, or one that
+    is gone, does not show."""
+    if new.from_headers:
+        return new
+    known = {_name(t) for t in old.declarations.types}
+    silent = sorted(
+        _name(t)
+        for t in new.declarations.types
+        if t.is_union and not union_members_known(t) and _name(t) in known
+    )
+    if not silent:
+        return new
+    return _with_limitation(
+        new,
+        f"debug info does not list the members of {_listed(silent)}; they were "
+        "not compared",
+    )
+
+
+def _listed(names: list[str]) -> str:
+    more = f" and {len(names) - _SHOWN} more" if len(names) > _SHOWN else ""
+    return ", ".join(names[:_SHOWN]) + more
+
+
+def _with_limitation(snap: AbiSnapshot, limitation: str) -> AbiSnapshot:
+    result = copy.copy(snap)
+    result.dump_provenance = _stating(snap, limitation)
     return result
 
 

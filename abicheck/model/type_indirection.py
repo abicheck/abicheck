@@ -172,6 +172,9 @@ def pointer_depth_provably_differs(old: str | None, new: str | None) -> bool:
     return False
 
 
+_NAMELESS = re.compile(r"((?:(?:const|volatile)\b\s*)*)((?:[*&\s]|const\b|\[\d*\])*)")
+
+
 def unresolved_pair_verdict(
     old: str | None,
     new: str | None,
@@ -190,6 +193,14 @@ def unresolved_pair_verdict(
     (:func:`pointer_depth_provably_differs`) instead of the whole shape."""
     if old is None or new is None or "?" in (old.strip(), new.strip()):
         return False
+    if (_NAMELESS.fullmatch(old) is None) != (_NAMELESS.fullmatch(new) is None):
+        # Before extractor generation 151 CastXML wrote no name at all for
+        # ``typedef struct {...} T;``: ``const &`` where it now writes
+        # ``const T&``. The name is unknown there, not different.
+        old, new = (
+            _NAMELESS.sub(r"\1?\2", t, count=1) if _NAMELESS.fullmatch(t) else t
+            for t in (old, new)
+        )
     if not (has_unresolved_component(old) or has_unresolved_component(new)):
         return None
     if pointer_depth:

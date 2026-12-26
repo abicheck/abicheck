@@ -51,6 +51,7 @@ from ....model.fact import Fact
 from ..clang.var_alignment import NaturalAlignment
 from .context import CastxmlParserContext
 from .cxx_header_evidence import is_itanium_global_variable_guess
+from .declaration_links import ASM_LABEL_ATTR
 from .location import optional_int_attr
 
 __all__ = ["natural_alignment_candidates", "variable_alignment_fact"]
@@ -161,7 +162,7 @@ def _join_keys(ctx: CastxmlParserContext, var_el: Any) -> tuple[str, ...]:
     its context is the global namespace (a plain name in another scope could be a
     different variable). Anything else has no key, so the join states nothing.
     """
-    if var_el.get("mangled"):
+    if var_el.get("mangled") and not var_el.get(ASM_LABEL_ATTR):
         return (_object_name(var_el),)
     scope = ctx.resolve(var_el.get("context", "")) if var_el.get("context") else None
     if scope is not None and scope.get("name") == "::" and var_el.get("name"):

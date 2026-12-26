@@ -92,7 +92,7 @@ from .extract.dwarf_records import (
 )
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.dwarf_template_names import declared_name
-from .extract.dwarf_variable_alignment import record_alignment
+from .extract.dwarf_variable_alignment import omits_union_members, record_alignment
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
 from .model.atomic_spelling import atomic_spelling
@@ -314,6 +314,8 @@ def _process_struct_named(
     byte_size = _attr_int(die, "DW_AT_byte_size")
     if byte_size == 0:
         return  # declaration-only (DW_AT_declaration) — no layout info
+    if omits_union_members(die, die.iter_children()):
+        return  # its members are unknown, so its layout is
 
     is_union = die.tag == "DW_TAG_union_type"
     layout = StructLayout(

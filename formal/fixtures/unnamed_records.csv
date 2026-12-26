@@ -1,0 +1,241 @@
+before,first,second,next,flat,wrapped,in_place
+,char,char,char,0 1 2,0 1 2,1
+,char,char,int,0 1 4,0 1 4,1
+,char,char,double,0 1 8,0 1 8,1
+,char,short,char,0 2 4,0 2 4,1
+,char,short,int,0 2 4,0 2 4,1
+,char,short,double,0 2 8,0 2 8,1
+,char,int,char,0 4 8,0 4 8,1
+,char,int,int,0 4 8,0 4 8,1
+,char,int,double,0 4 8,0 4 8,1
+,char,double,char,0 8 16,0 8 16,1
+,char,double,int,0 8 16,0 8 16,1
+,char,double,double,0 8 16,0 8 16,1
+,short,char,char,0 2 3,0 2 4,1
+,short,char,int,0 2 4,0 2 4,1
+,short,char,double,0 2 8,0 2 8,1
+,short,short,char,0 2 4,0 2 4,1
+,short,short,int,0 2 4,0 2 4,1
+,short,short,double,0 2 8,0 2 8,1
+,short,int,char,0 4 8,0 4 8,1
+,short,int,int,0 4 8,0 4 8,1
+,short,int,double,0 4 8,0 4 8,1
+,short,double,char,0 8 16,0 8 16,1
+,short,double,int,0 8 16,0 8 16,1
+,short,double,double,0 8 16,0 8 16,1
+,int,char,char,0 4 5,0 4 8,1
+,int,char,int,0 4 8,0 4 8,1
+,int,char,double,0 4 8,0 4 8,1
+,int,short,char,0 4 6,0 4 8,1
+,int,short,int,0 4 8,0 4 8,1
+,int,short,double,0 4 8,0 4 8,1
+,int,int,char,0 4 8,0 4 8,1
+,int,int,int,0 4 8,0 4 8,1
+,int,int,double,0 4 8,0 4 8,1
+,int,double,char,0 8 16,0 8 16,1
+,int,double,int,0 8 16,0 8 16,1
+,int,double,double,0 8 16,0 8 16,1
+,double,char,char,0 8 9,0 8 16,1
+,double,char,int,0 8 12,0 8 16,1
+,double,char,double,0 8 16,0 8 16,1
+,double,short,char,0 8 10,0 8 16,1
+,double,short,int,0 8 12,0 8 16,1
+,double,short,double,0 8 16,0 8 16,1
+,double,int,char,0 8 12,0 8 16,1
+,double,int,int,0 8 12,0 8 16,1
+,double,int,double,0 8 16,0 8 16,1
+,double,double,char,0 8 16,0 8 16,1
+,double,double,int,0 8 16,0 8 16,1
+,double,double,double,0 8 16,0 8 16,1
+char,char,char,char,1 2 3,1 2 3,1
+char,char,char,int,1 2 4,1 2 4,1
+char,char,char,double,1 2 8,1 2 8,1
+char,char,short,char,1 2 4,2 4 6,0
+char,char,short,int,1 2 4,2 4 8,0
+char,char,short,double,1 2 8,2 4 8,0
+char,char,int,char,1 4 8,4 8 12,0
+char,char,int,int,1 4 8,4 8 12,0
+char,char,int,double,1 4 8,4 8 16,0
+char,char,double,char,1 8 16,8 16 24,0
+char,char,double,int,1 8 16,8 16 24,0
+char,char,double,double,1 8 16,8 16 24,0
+char,short,char,char,2 4 5,2 4 6,1
+char,short,char,int,2 4 8,2 4 8,1
+char,short,char,double,2 4 8,2 4 8,1
+char,short,short,char,2 4 6,2 4 6,1
+char,short,short,int,2 4 8,2 4 8,1
+char,short,short,double,2 4 8,2 4 8,1
+char,short,int,char,2 4 8,4 8 12,0
+char,short,int,int,2 4 8,4 8 12,0
+char,short,int,double,2 4 8,4 8 16,0
+char,short,double,char,2 8 16,8 16 24,0
+char,short,double,int,2 8 16,8 16 24,0
+char,short,double,double,2 8 16,8 16 24,0
+char,int,char,char,4 8 9,4 8 12,1
+char,int,char,int,4 8 12,4 8 12,1
+char,int,char,double,4 8 16,4 8 16,1
+char,int,short,char,4 8 10,4 8 12,1
+char,int,short,int,4 8 12,4 8 12,1
+char,int,short,double,4 8 16,4 8 16,1
+char,int,int,char,4 8 12,4 8 12,1
+char,int,int,int,4 8 12,4 8 12,1
+char,int,int,double,4 8 16,4 8 16,1
+char,int,double,char,4 8 16,8 16 24,0
+char,int,double,int,4 8 16,8 16 24,0
+char,int,double,double,4 8 16,8 16 24,0
+char,double,char,char,8 16 17,8 16 24,1
+char,double,char,int,8 16 20,8 16 24,1
+char,double,char,double,8 16 24,8 16 24,1
+char,double,short,char,8 16 18,8 16 24,1
+char,double,short,int,8 16 20,8 16 24,1
+char,double,short,double,8 16 24,8 16 24,1
+char,double,int,char,8 16 20,8 16 24,1
+char,double,int,int,8 16 20,8 16 24,1
+char,double,int,double,8 16 24,8 16 24,1
+char,double,double,char,8 16 24,8 16 24,1
+char,double,double,int,8 16 24,8 16 24,1
+char,double,double,double,8 16 24,8 16 24,1
+int,char,char,char,4 5 6,4 5 6,1
+int,char,char,int,4 5 8,4 5 8,1
+int,char,char,double,4 5 8,4 5 8,1
+int,char,short,char,4 6 8,4 6 8,1
+int,char,short,int,4 6 8,4 6 8,1
+int,char,short,double,4 6 8,4 6 8,1
+int,char,int,char,4 8 12,4 8 12,1
+int,char,int,int,4 8 12,4 8 12,1
+int,char,int,double,4 8 16,4 8 16,1
+int,char,double,char,4 8 16,8 16 24,0
+int,char,double,int,4 8 16,8 16 24,0
+int,char,double,double,4 8 16,8 16 24,0
+int,short,char,char,4 6 7,4 6 8,1
+int,short,char,int,4 6 8,4 6 8,1
+int,short,char,double,4 6 8,4 6 8,1
+int,short,short,char,4 6 8,4 6 8,1
+int,short,short,int,4 6 8,4 6 8,1
+int,short,short,double,4 6 8,4 6 8,1
+int,short,int,char,4 8 12,4 8 12,1
+int,short,int,int,4 8 12,4 8 12,1
+int,short,int,double,4 8 16,4 8 16,1
+int,short,double,char,4 8 16,8 16 24,0
+int,short,double,int,4 8 16,8 16 24,0
+int,short,double,double,4 8 16,8 16 24,0
+int,int,char,char,4 8 9,4 8 12,1
+int,int,char,int,4 8 12,4 8 12,1
+int,int,char,double,4 8 16,4 8 16,1
+int,int,short,char,4 8 10,4 8 12,1
+int,int,short,int,4 8 12,4 8 12,1
+int,int,short,double,4 8 16,4 8 16,1
+int,int,int,char,4 8 12,4 8 12,1
+int,int,int,int,4 8 12,4 8 12,1
+int,int,int,double,4 8 16,4 8 16,1
+int,int,double,char,4 8 16,8 16 24,0
+int,int,double,int,4 8 16,8 16 24,0
+int,int,double,double,4 8 16,8 16 24,0
+int,double,char,char,8 16 17,8 16 24,1
+int,double,char,int,8 16 20,8 16 24,1
+int,double,char,double,8 16 24,8 16 24,1
+int,double,short,char,8 16 18,8 16 24,1
+int,double,short,int,8 16 20,8 16 24,1
+int,double,short,double,8 16 24,8 16 24,1
+int,double,int,char,8 16 20,8 16 24,1
+int,double,int,int,8 16 20,8 16 24,1
+int,double,int,double,8 16 24,8 16 24,1
+int,double,double,char,8 16 24,8 16 24,1
+int,double,double,int,8 16 24,8 16 24,1
+int,double,double,double,8 16 24,8 16 24,1
+double,char,char,char,8 9 10,8 9 10,1
+double,char,char,int,8 9 12,8 9 12,1
+double,char,char,double,8 9 16,8 9 16,1
+double,char,short,char,8 10 12,8 10 12,1
+double,char,short,int,8 10 12,8 10 12,1
+double,char,short,double,8 10 16,8 10 16,1
+double,char,int,char,8 12 16,8 12 16,1
+double,char,int,int,8 12 16,8 12 16,1
+double,char,int,double,8 12 16,8 12 16,1
+double,char,double,char,8 16 24,8 16 24,1
+double,char,double,int,8 16 24,8 16 24,1
+double,char,double,double,8 16 24,8 16 24,1
+double,short,char,char,8 10 11,8 10 12,1
+double,short,char,int,8 10 12,8 10 12,1
+double,short,char,double,8 10 16,8 10 16,1
+double,short,short,char,8 10 12,8 10 12,1
+double,short,short,int,8 10 12,8 10 12,1
+double,short,short,double,8 10 16,8 10 16,1
+double,short,int,char,8 12 16,8 12 16,1
+double,short,int,int,8 12 16,8 12 16,1
+double,short,int,double,8 12 16,8 12 16,1
+double,short,double,char,8 16 24,8 16 24,1
+double,short,double,int,8 16 24,8 16 24,1
+double,short,double,double,8 16 24,8 16 24,1
+double,int,char,char,8 12 13,8 12 16,1
+double,int,char,int,8 12 16,8 12 16,1
+double,int,char,double,8 12 16,8 12 16,1
+double,int,short,char,8 12 14,8 12 16,1
+double,int,short,int,8 12 16,8 12 16,1
+double,int,short,double,8 12 16,8 12 16,1
+double,int,int,char,8 12 16,8 12 16,1
+double,int,int,int,8 12 16,8 12 16,1
+double,int,int,double,8 12 16,8 12 16,1
+double,int,double,char,8 16 24,8 16 24,1
+double,int,double,int,8 16 24,8 16 24,1
+double,int,double,double,8 16 24,8 16 24,1
+double,double,char,char,8 16 17,8 16 24,1
+double,double,char,int,8 16 20,8 16 24,1
+double,double,char,double,8 16 24,8 16 24,1
+double,double,short,char,8 16 18,8 16 24,1
+double,double,short,int,8 16 20,8 16 24,1
+double,double,short,double,8 16 24,8 16 24,1
+double,double,int,char,8 16 20,8 16 24,1
+double,double,int,int,8 16 20,8 16 24,1
+double,double,int,double,8 16 24,8 16 24,1
+double,double,double,char,8 16 24,8 16 24,1
+double,double,double,int,8 16 24,8 16 24,1
+double,double,double,double,8 16 24,8 16 24,1
+int char,char,char,char,5 6 7,5 6 7,1
+int char,char,char,int,5 6 8,5 6 8,1
+int char,char,char,double,5 6 8,5 6 8,1
+int char,char,short,char,5 6 8,6 8 10,0
+int char,char,short,int,5 6 8,6 8 12,0
+int char,char,short,double,5 6 8,6 8 16,0
+int char,char,int,char,5 8 12,8 12 16,0
+int char,char,int,int,5 8 12,8 12 16,0
+int char,char,int,double,5 8 16,8 12 16,0
+int char,char,double,char,5 8 16,8 16 24,0
+int char,char,double,int,5 8 16,8 16 24,0
+int char,char,double,double,5 8 16,8 16 24,0
+int char,short,char,char,6 8 9,6 8 10,1
+int char,short,char,int,6 8 12,6 8 12,1
+int char,short,char,double,6 8 16,6 8 16,1
+int char,short,short,char,6 8 10,6 8 10,1
+int char,short,short,int,6 8 12,6 8 12,1
+int char,short,short,double,6 8 16,6 8 16,1
+int char,short,int,char,6 8 12,8 12 16,0
+int char,short,int,int,6 8 12,8 12 16,0
+int char,short,int,double,6 8 16,8 12 16,0
+int char,short,double,char,6 8 16,8 16 24,0
+int char,short,double,int,6 8 16,8 16 24,0
+int char,short,double,double,6 8 16,8 16 24,0
+int char,int,char,char,8 12 13,8 12 16,1
+int char,int,char,int,8 12 16,8 12 16,1
+int char,int,char,double,8 12 16,8 12 16,1
+int char,int,short,char,8 12 14,8 12 16,1
+int char,int,short,int,8 12 16,8 12 16,1
+int char,int,short,double,8 12 16,8 12 16,1
+int char,int,int,char,8 12 16,8 12 16,1
+int char,int,int,int,8 12 16,8 12 16,1
+int char,int,int,double,8 12 16,8 12 16,1
+int char,int,double,char,8 16 24,8 16 24,1
+int char,int,double,int,8 16 24,8 16 24,1
+int char,int,double,double,8 16 24,8 16 24,1
+int char,double,char,char,8 16 17,8 16 24,1
+int char,double,char,int,8 16 20,8 16 24,1
+int char,double,char,double,8 16 24,8 16 24,1
+int char,double,short,char,8 16 18,8 16 24,1
+int char,double,short,int,8 16 20,8 16 24,1
+int char,double,short,double,8 16 24,8 16 24,1
+int char,double,int,char,8 16 20,8 16 24,1
+int char,double,int,int,8 16 20,8 16 24,1
+int char,double,int,double,8 16 24,8 16 24,1
+int char,double,double,char,8 16 24,8 16 24,1
+int char,double,double,int,8 16 24,8 16 24,1
+int char,double,double,double,8 16 24,8 16 24,1

@@ -313,6 +313,7 @@ These changes break the source-level API contract but do not affect already-comp
 | `method_access_changed` | A method's access level narrowed (e.g., `public` → `protected` or `private`). Source code calling the method on the old access level fails to compile. |
 | `field_access_changed` | A field's access level narrowed (e.g., `public` → `private`). Source code directly accessing the field fails to compile. |
 | `var_access_changed` | A global/static variable's access level narrowed. Source code that directly accessed the variable fails to compile. |
+| `type_access_changed` | A nested class, enumeration or typedef became `protected` or `private`. Source that names it from outside the class fails to compile. |
 
 ### Overload Changes
 
@@ -346,7 +347,7 @@ These changes break the source-level API contract but do not affect already-comp
 | Kind | Description |
 |------|-------------|
 | `std_reexport_removed` | A public header used to re-export a name from `std::` (e.g. `using std::execution::par;`) and the re-export was deleted. Consumer source that referenced the library-qualified name (`lib::par`) no longer compiles, even though the underlying `std::par` is still available. Source-only break — no symbol disappears. |
-| `using_declaration_removed` | A using-declaration in a namespace or class was removed, or no longer reaches the declaration it exposed (including inherited constructors). Source that names it through that scope stops compiling. |
+| `using_declaration_removed` | A using-declaration in a namespace or class was removed, or no longer reaches the declaration it exposed (including inherited constructors). Also a namespace that is no longer `inline`, and a C-linkage declaration that left its namespace: each entity and symbol stays, but its old scoped name is gone. Source that names it through that scope stops compiling. |
 | `module_export_removed` | A named module still declares a type, alias, variable, template or concept but no longer exports it. Importers that name it stop compiling. |
 | `namespace_alias_changed` | A namespace alias was removed or names another namespace. Source that spells the alias stops compiling or reaches other declarations. |
 
@@ -543,6 +544,7 @@ Aggregate roll-up signals computed from the [API surface metrics](../use/api-sur
 | `var_value_changed` | A global variable's initial value changed. Compile-time values inlined by the compiler may differ, but the binary ABI (symbol presence and type) is unchanged. |
 | `used_reserved_field` | A previously `__reserved` field was put into use. Since reserved fields are allocated space but semantically undefined, using them is compatible (was unused). |
 | `var_access_widened` | A variable's access level widened (e.g., `private` → `public`). Widening is always compatible. |
+| `type_access_widened` | A nested type's access level widened (e.g., `private` → `public`). Widening is always compatible. |
 
 ### Hidden Friends and Version Sentinels
 

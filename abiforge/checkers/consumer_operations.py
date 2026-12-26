@@ -126,6 +126,8 @@ _ROWS: tuple[OperationRow, ...] = (
             "sycl_overload_set_removed",
             "sycl_pi_entrypoint_removed",
             "symbol_moved_version_node",
+            # The name resolves, but to another declaration.
+            "symbol_rebound",
             "symbol_renamed_batch",
             "symbol_version_defined_removed",
             "symbol_version_node_removed",

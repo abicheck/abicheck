@@ -39,7 +39,8 @@ constructor, catalog case30), and that finding is kept.
 One such disappearance changes no client: a user-declared destructor or copy
 operation suppresses the implicit *move* operations, and a move expression
 then selects the copy operation ([class.copy.ctor]/8). While the class still
-has a usable public copy counterpart, the lost move is not a removal. The same
+has a usable public copy counterpart, the lost move is not a removal, and a
+move that comes back is no added overload. The same
 holds for an implicit member a declared public one replaces under another key:
 ``S()`` by ``S(int = 0)`` or by a constructor template with a parameter pack, or ``~S`` by a destructor the header backend mangles.
 
@@ -62,6 +63,7 @@ from typing import TYPE_CHECKING, TypeVar
 from ..demangle import demangle
 from ..diff_cxx_rules import owner_class_of
 from ..model.header_lang_mode import read_as_c_beside_cxx
+from ..model.identity import InlineNamespace
 from ..model.surface_facts import is_binary_exported
 from ..model.synthetic_key import is_synthetic_dtor_key, synthetic_ctor_owner
 from ..model.vocabulary import AccessLevel
@@ -88,18 +90,30 @@ def implicit_member_owner(key: str, f: Function) -> str | None:
     return owner_class_of(f)
 
 
-def _record_names(types: Iterable[RecordType]) -> frozenset[str]:
-    return frozenset(t.qualified_name or t.name for t in types)
+def _record_names(
+    types: Iterable[RecordType], source_scopes: Mapping[str, str]
+) -> frozenset[str]:
+    """Every name a record answers to. An implicit member is keyed without the
+    inline namespaces of its class, so ``a::v1::S`` is present as ``a::S`` too."""
+    return frozenset(t.qualified_name or t.name for t in types) | frozenset(
+        source_scopes.values()
+    )
 
 
 def _maybe_present(own: frozenset[str], other: frozenset[str]) -> frozenset[str]:
     """Names in *own*'s spelling that *other* may declare, by full name or leaf.
 
     A record without a recorded scope may be the namespaced one of the same
-    leaf. A homonym both sides declare is a record of its own and says nothing.
+    leaf; two scoped names never are (``a::S`` moved to ``b::S``). A homonym
+    both sides declare is a record of its own and says nothing.
     """
-    loose = {name.rsplit("::", 1)[-1] for name in other - own}
-    return other | {n for n in own if n.rsplit("::", 1)[-1] in loose}
+    loose = other - own
+    leaves = {name.rsplit("::", 1)[-1] for name in loose}
+    return other | {
+        n
+        for n in own
+        if (n in leaves if "::" not in n else n.rsplit("::", 1)[-1] in loose)
+    }
 
 
 def is_unexported_implicit_member(f: Function) -> bool:
@@ -108,12 +122,18 @@ def is_unexported_implicit_member(f: Function) -> bool:
 
 
 def _is_orphan_implicit_member(
-    key: str, f: Function, own: frozenset[str], present: frozenset[str]
+    key: str,
+    f: Function,
+    own: frozenset[str],
+    present: frozenset[str],
+    source_scopes: Mapping[str, str],
 ) -> bool:
     if not is_unexported_implicit_member(f):
         return False
     owner = implicit_member_owner(key, f)
-    if owner is None or owner in present:
+    if owner is None or not present.isdisjoint(
+        (owner, source_scopes.get(owner, owner))
+    ):
         return False
     # An owner its own side does not describe cannot be told from a homonym.
     leaf = owner.rsplit("::", 1)[-1]
@@ -160,7 +180,7 @@ def _special_operation(key: str, f: Function) -> tuple[str, str, str] | None:
     return owner, "assign" if leaf == "operator=" else "ctor", form
 
 
-def _offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
+def offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
     """The special operation *f* provides, as ``(owner, member, form)``.
 
     A default constructor may have parameters with default arguments, and a
@@ -181,11 +201,50 @@ def _offered_operation(key: str, f: Function) -> tuple[str, str, str] | None:
     return None
 
 
+def _source_scopes(types: Iterable[RecordType]) -> dict[str, str]:
+    """Record qualified name -> the name without its inline namespaces.
+
+    Source names ``a::v1::S`` as ``a::S`` when ``v1`` is inline, and the record's
+    entity scope leaves such a segment out. A name two records would share is
+    left as it is written.
+    """
+    found: dict[str, list[str]] = {}
+    for record in types:
+        entity = record.entity_id
+        qualified = record.qualified_name
+        if entity is None or qualified is None:
+            continue
+        scope = [
+            str(getattr(s, "name", ""))
+            for s in entity.scope
+            if not isinstance(s, InlineNamespace)
+        ]
+        found.setdefault("::".join((*scope, record.name)), []).append(qualified)
+    return {owners[0]: source for source, owners in found.items() if len(owners) == 1}
+
+
+def is_same_implicit_transfer(key: str, old: Function, new: Function) -> bool:
+    """Whether *key* is one unexported implicit copy or move on both sides.
+
+    Its parameter is the class itself by rule, so another spelling of it is
+    another spelling of the class (it entered an inline namespace). What
+    happened to the class is reported on the class and on the exports that use
+    it.
+    """
+    return (
+        is_unexported_implicit_member(old)
+        and is_unexported_implicit_member(new)
+        and (operation := _special_operation(key, new)) is not None
+        and operation == _special_operation(key, old)
+    )
+
+
 def _unlisted(snapshot: AbiSnapshot, peer: AbiSnapshot) -> frozenset[str]:
     """The non-public templates' specializations named without members."""
-    return _record_names(
+    unlisted = [
         t for t in snapshot.declarations.types if unlisted_nonpublic(snapshot, t, peer)
-    )
+    ]
+    return _record_names(unlisted, _source_scopes(unlisted))
 
 
 def _without_unlisted(
@@ -206,26 +265,37 @@ def _without_unlisted(
 
 
 def drop_replaced_implicit_members(
-    old_map: dict[str, _F], new_map: dict[str, _F], names: Mapping[str, str]
+    old_map: dict[str, _F],
+    new_map: dict[str, _F],
+    names: Mapping[str, str] = {},
+    source_scopes: tuple[Mapping[str, str], Mapping[str, str]] = ({}, {}),
 ) -> dict[str, _F]:
     """*old_map* without the implicit members the new class still answers for:
     with the same operation under another key, a move with its copy, or the
     default constructor with a constructor template that *names*, the source
-    names of the new release, records."""
+    names of the new release, records.
+
+    The rule reads the same in the other direction: an implicit member only
+    the new side has adds no operation when the old class answered for it. An
+    implicit move that comes back is one, since the copy served every move
+    expression before. *source_scopes* (:func:`_source_scopes` of each side)
+    gives a class that entered or left an inline namespace one owner.
+    """
+    old_scopes, new_scopes = source_scopes
     gone = {
-        key: operation
+        key: (old_scopes.get(operation[0], operation[0]), *operation[1:])
         for key in old_map.keys() - new_map.keys()
         if is_unexported_implicit_member(old_map[key])
-        and (operation := _offered_operation(key, old_map[key])) is not None
+        and (operation := offered_operation(key, old_map[key])) is not None
     }
     if not gone:
         return old_map
     offered = {
-        operation
+        (new_scopes.get(operation[0], operation[0]), *operation[1:])
         for key, f in new_map.items()
         if not f.is_deleted
         and f.access is AccessLevel.PUBLIC
-        and (operation := _offered_operation(key, f)) is not None
+        and (operation := offered_operation(key, f)) is not None
     }
     served = {
         key
@@ -252,8 +322,12 @@ def drop_orphan_implicit_members(
     A side that declares no record at all proves one absent only when the
     other side declares some and the empty one is more than a symbol table.
     """
-    old_records = _record_names(measured_types(old, new))
-    new_records = _record_names(measured_types(new, old))
+    scopes = (
+        _source_scopes(old.declarations.types),
+        _source_scopes(new.declarations.types),
+    )
+    old_records = _record_names(measured_types(old, new), scopes[0])
+    new_records = _record_names(measured_types(new, old), scopes[1])
     old_map, new_map = (
         _without_unlisted(old_map, old, new),
         _without_unlisted(new_map, new, old),
@@ -263,14 +337,17 @@ def drop_orphan_implicit_members(
         old_map = {
             k: f
             for k, f in old_map.items()
-            if not _is_orphan_implicit_member(k, f, old_records, present)
+            if not _is_orphan_implicit_member(k, f, old_records, present, scopes[0])
         }
     if old_records or (new_records and not old.elf_only_mode):
         present = _maybe_present(new_records, old_records)
         new_map = {
             k: f
             for k, f in new_map.items()
-            if not _is_orphan_implicit_member(k, f, new_records, present)
+            if not _is_orphan_implicit_member(k, f, new_records, present, scopes[1])
         }
-    names = new.cxx_source_names or {}
-    return drop_replaced_implicit_members(old_map, new_map, names), new_map
+    old_names, new_names = old.cxx_source_names or {}, new.cxx_source_names or {}
+    return (
+        drop_replaced_implicit_members(old_map, new_map, new_names, scopes),
+        drop_replaced_implicit_members(new_map, old_map, old_names, scopes[::-1]),
+    )

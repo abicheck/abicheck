@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from ..model.change import Change
 
 #: A move that is lost with its copy is one change: the copy names it.
-_SERVED_BY = {"move": "copy", "move-assign": "copy-assign"}
+SERVED_BY = {"move": "copy", "move-assign": "copy-assign"}
 _MEMBER = {
     "default": "{leaf}()",
     "copy": "{leaf}(const {leaf}&)",
@@ -48,7 +48,7 @@ def lost_special_members(
         if "default" in lost and takes_no_values(table, owner):
             lost.remove("default")
         for operation in sorted(lost):
-            if _SERVED_BY.get(operation) in lost:
+            if SERVED_BY.get(operation) in lost:
                 continue
             member = _MEMBER[operation].format(leaf=owner.rsplit("::", 1)[-1])
             yield make_change(

@@ -52,9 +52,10 @@ def captured_identity_seeds(snap: AbiSnapshot) -> set[str]:
     :func:`present_identities`); anything else leaves the walk exactly where
     it was.
 
-    Fed to the exact walk only: the ordinary closure's ambiguity-tolerant
-    fan-out already reaches every same-leaf candidate, so it has nothing to
-    learn from a narrower answer.
+    Fed to both walks. The ordinary closure reaches every same-leaf candidate
+    of a spelling it can resolve, but a spelling can also resolve to nothing (an
+    alias the producer did not key under it), so every exact identity is seeded
+    there too: ``exact_type_identities`` is always a subset of ``public_types``.
 
     A compiler-generated member is skipped. castxml synthesizes every
     implicit constructor/assignment/destructor of every record it parses --
@@ -85,4 +86,5 @@ def field_identities(rec: RecordType) -> Iterator[str]:
     fork the exact walk, its resolved identity continues the chain. A field
     without a ``PRESENT`` fact yields nothing, leaving the walk as before."""
     for fld in rec.fields:
-        yield from present_identities(fld.type_identities_fact)
+        if fld.type_identities_fact is not None:
+            yield from present_identities(fld.type_identities_fact)

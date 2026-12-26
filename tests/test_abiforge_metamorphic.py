@@ -46,6 +46,14 @@ def test_edit_ignores_roles_it_does_not_declare(data: st.DataObject) -> None:
     assert op.edit(perturbed) == op.edit(original), (op.name, seed.name, role)
 
 
+def _reads(op: EditOp, seed: Seed) -> set[str]:
+    """The roles *op* depends on. A gate role it leaves alone only admits it."""
+    roles = set(op.roles)
+    if seed.gate_role not in op.edit(dict(seed.roles)):
+        roles.discard(seed.gate_role or "")
+    return roles
+
+
 def _independent(seed: Seed) -> list[tuple[EditOp, list[EditOp]]]:
     """Each text edit of *seed* with the edits that share no role with it."""
     ops = [

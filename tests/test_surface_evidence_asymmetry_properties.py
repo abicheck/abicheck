@@ -734,16 +734,31 @@ class TestEveryTemplatePatternDetector:
         new = self._snapshot(evidence=not evidence_on_old)
         assert detect_template_patterns(old, new) == []
 
-    def test_a_real_minimum_arity_rise_still_reports(self) -> None:
+    @pytest.mark.parametrize(
+        ("before", "after", "rose"),
+        [
+            ((1, 2), (3,), True),
+            ((1,), (2,), True),
+            ((1,), (2, 3), True),
+            # ``Foo<int, int>`` was there before: the library only stopped
+            # using ``Foo<int>``, as with two uses of a variadic template.
+            ((1, 2), (2, 3), False),
+            ((1, 2, 3), (3,), False),
+        ],
+    )
+    def test_a_real_minimum_arity_rise_still_reports(
+        self, before: tuple[int, ...], after: tuple[int, ...], rose: bool
+    ) -> None:
         """The complement: the detector is routed, not disabled. Both sides
-        carry evidence and the smallest instantiation genuinely goes away."""
+        carry evidence and every use the new side has is of a new arity."""
         from abicheck.diff_templates import detect_template_patterns
 
-        old = self._snapshot(evidence=True, arities=(1, 2))
-        new = self._snapshot(evidence=True, arities=(2, 3))
-        assert ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED in {
-            c.kind for c in detect_template_patterns(old, new)
-        }
+        old = self._snapshot(evidence=True, arities=before)
+        new = self._snapshot(evidence=True, arities=after)
+        assert (
+            ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED
+            in {c.kind for c in detect_template_patterns(old, new)}
+        ) is rose
 
 
 class TestAbiTagAndCrossKindDetectors:

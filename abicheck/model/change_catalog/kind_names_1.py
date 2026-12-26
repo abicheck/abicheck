@@ -413,6 +413,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "class-template parameter default spelling changed (header-only, no exported instantiation) → API_BREAK",
     ),
     ("FIELD_RENAMED", "field_renamed", "same offset+type, different name"),
+    ("AGGREGATE_INITIALIZATION_LOST", "aggregate_initialization_lost", None),
     ("AGGREGATE_DESIGNATOR_ORDER_CHANGED", "aggregate_designator_order_changed", None),
     ("PARAM_RENAMED", "param_renamed", "parameter name changed"),
     ("FIELD_BECAME_CONST", "field_became_const", "Field qualifier changes"),
@@ -641,6 +642,11 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ),
     ("FORTRAN_MODULE_PROCEDURE_CHANGED", "fortran_module_procedure_changed", None),
     ("EXPORTED_OBJECT_ALIAS_CHANGED", "exported_object_alias_changed", None),
+    (
+        "SYMBOL_REBOUND",
+        "symbol_rebound",
+        "a retained symbol is the linker name of another declaration now → BREAKING",
+    ),
     (
         "FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED",
         "fortran_module_generic_members_changed",

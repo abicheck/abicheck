@@ -559,6 +559,26 @@ def test_detect_stl_by_value_parameter() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "mangled",
+    [
+        "_ZNSt3mapIi1TE4swapESt4pairIiiE",
+        "_ZSt4swapSt4pairIiiE",
+        "__abicheck_ctor__std::map<int, T>(initializer_list<int>)",
+    ],
+)
+def test_a_standard_function_is_no_boundary_of_the_library(mangled: str) -> None:
+    fn = Function(
+        name="m",
+        mangled=mangled,
+        return_type="void",
+        params=[Param(name="s", type="std::string", pointer_depth=0)],
+        visibility=Visibility.PUBLIC,
+    )
+    snap = AbiSnapshot(library="l", version="1", from_headers=True, functions=[fn])
+    assert not _antipatterns(snap)
+
+
 def test_stl_by_pointer_is_not_flagged() -> None:
     snap = AbiSnapshot(
         library="l",

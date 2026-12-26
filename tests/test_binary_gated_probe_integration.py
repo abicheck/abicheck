@@ -180,6 +180,11 @@ PROBES: dict[str, Probe] = {
         header_flags=("--set", "compile.std=c++20"),
     ),
     "method_access_changed": Probe(case="case34_access_level"),
+    "type_access_changed": _inline(
+        "struct S { struct O {}; int a; };\nint use(S*);",
+        "struct S { private: struct O {}; public: int a; };\nint use(S*);",
+        "int use(S* s) { return s->a; }",
+    ),
     "var_access_changed": _inline(
         "class S { public: static int v; int get(); };\nint use(S*);",
         "class S { public: int get(); private: static int v; };\nint use(S*);",
@@ -189,6 +194,12 @@ PROBES: dict[str, Probe] = {
         "constexpr int f(){return 1;}\nint anchor();",
         "inline int f(){return 1;}\nint anchor();",
         "int anchor(){return f();}",
+    ),
+    "func_became_consteval": _inline(
+        "constexpr int f(){return 1;}\nint anchor();",
+        "consteval int f(){return 1;}\nint anchor();",
+        "int anchor(){return f();}",
+        header_flags=("--set", "compile.std=c++20"),
     ),
     "ctor_explicit_added": Probe(case="case106_ctor_became_explicit"),
     "func_became_final": _inline(
@@ -275,12 +286,6 @@ PROBES: dict[str, Probe] = {
         "struct S { virtual ~S(); virtual int area() const noexcept; int w; };",
         "S::~S() {}\nint S::area() const { return w; }",
         "S::~S() {}\nint S::area() const noexcept { return w; }",
-    ),
-    "func_became_consteval": _inline(
-        "constexpr int f(int x) { return x + 1; }\nint anchor();",
-        "consteval int f(int x) { return x + 1; }\nint anchor();",
-        "int anchor() { return f(1); }",
-        header_flags=("--set", "compile.std=c++20"),
     ),
     # The declarations stay, so only the list of files shows the loss.
     "public_header_removed": _inline(
@@ -405,6 +410,11 @@ PROBES: dict[str, Probe] = {
         "int use(Box<char, char>* b) { return b->t; }",
         header_reaches=False,  # producer is the clang header parse (ADR-085), not castxml
     ),
+    "aggregate_initialization_lost": _inline(
+        "struct P { int x, y; };\nint use(P*);",
+        "struct P { int x, y; P() : x(0), y(0) {} };\nint use(P*);",
+        "int use(P* p) { return p->x; }",
+    ),
     "using_declaration_removed": _inline(
         "namespace a { struct T { int v; }; }\nnamespace b { using a::T; }\nint use(a::T*);",
         "namespace a { struct T { int v; }; }\nnamespace b {}\nint use(a::T*);",
@@ -449,9 +459,10 @@ UNPROBED: dict[str, str] = {}
 #: the kind (probed with gcc at -O0 -g). Since extractor generation 46 a
 #: binary-only dump records C++ member and namespace-scope functions from
 #: their debug declarations, so a method's access, ``explicit``, const
-#: overload and namespace are read from DWARF too. The other ``BINARY_GATED``
+#: overload and namespace are read from DWARF too, and an enum's scope and sign
+#: from ``DW_AT_enum_class`` and ``DW_AT_type``. The other ``BINARY_GATED``
 #: probes reach their kind only with headers: DWARF does not carry ``final``,
-#: ``mutable``, a GCC ``= 0``, enum scoping or access of a static member. Their
+#: ``mutable``, a GCC ``= 0`` or access of a static member. Their
 #: ``BINARY_GATED`` placement is therefore conservative (a binary-only run
 #: never produces them, so the gate never acts) and is kept: moving a kind out
 #: needs proof that *no* binary-only input produces it, which one fixture
@@ -460,7 +471,9 @@ REACHED_BINARY_ONLY: frozenset[str] = frozenset(
     {
         "base_class_access_narrowed",
         "ctor_explicit_added",
+        "enum_became_scoped",
         "enum_member_renamed",
+        "enum_underlying_signedness_changed",
         "experimental_removed_without_replacement",
         "field_access_changed",
         "field_became_const",

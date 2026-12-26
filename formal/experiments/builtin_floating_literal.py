@@ -86,9 +86,8 @@ def check_pair(
         for change in diff.changes
         if not (change.kind.value == "var_alignment_changed" and old[0] != new[0])
     ]
-    verdict = (
-        "BREAKING" if old[0] != new[0] else ("API_BREAK" if expected else "NO_CHANGE")
-    )
+    # No library exports the constant, so each client has a copy of its own.
+    verdict = "API_BREAK" if expected else "NO_CHANGE"
     if (diff.verdict.name, sorted(relevant)) != (verdict, sorted(expected)):
         raise ValueError((old, new, (verdict, expected), (diff.verdict.name, relevant)))
     return dict(verdict=diff.verdict.name, findings=sorted(relevant))

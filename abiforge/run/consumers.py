@@ -22,6 +22,7 @@ from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import CLIENTS as NAME_CLIENTS
 from abiforge.model.binary_facts_seed import CLIENTS as BINARY_FACT_CLIENTS
 from abiforge.model.callback_seed import CLIENTS as CALLBACK_CLIENTS
+from abiforge.model.common_seeds import COMMON_SEEDS
 from abiforge.model.fragments import LAYOUT_FIXTURES, consumer_text
 from abiforge.model.linux_map_seed import CLIENTS as MAP_CLIENTS
 
@@ -514,6 +515,7 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_callback": dict(CALLBACK_CLIENTS),
     "cxx_names": dict(NAME_CLIENTS),
     **BINARY_FACT_CLIENTS,
+    **{s.name: s.clients() for s in COMMON_SEEDS},
     # One program per family, one output line per fixture.
     **{family.seed: {"uses": family.client} for family in API_FAMILIES},
 }

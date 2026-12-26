@@ -30,6 +30,7 @@ from ....model.template_default_table import (
     merge_template_defaults,
     template_default_key,
 )
+from ....model.type_trait_shorthands import expand_trait_aliases
 from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
 from .concept_constraints import (
@@ -126,8 +127,10 @@ def positional_spelling(spelling: str, levels: tuple[tuple[str, ...], ...]) -> s
     enclosing list *d* levels out becomes ``type-param-<d>-<i>``. One combined
     pass, so a replacement is never rescanned. C++ forbids a member template
     to reuse an enclosing parameter's name, so the innermost binding is the
-    only one. A constant is spelled by its value.
+    only one. A standard trait shorthand is written as the member it names, and a
+    constant by its value.
     """
+    spelling = expand_trait_aliases(spelling)
     spelling = with_constant_values(spelling)
     tokens: dict[str, str] = {}
     for depth, names in enumerate(levels):

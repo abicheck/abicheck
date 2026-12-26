@@ -37,7 +37,6 @@ from .compare.declaration_removed_export_kept import finish_function_changes
 from .compare.declared_renames import declared_prefix_renames
 from .compare.edge_query import export_table_covered
 from .compare.elf_only_demangle import (
-    elf_only_demangled_name,
     prewarm_elf_only_demangling,
 )
 from .compare.enum_using import enum_import_changes
@@ -49,7 +48,7 @@ from .compare.finding_identity.ctor_dtor import (
     reconcile_ctor_dtor_key_drift,
     synthetic_ctor_scope as _synthetic_ctor_scope,
 )
-from .compare.function_constexpr import constant_evaluation_changes
+from .compare.function_constexpr import constexpr_removals
 from .compare.function_cutover import function_identity_index
 from .compare.function_lifecycle import (
     converting_ctor_signature,
@@ -80,6 +79,7 @@ from .compare.public_surface import (
     reconciled_variable_surfaces,
     should_filter_transitive_runtime_symbols,
 )
+from .compare.pure_virtual_peers import pure_virtual_pair_changes
 from .compare.reexported_names import removed_names
 from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import TypeMap, type_map_key
@@ -160,6 +160,7 @@ from .model import (
 )
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.header_only_definition import inline_exports_nothing
 from .model.snapshot_reliability import (
     both_header_aware,
     both_state_pointee_qualifiers,
@@ -188,7 +189,6 @@ _UNKNOWN_TYPE = "?"
 # on refactor/diff-platform-per-format switches them to compare.public_surface.
 _reconciled_function_surfaces = reconciled_function_surfaces
 _should_filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols
-_elf_only_demangled_name = elf_only_demangled_name
 _prewarm_elf_only_demangling = prewarm_elf_only_demangling
 
 
@@ -198,15 +198,11 @@ def _check_inline_transitions(
     old_snapshot: AbiSnapshot,
     new_snapshot: AbiSnapshot,
 ) -> list[Change]:
-    """Detect inline/non-inline transitions for functions present in both
-    snapshots -- including a ctor/dtor pair only visible via synthetic-key
-    format-drift reconciliation (``iter_matched_function_pairs``, PR #761
-    finding 2).
+    """Detect inline/non-inline transitions for functions present in both snapshots
+    -- including a ctor/dtor pair only visible via ``iter_matched_function_pairs``.
 
-    Declined, not reported, when either side's ``is_inline`` is a stale
-    header-backend value (``inline`` fact family): the wrong value is what
-    would otherwise surface as a spurious FUNC_BECAME_INLINE. The coverage
-    record names the family via ``analysis_assurance_degraded_facts``.
+    Declined when either side's ``is_inline`` is a stale header-backend value;
+    ``analysis_assurance_degraded_facts`` names the ``inline`` fact family.
     """
     if not (
         family_reliable(old_snapshot, "inline")
@@ -221,6 +217,8 @@ def _check_inline_transitions(
     for mangled, f_old, f_new in _matched_pairs(
         old_map, new_map, (old_snapshot, new_snapshot)
     ):
+        if inline_exports_nothing(f_old, f_new):
+            continue
         changes += inline_changes(
             mangled,
             f_old.name,
@@ -466,6 +464,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
 
+    changes.extend(pure_virtual_pair_changes(old, new, old_map, is_llp64))
     not_an_addition = _export_transition.not_an_addition(old)
     for mangled, f_new in new_map.items():
         if mangled in ctor_dtor_consumed_new or not_an_addition(f_new):
@@ -493,7 +492,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
 
-    changes.extend(constant_evaluation_changes(old, new, old_all, new_all))
+    changes.extend(constexpr_removals(old_all, new_all))
     changes.extend(call_boundary_changes(old, new, old_all, new_all, old_decls))
     changes.extend(_detect_newly_deleted_functions(old_all, new_all, old, new))
 

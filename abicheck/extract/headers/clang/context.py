@@ -86,6 +86,7 @@ class _Decl:
         "scope_path",
         "template_param_kinds",
         "template_type_param_names",
+        "typedefs_before",
     )
 
     def __init__(
@@ -100,8 +101,11 @@ class _Decl:
         scope_path: ScopePath = (),
         template_param_kinds: tuple[str, ...] = (),
         template_type_param_names: tuple[str, ...] = (),
+        typedefs_before: int | None = None,
     ) -> None:
         self.node = node
+        #: How many typedefs the walk met before this declaration.
+        self.typedefs_before = typedefs_before
         self.scope = scope
         # The same containing scopes as ``scope``, as typed
         # ``model.identity`` segments recorded at the point each scope was
@@ -366,7 +370,9 @@ def undecorated_symbol(node: dict[str, Any]) -> str:
     return name if name and symbol == encode(name) else decode_itanium(symbol)
 
 
-def export_lookup(mangled: str, name: str = "") -> ExportLookup:
+def export_lookup(
+    mangled: str, name: str = "", has_asm_label: bool = False
+) -> ExportLookup:
     """What the shared binding rule (``extract/header_binding.py``, ADR-097)
     reads for a declaration clang spelled *mangled*.
 
@@ -377,8 +383,11 @@ def export_lookup(mangled: str, name: str = "") -> ExportLookup:
     **and** with one leading underscore removed (Mach-O), the as-is form
     first so an ELF Itanium ``_Z…`` name never spuriously matches the
     stripped variant (:func:`symbol_candidates`).
+
+    An ``asm`` label is the only linker name of its declaration: an export
+    under the declared name is another entity.
     """
-    return ExportLookup(symbol_candidates(mangled), name)
+    return ExportLookup(symbol_candidates(mangled), "" if has_asm_label else name)
 
 
 def visibility(

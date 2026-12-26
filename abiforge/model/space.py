@@ -55,6 +55,10 @@ from abiforge.model import edit_model as _model
 from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import CONSTRUCTS as API_NAME_CONSTRUCTS
 from abiforge.model.binary_facts_seed import CONSTRUCTS as BINARY_FACT_CONSTRUCTS
+from abiforge.model.common_seeds import (
+    CONSTRUCTS as COMMON_CONSTRUCTS,
+    GATES as COMMON_GATES,
+)
 from abiforge.model.config import (
     EVIDENCE,
     FAMILIES,
@@ -397,6 +401,9 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "bt": "struct",
     "sm": "function",
     **BINARY_FACT_CONSTRUCTS,
+    # c_common, c_versions, cxx_common, cxx_common_std,
+    # cxx_common_body (abiforge.operators.common)
+    **COMMON_CONSTRUCTS,
     # The API basis seeds (abiforge.model.api_basis)
     **{
         family.role(name): fixture.construct
@@ -447,6 +454,7 @@ GATE_ROLES = frozenset(
         "bf.gate",
         "bt.gate",
         "sm.gate",
+        *COMMON_GATES,
     }
 )
 

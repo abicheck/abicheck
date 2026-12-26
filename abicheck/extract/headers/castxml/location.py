@@ -31,6 +31,7 @@ from typing import Any
 from xml.etree.ElementTree import Element
 
 from ....model import AccessLevel, ScopeOrigin, Visibility
+from ....model.cc_attributes import UNAVAILABLE_ATTRIBUTE
 from ....model.export_index import ExportMatch
 from ....model.header_surface_inputs import ExportLookup
 from ....name_classification import strip_anonymous_type_location
@@ -137,6 +138,9 @@ _CONTRACT_ATTRIBUTE_BASES = frozenset(
         "alloc_align",
         "warn_unused_result",
         "sentinel",
+        "const",
+        "pure",
+        UNAVAILABLE_ATTRIBUTE,
         # calling-convention selections — a flip is an ABI change on the
         # affected targets, reported via the contract-attribute kinds.
         "cdecl",

@@ -20,6 +20,7 @@ from ..diff_helpers import _field_type_genuinely_changed, make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import RecordType
+from .member_renames import rename_change
 from .member_types import Member, MemberTypes, SameType, same_spelling
 
 __all__ = [
@@ -127,14 +128,7 @@ def union_member_changes(
         later = new_fields.get(member)
         if member in renames:
             changes.append(
-                make_change(
-                    ChangeKind.FIELD_RENAMED,
-                    symbol=name,
-                    name=name,
-                    old=member,
-                    new=renames[member],
-                    entity_id=entity_id,
-                )
+                rename_change(name, member, renames[member], entity_id=entity_id)
             )
         elif later is None:
             changes.append(

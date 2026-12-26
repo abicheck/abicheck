@@ -55,6 +55,9 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.UNCLASSIFIED_SURFACE_CHANGE,
     # tests/test_access_widened_kinds.py
     ChangeKind.FIELD_ACCESS_WIDENED,
+    # tests/unit/compare/test_source_scopes.py
+    ChangeKind.TYPE_ACCESS_CHANGED,
+    ChangeKind.TYPE_ACCESS_WIDENED,
     ChangeKind.METHOD_ACCESS_WIDENED,
     # tests/test_runtime_requirements.py
     ChangeKind.SANITIZER_RUNTIME_REQUIRED,
@@ -71,6 +74,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.INITIALIZER_LIST_CONSTRUCTOR_ADDED,
     ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
     ChangeKind.STATIC_ASSERT_CHANGED,
+    # tests/test_asm_label_linkage.py
+    ChangeKind.SYMBOL_REBOUND,
     # tests/test_deduction_guides_cli.py
     ChangeKind.DEDUCTION_GUIDE_SET_CHANGED,
     # tests/test_header_only_params_regrade.py
@@ -148,6 +153,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.FUNC_DELETED,
     ChangeKind.FUNC_NOEXCEPT_ADDED,
     ChangeKind.FUNC_CONSTEXPR_REMOVED,  # test_function_constexpr.py
+    ChangeKind.FUNC_BECAME_CONSTEVAL,  # test_header_only_comparison.py
     ChangeKind.FUNC_NOEXCEPT_REMOVED,
     # tests/test_noexcept_header_backends.py: a virtual gaining noexcept.
     ChangeKind.FUNC_VIRTUAL_NOEXCEPT_ADDED,
@@ -168,6 +174,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.LINK_EXPORT_POLICY_CHANGED,
     # Source ABI replay (ADR-030 D6) — exercised in tests/test_source_abi.py.
     ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+    ChangeKind.PUBLIC_CONSTANT_FORM_CHANGED,  # test_header_only_comparison.py
     ChangeKind.DEFAULT_ARGUMENT_CHANGED,
     ChangeKind.INLINE_BODY_CHANGED,
     ChangeKind.CONSTEXPR_VALUE_CHANGED,
@@ -184,7 +191,6 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.PUBLIC_HEADER_REMOVED,
     ChangeKind.PUBLIC_INCLUDE_REMOVED,
     ChangeKind.FOREIGN_INCLUDE_REMOVED,
-    ChangeKind.FUNC_BECAME_CONSTEVAL,  # test_language_construct_edits_integration.py
     ChangeKind.PUBLIC_MACRO_ADDED,
     ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
     ChangeKind.PUBLIC_MACRO_VERSION_CHANGED,
@@ -576,6 +582,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.OVERLOAD_ADDED,
     ChangeKind.VIRTUAL_METHOD_ADDED,
     ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED,
+    # Template heads and lost aggregates: tests/test_template_contract_integration.py
+    ChangeKind.AGGREGATE_INITIALIZATION_LOST,
     ChangeKind.UNSPECIFIED_RETURN_NOW_NAMED,
     # Build-config / probe-harness patterns — exercised in tests/test_diff_build_config.py
     ChangeKind.API_DEPENDS_ON_CONSUMER_ENV,

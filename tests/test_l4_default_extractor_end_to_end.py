@@ -19,9 +19,10 @@ Through the real CLI, on real compiled libraries: the ``evidence-depth``
 workflow example's ``BUFFER_LIMIT`` change (16 → 32), as a C tree and as a
 C++ tree, under the default frontend and under an explicit castxml.
 
-Both L2 frontends see BUFFER_LIMIT and a second definition with unsigned
-literals. The default L4 replay uses Clang and sees both too, and so does
-CastXML replay in C mode. Each changed name must appear exactly once.
+Both L2 frontends see BUFFER_LIMIT and the unsigned HEADER_LIMIT. REPLAY_CALL
+calls another helper: its expansion changed, and no value of it is known. The
+default L4 replay uses Clang and sees all three, and so does CastXML replay in C
+mode. Each changed name must appear exactly once.
 """
 
 from __future__ import annotations
@@ -53,9 +54,10 @@ def _side(root: Path, version: str, language: str) -> Path:
     side = root / version
     side.mkdir()
     header = (_EXAMPLE / version / "widget.h").read_text(encoding="utf-8")
-    extra = {"v1": "16U", "v2": "32U"}[version]
+    limit, helper = {"v1": ("16U", "one"), "v2": ("32U", "two")}[version]
     (side / "widget.h").write_text(
-        f"{header}\n#define REPLAY_LIMIT {extra}\n", encoding="utf-8"
+        f"{header}\n#define HEADER_LIMIT {limit}\n#define REPLAY_CALL(x) {helper}(x)\n",
+        encoding="utf-8",
     )
     source = side / ("widget.c" if language == "c" else "widget.cpp")
     shutil.copy(_EXAMPLE / version / "widget.c", source)
@@ -142,10 +144,10 @@ def test_depth_source_reports_macros_by_language_and_frontend(
     assert "L4 source ABI replay       present" in out, out
     assert "extractor failures" not in out, out
     changes = json.loads(Path("report.json").read_text())["changes"]
-    expected = ["BUFFER_LIMIT", "REPLAY_LIMIT"]
-    assert (
-        sorted(
-            c["symbol"] for c in changes if c["kind"] == "public_macro_value_changed"
-        )
-        == expected
-    )
+    assert sorted(
+        (c["symbol"], c["kind"]) for c in changes if "public_macro" in c["kind"]
+    ) == [
+        ("BUFFER_LIMIT", "public_macro_value_changed"),
+        ("HEADER_LIMIT", "public_macro_value_changed"),
+        ("REPLAY_CALL", "public_macro_expansion_changed"),
+    ]

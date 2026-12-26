@@ -114,6 +114,10 @@ def test_only_active_owned_constants(tmp_path: Path) -> None:
 #define CALL(x) 2
 #define LARGE 65535
 #define FLAG 1U
+#define PATH "/a" "/b"
+#define RATE 1.50
+#define EMPTY
+#define lower 7
 """
     assert observe(begin + body, header) is None
     assert observe(begin + body + '# 1 "nested.h" 1\n' + end, header) is None
@@ -127,13 +131,24 @@ def test_only_active_owned_constants(tmp_path: Path) -> None:
         "CALL": "(x)=2",
         "LARGE": "=65535",
         "FLAG": "=1U",
+        "PATH": '="/a" "/b"',
+        "RATE": "=1.50",
+        "EMPTY": "=",
+        "lower": "7",
     }
+    # The command line defines BUILD, so it is no macro of the header.
+    assert not any("BUILD" in key for key in table)
     changed = observe(begin.replace("BUILD 8", "BUILD 9") + end, header)
     assert changed and json.loads(changed)["@environment"] != table["@environment"]
 
 
-def test_missing_or_incomparable_inventory() -> None:
-    scope = {"@header": "api.h", "@producer": "clang", "@environment": "env"}
+#: An inventory that names no dependencies, and one that does.
+_OLDER = {"@header": "api.h", "@producer": "clang", "@environment": "env"}
+_SCOPE = {"@header": "api.h", "@producer": "clang", "@format": "2"}
+
+
+@pytest.mark.parametrize("scope", [_OLDER, _SCOPE])
+def test_missing_or_incomparable_inventory(scope: dict[str, str]) -> None:
     old = AbiSnapshot(
         library="lib", version="1", public_macro_constants={**scope, "COUNT": "4"}
     )
@@ -143,15 +158,16 @@ def test_missing_or_incomparable_inventory() -> None:
         {**scope, "COUNT": "?"},
         {**scope, "@header": "internal.h"},
         {**scope, "@producer": "castxml"},
-        {**scope, "@environment": "other"},
+        # Its environment is another one, or is not known to be the same.
+        {**_OLDER, "@environment": "other"},
     ):
         new = AbiSnapshot(library="lib", version="2", public_macro_constants=table)
         assert not diff_public_macro_constants(old, new)
         assert not diff_public_macro_constants(new, old)
 
 
-def test_numeric_context_is_not_an_api_name() -> None:
-    scope = {"@header": "api.h", "@producer": "clang", "@environment": "env"}
+@pytest.mark.parametrize("scope", [_OLDER, _SCOPE])
+def test_numeric_context_is_not_an_api_name(scope: dict[str, str]) -> None:
     old = AbiSnapshot(
         library="lib",
         version="1",
