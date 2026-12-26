@@ -69,6 +69,7 @@ __all__ = [
     "entity_id_for_type",
     "entity_id_for_typedef",
     "entity_id_for_variable",
+    "scope_names",
     "with_mangled_name",
 ]
 
@@ -215,6 +216,16 @@ ScopeSegment = Namespace | Record | InlineNamespace | Anonymous | LocalToFunctio
 #: An immutable, ordered sequence of typed scope segments, outermost first,
 #: naming only the *containing* scope -- never the leaf declaration itself.
 ScopePath = tuple[ScopeSegment, ...]
+
+
+def scope_names(path: ScopePath) -> tuple[str, ...]:
+    """The names *path* spells: every namespace, inline ones included, and
+    every record. An unnamed or function-local scope has none."""
+    return tuple(
+        part.name
+        for part in path
+        if isinstance(part, Namespace | Record | InlineNamespace) and part.name
+    )
 
 
 # --------------------------------------------------------------------------

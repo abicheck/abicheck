@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import pytest
 
@@ -41,6 +41,21 @@ _P = "struct P { int g(int); };\n"
 _BOX = "template <class T> struct Box { %s T value; };\n"
 
 CASES = {
+    # The condition's ``&&`` and ``const`` are not the function's.
+    "template_noexcept_condition": Case(
+        "template <class T> T take(T &value) noexcept { return value; }",
+        "template <class T> T take(T &value)\n"
+        "noexcept(noexcept(static_cast<const T &&>(value))) { return value; }",
+        "int c(int &v) { static_assert(noexcept(take(v))); return take(v); }",
+        None,
+    ),
+    # ``Box<float>`` and ``Box<float, 1>`` are one type.
+    "default_argument_written_in_a_result": Case(
+        "template <class T, int N = 1> struct Box { T v[N]; };\nBox<float> get(int k);",
+        "template <class T, int N = 1> struct Box { T v[N]; };\nBox<float, 1> get(int k);",
+        "float c() { Box<float> b = get(1); return b.v[0]; }",
+        None,
+    ),
     # -- using-declarations
     "using_unhides_overload": Case(
         _P + "struct D : P { using P::g; int g(const char *); };",
@@ -292,9 +307,16 @@ CASES = {
     ),
     "template_default_argument": Case(
         "template <class T> int h(T);",
-        "template <class T> int h(T, int = 0);",
-        "int c() { return h(7); }",
+        "template <class T> int h(T = T());",
+        "int c() { int (*p)(int) = h<int>; return h(7) + p(7); }",
         None,
+    ),
+    # h(7) still compiles; the type of h<int> is another one.
+    "template_defaulted_parameter": Case(
+        "template <class T> int h(T);",
+        "template <class T> int h(T, int = 0);",
+        "int c() { int (*p)(int) = h<int>; return p(7); }",
+        "header_only_function_params_changed",
     ),
     "template_constructors_renamed": Case(
         "template <class T> struct Box { Box(); Box(const Box &); ~Box(); T value; };",
@@ -338,8 +360,8 @@ def _compiles(directory: Path, header: str, client: str) -> bool:
     )
 
 
-def compare(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, set[str]]:
-    """``{kind: symbols}`` for the built ``old``/``new`` trees under *root*."""
+def report(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, Any]:
+    """The JSON report on the built ``old``/``new`` trees under *root*."""
     config = root / f"{frontend}.yml"
     config.write_text(f"compile:\n  std: {std}\n  frontend: {frontend}\n")
     done = subprocess.run(
@@ -353,8 +375,14 @@ def compare(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, set[s
         check=False,
     )
     assert done.stdout.startswith("{"), done.stderr
+    parsed: dict[str, Any] = json.loads(done.stdout)
+    return parsed
+
+
+def compare(root: Path, *, frontend: str, std: str = "c++17") -> dict[str, set[str]]:
+    """``{kind: symbols}`` of the :func:`report`."""
     found: dict[str, set[str]] = {}
-    for change in json.loads(done.stdout)["changes"]:
+    for change in report(root, frontend=frontend, std=std)["changes"]:
         found.setdefault(change["kind"], set()).add(change["symbol"])
     return found
 
@@ -512,4 +540,44 @@ def test_each_source_only_kind_names_a_client_that_stops_compiling(
     for side in ("old", "new"):
         build(tmp_path / side, "int anchor() { return 1; }")
 
+    assert kind in compare(tmp_path, frontend=frontend)
+
+
+_NODISCARD = {
+    "class": "struct %s Status { int code; };\nStatus open_it();\n",
+    "enumeration": "enum class %s Status { ok };\nStatus open_it();\n",
+    "template": "template <class T> struct %s Status { T code; };\n"
+    "Status<int> open_it();\n",
+    "macro": "#define WUR %s\nnamespace n { struct WUR Status { int code; }; }\n"
+    "n::Status open_it();\n",
+}
+
+
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.parametrize("lost", [False, True])
+@pytest.mark.parametrize("shape", _NODISCARD)
+def test_a_type_that_becomes_nodiscard(
+    tmp_path: Path, frontend: str, shape: str, lost: bool
+) -> None:
+    """Oracle: whether g++ warns about a dropped result with each header."""
+    attributes = ["", "[[nodiscard]]"]
+    for side, attribute in zip(("old", "new"), attributes[:: -1 if lost else 1]):
+        (tmp_path / side).mkdir()
+        (tmp_path / side / "api.h").write_text(_NODISCARD[shape] % attribute)
+        build(tmp_path / side, "decltype(open_it()) open_it() { return {}; }")
+    client = '#include "api.h"\nint main() { open_it(); }\n'
+    command = ["g++", "-std=c++17", "-fsyntax-only", "-xc++", "-"]
+    warned = [
+        "nodiscard"
+        in subprocess.run(
+            [*command, f"-I{tmp_path / side}"],
+            input=client,
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stderr
+        for side in ("old", "new")
+    ]
+    assert warned == [lost, not lost]
+    kind = f"func_contract_attribute_{'removed' if lost else 'added'}"
     assert kind in compare(tmp_path, frontend=frontend)

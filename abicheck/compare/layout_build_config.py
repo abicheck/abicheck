@@ -44,9 +44,13 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import EnumType, RecordType
+from ..model.execution_cache import memoized_property
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
+from .member_moves import member_moves
+from .member_types import MemberTypes
 from .pointer_layout import pointer_layout_risks
+from .record_layout import RecordLayoutIndex, record_layout_index
 
 __all__ = [
     "LAYOUT_KINDS",
@@ -117,7 +121,35 @@ def short_enum_width(values: list[int]) -> int:
     return 8
 
 
-def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
+class _KeptBytes:
+    """The members of the new record that keep bytes the old one had:
+    :func:`~.member_moves.member_moves` over two snapshots, whose layout
+    indexes are built only when a record needs them."""
+
+    def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
+        self._sides = old, new
+        self._types = MemberTypes(old, new)
+
+    @memoized_property
+    def _indexes(self) -> tuple[RecordLayoutIndex, RecordLayoutIndex]:
+        before, after = (
+            record_layout_index(
+                side.canonical_ir,
+                side.declarations.types,
+                side.elf,
+                side.declarations.functions,
+            )
+            for side in self._sides
+        )
+        return before, after
+
+    def __call__(self, before: RecordType, after: RecordType) -> frozenset[str]:
+        return member_moves(before, after, *self._indexes, self._types).new
+
+
+def _record_change(
+    old_rec: RecordType, new_rec: RecordType, kept_bytes: _KeptBytes
+) -> str | None:
     if old_rec.is_opaque or new_rec.is_opaque or old_rec.kind == "union":
         return None
     if old_rec.size_bits is None or old_rec.size_bits != new_rec.size_bits:
@@ -132,6 +164,9 @@ def _record_change(old_rec: RecordType, new_rec: RecordType) -> str | None:
         for f in new_rec.fields
         if f.name and f.name not in old_names and f.offset_bits not in old_offsets
     ]
+    if added:
+        moved = kept_bytes(old_rec, new_rec)
+        added = [name for name in added if name not in moved]
     if not added:
         return None
     return (
@@ -173,13 +208,14 @@ def build_config_sensitive_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[C
     if not layout_config_unverified(old, new):
         return []
     changes = pointer_layout_risks(old, new)
+    kept_bytes = _KeptBytes(old, new)
     old_recs = {r.qualified_name or r.name: r for r in old.declarations.types}
     for new_rec in new.declarations.types:
         key = new_rec.qualified_name or new_rec.name
         old_rec = old_recs.get(key)
         if old_rec is None:
             continue
-        why = _record_change(old_rec, new_rec)
+        why = _record_change(old_rec, new_rec, kept_bytes)
         if why:
             changes.append(
                 make_change(

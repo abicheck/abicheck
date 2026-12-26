@@ -199,6 +199,8 @@ def _field_names(body: str) -> list[str]:
             continue
         if re.search(r"\bstatic\b", decl):
             continue  # a static data member: not part of the layout
+        if re.match(r"\s*using\b", decl):
+            continue  # a using-declaration names no storage
         pointer = _FUNC_POINTER.search(decl)
         if pointer:
             names.append(pointer.group(1))

@@ -71,7 +71,11 @@ def test_direct_asm_survives_saved_compare(tmp_path):
         )
         assert result.returncode == 0, result.stderr
         data = json.loads(report.read_text())
-        assert data["verdict"] == ("COMPATIBLE_WITH_RISK" if changed else "NO_CHANGE")
-        assert [(change["kind"], change["symbol"]) for change in data["changes"]] == (
-            [("inline_body_changed", SUBJECT)] if changed else []
-        )
+        # A header that writes the text through a macro gains the macro.
+        same = "COMPATIBLE" if new == "macro" else "NO_CHANGE"
+        assert data["verdict"] == ("COMPATIBLE_WITH_RISK" if changed else same)
+        expected = [("inline_body_changed", SUBJECT)] if changed else []
+        if new == "macro":
+            expected = [("public_macro_added", "PAYLOAD")]
+        found = [(change["kind"], change["symbol"]) for change in data["changes"]]
+        assert found == expected

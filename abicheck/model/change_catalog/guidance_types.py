@@ -166,6 +166,11 @@ ROWS: tuple[GuidanceRow, ...] = (
         ("class_template_friend_removed",),
     ),
     (
+        Do.CHECK_USAGE,
+        "Declare the released first member first again, since an initializer without a member name sets that one.",
+        ("union_first_member_changed",),
+    ),
+    (
         Do.CHANGE_SOURCE,
         "Keep the released member order, since designated initializers must follow it.",
         ("aggregate_designator_order_changed",),
@@ -238,6 +243,11 @@ ROWS: tuple[GuidanceRow, ...] = (
         Do.CHANGE_SOURCE,
         "Give the new template parameter a default, or publish the new form as a separate template.",
         ("mandatory_template_param_added",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Keep the template's parameter list and publish the new form as a separate template.",
+        ("template_parameter_list_changed",),
     ),
     (
         Do.CHANGE_SOURCE,

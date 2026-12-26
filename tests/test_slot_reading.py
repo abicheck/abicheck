@@ -17,6 +17,7 @@ from hypothesis import given, settings, strategies as st
 
 from abicheck.checker import compare
 from abicheck.checker_policy import Verdict
+from abicheck.compare.cxx_type_identity import FILE_SCOPE, CxxTypeNames, Slot
 from abicheck.compare.slot_reading import plain_char_sign, reads_alike
 from abicheck.compare.typedef_type_identity import CTypeNames
 from abicheck.model import AbiSnapshot, Function, Param, RecordType, TypeField
@@ -83,15 +84,13 @@ def test_types_read_alike_exactly_when_shape_and_scalars_do(
     shape: str, other: str, a: str, b: str, c: str, d: str, same_shape: bool
 ) -> None:
     other = shape if same_shape else other
-    names = CTypeNames(AbiSnapshot(library="l", version="1"))
-    before = names.types[shape.format(a=a, b=b), False]
-    after = names.types[other.format(a=c, b=d), False]
-    if "<" in shape + other:
-        # A template instance is outside the grammar: no proof.
-        assert before is None or after is None
-        return
+    slots = CxxTypeNames(AbiSnapshot(library="l", version="1")).slots
+    before = slots[Slot(shape.format(a=a, b=b), False, FILE_SCOPE)]
+    after = slots[Slot(other.format(a=c, b=d), False, FILE_SCOPE)]
     pairs = [(a, c)] + ([(b, d)] if "{b}" in shape else [])
     expected = shape == other and all(_reading(x) == _reading(y) for x, y in pairs)
+    # Nothing declares the template, so its instances prove nothing.
+    expected = expected and "<" not in shape
     assert before is not None and after is not None
     assert reads_alike(before, after, None, None) is expected
 

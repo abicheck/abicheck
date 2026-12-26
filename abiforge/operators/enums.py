@@ -134,7 +134,7 @@ _EDITS: dict[str, tuple[str, str | None, str, dict[str, Any]]] = {
         None,
         "the definition becomes an opaque declaration: the type keeps its size "
         "(its underlying type is fixed), but every enumerator is gone",
-        {"expected": frozenset({"ENUM_MEMBER_REMOVED"})},
+        {"expected": frozenset({"TYPE_BECAME_OPAQUE"}), **_SOURCE},
     ),
 }
 

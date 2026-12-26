@@ -865,7 +865,7 @@ as `long[2]*`, which the type parser did not read. A retype that old binaries
 read alike is a source break there, because the derived type is another type.
 
 Three exceptions remain in this contract. Two different typedef names stay a
-break, because no frontend records the attributes of an alias. A plain `char`
+break unless the public headers show that the aliases carry no attribute. A plain `char`
 whose sign no evidence states equals only itself. Outside ELF x86-64 a nested
 type proves nothing.
 

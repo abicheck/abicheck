@@ -601,6 +601,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_deleted_function_bodies.py",
             "tests/test_source_contract_direction.py",
             "tests/test_family_f4_heuristics.py",
+            "tests/test_definition_hidden_or_exposed.py",
         ),
         public_surfaces=("compare",),
         axes={
@@ -917,6 +918,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_frontend_spelling_integration.py",
             "tests/test_clang_record_layout_dump.py",
             "tests/test_family_f8_target_parity.py",
+            "tests/test_method_edit_siblings.py",
         ),
         public_surfaces=("cli",),
         axes={
@@ -975,10 +977,10 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_type_evidence.py",
             "tests/test_contract_type_identities_integration.py",
             # Schema v69: a type slot's ABI fact, not its spelling, decides an
-            # ABI-identical retype (`long` against `long long`). The lane tests
-            # run the real castxml and clang backends through the CLI.
+            # ABI-identical retype (`long` against `long long`).
             "tests/test_abi_equivalent_retype.py",
             "tests/test_abi_retype_lanes.py",
+            "tests/test_member_type_proof.py",
             "tests/test_c_typedef_type_identity.py",
             "tests/test_c_typedef_attribute_clients.py",
             "tests/test_restrict_lanes.py",
@@ -1170,31 +1172,6 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "removal kind": ("type", "struct", "union"),
             "addition kind": ("type", "type compatible", "union"),
             "record": ("internal", "public"),
-        },
-    ),
-    BugClass(
-        id="observability.declared_value_misses_observed_emission",
-        invariant=(
-            "If the compare path emits kind K for a run with evidence "
-            "configuration C on platform P, then K's observable_at for P's "
-            "condition observes C. Emission proves observability, so a "
-            "declared value that does not cover an observed emission is "
-            "wrong, whichever way it errs: an ELF condition on a kind the "
-            "Mach-O and PE runs emit, or a {B,D}/{B,H} requirement on a kind a "
-            "binary-only run emits through the ordinary diff. The oracle is "
-            "the emission itself, never the declaration table."
-        ),
-        fixed_by=(2072,),
-        seed_tests=(
-            "tests/test_observable_at_matches_emission.py",
-            # The ELF visibility input: a localized header-declared function is
-            # emitted at binary depth, so FUNC_VISIBILITY_CHANGED is observable at {B} on ELF.
-            "tests/test_abi_edit_corpus_matrix.py",
-        ),
-        public_surfaces=("abicheck.checker.compare",),
-        axes={
-            "platform": ("elf", "pe", "macho"),
-            "evidence": ("export-table-only {B}", "header-backed {B,H}"),
         },
     ),
 )

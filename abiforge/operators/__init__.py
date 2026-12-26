@@ -44,6 +44,7 @@ from abiforge.model.opkit import (
 )
 from abiforge.model.seeds import SEEDS, RoleText, Seed
 from abiforge.operators.aliases import ALIAS_OPERATORS
+from abiforge.operators.api_basis import API_BASIS_OPERATORS
 from abiforge.operators.api_names import API_NAME_OPERATORS
 from abiforge.operators.attribution import ATTRIBUTION_OPERATORS
 from abiforge.operators.binary_facts import BINARY_FACT_OPERATORS
@@ -737,6 +738,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_max="COMPATIBLE",
         features=("inline",),
         touches=("func.handle",),
+        edit_classes=("inline_function/inline_added",),
     ),
     # C++ classes, virtuals, templates
     EditOp(
@@ -999,6 +1001,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="API_BREAK",
         features=("concepts",),
         touches=("tmpl.clamp",),
+        edit_classes=("concept/concept_tightened",),
     ),
     EditOp(
         "concept_constraint_relaxed",
@@ -1012,6 +1015,7 @@ CORE_OPERATORS: tuple[EditOp, ...] = (
         verdict_max="COMPATIBLE_WITH_RISK",
         features=("concepts",),
         touches=("tmpl.req",),
+        edit_classes=("concept/concept_relaxed",),
     ),
     # --- rebuild edits: same source, one flag changed on the new side
     EditOp(
@@ -1186,6 +1190,7 @@ OPERATORS: tuple[EditOp, ...] = (
     *VTABLE_OPERATORS,
     *TEMPLATE_OPERATORS,
     *API_NAME_OPERATORS,
+    *API_BASIS_OPERATORS,
     *BINARY_FACT_OPERATORS,
     *ENUM_OPERATORS,
     *VARIABLE_OPERATORS,

@@ -1,0 +1,459 @@
+source,construct,classes,reason
+grammar,abstract-declarator,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,abstract-pack-declarator,template/parameter_pack_change,
+grammar,access-specifier,class/field_access_narrowed method/access_narrowed,
+grammar,additive-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,alias-declaration,typedef/typedef_added typedef/respelled typedef/typedef_removed,
+grammar,alignment-specifier,struct/record_align_change struct/retype_align_only variable/alignment_change,
+grammar,and-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,annotation,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,annotation-list,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,asm-declaration,function/asm_label_change,
+grammar,asm-definition,function/asm_label_change,
+grammar,assertion-statement,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (contract assertions)"
+grammar,assignment-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,assignment-operator,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,attribute,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-argument-clause,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-declaration,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-list,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-namespace,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-scoped-token,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-specifier,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-specifier-seq,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-token,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attribute-using-prefix,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,attributed-identifier,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,await-expression,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,balanced-token,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,balanced-token-seq,attribute/nodiscard_added attribute/noreturn_added deprecation/deprecated_added class/attribute_change function/attribute_change struct/no_unique_address_change attribute/abi_tag_change,
+grammar,base-clause,inheritance/base_add_nonvirtual inheritance/base_remove inheritance/base_access_changed inheritance/base_became_virtual,
+grammar,base-specifier,inheritance/base_add_nonvirtual inheritance/base_remove inheritance/base_access_changed inheritance/base_became_virtual,
+grammar,base-specifier-list,inheritance/base_add_nonvirtual inheritance/base_remove inheritance/base_access_changed inheritance/base_became_virtual,
+grammar,base-type-specifier,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,basic-c-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,basic-s-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,binary-digit,,a way to write a token: the value or name it gives is what a class edits
+grammar,binary-exponent-part,,a way to write a token: the value or name it gives is what a class edits
+grammar,binary-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,block-declaration,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,boolean-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,brace-or-equal-initializer,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,braced-init-list,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,c-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,c-char-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,capture,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,capture-default,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,capture-list,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,cast-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,character-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,class-head,struct/record_added struct/record_removed class/class_key_change,
+grammar,class-head-name,struct/record_added struct/record_removed class/class_key_change,
+grammar,class-key,struct/record_added struct/record_removed class/class_key_change,
+grammar,class-name,struct/record_added struct/record_removed class/class_key_change,
+grammar,class-or-decltype,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,class-property-specifier,class/final_added class/final_removed class_virtual/final_specifier_change class_virtual/override_specifier_change,
+grammar,class-property-specifier-seq,class/final_added class/final_removed class_virtual/final_specifier_change class_virtual/override_specifier_change,
+grammar,class-specifier,struct/record_added struct/record_removed class/class_key_change,
+grammar,class-virt-specifier,class/final_added class/final_removed class_virtual/final_specifier_change class_virtual/override_specifier_change,
+grammar,compare-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,compound-requirement,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,compound-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,computed-type-specifier,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,concept-definition,concept/concept_added concept/concept_removed concept/concept_tightened,
+grammar,concept-name,concept/concept_added concept/concept_removed concept/concept_tightened,
+grammar,concept-tt-parameter,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (concept and variable template parameters)"
+grammar,condition,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,condition-declaration,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,conditional-escape-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,conditional-escape-sequence-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,conditional-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,conditionally-supported-directive,,"a pragma or an implementation-defined line; the one that changes layout, #pragma pack, is struct/packing_change"
+grammar,constant-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,consteval-block-declaration,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,constraint-expression,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,constraint-logical-and-expression,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,constraint-logical-or-expression,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,control-line,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,conversion-declarator,special_member/conversion_added special_member/conversion_retyped,
+grammar,conversion-function-id,special_member/conversion_added special_member/conversion_retyped,
+grammar,conversion-type-id,special_member/conversion_added special_member/conversion_retyped,
+grammar,coroutine-return-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,ctor-initializer,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,cv-qualifier,function/param_pointee_cv struct/member_cv_change variable/cv_change,
+grammar,cv-qualifier-seq,function/param_pointee_cv struct/member_cv_change variable/cv_change,
+grammar,d-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,d-char-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,decimal-floating-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,decimal-floating-point-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,decimal-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,decl-specifier,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,decl-specifier-seq,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,declaration,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,declaration-seq,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,declaration-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,declarator,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,declarator-id,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,decltype-specifier,typedef/operand_type_changed,
+grammar,deduction-guide,template/deduction_guide_changed,
+grammar,defined-macro-expression,header_file/declaration_became_conditional,
+grammar,defining-type-id,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,defining-type-specifier,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,defining-type-specifier-seq,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,delete-expression,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,deleted-function-body,method/deleted method/undeleted,
+grammar,designated-initializer-clause,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,designated-initializer-list,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,designator,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,digit,,a way to write a token: the value or name it gives is what a class edits
+grammar,digit-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,dynamic-exception-specification,function/exception_spec_change callback/callback_noexcept_change,
+grammar,elaborated-enum-specifier,enum/enum_added enum/enum_removed enum_class/scoped_change,
+grammar,elaborated-type-specifier,method/declaration_text_only,
+grammar,elif-group,header_file/declaration_became_conditional,
+grammar,elif-groups,header_file/declaration_became_conditional,
+grammar,else-group,header_file/declaration_became_conditional,
+grammar,embed-parameter,,"the resource is an initializer: its bytes change like any other value, and gcc 14 and clang 18 do not read the directive"
+grammar,embed-parameter-seq,,"the resource is an initializer: its bytes change like any other value, and gcc 14 and clang 18 do not read the directive"
+grammar,embed-prefixed-parameter,,"the resource is an initializer: its bytes change like any other value, and gcc 14 and clang 18 do not read the directive"
+grammar,embed-standard-parameter,,"the resource is an initializer: its bytes change like any other value, and gcc 14 and clang 18 do not read the directive"
+grammar,empty-declaration,,declares nothing
+grammar,enclosing-namespace-specifier,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,encoding-prefix,,a way to write a token: the value or name it gives is what a class edits
+grammar,endif-line,header_file/declaration_became_conditional,
+grammar,enum-base,enum_fixed_underlying/underlying_type_change,
+grammar,enum-head,enum/enum_added enum/enum_removed enum_class/scoped_change,
+grammar,enum-head-name,enum/enum_added enum/enum_removed enum_class/scoped_change,
+grammar,enum-key,enum/enum_added enum/enum_removed enum_class/scoped_change,
+grammar,enum-name,enum/enum_added enum/enum_removed enum_class/scoped_change,
+grammar,enum-specifier,enum/enum_added enum/enum_removed enum_class/scoped_change,
+grammar,enumerator,enum/enumerator_appended enum/enumerator_removed enum/enumerator_value_changed enum/enumerator_renamed,
+grammar,enumerator-definition,enum/enumerator_appended enum/enumerator_removed enum/enumerator_value_changed enum/enumerator_renamed,
+grammar,enumerator-list,enum/enumerator_appended enum/enumerator_removed enum/enumerator_value_changed enum/enumerator_renamed,
+grammar,equality-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,escape-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,exception-declaration,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,exception-specification,function/exception_spec_change callback/callback_noexcept_change,
+grammar,exclusive-or-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,expansion-init-list,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,expansion-initializer,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,expansion-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,explicit-instantiation,template/instantiation_dropped template/extern_template_removed,
+grammar,explicit-specialization,template/specialization_added template/specialization_removed,
+grammar,explicit-specifier,special_member/explicit_condition_changed special_member/explicit_added,
+grammar,exponent-part,,a way to write a token: the value or name it gives is what a class edits
+grammar,export-declaration,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,expr-or-braced-init-list,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,expression-list,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,expression-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,extension-namespace-definition,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,floating-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,floating-point-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,floating-point-suffix,,a way to write a token: the value or name it gives is what a class edits
+grammar,floating-suffix,,a way to write a token: the value or name it gives is what a class edits
+grammar,fold-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,fold-operator,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,for-init-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,for-range-declaration,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,for-range-initializer,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,fractional-constant,,a way to write a token: the value or name it gives is what a class edits
+grammar,friend-type-declaration,class/friend_class_added class/friend_class_removed,
+grammar,friend-type-specifier,class/friend_class_added class/friend_class_removed,
+grammar,friend-type-specifier-list,class/friend_class_added class/friend_class_removed,
+grammar,function-body,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,function-contract-specifier,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (contract assertions)"
+grammar,function-contract-specifier-seq,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (contract assertions)"
+grammar,function-definition,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,function-specifier,special_member/explicit_condition_changed special_member/explicit_added,
+grammar,function-try-block,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,global-module-fragment,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,group,header_file/declaration_became_conditional,
+grammar,group-part,header_file/declaration_became_conditional,
+grammar,h-char,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,h-char-sequence,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,h-pp-tokens,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,h-preprocessing-token,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,handler,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,handler-seq,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,has-attribute-expression,,a test of the compiler or its files: with one toolchain on both sides it selects the same branch
+grammar,has-embed-expression,,a test of the compiler or its files: with one toolchain on both sides it selects the same branch
+grammar,has-include-expression,,a test of the compiler or its files: with one toolchain on both sides it selects the same branch
+grammar,header-name,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,header-name-tokens,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,hex-quad,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-digit,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-digit-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-escape-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-floating-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-floating-point-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-fractional-constant,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,hexadecimal-prefix,,a way to write a token: the value or name it gives is what a class edits
+grammar,id-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,identifier,,a way to write a token: the value or name it gives is what a class edits
+grammar,identifier-continue,,a way to write a token: the value or name it gives is what a class edits
+grammar,identifier-list,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,identifier-nondigit,,a way to write a token: the value or name it gives is what a class edits
+grammar,identifier-start,,a way to write a token: the value or name it gives is what a class edits
+grammar,if-group,header_file/declaration_became_conditional,
+grammar,if-section,header_file/declaration_became_conditional,
+grammar,inclusive-or-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,init-capture,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,init-declarator,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,init-declarator-list,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,init-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,initializer,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,initializer-clause,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,initializer-list,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,integer-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,integer-suffix,,a way to write a token: the value or name it gives is what a class edits
+grammar,iteration-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,jump-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,keyword,,a way to write a token: the value or name it gives is what a class edits
+grammar,label,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,label-seq,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,labeled-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,lambda-capture,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,lambda-declarator,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,lambda-expression,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,lambda-introducer,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,lambda-specifier,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,lambda-specifier-seq,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,line-directive,,"changes file and line of diagnostics, no declaration"
+grammar,line-directives,,"changes file and line of diagnostics, no declaration"
+grammar,linkage-specification,function/language_linkage_change,
+grammar,literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,literal-operator-id,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,logical-and-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,logical-or-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,long-long-suffix,,a way to write a token: the value or name it gives is what a class edits
+grammar,long-suffix,,a way to write a token: the value or name it gives is what a class edits
+grammar,lparen,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,mem-initializer,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,mem-initializer-id,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,mem-initializer-list,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,member-declaration,struct/insert_tail_shifts method/method_added,
+grammar,member-declarator,struct/insert_tail_shifts method/method_added,
+grammar,member-declarator-list,struct/insert_tail_shifts method/method_added,
+grammar,member-specification,struct/insert_tail_shifts method/method_added,
+grammar,module-declaration,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,module-file,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,module-import-declaration,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,module-name,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,module-name-qualifier,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,module-partition,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,multiplicative-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,n-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,n-char-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,name-declaration,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,named-namespace-definition,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,named-universal-character,,a way to write a token: the value or name it gives is what a class edits
+grammar,namespace-alias,using_declaration/namespace_alias_retargeted,
+grammar,namespace-alias-definition,using_declaration/namespace_alias_retargeted,
+grammar,namespace-body,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,namespace-definition,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,namespace-name,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,nested-name-specifier,method/declaration_text_only,
+grammar,nested-namespace-definition,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,nested-requirement,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,new-declarator,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,new-expression,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,new-initializer,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,new-line,,a way to write a token: the value or name it gives is what a class edits
+grammar,new-placement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,new-type-id,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,nodeclspec-function-declaration,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,noexcept-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,noexcept-specification,function/exception_spec_change callback/callback_noexcept_change,
+grammar,noexcept-specifier,function/exception_spec_change callback/callback_noexcept_change,
+grammar,non-directive,,"a pragma or an implementation-defined line; the one that changes layout, #pragma pack, is struct/packing_change"
+grammar,nondigit,,a way to write a token: the value or name it gives is what a class edits
+grammar,nonzero-digit,,a way to write a token: the value or name it gives is what a class edits
+grammar,noptr-abstract-declarator,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,noptr-abstract-pack-declarator,template/parameter_pack_change,
+grammar,noptr-declarator,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,noptr-new-declarator,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,numeric-escape-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,octal-digit,,a way to write a token: the value or name it gives is what a class edits
+grammar,octal-escape-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,octal-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,opaque-enum-declaration,enum_fixed_underlying/became_opaque,
+grammar,operator,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,operator-function-id,operator_function/operator_added operator_function/operator_removed,
+grammar,operator-or-punctuator,,a way to write a token: the value or name it gives is what a class edits
+grammar,original-namespace-definition,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,original-namespace-name,inline_namespace/inline_namespace_bumped using_declaration/entity_moved_with_using,
+grammar,pack-index-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,pack-index-specifier,template/parameter_pack_change,
+grammar,parameter-declaration,function/param_added function/param_removed function/param_retyped function/params_reordered function/param_renamed,
+grammar,parameter-declaration-clause,function/param_added function/param_removed function/param_retyped function/params_reordered function/param_renamed,
+grammar,parameter-declaration-list,function/param_added function/param_removed function/param_retyped function/params_reordered function/param_renamed,
+grammar,parameters-and-qualifiers,function/param_added function/param_removed function/param_retyped function/params_reordered function/param_renamed,
+grammar,placeholder-type-specifier,inline_function/deduced_result_changed,
+grammar,plain-string-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,pm-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,pointer-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,postcondition-specifier,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (contract assertions)"
+grammar,postfix-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,pp-balanced-token,,"the resource is an initializer: its bytes change like any other value, and gcc 14 and clang 18 do not read the directive"
+grammar,pp-balanced-token-seq,,"the resource is an initializer: its bytes change like any other value, and gcc 14 and clang 18 do not read the directive"
+grammar,pp-global-module-fragment,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,pp-import,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,pp-module,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,pp-number,,a way to write a token: the value or name it gives is what a class edits
+grammar,pp-private-module-fragment,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,pp-tokens,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,precondition-specifier,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (contract assertions)"
+grammar,preprocessing-file,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,preprocessing-op-or-punc,,a way to write a token: the value or name it gives is what a class edits
+grammar,preprocessing-operator,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,preprocessing-token,,a way to write a token: the value or name it gives is what a class edits
+grammar,primary-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,private-module-fragment,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+grammar,pseudo-destructor-name,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,ptr-abstract-declarator,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,ptr-declarator,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,ptr-operator,function/param_pointer_level method/param_reference_change method/return_cv_ref_change,
+grammar,pure-specifier,class_virtual/vfunc_became_pure,
+grammar,q-char,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,q-char-sequence,header_file/header_added header_file/header_removed header_file/include_added header_file/include_removed,
+grammar,qualified-id,method/declaration_text_only,
+grammar,qualified-namespace-specifier,using_declaration/namespace_alias_retargeted,
+grammar,r-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,r-char-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,raw-string,,a way to write a token: the value or name it gives is what a class edits
+grammar,ref-qualifier,method/ref_qualifier_change,
+grammar,reflect-expression,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,reflection-name,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,relational-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,replacement-list,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,requirement,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,requirement-body,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,requirement-parameter-list,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,requirement-seq,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,requires-clause,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,requires-expression,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,result-name-introducer,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (contract assertions)"
+grammar,return-type-requirement,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,s-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,s-char-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,sb-identifier,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,sb-identifier-list,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,selection-statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,shift-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,sign,,a way to write a token: the value or name it gives is what a class edits
+grammar,simple-capture,header_constant/macro_value_changed class/member_initializer_changed inline_function/became_function_object inline_function/inline_body_changed,
+grammar,simple-declaration,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,simple-escape-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,simple-escape-sequence-char,,a way to write a token: the value or name it gives is what a class edits
+grammar,simple-hexadecimal-digit-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,simple-octal-digit-sequence,,a way to write a token: the value or name it gives is what a class edits
+grammar,simple-requirement,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,simple-template-id,template/instantiation_added template/argument_renamed,
+grammar,simple-type-specifier,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,size-suffix,,a way to write a token: the value or name it gives is what a class edits
+grammar,special-declaration,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,splice-expression,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,splice-scope-specifier,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,splice-specialization-specifier,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,splice-specifier,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,splice-type-specifier,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (reflection)"
+grammar,statement,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,statement-seq,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,static_assert-declaration,template/static_assert_added template/static_assert_removed,
+grammar,static_assert-message,template/static_assert_added template/static_assert_removed,
+grammar,storage-class-specifier,variable/tls_change static_member/static_member_added variable/export_declaration_mismatch,
+grammar,string-literal,,a way to write a token: the value or name it gives is what a class edits
+grammar,structured-binding-declaration,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,template-argument,template/instantiation_added template/argument_renamed,
+grammar,template-argument-list,template/instantiation_added template/argument_renamed,
+grammar,template-argument-name,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (concept and variable template parameters)"
+grammar,template-declaration,template/template_added template/param_added_mandatory template/param_retyped template/default_argument_change,
+grammar,template-head,template/template_added template/param_added_mandatory template/param_retyped template/default_argument_change,
+grammar,template-id,template/instantiation_added template/argument_renamed,
+grammar,template-name,template/instantiation_added template/argument_renamed,
+grammar,template-parameter,template/template_added template/param_added_mandatory template/param_retyped template/default_argument_change,
+grammar,template-parameter-list,template/template_added template/param_added_mandatory template/param_retyped template/default_argument_change,
+grammar,text-line,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,throw-expression,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,token,,a way to write a token: the value or name it gives is what a class edits
+grammar,trailing-return-type,method/declaration_text_only,
+grammar,trailing-type-specifier,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,trailing-type-specifier-seq,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,translation-unit,function/function_added function/function_removed function/return_retyped variable/variable_added variable/retyped_same_size,
+grammar,try-block,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,type-constraint,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,type-id,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,type-id-list,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+grammar,type-name,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,type-parameter,template/template_added template/param_added_mandatory template/param_retyped template/default_argument_change,
+grammar,type-parameter-key,template/template_added template/param_added_mandatory template/param_retyped template/default_argument_change,
+grammar,type-requirement,concept/concept_tightened concept/constraint_added concept/member_constraint_added concept/member_constraint_removed,
+grammar,type-specifier,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,type-specifier-seq,struct/retype_same_layout function/param_retyped function/return_retyped typedef/retarget_same_size,
+grammar,type-tt-parameter,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (concept and variable template parameters)"
+grammar,type-tt-parameter-default,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (concept and variable template parameters)"
+grammar,typedef-name,typedef/typedef_added typedef/respelled typedef/typedef_removed,
+grammar,typename-specifier,method/declaration_text_only,
+grammar,ud-suffix,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,unary-expression,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,unary-operator,inline_function/inline_body_changed header_constant/macro_value_changed class/member_initializer_changed method/default_argument_changed static_member/static_member_value_changed,
+grammar,unevaluated-string,,a way to write a token: the value or name it gives is what a class edits
+grammar,universal-character-name,,a way to write a token: the value or name it gives is what a class edits
+grammar,unnamed-namespace-definition,,"internal linkage: every client compiles its own copy, so its members are edited as header-only functions and constants"
+grammar,unqualified-id,method/declaration_text_only,
+grammar,unsigned-suffix,,a way to write a token: the value or name it gives is what a class edits
+grammar,user-defined-character-literal,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,user-defined-floating-literal,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,user-defined-floating-point-literal,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,user-defined-integer-literal,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,user-defined-literal,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,user-defined-string-literal,operator_function/literal_operator_added operator_function/literal_operator_removed,
+grammar,using-declaration,using_declaration/using_added using_declaration/using_removed,
+grammar,using-declarator,using_declaration/using_added using_declaration/using_removed,
+grammar,using-declarator-list,using_declaration/using_added using_declaration/using_removed,
+grammar,using-directive,using_declaration/using_directive_added using_declaration/using_directive_removed,
+grammar,using-enum-declaration,using_declaration/using_enum_added using_declaration/using_enum_removed,
+grammar,using-enum-declarator,using_declaration/using_enum_added using_declaration/using_enum_removed,
+grammar,va-opt-replacement,header_constant/macro_added header_constant/macro_value_changed header_constant/function_macro_params_changed header_constant/function_macro_body_changed,
+grammar,variable-tt-parameter,,"C++26 only: neither reference compiler (gcc 13/14, clang 18) accepts it, so no client can show an outcome (concept and variable template parameters)"
+grammar,virt-specifier,class/final_added class/final_removed class_virtual/final_specifier_change class_virtual/override_specifier_change,
+grammar,virt-specifier-seq,class/final_added class/final_removed class_virtual/final_specifier_change class_virtual/override_specifier_change,
+grammar,yield-expression,inline_function/inline_body_changed inline_function/inline_body_refactored template/definition_changed,
+cpp.csv,pair-control,,control: the same declaration under every pair of standards
+cpp.csv,noexcept-callback,callback/callback_noexcept_change,
+cpp.csv,utf8-reference,function/param_retyped,
+c23,enum with a fixed underlying type,enum/underlying_type_change enum_fixed_underlying/underlying_type_change,
+c23,typeof and typeof_unqual,typedef/operand_type_changed,
+c23,constexpr object,header_constant/macro_became_constant variable/became_inline,
+c23,_BitInt(N),,"a parameter or member type: function/param_retyped and struct/retype_*; gcc 13 lacks it, and the construct bit_int of model/space.py is generated on compilers that have it"
+c23,nullptr_t,,one more type of the class function/param_retyped
+c23,[[deprecated]] [[nodiscard]] [[noreturn]] [[maybe_unused]],deprecation/deprecated_added attribute/nodiscard_added attribute/noreturn_added,
+c23,[[reproducible]] [[unsequenced]],attribute/value_attribute_added,
+c23,"bool, static_assert, thread_local, alignas as keywords",,"another spelling of the C11 keyword, the same type"
+c23,auto type inference,,"allowed for an object definition only, which a shared header does not hold"
+c23,char8_t is unsigned char,,a type alias: typedef/retarget_same_size
+c23,()  means (void),function/param_added function/variadic_change,
+c23,#elifdef #elifndef #warning __VA_OPT__,header_file/declaration_became_conditional header_constant/function_macro_body_changed,
+c23,#embed,,the bytes are an initializer; gcc 14 and clang 18 lack it
+c23,"digit separators, binary literals, u8 characters",,a way to write a token: the value or name it gives is what a class edits
+c23,redefinition of an equal struct,,the same type again: no edit
+c11,_Generic,header_constant/function_macro_body_changed,
+c11,_Atomic,struct/retype_same_layout struct/retype_align_only,
+c99,flexible array member,struct/flexible_array_change,
+c99,"restrict, static in array parameters",function/param_qualifier_change,
+c++20,concepts,concept/constraint_added concept/concept_tightened,
+c++20,constrained member functions,concept/member_constraint_added concept/member_constraint_removed,
+c++23,deducing this,method/object_parameter_explicit,
+c++23,static operator() and operator[],method/static_added,the same rule as any member function
+c++20,consteval,inline_function/consteval_added inline_function/consteval_removed,
+c++20,constinit,variable/tls_initialization_change,on any other object it only checks the initializer in the library
+c++20,coroutine types,coroutine/promise_layout_changed coroutine/promise_interface_changed coroutine/awaiter_changed,
+c++20,three-way comparison,operator_function/comparison_from_spaceship,
+c++20,class types as template arguments,template/param_retyped,
+c++20,modules,,"modules: an interface unit is no header, a client imports a compiled artifact; outside this model, whose input is headers (abiforge/run/language_scenarios.py measures exports and partitions)"
+c++17,structured bindings of a public struct,struct/insert_tail_shifts,another number of members rejects the declaration
+c++11,[[clang::trivial_abi]],,"gcc ignores it: the compilers pass the class differently, so the model says nothing"
+gnu,__attribute__((transparent_union)),,only gcc C clients see it; no surveyed library changed one
+gnu,constraints in mangled names,,"gcc mangles them from ABI version 19 (gcc 14) and clang from 17, gcc 13 not: the compilers differ"

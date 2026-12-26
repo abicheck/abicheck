@@ -28,7 +28,7 @@ of scalars has the same size, alignment and sign
 The type is still another type in source: C++ rejects the old argument. So D4
 gives `API_BREAK` (exit 2) instead of `BREAKING` (exit 4), and the finding
 keeps its kind. This needs ELF x86-64 on both sides. Two different typedef
-names, or a plain `char` of unknown sign, keep the break. So does a slot
+names whose attributes are not known, or a plain `char` of unknown sign, keep the break. So does a slot
 with a name that a compiler option redefines, such as `long double` or an
 enumeration in a callback. The proof covers the call and the data, not a check of the function
 type at run time: a library built with cross-DSO control-flow integrity can reject an old

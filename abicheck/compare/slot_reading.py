@@ -48,7 +48,7 @@ def plain_char_sign(snapshot: AbiSnapshot) -> FundamentalEncoding | None:
 
 
 #: A leaf with no value, and the leaves whose layout the snapshot compares.
-_NO_VALUE_OF_ITS_OWN = frozenset({"void", "struct", "union"})
+_NO_VALUE_OF_ITS_OWN = frozenset({"void", "struct", "union", "record"})
 
 
 def _scalar(name: str, char: FundamentalEncoding | None) -> AbiFundamental | None:
@@ -86,7 +86,7 @@ def reads_alike(
             return old[2] == new[2] and same(old[3], new[3])
         # Options such as -mlong-double-64 and -fshort-enums give one name two
         # sizes. Only a record proves itself: its own finding covers its layout.
-        if old[2] == new[2] and old[2].split()[0] in _NO_VALUE_OF_ITS_OWN:
+        if old[2:] == new[2:] and old[2].split()[0] in _NO_VALUE_OF_ITS_OWN:
             return True
         first, second = _scalar(old[2], before_char), _scalar(new[2], after_char)
         return (

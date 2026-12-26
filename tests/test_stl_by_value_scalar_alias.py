@@ -51,6 +51,13 @@ def test_only_std_class_types_count_as_stl_by_value(spelling: str) -> None:
     )
 
 
+@pytest.mark.parametrize("spelling", _SPELLINGS)
+def test_an_argument_of_an_own_template_counts_as_the_type_does(spelling: str) -> None:
+    """``Slot<std::nullptr_t>`` holds no library type; ``Slot<std::string>`` does."""
+    held = f"ns::Slot<{spelling}, 4>"
+    assert _is_std_by_value(held, 0, ParamKind.VALUE) is (spelling in _CLASS_TYPES)
+
+
 @pytest.mark.parametrize("spelling", ["std::string", "std::size_t"])
 def test_indirection_never_counts(spelling: str) -> None:
     assert not _is_std_by_value(f"{spelling} *", 1, ParamKind.POINTER)

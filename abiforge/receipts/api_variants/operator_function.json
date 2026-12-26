@@ -1,0 +1,73 @@
+{
+ "operator_function/allocation_function_change": {
+  "digest": "eda5ecf767a64d75",
+  "instances": 6,
+  "measured": [
+   "operator_function/allocation_function_change,-,class_allocator_added,-,inline_namespace,-,c++17"
+  ],
+  "open": {}
+ },
+ "operator_function/comparison_from_spaceship": {
+  "digest": "408142e543ff179d",
+  "instances": 3,
+  "measured": [
+   "operator_function/comparison_from_spaceship,-,relational_became_spaceship,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "operator_function/free_became_member": {
+  "digest": "e25610d1e9cf79d2",
+  "instances": 6,
+  "measured": [
+   "operator_function/free_became_member,-,free_operator_made_member,-,global,-,c++11"
+  ],
+  "open": {}
+ },
+ "operator_function/member_became_free": {
+  "digest": "3a7ceefe7baf7bfb",
+  "instances": 6,
+  "measured": [
+   "operator_function/member_became_free,-,member_operator_freed,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "operator_function/member_operator_added": {
+  "digest": "e1bba085719ac751",
+  "instances": 282,
+  "measured": [
+   "operator_function/member_operator_added,-,member_operator_added_beside,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "operator_function/member_operator_removed": {
+  "digest": "9bb7d1da334061e2",
+  "instances": 49,
+  "measured": [
+   "operator_function/member_operator_removed,-,member_operator_dropped,-,inline_namespace,-,c++17",
+   "operator_function/member_operator_removed,bool,-,template_argument,namespace,macro,c++26"
+  ],
+  "open": {}
+ },
+ "operator_function/operator_added": {
+  "digest": "2c123df327129073",
+  "instances": 49,
+  "measured": [
+   "operator_function/operator_added,bool,-,template_argument,inline_namespace,macro,c++26",
+   "operator_function/operator_added,char16,-,callback_parameter,inline_namespace,using,c++11",
+   "operator_function/operator_added,ptr,-,plain,namespace,using,c++11",
+   "operator_function/operator_added,array,-,pointee,global,direct,c++17"
+  ],
+  "open": {}
+ },
+ "operator_function/operator_removed": {
+  "digest": "8702f52b9cb42ef0",
+  "instances": 49,
+  "measured": [
+   "operator_function/operator_removed,-,free_operator_dropped,-,global,-,c++11",
+   "operator_function/operator_removed,bool,-,template_argument,inline_namespace,macro,c++26",
+   "operator_function/operator_removed,ptr_const,-,template_argument,inline_namespace,macro,c++14",
+   "operator_function/operator_removed,small,-,referent,namespace,elaborated,c++11"
+  ],
+  "open": {}
+ }
+}

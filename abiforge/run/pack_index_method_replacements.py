@@ -178,7 +178,8 @@ def expected_findings(
         findings.update(
             (kind, old_import) for kind in ("FUNC_CV_CHANGED", "FUNC_REF_QUAL_CHANGED")
         )
-    elif old.index != new.index:
+    # The result changes with the index, whether the symbol stays or not.
+    if old.index != new.index:
         findings.add(("FUNC_RETURN_CHANGED", old_import))
     return findings
 

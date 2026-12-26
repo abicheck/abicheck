@@ -46,6 +46,22 @@ SURFACE = {
 # A target is a setup and subject, never the first observed finding for a kind.
 # Registry obligations additionally require the operator itself to demand the kind.
 REGISTRY = {
+    "PUBLIC_HEADER_ADDED": Target(
+        "c_header_files", "header_added_beside", "lh_color.h"
+    ),
+    "PUBLIC_HEADER_REMOVED": Target(
+        "c_header_files", "header_merged_into_another", "lh_text.h"
+    ),
+    "PUBLIC_INCLUDE_REMOVED": Target(
+        "c_header_files", "own_include_dropped", "edit_seed.h"
+    ),
+    "PUBLIC_MACRO_ADDED": Target("c_constants", "macro_added_beside", "CN_MIN_ITEMS"),
+    "PUBLIC_MACRO_EXPANSION_CHANGED": Target(
+        "c_constants", "function_macro_factor_changed", "CN_SCALE"
+    ),
+    "PUBLIC_MACRO_VERSION_CHANGED": Target(
+        "c_constants", "macro_release_bumped", "CN_VERSION_MINOR"
+    ),
     "USING_DECLARATION_REMOVED": Target(
         "cxx_names", "using_declaration_dropped", "NmUd::g"
     ),
@@ -218,7 +234,11 @@ REGISTRY = {
         "cxx_more", "field_added_in_tail_padding", "FC"
     ),
     "TYPE_LOST_ABSTRACT": Target("cxx_more", "type_lost_abstract", "Shape"),
+    "TYPE_BECAME_OPAQUE": Target("c_elf", "record_became_opaque", "ctx"),
     "UNION_FIELD_ADDED": Target("c_elf", "union_member_added", "num"),
+    "UNION_FIRST_MEMBER_CHANGED": Target(
+        "c_ctypes", "union_alternatives_swapped", "ct_word"
+    ),
     "UNRESOLVED_EXPORT_RATIO_INCREASED": Target(
         "cxx_tmpl", "undeclared_template_instantiation_added", "<surface>"
     ),
@@ -490,7 +510,6 @@ def assess(
 # snapshot producers cannot currently expose the requested distinction.
 GAPS = frozenset(
     {
-        "INLINE_BODY_CHANGED",
         "TEMPLATE_BODY_CHANGED",
         "VARIABLE_TEMPLATE_PATTERN_CHANGED",
     }

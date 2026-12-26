@@ -1,11 +1,11 @@
-"""``_declaring_header`` strips only a trailing ``:line`` (PR #1812 review):
+"""``declaring_header`` strips only a trailing ``:line`` (PR #1812 review):
 a bare Windows path keeps its drive colon."""
 
 from __future__ import annotations
 
 import pytest
 
-from abicheck.compare.parameter_replacement import _declaring_header
+from abicheck.compare.parameter_replacement import declaring_header
 from abicheck.model import Function
 
 
@@ -22,11 +22,11 @@ from abicheck.model import Function
         (None, ""),
     ],
 )
-def test_declaring_header_is_the_basename(location: str | None, expected: str) -> None:
+def testdeclaring_header_is_the_basename(location: str | None, expected: str) -> None:
     fn = Function(
         name="f", mangled="_Z1fv", return_type="void", source_location=location
     )
-    assert _declaring_header(fn) == expected
+    assert declaring_header(fn) == expected
 
 
 def test_two_drives_do_not_collide_on_the_drive_letter() -> None:
@@ -36,4 +36,4 @@ def test_two_drives_do_not_collide_on_the_drive_letter() -> None:
     b = Function(
         name="f", mangled="_Z1fv", return_type="void", source_location="D:\\b\\y.h"
     )
-    assert (_declaring_header(a), _declaring_header(b)) == ("x.h", "y.h")
+    assert (declaring_header(a), declaring_header(b)) == ("x.h", "y.h")

@@ -10,7 +10,8 @@ fields ([class.default.ctor]/2) and stays unknown where they do not decide.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 from .ast_inner import ast_inner
@@ -91,10 +92,85 @@ def _implicit_default(
             if const:
                 return None
             continue
-        member = known.get(element)
+        # An instance is made as its template says.
+        member = known.get(element) or known.get(element.partition("<")[0])
         if member is None or const or member.get("default", UNKNOWN) == UNKNOWN:
             status = UNKNOWN
     return status
+
+
+def _members(record: Mapping[str, Any]) -> Iterator[tuple[str, Mapping[str, Any]]]:
+    """The members of *record*, each with its access."""
+    access = "private" if record.get("tagUsed") == "class" else "public"
+    for member in ast_inner(record):
+        if isinstance(member, dict):
+            if member.get("kind") == "AccessSpecDecl":
+                access = str(member.get("access") or access)
+            elif not member.get("isImplicit"):
+                yield access, member
+
+
+def _usable_types(record: Mapping[str, Any]) -> Iterator[str]:
+    """The types of what a caller, a derived class or a friend uses of *record*."""
+    for access, member in _members(record):
+        if member.get("kind") == "FriendDecl":
+            yield from (_written(m) for m in ast_inner(member))
+        elif access == "private":
+            continue
+        elif member.get("kind") == "CXXRecordDecl":
+            yield from _usable_types(member)
+        else:
+            yield _written(member)
+
+
+def _written(member: Any) -> str:
+    type_ = member.get("type") if isinstance(member, dict) else None
+    return str(type_.get("qualType") or "") if isinstance(type_, dict) else ""
+
+
+def handed_out_classes(record: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The private member classes of *record* that a usable member names: ``auto``
+    copies and destroys what the caller cannot name."""
+    private = [
+        member
+        for access, member in _members(record)
+        if access == "private"
+        and member.get("kind") == "CXXRecordDecl"
+        and member.get("completeDefinition")
+        and member.get("name")
+    ]
+    if not private:
+        return []
+    words = {
+        w for spelled in _usable_types(record) for w in re.findall(r"\w+", spelled)
+    }
+    return [member for member in private if member["name"] in words]
+
+
+def own_constructors(record: Mapping[str, Any]) -> str:
+    """What the constructors of *record* say about its being an aggregate
+    ([dcl.init.aggr]/1), as an ``OWN_CONSTRUCTORS`` row states it."""
+    inherited = False
+    for member in ast_inner(record):
+        if not isinstance(member, dict):
+            continue
+        kind = member.get("kind")
+        if kind == "FunctionTemplateDecl":
+            inner = (c for c in ast_inner(member) if isinstance(c, dict))
+            if any(c.get("kind") == "CXXConstructorDecl" for c in inner):
+                return "provided"
+        elif kind == "UsingDecl":
+            # Clang writes ``using B::B;`` in class S as ``B::S``.
+            leaf = str(member.get("name") or "").rpartition("::")[2]
+            inherited |= leaf == record.get("name")
+        elif kind == "CXXConstructorDecl" and not member.get("isImplicit"):
+            # ``S::S() = default;`` outside the class is a definition the library
+            # provides, and the declaration in the class does not carry the mark.
+            if not (
+                member.get("explicitlyDefaulted") or member.get("explicitlyDeleted")
+            ):
+                return "provided"
+    return "inherited" if inherited else ""
 
 
 _SCALARS = frozenset(
@@ -123,7 +199,17 @@ def special_members(
         if (data.get(key) or {}).get("simple")
     }
     default = data.get("defaultCtor") or {}
-    if default.get("exists") and default.get("needsImplicit"):
+    # Clang writes the implicit one down, and no longer needs it, once the header
+    # calls it (``void f(S s = S())``).
+    written = any(
+        isinstance(m, dict)
+        and m.get("kind") == "CXXConstructorDecl"
+        and m.get("isImplicit")
+        and not m.get("explicitlyDeleted")
+        and _operation(m, str(record.get("name"))) == "default"
+        for m in ast_inner(record)
+    )
+    if default.get("exists") and (default.get("needsImplicit") or written):
         if (how := _implicit_default(record, known)) is not None:
             offered["default"] = how
     access = "private" if record.get("tagUsed") == "class" else "public"

@@ -46,9 +46,11 @@ ELF-only old record -- and the caller falls back to the existing removal path.
 
 An instance the old header spelled explicitly -- ``extern template`` or
 ``template`` instantiation, or an explicit specialization -- is a declaration
-the new header no longer contains, so its absence is a removal, not an export
-change: the rule makes no claim for it and the removal path reports
-``func_removed`` / ``var_removed``. That needs the old snapshot's
+the new header no longer contains. An explicit instantiation adds no name: when
+its symbol is still exported and its template still declares the same layout,
+nothing was removed. Without the export, and for an explicit specialization, its absence is
+a removal, not an export change: the rule makes no claim and the removal path
+reports ``func_removed`` / ``var_removed``. That needs the old snapshot's
 ``explicit_instantiation_fact`` (``Function``/``Variable``), which only the
 clang header backend records; a castxml or pre-v65 side is not collected, and
 the implicit-instance path above applies.
@@ -71,12 +73,17 @@ specialization or only an unmeasured one (:func:`uninstantiated`), then:
   yields no finding), with ``var_visibility_changed`` for a static data member
   whose export the new binary dropped.
 
-Two producers can prove the origin (:func:`_proven_origin`); either suffices,
-and one that contradicts the other voids the proof:
+Three producers can prove it; either suffices, and of the first and last
+(:func:`_proven_origin`) one that contradicts the other voids the proof:
 
 * castxml's declaring-line reading (``RecordType.specialization_declared_fact``
   ``PRESENT(False)``): instantiated from the primary template, still declared
   when the new graph has a ``type://<template>`` node;
+* the header source-name tables (``model/source_name_table``): the class
+  template, every specialization of it the old header wrote and the arguments
+  provably keep their layout (``KeptLayouts``), so whichever of them the
+  instance came from still describes the client's object. This covers an
+  explicit instantiation too;
 * the clang template graph (``instantiated_from`` on the old
   ``template_instantiation`` node, read from the AST's structure, so a
   macro-produced class-head is covered): from the primary, as above, or from
@@ -91,7 +98,7 @@ template), and a non-template class all keep the existing removal path.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from ..demangle import demangle
@@ -113,6 +120,7 @@ from ..model.surface_facts import (
     surface_fact_summary,
     visibility_label,
 )
+from .deduced_returns import deduced_return_may_differ
 from .edge_query import ObservedExportTable
 from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
@@ -120,6 +128,7 @@ from .finding_identity.ctor_dtor import (
 from .folded_structors import described_as_variant
 from .public_surface import observed_exports
 from .qualified_name_normalization import strip_inline_abi_namespaces
+from .template_layouts import KeptLayouts
 from .uninstantiated_records import (
     specialization_spelling,
     spelling_key,
@@ -298,6 +307,7 @@ class TemplateInstanceAbsence:
         self._declared: dict[str, frozenset[str]] | None = None
         self._old_declared: dict[str, frozenset[str]] | None = None
         self._vanished: frozenset[str] | None = None
+        self._kept: KeptLayouts | None = None
         self._types: frozenset[tuple[str, ...]] | None = None
         self._folded: Callable[[str], bool] | None = None
 
@@ -357,6 +367,29 @@ class TemplateInstanceAbsence:
             return True
         return old <= new
 
+    def _source_names(
+        self,
+    ) -> tuple[Mapping[str, str] | None, Mapping[str, str] | None]:
+        old = self._old.cxx_source_names if self._old is not None else None
+        return old, self._new.cxx_source_names
+
+    def layout_kept(self, specialization: str) -> bool:
+        """Whether *specialization* provably has one layout on both sides."""
+        if self._kept is None:
+            self._kept = KeptLayouts(*self._source_names())
+        return self._kept.keeps(specialization)
+
+    def _measured_on_both_sides(self, specialization: str) -> bool:
+        """Whether record comparisons judge the layout of *specialization*."""
+        return self._old is not None and all(
+            any(
+                specialization_spelling(t) == specialization
+                and not uninstantiated(side, t, peer)
+                for t in side.declarations.types
+            )
+            for side, peer in ((self._old, self._new), (self._new, self._old))
+        )
+
     def _class_template_declared(self, template: str) -> bool:
         """Whether the new header graph has a ``type://`` node for *template*.
         castxml spells a specialization that is only named as the source does,
@@ -389,6 +422,9 @@ class TemplateInstanceAbsence:
                     spelling = specialization_spelling(record)
                     template = template_of(spelling)
                     if template is None or spelling in still_enumerated:
+                        continue
+                    if self.layout_kept(spelling):
+                        vanished.add(spelling)
                         continue
                     proven = _proven_origin(record, origins.get(spelling))
                     if proven is None:
@@ -426,7 +462,9 @@ class TemplateInstanceAbsence:
         if elf_only_mode and is_export_table_only_record(f_old):
             return None
         if _declared_explicitly(f_old):
-            return None  # the removed explicit declaration is the change
+            # The removed explicit declaration is the change, unless it only
+            # named an instance the library still provides.
+            return [] if self._instantiation_kept(mangled, f_old) else None
         parsed, scope = _spellings(mangled)  # read once, shared by both rules
         owner = _member_owner_of(mangled, parsed, scope)
         if owner is not None and owner in self._vanished_specializations():
@@ -437,6 +475,36 @@ class TemplateInstanceAbsence:
         if stem is None or not self._primary_still_declared(stem):
             return None
         return self._judged(mangled, f_old, FUNCTION_SYMBOL_TYPES)
+
+    def _instantiation_kept(self, mangled: str, f_old: Function) -> bool:
+        """Whether *f_old*, declared by an explicit instantiation, is still
+        exported by the new binary and its template still declared.
+
+        A member also works on an object the client laid out, so its class has
+        to keep its layout, or be compared on its own.
+        """
+        fact = f_old.explicit_instantiation_fact
+        if (
+            fact is None
+            or fact.value
+            not in (ExplicitInstantiation.DECLARATION, ExplicitInstantiation.DEFINITION)
+            or self._export_table(FUNCTION_SYMBOL_TYPES).answer(mangled)
+            is not EdgeAnswer.PRESENT
+        ):
+            return False
+        if deduced_return_may_differ(f_old, *self._source_names()):
+            return False
+        parsed, scope = _spellings(mangled)
+        owner = _member_owner_of(mangled, parsed, scope)
+        if owner is not None:
+            return self.layout_kept(owner) or self._measured_on_both_sides(owner)
+        stem = _primary_stem_of(parsed)
+        if stem is None or parsed is None:
+            return False
+        # Only the function has template arguments: the name states every type.
+        return parsed.template_positions == {
+            len(parsed.components) - 1
+        } and self._primary_still_declared(stem)
 
     def undecided_without_graph(
         self, mangled: str, f_old: Function, elf_only_mode: bool

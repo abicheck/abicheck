@@ -252,7 +252,8 @@ _MEMBERS = {
         _PART_BODY,
     ),
     "copy_declared": Members(
-        _PART + "struct S { Part p; };",
+        # No aggregate on either side: only the copy changes.
+        _PART + "struct S { Part p; S() {} };",
         _PART + "struct S { Part p; S() {} S(const S &o) : p(o.p) {} };",
         _COPY,
         _PART_BODY + _COPY_BODY,
@@ -274,8 +275,9 @@ _MEMBERS = {
     "default_suppressed": Members(
         "struct S { int v; };", "struct S { int v; S(int); };", "void c() { S a; }"
     ),
+    # ``= 0`` because ``S a = {};`` gave zero before.
     "default_still_declared": Members(
-        "struct S { int v; };", "struct S { int v; S(int = 1); };", "void c() { S a; }"
+        "struct S { int v; };", "struct S { int v; S(int = 0); };", "void c() { S a; }"
     ),
     "default_was_never_there": Members(
         "struct S { int &v; };",

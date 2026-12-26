@@ -97,8 +97,9 @@ __all__ = [
 #: *meaning* for an unchanged field). Ordinary field additions/reorders are
 #: caught by the field lists themselves. ``/2``: ``type_files`` is in
 #: document order; a ``/1`` entry holds it in per-process string-hash order,
-#: which the header graph's node order inherited.
-PROJECTION_CACHE_SCHEMA = "abicheck-header-graph-projection/4"
+#: which the header graph's node order inherited. ``/5``: ``function_bodies``
+#: maps each body to its fingerprint.
+PROJECTION_CACHE_SCHEMA = "abicheck-header-graph-projection/5"
 
 _TYPE_EDGE_FIELDS = [f.name for f in fields(TypeEdge)]
 _CALL_EDGE_FIELDS = [f.name for f in fields(CallEdge)]
@@ -194,7 +195,7 @@ def encode_projection(projection: HeaderGraphAstProjection) -> str:
                 for e in projection.call_edges
             ],
             "semantic_facts": _encode_semantic(projection.semantic_facts),
-            "function_bodies": sorted(projection.function_bodies),
+            "function_bodies": dict(sorted(projection.function_bodies.items())),
         },
         separators=(",", ":"),
     )
@@ -234,7 +235,7 @@ def decode_projection(blob: str) -> HeaderGraphAstProjection | None:
             call_edges=[CallEdge(*row) for row in doc["call_edges"]],
             special_member_names=frozenset(doc["special_member_names"]),
             semantic_facts=_decode_semantic(doc["semantic_facts"]),
-            function_bodies=frozenset(doc["function_bodies"]),
+            function_bodies=dict(doc["function_bodies"]),
         )
     except (KeyError, TypeError, ValueError, AttributeError):
         return None

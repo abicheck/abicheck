@@ -1,0 +1,134 @@
+{
+ "template/alias_template_added": {
+  "digest": "7b1db3c31529f3c1",
+  "instances": 6,
+  "measured": [
+   "template/alias_template_added,-,tmpl_alias_template_added,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "template/alias_template_removed": {
+  "digest": "5b6171ccf4f3c95c",
+  "instances": 6,
+  "measured": [
+   "template/alias_template_removed,-,tmpl_alias_template_removed,-,namespace,-,c++14"
+  ],
+  "open": {}
+ },
+ "template/argument_renamed": {
+  "digest": "b918eac8229b5450",
+  "instances": 6,
+  "measured": [
+   "template/argument_renamed,-,tmpl_argument_type_renamed,-,global,-,c++20",
+   "template/argument_renamed,-,tmpl_argument_type_renamed,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "template/class_template_layout_changed": {
+  "digest": "1ae645de4188fee1",
+  "instances": 6,
+  "measured": [
+   "template/class_template_layout_changed,-,tmpl_class_layout_grew,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "template/deduction_guide_changed": {
+  "digest": "0236a6266f5c3e7a",
+  "instances": 4,
+  "measured": [
+   "template/deduction_guide_changed,-,tmpl_deduction_guide_retargeted,-,global,-,c++26"
+  ],
+  "open": {}
+ },
+ "template/default_argument_change": {
+  "digest": "0ed6d39912f8dd01",
+  "instances": 6,
+  "measured": [
+   "template/default_argument_change,-,tmpl_class_default_changed,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "template/extern_template_added": {
+  "digest": "7ccb782c4eb77ac2",
+  "instances": 6,
+  "measured": [
+   "template/extern_template_added,-,tmpl_instantiation_declared_extern,-,inline_namespace,-,c++17"
+  ],
+  "open": {}
+ },
+ "template/function_template_overloaded": {
+  "digest": "d0ba6de579416cfc",
+  "instances": 6,
+  "measured": [
+   "template/function_template_overloaded,-,tmpl_overload_of_other_arity,-,global,-,c++11"
+  ],
+  "open": {}
+ },
+ "template/function_template_signature_changed": {
+  "digest": "a192d96516891fd6",
+  "instances": 6,
+  "measured": [
+   "template/function_template_signature_changed,-,tmpl_function_param_added,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "template/instantiation_added": {
+  "digest": "4432089e7b6623cb",
+  "instances": 6,
+  "measured": [
+   "template/instantiation_added,-,tmpl_instantiation_added,-,inline_namespace,-,c++17",
+   "template/instantiation_added,-,tmpl_instantiation_added,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "template/param_added_defaulted": {
+  "digest": "ef003a33b45ecb9d",
+  "instances": 6,
+  "measured": [
+   "template/param_added_defaulted,-,tmpl_class_param_added_defaulted,-,global,-,c++11",
+   "template/param_added_defaulted,-,tmpl_class_param_added_defaulted,-,inline_namespace,-,c++17"
+  ],
+  "open": {}
+ },
+ "template/param_removed": {
+  "digest": "7ce83e3ed8e5bf2b",
+  "instances": 6,
+  "measured": [
+   "template/param_removed,-,tmpl_class_param_removed,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "template/partial_specialization_added": {
+  "digest": "3d344baa80f741e3",
+  "instances": 6,
+  "measured": [
+   "template/partial_specialization_added,-,tmpl_partial_specialization_added,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "template/partial_specialization_removed": {
+  "digest": "a2c0987052d52f37",
+  "instances": 6,
+  "measured": [
+   "template/partial_specialization_removed,-,tmpl_partial_specialization_removed,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "template/specialization_removed": {
+  "digest": "81c9205cd0fa8ad2",
+  "instances": 6,
+  "measured": [
+   "template/specialization_removed,-,tmpl_function_specialization_removed,-,global,-,c++11",
+   "template/specialization_removed,-,tmpl_function_specialization_removed,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "template/variable_template_changed": {
+  "digest": "6365e53275e8d39d",
+  "instances": 4,
+  "measured": [
+   "template/variable_template_changed,-,tmpl_variable_template_changed,-,global,-,c++17"
+  ],
+  "open": {}
+ }
+}
