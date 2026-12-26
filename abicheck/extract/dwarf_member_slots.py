@@ -57,7 +57,17 @@ _NESTED = frozenset(
         "DW_TAG_typedef",
     }
 )
-_NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+_LENGTH = re.compile(r"\d+")
+#: The standard names that a mangled name abbreviates.
+_ABBREVIATED = {
+    "Sa": ("std", "allocator"),
+    "Sb": ("std", "basic_string"),
+    "Ss": ("std", "basic_string", "string"),
+    "Si": ("std", "basic_istream", "istream"),
+    "So": ("std", "basic_ostream", "ostream"),
+    "Sd": ("std", "basic_iostream", "iostream"),
+    "St": ("std",),
+}
 _GNU = re.compile(r"\bGNU \S+ (\d+)")
 #: The first release checked to write a nested type's access where it differs
 #: from the class default, which is what gives a missing attribute a meaning.
@@ -67,17 +77,43 @@ _STATES_NESTED_ACCESS = 13
 Spell = Callable[[Any, Any], str | None]
 
 
-def of_exports(elf: ElfMetadata, demangled: Iterable[str]) -> MemberSlots:
-    """A collector for the classes that *demangled* export names mention."""
-    classes: set[str] = set()
-    for text in demangled:
-        for name in _NAME.findall(text):
-            classes.add(name)
-            classes.add(name.rpartition("::")[0])
+def of_exports(elf: ElfMetadata, exported: Iterable[str]) -> MemberSlots:
+    """A collector for the classes that the C++ symbols *exported* mention."""
     return MemberSlots(
-        frozenset(classes),
+        _ExportedNames.of(exported),
         frozenset(s.name for s in elf.symbols if s.binding is SymbolBinding.GLOBAL),
     )
+
+
+@dataclass
+class _ExportedNames:
+    """The names inside mangled symbols, read without a demangler: a snapshot may
+    not depend on which optional tools are installed."""
+
+    #: Identifier -> the numbers of the symbols that spell it.
+    _symbols: dict[str, set[int]] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, exported: Iterable[str]) -> _ExportedNames:
+        names = cls()
+        for number, symbol in enumerate(exported):
+            if symbol.startswith("_Z"):
+                for name in _identifiers(symbol):
+                    names._symbols.setdefault(name, set()).add(number)
+        return names
+
+    def __contains__(self, qualified: object) -> bool:
+        """Whether one symbol spells every part of the name *qualified*."""
+        parts = [self._symbols.get(p, set()) for p in str(qualified).split("::")]
+        return bool(set.intersection(*parts))
+
+
+def _identifiers(symbol: str) -> Iterable[str]:
+    for length in _LENGTH.finditer(symbol):
+        yield symbol[length.end() : length.end() + int(length[0])]
+    for short, names in _ABBREVIATED.items():
+        if short in symbol:
+            yield from names
 
 
 def _structor_exports(symbol: str) -> tuple[str, ...]:
@@ -104,7 +140,7 @@ def _without_arguments(name: str) -> str:
 
 @dataclass
 class MemberSlots:
-    classes: frozenset[str] = frozenset()
+    classes: _ExportedNames = field(default_factory=_ExportedNames)
     #: Exports that bind to one definition, which an inline function's do not.
     strong: frozenset[str] = frozenset()
     _rows: list[tuple[str, str | None]] = field(default_factory=list)

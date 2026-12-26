@@ -300,7 +300,7 @@ class _DwarfSnapshotBuilder:
         self._type_cache: dict[tuple[int, int], tuple[str, int]] = {}
 
         self._identities = _ti.TypeIdentities(
-            _member_slots.of_exports(elf_meta, self._demangled_exports)
+            _member_slots.of_exports(elf_meta, self._exported_names)
         )
         self._alignments = _RecordAlignments()
 
