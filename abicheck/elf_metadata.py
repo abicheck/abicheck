@@ -44,6 +44,13 @@ from elftools.elf.sections import SymbolTableSection
 
 from .extract.elf_abi_flags import _decode_abi_flags as _decode_abi_flags
 from .extract.elf_code_hash import CodeHasher
+from .extract.elf_dynamic_tags import (
+    INIT_FINI_TAGS,
+    apply_dt_flags,
+    apply_dt_flags_1,
+    apply_init_fini_tags,
+    apply_simple_dynamic_tag,
+)
 from .extract.elf_loader_view import read_loader_view
 from .extract.elf_notes import (
     NT_GNU_ABI_TAG_NAMES,
@@ -626,117 +633,6 @@ def _postprocess_metadata(
                 sym.origin_lib = new_origin
 
 
-# Dynamic-flag bit constants (elf.h).
-_DT_RELR = 36  # DT_RELR (packed relative relocations)
-_DF_ORIGIN = 0x1  # DT_FLAGS
-_DF_SYMBOLIC = 0x2  # DT_FLAGS
-_DF_TEXTREL = 0x4  # DT_FLAGS
-_DF_BIND_NOW = 0x8  # DT_FLAGS
-_DF_STATIC_TLS = 0x10  # DT_FLAGS
-_DF_1_NOW = 0x1  # DT_FLAGS_1
-_DF_1_NODELETE = 0x8  # DT_FLAGS_1
-_DF_1_NOOPEN = 0x10  # DT_FLAGS_1
-_DF_1_ORIGIN = 0x80  # DT_FLAGS_1
-_DF_1_PIE = 0x08000000  # DT_FLAGS_1
-
-# Dynamic tags that mark load/unload-time code. The *SZ tags are checked too:
-# lld emits DT_INIT_ARRAY even when empty, so a zero size must not count.
-_INIT_TAGS = frozenset({"DT_INIT", "DT_PREINIT_ARRAY"})
-_FINI_TAGS = frozenset({"DT_FINI"})
-
-# All init/fini-related dynamic tags, deferred to _apply_init_fini_tags.
-_INIT_FINI_TAGS = frozenset(
-    _INIT_TAGS
-    | _FINI_TAGS
-    | {"DT_INIT_ARRAY", "DT_FINI_ARRAY", "DT_INIT_ARRAYSZ", "DT_FINI_ARRAYSZ"}
-)
-
-
-def _apply_simple_dynamic_tag(
-    d_tag: object, tag: DynamicTag, meta: ElfMetadata
-) -> bool:
-    """Handle a self-contained dynamic tag; return True if the tag was consumed."""
-    if d_tag == "DT_SONAME":
-        meta.soname = tag.soname
-    elif d_tag == "DT_NEEDED":
-        meta.needed.append(tag.needed)
-    elif d_tag == "DT_RPATH":
-        meta.rpath = tag.rpath
-    elif d_tag == "DT_RUNPATH":
-        meta.runpath = tag.runpath
-    elif d_tag == "DT_BIND_NOW":
-        meta.bind_now = True
-    elif d_tag == "DT_TEXTREL":
-        # Legacy standalone tag; DF_TEXTREL (DT_FLAGS) is the modern spelling.
-        meta.has_textrel = True
-    elif d_tag in ("DT_RELR", _DT_RELR):
-        # Packed relative relocations. pyelftools spells known tags as
-        # strings; an older release may pass the raw numeric through.
-        meta.has_dt_relr = True
-    else:
-        return False
-    return True
-
-
-def _apply_dt_flags(d_val: int, meta: ElfMetadata, dyn_flags: set[str]) -> None:
-    """Apply DT_FLAGS bits (DF_*) to the metadata and the collected flag set."""
-    if d_val & _DF_BIND_NOW:
-        meta.bind_now = True
-    if d_val & _DF_STATIC_TLS:
-        meta.has_static_tls = True
-    if d_val & _DF_ORIGIN:
-        dyn_flags.add("ORIGIN")
-    if d_val & _DF_SYMBOLIC:
-        meta.is_symbolic = True
-    if d_val & _DF_TEXTREL:
-        meta.has_textrel = True
-
-
-def _apply_dt_flags_1(d_val: int, meta: ElfMetadata, dyn_flags: set[str]) -> None:
-    """Apply DT_FLAGS_1 bits (DF_1_*) to the metadata and the collected flag set."""
-    if d_val & _DF_1_NOW:
-        meta.bind_now = True
-    if d_val & _DF_1_PIE:
-        # Tentative; gated on ET_DYN by the caller.
-        meta.is_pie = True
-    if d_val & _DF_1_NODELETE:
-        dyn_flags.add("NODELETE")
-    if d_val & _DF_1_NOOPEN:
-        dyn_flags.add("NOOPEN")
-    if d_val & _DF_1_ORIGIN:
-        dyn_flags.add("ORIGIN")
-
-
-def _array_tag_is_populated(present: bool, size: int | None) -> bool:
-    """True when a DT_*_ARRAY tag exists and its *SZ tag is absent or non-zero."""
-    return present and (size is None or size > 0)
-
-
-def _apply_init_fini_tags(tags: list[DynamicTag], meta: ElfMetadata) -> None:
-    """Set meta.has_init/has_fini from the collected DT_INIT*/DT_FINI* tags."""
-    init_array_sz: int | None = None  # None = no DT_INIT_ARRAYSZ tag seen
-    fini_array_sz: int | None = None
-    has_init_array = has_fini_array = False
-    for tag in tags:
-        d_tag = tag.entry.d_tag
-        if d_tag in _INIT_TAGS:
-            meta.has_init = True
-        elif d_tag in _FINI_TAGS:
-            meta.has_fini = True
-        elif d_tag == "DT_INIT_ARRAY":
-            has_init_array = True
-        elif d_tag == "DT_FINI_ARRAY":
-            has_fini_array = True
-        elif d_tag == "DT_INIT_ARRAYSZ":
-            init_array_sz = int(tag.entry.d_val)
-        elif d_tag == "DT_FINI_ARRAYSZ":
-            fini_array_sz = int(tag.entry.d_val)
-    if _array_tag_is_populated(has_init_array, init_array_sz):
-        meta.has_init = True
-    if _array_tag_is_populated(has_fini_array, fini_array_sz):
-        meta.has_fini = True
-
-
 def _parse_dynamic(section: DynamicSection, meta: ElfMetadata) -> None:
     # A dynamic section exists — the loader-contract fields below are now
     # *captured* (tri-state None → concrete), so detectors may compare them.
@@ -746,15 +642,15 @@ def _parse_dynamic(section: DynamicSection, meta: ElfMetadata) -> None:
     init_fini_tags: list[DynamicTag] = []
     for tag in section.iter_tags():
         d_tag = tag.entry.d_tag
-        if _apply_simple_dynamic_tag(d_tag, tag, meta):
+        if apply_simple_dynamic_tag(d_tag, tag, meta):
             continue
-        if d_tag in _INIT_FINI_TAGS:
+        if d_tag in INIT_FINI_TAGS:
             init_fini_tags.append(tag)
         elif d_tag == "DT_FLAGS":
-            _apply_dt_flags(tag.entry.d_val, meta, dyn_flags)
+            apply_dt_flags(tag.entry.d_val, meta, dyn_flags)
         elif d_tag == "DT_FLAGS_1":
-            _apply_dt_flags_1(tag.entry.d_val, meta, dyn_flags)
-    _apply_init_fini_tags(init_fini_tags, meta)
+            apply_dt_flags_1(tag.entry.d_val, meta, dyn_flags)
+    apply_init_fini_tags(init_fini_tags, meta)
     meta.dynamic_flags = frozenset(dyn_flags)
     sync_present_facts(meta, "dynamic_flags", "has_init", "has_fini")
 

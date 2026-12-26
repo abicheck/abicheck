@@ -223,7 +223,10 @@ def test_case98_standard_floor_reads_partial_no_change_at_debug_headers(
         tmp_path,
         frontend="castxml",
         lang="c++",
-        sides=_catalog_sides("case98_cxx_standard_floor_raised", ([], ["-std=c++20"])),
+        # Stated on both sides: from GCC 16 the default is C++20 as well.
+        sides=_catalog_sides(
+            "case98_cxx_standard_floor_raised", (["-std=c++17"], ["-std=c++20"])
+        ),
         debug=True,
     )
     assert "abi_relevant_build_flag_changed" not in _kinds(report)

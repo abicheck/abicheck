@@ -102,11 +102,13 @@ def build(pair: Pair, side: Side, work: Path, toolchain: str) -> Built:
         source.write_text(f'#include "{header.name}"\n{text}', encoding="utf-8")
         sources.append(str(source))
     library = work / "libapi.so"
-    link = []
+    # Not every toolchain adds one by default. Without it two stripped sides with
+    # equal code are the same file, and "no change" is then a true answer.
+    link = ["-Wl,--build-id"]
     if side.version_script:
         script = work / "api.map"
         script.write_text(side.version_script, encoding="utf-8")
-        link = [f"-Wl,--version-script={script}"]
+        link += [f"-Wl,--version-script={script}"]
     driver = DRIVERS[toolchain][cxx]
     subprocess.run(
         [

@@ -116,7 +116,9 @@ def acquire(
         tmp = Path(temp_name)
         source = tmp / ("probe.cpp" if language == "c++" else "probe.c")
         output = tmp / "facts.jsonl"
-        source.write_text("#include " + json.dumps(str(header)) + "\n")
+        source.write_text(
+            "#include " + json.dumps(str(header)) + "\n", encoding="utf-8"
+        )
         checked(
             [
                 compiler,
@@ -157,6 +159,7 @@ def acquire(
         rows[-1:-1] = macros
         if raw_output:
             raw_output.write_text(
-                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                encoding="utf-8",
             )
         return rows

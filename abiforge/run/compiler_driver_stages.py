@@ -40,7 +40,7 @@ def stage_artifact(path: Path) -> str:
         if magic == b"\x7fELF":
             stream.seek(0)
             return str(ELFFile(stream)["e_type"])
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     if text.startswith("# ") and "return 43;" in text:
         return "preprocessed"
     if ".text" in text and "stage_probe:" in text:

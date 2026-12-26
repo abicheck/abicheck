@@ -317,7 +317,7 @@ class PathMirrorResolver:
 
         for root in roots:
             # Standard path mirror: <root>/<absolute_path>.debug
-            mirror = root / str(binary_abs).lstrip("/")
+            mirror = root.joinpath(*binary_abs.parts[1:])
             debug_with_ext = mirror.parent / (mirror.name + ".debug")
             if debug_with_ext.exists():
                 _logger.debug("Found debug file via path mirror: %s", debug_with_ext)

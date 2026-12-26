@@ -27,11 +27,11 @@ the AI-readiness file-size cap.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
-from ..model import RecordType, TypeField, replace_with_fact_sync
+from ..model import Function, RecordType, TypeField, replace_with_fact_sync
 from ..model.debug_type_match import DebugRecordFacts, match_header_records
 from ..model.fact import legacy_view
 from ..model.graph_join import JoinState
@@ -89,6 +89,7 @@ def dwarf_layout_types_or_empty(
     debug_presence_only: bool,
     debug_format: str | None,
     session: DwarfSession | None,
+    header_functions: Iterable[Function] = (),
 ) -> list[RecordType]:
     """DWARF-derived ``RecordType``\\ s of *so_path*, for ``backfill_dwarf_layout``.
 
@@ -131,10 +132,24 @@ def dwarf_layout_types_or_empty(
     dwarf_meta.variable_signatures = capture_dwarf_variable_signatures(
         declarations.variables, slots
     )
+    _record_vtable_slots(header_functions, declarations.functions)
     dwarf_meta.signature_typedefs = capture_signature_typedefs(
         declarations.functions, declarations.variables, declarations.typedefs
     )
     return list(declarations.types) if is_clang_backend else []
+
+
+def _record_vtable_slots(
+    header: Iterable[Function], compiled: Iterable[Function]
+) -> None:
+    """Give each header virtual the slot DWARF states for it.
+
+    No header frontend states one: a slot follows from the bases' layout.
+    """
+    slots = {f.mangled: f.vtable_index for f in compiled if f.is_virtual}
+    for function in header:
+        if function.is_virtual and function.vtable_index is None:
+            function.vtable_index = slots.get(function.mangled)
 
 
 @dataclass(frozen=True)

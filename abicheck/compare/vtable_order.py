@@ -23,6 +23,21 @@ def _inherits_destructor_slot(name: str, types: Mapping[str, RecordType]) -> boo
     )
 
 
+def _inherited_entries(
+    name: str, vtable: list[str], types: Mapping[str, RecordType]
+) -> list[str]:
+    """The entries of *vtable* that a direct base of *name* lists too, in order."""
+    record = types.get(name)
+    bases = resolved_fact_value(record.cxx_direct_bases_fact, ()) if record else ()
+    listed = {
+        entry
+        for base in bases or ()
+        if (known := types.get(base.identity)) is not None
+        for entry in resolved_fact_value(known.vtable_fact, [])
+    }
+    return [entry for entry in vtable if entry in listed]
+
+
 def only_declaration_order_differs(
     name: str,
     old_vtable: list[str],
@@ -38,8 +53,16 @@ def only_declaration_order_differs(
     was read in. Compilers leave out a destructor's, so that one is placed only
     when both sides inherit it from a primary base; a destructor the class
     introduces can move while every stated slot stays.
+
+    A slot is stated for the class that declares the virtual. It does not place
+    one that *name* inherits, so inherited entries must keep their order: two
+    bases that trade places move each other's virtuals in *name*.
     """
     if Counter(old_vtable) != Counter(new_vtable):
+        return False
+    if _inherited_entries(name, old_vtable, old_types) != _inherited_entries(
+        name, new_vtable, new_types
+    ):
         return False
     for entry in set(old_vtable):
         before, after = old_funcs.get(entry), new_funcs.get(entry)
