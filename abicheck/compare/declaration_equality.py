@@ -226,7 +226,7 @@ def same_class_rows(
             return False
         stated = json.loads(was.get(row) or now.get(row) or "{}")
         snap, owner = (new, after) if row in was else (old, before)
-        owner += row.removeprefix(keys.SPECIAL_MEMBERS)
+        owner += row[len(keys.SPECIAL_MEMBERS) :]
         generated = sum(
             f.is_compiler_generated is True
             and function_name(f).rpartition("::")[0] == owner
