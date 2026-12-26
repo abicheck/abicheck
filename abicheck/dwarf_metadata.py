@@ -500,11 +500,6 @@ def _process_member(
 # ---------------------------------------------------------------------------
 
 
-# The members of an enum seen only as a declaration. Compared by identity: a
-# definition can be empty too, and it conflicts with one that is not.
-_NOT_LISTED: dict[str, int] = {}
-
-
 def _process_enum(
     die: Any,
     meta: DwarfMetadata,
@@ -527,13 +522,10 @@ def _process_enum_named(
         return
 
     byte_size = _attr_int(die, "DW_AT_byte_size")
-    if byte_size == 0:
-        return
-    declared = "DW_AT_declaration" in die.attributes
-    if declared and name in meta.enums:
-        return  # an opaque declaration adds nothing to what is known
+    if byte_size == 0 or "DW_AT_declaration" in die.attributes:
+        return  # its enumerators are in the definition, or nowhere
 
-    enum = EnumInfo(name, byte_size, _NOT_LISTED if declared else {})
+    enum = EnumInfo(name=name, underlying_byte_size=byte_size)
 
     for child in die.iter_children():
         if child.tag == "DW_TAG_enumerator":
@@ -543,7 +535,7 @@ def _process_enum_named(
             if member_name:
                 enum.members[member_name] = member_val
 
-    if name not in meta.enums or meta.enums[name].members is _NOT_LISTED:
+    if name not in meta.enums:
         meta.enums[name] = enum
     else:
         _record_odr_conflict(meta.enum_odr_conflicts, meta.enums[name], enum)

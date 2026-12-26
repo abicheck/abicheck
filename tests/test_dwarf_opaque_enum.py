@@ -36,8 +36,10 @@ def test_a_declaration_never_hides_a_definition(order: tuple[bool, ...]) -> None
         else:
             attrs["DW_AT_declaration"] = 1
         _process_enum(_Die("DW_TAG_enumeration_type", attrs, members), meta)
-    assert meta.enums["E"].underlying_byte_size == 4
-    assert meta.enums["E"].members == ({"A": 0} if any(order) else {})
+    # The debug layout holds definitions: `hidden_definition_compared` reads
+    # an enum listed there as one whose values were compared.
+    listed = {name: enum.members for name, enum in meta.enums.items()}
+    assert listed == ({"E": {"A": 0}} if any(order) else {})
     assert not meta.enum_odr_conflicts
 
 
@@ -93,6 +95,42 @@ def test_one_defining_unit_keeps_the_enumerators(
     tmp_path: Path, compiler: str, units: tuple[str, ...]
 ) -> None:
     assert _enumerators_gone(tmp_path, compiler, units) == set()
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
+@pytest.mark.parametrize("compiler", ["g++", "clang++"])
+@pytest.mark.parametrize(
+    ("units", "compared"),
+    [((OPAQUE, OPAQUE), False), ((OPAQUE, DEFINED), True), ((DEFINED, OPAQUE), True)],
+)
+def test_a_hidden_enum_is_no_abi_break(
+    tmp_path: Path, compiler: str, units: tuple[str, ...], compared: bool
+) -> None:
+    """The header hides the enumerators; debug information may still list them."""
+    if shutil.which(compiler) is None:
+        pytest.skip(f"requires {compiler}")
+    args = []
+    for side, enum, held in (
+        ("old", DEFINED, (DEFINED, DEFINED)),
+        ("new", OPAQUE, units),
+    ):
+        header = tmp_path / side / "api.hpp"
+        header.parent.mkdir()
+        header.write_text(f"{enum}\nint use0(E e);\nint use1(E e);\n")
+        args += [
+            _library(tmp_path, compiler, side, held),
+            "--header",
+            f"{side}={header}",
+        ]
+    out = tmp_path / "r.json"
+    CliRunner().invoke(main, ["compare", *args, "-o", f"json={out}"])
+    report = json.loads(out.read_text(encoding="utf-8"))
+    kinds = {c["kind"] for c in report["changes"]}
+    assert "type_became_opaque" in kinds
+    assert "enum_member_removed" not in kinds
+    assert ("layout_unverifiable" in kinds) is not compared
+    assert report["verdict"] == "API_BREAK"
 
 
 @pytest.mark.integration
