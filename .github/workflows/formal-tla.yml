@@ -5,6 +5,8 @@ name: formal (TLA+ models)
 # compare the two.
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'formal/tla/**'
       - 'formal/experiments/language_scenarios*'
@@ -36,6 +38,7 @@ env:
 
 jobs:
   tlc:
+    if: github.event.action != 'closed'
     name: TLC model check + TLC/Python state-graph correspondence
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -117,6 +120,7 @@ jobs:
           done
 
   trace-validation:
+    if: github.event.action != 'closed'
     # E11: record every disposition-pipeline run of abiforge's default edit
     # corpus (gcc, castxml) and check each run against DispositionPipeline.tla,
     # in Python and with TLC. A pipeline change that makes a real run leave

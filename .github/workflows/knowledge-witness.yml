@@ -6,6 +6,8 @@ name: Knowledge witness reproduction
 # toolchain whose banner or any probe outcome differs from the receipt fails.
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'abiforge/run/knowledge_witness.py'
       - 'abiforge/run/knowledge_reproduce.py'
@@ -21,6 +23,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   plan:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
