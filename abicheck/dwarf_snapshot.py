@@ -58,6 +58,7 @@ from .extract import (
     dwarf_member_functions as _members,
     dwarf_member_pointer as _member_pointer,
     dwarf_member_slots as _member_slots,
+    dwarf_optimizer_units as _optimizer,
     dwarf_standard_layout as _sl,
     dwarf_type_identities as _ti,
     dwarf_unnamed_records as _unnamed,
@@ -65,6 +66,7 @@ from .extract import (
 )
 from .extract.dwarf_abi_fact import dwarf_type_abi_fact as _type_abi_fact
 from .extract.dwarf_access import access_from_dwarf as _access_from_dwarf
+from .extract.dwarf_atomic import atomic_name
 from .extract.dwarf_decl_file import decl_header_location
 from .extract.dwarf_declaration_signatures import (
     pointer_depth as _pointer_depth,
@@ -118,7 +120,6 @@ from .model import (
     record_layout_facts,
 )
 from .model.abi_fundamental import AbiFundamental
-from .model.atomic_spelling import atomic_spelling
 from .model.export_index import ExportMatch, match_export
 from .model.identity import (
     EntityId,
@@ -916,7 +917,9 @@ class _DwarfSnapshotBuilder:
             base_offsets=base_offsets,
             embedded_aggregates=_unnamed.owned(die, children, CU, self._resolve_type),
             # Stated explicitly, matching the other producers -- vptr_offset_bits may still be None pending extract.dwarf_vptr_resolution.finalize_vptr_offsets's own later pass, which already resyncs both via resolve_vptr_offset_bits() if it resolves a real value.
-            **record_layout_facts(bases, virtual_bases, vtable, vptr_offset_bits),
+            **_optimizer.stated_bases(
+                CU, record_layout_facts(bases, virtual_bases, vtable, vptr_offset_bits)
+            ),
             is_abstract=self._pv.record_abstract(
                 die, children, bases or virtual_bases, qualified
             ),
@@ -1407,13 +1410,8 @@ class _DwarfSnapshotBuilder:
     ) -> None:
         """Extract a typedef from DWARF.
 
-        Also registers anonymous structs/enums under the typedef name
-        (e.g. ``typedef struct { int x; } Point;``).
-
-        The typedef is keyed by its *namespace-qualified* name (consistent with
-        records and enums) so that standard-library typedefs nested under ``std``
-        (e.g. ``std::vector<…>::size_type``) carry their ``std::`` scope and the
-        non-ABI-surface filter can recognise them (skills-src/evaluation/validation/REPORT.md FP-1).
+        Also registers an anonymous struct or enum under the typedef's name, a
+        namespace-qualified key like a record's (``std::vector<…>::size_type``).
         """
         name = _attr_str(die, "DW_AT_name")
         if not name:
@@ -1429,6 +1427,8 @@ class _DwarfSnapshotBuilder:
                 target_name = _attr_str(target, "DW_AT_name")
                 target_tag = target.tag
 
+                if _member_pointer.is_member_pointer(target):
+                    target_name = target_tag = ""  # no record of its own
                 if target_tag in _RECORD_TYPE_TAGS:
                     if not target_name:
                         self._identities.name(target, qualified)
@@ -1536,6 +1536,12 @@ class _DwarfSnapshotBuilder:
                 _attr_int(die, "DW_AT_byte_size"),
             )
 
+        if _member_pointer.is_indirect(die):
+            spelled = _member_pointer.indirect_type_name(
+                die, CU, lambda d: self._resolve_inner_name(d, CU, depth)
+            )
+            return (spelled, _attr_int(die, "DW_AT_byte_size") or 0)
+
         if tag in _RECORD_TYPE_TAGS:
             name = _attr_str(die, "DW_AT_name") or "<anon>"
             return (name, _attr_int(die, "DW_AT_byte_size"))
@@ -1543,12 +1549,6 @@ class _DwarfSnapshotBuilder:
         if tag == "DW_TAG_enumeration_type":
             name = _attr_str(die, "DW_AT_name") or "<enum>"
             return (f"enum {name}", _attr_int(die, "DW_AT_byte_size"))
-
-        if tag in _member_pointer.INDIRECT_TYPE_TAGS:
-            spelled = _member_pointer.indirect_type_name(
-                die, CU, lambda d: self._resolve_inner_name(d, CU, depth)
-            )
-            return (spelled, _attr_int(die, "DW_AT_byte_size") or 0)
 
         if tag == "DW_TAG_reference_type":
             inner = self._resolve_inner_name(die, CU, depth)
@@ -1570,7 +1570,7 @@ class _DwarfSnapshotBuilder:
             inner_info = self._resolve_inner_info(die, CU, depth)
             if inner_info is None:
                 return ("_Atomic", 0)
-            return (atomic_spelling(inner_info[0]), inner_info[1])
+            return (atomic_name(die, CU, inner_info[0]), inner_info[1])
 
         if tag == "DW_TAG_typedef":
             name = _attr_str(die, "DW_AT_name")

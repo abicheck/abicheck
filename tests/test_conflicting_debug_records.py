@@ -79,7 +79,17 @@ def test_the_header_names_the_public_record(tmp_path, orders):
     assert not {"x", "y", "q"} & {c.field_name for c in broken.changes}
 
 
-def test_without_headers_every_link_order_gives_one_answer(tmp_path):
+@pytest.mark.parametrize(
+    "edited",
+    [
+        PRIVATE["new"],
+        "int x; double y;",
+        "char x; char y;",
+        "long double x; int y;",
+        "int x; struct { long q; } y;",
+    ],
+)
+def test_without_headers_every_link_order_gives_one_answer(tmp_path, edited):
     answers: dict[str, set[str]] = {"same": set(), "public": set(), "private": set()}
     for i, (first, second) in enumerate(itertools.product(ORDERS, ORDERS)):
         root = tmp_path / str(i)
@@ -89,10 +99,15 @@ def test_without_headers_every_link_order_gives_one_answer(tmp_path):
             new = _build(
                 root / edit,
                 PUBLIC["new" if edit == "public" else "old"],
-                PRIVATE["new" if edit == "private" else "old"],
+                edited if edit == "private" else PRIVATE["old"],
                 second,
             )
             result = _compare(old, new, headers=False)
+            # No source here is packed, so the alignment of one definition was
+            # set against the members of the other if this is reported.
+            assert "struct_packing_changed" not in {
+                c.kind.value for c in result.changes
+            }
             rows = sorted(
                 (c.kind.value, c.symbol, str(c.old_value), str(c.new_value))
                 for c in result.changes

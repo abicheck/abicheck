@@ -401,6 +401,13 @@ def _positional(name: str) -> str:
     return name
 
 
+def _record_spelling(name: str) -> str:
+    """*name* of a record with its type parameters spelled as the row does. One
+    with a value parameter stays apart: only its record says whether a contract
+    reaches the pattern, so its findings are kept beside the row's."""
+    return name.replace("type-parameter-0-", "type-param-")
+
+
 def _patterns_around(change: Change) -> Iterator[str]:
     """The partial specializations *change*'s entity is or sits in, spelled as
     the rows spell them."""
@@ -414,7 +421,7 @@ def _patterns_around(change: Change) -> Iterator[str]:
     path = [*scope_names(entity.scope), entity.leaf_name or ""]
     for index, name in enumerate(path):
         if "type-parameter-" in name:
-            yield "::".join((*path[:index], _positional(name)))
+            yield "::".join((*path[:index], _record_spelling(name)))
 
 
 def _is_pattern_of(full: str, name: str) -> bool:
@@ -442,7 +449,7 @@ def _written_otherwise(snap: AbiSnapshot, name: str) -> dict[str, str]:
         if keys.is_partial(arguments)
     }
     records = {
-        _positional(full): {member.name for member in record.fields}
+        _record_spelling(full): {member.name for member in record.fields}
         for record in snap.declarations.types
         if _is_pattern_of(full := record.qualified_name or record.name, name)
     }

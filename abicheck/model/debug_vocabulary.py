@@ -11,7 +11,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "ATOMIC",
+    "ATOMIC_TYPEDEFS",
     "DEFINITIONS",
+    "FRONT_END",
     "DEBUG_VOCABULARY_KEY",
     "NAMESPACE",
     "RVALUE_REFERENCE",
@@ -20,10 +22,14 @@ __all__ = [
 ]
 
 ATOMIC = "atomic"
+#: Atomic types are recorded, but not every typedef of one.
+ATOMIC_TYPEDEFS = "atomic-typedefs"
 RVALUE_REFERENCE = "rvalue-reference"
 NAMESPACE = "namespace"
 #: Some units describe no types: one missing here may still be in the library.
 DEFINITIONS = "definitions"
+#: Types as an optimizer knows them: no template arguments, no ``class``.
+FRONT_END = "front-end-types"
 
 #: The ``dump_provenance`` key the DWARF extractor records the gaps under.
 DEBUG_VOCABULARY_KEY = "debug_vocabulary_gaps"

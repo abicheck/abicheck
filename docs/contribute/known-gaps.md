@@ -667,6 +667,24 @@ extraction profile, compared on both sides.
 **Status (2026-12-24): OPEN, producer limit.** Clang 14 to 20 write no DIE for the `const` or `volatile` of a function type that belongs to no member (`T<void() const>`). With `-gsimple-template-names` the instance's name has no arguments either, so abicheck restores `T<void ()>`, and a change between the two is not visible in DWARF. Without the option the name itself records it.
 <!-- no-canary: the fact is absent from the debug info; tests/test_dwarf_template_names.py pins the restored spelling -->
 
+#### DWARF writes no word for `packed`, so packing a record that has no padding is not visible (2026-12-24)
+
+**Status (2026-12-24): OPEN, producer limit.** `struct R { int a; int b; }` and its `__attribute__((packed))` form have the same size and offsets, and GCC 9 to 14 and Clang 14 to 20 write the same DWARF for both, although the alignment falls from 4 to 1. A record whose offsets or size show the packing is told apart, and so is one held by another record, whose layout moves. Headers state the attribute.
+`false-negative` — on DWARF alone the changed alignment gives no finding.
+<!-- no-canary: the fact is absent from the debug info; the docstring of extract/dwarf_variable_alignment.py states the limit -->
+
+#### Clang 14 to 17 do not say in DWARF 4 whether they left the alignments out (2026-12-24)
+
+**Status (2026-12-24): OPEN, producer limit.** With `-gstrict-dwarf` these versions omit `DW_AT_alignment` before DWARF 5, and nothing else in a C unit differs. So an absent attribute is read as unknown, and an alignment one side states is not compared with the other. A unit built with `-grecord-command-line`, a DWARF 5 unit and Clang 18 or later state the mode.
+`false-negative` — `_Alignas` added or removed gives no finding on such units.
+<!-- no-canary: the fact is absent from the debug info; abiforge/model/dwarf_catalog.py lists it as `_ALIGNMENT_ABSENT` and tests/test_dwarf_vector_passing.py checks the recorded unit -->
+
+#### Where a wide vector is passed is known only from recorded switches (2026-12-24)
+
+**Status (2026-12-24): OPEN, producer limit.** x86 code passes a 32-byte vector in a register only when built with AVX, and a 64-byte one only with AVX-512F. abicheck reads the switches from each unit's producer. Clang records them only with `-grecord-command-line`; without it, or for an unknown `-march=` name, the function is listed as declined by the `value_passing` detector. A function's own `__attribute__((target("avx")))` is written by no producer, so its place is read from the unit's switches, which can be wrong when those change. A union that holds a wide vector is not compared, because GCC and Clang pass it differently.
+`false-negative` — an unrecorded switch gives no finding. `false-positive` — a function with its own `target` attribute can be reported when the unit's switches change.
+<!-- no-canary: the facts are absent from the debug info; tests/test_dwarf_vector_passing.py checks the recorded units against each compiler -->
+
 #### A public alias retargeted to a same-layout type gates as `typedef_base_changed` (2026-11-09)
 
 **Status (2026-11-09): OPEN.** `using V = fakevec::vec<float>;` held by a public struct field, rebuilt so the alias names `basic_vec<float, avx512_tag>` instead of `basic_vec<float, avx2_tag>` (same size, alignment and members; no exported function takes `V`), reads `typedef_base_changed` (BREAKING) on `V` under both the header lane and, since extractor generation 45 records namespace-scope functions and the typedefs they reach, the DWARF-only lane. The struct's layout and every exported mangling are unchanged, so the release is compatible with risk. A retarget whose old and new targets are distinct record identities is gated whatever their layout; telling a layout-identical retarget from one a consumer's code would observe needs the record layouts the snapshot already holds. `false-positive`. Owner: `compare/` typedef detector and `policy/` classification.
