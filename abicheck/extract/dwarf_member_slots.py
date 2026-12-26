@@ -57,17 +57,16 @@ _NESTED = frozenset(
         "DW_TAG_typedef",
     }
 )
-#: A length at every digit, since the name before it may end in one.
-_LENGTH = re.compile(r"(?=([1-9]\d*))")
-#: Names that the mangling abbreviates.
-_STD_PARTS = {
-    "S": "std",
-    "Sa": "allocator",
-    "Sb": "basic_string",
-    "Ss": "basic_string",
-    "Si": "basic_istream",
-    "So": "basic_ostream",
-    "Sd": "basic_iostream",
+_LENGTH = re.compile(r"\d{1,9}")
+#: The standard names that a mangled name abbreviates.
+_ABBREVIATED = {
+    "Sa": ("std", "allocator"),
+    "Sb": ("std", "basic_string"),
+    "Ss": ("std", "basic_string", "string"),
+    "Si": ("std", "basic_istream", "istream"),
+    "So": ("std", "basic_ostream", "ostream"),
+    "Sd": ("std", "basic_iostream", "iostream"),
+    "St": ("std",),
 }
 _GNU = re.compile(r"\bGNU \S+ (\d+)")
 #: The first release checked to write a nested type's access where it differs
@@ -78,49 +77,51 @@ _STATES_NESTED_ACCESS = 13
 Spell = Callable[[Any, Any], str | None]
 
 
-def of_exports(elf: ElfMetadata) -> MemberSlots:
-    """A collector for the classes that the C++ exports of *elf* mention."""
+def of_exports(elf: ElfMetadata, exported: Iterable[str]) -> MemberSlots:
+    """A collector for the classes that the C++ symbols *exported* mention."""
     return MemberSlots(
-        NamedClasses(s.name for s in elf.symbols),
+        _ExportedNames.of(exported),
         frozenset(s.name for s in elf.symbols if s.binding is SymbolBinding.GLOBAL),
     )
 
 
-class NamedClasses:
-    """The classes that mangled C++ *symbols* mention.
+@dataclass
+class _ExportedNames:
+    """The names inside mangled symbols, read without a demangler: a snapshot may
+    not depend on which optional tools are installed."""
 
-    Read from the symbols themselves: a demangler is optional, and the facts
-    may not depend on the host. A class is mentioned when one symbol holds each
-    part of its qualified name. That admits a few classes more than the symbol
-    spells (``a::Y`` for ``f(a::X, b::Y)``), never one fewer.
-    """
+    #: Identifier -> the numbers of the symbols that spell it.
+    _symbols: dict[str, set[int]] = field(default_factory=dict)
 
-    def __init__(self, symbols: Iterable[str] = ()) -> None:
-        self._by_part: dict[str, set[frozenset[str]]] = {}
-        self._known: dict[str, bool] = {}
-        for symbol in symbols:
-            if symbol.startswith(("_Z", "__Z")):
-                parts = _name_parts(symbol)
-                for part in parts:
-                    self._by_part.setdefault(part, set()).add(parts)
+    @classmethod
+    def of(cls, exported: Iterable[str]) -> _ExportedNames:
+        names = cls()
+        for number, symbol in enumerate(exported):
+            if symbol.startswith("_Z"):
+                for name in _identifiers(symbol):
+                    names._symbols.setdefault(name, set()).add(number)
+        return names
 
-    def __contains__(self, name: str) -> bool:
-        if name not in self._known:
-            wanted = frozenset(name.split("::"))
-            leaf = name.rpartition("::")[2]
-            self._known[name] = any(wanted <= p for p in self._by_part.get(leaf, ()))
-        return self._known[name]
+    def __contains__(self, qualified: object) -> bool:
+        """Whether one symbol spells every part of the name *qualified*."""
+        parts = [self._symbols.get(p, set()) for p in str(qualified).split("::")]
+        return bool(set.intersection(*sorted(parts, key=len)))
 
 
-def _name_parts(symbol: str) -> frozenset[str]:
-    """Each identifier that some digit of *symbol* may give the length of."""
-    parts = {part for code, part in _STD_PARTS.items() if code in symbol}
-    for start in _LENGTH.finditer(symbol):
-        end = start.end(1) + int(start[1])
-        part = symbol[start.end(1) : end]
-        if end <= len(symbol) and part.isidentifier():
-            parts.add(part)
-    return frozenset(parts)
+def _identifiers(symbol: str) -> Iterable[str]:
+    # A length starts where digits do, or right after a name: ``2v11X`` is v1, X.
+    starts = {length.start() for length in _LENGTH.finditer(symbol)}
+    pending = list(starts)
+    while pending:
+        if length := _LENGTH.match(symbol, pending.pop()):
+            end = length.end() + int(length[0])
+            yield symbol[length.end() : end]
+            if end not in starts:
+                starts.add(end)
+                pending.append(end)
+    for short, names in _ABBREVIATED.items():
+        if short in symbol:
+            yield from names
 
 
 def _structor_exports(symbol: str) -> tuple[str, ...]:
@@ -147,7 +148,7 @@ def _without_arguments(name: str) -> str:
 
 @dataclass
 class MemberSlots:
-    classes: NamedClasses = field(default_factory=NamedClasses)
+    classes: _ExportedNames = field(default_factory=_ExportedNames)
     #: Exports that bind to one definition, which an inline function's do not.
     strong: frozenset[str] = frozenset()
     _rows: list[tuple[str, str | None]] = field(default_factory=list)

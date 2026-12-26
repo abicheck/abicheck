@@ -163,14 +163,14 @@ class TestFieldDefaultsToNone:
         assert by_name["source_device_target"].kw_only
         assert by_name["source_device_symbol"].kw_only
         assert by_name["source_device_symbol"].default is None
-        assert by_name["call_preserved"].kw_only
-        assert by_name["call_preserved"].default is False
+        assert by_name["binary_preserved"].kw_only
+        assert by_name["binary_preserved"].default is False
         assert all_names[-5:] == [
             "removed_instantiations",
             "direct_value_uses",
             "source_device_target",
             "source_device_symbol",
-            "call_preserved",
+            "binary_preserved",
         ]
         assert (
             all_names.index("cross_source_providers")
