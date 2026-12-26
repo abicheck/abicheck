@@ -29,6 +29,7 @@
 | Coverage gap | Detector 'unnamed_types' disabled: baseline binary export table not completely read |
 | Coverage gap | Detector 'vtable_layout' disabled: missing DWARF/header type metadata on one side (inheritance) |
 | Coverage gap | Detector 'advanced_dwarf' disabled: missing DWARF advanced metadata |
+| Coverage gap | Detector 'public_header_files' disabled: requires the public header files of both sides |
 | Coverage gap | Detector 'runtime_needed_unresolved' disabled: requires SysV AMD64 ELF evidence |
 | Coverage gap | Detector 'imported_symbols_unprovided' disabled: no --follow-deps dependency evidence on the old side |
 | Coverage gap | No header/AST data; type-level changes may be missed |
@@ -92,7 +93,7 @@
 | … unresolved relevance | 0 |
 | … deduplicated | 0 |
 
-**Not evaluated:** 12 detector(s) — `fingerprint_renames`, `kabi`, `pe`, `macho`, `python_ext`, `python_api`, … and 6 more
+**Not evaluated:** 13 detector(s) — `fingerprint_renames`, `kabi`, `pe`, `macho`, `python_ext`, `python_api`, … and 7 more
 
 
 ## Related review groups
