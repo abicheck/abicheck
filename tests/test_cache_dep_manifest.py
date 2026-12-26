@@ -106,7 +106,9 @@ def test_build_refuses_a_dependency_modified_after_the_parse_started(
     (a,) = _files(tmp_path, 1)
     st = a.stat()
     assert m.build_manifest([str(a)], started_ns=st.st_mtime_ns) is None
-    assert m.build_manifest([str(a)], started_ns=st.st_ctime_ns + 1) is not None
+    # On Windows ctime is the creation, which the write can follow.
+    later = max(st.st_mtime_ns, st.st_ctime_ns) + 1
+    assert m.build_manifest([str(a)], started_ns=later) is not None
     assert m.build_manifest([str(tmp_path / "gone.h")]) is None
 
 

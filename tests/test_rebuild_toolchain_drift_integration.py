@@ -31,6 +31,11 @@ binary only, ``stack_canary_removed`` keeps its RISK, marked as weaker
 evidence. An address-derived alignment drop is demoted unless the old side
 declares an alignment the new placement fails.
 
+With GCC 16's headers the ``-O0`` library instantiates ``std::string``'s
+members itself and the ``-O2`` one imports them, so it needs a symbol version
+the old one did not. A host without that version cannot load it: ``objdump``
+says which versions are new, and those findings, and no others, stay.
+
 The ``_GLIBCXX_USE_CXX11_ABI=0`` rebuild under headers is compared and
 reported as ``glibcxx_dual_abi_changed`` (exit 4, ADR-050 amendment
 2026-11-09); adding another macro difference to it keeps the
@@ -139,6 +144,37 @@ def _not_compatible(result) -> list[tuple[str, str]]:
     return out
 
 
+_IMPORT = re.compile(r"\*UND\*\s+\S+\s+\((\S+)\)\s+(\S+)$", re.M)
+_FLOOR_KINDS = {
+    "symbol_version_required_added",
+    "runtime_floor_raised",
+    "imported_symbol_added",
+}
+
+
+def _raised_floor(old: Path, new: Path) -> set[str]:
+    """What names the symbol versions above all *old* needs, as ``objdump`` reads
+    them: each version, its imports, and the library and prefix it is of."""
+
+    def imports(so: Path) -> list[tuple[str, str]]:
+        cmd = ["objdump", "-T", str(so)]
+        return _IMPORT.findall(subprocess.check_output(cmd, text=True))
+
+    def rank(version: str) -> tuple[str, tuple[int, ...]]:
+        prefix, _, number = version.partition("_")
+        return prefix, tuple(int(n) for n in number.split("."))
+
+    # A runtime that has a version has every lower one of the same prefix.
+    known = [rank(version) for version, _ in imports(old)]
+    raised = [
+        (version, name)
+        for version, name in imports(new)
+        if not any(k[0] == rank(version)[0] and k >= rank(version) for k in known)
+    ]
+    out = {part for pair in raised for part in pair}
+    return out | {f"libstdc++.so.6:{v.split('_')[0]}" for v, _ in raised}
+
+
 # Both libstdc++ runtime ABIs, at C++17 and C++20 (a later -std overrides the
 # default). From C++20 the old (COW) std::string's -O0 build also exports a
 # weak std::less<const char*>::operator(), the implementation's own
@@ -157,22 +193,21 @@ def test_optimization_rebuild_reads_compatible(tmp_path, cxx, evidence, abi):
     cxx = _driver(cxx)
     debug = evidence != "binary"
     defines = list(abi)
-    old = _snap(
-        _build(tmp_path, "old", cxx, ["-O0", *defines], _SOURCE, debug),
-        evidence,
-        defines,
-    )
-    new = _snap(
-        _build(tmp_path, "new", cxx, ["-O2", *defines], _SOURCE, debug),
-        evidence,
-        defines,
-    )
-    result = compare(old, new)
+    old = _build(tmp_path, "old", cxx, ["-O0", *defines], _SOURCE, debug)
+    new = _build(tmp_path, "new", cxx, ["-O2", *defines], _SOURCE, debug)
+    floor = _raised_floor(old, new)
+    result = compare(_snap(old, evidence, defines), _snap(new, evidence, defines))
     residue = _not_compatible(result)
     # Only the stack-canary observation may remain, and only binary only, where
     # no unit records the protector (see the module docstring).
     allowed = {"stack_canary_removed"} if evidence == "binary" else set()
-    assert [k for k, _ in residue if k not in allowed] == [], residue
+    unexplained = [
+        kind
+        for kind, symbol in residue
+        if kind not in allowed and not (kind in _FLOOR_KINDS and symbol in floor)
+    ]
+    assert unexplained == [], residue
+    assert bool(floor) == any(k == "runtime_floor_raised" for k, _ in residue)
     expected = (
         {Verdict.COMPATIBLE_WITH_RISK}
         if residue
@@ -187,11 +222,16 @@ def test_own_export_removed_in_the_same_rebuild_still_breaks(tmp_path, cxx, evid
     cxx = _driver(cxx)
     debug = evidence != "binary"
     shrunk = '#include "edit_seed.h"\n' + _GREET + _ADD  # name_len no longer defined
-    old = _snap(_build(tmp_path, "old", cxx, ["-O0"], _SOURCE, debug), evidence, [])
-    new = _snap(_build(tmp_path, "new", cxx, ["-O2"], shrunk, debug), evidence, [])
-    result = compare(old, new)
+    old = _build(tmp_path, "old", cxx, ["-O0"], _SOURCE, debug)
+    new = _build(tmp_path, "new", cxx, ["-O2"], shrunk, debug)
+    result = compare(_snap(old, evidence, []), _snap(new, evidence, []))
     assert result.verdict is Verdict.BREAKING
-    broken = {sym for kind, sym in _not_compatible(result)}
+    floor = _raised_floor(old, new)
+    broken = {
+        sym
+        for kind, sym in _not_compatible(result)
+        if not (kind in _FLOOR_KINDS and sym in floor)
+    }
     assert any("name_len" in s for s in broken), broken
     assert all("name_len" in s for s in broken if not s.startswith("__stack")), broken
 

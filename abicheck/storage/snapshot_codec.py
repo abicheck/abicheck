@@ -75,6 +75,7 @@ from ..model import AbiSnapshot
 from ..model.lazy_declarations import defer_declaration_step
 from ..model.semantic_ir_legacy_adapter import finalize_snapshot_semantic_ir
 from ..model.snapshot_reliability import FACT_FAMILIES, flag_name
+from .destructor_noexcept_migration import migrate_destructor_noexcept
 from .extension_facts import apply_model_extension_facts
 from .extraction_scope_codec import decode_extraction_scope
 from .fact_codec import (
@@ -191,6 +192,9 @@ def _decode_snapshot(
     d, _fact_generations, _spellings_generation, _generation_notices = (
         migrate_and_describe(d)
     )
+    d, _destructor_notices = migrate_destructor_noexcept(
+        d, _fact_generations[0], carried
+    )
     # Inspect schema version for future migration hooks.
     # Snapshots without schema_version are treated as v1 (pre-versioning format).
     # Currently only v1 and v2 exist and have the same on-disk layout, so no
@@ -253,7 +257,11 @@ def _decode_snapshot(
     snap.typedef_abi_facts = decode_typedef_abi_facts(
         view_for(d, "declarations"), _schema_version
     )
-    snap.load_notices = (*snap.load_notices, *_generation_notices)
+    snap.load_notices = (
+        *snap.load_notices,
+        *_generation_notices,
+        *_destructor_notices,
+    )
     if carried is not None:
         attach_wire_extensions(snap, carried)
         apply_section_states(snap, carried)

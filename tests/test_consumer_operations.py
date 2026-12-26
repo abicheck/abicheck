@@ -116,6 +116,25 @@ def test_a_kind_that_renames_the_cxx_symbol_can_fail_at_the_lookup(old, new, kin
     assert Op.BIND in CONSUMER_OPERATIONS[kind]
 
 
+# A class the client derives names the library's thunk, whose name spells the
+# offset of the base it adjusts to.
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "VTABLE_THUNK_OFFSET_CHANGED",
+        "VTABLE_THUNK_SET_CHANGED",
+        "BASE_CLASS_OFFSET_CHANGED",
+        "BASE_CLASS_POSITION_CHANGED",
+        "BASE_CLASS_VIRTUAL_CHANGED",
+        "TYPE_BASE_CHANGED",
+    ],
+)
+def test_a_moved_base_can_fail_at_the_thunks_name(kind: str) -> None:
+    lost = "run hier [gcc]: exit 0 -> 127 (undefined symbol: _ZThn16_N2MI2f2Ev)"
+    crash = "run hier [gcc]: exit 0 -> -11"
+    assert om.unexplained_failures([kind], [lost, crash]) == []
+
+
 LOST = "run call [gcc]: exit 0 -> 127 (undefined symbol: _Z1fi)"
 UNVERSIONED = "run call [gcc]: exit 0 -> 1 (version `V1' not found)"
 REFUSED = "run call [gcc]: exit 0 -> 1 (ASan runtime does not come first)"

@@ -148,7 +148,9 @@ def _probe(
         if names
         else f"use {module}\n"
     )
-    source.write_text(f"program abi_probe\n{imports}implicit none\nend program\n")
+    source.write_text(
+        f"program abi_probe\n{imports}implicit none\nend program\n", encoding="utf-8"
+    )
     try:
         result = run_bounded(
             [*command, str(source)],

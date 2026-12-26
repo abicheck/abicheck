@@ -66,7 +66,7 @@ def _report(
     changes = _check_report(
         path, "BREAKING" if visible else "NO_CHANGE", findings, operands
     )
-    report = json.loads(path.read_text())
+    report = json.loads(path.read_text(encoding="utf-8"))
     code = report["exit"]["code"]
     if changes != findings or code != (4 if visible else 0):
         raise ValueError(f"{path}: unexpected release gate {code}, {changes}")

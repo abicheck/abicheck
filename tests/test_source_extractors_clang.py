@@ -3162,13 +3162,12 @@ def test_extract_rechecks_deadline_before_loading_ast(monkeypatch) -> None:  # t
             extractor.extract(_cu(), public_header_roots=["include/foo.h"])
 
 
-def test_extract_rechecks_deadline_after_loading_ast(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_extract_rechecks_deadline_after_loading_ast(monkeypatch, clock) -> None:  # type: ignore[no-untyped-def]
     """Codex review (PR #591, round 4): json.load() on a huge L4 AST can
     itself consume the rest of the budget -- the existing pre-load
     deadline.check() doesn't catch that; must re-check again after the load,
     before walking the AST in source_abi_from_clang_ast/_attach_source_edges."""
     import json
-    import time
 
     from abicheck import deadline
     from abicheck.buildsource import clang_ast_run
@@ -3180,7 +3179,7 @@ def test_extract_rechecks_deadline_after_loading_ast(monkeypatch) -> None:  # ty
     real_json_load = clang_ast_run.json.load
 
     def _slow_load(fh):
-        time.sleep(0.05)
+        clock.advance(0.05)
         return real_json_load(fh)
 
     monkeypatch.setattr(clang_ast_run.json, "load", _slow_load)

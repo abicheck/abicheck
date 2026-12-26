@@ -573,7 +573,6 @@ def _dump_elf(
             extra_hash_dirs=extra_hash_dirs,
             frontend_context=frontend_context,
         )
-        # Host DWARF cannot corroborate a device architecture.
         _is_device_context = ast_result.frontend_context_kind == "device"
         dwarf_layout_types = (
             []
@@ -587,6 +586,7 @@ def _dump_elf(
                 debug_presence_only=debug_presence_only,
                 debug_format=resolved_debug_format,
                 session=dwarf_session,
+                header_functions=ast_result.functions,
             )
         )
     finally:

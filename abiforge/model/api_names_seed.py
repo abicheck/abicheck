@@ -253,12 +253,21 @@ CONSTRUCTS: dict[str, str] = {
     **{f"nm.{name}": f.construct for name, f in FIXTURES.items()},
 }
 
+
+def _client_part(f: Fixture, text: str) -> str:
+    """*text* where the client's standard has the fixture and, when the fixture
+    needs a definition, the library's standard has it too."""
+    if f.source and f.since > 201103 and text:
+        text = f"#if EDIT_LIBRARY_STD >= {f.since // 100}\n{text}\n#endif"
+    return guarded(text, f.since)
+
+
 #: One client per fixture, so an edit breaks only the client that uses it.
 CLIENTS: dict[str, str] = {
     name: '#include "edit_seed.h"\n#include <cstdio>\n'
-    + guarded(f.client_decl, f.since)
+    + _client_part(f, f.client_decl)
     + "\nint main() {\n  int r = nm_anchor(0);\n"
-    + guarded(f.client, f.since)
+    + _client_part(f, f.client)
     + '\n  std::printf("r=%d\\n", r);\n  return 0;\n}\n'
     for name, f in FIXTURES.items()
 }

@@ -68,8 +68,8 @@ jobs:
     if: github.event.action != 'closed'
     name: integration (macos-latest)
     runs-on: macos-latest
-    # The whole suite took 54 minutes on PR #2284, leaving no time for setup and uploads.
-    timeout-minutes: 70
+    # Every cell of the suite takes over two hours on this runner's three cores.
+    timeout-minutes: 200
     env:
       # Pull requests: only what depends on the platform.
       LANE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'integration' || 'integration-platform' }}

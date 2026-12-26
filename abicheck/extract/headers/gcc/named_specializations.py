@@ -51,7 +51,7 @@ def acquire_completed(
 ) -> _Rows:
     """The rows of *wrapper*, with the specializations it only names complete."""
     headers = tuple(headers)
-    text = wrapper.read_text()
+    text = wrapper.read_text(encoding="utf-8")
     first = text.count("\n") + 1
     location = re.compile(re.escape(str(wrapper)) + r":(\d+):")
     rows = acquire()
@@ -67,7 +67,8 @@ def acquire_completed(
             break
         wanted = (*accepted, *found)
         wrapper.write_text(
-            text + "".join(f'static_assert(sizeof({n}) > 0, "");\n' for n in wanted)
+            text + "".join(f'static_assert(sizeof({n}) > 0, "");\n' for n in wanted),
+            encoding="utf-8",
         )
         try:
             rows = acquire()

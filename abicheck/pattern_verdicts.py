@@ -346,23 +346,29 @@ def _emit_new_antipatterns(
     return out
 
 
-def _every_declaration_kept(alias: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
-    """Whether each typedef named *alias* that both sides declare kept its target.
+def _token_changed(
+    old: AbiSnapshot, new: AbiSnapshot, alias: str, old_target: str, new_target: str
+) -> bool:
+    """Whether one typedef named *alias* stopped meaning *old_target*.
 
-    ``typedefs`` holds one entry for each bare name, so ``iterator_type`` of one
-    ``std::vector`` specialization can stand against that of another.
+    ``typedefs`` keeps a single target per bare name, and many classes declare
+    a ``pointer``: a new header can make another class's typedef the one kept.
+    The qualified names tell a changed typedef from two different ones. A side
+    without them (an old baseline) leaves the bare comparison as it is.
     """
-
-    def declared(snapshot: AbiSnapshot) -> dict[str, str]:
-        return {
-            name: target.strip()
-            for name, target in snapshot.declarations.typedefs_qualified.items()
-            if name == alias or name.endswith(f"::{alias}")
-        }
-
-    before, after = declared(old), declared(new)
-    shared = before.keys() & after.keys()
-    return bool(shared) and all(before[name] == after[name] for name in shared)
+    if canonicalize_literal_exception_suffix(
+        old_target
+    ) == canonicalize_literal_exception_suffix(new_target):
+        return False
+    before = old.declarations.typedefs_qualified
+    after = new.declarations.typedefs_qualified
+    if not before or not after:
+        return True
+    return any(
+        target.strip() == old_target and after.get(name, target).strip() != old_target
+        for name, target in before.items()
+        if name.rsplit("::", 1)[-1] == alias
+    )
 
 
 def _emit_lost_invariants(
@@ -477,9 +483,7 @@ def _emit_lost_invariants(
             continue  # A pattern spelled with its parameters: no token type.
         old_target = old.declarations.typedefs[alias].strip()
         new_target = new.declarations.typedefs[alias].strip()
-        if canonicalize_literal_exception_suffix(
-            old_target
-        ) == canonicalize_literal_exception_suffix(new_target):
+        if not _token_changed(old, new, alias, old_target, new_target):
             continue
         if alias_target_changes(alias, old_target, new_target) is not None:
             continue  # An unnamed type: its members are compared on their own.
@@ -492,11 +496,7 @@ def _emit_lost_invariants(
                 old.declarations.typedefs,
                 new.declarations.typedefs,
             )
-        if (
-            alias in equivalent_aliases
-            or same_alias_target(alias, old, new)
-            or _every_declaration_kept(alias, old, new)
-        ):
+        if alias in equivalent_aliases or same_alias_target(alias, old, new):
             continue
         key = (ChangeKind.HANDLE_TYPE_CHANGED, alias)
         if key in existing:

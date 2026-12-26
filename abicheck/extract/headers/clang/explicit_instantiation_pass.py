@@ -68,7 +68,7 @@ def text_ast_command(
         gcc_option_tokens=request.gcc_option_tokens,
     )
     with tempfile.NamedTemporaryFile(
-        suffix=".hpp" if force_cpp else ".h", mode="w", delete=False
+        encoding="utf-8", suffix=".hpp" if force_cpp else ".h", mode="w", delete=False
     ) as agg:
         agg.write(clang_aggregate_text(headers))
     agg_path = Path(agg.name)
