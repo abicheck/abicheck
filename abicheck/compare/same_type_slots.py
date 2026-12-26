@@ -116,11 +116,13 @@ def _extra_words(spelling: str) -> list[tuple[str, int]]:
 
 def _in_words(param: Param) -> str:
     """*param*'s type with the words its alias hides, where the front end told
-    them. CastXML's own type of a callable leaves ``noexcept`` out."""
+    them. CastXML's own type of a callable leaves ``noexcept`` out. The type of
+    a callable can still name an alias inside; that of a member pointer is
+    resolved all the way, so it is asked first."""
     return (
-        param.resolved_callable_type
+        param.resolved_member_pointer_reference
         or param.resolved_member_pointer_type
-        or param.resolved_member_pointer_reference
+        or param.resolved_callable_type
         or param.type
     )
 

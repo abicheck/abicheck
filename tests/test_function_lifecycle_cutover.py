@@ -23,10 +23,13 @@ from abicheck.compare.function_lifecycle import (
     deletion_kind,
     inline_changes,
     is_deleted,
+    paired_identity,
 )
 from abicheck.model.availability import FactStatus
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.declarations import Function
 from abicheck.model.fact import Fact
+from abicheck.model.identity import EntityId, EntityKind
 from abicheck.model.semantic_ir import CanonicalEntity
 
 #: The oracle's own reading of "usable evidence" (``Fact``'s documented
@@ -272,3 +275,29 @@ def test_converting_ctor_oracle_is_not_vacuous() -> None:
 
 def test_converting_ctor_of_missing_entity_is_none() -> None:
     assert converting_ctor_signature("C", None) is None
+
+
+_SIGNATURE_ONLY = EntityId((), EntityKind.FUNCTION, "f", ("sig", "int"))
+_IDENTITIES = {
+    "none": None,
+    "signature": _SIGNATURE_ONLY,
+    "symbol": EntityId((), EntityKind.FUNCTION, "", ("mangled", "_Z1fi")),
+}
+
+
+@pytest.mark.parametrize("new", _IDENTITIES)
+@pytest.mark.parametrize("old", _IDENTITIES)
+def test_a_pair_is_without_a_symbol_only_when_neither_side_has_one(
+    old: str, new: str
+) -> None:
+    """A ``static`` function that the library takes over has a symbol on one
+    side, in either order."""
+    chosen = paired_identity(
+        Function("f", "f", "int", entity_id=_IDENTITIES[old]),
+        Function("f", "f", "int", entity_id=_IDENTITIES[new]),
+    )
+    known = {old, new} - {"none"}
+    if "symbol" in known:
+        assert chosen == _IDENTITIES["symbol"]
+    else:
+        assert chosen == (_SIGNATURE_ONLY if known else None)

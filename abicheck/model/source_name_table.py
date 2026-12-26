@@ -317,6 +317,12 @@ def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
     }
 
 
+def templates_with_a_head(table: Mapping[str, str]) -> frozenset[str]:
+    """The templates a public header declares; a constructor under its class."""
+    names = (key.partition(" ")[2] for key in family_rows(table, TYPED_HEAD))
+    return frozenset(name.removesuffix(f"::{CONSTRUCTOR}") for name in names)
+
+
 def attribute_vocabulary(table: Mapping[str, str]) -> frozenset[str]:
     """The contract attributes *table* would record on a function."""
     listed = table.get(SCOPES_MODELLED)

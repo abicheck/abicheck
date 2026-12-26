@@ -67,6 +67,7 @@
     "abicheck/compare/finding_identity/mangled.py(normalize_mangled_name)": 224,
     "abicheck/compare/finding_redundancy.py(root_type_name)": 1204,
     "abicheck/compare/folded_structors.py(described_as_variant)": 14,
+    "abicheck/compare/function_lifecycle.py(_has_no_symbol)": 704,
     "abicheck/compare/function_lifecycle.py(_value)": 1023,
     "abicheck/compare/function_lifecycle.py(is_deleted)": 356,
     "abicheck/compare/function_signature.py(_format_params)": 186,
@@ -388,5 +389,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 246224
+  "total": 246928
 }

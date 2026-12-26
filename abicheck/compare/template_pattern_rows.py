@@ -394,48 +394,73 @@ def _from_head(change: Change) -> bool:
     return str(change.old_value).startswith("<")
 
 
+def _positional(name: str) -> str:
+    """*name* with its parameters spelled as a specialization's row does."""
+    for parameter in ("non-type-parameter-0-", "type-parameter-0-"):
+        name = name.replace(parameter, "type-param-")
+    return name
+
+
 def _patterns_around(change: Change) -> Iterator[str]:
     """The partial specializations *change*'s entity is or sits in, spelled as
     the rows spell them."""
     if (entity := change.entity_id) is None:
+        # A row finding names its class, or a member of it, in the symbol.
+        owner = change.symbol.partition("(")[0]
+        while "type-parameter-" in owner:
+            yield _positional(owner)
+            owner = owner.rpartition("::")[0]
         return
     path = [*scope_names(entity.scope), entity.leaf_name or ""]
     for index, name in enumerate(path):
         if "type-parameter-" in name:
-            own = name.replace("type-parameter-0-", "type-param-")
-            yield "::".join((*path[:index], own))
+            yield "::".join((*path[:index], _positional(name)))
+
+
+def _is_pattern_of(full: str, name: str) -> bool:
+    return full.partition("<")[0] == name and "type-parameter-" in full
+
+
+def _field_names(row: str) -> set[str]:
+    """The fields of a ``TEMPLATE_CLASS`` row."""
+    return {field[0] for field in json.loads(row)[1]}
 
 
 def _written_otherwise(snap: AbiSnapshot, name: str) -> dict[str, str]:
-    """Pattern records of the template *name* -> their row, where the record
-    keeps an alias the row resolved: ``enable_if_t<...>`` is ``enable_if<...>::type``.
+    """Pattern records and class rows of the template *name* -> the row of the
+    specialization, where that one resolved an alias: ``enable_if_t<...>`` is
+    ``enable_if<...>::type``.
 
-    Such a pair is told by elimination: the only row no record spells whose
-    members include every field of the record.
+    Such a pair is told by elimination: the only row none of them spells whose
+    members include every field.
     """
-    rows = keys.decode_member_names(
-        (snap.cxx_source_names or {}).get(keys.TEMPLATE_MEMBERS + name)
-    )
+    table = snap.cxx_source_names or {}
+    rows = keys.decode_member_names(table.get(keys.TEMPLATE_MEMBERS + name))
     patterns = {
         f"{name}<{arguments}>": set(members)
         for arguments, members in rows.items()
         if keys.is_partial(arguments)
     }
-    records: dict[str, set[str]] = {}
-    for record in snap.declarations.types:
-        full = record.qualified_name or record.name
-        if full.partition("<")[0] == name and "type-parameter-" in full:
-            spelled = full.replace("type-parameter-0-", "type-param-")
-            records[spelled] = {member.name for member in record.fields}
+    records = {
+        _positional(full): {member.name for member in record.fields}
+        for record in snap.declarations.types
+        if _is_pattern_of(full := record.qualified_name or record.name, name)
+    }
+    classes = {
+        _positional(full): _field_names(body)
+        for full, body in keys.family_rows(table, keys.TEMPLATE_CLASS).items()
+        if _is_pattern_of(full, name)
+    }
     out = {}
-    for spelled in records.keys() - patterns.keys():
-        found = [
-            pattern
-            for pattern in patterns.keys() - records.keys()
-            if records[spelled] <= patterns[pattern]
-        ]
-        if len(found) == 1:
-            out[spelled] = found[0]
+    for spellings in (records, classes):
+        for spelled in spellings.keys() - patterns.keys():
+            found = [
+                pattern
+                for pattern in patterns.keys() - spellings.keys()
+                if spellings[spelled] <= patterns[pattern]
+            ]
+            if len(found) == 1:
+                out[spelled] = found[0]
     return out
 
 
