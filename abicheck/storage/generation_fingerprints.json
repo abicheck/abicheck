@@ -6,7 +6,7 @@
       "abicheck/dumper.py": "3cbc8b9dd0646045fd074435444ff0496684a75b302c4a5cb38e96607b0ff71d",
       "abicheck/dumper_clang.py": "5c0c70aae8f9f15dd90dd10b4fbee999f3cee91e24bd1438d98662ae195c8510",
       "abicheck/dwarf_advanced.py": "f8e9644d272fcf8435a7550cf2167ef97f94b2242d964a406453ca41011cdb3a",
-      "abicheck/dwarf_metadata.py": "138cafcfffac2fa6f3fc4b36dfda795f9cbc281b6475c82a898e270cac19ee2b",
+      "abicheck/dwarf_metadata.py": "e0f7ef8fd69edb7507dd728dd628bfd6e21f37363680bc57f60d44624e7b6062",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "602c445b8a5da7cd6621f6dd19c7d315a7e63d218b3a31e54a2f9cba137f1dc0",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
@@ -68,7 +68,7 @@
       "abicheck/extract/dwarf_member_functions.py": "484e79f9d42f4b3557aef3e9af95c5d3696548c6f0ec81f2ea46a1ea12097067",
       "abicheck/extract/dwarf_member_pointer.py": "afcd9d0fde5db2abae8f241b9e6ec65ef71072705d0411ffebdd1d364272283e",
       "abicheck/extract/dwarf_producer.py": "414e1f6809c9996ca161a36b342c77f297ee4fda80e9e292a9dbf454139274d0",
-      "abicheck/extract/dwarf_records.py": "47d49f29eaf01c4caeaf8189e2d0493557387b8f1361f59f7aaa9f19635f997c",
+      "abicheck/extract/dwarf_records.py": "dbaeca9ebf67100736747408ae2b897c3a15c9911308fc69b99285a16cbf26f2",
       "abicheck/extract/dwarf_reduced_units.py": "f6b7e80ecc78e830db3d7b58b0e6e65d2fc9f5c12f51d246243b77cd63595e58",
       "abicheck/extract/dwarf_refs.py": "45019d053c918f989945fa334e3473722ad8cad7d890e46cfd29200148838eaa",
       "abicheck/extract/dwarf_scope.py": "5800a9ceff3f490a98f4625f7fb86389c7787a765220962db8166dc6326d440b",
@@ -403,10 +403,10 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "246792fec920896e5fd149e953157700251e6215e2684ad688b7bebc53a04954",
+    "fingerprint": "6d07f202bd2e114c4208fef12afd2fa650fd1a5a8a5045c02d47b9cf53bba99e",
     "generation": 150,
     "pending_release": true,
-    "reason": "a dump records the same facts for the same inputs; a manifest's pool workers now inherit the caller's context as the serial path does"
+    "reason": "nested anonymous members are read from DWARF. A manifest's pool workers inherit the caller's context, as the serial path does; recorded facts are unchanged."
   },
   "resolver": {
     "files": {
@@ -431,7 +431,7 @@
     "fingerprint": "d6e942c5a578fc3e7fc78531ee03efcf5db3ec5e6841710ee1d3349ba54775d9",
     "generation": 10,
     "pending_release": true,
-    "reason": "compare may resolve one side a second time in the language of the other, under the same isolation; what one resolution derives is unchanged"
+    "reason": "Keep distinct class template specializations separate. Withhold unsupported call and vector register profiles when compile database entries conflict. Look for the .gnu_debuglink file and split DWARF in the debug roots. Constructor export matching compares variadic parameters. Graph reconciliation compares files relative to each side's source root and symbols by the name they declare. The error type for an unreadable root or dependency changed. Cross-tier evidence proofs are resolved together. Aggregate facts: which constructors a class provides, on both backends. Macro inventories cover every public header and record the macros of system headers apart from the predefined ones. A body's fingerprint follows the constructors of private class templates. Compare may resolve one side a second time in the language of the other, under the same isolation."
   },
   "source": {
     "files": {

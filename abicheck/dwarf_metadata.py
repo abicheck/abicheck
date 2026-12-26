@@ -69,7 +69,6 @@ from .dwarf_utils import (
     attr_int as _attr_int,
     attr_str as _attr_str,
     base_type_name as _base_type_name,
-    decode_member_location as _decode_member_location,
     has_real_dwarf_info,
     has_unevaluable_bound,
     resolve_die_ref as _resolve_ref,
@@ -89,6 +88,7 @@ from .extract.dwarf_records import (
     bitfield_offset_bits,
     is_static_data_member,
     legacy_bitfield_unit_override,
+    member_byte_offset,
 )
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.dwarf_template_names import declared_name
@@ -329,12 +329,9 @@ def _process_struct_named(
         child_name = _attr_str(child, "DW_AT_name")
         if not child_name:
             # Anonymous member — may be an anonymous struct/union; inline its fields
-            anon_offset: int | None = 0
-            if "DW_AT_data_member_location" in child.attributes:
-                anon_offset = _decode_member_location(
-                    child.attributes["DW_AT_data_member_location"].value
-                )
-            expanded = _expand_anonymous_member(child, CU, type_cache, anon_offset)
+            expanded = _expand_anonymous_member(
+                child, CU, type_cache, member_byte_offset(child)
+            )
             if expanded.status is not FactStatus.PRESENT:
                 # The member's fields are unknown, so the layout is: record no
                 # layout for this name rather than one missing those fields
@@ -396,7 +393,8 @@ def _expand_anonymous_member(
 
     DWARF uses unnamed DW_TAG_member to embed anonymous aggregates.
     Rather than discarding them, we inline their nested members so that
-    layout changes inside anonymous structs/unions are still detected.
+    layout changes inside anonymous structs/unions are still detected, at any
+    depth: a name in a nested one belongs to the enclosing record as well.
 
     ``FAILED`` when the member's type cannot be read (no ``DW_AT_type``, or a
     reference that does not resolve): its fields are unknown, not absent.
@@ -422,6 +420,14 @@ def _expand_anonymous_member(
     fields: list[FieldInfo] = []
     for child in target.iter_children():
         if child.tag != "DW_TAG_member" or is_static_data_member(child):
+            continue
+        if not _attr_str(child, "DW_AT_name"):
+            inner = member_byte_offset(child)
+            offset = None if inner is None else byte_offset + inner
+            nested = _expand_anonymous_member(child, CU, type_cache, offset)
+            if nested.status is not FactStatus.PRESENT:
+                return nested
+            fields.extend(nested.value or [])
             continue
         try:
             fi = _process_member(child, CU, type_cache)
@@ -459,14 +465,9 @@ def _process_member(
         return None  # padding — anonymous aggregates handled by caller
 
     # Byte offset — DW_AT_data_member_location can be a simple int or a DW_OP block
-    byte_offset = 0
-    if "DW_AT_data_member_location" in die.attributes:
-        decoded = _decode_member_location(
-            die.attributes["DW_AT_data_member_location"].value
-        )
-        if decoded is None:
-            raise _UnevaluableMemberLocation(name)
-        byte_offset = decoded
+    byte_offset = member_byte_offset(die)
+    if byte_offset is None:
+        raise _UnevaluableMemberLocation(name)
 
     type_name, field_byte_size = _resolve_type(die, CU, type_cache)
     bit_size = _attr_int(die, "DW_AT_bit_size")
