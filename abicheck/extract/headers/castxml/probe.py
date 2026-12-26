@@ -417,6 +417,7 @@ def _search_memo_key(
         _detect_cpp_headers,
         _header_declared_identifiers,
     )
+    from ..undecided_language import undecided_header_is_cxx
 
     lang = kwargs.get("lang")
     options = kwargs.get("gcc_options")
@@ -447,6 +448,7 @@ def _search_memo_key(
     rest = {k: v for k, v in kwargs.items() if k != "exported_symbols"}
     return (
         "castxml",
+        undecided_header_is_cxx(),
         header_list_signature(headers),
         repr(args),
         repr(sorted(rest.items())),

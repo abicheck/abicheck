@@ -83,10 +83,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `fortran_module_name_removed` | API_BREAK | 0 | 0 | 1 |
 | `fortran_module_procedure_changed` | API_BREAK | 0 | 0 | 1 |
 | `fortran_module_record_components_changed` | API_BREAK | 0 | 0 | 1 |
-| `func_added` | COMPATIBLE | 9 | 2 | 16 |
+| `func_added` | COMPATIBLE | 9 | 2 | 17 |
 | `func_added_elf_only` | COMPATIBLE | 0 | 0 | 1 |
 | `func_export_added` | COMPATIBLE | 2 | 0 | 0 |
-| `func_language_linkage_changed` | BREAKING | 1 | 0 | 2 |
+| `func_language_linkage_changed` | BREAKING | 1 | 0 | 5 |
 | `func_likely_renamed` | BREAKING | 0 | 0 | 1 |
 | `func_removed` | BREAKING | 15 | 1 | 37 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
@@ -259,7 +259,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 1 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
-| `enum_member_removed` | BREAKING | 1 | 0 | 5 |
+| `enum_member_removed` | BREAKING | 1 | 0 | 6 |
 | `enum_member_renamed` | API_BREAK | 1 | 0 | 0 |
 | `enum_member_value_changed` | BREAKING | 2 | 0 | 1 |
 | `enum_underlying_signedness_changed` | BREAKING | 0 | 0 | 1 |
@@ -313,7 +313,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `time64_abi_changed` | BREAKING | 0 | 0 | 1 |
 | `tls_var_size_changed` | BREAKING | 1 | 0 | 0 |
 | `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 4 |
-| `trivially_copyable_lost` | BREAKING | 0 | 0 | 1 |
+| `trivially_copyable_lost` | BREAKING | 0 | 0 | 2 |
 | `type_alignment_changed` | BREAKING | 1 | 0 | 5 |
 | `type_base_changed` | BREAKING | 3 | 0 | 3 |
 | `type_became_abstract` | API_BREAK | 0 | 0 | 2 |
@@ -321,15 +321,15 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_field_added` | BREAKING | 2 | 0 | 2 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 2 |
 | `type_field_offset_changed` | BREAKING | 6 | 0 | 29 |
-| `type_field_removed` | BREAKING | 0 | 0 | 4 |
+| `type_field_removed` | BREAKING | 0 | 0 | 6 |
 | `type_field_type_changed` | BREAKING | 3 | 0 | 17 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `type_removed` | API_BREAK | 5 | 1 | 10 |
-| `type_size_changed` | BREAKING | 19 | 1 | 19 |
+| `type_size_changed` | BREAKING | 19 | 1 | 20 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 7 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 1 |
-| `typedef_base_changed` | BREAKING | 2 | 0 | 15 |
-| `typedef_removed` | API_BREAK | 2 | 0 | 4 |
+| `typedef_base_changed` | BREAKING | 2 | 0 | 16 |
+| `typedef_removed` | API_BREAK | 2 | 0 | 5 |
 | `union_field_added` | COMPATIBLE | 2 | 0 | 0 |
 | `union_field_removed` | BREAKING | 1 | 0 | 0 |
 | `union_field_type_changed` | BREAKING | 0 | 0 | 1 |
@@ -444,7 +444,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `public_header_removed` | API_BREAK | 0 | 0 | 1 |
 | `public_include_removed` | API_BREAK | 0 | 0 | 1 |
 | `public_macro_added` | COMPATIBLE | 0 | 0 | 1 |
-| `public_macro_expansion_changed` | RISK | 0 | 0 | 1 |
+| `public_macro_expansion_changed` | RISK | 0 | 0 | 2 |
 | `public_macro_value_changed` | API_BREAK | 1 | 0 | 5 |
 | `public_macro_version_changed` | COMPATIBLE | 0 | 0 | 1 |
 | `public_not_exported` | RISK | 1 | 0 | 5 |
@@ -535,7 +535,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `concept_tightened` | API_BREAK | 1 | 0 | 7 |
 | `generated_header_changed` | RISK | 0 | 0 | 1 |
 | `identity_collision_detected` | RISK | 0 | 0 | 1 |
-| `inline_function_removed` | API_BREAK | 1 | 0 | 3 |
+| `inline_function_removed` | API_BREAK | 1 | 0 | 4 |
 | `odr_source_conflict` | RISK | 0 | 0 | 1 |
 | `odr_type_variant` | API_BREAK | 1 | 0 | 0 |
 | `public_macro_removed` | API_BREAK | 1 | 0 | 1 |
@@ -564,7 +564,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `public_api_internal_type_renamed` | RISK | 2 | 0 | 0 |
 | `public_dependency_role_changed` | RISK | 0 | 0 | 2 |
 | `public_dependency_role_unknown` | COMPATIBLE | 0 | 0 | 1 |
-| `public_reachability_changed` | RISK | 0 | 0 | 2 |
+| `public_reachability_changed` | RISK | 0 | 0 | 3 |
 | `public_to_internal_dependency` | RISK | 1 | 0 | 0 |
 | `public_virtual_dispatch_set_changed` | RISK | 1 | 0 | 0 |
 | `source_to_binary_mapping_changed` | RISK | 0 | 0 | 1 |
