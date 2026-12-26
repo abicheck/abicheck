@@ -10,3 +10,6 @@
 - An edit of a partial specialization with a constant parameter or a parameter
   pack, such as `Box<T, N>` or `Node<T, Rest...>`, is reported once. It was
   reported as two findings under two spellings.
+- A binary-only dump records the same facts with and without a C++ demangler
+  installed. Without one it left out what debug info says about the members of
+  the exported classes, so a comparison could miss a removed inline function.

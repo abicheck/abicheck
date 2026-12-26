@@ -26,6 +26,7 @@ _SHORTHAND = re.compile(
     rf"\bstd::(?:(?P<type>{_TRANSFORMATIONS})_t|(?P<value>{_PREDICATES})_v)(?=<)"
 )
 
+_MEMBER = re.compile(r"::(?:value|type)\b")
 _TRAIT = re.compile(rf"(?<![\w:])std::(?:{_TRANSFORMATIONS}|{_PREDICATES})(?=<)")
 
 
@@ -62,7 +63,7 @@ def without_trait_namespace(spelling: str) -> str:
     out, start = [], 0
     for match in _TRAIT.finditer(spelling):
         end = _closing(spelling, match.end())
-        if end is not None and spelling.startswith(("::value", "::type"), end):
+        if end is not None and _MEMBER.match(spelling, end):
             out.append(spelling[start : match.start()])
             start = match.start() + len("std::")
     return "".join((*out, spelling[start:]))

@@ -85,6 +85,11 @@ def test_two_spellings_of_a_specialization_are_one(pattern: str, listed: str) ->
             "Box<std::is_same_v<type-param-0, X>>",
         ),
         ("Box<n::std::is_void_v<X>>", "Box<n::is_void_v<X>>"),
+        (
+            "Box<std::is_same<type-param-0, X>::value_type>",
+            "Box<is_same<type-param-0, X>::value_type>",
+        ),
+        ("Box<std::decay<X>::typeX>", "Box<decay<X>::typeX>"),
     ],
 )
 def test_a_namespace_that_tells_two_names_apart_stays(one: str, other: str) -> None:
