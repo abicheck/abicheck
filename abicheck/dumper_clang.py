@@ -123,7 +123,6 @@ from .extract.headers.clang.expr import (  # noqa: F401  (some re-exported for t
 )
 from .extract.headers.clang.friend_template_grants import friend_template_grant_reader
 from .extract.headers.clang.function_template_defaults import (
-    FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
     function_template_default_index,
 )
 from .extract.headers.clang.instantiated_bases import attach_instantiated_bases
@@ -153,6 +152,9 @@ from .extract.headers.clang.redeclarations import RedeclarationIdentity
 from .extract.headers.clang.return_type import (
     return_type as _return_type,  # noqa: F401  (compatibility re-export)
 )
+from .extract.headers.clang.template_decl_walk import (
+    FUNCTION_NODE_KINDS as _FUNCTION_NODE_KINDS,
+)
 from .extract.headers.clang.template_param_indexes import (
     TemplateParamIndexes,
     build_template_param_indexes,
@@ -161,7 +163,7 @@ from .extract.headers.clang.type_identity import TypeIdentityIndex
 from .extract.headers.clang.typedefs import (
     declared_typedef_facts as _declared_typedef_facts,
     typedef_abi_facts as _typedef_abi_facts,
-    typedef_underlying as _typedef_underlying,
+    typedef_targets,
 )
 from .extract.headers.clang.var_alignment import (
     clang_var_alignment_bits,
@@ -802,6 +804,7 @@ class _ClangAstParser:
                 scope_path=scope_path,
                 template_param_kinds=template_param_kinds,
                 template_type_param_names=template_type_param_names,
+                typedefs_before=len(self._typedefs),
             )
         )
 
@@ -917,13 +920,9 @@ class _ClangAstParser:
         self._ensure_header_evidence()
         variables: list[Variable] = []
         aggregates = variable_embedded_aggregates(
-            self._records,
-            self._variables,
-            lambda field: _clang_records._bitfield_width(field, _evaluated_int_value)[
-                0
-            ],
+            self._records, self._variables, self._bit_width
         )
-        align = variable_alignment(self._variables, self._typedefs, self.builtin_abi)
+        align = variable_alignment(self._typedefs, self._records, self.builtin_abi)
         redeclared = RedeclarationIdentity()  # out-of-line static member def
         for entry in self._variables:
             node = entry.node
@@ -945,41 +944,20 @@ class _ClangAstParser:
             raw_mangled = node.get("mangledName")
             # Darwin decoration stripping also uses this linkage evidence.
             #
-            # The plain `raw_mangled == name` case stays UNGATED -- it
-            # holds on every platform for a plain-C declaration clang
-            # mangles as its own bare name, with no leading-underscore
-            # stripping involved at all. The Darwin-gated `symbol_
-            # candidates` de-prefixing is a SEPARATE, additional fallback
-            # layered on top: a genuinely plain-C compilation unit has no
-            # `LinkageSpecDecl` at all, so `entry.extern_c` never becomes
-            # True for it, and Darwin's linker prepends a leading
-            # underscore to clang's own `mangledName` that castxml's own
-            # "pure" convention never carries. `entry.scope` gates that
-            # fallback the same way `entry.extern_c`/`raw_mangled == name`
-            # already implicitly are for a real extern-"C" block, which
-            # also preserves a genuine, distinct `asm("_foo")` label's
-            # own identity: see `functions.parse_functions`'s comment for
-            # the full multi-round account of why each gate is load-
-            # bearing. ALSO gated on NOT (`has_asm_label` AND `self._is_cxx`)
-            # (Codex review, fresh evidence, two rounds, mirroring the
-            # identical fix in `functions.parse_functions`): a single-
-            # underscore explicit `asm("_foo")` label is exactly as
-            # `symbol_candidates`-matchable as genuine extern-C decoration,
-            # and in C++ mode it still reached `entity_id_for_variable`'s
-            # `is_extern_c` branch even though the mangled name itself
-            # stays preserved -- but a plain-C `asm(...)` label carries no
-            # such implication (C has no mangling to override), so an
-            # unconditional gate wrongly forced a genuinely plain-C
-            # declaration down the mangled-identity path, breaking
-            # self-comparison of an unchanged plain-C header.
+            # See `functions.parse_functions` for the C++ gates. In C every
+            # variable has C linkage, whatever linker name a label gives it.
             has_asm_label = _clang_context.has_explicit_asm_label(node)
-            is_extern_c = entry.extern_c or _macho.is_c_linkage_mangling(
-                raw_mangled,
-                name,
-                self._target_triple,
-                unscoped=not entry.scope,
-                has_asm_label=has_asm_label,
-                is_cxx=self._is_cxx,
+            is_extern_c = (
+                entry.extern_c
+                or not self._is_cxx
+                or _macho.is_c_linkage_mangling(
+                    raw_mangled,
+                    name,
+                    self._target_triple,
+                    unscoped=not entry.scope,
+                    has_asm_label=has_asm_label,
+                    is_cxx=self._is_cxx,
+                )
             )
             mangled = _macho.strip_darwin_itanium_decoration(  # see its docstring
                 raw_mangled,
@@ -992,7 +970,7 @@ class _ClangAstParser:
             if not mangled:
                 continue
             type_name = _qualtype(node)
-            lookup = _clang_context.export_lookup(mangled, name)
+            lookup = _clang_context.export_lookup(mangled, name, has_asm_label)
             bound = bind_export(lookup, self._exports)
             variables.append(
                 variable := Variable(
@@ -1000,8 +978,10 @@ class _ClangAstParser:
                     mangled=mangled,
                     type=type_name,
                     type_abi_fact=clang_var_type_abi_fact(node, self.builtin_abi),
-                    # The shared binding rule (extract/header_binding.py).
-                    visibility=bound.visibility,
+                    type_identities_fact=self._type_identities.resolve(
+                        type_name, entry.scope
+                    ),
+                    visibility=bound.visibility,  # extract/header_binding.py
                     **bound.surface_facts("clang"),
                     is_const=is_const_variable(node, type_name),
                     access=self._access_level(entry.access),  # castxml parity
@@ -1011,9 +991,7 @@ class _ClangAstParser:
                     source_location=self._source_location(entry),
                     alignment_bits=align(node),
                     deprecated=_clang_deprecated_message(node),
-                    # See Variable.is_static's own comment -- mirrors
-                    # `parse_functions`'s identical `storageClass ==
-                    # "static"` read on the AST-JSON node.
+                    # See Variable.is_static's own comment.
                     is_static=node.get("storageClass") == "static",
                     embedded_aggregate=aggregates.get(id(node)),
                     explicit_instantiation_fact=self.explicit_instantiations.get(
@@ -1196,9 +1174,14 @@ class _ClangAstParser:
 
     def parse_typedefs(self) -> dict[str, str]:
         return attributed(
-            (name, _typedef_underlying(entry.node) or "?", entry.file or "")
-            for entry, name in self._named_typedefs()
+            (n, target, e.file or "") for e, n, target in self._typedef_targets()
         )
+
+    def _bit_width(self, field: dict[str, Any]) -> int | None:
+        return _clang_records.bit_width(field, _evaluated_int_value)
+
+    def _typedef_targets(self) -> list[tuple[_Decl, str, str]]:
+        return typedef_targets(self._named_typedefs(), self._records, self._bit_width)
 
     def _named_typedefs(self) -> list[tuple[_Decl, str]]:
         """``(decl, bare name)`` for every named, non-builtin typedef."""
@@ -1216,8 +1199,7 @@ class _ClangAstParser:
         a member typedef whose bare spelling collides across classes.
         """
         return attributed(
-            (self._qualified(e), _typedef_underlying(e.node) or "?", e.file or "")
-            for e, _name in self._named_typedefs()
+            (self._qualified(e), t, e.file or "") for e, _, t in self._typedef_targets()
         )
 
     def parse_typedef_entity_ids(self) -> dict[str, EntityId]:

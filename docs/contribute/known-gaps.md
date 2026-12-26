@@ -81,6 +81,12 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 `false-clean` — the class's size and vtable findings still make the verdict `BREAKING`, but no finding names the moved method. [Full write-up](known-gaps/a-virtual-s-moved-slot-is-not-reported-when-headers-are-given.md)
 <!-- canary: tests/test_vtable_inherited_destructor_slot.py::test_a_slot_moved_by_a_new_primary_base_is_named_only_without_headers -->
 
+#### Debug information alone misses some class facts
+
+**Status (2026-12-25): OPEN.** GCC describes a class whose vtable a library does not emit only by a declaration, and DWARF does not record that a class is `final`.
+`false-clean` — without headers, an override of a second base's virtual that adds a slot to such a class is not reported, and a virtual appended to a `final` class stays `BREAKING`. [Full write-up](known-gaps/debug-information-alone-misses-some-class-facts.md)
+<!-- canary: tests/test_reach_layout_lanes.py::test_a_lane_without_the_evidence_differs -->
+
 #### A changed deduced result of an `extern template` instance is graded as a changed body (2026-12-25)
 
 **Status (2026-12-25): OPEN, narrow.** `extern template struct A<int>;` stays, and the body of its member `auto get()` returns `double` where it returned `int`. An old client reads the wrong register. The finding is `template_body_changed`, a risk. Clang deduces the result of an instance only when something uses it, its symbol does not state it, and CastXML lists no such instance, so neither header reader has the two types. Closing it needs a probe that asks the compiler for the type of a call on each instance the headers declare `extern`. Owner: `extract/headers/clang/template_instances.py`.
@@ -154,10 +160,15 @@ dependency walk and debug roots to every member. No open gap remains.
 **Status (2026-11-08): OPEN.** `int touch() volatile;` mangles as `_ZNV...` and DWARF (generation 45) records `is_volatile=True`, but the castxml header lane records `is_volatile=False`, so a dropped or added `volatile` on a method is seen only through the mangled-name change (`func_removed` + `func_added`), not `func_cv_changed`. Owner: `extract/headers/castxml/functions.py`.
 <!-- no-canary: needs castxml; tests/test_dwarf_member_functions.py compares the castxml lane on const/static/virtual only for this reason -->
 
-#### Clang cannot resolve every template parameter type identity (2026-11-09)
+#### Clang cannot complete a template-id whose omitted default is not an integer (2026-11-09)
 
-**Status (2026-11-11): PARTIAL.** Extractor generation 52 records Clang function-slot identities for named records and enums through scoped aliases and namespace imports, declining ambiguous lookup. Implicit template specializations can still lack a resolvable identity and record layout. `compare/parameter_replacement.py` pairs a header-declared function whose written parameter spelling is unchanged but resolves to a different type (`V scale(V, float)` with `using V = basic_vec<float>` whose default width changed) by reading `Param.type_identities_fact` and the record layouts it names. The castxml backend collects those identities; the clang backend can still record this template instance as `not_collected`, so under `ABICHECK_AST_FRONTEND=clang` that pair stays `func_removed` + `func_added` (verdict right, kind wrong). A *rewritten* signature (`add(int, int)` -> `add(int, int, int)`) pairs on both backends: without identities its spelling is read. Closing it needs the clang backend to record each parameter's resolved record/enum identities. `wrong-kind` on clang. Owner: `extract/headers/clang/`.
-<!-- canary: tests/test_header_param_change_pairing_integration.py::test_clang_kept_spelling_default_argument_change_stays_unpaired -->
+**Status (2026-12-25): NARROWED.** `extract/headers/clang/completed_template_ids.py` completes a written `V<float>` to `V<float, 4>`, the specialization its integer or `bool` default names, so a changed default is compared at every function, variable and field slot. A default of an enum, pointer or dependent type has no spelling in clang's AST JSON (a bare number, or nothing), and a default spelled through a constant is left unresolved when the header also names a second specialization with the same leading arguments. A class-type default is elided from the record's own name (`Bx<int>`), which other lookups join on, so a changed tag class that leaves the layout alone (`class A = a1` -> `a2`, empty and unused) is not followed either; one that changes the layout is, through the record. Then a kept parameter spelling stays `func_removed` + `func_added` (verdict right, kind wrong), and a kept return spelling reports only `template_param_default_changed`. The castxml backend resolves all of them. `wrong-kind` and, for a return slot, `under-called` on clang. Owner: `extract/headers/clang/`.
+<!-- canary: tests/test_header_param_change_pairing_integration.py::test_clang_leaves_an_enum_default_unresolved -->
+
+#### With castxml a private nested class of an uninstantiated template is not compared (2026-12-25)
+
+**Status (2026-12-25): OPEN.** CastXML writes no record for `template <class T> struct Box { ... private: struct In { T a; }; In i; };` when nothing in the headers instantiates `Box`. The pattern rows both backends share (`extract/headers/clang/template_head_rows.py`) cover public nested classes only, so a field added to `In`, which grows every `Box<T>` a caller instantiates, reads `NO_CHANGE` with castxml; clang reports it from its own pattern record. Closing it needs a layout-only row: a caller cannot name `In`, so its removal or its members' names are not findings. `false-clean` on castxml. Owner: `extract/headers/clang/`, `compare/template_class_patterns.py`.
+<!-- canary: tests/test_template_contract_integration.py::test_castxml_misses_a_private_nested_class_of_a_pattern -->
 
 #### The typed `compare()` route omits `exported_not_public` that the CLI reports for the same catalog case (2026-11-08)
 
@@ -171,10 +182,9 @@ dependency walk and debug roots to every member. No open gap remains.
 **Status (2026-12-24): OPEN, narrow.** Clang's AST JSON gives a template template argument no name, so `Q<D>` (`template <template <class> class C> struct Q`) has no spelling, and neither `extract/headers/clang/named_specializations.py` nor `clang/explicit_specialization_records.py` records it. A field added to `Q` is reported on the pattern (`type_field_added`), without the size and offset findings castxml gives for `Q<D>`. Closing it needs the argument from another source (a later clang names it, or the written type of the use). `wrong-kind` on clang. Owner: `extract/headers/clang/`.
 <!-- canary: tests/test_castxml_specialization_completion.py::test_a_template_argument_specialization_is_not_laid_out_by_clang -->
 
-#### The clang record-layout pass leaves unnameable records and alias-template arrays to DWARF (2026-11-04)
+#### The clang record-layout pass leaves unnameable records to DWARF (2026-11-04)
 
-**Status (2026-11-05): PARTIAL.** Residuals of the closed clang-layout gap ([archive](archive/known-gaps-closed.md)). Since extractor generation 39 the built-in pass (`extract/headers/clang/record_layout_dump.py`) probes C headers too (as `struct N`, `union N` and a typedef name), sizes empty records, and gives unnamed member aggregates' fields their offsets; the catalog-wide castxml-oracle harness (`tests/test_family_f8_catalog_backend_parity.py`) pins every case. It still only lays out records a `sizeof` can name, so a private nested record or an unnamed record still depends on DWARF for its size and offsets. A field declared as an array of an alias-template specialization (`pimpl<Impl> m[2]`) keeps its written spelling: clang's field spelling carries no desugared element type, so a retargeted alias is not reported as `type_field_type_changed` (`records.alias_template_target`). Under castxml, case85 reports `func_visibility_changed` plus `internal_template_leaks_via_public_api` where the catalog lists `func_removed`: `compare/template_instance_absence.py` reads an old instance as removed only when `explicit_instantiation_fact` proves the header spelled it (`extern template`), and castxml (0.7.0) cannot supply that fact — its `<Function>` element for an `extern template` instance, an explicit instantiation definition and an implicit instance carries the same attributes (name, context, mangled, and the primary template's `location`), and castxml rejects clang's `-ast-dump` action, so the instance reads as implicit and its export loss as `func_visibility_changed`. Closing it needs instantiation-kind evidence castxml does not emit (only an explicit specialization is distinguishable, by its own `location`). Owner: `extract/headers/castxml/` (upstream castxml).
-<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_clang_alias_template_array_field_retarget_is_not_a_field_type_change -->
+**Status (2026-12-25): PARTIAL.** Residuals of the closed clang-layout gap ([archive](archive/known-gaps-closed.md)). Since extractor generation 39 the built-in pass (`extract/headers/clang/record_layout_dump.py`) probes C headers too (as `struct N`, `union N` and a typedef name), sizes empty records, and gives unnamed member aggregates' fields their offsets; the catalog-wide castxml-oracle harness (`tests/test_family_f8_catalog_backend_parity.py`) pins every case. It still only lays out records a `sizeof` can name, so a private nested record or an unnamed record still depends on DWARF for its size and offsets. Under castxml, case85 reports `func_visibility_changed` plus `internal_template_leaks_via_public_api` where the catalog lists `func_removed`: `compare/template_instance_absence.py` reads an old instance as removed only when `explicit_instantiation_fact` proves the header spelled it (`extern template`), and castxml (0.7.0) cannot supply that fact — its `<Function>` element for an `extern template` instance, an explicit instantiation definition and an implicit instance carries the same attributes (name, context, mangled, and the primary template's `location`), and castxml rejects clang's `-ast-dump` action, so the instance reads as implicit and its export loss as `func_visibility_changed`. Closing it needs instantiation-kind evidence castxml does not emit (only an explicit specialization is distinguishable, by its own `location`). Owner: `extract/headers/castxml/` (upstream castxml).
 <!-- canary: tests/test_known_gap_canaries_header_backends.py::test_castxml_case85_reports_visibility_change_not_removal -->
 
 #### GCC DWARF cannot tell a missing alignment specifier from one spelled only on a definition (2026-11-09)
@@ -207,6 +217,13 @@ dependency walk and debug roots to every member. No open gap remains.
 
 `false-positive` — a clang-side enum parameter retype between ABI-identical types is not downgraded (the typedef'd return slot was fixed in generation 55); castxml snapshots are unaffected. [Full write-up](known-gaps/clang-leaves-enum-and-typedef-slots-without-a-type-abi-fact.md)
 <!-- canary: tests/test_default_install_fact_invariants.py::test_clang_leaves_enum_slots_without_an_abi_fact -->
+
+#### An unnamed record keeps no offsets, and a few declarations of one are still read by name (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Every producer records the members of an unnamed record as kind, order, types and bit widths, which decides every reorder, retype, addition and removal; the resolved type of the slot decides an edit that moves members without another declaration. clang does not print the value of `aligned` or `#pragma pack`, so such an edit is not seen from clang headers alone. One CastXML limit remains beside it.
+
+`false-clean` — an alignment attribute or pack pragma on an unnamed record is not compared from clang headers alone; CastXML in C drops the members of a named record that only a pointer member reaches. The other residuals keep a finding. [Full write-up](known-gaps/unnamed-records-keep-no-offsets.md)
+<!-- canary: tests/test_unnamed_declarations.py::test_clang_does_not_state_a_pack_pragma -->
 
 #### The standing-inventory headline folds observed compatible findings into one clause (2026-10-28)
 
@@ -286,26 +303,12 @@ current emitter, which is unchanged.
 `false-clean` — a binary break of a program built before reads as a source break.
 <!-- canary: tests/test_replaced_declaration.py::test_a_member_in_the_place_of_another_reads_as_a_rename -->
 
-#### A pointer to an alias that means another type is not seen by CastXML (2026-12-25)
-
-**Status (2026-12-25): OPEN, narrowed.** `p::T *at()` that becomes `q::T *at()`, with `T` an `int` in `p` and a `long` in `q`, is printed as `T*` on both sides by CastXML, and for a pointer or a reference to a fundamental type it records only the size of the address. Clang reports the change as breaking. The fundamental type cannot go into `type_identities_fact`: its readers take a stated identity for a record or an enum, and a respelled `int *` then reads as another type (tried and reverted on 2026-12-25; eight tests of respellings failed). It needs a fact of its own for the pointee. Owner: `extract/headers/castxml/abi_fundamental.py`.
-<!-- canary: tests/test_one_spelling_two_types.py::test_canary_a_pointer_to_an_alias_that_castxml_prints_without_its_scope -->
-
-`false-clean` — one backend misses a retyped pointee when the alias keeps its spelling.
-
 
 #### Two client uses that an operator for another class can break are not reported (2026-12-25)
 
 **Status (2026-12-25): OPEN, narrowed.** A second `operator==` in a namespace that takes only classes no operand of the first converts to is a plain addition. Two uses still notice it: `auto *f = &operator==;` becomes ambiguous, and so does `x == x` when a class declared by the client derives from, or converts to, both classes. Neither use is visible in the library's headers, and reporting every such addition would flag each new class that has an operator. CastXML also writes an inline `A(...)` as `A()`, so a class it converts from is not seen when no export names the constructor. A class template of the library that converts to both classes is read on both backends since 2026-12-25. Owner: `abicheck/compare/operator_operands.py`.
 `false-clean` — a source break in an unusual client reads as compatible.
 <!-- canary: tests/test_operator_operands.py::test_a_client_class_of_both_types_is_not_reported -->
-
-
-#### From debug information alone, a pointer to a respelled typedef reads as another type (2026-12-25)
-
-**Status (2026-12-25): OPEN.** `int take(id_type *v)` respelled as `int take(unsigned *v)`, with `typedef unsigned id_type;`, is one type. Two DWARF dumps without headers report `func_params_changed`, `BREAKING`; a result, a variable and a value parameter respelled the same way are judged right, and so are snapshots that hold headers. The compiler leaves the unused typedef out of the new debug information, so only the old side can resolve the name. Owner: `compare/function_signature.py`.
-`false-positive` — a respelling fails a binary-only comparison.
-<!-- canary: tests/test_binary_depth_typedefs_integration.py::test_canary_a_pointer_to_a_respelled_typedef_from_debug_info -->
 
 
 #### Stripped ELF misses loss of a public C++ base path
@@ -331,6 +334,12 @@ and exception-handler behavior with identical export names.
 
 **Status (2026-11-04): OPEN.** Since ADR-079 (#1914) every binary dump writes the `binary` section's `abicheck.export_read` extension fact (`{}` when every export table was read completely). Absent means `unrecorded`, so the writer cannot leave it out. A snapshot loaded from disk keeps the fact in `WireExtensions.header_extras`, and `storage/wire_extensions.flattening_loses` counts any header extra as lossy, so `snapshot_to_dict` refuses every reloaded binary snapshot written since ADR-079 (an older one without another carrier still flattens). Since extractor generation 49 a dump that read DWARF also writes the `debug` section's `abicheck.cu_stack_protector` census, so the refusal names both sections. The frozen gen35 extractor corpus is the first fixture to carry the fact. Its flat-document differentials (`test_snapshot_section_decode.py`, `test_snapshot_lazy_decode.py`) assert that refusal and compare every other observed value, until the flat document can carry an understood extension fact, or `flattening_loses` exempts one the flat path can round-trip. Owner: `storage/wire_extensions.py`, `storage/extension_facts.py`.
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_reloaded_binary_snapshot_refuses_to_flatten -->
+
+#### Some C declaration facts stay unknown in a header-only lane (2026-12-25)
+
+**Status (2026-12-25): PARTIAL.** CastXML writes no `asm("...")` label and no attribute for a C function, so its lane takes them from clang; without clang on `PATH` they are not compared. The clang lane derives a variable's alignment from its type for builtins, arrays, pointers, typedefs and plain records. For a packed record, a record with a bit-field, base class or virtual function, a template instance and an enum it is unknown, so an `aligned` attribute added to such a variable is not compared there; CastXML reports it.
+`false-clean` — an attribute change on such a declaration is missed by the lane named.
+<!-- canary: tests/test_c_declaration_facts_by_lane.py::test_alignment_of_an_enum_is_unknown_to_clang -->
 
 #### A cached header parse does not see a newly reachable system header that its depfile never named (2026-11-01)
 
@@ -612,6 +621,35 @@ extraction profile, compared on both sides.
 
 ### False-positive risk
 
+#### An export declared in an included header still reads as undocumented (2026-12-25)
+
+**Status (2026-12-25): OPEN.** `-H lib.h`, where `lib.h` includes `api/a.h`, no longer demotes findings on what `api/a.h` declares (ADR-024, 2026-12-25 amendment). The separate export accounting (`buildsource/export_account_decision.py`) counts only `PUBLIC_HEADER` declarations as documentation, so it still gives `exported_not_public` for those exports, and a declaration moved from `lib.h` into `api/a.h` gives a new one. Reading every `UNKNOWN` origin as documentation is wrong: a dependency header reached through a compile-only `-I` root has the same origin, and a re-exported dependency symbol is what the check looks for. A fix needs the snapshot to keep the reason for `UNKNOWN`.
+`false-positive` — a risk finding (exit 0) on a header split that changes nothing for a client. `--include` with the header root avoids it.
+<!-- canary: tests/test_included_header_ownership.py::test_a_split_header_reads_as_undocumented -->
+
+#### A header in a system directory is not placed by the header that includes it (2026-12-25)
+
+**Status (2026-12-25): OPEN.** For `-H /usr/include/lib.h` that includes `/usr/include/lib/a.h`, the second header classifies as `SYSTEM_HEADER`, so breaks of the exports it declares are demoted and its macros are not inventoried. Its path alone does not separate it from a dependency's header, and standard library templates that the library exports have the same origin. Pass the header directory (`-H /usr/include/lib`) as well.
+`false-clean` — an installed umbrella header hides changes in the headers it includes.
+<!-- no-canary: needs headers installed under a real system prefix; tests do not write there -->
+#### Some equal header values are still compared by their spelling (2026-12-25)
+
+**Status (2026-12-25): OPEN.** Integral constants and whole template defaults are compared by value. A class-type constant and a project's own dependent alias are compared as text.
+`false-positive` — an equal respelling of one of these reads `API_BREAK`. [Full write-up](known-gaps/some-equal-header-values-are-compared-by-spelling.md)
+<!-- canary: tests/test_known_gap_canaries_header_values.py::test_equal_values_that_are_compared_as_text -->
+
+#### A type changed together with a new symbol version still gates as a break (2026-12-25)
+
+**Status (2026-12-25): PARTIAL.** A changed function signature is a source break when the new library keeps the old default version (`f@V1` beside `f@@V2`) as a provably different function (`compare/retained_versions.py`). A layout change of a type, and a versioned variable, keep their own grade: no fact links the type to the version that uses it. Two versions that match in size, address alignment and code also keep the break, because the export table records no address.
+`false-positive` — a record that only `f@@V2` uses in its new layout reads `BREAKING`.
+<!-- canary: tests/test_retained_symbol_versions.py::test_a_type_behind_a_new_version_keeps_its_break -->
+
+#### An inline variable without `const` is not known to be header-only (2026-12-25)
+
+**Status (2026-12-25): OPEN.** The snapshot does not record `inline` on a variable, so an unexported mutable `inline` object cannot be told from an `extern` one the library owes.
+`false-positive` — its retype reads `BREAKING` although every client owns its copy. [Full write-up](known-gaps/an-inline-variable-without-const-is-not-known-to-be-header-only.md)
+<!-- canary: tests/test_known_gap_canaries_header_values.py::test_an_unexported_inline_variable_keeps_its_binary_grade -->
+
 #### A Mach-O weak copy of a C++ runtime symbol is not bound by its weak flag, so it gates as a name-only finding (2026-11-19)
 
 **Status (2026-11-19): OPEN.** A name-only runtime match is excluded from contract only when a snapshot carries a symbol table (ADR-089 A8). A Mach-O snapshot has no ELF table, so a removed `std::`/`__gnu_cxx::` weak copy keeps gating at partial assurance (`toolchain_runtime_name_unbound`) even when its `N_WEAK_DEF` / weak-definition export flag marks it as a copy every consumer instantiates itself. The contract path does not read the Mach-O weak flags (`model/macho_facts.py`), so the binding that would exclude it is not used. The result is an over-severe gating finding on macOS, not a missed break. Owner: `policy/contract_toolchain_origin.py` with the Mach-O export read in `extract/`.
@@ -633,6 +671,23 @@ extraction profile, compared on both sides.
 
 **Status (2026-11-09): OPEN.** `using V = fakevec::vec<float>;` held by a public struct field, rebuilt so the alias names `basic_vec<float, avx512_tag>` instead of `basic_vec<float, avx2_tag>` (same size, alignment and members; no exported function takes `V`), reads `typedef_base_changed` (BREAKING) on `V` under both the header lane and, since extractor generation 45 records namespace-scope functions and the typedefs they reach, the DWARF-only lane. The struct's layout and every exported mangling are unchanged, so the release is compatible with risk. A retarget whose old and new targets are distinct record identities is gated whatever their layout; telling a layout-identical retarget from one a consumer's code would observe needs the record layouts the snapshot already holds. `false-positive`. Owner: `compare/` typedef detector and `policy/` classification.
 <!-- canary: tests/test_dwarf_dependency_scope_integration.py::test_a_field_only_alias_retarget_does_not_gate -->
+
+#### An attribute on a typedef hides what the typedef names (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrowed.** Every producer now records the type each declaration slot names (`abicheck.resolved_slot_types`), so a respelling through a plain alias is no change. An alias with one `aligned(N)` also records its alignment (slot `alignment`), so gaining, losing or changing it is `type_alignment_changed` in every lane. What stays unrecorded is `address_space`, `may_alias`, a bare `aligned`, and for CastXML an alignment written as an expression (`aligned(1 << 6)`), because only the attribute's text is read there. A typedef with any attribute that is not inert records no type, so a respelling through it stays `func_params_changed`, and one of the unrecorded attributes added to an alias that both sides spell the same way gives no finding. CastXML also omits `address_space` from a directly spelled pointee (GCC ignores it for C on x86-64). Clang writes the alignment of a typedef into DWARF only from version 5, so in its DWARF 4 output a slot that names a typedef stays judged by its spelling. Owner: `extract/headers/`, `extract/dwarf_slot_types.py`.
+`false-positive` on a respelling with the same attribute, `false-negative` on an unrecorded attribute added to an unchanged alias.
+<!-- canary: tests/test_known_gap_canaries_header_backends.py::test_a_bare_aligned_added_to_an_alias_reads_as_no_change -->
+
+#### A C record placed in reserved bytes is unproven without headers (2026-12-25)
+
+**Status (2026-12-25): OPEN.** `int reserved[4]` that becomes a named field of the same bytes is `used_reserved_field` when the new field needs no construction and travels in the same registers. For a nested record that takes a record known to be C or trivially copyable. A header parse states the language; a debug-only snapshot does not carry it, so `struct pair p` in the reserved bytes of a C library stays `type_field_removed`. The scalar, pointer and array forms are proven in every lane. Owner: `compare/reserved_space.py`; closing it needs the unit language from DWARF on the snapshot.
+`false-positive` — a compatible use of reserved bytes reads `BREAKING` from debug information alone.
+<!-- canary: tests/test_common_data_edit_clients.py::test_a_record_in_reserved_bytes_is_a_break_without_headers -->
+
+#### CastXML does not say which inline namespace a type is in (2026-12-25)
+
+**Status (2026-12-25): OPEN, producer limit.** CastXML gives a type declared in an inline namespace the context of the enclosing namespace. When a result moves from `v1::T *` to `v2::T *` because `inline` moved from `v1` to `v2` and both stay declared, both sides read `T *` and the CastXML lane reports no change of the result. The mangled name shows it for parameters, and Clang and DWARF show it everywhere. Owner: `extract/headers/castxml/`.
+<!-- no-canary: the fact is absent from the producer's document -->
 
 #### An `-O2` rebuild of a C++ library that uses `std::string` reads as a risk on gcc, or a break on MinGW (2026-11-08)
 
@@ -684,15 +739,21 @@ A GCC 14 MinGW cross-build confirmed that a client linked to the old DLL's expor
 
 #### type_base_changed declines on incomplete bases facts but still fires on a PRESENT-but-empty capture gap
 
-**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** The vtable half is fixed. compare/base_class_diff.py:36-71 diff_bases now gates bases_fact/virtual_bases_fact through compare_facts and declines when a side is NOT_COLLECTED/FAILED/PARTIAL. A PRESENT-but-empty capture gap can still fabricate type_base_changed, as the entry describes.  
+**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** The vtable half is fixed. compare/base_class_diff.py:36-71 diff_bases now gates bases_fact/virtual_bases_fact through compare_facts and declines when a side is NOT_COLLECTED/FAILED/PARTIAL. A PRESENT-but-empty capture gap can still fabricate type_base_changed, as the entry describes. The one shape a header scan produced is closed (2026-12-25): CastXML records a system class-template specialization the header only names as opaque with an empty base list, and `compare/template_instance_absence.py` no longer compares it with the complete one.  
 `false-positive` — `type_base_changed` now declines on NOT_COLLECTED/FAILED/PARTIAL bases facts, but a PRESENT-but-empty capture gap still fabricates the finding. [Full write-up](known-gaps/type-base-changed-declines-on-incomplete-bases-facts-but-still.md)
-<!-- no-canary: needs a PRESENT-but-empty bases capture that no current extractor produces; only a hand-built snapshot shows it -->
+<!-- no-canary: needs a PRESENT-but-empty bases capture of a complete record, which no current extractor produces; only a hand-built snapshot shows it -->
 
 #### Type reachability (direct vs. transitive stdlib references) — computed and wired into `diff_types.py`'s RecordType-based detectors; enum/typedef paths remain unwired
 
-**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** type_reachability.py is wired into the RecordType detectors (diff_types_surface.py and others), but the diff_types.py:1113-1118 enum paths still call _is_non_abi_surface_type(e.name) directly, as the entry says.  
+**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** type_reachability.py is wired into the RecordType detectors (diff_types_surface.py and others), but the enum paths of diff_types.py still call _is_non_abi_surface_type(e.name) directly, as the entry says. Presence no longer depends on it (2026-12-25): `compare/dependency_presence.py` keeps a record, enum or typedef a system header declares out of the added and removed findings.  
 `false-positive` — Direct-vs-transitive stdlib reachability is wired into the `RecordType` detectors only; enum and typedef paths still use the bare-name non-ABI-surface check. [Full write-up](known-gaps/type-reachability-direct-vs-transitive-stdlib-references.md)
 <!-- no-canary: internal code path (enum detectors call the name heuristic directly); no reduced input shows a different answer -->
+
+#### A system typedef only one DWARF side mentions still reads as removed or added (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** Whether the library uses `uint32_t` is not whether it declares it, so the header lanes no longer report such a typedef when its last use goes (`compare/dependency_presence.py`, from the origin the front end records). A DWARF-only snapshot records no declaring header for a typedef, and the name alone does not prove who declares it, so the finding stays, as RISK. Closing it needs `DW_AT_decl_file` read for typedefs and mapped to a header origin.  
+`false-positive` — `size_t n` respelled to `unsigned long n` adds a `typedef_removed` risk finding under DWARF alone; the exit code is 0.
+<!-- no-canary: reported as RISK by design while the origin is unread; nothing gates on it -->
 
 #### Closure-parameterized non-ctor functions still churn (func_params_changed) on lambda line shifts; '?' ctor param unexplained
 
@@ -957,11 +1018,21 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 <!-- canary: tests/test_pe_noheader_export_identity.py::test_canary_lld_undecorated_i686_stdcall_leaf_is_not_decoded -->
 
+### Moves and private members the headers do not prove harmless (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** `compare/retained_names.py` and `policy/unused_private_members.py` keep a finding whenever the header facts leave a doubt, so these compatible edits are still reported as `API_BREAK` or `BREAKING`: an inline method pulled up to a virtual or template base, or to a base whose class name several namespaces declare; on CastXML, an inline function moved to a sibling namespace when a parameter type is found only in its old one, because CastXML spells the type without its scope; and a private member whose name also appears as a word in a declaration or inline body of its own class, of a class nested in it or of a friend. In the other direction, a class moved to another namespace takes argument-dependent lookup of unconstrained templates left behind (`template<class T> bool operator==(T, T)`) with it, and that source break is not reported; functions and templates that name the class in a parameter are. Without headers, a renamed or moved name that has no symbol is not visible at all. When a namespace version is kept beside a new inline one, an inline function outside of it that takes the versioned type by name is still reported as `INLINE_NAMESPACE_VERSION_BUMPED`, although every old caller compiles and nothing was exported.
+<!-- no-canary: the reported edits are conservative answers, and the template case has no finding to pin before a detector for unconstrained templates exists -->
+
+### A dropped `friend class` of a class that stayed (2026-12-25)
+
+**Status (2026-12-25): OPEN, narrow.** `struct S { friend struct Peer; private: int x; };` that loses the friend declaration refuses a client that defines `Peer`. The source name table records the grant (`FRIEND` rows), and a class that moved is an API break without it (`compare/offered_names.py`), but no finding exists for a class that stayed: `CLASS_TEMPLATE_FRIEND_REMOVED` is about class templates, and most befriended classes that a header only declares are the library's own, which the headers cannot tell. A report needs a change kind with a risk default and an ADR-093 classification.
+
+<!-- canary: tests/unit/compare/test_kept_uses.py::test_canary_a_dropped_friend_class_in_place_is_silent -->
+
 ### Wrong answers on real library releases (2026-12-25)
 
-**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/release-edits/held-out/END-TO-END.md)) showed these. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name; with CastXML, a deleted copy constructor that becomes defaulted reads as `public_reachability_changed`.
+**Status (2026-12-25): OPEN.** Comparing 78 pairs of released libraries ([study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/release-edits/held-out/END-TO-END.md)) showed this. With CastXML, an exported member function reads as `func_became_inline` when the class gets an inline member template of the same name.
 <!-- canary: tests/test_real_release_gap_canaries.py::test_a_member_template_makes_its_sibling_look_inline -->
-<!-- canary: tests/test_real_release_gap_canaries.py::test_a_copy_constructor_that_works_again_reads_as_newly_public -->
 
 ### Real library releases that are compared badly or not at all (2026-12-25)
 
@@ -974,7 +1045,7 @@ Approaches that were tried, measured or reviewed and did not help. Their value i
 
 | Approach | Measured result | Evidence caveat | Write-up |
 |---|---|---|---|
-| Demote a vanished weak/vague-linkage export (`Function.is_inline`, then COMDAT membership) | Both proved a fact about the library's build, not that consumers own a copy; `extern template` breaks the second. Reverted twice. | — | [Linkage-blind removal — attempted twice, reverted twice. The evidence keeps proving something adjacent to the invariant](known-gaps/linkage-blind-removal-attempted-twice-reverted-twice-the.md) |
+| Demote a vanished weak/vague-linkage export (`Function.is_inline`, then COMDAT membership) | Both proved a fact about the library's build, not that consumers own a copy; `extern template` breaks the second. Reverted twice. A header fact that a client has the body replaced both (write-up, last section). | — | [Linkage-blind removal — attempted twice, reverted twice. The evidence keeps proving something adjacent to the invariant](known-gaps/linkage-blind-removal-attempted-twice-reverted-twice-the.md) |
 | Treat a symbol the new binary still exports as not removed, with no declaration gate | Silences a plain function the header dropped while the binary still exports it (`ns::bar`), a real API removal that reports `func_removed` today. The gate on the primary template's declaration is what keeps it. | — | [Class-template specialization a new header stops enumerating (narrowed)](known-gaps/class-template-specialization-members-a-new-header-stops-enumerating.md) |
 | Demote stdlib closure instantiations as "unnameable" | Source nameability is not ABI compatibility; the fix was also dead code for its ELF-only case. Reverted. | — | [A third instance of the same shape (code-review report item 3): demoting a stdlib closure instantiation as "unnameable" — attempted, reverted](known-gaps/a-third-instance-of-the-same-shape-code-review-report-item-3.md) |
 | Per-finding evidence-provider downgrade for header-only layout findings | The suspected misattribution does not occur on either header backend; no fix applied. | Premise did not reproduce | [Evidence-provider model — investigated, found not to reproduce as described; no fix applied](known-gaps/evidence-provider-model-investigated-found-not-to-reproduce-as.md) |

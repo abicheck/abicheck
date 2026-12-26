@@ -25,6 +25,7 @@ from .compare.exported_by_mangled import (
     dual_abi_function_churn,
 )
 from .compare.inline_namespace_move import inline_namespace_moves
+from .compare.named_inline_members import respelled_members
 from .compare.platform_export_delta import (
     both_export_tables_read as _both_export_tables_read,
     declared_export_names as _declared_export_names,
@@ -1410,16 +1411,15 @@ def _diff_dwarf(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     o_structs, n_structs = _abi_types(o_structs), _abi_types(n_structs)
     o_enums, n_enums = _abi_types(o_enums), _abi_types(n_enums)
 
-    filtered_old = DwarfMetadata(
-        structs=o_structs, enums=o_enums, has_dwarf=o.has_dwarf
-    )
-    filtered_new = DwarfMetadata(
-        structs=n_structs, enums=n_enums, has_dwarf=n.has_dwarf
+    filtered_old, filtered_new = (
+        DwarfMetadata(structs=structs, enums=enums, has_dwarf=meta.has_dwarf)
+        for structs, enums, meta in ((o_structs, o_enums, o), (n_structs, n_enums, n))
     )
 
-    changes: list[Change] = []
-    changes.extend(diff_struct_layouts(filtered_old, filtered_new))
-    changes.extend(diff_enum_layouts(filtered_old, filtered_new))
+    changes = diff_struct_layouts(
+        filtered_old, filtered_new, respelled_members(old, new), (old, new)
+    )
+    changes += diff_enum_layouts(filtered_old, filtered_new)
     # What the header scope leaves out is recorded too, marked undeclared, so
     # the selected contract decides about it.
     changes.extend(diff_undeclared_debug_types(old, new, (struct_scope, enum_scope)))

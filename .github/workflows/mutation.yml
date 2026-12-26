@@ -34,7 +34,8 @@ on:
     # Weekly, Monday 06:11 UTC (offset from other crons to avoid contention).
     - cron: "11 6 * * 1"
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, labeled, closed]
 
 concurrency:
   # Event name spelled out explicitly rather than relied on implicitly: a PR
@@ -66,6 +67,7 @@ jobs:
   # ci.yml's former heavy-parity-gate used (integration.yml now filters at trigger
   # level, which it can because it has no label override).
   resolve:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -567,7 +569,7 @@ jobs:
     # it queue a runner just to post a misleading red check for commits
     # nobody is looking at any more. A shard that *fails* -- including one
     # stopped by its own timeout -- still reaches this job and fails it.
-    if: ${{ !cancelled() && needs.resolve.outputs.run == 'true' }}
+    if: ${{ github.event.action != 'closed' && !cancelled() && needs.resolve.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

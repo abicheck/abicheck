@@ -466,9 +466,25 @@ _ANON_TYPE_RE = re.compile(
     r"<\s*(?:unnamed|anonymous)(?:\s+(union|struct|class|enum)\b)?", re.IGNORECASE
 )
 
+#: Where a compiler saw an unnamed type (``(unnamed struct:api.h#2)``): a
+#: position among the header's unnamed declarations, so any other one moves it.
+_LOCATED_UNNAMED_RE = re.compile(
+    r"\((?:unnamed|anonymous) (struct|union|class|enum)\b.*?(?:#\d+|:\d+:\d+)\)"
+)
+
+
+#: What the name collapse below drops: ``struct {..} *p`` is not ``struct {..} p``.
+DECLARATOR_RE = re.compile(r"[*&]|\[\w*\]")
+
 
 @memoized(maxsize=65536)
-def _same_anonymous_member_type(old_type: str, new_type: str) -> bool:
+def unplaced_unnamed(spelling: str) -> str:
+    """*spelling* without the position of an unnamed type in its header."""
+    return _LOCATED_UNNAMED_RE.sub(r"<unnamed \1>", spelling)
+
+
+@memoized(maxsize=65536)
+def same_unnamed_type(old_type: str, new_type: str) -> bool:
     """True when both spellings name one anonymous member type.
 
     A reader that cannot name an unnamed struct/union/enum writes a placeholder
@@ -478,11 +494,16 @@ def _same_anonymous_member_type(old_type: str, new_type: str) -> bool:
     sides go through the anonymous-identity collapse ``diff_helpers`` already
     uses for cross-reader comparison; a real kind change still differs there
     (``<anonymous union>`` against ``<anonymous struct>``), and a change to a
-    named type is never anonymous on one side.
+    named type is never anonymous on one side. A member's unnamed type can only
+    be the one the member itself declares, so where that stands is no part of
+    it; what it holds is compared apart (``compare/embedded_aggregates.py``).
     """
+    old_type, new_type = unplaced_unnamed(old_type), unplaced_unnamed(new_type)
     if not (_ANON_TYPE_RE.search(old_type) and _ANON_TYPE_RE.search(new_type)):
         return False
-    return _normalize_type_name(old_type) == _normalize_type_name(new_type)
+    return _normalize_type_name(old_type) == _normalize_type_name(
+        new_type
+    ) and DECLARATOR_RE.findall(old_type) == DECLARATOR_RE.findall(new_type)
 
 
 @memoized(maxsize=65536)
@@ -508,9 +529,10 @@ def _field_type_genuinely_changed(
     rule above already guarantees.
     """
     del cv_facts_reliable
+    old_type, new_type = unplaced_unnamed(old_type), unplaced_unnamed(new_type)
     if canonicalize_type_name(old_type) == canonicalize_type_name(new_type):
         return False
-    if _same_anonymous_member_type(old_type, new_type):
+    if same_unnamed_type(old_type, new_type):
         return False
     if cv_qualifiers_only_differ(old_type, new_type):
         return False

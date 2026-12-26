@@ -284,17 +284,16 @@ def attribute_scoped_types(
     old_pub: Mapping[str, Function],
     type_to_funcs: dict[str, set[str]],
     type_to_mangled: dict[str, set[str]],
-    type_embeds: dict[str, set[str]],
 ) -> AmbiguousTypeNames:
     """Attribute the affected types :func:`disambiguate_type_symbols`
     labelled with a qualified spelling, by scope rather than by substring.
 
     ``diff_filtering``'s impact attribution matches an affected type's label
-    as a substring of each signature and field spelling. The header backends
+    as a substring of each signature spelling. The header backends
     spell those bare (``Ctx*``), so a qualified label matches nothing, and the
     bare label it replaced matched every namesake. Each bare mention is
-    resolved here the way C++ lookup resolves it from the function's or the
-    record's own scope instead, and recorded into the same three maps.
+    resolved here the way C++ lookup resolves it from the function's own scope
+    instead, and recorded into the same maps.
     """
     names = ambiguous_type_spellings(old, new)
     scoped = {k for k in affected_types if k in names.by_entity.values()}
@@ -304,18 +303,9 @@ def attribute_scoped_types(
         scope = function_scope(func.name, func.mangled)
         refs = [func.return_type, *(p.type for p in func.params)]
         for ref in refs:
-            # Every ambiguous mention, not only the affected ones: an
-            # ambiguous *embedding parent* is recorded qualified below, and
-            # the ancestor walk reads its users from these same maps.
-            for key in scoped_type_mentions(ref, scope, names):
-                type_to_funcs.setdefault(key, set()).add(func.name)
-                type_to_mangled.setdefault(key, set()).add(func.mangled)
-    for t in old.declarations.types:
-        scope = record_scope(t)
-        parent = "::".join(scope) if t.name in names.spellings else t.name
-        for fld in t.fields:
-            for key in scoped_type_mentions(fld.type, scope, names) & scoped:
-                type_embeds.setdefault(key, set()).add(parent)
+            for key in scoped_type_mentions(ref, scope, names) & scoped:
+                type_to_funcs[key].add(func.name)
+                type_to_mangled[key].add(func.mangled)
     return names
 
 

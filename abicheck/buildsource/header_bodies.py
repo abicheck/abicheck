@@ -27,6 +27,7 @@ toolchain header, of a function local to another body, and one the compiler wrot
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -40,6 +41,8 @@ from ..model.source_graph_coverage import (
     HEADER_HELPER_HASH_ATTR,
     joined_header_bodies,
 )
+from ..model.specialization_spelling import split_top_level
+from ..name_classification import canonicalize_type_name
 from .call_graph import (
     _FUNCTION_DECL_KINDS,
     _SCOPE_DECL_KINDS,
@@ -53,6 +56,8 @@ if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary
 
 _PROVENANCE = "header_ast_l2"
+
+_SCOPE = re.compile(r"\b\w+::")
 
 #: Hex digits kept of each hash. Fingerprints are compared for one declaration
 #: at a time, so 64 bits leave no realistic collision.
@@ -339,6 +344,7 @@ def mark_seen_bodies(graph: SourceGraphSummary, bodies: Mapping[str, str]) -> No
     with no node has no public role and no edge, so it can carry no
     body-dependent finding; it is not minted just to hold the mark."""
     local: dict[str, dict[str, str]] = {}
+    public = {n.id for n in graph.nodes if n.attrs.get("visibility")}
     for identity, fingerprint in sorted(bodies.items()):
         attrs: dict[str, Any] = {HEADER_BODY_ATTR: True}
         fingerprint, _, runs = fingerprint.partition(_RUNS)
@@ -349,7 +355,9 @@ def mark_seen_bodies(graph: SourceGraphSummary, bodies: Mapping[str, str]) -> No
             fingerprint = ""
         elif fingerprint:
             attrs[HEADER_BODY_HASH_ATTR] = fingerprint
-        if not _mark(graph, identity, attrs) and has_internal_linkage(identity):
+        _mark(graph, identity, attrs)
+        # An edge to one of its types mints such a node without the public role.
+        if has_internal_linkage(identity) and _decl_node_id(identity) not in public:
             name = (demangle(identity) or "").split("(", 1)[0].rpartition("::")[2]
             if fingerprint:
                 local.setdefault(name, {})[identity] = fingerprint
@@ -357,7 +365,67 @@ def mark_seen_bodies(graph: SourceGraphSummary, bodies: Mapping[str, str]) -> No
     # node has the bare one, which its overloads share. The bodies' edges are not
     # on that node: it gets the fingerprints and no coverage claim.
     for name, fingerprints in local.items():
-        _mark(graph, name, {HEADER_BODY_HASH_ATTR: joined_header_bodies(fingerprints)})
+        attrs = {HEADER_BODY_HASH_ATTR: joined_header_bodies(fingerprints)}
+        if not _mark(graph, name, attrs):
+            _mark_overloads(graph, name, fingerprints)
+
+
+def _mark_overloads(
+    graph: SourceGraphSummary, name: str, fingerprints: Mapping[str, str]
+) -> None:
+    """Mark the nodes castxml's overloads of *name* have: each is keyed by its
+    scoped signature. One whose types are spelled in another way
+    gets what the bodies left over say together."""
+    nodes = {
+        n.id: _signature(n.id.rpartition("/")[2].partition(":")[2])
+        for n in graph.nodes
+        if n.kind == "source_decl"
+        and n.label == name
+        and n.attrs.get("identity") == "unresolved"
+    }
+    left = dict(fingerprints)
+    for identity, fingerprint in fingerprints.items():
+        path, types = _signature(demangle(identity) or "")
+        found = [
+            node
+            for node, (scoped, written) in nodes.items()
+            if types == written and _omits_scopes(scoped, path)
+        ]
+        if len(found) == 1:
+            _mark(graph, found[0], {HEADER_BODY_HASH_ATTR: fingerprint})
+            del nodes[found[0]], left[identity]
+    for node, (scoped, _) in nodes.items():
+        rest = {
+            identity: fingerprint
+            for identity, fingerprint in left.items()
+            if _omits_scopes(scoped, _signature(demangle(identity) or "")[0])
+        }
+        if rest:
+            _mark(graph, node, {HEADER_BODY_HASH_ATTR: joined_header_bodies(rest)})
+
+
+def _signature(text: str) -> tuple[list[str], list[str]]:
+    """The path and the parameter types of ``n::f(int, n::S const&)``, the types
+    without their scopes, which castxml leaves out."""
+    head, _, rest = text.partition("(")
+    types = split_top_level(rest.removesuffix(")"), ",")
+    return head.split("::"), [
+        canonicalize_type_name(_SCOPE.sub("", each.strip())) for each in types if each
+    ]
+
+
+def _omits_scopes(written: list[str], full: list[str]) -> bool:
+    """Whether *written* is *full* without some of its inner namespaces: castxml
+    leaves out the inline ones."""
+    rest = iter(full)
+    return written[-1:] == full[-1:] and (
+        written == full
+        or (
+            len(written) > 1
+            and written[0] == full[0]
+            and all(p in rest for p in written)
+        )
+    )
 
 
 def _mark(graph: SourceGraphSummary, identity: str, attrs: dict[str, Any]) -> bool:

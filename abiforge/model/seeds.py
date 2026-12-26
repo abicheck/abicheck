@@ -39,6 +39,7 @@ from abiforge.model.callback_seed import (
     ROLES as CB_ROLES,
     SOURCE as CB_SOURCE,
 )
+from abiforge.model.common_seeds import COMMON_SEEDS
 from abiforge.model.linux_map_seed import ROLES as MAP_ROLES
 from abiforge.model.probes import PROBE_ROLES
 from abiforge.model.template_seed import (
@@ -2053,6 +2054,24 @@ BTF_SEED = _fact_seed("c_btf", BTF_GATE, BTF_ROLES)
 SPIRV_SEED = _fact_seed("c_sycl_mod", SPIRV_GATE, SPIRV_ROLES)
 
 
+# Common library edits crossed with their contexts (``abiforge.model.common_edits``;
+# ``abiforge.operators.common``).
+_COMMON: tuple[Seed, ...] = tuple(
+    Seed(
+        name=s.name,
+        lang=s.lang,
+        header_template=s.header(),
+        source_template=s.source(),
+        roles=s.roles(),
+        gate_role=s.gate,
+        extra_files=s.extra_files(),
+        # The inner header is one of the library's own.
+        include_root=bool(s.included),
+    )
+    for s in COMMON_SEEDS
+)
+
+
 # Declaration edits of a public header (``abiforge.model.api_basis``;
 # ``abiforge.operators.api_basis``), one gated seed per family.
 API_BASIS_SEEDS: tuple[Seed, ...] = tuple(
@@ -2094,6 +2113,7 @@ SEEDS: tuple[Seed, ...] = (
     FACTS_SEED,
     BTF_SEED,
     SPIRV_SEED,
+    *_COMMON,
     *API_BASIS_SEEDS,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

@@ -2,6 +2,8 @@ name: Linux L2 calibration
 
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     paths:
       - 'abicheck/**'
@@ -24,6 +26,7 @@ concurrency:
 
 jobs:
   calibration:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

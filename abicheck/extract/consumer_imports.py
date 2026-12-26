@@ -17,8 +17,8 @@
 
 Produces :class:`~abicheck.model.consumer_requirements.ConsumerImportFacts`
 from an ELF, PE, or Mach-O executable: its needed libraries, the undefined
-symbols it resolves from the target library, and (ELF) the version tags it
-requires from it. An unrecognised format or a parser error is reported as a
+symbols and copied data objects it resolves from the target library, and (ELF)
+the version tags it requires from it. An unrecognised format or a parser error is reported as a
 ``FAILED`` fact with a reason, never as a bare empty requirement set.
 Evaluating those requirements is ``policy.consumer_requirement_evaluation``' job.
 """
@@ -38,6 +38,7 @@ from ..model.consumer_requirements import (
     ConsumerImportFacts,
 )
 from .elf_bulk_entries import symbols_of
+from .elf_copy_relocations import copied_symbol_indices
 from .pe_image import open_pe
 
 log = logging.getLogger(__name__)
@@ -158,19 +159,22 @@ def _collect_undefined_symbols(
     versym_section: object | None,
     version_names: dict[int, str] | None = None,
 ) -> None:
-    """Read undefined symbols from .dynsym, filtered by target library."""
+    """Read the imports from .dynsym, filtered by target library: undefined
+    symbols, and the objects the application copies out of a library."""
     from elftools.elf.sections import SymbolTableSection
 
     from ..model.elf_facts import ElfImport, SymbolBinding
 
     relocatable = elf.header.e_type == "ET_REL"
+    copied = copied_symbol_indices(elf)
     table_name = ".symtab" if relocatable else ".dynsym"
     for section in elf.iter_sections():
         if not (isinstance(section, SymbolTableSection) and section.name == table_name):
             continue
         reqs.direct_elf_imports = []
         for idx, sym in enumerate(symbols_of(section)):
-            if sym.entry.st_shndx != "SHN_UNDEF" or not sym.name:
+            imported = sym.entry.st_shndx == "SHN_UNDEF" or idx in copied
+            if not imported or not sym.name:
                 continue
             binding = sym.entry.st_info.bind
             if binding not in ("STB_GLOBAL", "STB_WEAK"):

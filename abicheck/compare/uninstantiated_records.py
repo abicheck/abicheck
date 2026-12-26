@@ -195,8 +195,12 @@ def uninstantiated(
     if not record.is_opaque:
         return False
     template = template_of(specialization_spelling(record))
+    # Only the library's own templates are listed. A system header's
+    # ``std::optional<int>`` is incomplete until some declaration instantiates it.
     return template is not None and (
-        template_defined(snapshot, template) or _partial_defined(snapshot, record, peer)
+        record.origin is ScopeOrigin.SYSTEM_HEADER
+        or template_defined(snapshot, template)
+        or _partial_defined(snapshot, record, peer)
     )
 
 

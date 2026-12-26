@@ -15,6 +15,11 @@ ENUMERATOR_PREFIX = "[enumerator "
 ENUMERATOR_GENERATION = 144
 
 
+def is_unnamed_enumerator(enum: EnumType) -> bool:
+    """Whether *enum* stands for one constant of an enum without a name."""
+    return enum.name.rsplit("::", 1)[-1].startswith(ENUMERATOR_PREFIX)
+
+
 def comparable_enum_declarations(
     old: AbiSnapshot, new: AbiSnapshot
 ) -> tuple[Iterable[EnumType], Iterable[EnumType]]:
@@ -28,7 +33,7 @@ def comparable_enum_declarations(
         return (
             enum
             for enum in snapshot.declarations.enums
-            if not enum.name.startswith(ENUMERATOR_PREFIX)
+            if not is_unnamed_enumerator(enum)
         )
 
     if observed(old) and observed(new):

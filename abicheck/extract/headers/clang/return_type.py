@@ -37,31 +37,13 @@ from abicheck.model.return_evidence import CLANG_CONTEXTUAL_RETURN
 from ...builtin_abi import BuiltinAbi, builtin_type_fact
 from .ast_inner import ast_inner
 from .context import qualtype_desugared
+from .trailing_return import literal_end_at, trailing_return_arrow_end
 from .type_identity import TypeIdentityIndex
 
 C_TYPEOF_RETURN_KEY = "_abicheck_c_typeof_return"
 C_TYPEOF_RETURN_BASE_KEY = "_abicheck_c_typeof_return_base"
 
-__all__ = ["return_type", "trailing_return_arrow_end", "typedef_return_fact"]
-
-
-def _literal_end_at(literal_spans: list[tuple[int, int]], i: int) -> int | None:
-    """The end index of a quoted-literal span in *literal_spans* starting
-    exactly at *i*, or ``None``. A quoted C++ string/char literal is opaque
-    data, not declarator structure -- a literal like ``"("`` legitimately
-    contains an unbalanced paren character that isn't a real group boundary
-    (confirmed by direct compilation: ``template<class T> decltype("(")
-    f(T);``'s qualType is ``'decltype("(") (T)'``, whose bracket-depth scan
-    below, without this skip, never sees its counting return to zero and
-    swallows the real trailing ``(T)`` parameter-list group along with it --
-    CodeRabbit review, PR #943, on a later round).
-    """
-    for start, end in literal_spans:
-        if start == i:
-            return end
-        if start > i:
-            break
-    return None
+__all__ = ["return_type", "typedef_return_fact"]
 
 
 def _top_level_paren_spans(s: str) -> list[tuple[int, int]]:
@@ -105,7 +87,7 @@ def _top_level_paren_spans(s: str) -> list[tuple[int, int]]:
     i = 0
     n = len(s)
     while i < n:
-        literal_end = _literal_end_at(literal_spans, i)
+        literal_end = literal_end_at(literal_spans, i)
         if literal_end is not None:
             i = literal_end
             continue
@@ -138,53 +120,6 @@ _LEADING_EXCEPTION_SPEC_RE = re.compile(r"^\s*\b(?:noexcept|throw)\b")
 _TYPE_OPERATOR_OPERAND_RE = re.compile(
     r"\b(?:decltype|typeof|typeof_unqual|__typeof|__typeof__|__typeof_unqual__)\s*$"
 )
-
-
-def trailing_return_arrow_end(s: str) -> int | None:
-    """Index just past a top-level ``->`` in *s* (paren depth 0 AND
-    bracket depth 0), or ``None``. The first arrow at this depth belongs
-    to the function being parsed. A returned callable can spell another
-    arrow at the same depth, as in ``auto () -> auto (*)(int) -> int``.
-    Parenthesized expressions and quoted literals may also contain arrows.
-
-    Bracket depth is only ever tracked while paren depth is ALSO zero, for
-    the identical reason :func:`_top_level_paren_spans` tracks the two
-    together -- confirmed by direct compilation that a parameter whose
-    dependent type contains a paren-wrapped relational operator, e.g.
-    ``auto f(std::enable_if_t<(sizeof(T) < 4), int>) -> T;``'s qualType
-    ``"auto (std::enable_if_t<(sizeof(T) < 4), int>) -> T"``, left the
-    OLD version's bracket counter stuck above zero for the rest of the
-    string (the relational ``<`` reached with bracket already 1 from
-    ``enable_if_t<``, with only one real ``>`` left to close it), so the
-    real trailing ``-> T`` was never found at all -- the identical
-    corruption CodeRabbit's review found in the sibling paren-span
-    scanner, here for the arrow search instead (PR #943, on a later
-    round).
-    """
-    literal_spans = quoted_literal_spans(s)
-    bracket = 0
-    paren = 0
-    i = 0
-    n = len(s)
-    while i < n:
-        literal_end = _literal_end_at(literal_spans, i)
-        if literal_end is not None:
-            i = literal_end
-            continue
-        ch = s[i]
-        if ch == "(":
-            paren += 1
-        elif ch == ")":
-            paren = max(0, paren - 1)
-        elif paren == 0:
-            if ch in "<[":
-                bracket += 1
-            elif ch in ">]":
-                bracket = max(0, bracket - 1)
-            elif ch == "-" and i + 1 < n and s[i + 1] == ">" and bracket == 0:
-                return i + 2
-        i += 1
-    return None
 
 
 #: What stands before the parameter list inside the wrapper: one declarator
@@ -468,6 +403,7 @@ def typedef_return_fact(
     scope: Sequence[str],
     typedef_abi_facts: Mapping[str, Fact[AbiFundamental] | None] | None,
     type_param_names: Sequence[str] = (),
+    typedefs_before: int | None = None,
 ) -> Fact[AbiFundamental] | None:
     """The ABI fact of a return type spelled through a typedef.
 
@@ -480,7 +416,9 @@ def typedef_return_fact(
     record, say): the nearest declaration decides, so an outer same-named
     typedef of a builtin is never borrowed for it. A template parameter
     of the function (*type_param_names*) hides every typedef of its name,
-    so its spelling gets no fact at all.
+    so its spelling gets no fact at all. A typedef that the header declares
+    only after the function (*typedefs_before* counts the ones before it) is
+    not what the function names ([basic.lookup.unqual]).
     """
     if builtin is not None or not typedef_abi_facts:
         return builtin
@@ -489,8 +427,11 @@ def typedef_return_fact(
         return typedef_abi_facts.get(name[2:])
     if name in type_param_names:
         return None
+    places = getattr(typedef_abi_facts, "first", {})
     for depth in range(len(scope), -1, -1):
         key = "::".join((*scope[:depth], name))
+        if typedefs_before is not None and places.get(key, -1) >= typedefs_before:
+            continue
         if key in typedef_abi_facts:
             return typedef_abi_facts[key]
     return None
@@ -547,6 +488,7 @@ def return_type_facts(
     typedef_abi_facts: Mapping[str, Fact[AbiFundamental] | None] | None,
     template_type_param_names: Sequence[str],
     type_identities: TypeIdentityIndex | None,
+    typedefs_before: int | None = None,
 ) -> ReturnTypeFacts:
     """The return type's identity, ABI and by-value facts, from one clang node.
 
@@ -574,6 +516,7 @@ def return_type_facts(
             scope,
             typedef_abi_facts,
             template_type_param_names,
+            typedefs_before,
         ),
         return_by_value_fact=type_identities.by_value_fact(desugared, scope)
         if type_identities

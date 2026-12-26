@@ -26,6 +26,18 @@ from typing import Any
 
 from .ast_inner import ast_inner
 
+#: The declaration kinds a ``FunctionTemplateDecl`` can wrap as its pattern.
+FUNCTION_NODE_KINDS = frozenset(
+    {
+        "FunctionDecl",
+        "CXXMethodDecl",
+        "CXXConstructorDecl",
+        "CXXDestructorDecl",
+        "CXXConversionDecl",
+    }
+)
+
+
 #: Shared with ``dumper_clang._ClangAstParser._walk``'s own public-surface
 #: qualified-name building and ``dumper_clang_expr.py``'s own scope
 #: tracking (both import it back from here) — kept as ONE definition

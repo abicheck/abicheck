@@ -322,8 +322,8 @@ def test_single_pass_helpers_match_finish_snapshot(
     monkeypatch.setattr(
         provenance,
         "apply_provenance",
-        lambda snap, h, d, include_search_dirs=None: seen.append(
-            ("p", (h, d, include_search_dirs))
+        lambda snap, h, d, include_search_dirs=None, parsed_headers=None: seen.append(
+            ("p", (h, d, include_search_dirs, parsed_headers))
         ),
     )
     monkeypatch.setattr(
@@ -338,7 +338,10 @@ def test_single_pass_helpers_match_finish_snapshot(
     )
     snap = sf.absent_baseline("l")
     a, b = [Path("a.h")], [Path("inc")]
-    assert sf.finish_provenance(snap, a, b, include_search_dirs=b) is snap
+    assert (
+        sf.finish_provenance(snap, a, b, include_search_dirs=b, parsed_headers=a)
+        is snap
+    )
     assert sf.finish_dependency_scope(snap, True, a) is snap
     assert sf.finish_ownership(snap, None, a, b) is snap
-    assert seen == [("p", (a, b, b)), ("s", (True, a)), ("o", (None, a, b))]
+    assert seen == [("p", (a, b, b, a)), ("s", (True, a)), ("o", (None, a, b))]

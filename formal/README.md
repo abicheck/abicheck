@@ -16,6 +16,7 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 | `CACHE_EQUIVALENCE.md` | [One question asked cold, warm, damaged, stored and in parallel](CACHE_EQUIVALENCE.md) |
 | `GENERATED_EDITS.md` | [Generated libraries and edits, confusable names, and promotion of failures](GENERATED_EDITS.md) |
 | `lean/AbiLean/BoundedDomains.lean`, `lean/BoundedDomainsExport.lean` | Argument slots and small records, enumerated in full and exported to `fixtures/bounded_{calls,records}.csv` |
+| `lean/AbiLean/{TypeSpelling,ByValueReach,ReservedSpace,UnnamedRecords,DataObjects,PointerConversion,SymbolBinding}.lean`, `lean/EditRulesExport.lean` | [General rules behind common library edits](VERIFICATION_COVERAGE.md#general-edit-rules), five of their decision tables exported to `fixtures/` and checked by `../tests/test_formal_edit_rules.py` |
 | `lean/AbiLean/NestedUpgrades.lean` | [Minimum ordered upgrade schedules with distinct-build controls](NESTED_UPGRADES.md) |
 | `lean/AbiLean/SyclHostSlots.lean` | SYCL types in a host interface: [which spellings name one type, and what a changed type does in each slot](../docs/contribute/plans/abiforge-sycl-coverage.md#goal-the-whole-sycl-surface) |
 | `lean/AbiLean/SyclLaunch.lean` | SYCL kernel requirements: which launches the old kernel accepts and the new one rejects |

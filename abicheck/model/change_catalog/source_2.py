@@ -47,6 +47,11 @@ _OBS_B_ELF = observable(
 _OBS_H = observable(
     ("B", "H"), rationale="declaration-only fact: visible in the public header"
 )
+_OBS_DH = observable(
+    ("B", "D"),
+    ("B", "H"),
+    rationale="layout or type fact: DWARF and the public header both carry it",
+)
 _OBS_BH_TLS = observable(
     ("B", "H"),
     condition=ObservabilityCondition(platform=frozenset({Platform.ELF})),
@@ -212,7 +217,8 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         "using_declaration_removed",
         _A,
         impact="A public header no longer makes a name reachable through a "
-        "using-declaration or using-directive: a base-class member (an "
+        "using-declaration, a using-directive, an inline namespace or, for a "
+        "C-linkage declaration, the namespace it stood in: a base-class member (an "
         "inherited constructor, a member of a non-public base, or an overload "
         "the derived class otherwise hides) or an entity of another "
         "namespace. The entity and its symbol still exist, so existing "
@@ -293,7 +299,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "tls_constant_initialization_lost",

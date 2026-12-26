@@ -57,45 +57,19 @@ from ..model.concept_constraint import (
     bound_atom_base,
     classify_constraint_change,
     conjunctive_atoms,
-    constraint_digest,
     dependent_atom_base,
     fold_atom_base,
     parameter_atom_base,
-    ref_atom_body,
     split_table_key,
 )
 from ..model.graph_identity import checkout_stable_spelling
 from ..model.source_contract_evidence import public_reachability
+from .concept_bodies import concept_atoms, expand_concepts
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
 
 __all__ = ["diff_concept_constraint_tables"]
-
-
-def _expand(
-    atoms: frozenset[str], concepts: dict[str, frozenset[str] | None]
-) -> frozenset[str]:
-    out: set[str] = set()
-    for atom in atoms:
-        ref = ref_atom_body(atom)
-        if ref is not None:
-            name, _, args = ref.rpartition("@")
-            body = concepts.get(name)
-            if body is not None:
-                out.update(constraint_digest(a, args) for a in body)
-                continue
-        out.add(atom)
-    return frozenset(out)
-
-
-def _concept_atoms(table: dict[str, str]) -> dict[str, frozenset[str] | None]:
-    out: dict[str, frozenset[str] | None] = {}
-    for key, value in table.items():
-        kind, name = split_table_key(key)
-        if kind == "concept":
-            out[name] = conjunctive_atoms(value)
-    return out
 
 
 def _comparable_atoms(atoms: frozenset[str], other: frozenset[str]) -> frozenset[str]:
@@ -325,7 +299,7 @@ def diff_concept_constraint_tables(
     written = NATIVE_TEXT_CONSTRAINTS in old
     if written != (NATIVE_TEXT_CONSTRAINTS in new):
         return []
-    old_concepts, new_concepts = _concept_atoms(old), _concept_atoms(new)
+    old_concepts, new_concepts = concept_atoms(old), concept_atoms(new)
     changes = _diff_assertions(old, new) + _diff_overload_constraints(old, new)
     for key in sorted(old.keys() - new.keys()):
         kind_, name = split_table_key(key)
@@ -365,8 +339,8 @@ def diff_concept_constraint_tables(
                 old_atoms, new_atoms = _written_constraint_atoms(before, after)
         if kind_ in {"template", "lambda", "member"}:
             if old_atoms is not None and new_atoms is not None:
-                old_atoms = _expand(old_atoms, old_concepts)
-                new_atoms = _expand(new_atoms, new_concepts)
+                old_atoms = expand_concepts(old_atoms, old_concepts)
+                new_atoms = expand_concepts(new_atoms, new_concepts)
                 if old_atoms == new_atoms:
                     continue
         elif kind_ != "concept":

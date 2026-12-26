@@ -46,6 +46,7 @@ from .context import (
     source_location as _source_location,
 )
 from .owned_tag import owned_tag_decl
+from .template_default_values import folded_integer
 
 #: Evaluates a (possibly wrapped) clang constant-expression node to an int,
 #: or ``None`` when it isn't one. Matches
@@ -165,6 +166,9 @@ def _enum_constant_value(
         if not isinstance(child, dict):
             continue
         value = evaluate_int(child)
+        if value is None:
+            # Clang leaves an enumerator of a class template unevaluated.
+            value = folded_integer(child)
         if value is not None:
             return value
     return None

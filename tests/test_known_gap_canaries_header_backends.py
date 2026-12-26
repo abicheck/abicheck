@@ -144,38 +144,9 @@ def _kinds(report: dict[str, Any]) -> set[str]:
     return {c["kind"] for c in report["changes"]}
 
 
-# -- "The clang record-layout pass leaves unnameable records and
-#    alias-template arrays to DWARF" (the C-header residual closed with
-#    extractor generation 39; its canary is now a regression test in
-#    tests/test_clang_c_header_layout.py)
-
-_ALIAS = (
-    "#include <memory>\nnamespace m {{\nstruct Impl;\n"
-    "template <class T> using pimpl = std::{ptr}<T>;\n"
-    "struct W {{ pimpl<Impl> m[2]; }};\nint f(W* w);\n}}\n"
-)
-_ALIAS_SRC = '#include "api.h"\nnamespace m { int f(W*) { return 0; } }\n'
-
-
-def test_clang_alias_template_array_field_retarget_is_not_a_field_type_change(
-    tmp_path: Path,
-) -> None:
-    """`pimpl<Impl> m[2]` keeps its written spelling on clang, so retargeting the alias is
-    not `type_field_type_changed` (castxml reports it on the same pair)."""
-    _require("clang", "g++")
-    report = _compare_libraries(
-        tmp_path,
-        frontend="clang",
-        lang="c++",
-        sides=_write_pair(
-            tmp_path,
-            "c++",
-            (_ALIAS.format(ptr="unique_ptr"), _ALIAS.format(ptr="shared_ptr")),
-            _ALIAS_SRC,
-        ),
-        debug=False,
-    )
-    assert "type_field_type_changed" not in _kinds(report)
+# -- "The clang record-layout pass leaves unnameable records to DWARF" (the
+#    C-header residual closed with extractor generation 39; its regression test
+#    is in tests/test_clang_c_header_layout.py)
 
 
 def test_castxml_case85_reports_visibility_change_not_removal(tmp_path: Path) -> None:
@@ -260,3 +231,28 @@ def test_case98_standard_floor_reads_partial_no_change_at_debug_headers(
         "NO_CHANGE",
         "partial",
     )
+
+
+# -- "An attribute on a typedef hides what the typedef names"
+
+
+def test_a_bare_aligned_added_to_an_alias_reads_as_no_change(tmp_path: Path) -> None:
+    """``rec_t`` promises the target's largest alignment; no number says it."""
+    _require("clang", "gcc")
+    header = "struct rec {{ int a; }}; typedef struct rec rec_t{}; int use(rec_t *p);\n"
+    report = _compare_libraries(
+        tmp_path,
+        frontend="clang",
+        lang="c",
+        sides=_write_pair(
+            tmp_path,
+            "c",
+            (
+                header.format(""),
+                header.format(" __attribute__((aligned))"),
+            ),
+            '#include "api.h"\nint use(rec_t *p) { return p->a; }\n',
+        ),
+        debug=False,
+    )
+    assert report["verdict"] == "NO_CHANGE"

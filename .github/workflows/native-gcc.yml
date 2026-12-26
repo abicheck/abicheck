@@ -1,6 +1,8 @@
 name: Native GCC
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'abicheck/**'
       - 'tests/test_native_gcc*'
@@ -17,6 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   native:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:

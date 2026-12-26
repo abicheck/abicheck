@@ -98,6 +98,8 @@ EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "model/callback_noexcept.py",
     # Both header readers use this grammar to recover exact member-pointer types.
     "model/member_pointer_reference.py",
+    # The clang reader records a template default with its trait shorthands expanded.
+    "model/type_trait_shorthands.py",
     # The DPC++ producer stamp determines the per-image aspect layout fact.
     "model/sycl_aspect_layout.py",
 )
@@ -200,6 +202,12 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
     "abicheck/report/export_resolution_markdown.py": (
         "renders the export-resolution report block; derives nothing"
     ),
+    "abicheck/compare/alias_tags.py": (
+        "compares recorded tag names; derives no snapshot fact or graph"
+    ),
+    "abicheck/policy/alias_signatures.py": (
+        "grades findings by recorded ELF bindings; derives no snapshot fact or graph"
+    ),
     "abicheck/compare/callable_alias_targets.py": (
         "compares recorded typedef targets without deriving a snapshot fact or graph"
     ),
@@ -210,6 +218,21 @@ RESOLVER_NON_SEMANTIC_FILES: dict[str, str] = {
     ),
     "abicheck/compatibility_evaluation_resolver.py": (
         "verdict resolution over results already derived (policy layer)"
+    ),
+    "abicheck/compare/alias_alignment.py": (
+        "compares recorded alias alignments without deriving a snapshot fact or graph"
+    ),
+    "abicheck/model/resolved_constants.py": (
+        "reads the constant values a snapshot already carries"
+    ),
+    "abicheck/model/resolved_declarator.py": (
+        "the C++ spelling a report shows for a stored resolved type"
+    ),
+    "abicheck/model/resolved_type.py": (
+        "constructors and text of a type; the extractors decide what they build"
+    ),
+    "abicheck/storage/resolved_slot_types.py": (
+        "stores a table an extractor resolved; decides no name itself"
     ),
     "abicheck/model/entity_resolver.py": (
         "entity-id lookup used to match old and new entities, not a derived "

@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from os.path import realpath
@@ -25,7 +25,7 @@ from typing import Any
 from ....model.abi_fundamental import AbiFundamental
 from ....model.fact import Fact
 from ....model.int_spelling import canonical_int_runs
-from ...builtin_abi import BuiltinAbi, builtin_type_fact, natural_alignment_bits
+from ...builtin_abi import BuiltinAbi, builtin_type_fact
 from .ast_inner import ast_inner
 from .context import (
     _Decl,
@@ -34,9 +34,11 @@ from .context import (
     qualtype,
     qualtype_desugared,
 )
+from .type_alignment import TypeAlignments, attribute_alignments
 
 __all__ = [
     "NaturalAlignment",
+    "alias_alignment_bits",
     "clang_var_alignment_bits",
     "clang_var_type_abi_fact",
     "clang_variable_alignment_map",
@@ -58,50 +60,43 @@ _BODY_KINDS = frozenset(
 )
 
 
-def _aligned_attrs(node: dict[str, Any]) -> list[dict[str, Any]]:
-    return [
-        c
-        for c in ast_inner(node)
-        if isinstance(c, dict) and c.get("kind") == "AlignedAttr"
-    ]
-
-
-def _attr_alignment_bits(attr: dict[str, Any]) -> int | None:
-    stack: list[Any] = list(ast_inner(attr))
-    while stack:
-        sub = stack.pop()
-        if not isinstance(sub, dict):
-            continue
-        value = sub.get("value")
-        if isinstance(value, int):
-            return value * 8
-        if isinstance(value, str) and value.isdigit():
-            return int(value) * 8
-        stack.extend(ast_inner(sub))
-    return None
-
-
 def _has_unresolved_aligned(node: dict[str, Any]) -> bool:
     """A bare ``aligned`` (no argument) means the target's maximum alignment,
     which the JSON AST does not spell: the alignment is unknown."""
-    return any(_attr_alignment_bits(a) is None for a in _aligned_attrs(node))
+    return None in attribute_alignments(node)
+
+
+def alias_alignment_bits(node: dict[str, Any], inert: Collection[str]) -> int | None:
+    """The alignment (bits) an alias's ``aligned`` attribute states. ``None``
+    without one, when its value is not spelled, and beside any other attribute
+    that is not *inert*."""
+    values = attribute_alignments(node)
+    known = [value for value in values if value is not None]
+    kinds = {
+        str(child.get("kind"))
+        for child in ast_inner(node)
+        if isinstance(child, dict) and str(child.get("kind", "")).endswith("Attr")
+    }
+    if not known or len(known) != len(values) or kinds - {"AlignedAttr", *inert}:
+        return None
+    return max(known)
 
 
 def _stated_alignment(
     node: dict[str, Any], typedefs: Mapping[str, dict[str, Any]]
 ) -> list[int | None]:
     """Read the nearest explicit alignment on a variable or TLS typedef."""
-    attrs = _aligned_attrs(node)
-    if attrs or not node.get("tls"):
-        return [_attr_alignment_bits(attr) for attr in attrs]
+    stated = attribute_alignments(node)
+    if stated or not node.get("tls"):
+        return stated
     seen: set[str] = set()
     while isinstance(alias := (node.get("type") or {}).get("typeAliasDeclId"), str):
         if alias in seen or alias not in typedefs:
             break
         seen.add(alias)
         node = typedefs[alias]
-        if attrs := _aligned_attrs(node):
-            return [_attr_alignment_bits(attr) for attr in attrs]
+        if stated := attribute_alignments(node):
+            return stated
     return []
 
 
@@ -109,40 +104,28 @@ def clang_var_alignment_bits(
     node: dict[str, Any],
     abi: BuiltinAbi | None = None,
     *,
-    typedefs: Mapping[str, dict[str, Any]] | None = None,
+    types: TypeAlignments | None = None,
 ) -> int | None:
-    """Explicit alignment (bits) from an AlignedAttr, else the natural one of a
-    builtin type probed from the real compiler (``builtin_abi.
-    natural_alignment_bits``, castxml's computed ``align`` for the same
-    variable). A bare ``aligned`` and any non-builtin type stay ``None``."""
-    values = _stated_alignment(node, typedefs or {})
-    if values and None in values:
+    """Explicit alignment (bits) from an ``AlignedAttr``, else the one the
+    variable's type gives it (``type_alignment``; castxml's computed ``align``
+    for the same variable). A bare ``aligned`` and a type whose alignment the
+    AST does not show stay ``None``."""
+    types = types or TypeAlignments(abi)
+    values = _stated_alignment(node, types.nodes)
+    if None in values:
         return None
-    if bits := max((value for value in values if value is not None), default=0):
-        return bits
-    # A desugared type can lose its alignment attribute.
-    typ = node.get("type") or {}
-    return (
-        None
-        if "desugaredQualType" in typ
-        else natural_alignment_bits(qualtype(node), abi)
+    return max((v for v in values if v is not None), default=0) or types.of(
+        qualtype(node)
     )
 
 
 def variable_alignment(
-    variables: Sequence[_Decl], aliases: Sequence[_Decl], abi: BuiltinAbi | None
+    aliases: Sequence[_Decl], records: Sequence[_Decl], abi: BuiltinAbi | None
 ) -> Callable[[dict[str, Any]], int | None]:
-    """Build a TLS typedef index once for this translation unit's variables."""
-    typedefs = (
-        {
-            entry.node["id"]: entry.node
-            for entry in aliases
-            if isinstance(entry.node.get("id"), str)
-        }
-        if any(entry.node.get("tls") for entry in variables)
-        else {}
+    """Index the types of one translation unit once for all its variables."""
+    return partial(
+        clang_var_alignment_bits, abi=abi, types=TypeAlignments(abi, aliases, records)
     )
-    return partial(clang_var_alignment_bits, abi=abi, typedefs=typedefs)
 
 
 @dataclass(frozen=True)

@@ -32,6 +32,8 @@ _INTEGERS: dict[str, tuple[bool | None, int, int]] = {
 }
 
 
+#: A constant parameter of any type, which the argument states.
+_PLACEHOLDERS = frozenset({"auto", "decltype(auto)"})
 #: Each holds the values of those before it.
 _FLOATS = ("float", "double", "long double")
 
@@ -52,7 +54,7 @@ class ParameterListChange(NamedTuple):
 def holds_every_value(new: str, old: str) -> bool:
     """Whether a constant parameter of type *new* accepts each value one of type
     *old* did, without a narrowing conversion."""
-    if new == old or new in ("auto", "decltype(auto)"):
+    if new == old or new in _PLACEHOLDERS:
         return True
     was, now = _INTEGERS.get(old), _INTEGERS.get(new)
     if was is None or now is None:
@@ -98,7 +100,7 @@ def parameter_list_change(old: list[str], new: list[str]) -> ParameterListChange
         if was is None or now is None or {was, now} & {"type", "template"}:
             rejects = True
         elif holds_every_value(now, was):
-            widens = True
+            widens = widens or now not in _PLACEHOLDERS
         else:
             narrows = True
     return ParameterListChange(rejects, narrows, widens)

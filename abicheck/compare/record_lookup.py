@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from ..model import RecordType
+from ..model import AbiSnapshot, RecordType
 
 
 class RecordLookup:
@@ -48,3 +48,15 @@ class RecordLookup:
             return self._by_entity[entity_id]
         named = self._by_name.get(name, [])
         return named[0] if len(named) == 1 else None
+
+
+def records_by_qualified_name(snap: AbiSnapshot) -> dict[str, RecordType]:
+    """Records by qualified name; a name two records share answers for none."""
+    out: dict[str, RecordType] = {}
+    shared: set[str] = set()
+    for rec in snap.declarations.types:
+        name = rec.qualified_name or rec.name
+        if name in out:
+            shared.add(name)
+        out[name] = rec
+    return {name: rec for name, rec in out.items() if name not in shared}

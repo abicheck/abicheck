@@ -36,7 +36,7 @@ from __future__ import annotations
 import posixpath
 from typing import Any
 
-__all__ = ["decl_file_path", "decl_header_location"]
+__all__ = ["decl_file_path", "decl_header_location", "declared_in_source"]
 
 #: Suffixes of a declaring file the snapshot records as a header location.
 #: A suffix-less path (a standard-library header) counts as a header too.
@@ -109,6 +109,21 @@ def decl_file_path(die: Any, CU: Any) -> str | None:
         if line:
             return f"{path}:{line}"
     return path
+
+
+_SOURCE_LOCATION_SUFFIXES = frozenset(
+    {".c", ".cc", ".cpp", ".cxx", ".c++", ".cp", ".m", ".mm", ".cu"}
+)
+
+
+def declared_in_source(die: Any, CU: Any) -> bool | None:
+    """Whether a source file, not a header, declares *die*; ``None``: unknown."""
+    location = decl_file_path(die, CU)
+    if location is None:
+        return None
+    head, sep, tail = location.rpartition(":")
+    path = head if sep and tail.isdigit() else location
+    return posixpath.splitext(path)[1].lower() in _SOURCE_LOCATION_SUFFIXES
 
 
 def decl_header_location(die: Any, CU: Any) -> str | None:

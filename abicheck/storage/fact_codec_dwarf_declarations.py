@@ -71,6 +71,7 @@ def decode_dwarf_function_signatures(
                     record
                     if isinstance(record, str) and record and not pointer_depth
                     else None,
+                    _spelling(param.get("resolved_type")),
                 )
             )
         else:
@@ -80,9 +81,20 @@ def decode_dwarf_function_signatures(
                 value_decoder=abi_fundamental_from_json,
             )
             signatures[symbol] = DwarfFunctionSignature(
-                name, return_type, depth, tuple(slots), variadic, virtual, return_abi
+                name,
+                return_type,
+                depth,
+                tuple(slots),
+                variadic,
+                virtual,
+                return_abi,
+                _spelling(entry.get("resolved_return_type")),
             )
     return signatures
+
+
+def _spelling(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
 
 
 def _alignment_bits(value: Any) -> int:
@@ -129,6 +141,11 @@ def decode_dwarf_variable_signatures(
         except (KeyError, TypeError, ValueError):
             continue
         signatures[symbol] = DwarfVariableSignature(
-            name, type_name, is_const, alignment, abi
+            name,
+            type_name,
+            is_const,
+            alignment,
+            abi,
+            _spelling(dwarf_variable_signature.get("resolved_type")),
         )
     return signatures

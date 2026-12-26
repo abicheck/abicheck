@@ -109,6 +109,7 @@ from .template_decl_walk import (
     ClassTemplateDecls as ClassTemplateDecls,
     class_template_decls as class_template_decls,
 )
+from .written_types import resolved_text
 
 
 def _template_param_kinds(class_template_decl: dict[str, Any]) -> list[str | None]:
@@ -323,7 +324,8 @@ def _template_param_defaults(class_template_decl: dict[str, Any]) -> list[str | 
             if isinstance(default, dict):
                 type_obj = default.get("type")
                 if isinstance(type_obj, dict) and type_obj.get("qualType"):
-                    spelling = str(type_obj["qualType"])
+                    # Compared with a canonical argument, so ``T = I`` is ``int``.
+                    spelling = resolved_text(type_obj, child)
             defaults.append(spelling)
         elif kind in ("NonTypeTemplateParmDecl", "TemplateTemplateParmDecl"):
             defaults.append(None)

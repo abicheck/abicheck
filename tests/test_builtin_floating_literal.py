@@ -91,12 +91,14 @@ def test_floating_types_and_values_survive_saved_compare(tmp_path, backend):
         ) == sorted(expected)
 
     narrowing = ("var_type_changed", MANGLED, "const float", "const _Float16")
-    check("float", "half", 4, [narrowing])
+    # The library exports no ``amount``: each program holds the constant it was
+    # built with, so another type ends only a rebuild.
+    check("float", "half", 2, [narrowing])
     check("half", "alias", 0, [])
     check(
         "rounded_float",
         "rounded_half",
-        4,
+        2,
         [
             narrowing,
             ("constant_changed", SUBJECT, "0.10000000149011612", "0.0999755859375"),

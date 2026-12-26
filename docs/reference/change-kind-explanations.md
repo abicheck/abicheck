@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (501 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (506 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -238,7 +238,7 @@ An enumeration's fixed underlying type changed between signed and unsigned at th
 
 - **Maintainer:** Keep the signedness of the underlying type, or add a new enum with the new type.
 - **Consumer:** Consumers must rebuild against the new version.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### enum_underlying_size_changed
 
@@ -840,6 +840,14 @@ A symbol the new library still exports is no longer defined at a version the old
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
+### symbol_rebound
+
+A symbol that stays exported is the linker name of a different declaration now (its `asm` label changed). A caller built against the old header asks for one function or object and reaches the other.
+
+- **Maintainer:** Keep each declaration bound to the symbol it had, and give a new implementation a new symbol.
+- **Consumer:** Consumers must rebuild against the new version.
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
+
 ### symbol_renamed_batch
 
 Multiple symbols renamed (e.g. namespace prefix added/removed); old binaries reference the old names and will get undefined symbol errors at load time.
@@ -941,7 +949,7 @@ Exported thread-local (TLS) variable size changed; consumers using copy relocati
 
 ### trivially_copyable_lost
 
-A type stopped being trivially copyable (e.g. a user-declared copy/move constructor, destructor, or a non-trivial member was added). Non-trivially-copyable types are passed and returned by value differently (via a hidden reference / not in registers), so the calling convention for any function taking or returning it by value changes.
+A type stopped being trivially copyable (e.g. a user-declared copy/move constructor, destructor, or a non-trivial member was added). A type with a non-trivial copy or move constructor or destructor is passed and returned by value through a hidden reference instead of in registers, so every function that takes or returns it by value changes. When no signature uses the type by value, or only an assignment operator made the difference, calls are unchanged and only source that requires the trait (`std::atomic<T>`, `std::bit_cast`) stops compiling.
 
 - **Maintainer:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -958,7 +966,7 @@ Misaligned access can cause bus errors on strict architectures or silent data co
 
 ### type_base_changed
 
-Base class layout change shifts derived member offsets and vtable pointers; this-pointer arithmetic breaks.
+The base list changed. A base that takes space moves the derived members and vtable pointers, so already-built consumers use wrong offsets. When every member and existing base is recorded at its old offset, as with an added empty base, already-built consumers are unaffected; losing an accessible base still breaks source that converts to it.
 
 - **Maintainer:** Keep the base-class list, its order and its virtual-ness; use composition for new behaviour, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -1231,6 +1239,14 @@ An initializer naming multiple aggregate members in their old declaration order 
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
+### aggregate_initialization_lost
+
+A class that was an aggregate gained a constructor. Source that initializes its members with braces (`T t{1, 2}`) or by name (`T t{.a = 1}`) no longer compiles, unless a constructor takes the same list.
+
+- **Maintainer:** Keep the class an aggregate and offer the new way to build it as a factory function.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### base_class_access_narrowed
 
 A base-class specifier became more restrictive (public -> protected/private or protected -> private). Code that converts a derived pointer or reference to the base, or uses the base's members through the derived type, no longer compiles. When a public base becomes nonpublic, an existing binary can also lose a successful dynamic cross-cast or stop matching a base-class exception handler, even with identical exported names. Headers or DWARF state the access.
@@ -1274,7 +1290,7 @@ A public C++20 concept became more constrained; consumer templates or calls that
 
 ### constant_changed
 
-The value of a public constant changed. Consumers usually have the old value compiled in and keep using it until they are recompiled, so they can disagree with the library. A consumer that reads the constant through an exported symbol sees the new value at load time.
+The value of a public constant changed. Consumers usually have the old value compiled in and keep using it until they are recompiled, so they can disagree with the library. A consumer that reads the constant through an exported symbol sees the new value at load time. A constexpr variable that is only const now keeps its value, and a constant expression that reads it no longer compiles.
 
 - **Maintainer:** Do not change released constants that consumers build in; add a new constant, or expose the value through a function.
 - **Consumer:** Consumers must recompile to pick up the change.
@@ -1344,7 +1360,7 @@ A plain enum became a scoped `enum class`/`enum struct`. Unqualified enumerator 
 
 - **Maintainer:** Keep the unscoped enum, or provide constants with the old names, until the next major version.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### enum_member_renamed
 
@@ -1440,9 +1456,9 @@ Fortran consumers may need to update derived-type constructors and component acc
 
 ### func_became_consteval
 
-A public function became consteval. Every call must now be a constant expression, so source that passes it a run-time value no longer compiles, and its address cannot be taken.
+A public function became consteval. Every call must now be a constant expression, so old source that passes a run-time argument, or takes the function's address, no longer compiles. A built consumer keeps the copy compiled into it.
 
-- **Maintainer:** Restore the specifier, or announce the source break and release it as a new major version.
+- **Maintainer:** Keep the function constexpr, or add the consteval form under a new name.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
@@ -1767,9 +1783,17 @@ A default template argument changed in the header, for example `template <class 
 
 ### template_parameter_list_changed
 
-A class or alias template lost a parameter, or a parameter became another kind (type, constant or template). Source that writes the old argument list no longer compiles. An exported function that names a specialization also changes its symbol, which is reported on that symbol.
+A template no longer accepts every template argument list it did: a parameter was removed, changed its kind or type, or a condition such as `enable_if` was added. Source that wrote or deduced such a list no longer compiles.
 
-- **Maintainer:** Keep the template's parameter list and publish the new form as a separate template.
+- **Maintainer:** Keep the old template parameters and add only defaulted ones or a pack after them, or publish the new form under a new name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### type_access_changed
+
+A nested class, enumeration or typedef became protected or private. The type and every symbol that mentions it are unchanged, so existing binaries keep working, but source that names it from outside the class no longer compiles.
+
+- **Maintainer:** Restore the access level, or offer a public accessor for the same data.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
@@ -1827,7 +1851,7 @@ A public template that was never instantiated into a binary symbol was removed f
 
 ### using_declaration_removed
 
-A public header no longer makes a name reachable through a using-declaration or using-directive: a base-class member (an inherited constructor, a member of a non-public base, or an overload the derived class otherwise hides) or an entity of another namespace. The entity and its symbol still exist, so existing binaries keep working; source that spells the removed name no longer compiles, or resolves to another overload. A using-declaration whose name ordinary lookup still finds is not reported.
+A public header no longer makes a name reachable through a using-declaration, a using-directive, an inline namespace or, for a C-linkage declaration, the namespace it stood in: a base-class member (an inherited constructor, a member of a non-public base, or an overload the derived class otherwise hides) or an entity of another namespace. The entity and its symbol still exist, so existing binaries keep working; source that spells the removed name no longer compiles, or resolves to another overload. A using-declaration whose name ordinary lookup still finds is not reported.
 
 - **Maintainer:** Restore the using-declaration, or announce which qualified name consumers should use.
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
@@ -2129,7 +2153,7 @@ A scoped `enum class`/`enum struct` became a plain enum. Existing qualified-name
 
 - **Maintainer:** Check that no consumer relied on the scoped enum to reject integer conversions.
 - **Consumer:** Consumers should check how they use it.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### enum_size_flag_changed
 
@@ -2242,7 +2266,7 @@ A function gained the inline attribute. Becoming inline does not by itself break
 
 ### func_contract_attribute_added
 
-The function gained a semantic contract attribute (nonnull, noreturn, format, alloc_size, malloc, returns_nonnull, warn_unused_result, sentinel, ...). The compiler now optimizes callers and the callee under the new contract — e.g. a NULL argument that used to be handled becomes undefined behaviour, or code after a call is deleted as unreachable.
+The function gained a semantic contract attribute (nonnull, noreturn, format, alloc_size, malloc, returns_nonnull, const, pure, warn_unused_result, sentinel, ...). The compiler now optimizes callers and the callee under the new contract — e.g. a NULL argument that used to be handled becomes undefined behaviour, or code after a call is deleted as unreachable. One that gained `unavailable` or `error` is a source break instead: built callers keep working, but a caller no longer compiles.
 
 - **Maintainer:** State the contract change in the documentation and release notes; keep the old contract if callers may rely on it.
 - **Consumer:** Consumers should check how they use it.
@@ -2250,7 +2274,7 @@ The function gained a semantic contract attribute (nonnull, noreturn, format, al
 
 ### func_contract_attribute_removed
 
-The function lost a semantic contract attribute callers may rely on (e.g. returns_nonnull dropped means callers that skipped NULL checks are now wrong; noreturn dropped means the function can return into code compiled as unreachable).
+The function lost a semantic contract attribute callers may rely on (e.g. returns_nonnull dropped means callers that skipped NULL checks are now wrong; noreturn dropped means the function can return into code compiled as unreachable; const or pure dropped means a caller may reuse an earlier result). A function that only lost `unavailable` can be called again, which is compatible.
 
 - **Maintainer:** State the contract change in the documentation and release notes; keep the old contract if callers may rely on it.
 - **Consumer:** Consumers should check how they use it.
@@ -2714,6 +2738,14 @@ A public entry still reaches the same internal declaration/type under a new name
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
 - **Examples:** [case194](examples/case194_header_graph_rename_reconciled.md) ([safe redesign](examples/case194_header_graph_rename_reconciled.md#safe-redesign)), [case221](examples/case221_public_api_internal_type_renamed.md) ([safe redesign](examples/case221_public_api_internal_type_renamed.md#safe-redesign))
+
+### public_constant_form_changed
+
+A named constant keeps its value but moved between a macro, an enumerator and a constant object. Ordinary uses rebuild and read the same number. Source can still notice the form: #if and #ifdef see only a macro, a macro has no scope or address and replaces every later use of the name, and the type of the expression can differ.
+
+- **Maintainer:** Check for preprocessor conditions on the name, and keep the macro next to the new declaration while consumers test it.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### public_consumer_compiled_dependency_changed
 
@@ -3925,6 +3957,13 @@ Flags that can affect the ABI (packing, enumeration size, default char sign and 
 - **Maintainer:** Compare the compiler flags of the two builds, and restore any ABI-affecting one that changed by accident.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case103](examples/case103_toolchain_flag_drift.md) ([safe redesign](examples/case103_toolchain_flag_drift.md#safe-redesign))
+
+### type_access_widened
+
+A nested class, enumeration or typedef became more accessible (e.g. private→public); this only grants new source-level access.
+
+- **Maintainer:** Mention the change in the release notes; nothing has to be fixed.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### type_added
 

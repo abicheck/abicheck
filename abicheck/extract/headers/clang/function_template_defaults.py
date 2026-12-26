@@ -29,17 +29,17 @@ from typing import Any
 
 from ....model import Fact
 from .ast_inner import ast_inner
+from .concept_constraints import _type_param_names
+from .template_decl_walk import FUNCTION_NODE_KINDS
+from .template_default_entries import positional_spelling
 from .template_default_spelling import _template_param_default_spellings
 from .template_param_indexes import _source_span_reader
 
-#: The declaration kinds a ``FunctionTemplateDecl`` can wrap as its pattern.
-FUNCTION_NODE_KINDS = frozenset(
+_TEMPLATE_KINDS = frozenset(
     {
-        "FunctionDecl",
-        "CXXMethodDecl",
-        "CXXConstructorDecl",
-        "CXXDestructorDecl",
-        "CXXConversionDecl",
+        "FunctionTemplateDecl",
+        "ClassTemplateDecl",
+        "ClassTemplatePartialSpecializationDecl",
     }
 )
 
@@ -57,21 +57,33 @@ def function_template_default_index(
     :func:`function_template_defaults_fact` reports as UNSUPPORTED so the
     assurance rollup names the gap instead of reading the pattern as an
     ordinary function.
+
+    A default that names a template parameter spells it by position, its own
+    list's or an enclosing class template's, so renaming one changes nothing.
     """
     span = _source_span_reader()
     index: dict[int, tuple[str | None, ...] | None] = {}
-    stack: list[Any] = [root]
+    stack: list[tuple[Any, tuple[tuple[str, ...], ...]]] = [(root, ())]
     while stack:
-        node = stack.pop()
+        node, levels = stack.pop()
         if not isinstance(node, dict):
             continue
         children = ast_inner(node)
+        if node.get("kind") in _TEMPLATE_KINDS:
+            levels = (_type_param_names(children), *levels)
         if node.get("kind") == "FunctionTemplateDecl":
             spelled = _template_param_default_spellings(node, span)
             for child in children:
                 if isinstance(child, dict) and child.get("kind") in FUNCTION_NODE_KINDS:
-                    index[id(child)] = None if spelled is None else tuple(spelled)
-        stack.extend(children)
+                    index[id(child)] = (
+                        None
+                        if spelled is None
+                        else tuple(
+                            s if s is None else positional_spelling(s, levels)
+                            for s in spelled
+                        )
+                    )
+        stack.extend((child, levels) for child in children)
     return index
 
 

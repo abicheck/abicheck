@@ -122,6 +122,7 @@ REGISTRY = {
         "c_elf_alt", "returned_struct_grew_past_registers", "pair2"
     ),
     "SYMBOL_MOVED_VERSION_NODE": Target("c_elf", "symbol_moved_version_node", "wget"),
+    "SYMBOL_REBOUND": Target("c_common", "c_asm_labels_swapped", "cm_c_asm_labels_one"),
     "SYMBOL_RENAMED_BATCH": Target(
         "c_elf", "symbols_prefixed_batch", "batch_rename:mylib_*"
     ),

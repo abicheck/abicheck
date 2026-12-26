@@ -26,7 +26,11 @@ from abicheck.model.public_macro_values import ALL_NAMES, NAMES_KEY
 from abicheck.policy.analysis_assurance._macro_values import macro_value_findings
 from abicheck.policy.analysis_assurance._variadic import variadic_findings
 
-_SCOPE = {"@producer": "clang", "@header": "api.h", "@environment": "e"}
+_SCOPE = {
+    "@format": "2",
+    "@producer": "clang",
+    "@header": "api.h",
+}
 
 
 def _macros(table: dict[str, str] | None, **kw) -> AbiSnapshot:
@@ -59,7 +63,19 @@ def _macros(table: dict[str, str] | None, **kw) -> AbiSnapshot:
         ({"A": "?self"}, {}, None),
         ({"A": "1"}, {"A": "1", "@producer": "castxml"}, "frontend"),
         ({"A": "1"}, {"A": "1", "@header": "b.h"}, "public header"),
-        ({"A": "1"}, {"A": "1", "@environment": "f"}, "defined before the headers"),
+        ({"A": "1"}, {"A": "1", "@format": "1"}, "layout version"),
+        # Only a macro that depends on the differing outside macro is named.
+        (
+            {"A": "1", "@deps:A": "N", "@env:N": "-", "B": "1"},
+            {"A": "2", "@deps:A": "N", "@env:N": "d", "B": "2"},
+            "1 macro or declared name(s) of the old header ('A')",
+        ),
+        # Inventories that do not say which macro depends on what.
+        (
+            {"A": "1", "@format": "", "@environment": "e"},
+            {"A": "1", "@format": "", "@environment": "f"},
+            "defined before the headers",
+        ),
         (None, {"A": "1"}, "one side"),
         (None, None, "both sides"),
     ],
@@ -201,12 +217,13 @@ def test_a_va_list_hides_the_same_sequence_as_an_ellipsis(
     assert bool(variadic_findings(side, side)) is noted
 
 
-_VARIADIC = "C variadic argument protocols"
+_MACRO, _VARIADIC = "Public macro values", "C variadic argument protocols"
 _GUARDED = "#ifndef API_H\n#define API_H\n{}int px_set(int option);\n#endif\n"
 _VA = "#include <stdarg.h>\nint px_set(int option, va_list ap);\n"
 _ENUM = _GUARDED.replace("{}", "enum {{ PX_A = 1 }};\n{}")
 _DEFAULT = "#ifndef PX_A\n#define PX_A {}\n#endif\n"
 _OPAQUE = "struct px; typedef struct qx qx; int px_set(struct px *p, qx *q);\n"
+_RESTORED = '#pragma push_macro("PX_A")\n#undef PX_A\n#pragma pop_macro("PX_A")\n'
 _VALUE = ChangeKind.PUBLIC_MACRO_VALUE_CHANGED
 #: name -> (old headers, new headers, the expected note's prefix or finding)
 _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | ChangeKind | None]] = {
@@ -251,6 +268,18 @@ _CASES: dict[str, tuple[dict[str, str], dict[str, str], str | ChangeKind | None]
     ),
     "enumerator_macro_kept": ({"api.h": _ENUM.format("#define PX_A PX_A\n")},) * 2
     + (None,),
+    "library_attribute": (
+        {"api.h": _GUARDED.format("#define PX_T __attribute__((cold))\n")},
+        {"api.h": _GUARDED.format("#define PX_T __attribute__((hot))\n")},
+        # Compared: neither changes what a client declares with it.
+        None,
+    ),
+    "restored_by_a_pragma": (
+        {"api.h": _GUARDED.format("#define PX_A 1\n" + _RESTORED)},
+        {"api.h": _GUARDED.format("#define PX_A 2\n" + _RESTORED)},
+        # The preprocessed text shows no definition, so nothing is claimed.
+        _MACRO,
+    ),
     "overridable_default": (
         {"api.h": _GUARDED.format(_DEFAULT.format(4))},
         {"api.h": _GUARDED.format(_DEFAULT.format(5))},
@@ -325,4 +354,4 @@ def test_cli_notes_live_and_stored(tmp_path: Path, backend: str, case: str) -> N
         seen.append([n for n in assurance["notes"] if "layout unverified" not in n])
     assert seen[0] == seen[1]
     assert len(seen[0]) == (prefix is not None), seen[0]
-    assert all(n.startswith(prefix) for n in seen[0])
+    assert all(n.startswith(str(prefix)) for n in seen[0])

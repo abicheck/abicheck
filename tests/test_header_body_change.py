@@ -195,6 +195,15 @@ _EDITS: dict[str, tuple[str, str, str]] = {
         "static inline int f(double) { return 9; }",
         "f(n)",
     ),
+    "static_overload_in_a_scope": (
+        "namespace n { struct Q {}; inline namespace v { "
+        "static inline int f(const Q &) { return 1; } "
+        "static inline int f(unsigned long) { return 9; } } }",
+        "namespace n { struct Q {}; inline namespace v { "
+        "static inline int f(const Q &) { return 2; } "
+        "static inline int f(unsigned long) { return 9; } } }",
+        "f(n::Q())",
+    ),
     "static_overload_added": (
         "namespace z {} static inline int f(int v) { return v + 1; }",
         "namespace z {} static inline int f(int v) { return v + 1; } "

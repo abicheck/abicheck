@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from abiforge.model.common_seeds import COMMON_SEEDS
 from abiforge.model.config import Toolchain, default_config
 from abiforge.operators import matrix
 from abiforge.operators.api_basis import API_BASIS_OPERATORS
@@ -64,6 +65,13 @@ def test_default_cell_expectations_match_main_before_the_floor_change() -> None:
         "template_primary_default_with_friend_changed|cxx_more",
         "typedef_unary_transform_retargeted|cxx_more",
         "unreached_template_helper_retyped|cxx_tmpl",
+    }
+    # The common library edits came later too; every one that runs by default,
+    # so all but the C++20 ones.
+    added |= {
+        f"{op.name}|{seed.name}"
+        for op, seed in matrix()
+        if seed.name in {s.name for s in COMMON_SEEDS} and not op.standards
     }
     assert current.keys() == recorded.keys() | added
     # The ceiling was open. A client that uses the handle showed that an old
