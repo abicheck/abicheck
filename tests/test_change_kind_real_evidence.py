@@ -19,6 +19,7 @@ import pytest
 from tests._real_builds import (
     Pair,
     Tree,
+    _kinds,
     case,
     check,
     compare_pair,
@@ -362,6 +363,7 @@ _GENERATED = '#include "generated/c.h"\n' + _DECL
 _HANDLE = "typedef struct { int a; } *P;\nint f(P);\n"
 _USE_HANDLE = "int f(P p) { return p->a; }\n"
 _MANY = _DECL + "".join(f"int g{i}(int);\n" for i in range(1, 7))
+_OTHER = "int other(int x) { return x; }\n"
 _HIDDEN = "int hid(int x) { return x; }\n"
 _CALLER = "static int h(int x) {{ return x; }}\nint f(int x) {{ return {}; }}\nint q() {{ return h(1); }}\n"
 _DEFAULTS = (
@@ -446,11 +448,9 @@ SOURCES = [
         (
             "source_surface_dso_mismatch",
             "source_binary_provenance_mismatch",
-            "source_decl_binary_symbol_mismatch",
-            "source_to_binary_mapping_changed",
         ),
         _project(_MANY, _F),
-        _project(_MANY, "int other(int x) { return x; }\n"),
+        _project(_MANY, _OTHER),
     ),
 ]
 
@@ -497,6 +497,27 @@ def test_source_replay_produces_and_explains_the_kind(
     require("castxml")
     extra = ["--depth", "source", "--diagnostic-comparison"]
     check(_compare_projects(old, new, tmp_path, *extra, headers=True), kinds)
+
+
+def test_a_lost_mapping_is_reported_when_no_header_finding_names_the_symbol(
+    tmp_path: Path,
+) -> None:
+    """Headers declared as C name ``f``, the C++ sources and library ``_Z1fi``.
+
+    Read as C++, the headers name ``_Z1fi`` too: ``func_visibility_changed``
+    then says the same, and the two source findings are dropped as its repeat.
+    """
+    require("castxml")
+    config = tmp_path / "c.yml"
+    config.write_text("compile:\n  lang: c\n", encoding="utf-8")
+    extra = ["--depth", "source", "--diagnostic-comparison", "--config", str(config)]
+    report = _compare_projects(
+        _project(_MANY, _F), _project(_MANY, _OTHER), tmp_path, *extra, headers=True
+    )
+    found = set(_kinds(report))
+    assert "source_decl_binary_symbol_mismatch" in found
+    assert "source_to_binary_mapping_changed" in found
+    check(report, ())
 
 
 def test_a_role_change_beside_an_unreadable_source_is_reported_as_unknown(

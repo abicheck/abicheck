@@ -108,6 +108,36 @@ def test_an_alias_does_not_hide_noexcept(old: str, new: str, fact: str) -> None:
     assert ResolvedSlots(*sides).same_parameters("f") is expected
 
 
+@pytest.mark.parametrize(
+    "resolved", ["resolved_member_pointer_type", "resolved_member_pointer_reference"]
+)
+@pytest.mark.parametrize("words", ["noexcept", ""])
+@pytest.mark.parametrize("before_first", [False, True])
+def test_an_alias_inside_a_member_pointer_does_not_hide_noexcept(
+    resolved: str, words: str, before_first: bool
+) -> None:
+    """``int (D::*)(Callback &)`` says the same on both sides when only the
+    target of ``Callback`` changed; the fully resolved type tells them apart."""
+    plain, changed = "int (D::*)(int (&)(int))", f"int (D::*)(int (&)(int) {words})"
+    pair = (changed, plain) if before_first else (plain, changed)
+    sides = []
+    for alias, target in zip(("Old", "New"), pair, strict=True):
+        parameter = Param(
+            "x",
+            alias,
+            resolved_callable_type="int (D::*)(Callback &)",
+            **{resolved: target},
+        )
+        side = AbiSnapshot(
+            "l", "1", functions=[Function("f", "f", "int", params=[parameter])]
+        )
+        side.resolved_slot_types = {
+            slot_key(parameter_slot(0), "f"): "{({(int)->int}&)->int} D::*"
+        }
+        sides.append(side)
+    assert ResolvedSlots(*sides).same_parameters("f") is (words == "")
+
+
 @pytest.mark.parametrize("exact", [False, True])
 def test_a_hidden_change_is_told_once(exact: bool) -> None:
     """In the front end's own words where it has them, else in the resolved ones."""

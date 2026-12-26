@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.compare.value_passing import passing_side
+from abicheck.compare.value_passing import _as_argument, passing_side
 from abicheck.dwarf_unified import parse_dwarf
 from abicheck.elf_metadata import parse_elf_metadata
 from abicheck.model import AbiSnapshot
@@ -263,6 +263,8 @@ struct R{float f[4];} | struct R{float f[8];} | struct R{short s;double d;} | st
 struct R{double d;short s;short t;} | struct R{double d;int *p;} | struct R{int i; int j;}
 struct R{struct {float a;} s;} | struct R{struct {float a;} s; int i;}
 struct R{union {float a;} u;} | struct R{union {float a; int i;} u;}
+struct R{float f;long i[1];} | struct R{long i[2];} | struct R{double d;unsigned long i[1];}
+struct R{float f;union {long i;} u;} | struct R{float f[1];long long i[1];}
 """
 TARGETS = {
     "armv7-linux-gnueabihf": [],
@@ -270,6 +272,9 @@ TARGETS = {
     "riscv64-linux-gnu": ["-march=rv64gc", "-mabi=lp64d"],
     "riscv64-unknown-linux-gnu": ["-march=rv64gc", "-mabi=lp64f"],
     "loongarch64-linux-gnu": [],
+    "riscv32-linux-gnu": ["-march=rv32gc", "-mabi=ilp32d"],
+    "riscv32-unknown-linux-gnu": ["-march=rv32gc", "-mabi=ilp32f"],
+    "x86_64-linux-gnux32": [],
     "s390x-linux-gnu": [],
 }
 _IN_VECTOR = re.compile(r"float|double|fp128|<\d|%(?:struct|union)\.")
@@ -310,9 +315,11 @@ def test_each_target_rule_is_the_compilers(tmp_path: Path, target: str) -> None:
         if found is None:
             assert "s390x" in target and re.search(r"\bV[24]\b", shape), shape
             continue
+        found = _as_argument(found)
         judged += 1
-        given = signature[1]
-        in_vector = found[0] == "vector" or "FLOAT" in found
+        # The type named inside byval() is in memory, not in a register.
+        given = re.sub(r"byval\([^)]*\)", "", signature[1])
+        in_vector = found[0] == "vector" or not {"FLOAT", "SSE"}.isdisjoint(found)
         assert in_vector == bool(_IN_VECTOR.search(given)), (shape, found, given)
         assert (found == ("memory",)) == given.startswith("ptr"), (shape, found, given)
     assert judged > 25
@@ -327,6 +334,8 @@ struct R{double a,b,c,d;} | struct R{long a,b,c;double d;} | struct R{float f;} 
 #: Clang's target and the linker for it, LLD where it has one.
 PLACING = {
     "mips64el-linux-gnuabi64": ["-fuse-ld=lld"],
+    "mips64el-linux-gnuabin32": ["-fuse-ld=lld"],
+    "s390x-linux-gnu": ["-fuse-ld=lld"],
     "sparc64-linux-gnu": ["-fuse-ld=lld"],
     "powerpc64-linux-gnu": ["--ld-path=powerpc64-linux-gnu-ld"],
 }

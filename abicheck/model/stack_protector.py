@@ -42,6 +42,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from enum import StrEnum
 
+from .producer_switches import producer_words
+
 __all__ = [
     "PROTECTED_LEVELS",
     "STRENGTH",
@@ -100,7 +102,7 @@ def level_from_producer(producer: str | None) -> StackProtectorLevel:
     if not producer:
         return StackProtectorLevel.UNRECORDED
     level = StackProtectorLevel.UNRECORDED
-    for token in producer.split():
+    for token in producer_words(producer):
         level = _SWITCHES.get(token, level)
     return level
 

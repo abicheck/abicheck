@@ -601,6 +601,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.model.name_decoration.macho_underscore:strip_darwin_itanium_decoration": "Mach-O codec",
     "abicheck.extract.export_symbol_identity:msvc_export_function": "x86 PE codec",
     "abicheck.model.special_member_identity:special_member_variant_aliases": "ctor/dtor codec; mutant M6",
+    "abicheck.compare.function_lifecycle:paired_identity": "every pair of identities (tests/test_function_lifecycle_cutover.py)",
     "abicheck.compare.finding_identity.declaration_identity:resolve_function_identity": "string probe + snapshot level",
     "abicheck.compare.finding_identity.declaration_identity:resolve_variable_identity": "snapshot level identity keys",
     "abicheck.compare.finding_identity.change_identity:resolve_change_identity": "snapshot level report finding ids (via report_canonical_finding_id); path probe",
@@ -686,6 +687,9 @@ def test_covered_rows_are_really_registered_in_the_catalogue() -> None:
             # A capture-state gate, not a catalogue transform: exercised by the
             # G23 ELF legacy-baseline cases in tests/test_g23_elf_facts.py.
             "abicheck.compare.elf_capture_identity:both_captured_elf_identity",
+            # Chooses between the identities of a matched pair: every
+            # combination is in tests/test_function_lifecycle_cutover.py.
+            "abicheck.compare.function_lifecycle:paired_identity",
             # Decodes abicheck's own decl:// node id; its round trip against
             # _decl_node_id is in tests/test_template_export_loss_declaration_presence_unit.py.
             "abicheck.model.graph_identity:decl_node_identity",

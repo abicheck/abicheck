@@ -51,6 +51,7 @@ from ..model.fact import Fact
 from ..model.identity import Record
 from ..model.mangled_name import itanium_scope_components
 from ..model.name_decoration.itanium_structors import complete_object_spelling
+from .dwarf_optimizer_units import written_by_optimizer
 
 __all__ = [
     "MemberQualifiers",
@@ -159,13 +160,11 @@ def is_unemitted_structor(
         or "DW_AT_abstract_origin" not in die.attributes
     ):
         return False
-    complete = complete_object_spelling(mangled)
-    return (
-        complete is not None
-        and complete in exports
-        and die.attributes.keys().isdisjoint(
-            ("DW_AT_low_pc", "DW_AT_entry_pc", "DW_AT_ranges")
-        )
+    # GCC's link-time units also name an instance by the unified C4 or D4.
+    head, unified, tail = mangled.rpartition("C4E" if "C4E" in mangled else "D4E")
+    complete = complete_object_spelling(mangled) or f"{head}{unified[:1]}1E{tail}"
+    return complete in exports and die.attributes.keys().isdisjoint(
+        ("DW_AT_low_pc", "DW_AT_entry_pc", "DW_AT_ranges")
     )
 
 
@@ -175,9 +174,9 @@ ParameterMemo = dict[int, tuple[list[Any], bool]]
 
 def parameters_and_variadic(
     die: Any, CU: Any, memo: ParameterMemo | None = None
-) -> tuple[list[Any], bool]:
+) -> tuple[list[Any], bool | None]:
     """*die*'s declared parameters, and whether it takes ``...``
-    (a ``DW_TAG_unspecified_parameters`` child).
+    (a ``DW_TAG_unspecified_parameters`` child); ``None`` when *CU* cannot say.
 
     GCC's link-time optimizer writes instances with no children beside the one
     that has the code, and an optimized instance may leave out a parameter it
@@ -187,7 +186,7 @@ def parameters_and_variadic(
     origin several instances share has its children walked once.
     """
     params: list[Any] = []
-    variadic = False
+    variadic: bool | None = None if written_by_optimizer(CU) else False
     linked = "DW_AT_abstract_origin" in die.attributes
     for source in link_chain(die, CU) if linked else (die,):
         if memo is None:
@@ -196,7 +195,7 @@ def parameters_and_variadic(
             if source.offset not in memo:
                 memo[source.offset] = _listed_parameters(source, CU)
             listed, takes_more = memo[source.offset]
-        variadic = variadic or takes_more
+        variadic = takes_more or variadic
         if len(listed) > len(params):
             params = listed
     return params, variadic

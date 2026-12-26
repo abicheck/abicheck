@@ -21,14 +21,17 @@ from typing import Any
 
 from elftools.elf.elffile import ELFFile
 
+from ..dwarf_utils import unit_producer
 from ..model import Variable
 from ..model.debug_vocabulary import (
     ATOMIC,
     DEFINITIONS,
+    FRONT_END,
     NAMESPACE,
     RVALUE_REFERENCE,
 )
-from .dwarf_companion_files import text
+from ..model.producer_switches import producer_words
+from .dwarf_optimizer_units import is_optimizer_producer
 from .dwarf_producer import unit_ranges
 from .elf_bulk_entries import symbols_of
 from .extraction_limitations import record_debug_limitation, record_vocabulary_gap
@@ -63,31 +66,45 @@ UNSCOPED_NAMES = (
     "GCC's strict DWARF 2 records no namespaces: types that differ only in "
     "their namespace are not told apart"
 )
+OPTIMIZER_TYPES = (
+    "reduced debug info: GCC before 8 wrote this library's -flto debug info at "
+    "link time, without base classes, template arguments, _Atomic and variable "
+    "argument lists, so changes in them are not assessed"
+)
 
 _LEVEL = re.compile(r"-g(?:gdb|stabs|dwarf)?(\d?)")
+#: What Clang records for ``-g1`` and its own names of the level.
+_LINES_ONLY = ("-gline-tables-only", "-gmlt", "-gline-directives-only")
 _STRUCT_DEBUG = re.compile(r"-femit-struct-debug-(?!detailed=any\b)\S+")
 _ASSEMBLER = {0x8001, 0x0031}  # DW_LANG_Mips_Assembler, DW_LANG_Assembly
 _RUST = 0x1C  # DW_LANG_Rust
+_VTABLE_SCOPES = (
+    "DW_TAG_namespace",
+    "DW_TAG_structure_type",
+    "DW_TAG_class_type",
+)
 _ELSEWHERE = ("DW_AT_abstract_origin", "DW_AT_specification")
 
 
 def _producer(top: Any) -> str:
-    value = top.attributes.get("DW_AT_producer")
-    return "" if value is None else text(value.value)
+    return unit_producer(top)
 
 
 def _debug_level(producer: str) -> int | None:
-    """The ``-g`` level GCC records, options applied in order; ``None``: none.
+    """The ``-g`` level *producer* records, options applied in order; ``None``:
+    none.
 
     An option without a level raises the level to 2 and never lowers it.
     """
     level: int | None = None
-    for option in producer.split():
+    for option in producer_words(producer):
         found = _LEVEL.fullmatch(option)
         if found is not None:
             level = int(found[1]) if found[1] else max(level or 0, 2)
         elif re.fullmatch(r"-gdwarf-\d", option):
             level = max(level or 0, 2)
+        elif option in _LINES_ONLY:
+            level = 1
     return level
 
 
@@ -96,6 +113,28 @@ def _refers_to_types(top: Any) -> bool:
     return any(
         spec.name == "DW_AT_type" for entry in table for spec in entry["attr_spec"]
     )
+
+
+def _marks_vtable(die: Any) -> bool:
+    """Whether *die* only leads a debugger to a virtual table.
+
+    Clang 21 writes the table, and a ``_vtable$`` variable of type ``void *`` in
+    its class and namespaces, at every ``-g`` level.
+    """
+    name = die.attributes.get("DW_AT_linkage_name")
+    if die.tag == "DW_TAG_variable":
+        return name is not None and name.value.startswith(b"_ZTV")
+    if die.tag not in _VTABLE_SCOPES or "DW_AT_byte_size" in die.attributes:
+        return False
+    inside = list(die.iter_children())
+    return bool(inside) and all(
+        _marks_vtable(child) or _declared(child) == b"_vtable$" for child in inside
+    )
+
+
+def _declared(die: Any) -> bytes | None:
+    name = die.attributes.get("DW_AT_name")
+    return None if name is None else bytes(name.value)
 
 
 def omits_declarations(top: Any) -> bool:
@@ -111,9 +150,15 @@ def omits_declarations(top: Any) -> bool:
     level = _debug_level(producer)
     if level is not None:
         return level == 1
-    declared = False
+    declared = marked = untyped = False
     for child in top.iter_children():
         own = child.attributes
+        if _marks_vtable(child):
+            marked = True
+            continue
+        if child.tag == "DW_TAG_pointer_type" and "DW_AT_type" not in own:
+            untyped = True  # the marker's void *, or a parameter's
+            continue
         if "DW_AT_type" in own or child.tag.endswith("_type"):
             return False
         if any(name in own for name in _ELSEWHERE) or child.tag in (
@@ -124,6 +169,8 @@ def omits_declarations(top: Any) -> bool:
         if child.tag == "DW_TAG_variable":
             return True  # every C and C++ variable has a type
         declared = declared or "DW_AT_decl_line" in own
+    if untyped and not marked:
+        return False
     if declared:
         # Only functions that take and return nothing, unless GCC was asked not
         # to record its options: then nothing says the types were not dropped.
@@ -139,8 +186,11 @@ def missing_words(unit: Any) -> dict[str, str]:
     if language is not None and language.value in _ASSEMBLER:
         return {}
     version = unit.header["version"]
-    options = _producer(top).split()
+    options = producer_words(_producer(top))
     found = {}
+    if is_optimizer_producer(_producer(top)):
+        found = {DEFINITIONS: "", FRONT_END: OPTIMIZER_TYPES}
+        version = min(version, 4)  # no DW_TAG_atomic_type either
     if version < 5:
         found[ATOMIC] = ""
     if version < 4:
