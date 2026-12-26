@@ -167,15 +167,20 @@ _X87 = AbiFundamental(FundamentalEncoding.X87_EXTENDED, 16, 16)
 _BINARY64 = AbiFundamental(FundamentalEncoding.FLOAT, 8, 8)
 
 
+@pytest.mark.parametrize("after_change", [_BINARY64, None], ids=["other", "unread"])
 @pytest.mark.parametrize("changed", ["none", "parameter", "return"])
 @pytest.mark.parametrize("retyped", ["parameter", "return"])
 def test_a_slot_with_the_same_spelling_can_still_break_the_call(
-    retyped: str, changed: str
+    retyped: str, changed: str, after_change: AbiFundamental | None
 ) -> None:
-    """``-mlong-double-64`` changes a ``long double`` slot and no spelling."""
+    """``-mlong-double-64`` changes a ``long double`` slot and no spelling. A fact
+    that one side did not read leaves that open."""
 
-    def side(version: str, pointer: str, wide: dict[str, AbiFundamental]):
-        fact = {k: Fact.present(v, producer="castxml") for k, v in wide.items()}
+    def side(version: str, pointer: str, wide: dict[str, AbiFundamental | None]):
+        fact = {
+            k: None if v is None else Fact.present(v, producer="castxml")
+            for k, v in wide.items()
+        }
         in_params = retyped == "parameter"
         return AbiSnapshot(
             library="l",
@@ -202,8 +207,8 @@ def test_a_slot_with_the_same_spelling_can_still_break_the_call(
             ],
         )
 
-    before = {"parameter": _X87, "return": _X87}
-    after = before | ({changed: _BINARY64} if changed != "none" else {})
+    before: dict[str, AbiFundamental | None] = {"parameter": _X87, "return": _X87}
+    after = before | ({changed: after_change} if changed != "none" else {})
     result = compare(side("1", "long *", before), side("2", "long long *", after))
     kind = (
         ChangeKind.FUNC_PARAMS_CHANGED

@@ -57,7 +57,7 @@ _NESTED = frozenset(
         "DW_TAG_typedef",
     }
 )
-_LENGTH = re.compile(r"\d+")
+_LENGTH = re.compile(r"\d{1,9}")
 #: The standard names that a mangled name abbreviates.
 _ABBREVIATED = {
     "Sa": ("std", "allocator"),
@@ -105,12 +105,20 @@ class _ExportedNames:
     def __contains__(self, qualified: object) -> bool:
         """Whether one symbol spells every part of the name *qualified*."""
         parts = [self._symbols.get(p, set()) for p in str(qualified).split("::")]
-        return bool(set.intersection(*parts))
+        return bool(set.intersection(*sorted(parts, key=len)))
 
 
 def _identifiers(symbol: str) -> Iterable[str]:
-    for length in _LENGTH.finditer(symbol):
-        yield symbol[length.end() : length.end() + int(length[0])]
+    # A length starts where digits do, or right after a name: ``2v11X`` is v1, X.
+    starts = {length.start() for length in _LENGTH.finditer(symbol)}
+    pending = list(starts)
+    while pending:
+        if length := _LENGTH.match(symbol, pending.pop()):
+            end = length.end() + int(length[0])
+            yield symbol[length.end() : end]
+            if end not in starts:
+                starts.add(end)
+                pending.append(end)
     for short, names in _ABBREVIATED.items():
         if short in symbol:
             yield from names

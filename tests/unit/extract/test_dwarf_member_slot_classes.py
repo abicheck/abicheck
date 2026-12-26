@@ -20,6 +20,8 @@ from abicheck.model.elf_facts import ElfMetadata
         ("_ZN1n3BoxILi12E5InnerE3getERA10_T0_", ["n::Box", "n::Box::Inner", "Inner"]),
         # A digit that belongs to a name is not a length.
         ("_ZN1n6Int32tC1Ev", ["n::Int32t"]),
+        ("_ZN2v11X6anchorEv", ["v1::X"]),
+        ("_ZN2v13vec3Id4E1a3b124nameEv", ["v1::vec", "b12::name"]),
         (
             "_ZN1n4openERKSsSaIcE",
             ["std::string", "std::basic_string", "std::allocator"],

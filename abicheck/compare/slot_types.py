@@ -273,8 +273,20 @@ class SlotTypes:
             slot is not None
             and slot.old.spelling == slot.new.spelling
             and slot.old.abi != slot.new.abi
-            and self._facts_agree(slot) is False
+            and self._may_differ(slot)
             for slot in slots
+        )
+
+    def _may_differ(self, slot: SlotPair) -> bool:
+        """Whether the facts deny one ABI, or leave open what an option set."""
+        agree = self._facts_agree(slot)
+        if agree is not None:
+            return not agree
+        pair = self.types[slot]
+        return (
+            pair is not None
+            and _set_by_option(pair[0])
+            and not self._no_fact_stated(slot)
         )
 
     @staticmethod
