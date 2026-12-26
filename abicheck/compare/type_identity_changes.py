@@ -242,16 +242,17 @@ class _SlotChanges:
             return None
         if pair is not None or old == new:
             return pair
-        if slot[0] == FIELD_SLOT and _one_template(before, after):
-            # The alias is written the same and a default argument completes it
-            # to another instance; its record measures what that lays out.
-            return None
         names = IDENT_RE.findall(old.spelling)
         if any(name.rpartition("::")[2] in self._reported for name in names):
             return None
         if self._names_one_enum(old.spelling):
             return None  # an edit of the enum is reported on it
-        return self.aliases.change(old, new)
+        pair = self.aliases.change(old, new)
+        if pair is not None and slot[0] == FIELD_SLOT and _one_template(before, after):
+            # The alias is written the same and a default argument completes it
+            # to another instance; its record measures what that lays out.
+            return None
+        return pair
 
     def _names_one_enum(self, spelling: str) -> bool:
         """Whether *spelling* names an enum both releases declare. Clang states
