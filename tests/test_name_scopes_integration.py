@@ -353,7 +353,7 @@ CASES = {
         _P % "int h(int x);",
         _P % "",
         _C_USE,
-        BINARY,
+        CLEAN,  # no code outside the library can call it
         _F + "int C::h(int x) { return x; }",
         _F,
     ),

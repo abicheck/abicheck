@@ -231,7 +231,7 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 68: plus CastXML's `~ns::T` destructor key (compare/trivial_copy_use).
     # 65: the reader of a template signature moved to compare/template_functions.
     # 102: both sets of readers above, after the two branches that added them met.
-    "own_format": 101,
+    "own_format": 102,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

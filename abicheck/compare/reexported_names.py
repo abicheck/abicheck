@@ -14,6 +14,7 @@ default argument or with another result did not keep its callers.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING
 
@@ -82,7 +83,13 @@ def reexported_names(snap: AbiSnapshot) -> dict[str, str]:
             if name.startswith(prefix := f"{target}::")
             and (member := name[len(prefix) :])
         }
-    return {alias: target for alias, target in named.items() if alias not in declared}
+    # A class template is its pattern, which ``retained_names`` compares.
+    patterns = keys.family_rows(snap.cxx_source_names or {}, keys.TEMPLATE_CLASS)
+    return {
+        alias: target
+        for alias, target in named.items()
+        if alias not in declared and target not in patterns
+    }
 
 
 def type_removed(type_: RecordType | EnumType, what: str = "Type") -> Change:
@@ -102,12 +109,7 @@ def moved_unchanged(
     names: Mapping[str, str],
 ) -> bool:
     """Whether a moved class kept what no detector compares under its new
-    name: who may name its members, and which operations it offers. A class
-    template is its pattern, which ``retained_names`` compares."""
-    if keys.TEMPLATE_CLASS + (before.qualified_name or before.name) in (
-        old.cxx_source_names or {}
-    ):
-        return False
+    name: who may name its members, and which operations it offers."""
     spell_old, spell_new = renamer(names), renamer({})
     return same_record(
         before, after, spell_old, spell_new, measured=True
@@ -203,7 +205,22 @@ def _moved(removed: Collection[str], old: AbiSnapshot, new: AbiSnapshot) -> set[
         if len(found := declared.get(spell_old(written(symbol)), [])) == 1
         and same_function(function, found[0], tables, spell_old, spell_new)
         and function_name(found[0]) not in refused
+        # A call without a scope found it beside the type of an argument. What
+        # that scope offers instead is for ``retained_names`` to say.
+        and not (
+            _beside_an_argument(spell_new(written(symbol)))
+            and not _beside_an_argument(spell_new(written(found[0].mangled)))
+        )
     }
+
+
+def _beside_an_argument(written: str) -> bool:
+    """Whether the function *written* takes a type of its own scope."""
+    head, _, parameters = written.partition("(")
+    scope = head.rpartition("::")[0]
+    return bool(scope) and bool(
+        re.search(rf"(?<![\w:]){re.escape(scope)}::", parameters)
+    )
 
 
 def drop_moved_inline_removals(

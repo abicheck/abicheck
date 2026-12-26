@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..model.surface_facts import is_export_confirmed_absent
 from ..model.type_identifiers import IDENT_RE
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
 from .declared_scopes import ScopeLookup, members_of, resolve_type, template_arguments
@@ -371,6 +372,12 @@ class NameEquivalence:
         constexpr = before.constexpr_function_fact
         return (
             before.is_deleted == after.is_deleted
+            # A caller that compiled the body itself has nothing to link with.
+            and not (
+                before.is_inline
+                and not after.is_inline
+                and is_export_confirmed_absent(after)
+            )
             and after.access == before.access
             and before.is_virtual == after.is_virtual
             and (before.is_pure_virtual or not after.is_pure_virtual)

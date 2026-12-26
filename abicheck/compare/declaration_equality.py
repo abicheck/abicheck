@@ -11,6 +11,7 @@ every fact that differs and for every fact one side did not record.
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
@@ -18,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from ..model import source_name_table as keys
 from ..model.fact import Fact
 from ..model.surface_facts import is_binary_exported
+from .declared_scopes import function_name
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, EnumType, Function, RecordType, Variable
@@ -214,4 +216,25 @@ def same_class_rows(
             if member.match(key)
         }
 
-    return rows(old, before, spell_old) == rows(new, after, spell_new)
+    was, now = rows(old, before, spell_old), rows(new, after, spell_new)
+
+    def as_generated(row: str) -> bool:
+        """CastXML's reader asks clang for special members only where a header
+        calls for it. The side without *row* has the members as functions; a
+        deleted one is in neither."""
+        if not row.startswith(keys.SPECIAL_MEMBERS) or (row in was and row in now):
+            return False
+        stated = json.loads(was.get(row) or now.get(row) or "{}")
+        snap, owner = (new, after) if row in was else (old, before)
+        owner += row.removeprefix(keys.SPECIAL_MEMBERS)
+        generated = sum(
+            f.is_compiler_generated is True
+            and function_name(f).rpartition("::")[0] == owner
+            for f in snap.declarations.functions
+        )
+        return set(stated.values()) <= {"implicit"} and len(stated) == generated
+
+    return all(
+        was.get(row) == now.get(row) or as_generated(row)
+        for row in was.keys() | now.keys()
+    )
