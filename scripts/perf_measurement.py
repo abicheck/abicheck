@@ -50,11 +50,15 @@ once, not a per-call cost a benchmark should keep re-measuring.
 from __future__ import annotations
 
 import argparse
+import gc
 import math
 import statistics
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, TypeVar
+
+_Result = TypeVar("_Result")
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,20 @@ class SampleStats:
     #: samples, or a zero/negative mean (a scale-free ratio is meaningless
     #: there).
     cv: float | None
+
+
+def timed_call(run: Callable[[], _Result]) -> tuple[float, _Result]:
+    """The seconds *run* took, started with nothing left to collect.
+
+    A full collection walks the whole heap of the harness, and earlier samples
+    decide when it is due. When it fell on every second sample, the median of
+    five was one with it or one without it by chance: two equal builds differed
+    by a third. Collections that *run*'s own allocations cause still count.
+    """
+    gc.collect()
+    start = time.monotonic()
+    result = run()
+    return time.monotonic() - start, result
 
 
 def summarize_samples(samples: list[float]) -> SampleStats:

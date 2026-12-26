@@ -52,6 +52,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from .compare.abi_equivalent_retype import refine_abi_equivalent_retypes
+from .compare.canonical_slot_types import drop_canonical_respellings
 from .compare.conflicting_debug_records import (
     further_changes,
     merged_results,
@@ -415,6 +416,8 @@ class DetectorRegistry:
         # (compare/abi_equivalent_retype.py). It reads both declarations, so it
         # runs here, after the detectors, and never inside one.
         changes = drop_same_type_respellings(changes, old, new)
+        # Template arguments, bases and constructor sets have canonical rows only.
+        changes = drop_canonical_respellings(changes, old, new)
         changes = refine_abi_equivalent_retypes(changes, old, new)
         # What is left may still keep every bit of the value and the call.
         changes = grade_same_representation_retypes(changes, old, new)

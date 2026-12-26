@@ -379,7 +379,7 @@ def _with_semantics(
 
 
 _CPP_JOIN_TEXT = re.compile(
-    rb"\b(?:template|auto|delete|using|thread_local)\b|=\s*default\b"
+    rb"\b(?:template|auto|delete|using|typedef|thread_local)\b|=\s*default\b"
     rb"|\bnamespace\s+\w+\s*=|~\s*\w+\s*\(|\binline\s+namespace\b|\bfriend\b"
     rb"|\boperator\s*\"\""
     # Scope facts: nested access, and C linkage in a namespace.
@@ -396,8 +396,7 @@ _CONTRACT_ATTRIBUTE_TEXT = re.compile(
 def _spells(headers: Iterable[Path], *triggers: re.Pattern[bytes]) -> bool:
     """Request a compiler check for what one of *triggers* may introduce.
 
-    A spelling in a comment or an inactive branch can only trigger the
-    parse. Only a Clang declaration can establish a deletion.
+    A spelling in a comment or an inactive branch only triggers the parse.
     """
     for header in headers:
         try:
@@ -661,7 +660,10 @@ def join_clang_semantics(
     concepts = concept_constraint_entries(clang_root)
     guides = deduction_guide_entries(clang_root) if cxx else None
     conditional_explicit = conditional_explicit_entries(clang_root) if cxx else None
-    source_names = source_name_entries(clang_root)
+    is_dependency = dependency_header_predicate(headers)
+    source_names = source_name_entries(
+        clang_root, (lambda file: not is_dependency(file)) if cxx else None
+    )
     arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
     alignment = clang_variable_alignment_map(

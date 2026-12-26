@@ -52,13 +52,19 @@ def defaults : String → List String
   | "atomic_ref" => ["", "", "", "generic_space"]
   | "usm_allocator" => ["", "", "0"]
   | "multi_ptr" => ["", "", "legacy"]
+  | "std::plus" => ["void"]
+  | "command_graph" => ["modifiable"]
+  | "annotated_ptr" | "work_group_memory" => ["", "empty_properties"]
   | _ => []
 
-/-- The standard's alias templates, one step. -/
+/-- The standard's aliases, one step. A template argument that a wrapper takes is
+written canonically here: `std::vector<buffer<float>>` holds `buffer<float, 1>`. -/
 def unalias : Spelling → Spelling
   | ⟨"float4", []⟩ => ⟨"vec", ["float", "4"]⟩
   | ⟨"global_ptr", [element, decorated]⟩ =>
       ⟨"multi_ptr", [element, "global_space", decorated]⟩
+  | ⟨"plus", args⟩ => ⟨"std::plus", args⟩
+  | ⟨"async_handler", []⟩ => ⟨"std::function", ["void(exception_list)"]⟩
   | other => other
 
 /-- The type a spelling names, and so what a mangled name encodes. -/
@@ -104,25 +110,28 @@ structure State where
   isClass : Bool := true
   /-- What a pointer points to: the unqualified type, and whether it is const. -/
   pointee : Option (String × Bool) := none
+  /-- The type carries an ABI tag, as libstdc++'s `std::string` does. The name of a
+  function or variable whose signature does not show the type takes the tag. -/
+  tag : Bool := false
   deriving Repr
 
-private def handle (name : String) (args : List String := []) : State :=
+def handle (name : String) (args : List String := []) : State :=
   { spelled := ⟨name, args⟩, layout := words 2 }
 
-private def typed (name : String) (args : List String) (layout : Layout) : State :=
+def typed (name : String) (args : List String) (layout : Layout) : State :=
   { spelled := ⟨name, args⟩, layout }
 
-private def plain (name : String) (layout : Layout) : State :=
+def plain (name : String) (layout : Layout) : State :=
   { spelled := ⟨name, []⟩, layout, isClass := false }
 
-private def pointer (spelled pointee : String) (const : Bool := false) : State :=
+def pointer (spelled pointee : String) (const : Bool := false) : State :=
   { plain spelled (words 1).trivial with pointee := some (pointee, const) }
 
 /-- The rank is the last member, and 4 bytes of padding follow it. -/
-private def buffer (rank : Nat) : Layout :=
+def buffer (rank : Nat) : Layout :=
   { words (4 + rank) with dataSize := 8 * (4 + rank) - 4 }
 
-private def empty : Layout := { size := 1, align := 1, dataSize := 0, registers := true }
+def empty : Layout := { size := 1, align := 1, dataSize := 0, registers := true }
 
 structure Family where
   name : String
@@ -253,11 +262,17 @@ type is `contained`.
 inductive Position
   | parameter | result | constructor | method | virtualMethod | field | base
   | variable | templateArgument | callback | inlineFunction | alias
+  | referenceResult | pointerResult | staticMember | constMethod | operator
+  | conversionOperator | templateInstance | functionObject | arrayField
+  | bitfieldNeighbour | pointerField
   deriving DecidableEq, Repr
 
 def Position.all : List Position :=
   [.parameter, .result, .constructor, .method, .virtualMethod, .field, .base,
-   .variable, .templateArgument, .callback, .inlineFunction, .alias]
+   .variable, .templateArgument, .callback, .inlineFunction, .alias,
+   .referenceResult, .pointerResult, .staticMember, .constMethod, .operator,
+   .conversionOperator, .templateInstance, .functionObject, .arrayField,
+   .bitfieldNeighbour, .pointerField]
 
 theorem Position.all_complete (position : Position) : position ∈ Position.all := by
   cases position <;> decide
@@ -275,28 +290,42 @@ inductive Holding
   | returned
   /-- Only its address crosses the boundary, under a name without the type. -/
   | addressed
+  /-- As `addressed`, in a record's member, which has no exported name. -/
+  | pointed
+  /-- As `addressed`, and the client binds a const reference to it, which also
+  takes a converted temporary. -/
+  | referenced
   /-- The type is in the header alone. -/
   | sourceOnly
   deriving DecidableEq, Repr
 
 def Position.holding : Position → Holding
   | .parameter | .constructor | .method | .virtualMethod | .templateArgument
-  | .callback => .encoded
-  | .field => .contained
+  | .callback | .constMethod | .operator | .conversionOperator
+  | .templateInstance | .functionObject => .encoded
+  | .field | .arrayField | .bitfieldNeighbour => .contained
   | .base => .inherited
   | .result => .returned
-  | .variable => .addressed
+  | .variable | .pointerResult | .staticMember => .addressed
+  | .pointerField => .pointed
+  | .referenceResult => .referenced
   | .inlineFunction | .alias => .sourceOnly
 
 /-! ## What an old client can still do -/
+
+/-- The slot has an exported name, and the name does not encode the type. -/
+def Holding.named : Holding → Bool
+  | .returned | .addressed | .referenced => true
+  | _ => false
 
 /-- An old client's call or data reference still resolves.
 
 The client refers to the name. For a virtual method that is a client whose class
 inherits the method, or a qualified call. An ordinary virtual call refers to a
 vtable slot and still resolves. -/
-def links (holding : Holding) (old new : Spelling) : Prop :=
-  holding = .encoded → canonical old = canonical new
+def links (holding : Holding) (old new : State) : Prop :=
+  (holding = .encoded → canonical old.spelled = canonical new.spelled) ∧
+  (holding.named = true → old.tag = new.tag)
 
 /-- An old client reads what the new library wrote where it expects it. -/
 def reads (holding : Holding) (old new : Layout) : Prop :=
@@ -308,8 +337,8 @@ def reads (holding : Holding) (old new : Layout) : Prop :=
 /-- A client that names the slot's type still compiles. -/
 def compiles (old new : Spelling) : Prop := canonical old = canonical new
 
-instance (h : Holding) (a b : Spelling) : Decidable (links h a b) :=
-  inferInstanceAs (Decidable (_ → _))
+instance (h : Holding) (a b : State) : Decidable (links h a b) :=
+  inferInstanceAs (Decidable (_ ∧ _))
 instance (h : Holding) (a b : Layout) : Decidable (reads h a b) :=
   inferInstanceAs (Decidable (_ ∧ _))
 instance (a b : Spelling) : Decidable (compiles a b) :=
@@ -333,15 +362,16 @@ inductive Impact
   deriving DecidableEq, Repr
 
 def impact (holding : Holding) (old new : State) : Impact :=
-  if links holding old.spelled new.spelled ∧ reads holding old.layout new.layout then
+  if links holding old new ∧ reads holding old.layout new.layout then
     if compiles old.spelled new.spelled then .none
-    else if holding = .returned ∧ converts new old = true then .converted
+    else if (holding = .returned ∨ holding = .referenced) ∧ converts new old = true then
+      .converted
     else .sourceBreak
   else .binaryBreak
 
 theorem binary_break_iff (holding : Holding) (old new : State) :
     impact holding old new = .binaryBreak ↔
-      ¬ (links holding old.spelled new.spelled ∧ reads holding old.layout new.layout) := by
+      ¬ (links holding old new ∧ reads holding old.layout new.layout) := by
   unfold impact
   split
   · split
@@ -352,15 +382,15 @@ theorem binary_break_iff (holding : Holding) (old new : State) :
 /-- Two spellings of one type change nothing, wherever the type is. -/
 theorem respelling_silent (holding : Holding) (old new : State)
     (same : canonical old.spelled = canonical new.spelled)
-    (layout : old.layout = new.layout) :
+    (layout : old.layout = new.layout) (tag : old.tag = new.tag) :
     impact holding old new = .none := by
-  simp [impact, links, reads, compiles, same, layout]
+  simp [impact, links, reads, compiles, same, layout, tag]
 
 /-- An encoded slot breaks old clients exactly when its type changes. -/
 theorem encoded_break_iff (old new : State) :
     impact .encoded old new = .binaryBreak ↔
       canonical old.spelled ≠ canonical new.spelled := by
-  simp [binary_break_iff, links, reads]
+  simp [binary_break_iff, links, reads, Holding.named]
 
 /-- No slot hides a changed type: a client that names it must be edited. -/
 theorem changed_type_reported (holding : Holding) (old new : State)
@@ -375,12 +405,13 @@ theorem changed_type_reported (holding : Holding) (old new : State)
 /-- A header-only slot never breaks an old binary. -/
 theorem source_only_keeps_binaries (old new : State) :
     impact .sourceOnly old new ≠ .binaryBreak := by
-  simp [binary_break_iff, links, reads]
+  simp [binary_break_iff, links, reads, Holding.named]
 
-/-- Only a pointer result can change its type and keep its readers. -/
+/-- Only a result, by value or by const reference, can change its type and keep its
+readers. -/
 theorem converted_only_results (holding : Holding) (old new : State)
     (converted : impact holding old new = .converted) :
-    holding = .returned ∧ converts new old = true := by
+    (holding = .returned ∨ holding = .referenced) ∧ converts new old = true := by
   unfold impact at converted
   split at converted
   · split at converted
@@ -404,8 +435,16 @@ theorem base_padding_breaks (old new : State)
     impact .inherited old new = .binaryBreak := by
   simp [binary_break_iff, reads, moved]
 
-/-- The answer depends on five bits of the pair, not on the family. -/
-theorem five_bits_suffice (holding : Holding) (a b c d : State)
+/-- `std::string make()` for `error make()` changes the exported name
+(`4makeB5cxx11v`), so the old client does not start. -/
+theorem tag_changes_name (holding : Holding) (old new : State)
+    (named : holding.named = true) (tags : old.tag ≠ new.tag) :
+    impact holding old new = .binaryBreak := by
+  rw [binary_break_iff]
+  exact fun kept => tags (kept.1.2 named)
+
+/-- The answer depends on six bits of the pair, not on the family. -/
+theorem six_bits_suffice (holding : Holding) (a b c d : State)
     (types : canonical a.spelled = canonical b.spelled ↔
       canonical c.spelled = canonical d.spelled)
     (sizes : (a.layout.size = b.layout.size ∧ a.layout.align = b.layout.align) ↔
@@ -414,9 +453,10 @@ theorem five_bits_suffice (holding : Holding) (a b c d : State)
       c.layout.dataSize = d.layout.dataSize)
     (returns : a.layout.registers = b.layout.registers ↔
       c.layout.registers = d.layout.registers)
-    (conversions : converts b a = converts d c) :
+    (conversions : converts b a = converts d c)
+    (tags : a.tag = b.tag ↔ c.tag = d.tag) :
     impact holding a b = impact holding c d := by
-  simp only [impact, links, reads, compiles, types, sizes, ends, returns, conversions]
+  simp only [impact, links, reads, compiles, types, sizes, ends, returns, conversions, tags]
 
 /-! ### The probe record: `struct { char lead; T slot; int tail; }` -/
 
@@ -468,7 +508,7 @@ theorem transport_changes_name (before after type : String)
 
 /-- A function returns the slot's type by value, so the type must be copyable. -/
 def Position.byValue : Position → Bool
-  | .result => true
+  | .result | .conversionOperator => true
   | _ => false
 
 def admitted (position : Position) (state : State) : Bool :=
@@ -487,11 +527,11 @@ def transportEdits (family : Family) : Nat :=
 def cells (family : Family) : Nat :=
   (Position.all.map (edits family)).sum + transportEdits family
 
-theorem space_size : (families.map cells).sum = 13396 := by decide
+theorem space_size : (families.map cells).sum = 25482 := by decide
 
 theorem family_sizes : families.map cells =
-    [2188, 492, 270, 534, 174, 256, 894, 270, 270, 2188, 894, 534, 2670, 270,
-     174, 270, 894, 154] := by decide
+    [4164, 954, 490, 996, 306, 476, 1686, 490, 490,
+     4190, 1686, 996, 5310, 490, 306, 490, 1686, 276] := by decide
 
 /-! ## Export -/
 
@@ -507,25 +547,33 @@ def Position.text : Position → String
   | .base => "base" | .variable => "variable"
   | .templateArgument => "template_argument" | .callback => "callback"
   | .inlineFunction => "inline_function" | .alias => "alias"
+  | .referenceResult => "reference_result" | .pointerResult => "pointer_result"
+  | .staticMember => "static_member" | .constMethod => "const_method"
+  | .operator => "operator" | .conversionOperator => "conversion_operator"
+  | .templateInstance => "template_instance" | .functionObject => "function_object"
+  | .arrayField => "array_field" | .bitfieldNeighbour => "bitfield_neighbour"
+  | .pointerField => "pointer_field"
 
 /-- One state, and a state that differs from it where a bit says so. -/
-def witness (sameType sameSize sameEnd sameReturn convertible : Bool) :
+def witness (sameType sameSize sameEnd sameReturn convertible sameTag : Bool) :
     State × State :=
   (typed "a" [] (words 1) |> fun old => { old with pointee := some ("a", true) },
    { spelled := ⟨if sameType then "a" else "b", []⟩,
      layout := {
        size := if sameSize then 8 else 16, align := 8,
        dataSize := if sameEnd then 8 else 4, registers := !sameReturn },
-     pointee := some (if convertible then "a" else "b", false) })
+     pointee := some (if convertible then "a" else "b", false),
+     tag := !sameTag })
 
-/-- `witness` stands for every pair with the same five bits. -/
+/-- `witness` stands for every pair with the same six bits. -/
 theorem witness_answers (holding : Holding) (old new : State) :
     let pair := witness (decide (canonical old.spelled = canonical new.spelled))
       (decide (old.layout.size = new.layout.size ∧ old.layout.align = new.layout.align))
       (decide (old.layout.dataSize = new.layout.dataSize))
       (decide (old.layout.registers = new.layout.registers)) (converts new old)
+      (decide (old.tag = new.tag))
     impact holding old new = impact holding pair.1 pair.2 := by
-  apply five_bits_suffice
+  apply six_bits_suffice
   · by_cases same : canonical old.spelled = canonical new.spelled <;>
       simp only [same, decide_true, decide_false, witness] <;> decide
   · by_cases same : old.layout.size = new.layout.size ∧
@@ -536,5 +584,6 @@ theorem witness_answers (holding : Holding) (old new : State) :
   · by_cases same : old.layout.registers = new.layout.registers <;>
       simp [same, witness, words, typed]
   · cases converts new old <;> simp [witness, converts, typed]
+  · by_cases same : old.tag = new.tag <;> simp [same, witness, typed]
 
 end AbiLean.SyclHostSlots

@@ -539,6 +539,59 @@ def test_a_spelling_two_graph_nodes_disagree_on_proves_nothing() -> None:
     assert TemplateInstanceAbsence(new, old).specialization_vanished(record) is False
 
 
+@pytest.mark.parametrize(
+    ("nodes", "records", "vanished"),
+    [
+        # The record leaves its defaulted arguments out; the node has them all.
+        ({"Box<int, Al<int>>": "primary"}, ["Box<int>"], True),
+        ({"Box<int, Al<int, 3>, 4>": "primary"}, ["Box<int>"], True),
+        ({"Box<int, Al<int>>": "primary"}, ["Box<>"], True),
+        # The other node is another record's.
+        (
+            {"Box<int, Al<int>>": "primary", "Box<int, char>": "partial"},
+            ["Box<int>", "Box<int, char>"],
+            True,
+        ),
+        # Two nodes can be the record, and they disagree or one has its own body.
+        (
+            {"Box<int, Al<int>>": "primary", "Box<int, char>": "partial"},
+            ["Box<int>"],
+            False,
+        ),
+        (
+            {"Box<int, Al<int>>": "primary", "Box<int, char>": None},
+            ["Box<int>"],
+            False,
+        ),
+        ({"Box<int, Al<int>>": None}, ["Box<int>"], False),
+        # Not a prefix of whole arguments, and another template.
+        ({"Box<int *, Al<int>>": "primary"}, ["Box<int>"], False),
+        ({"Bag<int, Al<int>>": "primary"}, ["Box<int>"], False),
+    ],
+)
+def test_a_record_without_its_defaults_finds_its_node(
+    nodes: dict[str, str | None], records: list[str], vanished: bool
+) -> None:
+    graph = SourceGraphSummary()
+    for name, origin in nodes.items():
+        node = f"template_instantiation://ns::{name}"
+        attrs = {"instantiated_from": origin} if origin else {}
+        graph.add_node(
+            GraphNode(
+                id=node, kind="template_instantiation", label=f"ns::{name}", attrs=attrs
+            )
+        )
+        dst = _PARTIAL_DECL if origin == "partial" else "template_decl://ns::Box"
+        graph.add_edge(GraphEdge(src=node, dst=dst, kind="DECL_INSTANTIATES_TEMPLATE"))
+    types = [
+        RecordType(name=n, kind="struct", size_bits=64, qualified_name=f"ns::{n}")
+        for n in records
+    ]
+    new = _snap("2", [], _new_graph(primary=True, partial=False))
+    absence = TemplateInstanceAbsence(new, _snap("1", types, graph))
+    assert absence.specialization_vanished(types[0]) is vanished
+
+
 # ── castxml: a line holding both class-head shapes ──
 
 

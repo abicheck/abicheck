@@ -30,7 +30,13 @@ from abicheck.compare.call_interface import (
     linkage_evidence_reliable,
 )
 from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
-from abicheck.model.call_interface import SYSV_AMD64, ArgSlot, Rep, RetShape
+from abicheck.model.call_interface import (
+    SYSV_AMD64,
+    ArgSlot,
+    Rep,
+    RetShape,
+    ret_shape_of,
+)
 from abicheck.model.declarations import Function, Param
 from abicheck.model.fact import Fact
 from abicheck.model.snapshot import AbiSnapshot
@@ -212,7 +218,7 @@ def _one(ty: str, fact: AbiFundamental | None, depth: int = 0) -> Function:
         ("unsigned int", AbiFundamental(FundamentalEncoding.UNSIGNED, 4, 4), 0),
         ("short", AbiFundamental(FundamentalEncoding.SIGNED, 2, 2), 0),
         ("_Bool", AbiFundamental(FundamentalEncoding.BOOLEAN, 1, 1), 0),
-        ("float", AbiFundamental(FundamentalEncoding.FLOAT, 4, 4), 0),
+        ("_Float16", AbiFundamental(FundamentalEncoding.FLOAT, 2, 2), 0),
         ("long double", AbiFundamental(FundamentalEncoding.FLOAT, 16, 16), 0),
         ("struct S", None, 0),  # by value: no fundamental fact
         ("int", None, 0),  # fact not collected
@@ -226,6 +232,17 @@ def test_a_slot_outside_the_domain_is_unknown(
     old = call_signature_of(_one(ty, fact, depth), linkage_reliable=True)
     new = call_signature_of(_fn(), linkage_reliable=True)
     assert assess_call_interface(old, new, SYSV_AMD64).status is AxisStatus.UNKNOWN
+
+
+def test_a_float_argument_is_modelled_and_a_float_result_is_not() -> None:
+    """``formal/lean/AbiLean/SyclEvolution.lean`` places ``float`` arguments, and
+    ``tests/test_signature_evolution.py`` runs them; nothing ran a ``float`` result."""
+    fact = AbiFundamental(FundamentalEncoding.FLOAT, 4, 4)
+    old = call_signature_of(_one("float", fact, 0), linkage_reliable=True)
+    new = call_signature_of(_fn(), linkage_reliable=True)
+    status = assess_call_interface(old, new, SYSV_AMD64).status
+    assert status is AxisStatus.PRESERVED
+    assert ret_shape_of(Fact.present(fact), 0, "float") is None
 
 
 def _fn(**kw) -> Function:  # type: ignore[no-untyped-def]

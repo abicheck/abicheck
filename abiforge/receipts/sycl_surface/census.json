@@ -4,7 +4,7 @@
    "functions": 17615,
    "parameters": {
     "usm": 30701,
-    "runtime": 14487,
+    "runtime": 14485,
     "buffer": 13060,
     "dependencies": 9928,
     "element": 2946,
@@ -12,6 +12,7 @@
     "index": 36,
     "accessor": 28,
     "enumeration": 24,
+    "command_group": 2,
     "multi_ptr": 2
    }
   },
@@ -43,16 +44,31 @@
   "span": 0.01183,
   "index": 0.00016,
   "accessor": 0.00013,
+  "command_group": 1e-05,
   "multi_ptr": 1e-05,
   "allocator": 0.0,
+  "annotated": 0.0,
   "atomic_ref": 0.0,
+  "bindless": 0.0,
   "bundle": 0.0,
+  "completion": 0.0,
+  "container": 0.0,
   "device_data": 0.0,
+  "error": 0.0,
+  "graph": 0.0,
   "host_accessor": 0.0,
   "image": 0.0,
+  "info": 0.0,
   "local_accessor": 0.0,
+  "matrix": 0.0,
+  "memory": 0.0,
   "other": 0.0,
-  "vector": 0.0
+  "ownership": 0.0,
+  "property": 0.0,
+  "reduction_operator": 0.0,
+  "selector": 0.0,
+  "vector": 0.0,
+  "work_group_memory": 0.0
  },
  "uncovered": {}
 }

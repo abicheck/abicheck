@@ -220,7 +220,7 @@ class ScopeLookup:
         for row in family_rows(table, keys.USING_DIRECTIVE):
             scope, _, target = row.partition(" ")
             scope = self.transparent("" if scope == "::" else scope)
-            self._directives.setdefault(scope, set()).add(self.transparent(target))
+            self._directives.setdefault(scope, set()).add(target)
 
     def _offer_plain_typedefs(self) -> None:
         """Add the typedefs of a header read without a scope pass.
@@ -264,6 +264,9 @@ class ScopeLookup:
             if end == len(segments) or "::".join(segments[:end]) not in self._inline
         ]
         return "::".join(kept) + bracket + arguments
+
+    def in_inline_namespace(self, name: str) -> bool:
+        return self.transparent(name) != name
 
     def _renamed(self, names: Mapping[str, str]) -> dict[str, str]:
         return {self.transparent(name): value for name, value in names.items()}
@@ -338,10 +341,10 @@ class ScopeLookup:
             found |= self.reached(target, depth + 1) or {target}
         if scope:
             for other in self._scopes(scope, depth):
-                found |= self.reached(f"{other}::{leaf}", depth + 1)
+                found |= self.reached(self.transparent(f"{other}::{leaf}"), depth + 1)
         if not found:
             for target in self._directives.get(scope, ()):
-                found |= self.reached(f"{target}::{leaf}", depth + 1)
+                found |= self.reached(self.transparent(f"{target}::{leaf}"), depth + 1)
         return frozenset(found)
 
     def argument_lookup(self, namespace: str, leaf: str) -> frozenset[str]:
@@ -355,9 +358,10 @@ class ScopeLookup:
         return frozenset(found)
 
     def _scopes(self, scope: str, depth: int) -> Iterator[str]:
-        """The other names of the namespace or class *scope*."""
+        """The other names of the namespace or class *scope*, in full: only a
+        member's name tells that the last segment is an inline namespace."""
         if alias := self._namespaces.get(scope):
-            yield self.transparent(alias)
+            yield alias
         for target in self._offers.get(scope, ()):
             if target != scope:
                 yield target

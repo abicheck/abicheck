@@ -296,15 +296,14 @@ def demangled_signature(mangled: str) -> tuple[str, list[str]] | None:
 
 
 def sycl_entity_stem(fn: Function) -> str:
-    """The qualified callable stem of *fn*. A symbols-only capture names a
-    function by its mangled spelling, which differs per overload; the
-    demangled name is the entity the overloads share."""
-    name = fn.name
-    if fn.mangled and name == fn.mangled:
-        sig = demangled_signature(fn.mangled)
-        if sig is not None:
-            name = sig[0]
-    return _strip_template_args(name)
+    """The qualified callable stem of *fn*, which its overloads share. The
+    demangled name states every scope. ``Function.name`` can be a bare leaf
+    (CastXML), which two namespaces share, or the mangled spelling (a
+    symbols-only capture), which differs for each overload."""
+    sig = demangled_signature(fn.mangled) if fn.mangled else None
+    name = _strip_template_args(sig[0] if sig is not None else fn.name)
+    # A template instance is demangled with its result type first.
+    return name if "operator" in name else name.rpartition(" ")[2]
 
 
 @memoized(maxsize=4096)

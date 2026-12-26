@@ -40,7 +40,7 @@ from .model.fact import Fact
 from .model.identity import EntityId
 from .model.inline_reach import InlineReach, merge_inline_reach
 from .model.semantic_ir import SemanticIR
-from .model.source_name_table import merge_disagreeing
+from .model.source_name_table import merge_disagreeing, merged_canonical_types
 from .model.template_default_table import TemplateDefaults
 
 
@@ -288,7 +288,8 @@ def merged_header_tables(fragments: Sequence[TuFragment]) -> dict[str, Any]:
             t.cxx_deduction_guides for t in fragments
         ),
         "cxx_source_names": merge_public_tables(
-            (t.cxx_source_names for t in fragments), merge_disagreeing
+            merged_canonical_types(t.cxx_source_names for t in fragments),
+            merge_disagreeing,
         ),
         "class_template_min_args": merge_public_tables(
             t.class_template_min_args for t in fragments

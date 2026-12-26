@@ -16,6 +16,17 @@ re-verification status line (2026-10-09, `456989f`). Do not re-open an
 entry from here without reproducing it on current `main`; record a new
 gap on the main page instead.
 
+### A C++ result or member respelled through a scoped typedef gated as a type change (closed 2026-12-25)
+
+A result, field, base, variable, alias or CastXML constructor parameter that a
+header spelled in another way (`handle` for `void *`, `sycl::buffer<float, 1>`
+for `sycl::buffer<float>`) read as a type change at exit 4. Each producer now
+records the type of a slot (`AbiSnapshot.resolved_slot_types`), and
+`compare/same_type_slots.py` drops the change when both sides have the same one.
+Template arguments, bases and constructor sets also have the `canonical-type` rows
+of `model/source_name_table.py`, which `compare/canonical_slot_types.py` compares.
+Regressions: `tests/test_canonical_slot_types.py` and the SYCL surface receipt.
+
 ### An inline default constructor that ends aggregate initialization (closed 2026-12-25)
 
 `struct S { int a; int b; };` that gains `S() {}` no longer takes `S s = {1, 2};`,
