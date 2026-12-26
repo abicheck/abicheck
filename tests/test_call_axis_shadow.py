@@ -287,7 +287,7 @@ def test_only_the_preserved_function_moves_to_the_source_gate() -> None:
     (trim,) = [c for c in strict.changes if c.symbol == "trim"]
     assert policy.compute_verdict([trim]) is Verdict.BREAKING
     assert effective_verdict(strict, trim) is Verdict.BREAKING
-    assert trim.call_preserved
+    assert trim.binary_preserved
 
 
 @pytest.mark.parametrize("side", [0, 1])

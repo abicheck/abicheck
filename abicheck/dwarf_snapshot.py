@@ -299,7 +299,9 @@ class _DwarfSnapshotBuilder:
         # Type resolution cache: (cu_offset, die_offset) -> (name, byte_size)
         self._type_cache: dict[tuple[int, int], tuple[str, int]] = {}
 
-        self._identities = _ti.TypeIdentities(_member_slots.of_exports(elf_meta))
+        self._identities = _ti.TypeIdentities(
+            _member_slots.of_exports(elf_meta, self._exported_names)
+        )
         self._alignments = _RecordAlignments()
 
         # Dedup: prevent double-registration of types/enums across CUs

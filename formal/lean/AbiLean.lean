@@ -126,7 +126,7 @@ import AbiLean.SyclLaunch
 import AbiLean.SyclDeviceInterface
 import AbiLean.SyclEvolution
 import AbiLean.ScalarSlot
-
+import AbiLean.SlotReading
 import AbiLean.TypeSpelling
 import AbiLean.ByValueReach
 import AbiLean.ReservedSpace

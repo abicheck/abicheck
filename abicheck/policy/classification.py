@@ -453,10 +453,10 @@ def effective_category(
         return override
     kind = change.kind
     if kind in breaking:
-        # ADR-094 D8 replaces only the catalog prior. Explicit policy-file
+        # ADR-094 D3's proof replaces only the catalog prior. Explicit policy-file
         # overrides and selector rules still take precedence.
         category = Verdict.BREAKING
-        if getattr(change, "call_preserved", None) is True and not getattr(
+        if getattr(change, "binary_preserved", None) is True and not getattr(
             change, "frozen_namespace_violation", None
         ):
             category = Verdict.API_BREAK
