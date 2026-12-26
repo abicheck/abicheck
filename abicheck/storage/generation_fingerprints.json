@@ -165,7 +165,7 @@
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "a9c3b0ab2669a5e1334b452ff6c820cf2317c0142c69c50ade2a361e241f0116",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
       "abicheck/extract/headers/castxml/preprocessed_text.py": "e94dd4fd7447c6384fc63b5fc3cd5005e332df4665fec2b88dc057ddaf69dd80",
-      "abicheck/extract/headers/castxml/probe.py": "c07f76aa77445ba5fec0f11fcb4b2af04826f1b9ebee89de95980be0a6ab7766",
+      "abicheck/extract/headers/castxml/probe.py": "b84b6f2a3d4587e550189f03fc88a49045f989b43e62e64f57c484b969b53add",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
       "abicheck/extract/headers/castxml/records.py": "958c4c543818a2d5755693614f045de4ba8257f9f428908024a94516585482a5",
       "abicheck/extract/headers/castxml/return_by_value.py": "abc15501dad2277d55fd93cfd763b8fb39a4a53941a9a9869bf6e16e0a0876b6",
@@ -403,7 +403,7 @@
       "abicheck/workflows/dump/native.py": "c74a742aac5481c4dc8842bcc4e9826c6f3cfdf9c81b83134aa05b668f4a1a95",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "6d07f202bd2e114c4208fef12afd2fa650fd1a5a8a5045c02d47b9cf53bba99e",
+    "fingerprint": "e49482e41d27602ea150663171d95e74f55719577e94bc02a3447cf72b0f51dc",
     "generation": 150,
     "pending_release": true,
     "reason": "nested anonymous members are read from DWARF. A manifest's pool workers inherit the caller's context, as the serial path does; recorded facts are unchanged."

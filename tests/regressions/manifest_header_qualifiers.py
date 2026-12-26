@@ -96,11 +96,13 @@ HEADER_QUALIFIER_BUG_CLASSES = (
     BugClass(
         id="extraction.language_guessed_per_side",
         invariant=(
-            "Without a declared language, two releases are read in one: the "
+            "Without a declared language, two releases whose headers can be "
+            "read again are read in one: the "
             "report equals the one with compile.lang: c++ declared, whichever "
             "release's headers show C++. A library that exports a declared "
             "function under its plain name stays C, and a stored snapshot read "
-            "as C proves neither a linkage nor the absence of implicit members."
+            "as C proves neither a linkage nor the absence of implicit members; it "
+            "cannot be read again, so a change only C++ shows can stay unseen."
         ),
         fixed_by=(2441,),
         seed_tests=(

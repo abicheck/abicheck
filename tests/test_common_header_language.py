@@ -68,8 +68,8 @@ def _library(root: Path, name: str, source: str, compiler: str = "g++") -> Path:
     return library
 
 
-def _run(root: Path, *args: str) -> None:
-    result = CliRunner().invoke(main, list(args))
+def _run(root: Path, *args: str, env: dict[str, str] | None = None) -> None:
+    result = CliRunner().invoke(main, list(args), env=env)
     assert result.exit_code in (0, 2, 4), result.output
 
 
@@ -169,16 +169,67 @@ def test_headers_that_are_not_cxx_keep_their_declarations(
     assert "func_language_linkage_changed" not in kinds
 
 
+_ONLY_C = "#ifndef __cplusplus\n{}\n#endif\n"
+#: What only C reads in the old release, the new one, and the finding.
+_C_ONLY = {
+    "typedef": (
+        _ONLY_C.format("typedef int only_in_c;"),
+        "typedef long only_in_c;\n",
+        "typedef_base_changed",
+    ),
+    "field": (
+        "struct S { int kept;\n" + _ONLY_C.format("int gone;") + "};\n",
+        "struct S { int kept; };\n",
+        "type_field_removed",
+    ),
+    "enumerator": (
+        "enum E { KEPT,\n" + _ONLY_C.format("GONE,") + "};\n",
+        "enum E { KEPT };\n",
+        "enum_member_removed",
+    ),
+}
+
+
 @pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.parametrize("what", sorted(_C_ONLY))
 def test_a_declaration_only_c_sees_is_not_lost(
-    frontend: str, tmp_path: Path, unrelated: Path
+    what: str, frontend: str, tmp_path: Path, unrelated: Path
 ) -> None:
     if shutil.which(frontend) is None:
         pytest.skip(f"needs {frontend}")
-    old = "#ifndef __cplusplus\ntypedef int only_in_c;\n#endif\nint stop(int);\n"
-    new = "typedef long only_in_c;\nint stop(int) noexcept;\n"
+    old, new, kind = _C_ONLY[what]
+    old, new = old + "int stop(int);\n", new + "int stop(int) noexcept;\n"
     _, findings = _compare(tmp_path, old, new, None, frontend, unrelated, unrelated)
-    assert ("typedef_base_changed", "only_in_c") in findings
+    assert kind in {found for found, _ in findings}
+
+
+def test_a_header_only_c_rejects_is_read_the_second_time(
+    tmp_path: Path, unrelated: Path
+) -> None:
+    """The second reading does not reuse the headers the first one excluded."""
+    only_cxx = "#ifndef __cplusplus\n#error C++ only\n#endif\nint extra({});\n"
+    args = []
+    for side, api, extra in (("old", "", "int"), ("new", " noexcept", "long")):
+        (tmp_path / side).mkdir()
+        for name, text in (
+            ("api.h", f"int stop(int){api};\n"),
+            ("extra.h", only_cxx.format(extra)),
+        ):
+            (tmp_path / side / name).write_text(text, encoding="utf-8")
+            args += ["-H", f"{side}={tmp_path / side / name}"]
+    reports = {}
+    for lang in ("", "  lang: c++\n"):
+        config, report = tmp_path / "c.yml", tmp_path / "r.json"
+        config.write_text("compile:\n  frontend: castxml\n" + lang, encoding="utf-8")
+        _run(
+            tmp_path,
+            *("compare", str(unrelated), str(unrelated), *args),
+            *("--config", str(config), "-o", f"json={report}"),
+            env={"ABICHECK_PARALLEL_EXTRACTION": "0"},
+        )
+        reports[lang] = _findings(report)
+    assert reports[""] == reports["  lang: c++\n"]
+    assert any("extra" in symbol for _, symbol in reports[""][1])
 
 
 def test_the_second_reading_is_isolated_like_the_first(

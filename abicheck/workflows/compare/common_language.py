@@ -53,6 +53,14 @@ def _exports_a_c_function(snapshot: AbiSnapshot) -> bool:
     )
 
 
+def _members(snapshot: AbiSnapshot) -> set[tuple[str, str]]:
+    """Every field and enumerator, beside the name of its type."""
+    d = snapshot.declarations
+    return {(t.name, f.name) for t in d.types for f in t.fields} | {
+        (e.name, m.name) for e in d.enums for m in e.members
+    }
+
+
 def _keeps_every_declaration(before: AbiSnapshot, after: AbiSnapshot) -> bool:
     """Whether *after* still has what *before* declares.
 
@@ -73,6 +81,7 @@ def _keeps_every_declaration(before: AbiSnapshot, after: AbiSnapshot) -> bool:
         )
         and old.typedefs.keys() <= new.typedefs.keys()
         and old.constants.keys() <= new.constants.keys()
+        and _members(before) <= _members(after)
     )
 
 
