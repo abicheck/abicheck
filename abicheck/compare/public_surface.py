@@ -58,6 +58,7 @@ from .implicit_member_surface import (
     drop_orphan_implicit_members,
     is_unexported_implicit_member,
 )
+from .internal_linkage import align_internal_linkage
 from .linkage_flip import join_function_linkage_flips, join_variable_linkage_flips
 from .structor_variants import admit_exported_metadata, admit_exported_variants
 from .surface_reconcile import (
@@ -275,6 +276,7 @@ def reconciled_function_surfaces(
     # that record's TYPE_ADDED/TYPE_REMOVED, not API findings (#1713).
     result = align_header_overloads(*result, old, new)
     result = join_function_linkage_flips(*result)
+    result = align_internal_linkage(*result)
     result = drop_orphan_implicit_members(*result, old, new)
     exports = (old_exported, new_exported)
     result = drop_members_still_offered(*result, old, new, exports), result[1]

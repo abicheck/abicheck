@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (494 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (506 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -593,14 +593,6 @@ The binary's NumPy C-API target crosses the NumPy 1.x/2.x ABI boundary (NumPy 2.
 - **Consumer:** Consumers should check their target systems.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
-### opaque_invariant_broken
-
-A type that was opaque (its definition hidden from callers, crossed only by pointer) or PIMPL now exposes its layout — its complete definition became visible in the public include closure, or a public function began passing it by value. Callers that relied on never seeing the layout can now `sizeof`/embed it, so the type's size and fields have joined the ABI and any later change to them is a hard break. A definition that only became visible is graded as a risk: no existing consumer can depend on it.
-
-- **Maintainer:** Hide the definition again, or commit to this layout as public ABI from now on.
-- **Consumer:** Consumers must rebuild against the new version.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
-
 ### param_pointer_level_changed
 
 A parameter's pointer indirection depth changed (e.g. T* → T** or the reverse); the value passed for that argument is interpreted differently by callee and caller, so a caller compiled against the old signature passes the wrong kind of value — silent misinterpretation or a crash.
@@ -981,15 +973,6 @@ The base list changed. A base that takes space moves the derived members and vta
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 - **Examples:** [case188](examples/case188_public_class_private_base_class.md) ([safe redesign](examples/case188_public_class_private_base_class.md#safe-redesign)), [case37](examples/case37_base_class.md) ([safe redesign](examples/case37_base_class.md#safe-redesign)), [case72](examples/case72_covariant_return_changed.md) ([safe redesign](examples/case72_covariant_return_changed.md#safe-redesign))
 
-### type_became_opaque
-
-Type became forward-declaration only; old code using sizeof or accessing fields fails.
-
-- **Maintainer:** Keep the full definition public until the next major version, and provide create, destroy and accessor functions first.
-- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
-- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
-- **Examples:** [case28](examples/case28_typedef_opaque.md) ([safe redesign](examples/case28_typedef_opaque.md#safe-redesign))
-
 ### type_field_added
 
 The new field changes the type's layout. Fields placed after it move, and the type may grow, so already-built consumers read, write or allocate it with the old layout.
@@ -1067,7 +1050,7 @@ Underlying type changed; old code using the typedef operates on wrong representa
 - **Maintainer:** Keep the released layout: use reserved fields, a pimpl or a new versioned type for the new data, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
-- **Examples:** [case73](examples/case73_typedef_underlying_changed.md) ([safe redesign](examples/case73_typedef_underlying_changed.md#safe-redesign))
+- **Examples:** [case28](examples/case28_typedef_opaque.md) ([safe redesign](examples/case28_typedef_opaque.md#safe-redesign)), [case73](examples/case73_typedef_underlying_changed.md) ([safe redesign](examples/case73_typedef_underlying_changed.md#safe-redesign))
 
 ### union_field_removed
 
@@ -1347,6 +1330,14 @@ A constructor or conversion operator gained the `explicit` specifier. Source cod
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case106](examples/case106_ctor_became_explicit.md)
 
+### ctor_explicit_condition_changed
+
+A conditional explicit specifier changed. Copy-initialization and implicit conversion no longer compile for the arguments that the new condition makes explicit. A condition proven only looser is a risk: calls may select another overload.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### cxx_standard_floor_raised
 
 The library's minimum required C++ standard increased between releases (e.g. C++17 → C++20). Consumers still building with the old standard no longer get a working header set; standard-library facilities removed in newer standards (e.g. std::result_of) may also disappear from the API surface.
@@ -1616,6 +1607,22 @@ A const/volatile behind a pointer/reference parameter was removed, or added at a
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
+### public_header_removed
+
+A public header file is gone. Source that includes it no longer compiles, even when another header now has its declarations. Built consumers are unaffected by the file itself.
+
+- **Maintainer:** Keep a header under the old name that includes the new one.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### public_include_removed
+
+A public header no longer brings another public header of the library, directly or through a third one. Source that includes only the first and uses names of the second no longer compiles.
+
+- **Maintainer:** Keep the include, or announce which header clients must now name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### public_macro_removed
 
 A macro that was part of the public header surface was removed. The change is visible through public header preprocessing or source replay. Source that referenced the macro (a constant, a feature guard, or a function-like macro) no longer compiles. A source/API break; provide a replacement or a deprecation shim, or document the removal for consumers.
@@ -1774,7 +1781,7 @@ A default template argument changed in the header, for example `template <class 
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case223](examples/case223_header_only_template_default_changed.md) ([safe redesign](examples/case223_header_only_template_default_changed.md#safe-redesign)), [case225](examples/case225_header_only_template_default_removed.md) ([safe redesign](examples/case225_header_only_template_default_removed.md#safe-redesign)), [case227](examples/case227_nested_namespace_template_default_changed.md) ([safe redesign](examples/case227_nested_namespace_template_default_changed.md#safe-redesign)), [case228](examples/case228_nontype_template_param_default_changed.md) ([safe redesign](examples/case228_nontype_template_param_default_changed.md#safe-redesign))
 
-### template_param_list_changed
+### template_parameter_list_changed
 
 A template no longer accepts every template argument list it did: a parameter was removed, changed its kind or type, or a condition such as `enable_if` was added. Source that wrote or deduced such a list no longer compiles.
 
@@ -1806,6 +1813,15 @@ A class/struct gained the `final` specifier. Any consumer that derives from it (
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case125](examples/case125_class_became_final.md) ([safe redesign](examples/case125_class_became_final.md#safe-redesign))
+
+### type_became_opaque
+
+The public header no longer defines the type, only declares it. Code that creates one, reads a member or names an enumerator does not compile any more. A built consumer keeps the size, offsets and values it compiled in, and works only while the library keeps them too. Where debug information on both sides defines the type, a change is reported on its own. Otherwise `layout_unverifiable` says that nobody compared them.
+
+- **Maintainer:** Keep the full definition public until the next major version, and provide create, destroy and accessor functions first.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
+- **Examples:** [case28](examples/case28_typedef_opaque.md) ([safe redesign](examples/case28_typedef_opaque.md#safe-redesign))
 
 ### type_removed
 
@@ -1999,6 +2015,14 @@ The signedness of a plain `char` changed between builds (-fsigned-char ↔ -funs
 - **Evidence needed:** L3, + build context (compile DB / flags)
 - **Examples:** [case155](examples/case155_char_signedness_flip.md) ([safe redesign](examples/case155_char_signedness_flip.md#safe-redesign))
 
+### class_template_specialization_changed
+
+A partial or explicit specialization of a class template was added, removed or rewritten. Source that names the template with matching arguments compiles against another definition after a rebuild; an already-built consumer keeps the one it instantiated.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### compile_context_conflict
 
 Two or more L3 compile units attributed to the same build target carry conflicting ABI-relevant compile contexts — e.g. one unit built -frtti and another -fno-rtti (or -fexceptions vs -fno-exceptions), or the same preprocessor define bound to two different values. Aggregating them into one build context (as a synthetic public-consumer TU, or by first-match wins) silently picks one and drops the other, so the recorded L3/L4 facts may describe a build the shipped library never used (AC-008). A source-tooling risk, never an artifact-proven ABI break: scope the evidence to a single build target / link unit (or pass an explicit compile-DB filter) so one coherent context feeds the analysis.
@@ -2023,14 +2047,6 @@ All specializations for one CPU instruction set (for example avx512) were remove
 - **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
 - **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 - **Examples:** [case83](examples/case83_cpu_dispatch_isa_dropped.md) ([safe redesign](examples/case83_cpu_dispatch_isa_dropped.md#safe-redesign))
-
-### ctor_explicit_condition_changed
-
-A conditional explicit specifier changed. Implicit conversion or deduction may select a different overload for some arguments.
-
-- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
-- **Consumer:** Consumers should check how they use it.
-- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### ctor_explicit_removed
 
@@ -2216,6 +2232,14 @@ The floating-point calling convention changed between builds (-mfloat-abi=soft/s
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L3, + build context (compile DB / flags)
 
+### foreign_include_removed
+
+A public header no longer includes a header of another library or of the language. Source that got those names through it, and does not include their own header, no longer compiles.
+
+- **Maintainer:** Keep the include, or announce which header clients must now name.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### fortify_source_weakened
 
 _FORTIFY_SOURCE fortified libc wrappers no longer referenced; compile-time/runtime buffer-overflow checks were dropped.
@@ -2314,6 +2338,14 @@ Symbol visibility changed to STV_PROTECTED. The symbol remains exported and call
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 - **Examples:** [case51](examples/case51_protected_visibility.md) ([safe redesign](examples/case51_protected_visibility.md#safe-redesign))
 
+### function_template_specialization_added
+
+The header now declares an explicit specialization of a function template, or of a member of a class template, that it already defined. Source that uses those arguments calls the specialization after a rebuild; an already-built consumer keeps the instance it made from the template.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### generated_file_dependency_unstable
 
 The build graph indicates a generated-file dependency risk (e.g. missing or unstable generator dependencies). Generated public declarations may differ from what was analyzed; rebuild determinism is not guaranteed.
@@ -2386,6 +2418,14 @@ The transitive include closure behind a public header changed (per the depfile/-
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
 
+### initializer_list_constructor_added
+
+An existing class gained a constructor from std::initializer_list. List-initialization considers such a constructor before every other, so source that writes X{a, b} can select it after a rebuild; an already-built consumer keeps calling the old constructor.
+
+- **Maintainer:** Compile representative consumers against the new headers; rename the new overload if calls become ambiguous or change target.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
 ### inline_body_changed
 
 The body of a public inline function changed while no exported binary symbol changed. Callers that inlined the old body keep the old behavior until recompiled, so a mixed-build deployment can run two versions of the same function. A deployment/ODR risk, not a proven binary break.
@@ -2420,7 +2460,7 @@ A change reads as layout-compatible only because the header-derived layout has p
 
 ### layout_unverifiable
 
-The size and offsets of a public type were not available on one side, for example because it has no debug information. A real layout change may have gone unnoticed.
+The size and offsets of a public type, or the values of an enum, were not available on one side, for example because its header only declares the type and it has no debug information. A real change may have gone unnoticed.
 
 - **Maintainer:** Compare again with debug info or public headers on both sides, so the layout can be verified.
 - **Consumer:** Consumers should check their target systems.
@@ -2546,6 +2586,14 @@ The same type name resolves to different definitions across translation units (O
 - **Maintainer:** Keep one definition of the type for all translation units and build configurations.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
+
+### opaque_invariant_broken
+
+A type whose definition the header hid is now defined there, or a public function passes it by value. No existing consumer breaks: each holds a pointer and knows neither size nor members. A new consumer can now embed the type or read its members, so its next layout change will be an ABI break.
+
+- **Maintainer:** Hide the definition again, or commit to this layout as public ABI from now on.
+- **Consumer:** Consumers must rebuild against the new version.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### os_deployment_floor_raised
 
@@ -2715,6 +2763,14 @@ A public entry point still depends on the same entity in the L5 source graph, bu
 - **Maintainer:** Check the public signatures that use this entity in its new role.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
+
+### public_macro_expansion_changed
+
+A public macro expands to other text, or a name moved between a macro and a declaration. Built consumers keep the old expansion. Rebuilt ones get the new one, which can compute, call or convert something else. The header alone does not show whether a given use is affected.
+
+- **Maintainer:** Compile a client that uses the macro against both headers and compare what it does; ask consumers to rebuild if the difference is meant.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### public_not_exported
 
@@ -3139,7 +3195,7 @@ The two builds require different compiled instruction-set targets (the -march / 
 
 ### template_body_changed
 
-The implementation of an uninstantiated public template changed. No binary symbol exists to compare, so this is invisible to artifact comparison; consumers that instantiate the template pick up the new body on recompile. A source-visible risk surfaced only by source replay.
+The implementation of an uninstantiated public template changed. No binary symbol exists to compare, so this is invisible to artifact comparison; consumers that instantiate the template pick up the new body on recompile. A source-visible risk.
 
 - **Maintainer:** Ask consumers to rebuild, since they compiled the old body into their own code.
 - **Consumer:** Consumers should check how they use it.
@@ -3194,6 +3250,14 @@ The two snapshots differ in a recorded surface fact that no other finding explai
 - **Maintainer:** Compare the before and after values, and decide whether consumers can observe the difference.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
+
+### union_first_member_changed
+
+Another member is now declared first in the union. Every member still starts at offset 0, so built consumers are unaffected. A consumer that is rebuilt and writes `{value}` without naming a member initializes the new first member, with a conversion or other bits.
+
+- **Maintainer:** Declare the released first member first again, since an initializer without a member name sets that one.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
 
 ### unnamed_type_in_public_abi
 
@@ -3334,6 +3398,13 @@ An exported symbol is a tentative definition (STT_COMMON); its final address and
 
 - **Maintainer:** Compile with -fno-common, or give the variable one initialized definition.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
+
+### concept_added
+
+A public C++20 concept was added. No old source names it and a concept has no symbol, so existing consumers are unaffected.
+
+- **Maintainer:** Confirm that the new API is intentional and documented; once released it has to be kept.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### constant_added
 
@@ -3669,6 +3740,27 @@ The two L5 source graphs do not both establish the role of a public entry's depe
 
 - **Maintainer:** Fix the side whose sources were not all read, or capture it again with this version, so dependency roles can be compared.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
+
+### public_header_added
+
+The release installs a public header the old one did not have. No client of the old release names it.
+
+- **Maintainer:** Confirm that the new API is intentional and documented; once released it has to be kept.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### public_macro_added
+
+A public header defines a new macro. Built consumers are unaffected. Source is affected only if it already uses the same name for something else.
+
+- **Maintainer:** Confirm that the new API is intentional and documented; once released it has to be kept.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
+
+### public_macro_version_changed
+
+A macro that states the library's own release number changed, as it does in every release. Built consumers keep the number they were compiled with.
+
+- **Maintainer:** Nothing to fix: a new release has a new version number.
+- **Evidence needed:** L2, binary + debug + public headers (castxml AST)
 
 ### public_surface_grew
 

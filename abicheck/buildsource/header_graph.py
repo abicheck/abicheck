@@ -116,6 +116,8 @@ from ..model.graph_facts import (
     GraphNode,
 )
 from ..model.graph_identity import header_node_id
+from ..model.header_exclusion_record import excluded_headers_from_toolchain
+from ..model.header_parse_coverage import header_parse_excluded
 from ..model.snapshot_identity_table import identities_for_snapshot
 from ..model.source_graph import SourceGraphSummary
 from ..model.source_graph_coverage import (
@@ -600,6 +602,13 @@ def build_header_only_graph(
     else:
         _seed_flat_graph(graph, snapshot, header_node, ids)
 
+    if header_parse_excluded(snapshot) or excluded_headers_from_toolchain(
+        snapshot.ast_toolchain
+    ):
+        # The declaration nodes come from the snapshot's own header parse. A
+        # header it dropped leaves its declarations out, so an absent
+        # SOURCE_DECLARES edge proves nothing about the library.
+        graph.degraded_passes[HEADER_DECLARATIONS_PASS] = True
     return graph.finalize()
 
 

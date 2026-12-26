@@ -21,19 +21,23 @@ comparison made about the same pattern is therefore
 A finding about anything without a row keeps what its detector said. In the
 other direction, a row finding is dropped when an instance or the template's
 arity table states the same change with its own symbol.
+
+A clang header record of a partial specialization is a pattern too: when
+``compare/source_names`` reports the specialization, it graded the members the
+selected definition lost, and the record's own findings restate that.
 """
 
 from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 
 from ..model import source_name_table as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.export_entity_name import entity_name_components
-from ..model.identity import EntityId, EntityKind, Namespace, Record
+from ..model.identity import EntityId, EntityKind, scope_names
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CONSTRUCTOR
 from .template_surface import strip_template_args
@@ -45,8 +49,10 @@ _CHANGED = frozenset(
         ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
         ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED,
         ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED,
+        ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED,
         ChangeKind.INLINE_FUNCTION_REMOVED,
         ChangeKind.FUNC_REMOVED,
+        ChangeKind.PARAM_DEFAULT_VALUE_ADDED,
     }
 )
 #: Reported by record comparisons only, so a row change keeps them.
@@ -89,6 +95,15 @@ _FRIENDS = _CHANGED | {
     ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
     ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
 }
+#: What a ``TEMPLATE_FUNCTION`` row says; without an entity it is the row's own.
+_FUNCTION_ROWS = frozenset(
+    {
+        ChangeKind.FUNC_RETURN_CHANGED,
+        ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
+        ChangeKind.INLINE_FUNCTION_REMOVED,
+        ChangeKind.PARAM_DEFAULT_VALUE_ADDED,
+    }
+)
 _SAME_TYPE = ChangeKind.ABI_EQUIVALENT_TYPE_CHANGED
 _KINDS = (
     _CLASSES
@@ -105,11 +120,7 @@ _KINDS = (
 
 
 def _scope(entity: EntityId) -> list[str]:
-    return [
-        part.name.partition("<")[0]
-        for part in entity.scope
-        if isinstance(part, (Namespace, Record)) and part.name
-    ]
+    return [name.partition("<")[0] for name in scope_names(entity.scope)]
 
 
 def _row_key(change: Change, table: Mapping[str, str]) -> str | None:
@@ -321,6 +332,10 @@ def _specialized_once(
     return kept
 
 
+def _without_parameters(change: Change) -> bool:
+    return change.symbol.partition("(")[2] == "...)"
+
+
 def _stated_once(changes: list[Change], table: Mapping[str, str]) -> list[Change]:
     """*changes* without a row finding another finding states with a symbol."""
     once = _MEMBERS | {ChangeKind.FIELD_RENAMED}
@@ -335,8 +350,23 @@ def _stated_once(changes: list[Change], table: Mapping[str, str]) -> list[Change
         if change.kind is ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED
         and not _from_head(change)
     }
+    # ``castxml_source_contracts`` spells the parameters in the description only.
+    explicit = Counter(
+        _named(change)
+        for change in changes
+        if change.kind is ChangeKind.CTOR_EXPLICIT_ADDED
+        and not _without_parameters(change)
+        and change.entity_id is None
+    )
     kept = []
     for change in changes:
+        if (
+            change.kind is ChangeKind.CTOR_EXPLICIT_ADDED
+            and _without_parameters(change)
+            and explicit[_named(change)] > 0
+        ):
+            explicit[_named(change)] -= 1
+            continue
         if change.kind in once and _is_row_finding(change, table):
             if (change.kind, _named(change)) in concrete:
                 continue
@@ -354,10 +384,76 @@ def _from_head(change: Change) -> bool:
     return str(change.old_value).startswith("<")
 
 
+def _patterns_around(change: Change) -> Iterator[str]:
+    """The partial specializations *change*'s entity is or sits in, spelled as
+    the rows spell them."""
+    if (entity := change.entity_id) is None:
+        return
+    path = [*scope_names(entity.scope), entity.leaf_name or ""]
+    for index, name in enumerate(path):
+        if "type-parameter-" in name:
+            own = name.replace("type-parameter-0-", "type-param-")
+            yield "::".join((*path[:index], own))
+
+
+def _written_otherwise(snap: AbiSnapshot, name: str) -> dict[str, str]:
+    """Pattern records of the template *name* -> their row, where the record
+    keeps an alias the row resolved: ``enable_if_t<...>`` is ``enable_if<...>::type``.
+
+    Such a pair is told by elimination: the only row no record spells whose
+    members include every field of the record.
+    """
+    rows = keys.decode_member_names(
+        (snap.cxx_source_names or {}).get(keys.TEMPLATE_MEMBERS + name)
+    )
+    patterns = {
+        f"{name}<{arguments}>": set(members)
+        for arguments, members in rows.items()
+        if keys.is_partial(arguments)
+    }
+    records: dict[str, set[str]] = {}
+    for record in snap.declarations.types:
+        full = record.qualified_name or record.name
+        if full.partition("<")[0] == name and "type-parameter-" in full:
+            spelled = full.replace("type-parameter-0-", "type-param-")
+            records[spelled] = {member.name for member in record.fields}
+    out = {}
+    for spelled in records.keys() - patterns.keys():
+        found = [
+            pattern
+            for pattern in patterns.keys() - records.keys()
+            if records[spelled] <= patterns[pattern]
+        ]
+        if len(found) == 1:
+            out[spelled] = found[0]
+    return out
+
+
+def _without_restated_patterns(
+    changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
+) -> list[Change]:
+    """*changes* without record findings of a reported partial specialization."""
+    reported = {
+        change.symbol
+        for change in changes
+        if change.kind is ChangeKind.CLASS_TEMPLATE_SPECIALIZATION_CHANGED
+        and "type-param-" in change.symbol
+    }
+    if not reported:
+        return changes
+    for name in {symbol.partition("<")[0] for symbol in reported}:
+        for side in (old, new):
+            for spelled, pattern in _written_otherwise(side, name).items():
+                if pattern in reported:
+                    reported.add(spelled)
+    return [c for c in changes if not reported.intersection(_patterns_around(c))]
+
+
 def defer_to_pattern_rows(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
     """*changes* without the record findings the pattern rows answer."""
+    changes = _without_restated_patterns(changes, old, new)
     if not any(change.kind in _KINDS for change in changes):
         return changes
     before, after = old.cxx_source_names, new.cxx_source_names
@@ -397,7 +493,9 @@ def defer_to_pattern_rows(
             kept.append(change)
             continue
         if change.kind in _FRIENDS and change.symbol in friends:
-            if change.entity_id is not None or "<" in str(change.old_value):
+            if change.entity_id is not None or (
+                "<" in str(change.old_value) and change.kind not in _FUNCTION_ROWS
+            ):
                 continue
         if (
             change.kind is ChangeKind.TEMPLATE_PARAM_TYPE_CHANGED

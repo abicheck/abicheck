@@ -52,6 +52,26 @@ def _closure_ordinals(text: str) -> str:
     return _CLOSURE_AT.sub(ordinal, text)
 
 
+def position_literal(node: dict[str, Any]) -> str:
+    """The placeholder of a literal ``__LINE__`` or ``__FILE__`` expands to.
+
+    ``assert`` puts both into the body that uses it, so a declaration added
+    above would read as a changed body. clang places the literal of a built-in
+    macro in its scratch buffer; its value must also be the position of the
+    expansion, because a pasted token comes from the same buffer.
+    """
+    if node.get("kind") not in ("IntegerLiteral", "StringLiteral"):
+        return ""
+    begin = (node.get("range") or {}).get("begin") or {}
+    spelled, expanded = begin.get("spellingLoc") or {}, begin.get("expansionLoc") or {}
+    if spelled.get("file") != "<scratch space>":
+        return ""
+    value = str(node.get("value", ""))
+    if value == str(expanded.get("line")):
+        return "__LINE__"
+    return "__FILE__" if value == f'"{expanded.get("file")}"' else ""
+
+
 def template_pattern(node: dict[str, Any]) -> dict[str, Any]:
     """*node* without the specializations clang lists inside a template.
 

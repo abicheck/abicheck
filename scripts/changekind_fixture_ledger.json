@@ -1,9 +1,9 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 494,
+    "total_kinds": 506,
     "backed": 361,
-    "unbacked": 133
+    "unbacked": 145
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -1407,6 +1407,7 @@
       "edit_corpus:pr"
     ],
     "typedef_base_changed": [
+      "catalog:case28_typedef_opaque",
       "catalog:case73_typedef_underlying_changed",
       "edit_corpus:nightly",
       "edit_corpus:pr",
@@ -1623,9 +1624,11 @@
     "bundle_manifest_entry_unsatisfied",
     "bundle_manifest_instantiation_added",
     "bundle_unresolved_intra_dependency",
+    "class_template_specialization_changed",
     "common_symbol_risk",
     "compat_version_changed",
     "compile_context_conflict",
+    "concept_added",
     "concept_removed",
     "consumer_probe_rejected",
     "consumer_required_symbol_removed",
@@ -1639,12 +1642,14 @@
     "elf_osabi_changed",
     "evidence_required_missing",
     "float_abi_changed",
+    "foreign_include_removed",
     "fortran_module_generic_members_changed",
     "fortran_module_name_added",
     "fortran_module_name_removed",
     "fortran_module_procedure_changed",
     "fortran_module_record_components_changed",
     "func_became_consteval",
+    "function_template_specialization_added",
     "generated_file_dependency_unstable",
     "generated_header_changed",
     "generated_header_reaches_public_api",
@@ -1653,6 +1658,7 @@
     "header_parse_context_drift",
     "identity_collision_detected",
     "include_graph_public_header_drift",
+    "initializer_list_constructor_added",
     "interpreter_changed",
     "kabi_export_type_changed",
     "kabi_symbol_added",
@@ -1690,6 +1696,12 @@
     "public_constant_form_changed",
     "public_dependency_role_changed",
     "public_dependency_role_unknown",
+    "public_header_added",
+    "public_header_removed",
+    "public_include_removed",
+    "public_macro_added",
+    "public_macro_expansion_changed",
+    "public_macro_version_changed",
     "public_reachability_changed",
     "public_typedef_target_changed",
     "python_abi3_dropped",
@@ -1733,6 +1745,7 @@
     "type_access_changed",
     "type_access_widened",
     "unclassified_surface_change",
+    "union_first_member_changed",
     "virtual_method_added",
     "wheel_closure_dependency_violation",
     "wheel_rpath_not_portable",

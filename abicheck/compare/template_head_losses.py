@@ -27,7 +27,12 @@ from ..model.type_trait_shorthands import expand_trait_aliases
 if TYPE_CHECKING:
     from ..model.change import Change
 
-__all__ = ["Loss", "head_loss", "template_head_changes"]
+__all__ = [
+    "Loss",
+    "functions_with_other_restrictions",
+    "head_loss",
+    "template_head_changes",
+]
 
 Param = Mapping[str, Any]
 Head = list[Param]
@@ -167,6 +172,11 @@ def head_loss(
     return None
 
 
+def _display(name: str) -> str:
+    owner, _, member = name.rpartition("::")
+    return f"{owner}::{owner.rsplit('::', 1)[-1]}" if member == CONSTRUCTOR else name
+
+
 def _change(
     kind: ChangeKind,
     name: str,
@@ -176,10 +186,7 @@ def _change(
     *,
     entity: str = "function",
 ) -> Change:
-    display = name
-    owner, _, member = name.rpartition("::")
-    if member == CONSTRUCTOR:
-        display = f"{owner}::{owner.rsplit('::', 1)[-1]}"
+    display = _display(name)
     return make_change(
         kind,
         symbol=display,
@@ -300,3 +307,27 @@ def template_head_changes(
             yield from _function(name, old_rows[key], new_rows[key], accepts)
             continue
         yield from _head(name, family, old_rows[key], new_rows[key])
+
+
+def functions_with_other_restrictions(
+    before: Mapping[str, str],
+    after: Mapping[str, str],
+    accepts: Callable[[Signature, Signature], bool],
+) -> frozenset[str]:
+    """The function templates whose heads differ only in the unnamed conditions
+    at their end, which no caller writes an argument for."""
+    old_rows, new_rows = (
+        family_rows(t, f"{keys.TYPED_HEAD}function ") for t in (before, after)
+    )
+    return frozenset(
+        _display(name)
+        for name in old_rows.keys() & new_rows.keys()
+        if old_rows[name] != new_rows[name]
+        and all(
+            any(
+                accepts(signature, other) and _split(head)[0] == _split(now)[0]
+                for other, now, _ in _overloads(new_rows[name])
+            )
+            for signature, head, _ in _overloads(old_rows[name])
+        )
+    )

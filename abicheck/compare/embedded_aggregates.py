@@ -17,7 +17,9 @@ from ..model.entities import EmbeddedAggregate, RecordType
 from ..model.identity import EntityId
 from ..name_classification import canonicalize_type_name
 from .member_renames import Slot, member_renames, rename_change
+from .member_types import MemberTypes, same_spelling
 from .nameless_spelling import same_unread_type
+from .unions import first_alternative_finding, renamed_alternatives
 
 
 def variable_aggregate_changes(
@@ -52,12 +54,12 @@ def variable_aggregate_changes(
 
 
 def embedded_aggregate_changes(
-    name: str, before: RecordType, after: RecordType
+    name: str, before: RecordType, after: RecordType, types: MemberTypes
 ) -> list[Change]:
     """A missing shape on an older snapshot is unknown."""
     old_shapes = before.embedded_aggregates or {}
     new_shapes = after.embedded_aggregates or {}
-    members = _Members(name, before, after)
+    members = _Members(name, before, after, types)
     for field in sorted(old_shapes.keys() & new_shapes.keys()):
         members.compare(field, old_shapes[field], new_shapes[field])
     return members.changes
@@ -125,6 +127,20 @@ def anonymous_membership_changes(
     for member, path in old.items():
         leaves_by_path.setdefault(path, []).append(member)
     changes = []
+    for key in sorted(old_groups.keys() & new_groups.keys()):
+        left, right = old_groups[key], new_groups[key]
+        if left.kind == right.kind == "union":
+            changes.extend(
+                first_alternative_finding(
+                    name,
+                    f"the unnamed union in {name}",
+                    left.members,
+                    right.members,
+                    before,
+                    after,
+                    same_spelling,
+                )
+            )
     for prior, members in sorted(leaves_by_path.items()):
         current = sorted({new[member] for member in members})
         if current == [prior]:
@@ -155,7 +171,7 @@ def _member_type_changed(old: str, new: str) -> bool:
     return _field_type_genuinely_changed(old, new, cv_facts_reliable=True)
 
 
-def _slot(aggregate: EmbeddedAggregate) -> list[Slot]:
+def _slots(aggregate: EmbeddedAggregate) -> list[Slot]:
     return [
         (m.name, (canonicalize_type_name(m.type), m.bitfield_bits))
         for m in aggregate.members
@@ -163,10 +179,21 @@ def _slot(aggregate: EmbeddedAggregate) -> list[Slot]:
 
 
 class _Members:
-    """The differences between the unnamed records of one pair of records."""
+    """The differences between the unnamed records of one pair of records.
 
-    def __init__(self, name: str, before: RecordType, after: RecordType) -> None:
+    Without *types* the two are compared as the types they are, not as members
+    of a record that a client initializes."""
+
+    def __init__(
+        self,
+        name: str,
+        before: RecordType,
+        after: RecordType,
+        types: MemberTypes | None = None,
+    ) -> None:
         self._name = name
+        self._records = before, after
+        self._types = types
         self._qualified_name = after.qualified_name or before.qualified_name
         self._entity_id = before.entity_id or after.entity_id
         self.changes: list[Change] = []
@@ -194,6 +221,17 @@ class _Members:
         """*path* names the member these are the types of."""
         if old.kind == new.kind:
             self._compare_members(path, old, new)
+        if old.kind == new.kind == "union" and self._types is not None:
+            self.changes.extend(
+                first_alternative_finding(
+                    self._name,
+                    f"{self._name}::{path}",
+                    old.members,
+                    new.members,
+                    *self._records,
+                    self._types.same,
+                )
+            )
         if old.kind != new.kind or _reordered(old, new):
             self._report(
                 ChangeKind.TYPE_FIELD_TYPE_CHANGED,
@@ -202,13 +240,30 @@ class _Members:
                 aggregate_spelling(new),
             )
 
+    def _renames(
+        self, old: EmbeddedAggregate, new: EmbeddedAggregate
+    ) -> dict[str, str]:
+        is_union = old.kind == "union"
+        if self._types is not None and is_union:
+            return renamed_alternatives(old.members, new.members, self._types.same)
+        pairs = member_renames(_slots(old), _slots(new), is_union=is_union)
+        if self._types is None:
+            return pairs
+        prior = {member.name: member for member in old.members}
+        current = {member.name: member for member in new.members}
+        return {
+            before: after
+            for before, after in pairs.items()
+            if self._types.same(prior[before], current[after])
+        }
+
     def _compare_members(
         self, path: str, old: EmbeddedAggregate, new: EmbeddedAggregate
     ) -> None:
         is_union = old.kind == "union"
         prior = {member.name: member for member in old.members}
         current = {member.name: member for member in new.members}
-        renames = member_renames(_slot(old), _slot(new), is_union=is_union)
+        renames = self._renames(old, new)
         prefix = f"{path}." if path else ""
         for member, earlier in prior.items():
             own_path = path if is_anonymous_member(member) else prefix + member
@@ -220,6 +275,7 @@ class _Members:
                         member,
                         renames[member],
                         path=prefix,
+                        qualified_name=self._qualified_name,
                         entity_id=self._entity_id,
                     )
                 )

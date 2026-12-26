@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.compare.attribute_grades import gained_grade, lost_grade
+from abicheck.compare.attribute_grades import gained_grade
+from abicheck.compare.diagnostic_attributes import grade_lost_attributes
 from abicheck.extract.builtin_abi import BuiltinAbi
 from abicheck.extract.headers.castxml.preprocessed_text import (
     DECLARATION_FACT_SPELLING,
@@ -22,6 +23,8 @@ from abicheck.extract.headers.castxml.preprocessed_text import (
 from abicheck.extract.headers.clang.context import _Decl
 from abicheck.extract.headers.clang.type_alignment import TypeAlignments
 from abicheck.model.c_array_declarators import with_incomplete_bound
+from abicheck.model.change import Change
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
 from tests import _lane_compare as lanes
 
@@ -106,7 +109,12 @@ def test_a_real_break_beside_an_attribute_stays_breaking(
     ],
 )
 def test_grade_of_an_attribute_set(tokens, gained, lost) -> None:
-    assert (gained_grade(tokens), lost_grade(tokens)) == (gained, lost)
+    change = Change(
+        kind=ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED, symbol="f", description="d"
+    )
+    if tokens:
+        grade_lost_attributes(change, tokens)
+    assert (gained_grade(tokens), change.effective_verdict) == (gained, lost)
 
 
 @pytest.mark.parametrize(

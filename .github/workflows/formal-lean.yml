@@ -351,11 +351,22 @@ jobs:
           done
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
+          lake env lean --run ApiBasisExport.lean > "$RUNNER_TEMP/api_basis.csv"
+          diff -u ../fixtures/api_basis.csv "$RUNNER_TEMP/api_basis.csv"
+          lake env lean --run OverloadChoiceExport.lean > "$RUNNER_TEMP/overload_choice.csv"
+          diff -u ../fixtures/overload_choice.csv "$RUNNER_TEMP/overload_choice.csv"
+          lake env lean --run ApiWitnessesExport.lean > "$RUNNER_TEMP/api_witnesses.csv"
+          diff -u ../fixtures/api_witnesses.csv "$RUNNER_TEMP/api_witnesses.csv"
+          lake env lean --run ApiVariantsExport.lean > "$RUNNER_TEMP/api_variants.csv"
+          diff -u ../fixtures/api_variants.csv "$RUNNER_TEMP/api_variants.csv"
+          lake env lean --run ApiPairsExport.lean > "$RUNNER_TEMP/api_pairs.csv"
+          diff -u ../fixtures/api_pairs.csv "$RUNNER_TEMP/api_pairs.csv"
 
       - name: No sorry, admit or axiom in the Lean sources
         run: |
           set -euo pipefail
-          files=(formal/lean/AbiLean/*.lean)
+          shopt -s globstar
+          files=(formal/lean/AbiLean/**/*.lean)
           test "${#files[@]}" -gt 0
           # A proof gap or an unproved postulate would be a silent hole in the
           # model. Matches whole words in code and a declaration line starting
@@ -1273,6 +1284,91 @@ jobs:
         with:
           name: linux-l2-families-${{ matrix.backend }}
           path: ${{ runner.temp }}/families/*.json
+          if-no-files-found: warn
+
+  api-goal:
+    name: API goal, every edit class (${{ matrix.shard }}/4)
+    # The whole matrix: about 750 cells. A pull request runs the API basis
+    # edits in the edit corpus (integration.yml) and the checked-in receipt in
+    # tests/test_api_goal.py.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ g++-14 clang binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Lean outcomes against the compilers and the checker
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m abiforge.run.api_goal measure "$RUNNER_TEMP/api-goal.json" \
+            --shard "$SHARD/4" --jobs 4
+      - name: Two edits at once, the heaviest pairs
+        # The checked-in receipt holds every planned pair; this run is the
+        # heaviest 2000, and every edit alone, held to it and to Lean.
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m abiforge.run.api_pairs measure --alone --top 2000 --verify \
+            --shard "$SHARD/4" --jobs 4 --out "$RUNNER_TEMP/api-pairs.csv"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: api-goal-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/api-goal.json
+            ${{ runner.temp }}/api-pairs.csv
+          if-no-files-found: warn
+
+  api-variants:
+    name: API goal, variants of every class (${{ matrix.shard }}/8)
+    # About 13000 library pairs, each with gcc, clang and both header backends:
+    # 90 minutes on four cores. A pull request checks the receipts and the
+    # schedule (tests/test_api_variants.py) and a sample of the pairs.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          # g++-14: the first GCC that has C++26.
+          packages: gcc g++ g++-14 clang binutils
+      - uses: ./.github/actions/setup-castxml
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - name: Lean outcomes against the compilers and the checker
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m abiforge.run.api_variants measure "$RUNNER_TEMP/api-variants.jsonl" \
+            --shard "$SHARD/8" --jobs 4 --known
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: api-variants-${{ matrix.shard }}
+          path: ${{ runner.temp }}/api-variants.jsonl
           if-no-files-found: warn
 
   e16-full:

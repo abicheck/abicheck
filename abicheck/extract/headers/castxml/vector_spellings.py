@@ -44,6 +44,7 @@ from ..clang.return_type import C_TYPEOF_RETURN_BASE_KEY
 from ..clang.specialization_arguments import _specialization_spelling
 from ..clang.typedefs import pack_index_alias_target
 from ..convention_macros import stored_convention_macros
+from ..scope_segments import castxml_scope
 from .context import CastxmlParserContext
 from .macro_function_types import MACRO_FUNCTION, function_under_declarator
 from .unary_transforms import (
@@ -357,7 +358,7 @@ def clang_vector_spellings(clang_root: dict[str, Any]) -> dict[str, str]:
         if kind in ("NamespaceDecl", "RecordDecl", "CXXRecordDecl") and name:
             if node.get("isImplicit"):
                 return
-            walk(inner, [*scope, name], None, qualified)
+            walk(inner, [*castxml_scope(tuple(scope), node)], None, qualified)
             return
         if kind in {
             "ClassTemplateSpecializationDecl",

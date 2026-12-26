@@ -79,6 +79,14 @@ def _owned(
     return shape if shape is not None and match["tag"] == shape.kind else None
 
 
+def _is_unnamed_record(node: Any) -> bool:
+    return (
+        isinstance(node, dict)
+        and node.get("kind") in ("RecordDecl", "CXXRecordDecl")
+        and not node.get("name")
+    )
+
+
 def _fields_and_unnamed_tags(
     node: dict[str, Any],
 ) -> Iterator[tuple[dict[str, Any], dict[str, Any] | None]]:
@@ -87,7 +95,7 @@ def _fields_and_unnamed_tags(
         if not isinstance(child, dict):
             continue
         kind = child.get("kind")
-        if kind in ("RecordDecl", "CXXRecordDecl") and not child.get("name"):
+        if _is_unnamed_record(child):
             if (offset := _begin_offset(child)) is not None:
                 tags[offset] = None if offset in tags else child
         elif kind == "FieldDecl":
@@ -178,7 +186,11 @@ def _read_members(
         return None
     members: list[EmbeddedAggregateMember] = []
     anonymous = 0
-    for field, tag in _fields_and_unnamed_tags(node):
+    fields = list(_fields_and_unnamed_tags(node))
+    held = {id(tag) for _, tag in fields}
+    if any(_is_unnamed_record(c) and id(c) not in held for c in ast_inner(node)):
+        return None  # A member that no field was read for.
+    for field, tag in fields:
         if field.get("isImplicit") and not field.get("name"):
             shape = _read_members(tag, bit_width, depth + 1) if tag else None
             if shape is None:

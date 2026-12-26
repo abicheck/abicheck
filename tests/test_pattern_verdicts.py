@@ -221,9 +221,7 @@ def test_ambiguous_short_name_not_demoted() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_a_published_definition_is_a_reported_risk() -> None:
-    """No client of the old library saw the layout, so none can break on it. It
-    is still reported: from this release on the layout is a promise."""
+def test_lost_opaqueness_is_reported_not_silently_demoted() -> None:
     old = _opaque_snapshot(opaque=True, size=None)
     new = _opaque_snapshot(opaque=False, size=128)  # definition now visible
     changes: list[Change] = [_layout_change()]
@@ -233,7 +231,7 @@ def test_a_published_definition_is_a_reported_risk() -> None:
     kinds = {c.kind for c in changes}
     assert ChangeKind.OPAQUE_INVARIANT_BROKEN in kinds
     broken = next(c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN)
-    assert broken.effective_verdict is Verdict.COMPATIBLE_WITH_RISK
+    assert broken.effective_verdict is None  # its catalog verdict, not a demotion
     # ADR-044: OPAQUE_POINTER tagging requires a genuine Visibility.PUBLIC
     # function reference (idioms._opaque_tag/_public_pointer_only), so
     # this finding's mere existence already proves its subject is public.
@@ -242,32 +240,48 @@ def test_a_published_definition_is_a_reported_risk() -> None:
     # The layout change itself must NOT have been silently demoted.
     layout = next(c for c in changes if c.kind == ChangeKind.TYPE_SIZE_CHANGED)
     assert layout.effective_verdict is None
-    entry = next(m for m in ledger if m["rule_id"] == "opaque-definition-published")
-    assert entry["new_category"] == "risk"
+    entry = next(m for m in ledger if m["rule_id"] == "lost-opaque-invariant")
+    assert entry["new_category"] == "compatible_with_risk"
 
 
-def test_lost_opaqueness_withheld_broad_rule_gets_diagnostic() -> None:
-    """Codex review (fresh evidence): checker._filter_pattern_synthetic used
-    the plain is_suppressed() boolean, silently dropping the withheld-rule
-    diagnostic ApplySuppression itself produces for the same shape of match.
-    A broad default (unreachable-only) rule matching this public-reachable
-    OPAQUE_INVARIANT_BROKEN finding is correctly kept but must also explain
-    why via SUPPRESSION_WOULD_HIDE_PUBLIC_BREAK."""
-    old = _opaque_snapshot(opaque=True, size=None)
-    new = _opaque_snapshot(opaque=False, size=128)
-    suppression = SuppressionList(
-        [Suppression(namespace="Ctx", reason="pretend private churn")]
-    )
+def test_lost_opaqueness_survives_a_broad_unreachable_only_rule() -> None:
+    """The finding is public and a risk: a broad default rule does not hide it,
+    and there is no break whose hiding needs a diagnostic."""
     result = checker.compare(
-        old,
-        new,
-        suppression=suppression,
+        _opaque_snapshot(opaque=True, size=None),
+        _opaque_snapshot(opaque=False, size=128),
+        suppression=SuppressionList(
+            [Suppression(namespace="Ctx", reason="pretend private churn")]
+        ),
         scope_to_public_surface=False,
         pattern_verdicts=True,
     )
-    assert ChangeKind.OPAQUE_INVARIANT_BROKEN in {c.kind for c in result.changes}
-    assert ChangeKind.SUPPRESSION_WOULD_HIDE_PUBLIC_BREAK in {
-        c.kind for c in result.changes
+    kinds = {c.kind for c in result.changes}
+    assert ChangeKind.OPAQUE_INVARIANT_BROKEN in kinds
+    assert ChangeKind.SUPPRESSION_WOULD_HIDE_PUBLIC_BREAK not in kinds
+
+
+def test_withheld_broad_rule_on_a_pattern_break_gets_diagnostic() -> None:
+    """Codex review (fresh evidence): checker._filter_pattern_synthetic used
+    the plain is_suppressed() boolean, silently dropping the withheld-rule
+    diagnostic ApplySuppression itself produces for the same shape of match.
+    A broad default (unreachable-only) rule matching a public-reachable break
+    is correctly kept but must also explain why via
+    SUPPRESSION_WOULD_HIDE_PUBLIC_BREAK."""
+    broken = Change(
+        kind=ChangeKind.HANDLE_TYPE_CHANGED,
+        symbol="Ctx",
+        description="handle",
+        modulation_rule="handle-type-changed",
+        public_reachable=True,
+    )
+    suppression = SuppressionList(
+        [Suppression(namespace="Ctx", reason="pretend private churn")]
+    )
+    kept, _ = checker._filter_pattern_synthetic([broken], 0, suppression, [], [])
+    assert {c.kind for c in kept} == {
+        ChangeKind.HANDLE_TYPE_CHANGED,
+        ChangeKind.SUPPRESSION_WOULD_HIDE_PUBLIC_BREAK,
     }
 
 

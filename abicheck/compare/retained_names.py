@@ -29,8 +29,6 @@ from ..model.semantic_ir_legacy_adapter import render_display_name_or_leaf
 from ..model.surface_facts import is_binary_exported, is_export_confirmed_absent
 from ..model.synthetic_key import synthetic_ctor_owner
 from ..model.type_identifiers import IDENT_RE
-from .name_equivalence import NameEquivalence
-from .retained_contract import base_accesses, fact_values
 from .declared_scopes import (
     batch_member_names,
     debug_scope_lookups,
@@ -38,6 +36,8 @@ from .declared_scopes import (
     resolve_type,
     scope_lookup,
 )
+from .name_equivalence import NameEquivalence
+from .retained_contract import base_accesses, fact_values
 from .template_signature import decode_signatures
 from .variable_names import qualified_variable_name
 
@@ -412,7 +412,11 @@ def refine_retained_names(
     ]
     if not candidates:
         return changes
-    if old.cxx_source_names is None or new.cxx_source_names is None:
+    if (
+        old.cxx_source_names is None
+        or new.cxx_source_names is None
+        or "c" in (old.language_profile, new.language_profile)
+    ):
         # Debug information does not show all that a caller could name, and a
         # type that stands in no scope kept its name.
         candidates = [

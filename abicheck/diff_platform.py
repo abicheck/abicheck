@@ -23,10 +23,9 @@ from .compare.edge_query import export_table_covered
 from .compare.elf_alias_pairs import pair_elf_aliases
 from .compare.exported_by_mangled import (
     dual_abi_function_churn,
-    exported_functions_by_mangled,
 )
+from .compare.inline_namespace_move import inline_namespace_moves
 from .compare.named_inline_members import respelled_members
-from .compare.naming_conventions import INLINE_NAMESPACE_MOVE, _strip_inline_ns
 from .compare.platform_export_delta import (
     both_export_tables_read as _both_export_tables_read,
     declared_export_names as _declared_export_names,
@@ -1133,69 +1132,8 @@ def _diff_glibcxx_dual_abi(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 @registry.detector("inline_namespace")
 def _diff_inline_namespace(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Detect symbols that moved between inline namespaces (e.g. v1:: → v2::).
-
-    Uses demangled function names to identify namespace-only changes where the
-    function signature is otherwise identical.
-    """
-    changes: list[Change] = []
-    # Confirmed exports only (see compare/exported_by_mangled.py).
-    old_map = exported_functions_by_mangled(old)
-    new_map = exported_functions_by_mangled(new)
-
-    removed = set(old_map.keys()) - set(new_map.keys())
-    added = set(new_map.keys()) - set(old_map.keys())
-
-    if not removed or not added:
-        return changes
-
-    from .demangle import demangle_batch
-
-    # In elf_only mode Function.name may still be mangled; demangle in batch to
-    # make namespace-move detection robust across dump modes.
-    _all_mangled = [m for m in (removed | added) if m.startswith("_Z")]
-    _demangled = demangle_batch(_all_mangled)
-
-    def _func_name_for_matching(mangled: str, func_name: str) -> str:
-        if "::" in func_name:
-            return func_name
-        return _demangled.get(mangled, func_name)
-
-    # Index ALL removed symbols by stripped name (not just those with a
-    # namespace match) so that unversioned→versioned moves are caught too.
-    removed_by_stripped: dict[str, list[str]] = {}
-    for m in removed:
-        f = old_map[m]
-        match_name = _func_name_for_matching(m, f.name)
-        stripped = _strip_inline_ns(match_name)
-        removed_by_stripped.setdefault(stripped, []).append(m)
-
-    matched_count = 0
-    for m in added:
-        f = new_map[m]
-        new_name = _func_name_for_matching(m, f.name)
-        stripped = _strip_inline_ns(new_name)
-        if stripped in removed_by_stripped:
-            old_m = removed_by_stripped[stripped][0]
-            old_name = _func_name_for_matching(old_m, old_map[old_m].name)
-            if INLINE_NAMESPACE_MOVE.confirmed(
-                (old_name, new_name), (old_m, m, old_map, new_map)
-            ):
-                matched_count += 1
-
-    # Only emit if we find a pattern of namespace-version moves (2+ symbols)
-    if matched_count >= 2:
-        changes.append(
-            make_change(
-                ChangeKind.INLINE_NAMESPACE_MOVED,
-                symbol="__inline_namespace_move",
-                detail=str(matched_count),
-                old_value=f"{matched_count} symbols in old namespace",
-                new_value=f"{matched_count} symbols in new namespace",
-            )
-        )
-
-    return changes
+    """Symbols that moved between inline namespaces (e.g. ``v1::`` -> ``v2::``)."""
+    return inline_namespace_moves(old, new)
 
 
 @registry.detector("vtable_identity", requires_support=_has_elf_on_both_sides)

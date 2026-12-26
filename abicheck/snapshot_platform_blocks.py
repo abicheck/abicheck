@@ -326,7 +326,14 @@ def dwarf_from_dict(d: dict[str, Any]) -> Any:
         variable_signatures=decode_dwarf_variable_signatures(
             d.get("variable_signatures")
         ),
+        signature_typedefs=_optional_str_map(d.get("signature_typedefs")),
     )
+
+
+def _optional_str_map(value: Any) -> dict[str, str] | None:
+    if not isinstance(value, dict):
+        return None
+    return {str(name): str(target) for name, target in value.items()}
 
 
 def _advanced_extraction_from_dict(value: Any) -> Any:

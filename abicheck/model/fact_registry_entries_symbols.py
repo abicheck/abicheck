@@ -489,7 +489,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         suppressible=False,
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
-        consumed_by=("abicheck.compare.abi_equivalent_retype:_params_retyped_only",),
+        consumed_by=("abicheck.compare.abi_equivalent_retype:_params_retyped",),
         notes=(
             "Schema v69: the ABI fact (size, alignment, register class) of a "
             "fundamental type. abi_equivalent_retype reads it: a retype between "

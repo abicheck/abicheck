@@ -417,6 +417,6 @@ def resolve_preprocessed_text(
         target_default_convention(defined),
         alignment_files(files),
         bool(re.search(r"\b(?:constexpr|consteval)\b", text)),
-        observe(text, macro_headers) if macro_headers else None,
+        observe(text, *macro_headers),
         files_spelling(files, DECLARATION_FACT_SPELLING),
     )

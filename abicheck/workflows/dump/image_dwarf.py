@@ -19,6 +19,7 @@ from ...extract.binary_format import with_extraction_limitations
 from ...extract.dwarf_declaration_signatures import (
     capture_dwarf_function_signatures,
     capture_dwarf_variable_signatures,
+    capture_signature_typedefs,
 )
 from ...extract.dwarf_export_gaps import undescribed_export_records
 from ...extract.dwarf_reduced_units import disclose_undescribed_code
@@ -151,6 +152,9 @@ def _adopt(
         )
         store.debug_layout.variable_signatures = capture_dwarf_variable_signatures(
             found.variables
+        )
+        store.debug_layout.signature_typedefs = capture_signature_typedefs(
+            found.functions, found.variables, found.typedefs
         )
     snap.invalidate_indexes()
     state_limitations(snap, found)

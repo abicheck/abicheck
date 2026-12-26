@@ -14,16 +14,17 @@ from abicheck.compare.constant_forms import _joins, join_constant_forms
 from abicheck.model import AbiSnapshot, Fact, Variable, Visibility
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.macro_definitions import encode
 from abicheck.model.public_macro_values import (
     FORMAT_KEY,
+    FORMAT_VERSION,
     HEADER_KEY,
-    LITERAL_PREFIX,
     PRODUCER_KEY,
     is_constant_string_type,
 )
 
 #: Two runs of one reader over the same header.
-_CONTEXT = {FORMAT_KEY: "1", PRODUCER_KEY: "cc", HEADER_KEY: "api.h"}
+_CONTEXT = {FORMAT_KEY: FORMAT_VERSION, PRODUCER_KEY: "cc", HEADER_KEY: "api.h"}
 
 
 @pytest.mark.parametrize(
@@ -99,7 +100,7 @@ def test_a_character_array_becomes_a_macro(spelled, macro, kind) -> None:
         library="l",
         version="2",
         from_headers=True,
-        public_macro_constants={**_CONTEXT, "kName": LITERAL_PREFIX + macro},
+        public_macro_constants={**_CONTEXT, "kName": encode(f" {macro}")},
     )
     removed = Change(
         kind=ChangeKind.CONSTANT_REMOVED, symbol="kName", description="gone"

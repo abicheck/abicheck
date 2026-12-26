@@ -18,6 +18,7 @@ C shapes are C89 and also compile as C++ (the C++ seed has the same core).
 
 from __future__ import annotations
 
+from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import CLIENTS as NAME_CLIENTS
 from abiforge.model.binary_facts_seed import CLIENTS as BINARY_FACT_CLIENTS
 from abiforge.model.callback_seed import CLIENTS as CALLBACK_CLIENTS
@@ -292,6 +293,29 @@ int main() {
 }
 """
 
+# Names the other clients of cxx_more leave out: two typedefs that functions
+# take, a handle read as what it points to, an override, exported objects, and
+# a class with a private static member.
+_MORE_ALIASES = r"""#include <cstdio>
+#include "edit_seed.h"
+int main() {
+  TdS s = 3;
+  TdR t = 4;
+  std::printf("typedefs=%d,%d\n", tds_use(s), tdr_use(t));
+  khandle handle = kh_new();
+  KHC* object = kh_new();
+  std::printf("handles=%d,%d\n", handle != nullptr, object != nullptr);
+  ODer derived;
+  OBase* base = &derived;
+  std::printf("override=%d,%d\n", derived.h(), base->h());
+  std::printf("objects=%d,%d,%d,%lld\n", g_vinl + vinl_get(), g_vweak,
+              (int)g_vsame, (long long)g_vshr);
+  Cfg cfg;
+  std::printf("config=%d\n", cfg.sum());
+  return 0;
+}
+"""
+
 _ALT_DATA = r"""#include <stdio.h>
 #include "edit_seed.h"
 int main(void) {
@@ -470,6 +494,7 @@ CONSUMERS: dict[str, dict[str, str]] = {
         "classes": _MORE_CLASSES,
         "hier": _MORE_HIER,
         "symbols": _MORE_SYMBOLS,
+        "aliases": _MORE_ALIASES,
     },
     "cxx_sycl": {"call": _SQ_CALL},
     "cxx_alt": {"call": _XA_CALL},
@@ -491,4 +516,6 @@ CONSUMERS: dict[str, dict[str, str]] = {
     "cxx_names": dict(NAME_CLIENTS),
     **BINARY_FACT_CLIENTS,
     **{s.name: s.clients() for s in COMMON_SEEDS},
+    # One program per family, one output line per fixture.
+    **{family.seed: {"uses": family.client} for family in API_FAMILIES},
 }

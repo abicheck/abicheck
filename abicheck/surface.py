@@ -75,6 +75,8 @@ from .model.owner_recovery import (
 from .model.type_identifiers import type_identifiers as _type_identifiers
 from .policy.export_surface_changes import (
     _UNDECLARED_EXPORT_KEEP_KINDS as _UNDECLARED_EXPORT_KEEP_KINDS,
+    REASON_NOT_EXPORTED as REASON_NOT_EXPORTED,
+    REASON_PRIVATE_INTERNAL_UNREACHABLE as REASON_PRIVATE_INTERNAL_UNREACHABLE,
     _is_undeclared_export_existence_change as _is_undeclared_export_existence_change,
     headerless_local_binding,
     keep_method_removal,
@@ -122,7 +124,10 @@ NEVER_FILTER_KIND_NAMES: frozenset[str] = frozenset(
         # demoted would be demoted with them. Same shape as the leak kinds
         # above: its subject is by construction outside the public surface.
         "exported_not_public",
-        # Recorded only for PUBLIC_HEADER declarations, by a source name.
+        # Constants, C++20 constraints, explicit conditions and type access:
+        # ``symbol`` names no export or reachable type (an uninstantiated
+        # template has none), and all are recorded only from a PUBLIC_HEADER.
+        "ctor_explicit_condition_changed",
         "type_access_changed",
         "type_access_widened",
         "constant_changed",
@@ -210,6 +215,7 @@ TYPE_LEVEL_KIND_NAMES: frozenset[str] = frozenset(
         "union_field_added",
         "union_field_removed",
         "union_field_type_changed",
+        "union_first_member_changed",
         "struct_size_changed",
         "struct_field_offset_changed",
         "struct_field_removed",
@@ -228,11 +234,10 @@ TYPE_LEVEL_KIND_NAMES: frozenset[str] = frozenset(
         "type_visibility_changed",
         "type_became_final",
         "type_lost_final",
-        # Fine-grained class-layout descriptor findings (layout-closure work):
-        # each carries the owner *type* name in Change.symbol, so they must take
-        # the type-level surface path (reclassify by type reachability) rather
-        # than being read as a function/variable symbol and demoted as
-        # not-exported (Codex review #345).
+        # Class-layout descriptor findings (layout-closure work): each carries
+        # the owner *type* name in Change.symbol, so they must be reclassified by
+        # type reachability, not read as a function/variable symbol and demoted
+        # as not-exported (Codex review #345).
         "base_class_offset_changed",
         "vptr_introduced",
         "trivially_copyable_lost",
@@ -378,7 +383,6 @@ def surface_scope_confidence(
 # ``not-exported`` / ``non-public-type`` are the linkage/reachability reasons
 # the resolver can always determine. ``suppressed-by-user`` belongs to the
 # separate suppression ledger.
-REASON_NOT_EXPORTED = "not-exported"  # symbol known but not in the public export set
 REASON_NON_PUBLIC_TYPE = "non-public-type"  # type reachable by no public API root
 REASON_PRIVATE_HEADER = (
     "private-header"  # decl originates in a non-public project header
@@ -395,11 +399,6 @@ REASON_NO_PROVENANCE = "no-provenance"
 # ablation: an unknown ``source_header_fact`` used to scope a real break
 # away to NO_CHANGE with no stated gap).
 REASON_HEADER_ORIGIN_UNKNOWN = "header-origin-unknown"
-# An internal-namespace (``detail::``/``impl::``/``internal::``) type's layout
-# churn that the internal-leak detector confirmed is NOT reachable from any
-# public API root, so it is truly private and must not drive a hard ABI verdict
-# (ISSUE-15: oneTBB ``tbb::detail::*`` / ``rml::internal::*`` DWARF-only churn).
-REASON_PRIVATE_INTERNAL_UNREACHABLE = "private-internal-unreachable"
 # A native C/C++ finding on a CPython extension module whose only public
 # contract is its Python-visible API (recovered `.pyi`) plus its load contract
 # (imported Py* / abi3). The module exports only `PyInit_`, so churn in its
@@ -540,8 +539,8 @@ def classify_change_surface(
     # Python names have a separate contract from the C/C++ header surface.
     if change.kind.value.startswith("python_"):
         return True, None
-    if (keep := keep_method_removal(change, surf_old)) is not None:
-        return keep, None if keep else REASON_NOT_EXPORTED
+    if (disposition := keep_method_removal(change, surf_old)) is not None:
+        return disposition
     if not (surf_old.resolvable and surf_new.resolvable):
         # If either side lacks a resolvable surface we cannot confidently
         # place a finding as private on *both* versions — keep everything

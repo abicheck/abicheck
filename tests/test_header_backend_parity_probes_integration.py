@@ -110,30 +110,32 @@ def _c_lib(header: str, *, cc_def: str = "", impl_cc: str = "") -> dict[str, str
     return files
 
 
-# (old files, new files, expect a calling_convention_changed)
+# (old files, new files, exit code: 4 for a calling_convention_changed)
 _CC_SCENARIOS = {
     "macro-switch-in-included-header": (
         _c_lib('#include "cc.h"\nint CALL add(int a, int b);\n',
                cc_def=f"#define CALL {_SYSV}\n", impl_cc=_SYSV),
         _c_lib('#include "cc.h"\nint CALL add(int a, int b);\n',
                cc_def=f"#define CALL {_MS}\n", impl_cc=_MS),
-        True,
+        4,
     ),
     "literal-to-equivalent-macro": (
         _c_lib(f"{_MS} int add(int a, int b);\n", impl_cc=_MS),
         _c_lib(f"#define CALL {_MS}\nCALL int add(int a, int b);\n", impl_cc=_MS),
-        False,
+        0,
     ),
     "macro-to-nested-equivalent-macro": (
         _c_lib(f"#define API {_MS}\nAPI int add(int a, int b);\n", impl_cc=_MS),
-        _c_lib(f"#define MS {_MS}\n#define CALL2 MS\nCALL2 int add(int a, int b);\n",
+        # API stays: a header that drops a macro breaks the clients that use it.
+        _c_lib(f"#define MS {_MS}\n#define CALL2 MS\n#define API {_MS}\n"
+               "CALL2 int add(int a, int b);\n",
                impl_cc=_MS),
-        False,
+        0,
     ),
     "explicit-target-default": (
         _c_lib("int add(int a, int b);\n"),
         _c_lib(f"{_SYSV} int add(int a, int b);\n"),
-        False,
+        0,
     ),
     # 2026-10-11 re-audit: the macro state *at the declaration* decides.
     "macro-undefined-after-declaration": (
@@ -141,21 +143,22 @@ _CC_SCENARIOS = {
                impl_cc=_SYSV),
         _c_lib(f"#define CALL {_MS}\nCALL int add(int a, int b);\n#undef CALL\n",
                impl_cc=_MS),
-        True,
+        4,
     ),
     "function-like-macro-switch": (
         _c_lib("#define CALL(x) __attribute__((x))\nint CALL(sysv_abi) add(int a, int b);\n",
                impl_cc=_SYSV),
         _c_lib("#define CALL(x) __attribute__((x))\nint CALL(ms_abi) add(int a, int b);\n",
                impl_cc=_MS),
-        True,
+        4,
     ),
     "macro-redefined-after-declaration": (
         _c_lib(f"#define CALL {_MS}\nCALL int add(int a, int b);\n#undef CALL\n"
                f"#define CALL {_SYSV}\n", impl_cc=_MS),
         _c_lib(f"#define CALL {_MS}\nCALL int add(int a, int b);\n#undef CALL\n"
                f"#define CALL {_MS}\n", impl_cc=_MS),
-        False,
+        # add keeps its convention; a client that writes CALL gets another one.
+        2,
     ),
 }  # fmt: skip
 
@@ -166,13 +169,13 @@ def test_calling_convention_through_macros(
     scenario: str, backend: str, tmp_path: Path
 ) -> None:
     _require("gcc", "castxml", "clang")
-    old_files, new_files, breaks = _CC_SCENARIOS[scenario]
+    old_files, new_files, code = _CC_SCENARIOS[scenario]
     old = _build(tmp_path, "v1", old_files, cxx=False, strip=False)
     new = _build(tmp_path, "v2", new_files, cxx=False, strip=False)
     rc, kinds = _compare(old, new, backend, tmp_path / "cache")
-    assert ("calling_convention_changed" in kinds) is breaks, kinds
+    assert ("calling_convention_changed" in kinds) is (code == 4), kinds
     assert "func_return_changed" not in kinds, kinds
-    assert rc == (4 if breaks else 0), kinds
+    assert rc == code, kinds
 
 
 def _ret_lib(ret: str) -> dict[str, str]:

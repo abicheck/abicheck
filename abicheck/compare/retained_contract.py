@@ -34,10 +34,10 @@ from ..model.source_name_table import family_rows
 from ..model.template_default_table import split_template_default_key
 from .concept_bodies import concept_atoms, expand_concepts
 from .constant_variables import lost_constant_expression
+from .declared_scopes import function_name
 from .implicit_member_offers import ROW_NAME
 from .implicit_member_surface import offered_operation
 from .offered_names import OfferedNames
-from .declared_scopes import function_name
 from .special_members import SERVED_BY
 from .template_class_patterns import PatternSide, class_pattern_changes
 from .template_head_losses import head_loss, template_head_changes

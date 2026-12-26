@@ -15,18 +15,16 @@ import re
 from typing import Any
 
 from .ast_inner import ast_inner
-from .attributes import _function_qualifiers
-from .context import node_file
 from .explicit_specifier import explicit_specifier_fact
 from .expr import _canonical_expr, _init_expr, _unwrap_expr
 from .return_type import return_type
-from .source_spans import source_span_reader
-from .template_default_entries import _EXPLICIT_INSTANTIATION, positional_spelling
+from .template_default_entries import positional_spelling
 from .template_default_values import (
     bind_references,
     folded_constant,
     folded_integer,
 )
+from .written_parameters import parameter_list
 from .written_types import resolved_text, unnamed_member_text
 
 Levels = tuple[tuple[str, ...], ...]
@@ -119,17 +117,8 @@ def merged_head(
 
 
 def _parameters(node: dict[str, Any], levels: Levels) -> str:
-    listed = ", ".join(
-        positional_spelling(resolved_text(c.get("type") or {}), levels)
-        for c in ast_inner(node)
-        if isinstance(c, dict) and c.get("kind") == "ParmVarDecl"
-    )
-    qualifiers = " ".join(
-        word
-        for word in _function_qualifiers(spelled_type(node)).split()
-        if word in {"const", "volatile", "&", "&&"}
-    )
-    return f"({listed}) {qualifiers}".rstrip()
+    parameters, suffix = parameter_list(node, levels)
+    return f"({', '.join(parameters)}){suffix}"
 
 
 def _expression(
@@ -325,26 +314,3 @@ def aggregate_facts(record: dict[str, Any]) -> dict[str, Any] | None:
     if not data.get("hasUserDeclaredConstructor") and not inherits:
         return None
     return {"constructors": True}
-
-
-class SpecializationReader:
-    """Tells an explicit specialization from an explicit instantiation, which
-    clang's JSON writes alike."""
-
-    def __init__(self) -> None:
-        self._span = source_span_reader()
-
-    def is_specialization(self, node: dict[str, Any], file: str) -> bool:
-        range_ = node.get("range") or {}
-        start = (range_.get("begin") or {}).get("offset")
-        path = (range_.get("begin") or {}).get("file") or node_file(node, file)
-        if not isinstance(start, int) or not isinstance(path, str):
-            return False
-        # The declaration's own end: a fixed window could pass the end of a file.
-        last = range_.get("end") or {}
-        stop = last.get("offset")
-        if not isinstance(stop, int):
-            return False
-        stop = min(start + 64, stop + int(last.get("tokLen") or 1))
-        text = self._span(path, start, stop)
-        return text is not None and _EXPLICIT_INSTANTIATION.match(text) is None

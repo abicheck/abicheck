@@ -44,6 +44,7 @@ from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.config import (
     EVIDENCE,
     HEADER_BACKENDS,
@@ -215,6 +216,32 @@ COMMON_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
         {"evidence": "dwarf"},
     ),
 )
+
+
+def _api_basis_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
+    """One PR row per API basis edit at the primary {B,H} evidence, the two
+    header readings (``goal.BACKENDS``) taken in turn; the nightly tier and
+    ``abiforge.run.api_goal`` run both."""
+    rows: list[tuple[str, str, str, dict[str, object]]] = []
+    for family in API_FAMILIES:
+        for i, edit in enumerate(family.edits):
+            since = max(family.fixtures[edit.fixture].since, edit.since or 0)
+            # GCC 13 has no C++23 explicit object parameter; clang 18 does.
+            lane = 1 if since > 202002 else i % 2
+            producer, backend = (("gcc", "castxml"), ("clang", "clang"))[lane]
+            changes: dict[str, object] = {
+                "evidence": STRIPPED_HEADERS,
+                "header_backend": backend,
+            }
+            if since > 201703:
+                changes["std"] = "c++20" if since <= 202002 else "c++23"
+            rows.append((edit.name, family.seed, producer, changes))
+    return tuple(rows)
+
+
+#: The PR tier's guards for the declaration edits of
+#: ``abiforge.model.api_basis``.
+API_BASIS_PR = _api_basis_rows()
 
 #: The PR tier's guards for the binary facts of
 #: ``abiforge.operators.binary_facts``, from symbols (or BTF) alone.
@@ -456,6 +483,7 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     *DEPENDENCY_PR,
     *API_NAMES_PR,
     *COMMON_PR,
+    *API_BASIS_PR,
     *BINARY_FACTS_PR,
     *KIND_REACH_PR,
     *ATTRIBUTION_PR,

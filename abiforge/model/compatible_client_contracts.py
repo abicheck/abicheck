@@ -92,9 +92,9 @@ CASES = (
     ),
     c(
         "union_alternative_order",
-        "typedef union Api {int i; float f;} Api;",
-        "typedef union Api {float f; int i;} Api;",
-        "Api v={.f=1.5f};",
+        "typedef union Api {int i; float f; char c;} Api;",
+        "typedef union Api {int i; char c; float f;} Api;",
+        "Api v={.f=1.5f}; Api w={1};",
     ),
     c(
         "array_typedef_bound",

@@ -13,7 +13,7 @@ checker's result, ``model/expect`` judges them.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # Verdict names in increasing severity (see abicheck.checker_types.Verdict);
 # duplicated from ``model.expect.VERDICT_RANK`` so this module stays a leaf.
@@ -51,6 +51,9 @@ class Finding:
     # The finding's contract relevance (``IN_CONTRACT``, ``UNKNOWN_*`` …)
     # when the pair was judged under a contract; None otherwise.
     contract_relevance: str | None = None
+    # The sentence the report prints for it. No claim is judged on it; it is
+    # what a reader sees named (``model.pairs.shows``).
+    text: str = field(default="", compare=False, repr=False)
 
     def names(self) -> frozenset[str]:
         """Every spelling the finding is attributed under."""

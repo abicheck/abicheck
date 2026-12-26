@@ -26,7 +26,7 @@ def record_integer_macros(
     *,
     integers: bool = True,
 ) -> None:
-    """Record the integer macros the headers define, and what each
+    """Record the macros the headers define, and what each
     calling-convention macro stands for."""
     integers = integers and bool(headers) and MACRO_TABLE not in root
     # One run serves both, so asking for the macros asks for both.
@@ -54,7 +54,7 @@ def record_integer_macros(
                 return
             if conventions and (table := convention_macros(result.stdout)):
                 root[CONVENTION_MACROS] = table
-            if integers and (payload := observe(result.stdout, headers)):
+            if integers and (payload := observe(result.stdout, *headers)):
                 root[MACRO_TABLE] = payload
     except (OSError, subprocess.SubprocessError, UnicodeError):
         cache_dep_manifest.note_uncacheable()

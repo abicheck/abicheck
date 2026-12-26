@@ -137,7 +137,28 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 207: plus an enumeration slot's type name and constant, and the readers of
     # `a::S`, `a::S<...>` and pointer spellings that follow a moved name, expand
     # an alias or a template default, and find a private member's uses.
-    "spelling": 207,
+    # 118: a type name with the declarator behind it, in a parameter's spelling
+    # (compare/trivial_copy_use).
+    # 140: plus the C++ type name reader (compare/cxx_type_identity), the names
+    # and qualifiers in a template pattern's signature (pattern_member_types)
+    # and the identifiers of header code (policy/export_surface_changes).
+    # 150: plus a qualified C++ name found in or replaced within a spelled type
+    # (compare/declaration_equality, short_names, reexported_names): a scope
+    # prefix, a whole-word match or an `operator` name.
+    # 156: plus the names, declarators and placeholder types of an alias's
+    # spelling (compare/alias_meaning) and `N::` qualification of a covariant
+    # result's class (compare/covariant_return).
+    # 165: plus the words and array bounds that rule resolves typedefs and
+    # member classes by, and the names in a member's type (compare/member_types).
+    # Plus the words of a scalar parameter and the conversion-function
+    # templates of a class (compare/operator_operands).
+    # Plus the parameter types a braced list may reach
+    # (compare/aggregate_initialization).
+    # 122: the type name of an enumeration slot (compare/enum_conversion) and
+    # an enumeration constant as a template argument (uninstantiated_records).
+    # 174: plus the operators and qualifiers in the declarator of a pointer to a
+    # callable (compare/callable_pointee_cv).
+    "spelling": 254,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.
@@ -165,13 +186,22 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # sycl::_V1::detail mangling -- mangling grammar, not a naming guess.
     # LLVM reserved intrinsic names, C++ global qualification, and SPIR-V ABI attribute grammar.
     # 74: plus `operator delete[]`, TLS-wrapper and template-owner mangling (array_cookie, source_names, implicit_member_surface).
+    # 78: five `_Z` tests that tell a mangled name from a C one (slot_types,
+    # overload_signature, pattern_parameter_defaults, export_surface_changes);
+    # minus three that compare/slot_types replaced with the name's scope.
+    # 83: plus the `_Z` tests that pick C++ symbols in type_identity_changes,
+    # reexported_names and short_names, and scope_names' owner of an export.
+    # 84: plus the `_Z` test that picks the mangled side of an overload
+    # (compare/overload_exact_match).
+    # 85: a template instance's mangled scope (compare/operator_operands).
     # 77: a retyped C++ slot reads the Itanium `_Z<length><name>` form to tell
     # a global function or variable from a scoped or template one.
     # 79: plus the Itanium class-metadata prefixes that base_change_layout
     # (`_ZTI`) and type_impact (`_ZTV`, `_ZTT`, `_ZTI`, `_ZTS`) read.
     # 83: a C++-mangled export tells a C++ interface (compare/enum_conversion),
     # and an unnamed type, a C++ symbol and template arguments in a symbol.
-    "grammar": 84,
+    # 78: a C++-mangled export tells a C++ interface (compare/enum_conversion).
+    "grammar": 92,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
@@ -193,7 +223,15 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # source-name rows that moved names and template patterns are read from.
     # 92: plus two readers of a resolved slot's own text in type_impact, and the
     # "{ctor}"/"{dtor}" components of a rename batch.
-    "own_format": 92,
+    # 64: plus the `type-param-N` and using rows of the source name table, the
+    # `=` default marker, and the leaf keys of compare/typedef_type_identity.
+    # 65: plus a class's special-member row, dropped by its key prefix.
+    # 67: plus the prefix that tells a friend class from a friend function in
+    # the private-access table (policy/export_surface_changes).
+    # 68: plus CastXML's `~ns::T` destructor key (compare/trivial_copy_use).
+    # 65: the reader of a template signature moved to compare/template_functions.
+    # 102: both sets of readers above, after the two branches that added them met.
+    "own_format": 102,
     # 22: plus the retired function-name prefix check (castxml's reserved
     # __builtin_*, declared by the generation-57 SPELLING_MIGRATIONS row) in
     # policy/retired_function_drift.

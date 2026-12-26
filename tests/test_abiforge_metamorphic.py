@@ -16,9 +16,8 @@ from __future__ import annotations
 import pytest
 from hypothesis import HealthCheck, assume, given, settings, strategies as st
 
-from abiforge.model.opkit import EditOp
-from abiforge.model.seeds import SEEDS, Seed
-from abiforge.operators import OP_BY_NAME, applicable
+from abiforge.model.seeds import SEED_BY_NAME, SEEDS, Seed
+from abiforge.operators import OP_BY_NAME, EditOp, applicable
 from tests.test_abiforge_properties import PAIRS
 
 # ---------------------------------------------------------------------------
@@ -55,6 +54,19 @@ def _reads(op: EditOp, seed: Seed) -> set[str]:
     return roles
 
 
+def _independent(seed: Seed) -> list[tuple[EditOp, list[EditOp]]]:
+    """Each text edit of *seed* with the edits that share no role with it."""
+    ops = [
+        op for op in applicable(seed) if op.rebuild is None and op.new_evidence is None
+    ]
+    pairs = [(op, [o for o in ops if not set(o.roles) & set(op.roles)]) for op in ops]
+    return [(op, others) for op, others in pairs if others]
+
+
+#: Every seed that has two independent edits.
+INDEPENDENT = {seed.name: pairs for seed in SEEDS if (pairs := _independent(seed))}
+
+
 @settings(
     derandomize=True,
     max_examples=300,
@@ -64,14 +76,10 @@ def _reads(op: EditOp, seed: Seed) -> set[str]:
 @given(data=st.data())
 def test_independent_edits_commute(data: st.DataObject) -> None:
     """Two edits with disjoint roles give the same seed in either order."""
-    seed = data.draw(st.sampled_from(SEEDS), label="seed")
-    candidates = [
-        op for op in applicable(seed) if op.rebuild is None and op.new_evidence is None
-    ]
-    first = data.draw(st.sampled_from(candidates), label="first")
-    others = [op for op in candidates if not _reads(op, seed) & _reads(first, seed)]
-    assume(others)
+    seed = data.draw(st.sampled_from(sorted(INDEPENDENT)), label="seed")
+    first, others = data.draw(st.sampled_from(INDEPENDENT[seed]), label="first")
     second = data.draw(st.sampled_from(others), label="second")
+    seed = SEED_BY_NAME[seed]
     roles = dict(seed.roles)
     after_first = {**roles, **first.edit(roles)}
     after_second = {**roles, **second.edit(roles)}

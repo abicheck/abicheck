@@ -109,6 +109,7 @@ from .export_accounting import (
 from .export_obligation_linkage import (
     inline_declared_symbols as inline_declared_symbols,
     is_class_data_member,
+    is_internal_object,
     is_static_member_symbol,
     owner_in_internal_namespace,
 )
@@ -1470,11 +1471,10 @@ def _var_has_export_obligation(var: Variable) -> bool:
         return False
     if not _looks_mangled(var) or owner_in_internal_namespace(var.mangled):
         return False
-    if var.is_const:
+    if var.is_const or is_internal_object(var):
         return False
     # Same structural template test as the function path, and for the same
-    # reason: a variable-template specialization's definition is in the
-    # header and the consumer emits its own copy.
+    # reason: a variable-template specialization is defined in the header.
     if names_a_template_specialization(var.name, var.mangled):
         return False
     return True

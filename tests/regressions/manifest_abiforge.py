@@ -101,4 +101,25 @@ ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
             "fact": ("mangled params", "system typedef", "call trait", "rename count"),
         },
     ),
+    BugClass(
+        id="matching.symbol_join_drops_the_second_edit",
+        invariant=(
+            "A release that changes what a symbol holds and what it does not hold "
+            "reports both: whatever re-mangles a function, an edit of its result, "
+            "access, noexcept, static, inline, deletion or default arguments keeps "
+            "the finding it has when the symbol stays. Two overloads that came and "
+            "went are not one function."
+        ),
+        # Found by the generated pairs of edits (abiforge/model/pairs).
+        fixed_by=(2435,),
+        seed_tests=(
+            "tests/test_replaced_declaration.py",
+            "tests/test_api_pairs.py",
+        ),
+        public_surfaces=(),
+        axes={
+            "mangled edit": ("retyped", "added", "removed", "const"),
+            "other edit": ("result", "access", "noexcept", "inline", "deleted"),
+        },
+    ),
 )

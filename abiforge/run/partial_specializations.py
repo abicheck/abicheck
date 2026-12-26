@@ -137,8 +137,8 @@ def replay_enable_if_bindings(out: Path, cc: str) -> list[dict[str, Any]]:
         "verdict": "BREAKING",
         "findings": [
             (
-                "TYPE_FIELD_REMOVED",
-                "Node<type-parameter-0-0, std::enable_if_t<type-parameter-0-0::flag>>",
+                "CLASS_TEMPLATE_SPECIALIZATION_CHANGED",
+                "Node<type-param-0, typename enable_if<type-param-0::flag, void>::type>",
             )
         ],
     }

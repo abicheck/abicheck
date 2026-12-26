@@ -756,72 +756,56 @@ def _filter_opaque_size_changes(
 
 
 def _filter_reserved_field_renames(changes: list[Change]) -> list[Change]:
-    """Suppress TYPE_FIELD_REMOVED / STRUCT_FIELD_REMOVED for reserved-field renames.
+    """Drop the other findings about a member whose bytes stayed in place.
 
-    When _diff_reserved_fields emits USED_RESERVED_FIELD for a struct field
-    that was renamed (e.g. __reserved1 -> priority), the _diff_types and
-    _diff_dwarf detectors also emit TYPE_FIELD_REMOVED / STRUCT_FIELD_REMOVED
-    for the old name.  These are false positives: the layout is unchanged
-    (same offset, same size — enforced by _diff_reserved_fields).
+    ``USED_RESERVED_FIELD`` and the header tier's ``FIELD_RENAMED`` are emitted
+    only when the member's storage was verified on both sides
+    (``compare.member_moves``, ``_diff_type_fields``). The debug-layout tier
+    pairs members by spelling alone, so it still reports the old name as
+    removed, or a shortened ``reserved[]`` as moved and retyped, and the new
+    name as added. Those restate the same edit.
 
-    Suppression rule (narrow, per plan v2):
-      For each USED_RESERVED_FIELD(symbol=S, old_value=F_old):
-        remove TYPE_FIELD_REMOVED(symbol=S) with description containing F_old
-        remove STRUCT_FIELD_REMOVED(symbol="S::F_old") or similar
-      Also remove the redundant TYPE_FIELD_ADDED_COMPATIBLE that fires because
-      the field was detected as "added" with the new name.
+    Names are matched on the whole ``Record::member`` symbol, so ``flag`` never
+    matches ``flags``.
     """
-    _SUPPRESS_ON_RESERVED = frozenset(
+    old_member_kinds = frozenset(
         {
             ChangeKind.TYPE_FIELD_REMOVED,
             ChangeKind.STRUCT_FIELD_REMOVED,
+            ChangeKind.STRUCT_FIELD_OFFSET_CHANGED,
+            ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
             ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE,
-            # TYPE_FIELD_ADDED: class types and polymorphic records emit this instead of
-            # TYPE_FIELD_ADDED_COMPATIBLE; must suppress here too.
             ChangeKind.TYPE_FIELD_ADDED,
-            # FIELD_RENAMED: suppressed only when the exact old_value matches the reserved
-            # field name (see == check below — not substring). Safe for structs with both
-            # reserved and non-reserved renames in the same diff.
             ChangeKind.FIELD_RENAMED,
         }
     )
-
-    # Collect (struct_name, old_field_name, new_field_name) for each USED_RESERVED_FIELD
-    reserved_renames: list[tuple[str, str, str]] = []
+    new_member_kinds = (
+        ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE,
+        ChangeKind.TYPE_FIELD_ADDED,
+    )
+    old_members: set[str] = set()
+    new_members: set[str] = set()
     for c in changes:
-        if c.kind == ChangeKind.USED_RESERVED_FIELD:
-            reserved_renames.append((c.symbol, c.old_value or "", c.new_value or ""))
-
-    if not reserved_renames:
-        return changes
-
-    result: list[Change] = []
-    for c in changes:
-        if c.kind not in _SUPPRESS_ON_RESERVED:
-            result.append(c)
+        verified = c.kind == ChangeKind.USED_RESERVED_FIELD or (
+            c.kind == ChangeKind.FIELD_RENAMED and c.entity_id is not None
+        )
+        if not verified:
             continue
-
-        suppressed = False
-        for struct_name, old_field, new_field in reserved_renames:
-            if c.symbol != struct_name and not c.symbol.startswith(f"{struct_name}::"):
-                continue
-            # Exact field-name match via symbol suffix to avoid substring
-            # false-positives (e.g. "flag" matching inside "flags").
-            if old_field and c.symbol == f"{struct_name}::{old_field}":
-                suppressed = True
-                break
-            if (
-                new_field
-                and c.kind
-                in (ChangeKind.TYPE_FIELD_ADDED_COMPATIBLE, ChangeKind.TYPE_FIELD_ADDED)
-                and (c.symbol == f"{struct_name}::{new_field}")
-            ):
-                suppressed = True
-                break
-        if not suppressed:
-            result.append(c)
-
-    return result
+        for record in {c.symbol, c.qualified_name or c.symbol}:
+            if c.old_value:
+                old_members.add(f"{record}::{c.old_value}")
+            if c.new_value:
+                new_members.add(f"{record}::{c.new_value}")
+    if not old_members and not new_members:
+        return changes
+    return [
+        c
+        for c in changes
+        if not (
+            (c.kind in old_member_kinds and c.symbol in old_members)
+            or (c.kind in new_member_kinds and c.symbol in new_members)
+        )
+    ]
 
 
 _STRUCTURAL_TYPE_CHANGE_KINDS: frozenset[ChangeKind] = frozenset(

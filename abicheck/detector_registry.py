@@ -58,17 +58,23 @@ from .compare.conflicting_debug_records import (
     settle_conflicting_records,
 )
 from .compare.constant_forms import join_constant_forms
-from .compare.covariant_return import refine_covariant_returns
-from .compare.declaration_removed_export_kept import grade_variable_removed_export_kept
+from .compare.covariant_return import (
+    refine_covariant_returns,
+    refine_same_address_returns,
+)
 from .compare.declined_comparisons import declined_scope
 from .compare.detector_inputs import depth_gap_reason, unavailable_required_facts
+from .compare.inaccessible_overload import grade_inaccessible_overloads
 from .compare.preserved_signature import record_preserved_calls
+from .compare.result_const import grade_result_const
 from .compare.retained_names import refine_retained_names
 from .compare.retained_versions import grade_retained_versions
 from .compare.same_representation_retype import grade_same_representation_retypes
 from .compare.same_type_slots import drop_same_type_respellings
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
+from .compare.source_only_retarget import grade_source_only_retargets
 from .compare.template_pattern_rows import defer_to_pattern_rows
+from .compare.variable_removed_export_kept import grade_variable_removed_export_kept
 from .detectors import DetectorResult
 
 if TYPE_CHECKING:
@@ -127,9 +133,11 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.function_presence",
     "abicheck.compare.array_cookie",
     "abicheck.compare.castxml_source_contracts",
+    "abicheck.compare.header_files",
     "abicheck.compare.public_macro_constants",
     "abicheck.compare.concept_constraints",
     "abicheck.compare.type_identity_changes",
+    "abicheck.compare.result_const_changes",
     "abicheck.compare.value_passing",
     "abicheck.compare.deduction_guides",
     "abicheck.compare.linkage_names",
@@ -140,6 +148,7 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.type_visibility",
     "abicheck.compare.runtime_requirements",
     "abicheck.compare.function_final",
+    "abicheck.compare.replaced_declaration",
     "abicheck.compare.vtt_entries",
     "abicheck.compare.layout_build_config",
     "abicheck.compare.fortran_module",
@@ -252,8 +261,10 @@ class DetectorRegistry:
         "abicheck.compare.glibcxx_dual_abi",
         "abicheck.compare.array_cookie",
         "abicheck.compare.castxml_source_contracts",
+        "abicheck.compare.header_files",
         "abicheck.compare.public_macro_constants",
         "abicheck.compare.type_identity_changes",
+        "abicheck.compare.result_const_changes",
         "abicheck.compare.value_passing",
         "abicheck.compare.concept_constraints",
         "abicheck.compare.deduction_guides",
@@ -266,6 +277,7 @@ class DetectorRegistry:
         "abicheck.compare.type_visibility",
         "abicheck.compare.runtime_requirements",
         "abicheck.compare.function_final",
+        "abicheck.compare.replaced_declaration",
         "abicheck.compare.vtt_entries",
         "abicheck.compare.layout_build_config",
     )
@@ -415,6 +427,12 @@ class DetectorRegistry:
         # A header-only removal whose old name still reaches the same entity.
         changes = refine_retained_names(changes, old, new)
         changes = grade_retained_versions(changes, old, new)
+        # A retype no call and no stored value can notice is a source break
+        # (compare/source_only_retarget.py).
+        changes = grade_source_only_retargets(changes, old, new)
+        changes = grade_result_const(changes, old, new)
+        changes = grade_inaccessible_overloads(changes, old, new)
+        refine_same_address_returns(changes, old, new)
         record_preserved_calls(changes, old, new)
         return changes
 

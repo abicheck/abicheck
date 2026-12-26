@@ -33,9 +33,14 @@ them to their own leaf module, ``diff_types_surface.py``, that both
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 
+from .compare.overload_set_key import function_overload_set_key
 from .compare.public_surface import reconciled_variable_surfaces
-from .compare.template_surface import reconciled_abi_visible_functions
+from .compare.template_surface import (
+    qualified_name_lookup,
+    reconciled_abi_visible_functions,
+)
 from .compare.variable_names import qualified_variable_name
 from .detector_registry import registry
 from .diff_helpers import (
@@ -243,31 +248,40 @@ def _diff_const_overloads(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Detect removed const method overloads (ABICC: Removed_Const_Overload).
 
     A const overload removal occurs when both const and non-const versions
-    existed in old, but only the non-const version remains in new.
+    existed in old, but only the non-const version remains in new. Members of
+    two classes are not overloads of each other, and a const member whose symbol
+    is still declared was at most respelled.
     """
     changes: list[Change] = []
     # Reconciled, not raw -- see compare/template_surface.py.
     old_funcs, new_funcs = reconciled_abi_visible_functions(old, new)
 
-    # Group by (name, param_signature) to find const/non-const pairs
+    # Group by (qualified name, param_signature) to find const/non-const pairs
     _ParamSig = tuple[str, int, str]  # (type, pointer_depth, kind)
     _GroupKey = tuple[str, tuple[_ParamSig, ...]]
 
-    def _group_key(f: Function) -> _GroupKey:
+    def _group_key(
+        f: Function, name_of: Callable[[Function | Variable], str]
+    ) -> _GroupKey:
         return (
-            f.name,
+            function_overload_set_key(f, name_of(f)),
             tuple((p.type, p.pointer_depth, p.kind.value) for p in f.params),
         )
 
     old_groups: dict[_GroupKey, list[Function]] = defaultdict(list)
     new_groups: dict[_GroupKey, list[Function]] = defaultdict(list)
-    for f in old_funcs:
-        old_groups[_group_key(f)].append(f)
-    for f in new_funcs:
-        new_groups[_group_key(f)].append(f)
+    for snap, funcs, groups in (
+        (old, old_funcs, old_groups),
+        (new, new_funcs, new_groups),
+    ):
+        name_of = qualified_name_lookup(snap)
+        for f in funcs:
+            groups[_group_key(f, name_of)].append(f)
 
     for key, old_fns in old_groups.items():
-        old_const = [f for f in old_fns if f.is_const]
+        old_const = [
+            f for f in old_fns if f.is_const and f.mangled not in new.function_map
+        ]
         old_nonconst = [f for f in old_fns if not f.is_const]
         if not old_const or not old_nonconst:
             continue  # no const overload pair in old

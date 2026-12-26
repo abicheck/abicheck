@@ -7,16 +7,17 @@ from os.path import realpath
 from xml.etree.ElementTree import Element
 
 from ....model import Fact, Function
+from ....model.identity import Namespace
 from ....model.source_contract_evidence import (
     CASTXML_DELETED_COMPARISON,
     CASTXML_DELETED_METHOD,
 )
 from ....model.vocabulary import ScopeOrigin
-from ...declaration_provenance import classify_origin, is_system_header
+from ...declaration_provenance import classify_origin
 from ..clang.context import _Decl
+from ..clang.deleted_comparisons import literal_operator
 from ..clang.functions import parse_functions as parse_clang_functions
-from ..clang.literal_operators import is_literal_operator
-from ..scope_segments import namespace_segment, record_segment
+from ..scope_segments import record_segment
 from .context import CastxmlParserContext
 from .location import decl_is_public, qualified_name
 from .scope import scope_path
@@ -38,22 +39,13 @@ def restore_deleted_declarations(
             owners[name] = None if name in owners else record
 
     entries = []
-    literals: list[_Decl] = []
     methods: set[str] = set()
+    literals: set[str] = set()
     for scope, file, node in rows:
         if node["mangledName"] in declared:
             continue
-        if is_literal_operator(node):
-            if _library_file(ctx, file):
-                path = tuple(namespace_segment(name) for name in scope)
-                literals.append(
-                    _Decl(node, tuple(scope), file, "public", scope_path=path)
-                )
-            continue
-        owner = owners.get("::".join(scope))
         if (
-            owner is None
-            or classify_origin(
+            classify_origin(
                 file,
                 ctx.pub_header_segs,
                 ctx.pub_dir_segs,
@@ -61,6 +53,14 @@ def restore_deleted_declarations(
             )
             is not ScopeOrigin.PUBLIC_HEADER
         ):
+            continue
+        if literal_operator(node):
+            literals.add(node["mangledName"])
+            path = tuple(Namespace(name) for name in scope)
+            entries.append(_Decl(node, tuple(scope), file, "", scope_path=path))
+            continue
+        owner = owners.get("::".join(scope))
+        if owner is None:
             continue
         if node["name"].isidentifier():
             owner_file = ctx.id_map.get(owner.get("file", ""))
@@ -79,33 +79,7 @@ def restore_deleted_declarations(
                 scope_path=(*scope_path(ctx, owner), record_segment(scope[-1])),
             )
         )
-    additions = _parse(ctx, entries)
-    for fn in additions:
-        fn.declared_in_headers_fact = Fact.present(
-            True,
-            producer=CASTXML_DELETED_METHOD
-            if fn.mangled in methods
-            else CASTXML_DELETED_COMPARISON,
-        )
-    return [*functions, *additions, *_parse(ctx, literals)]
-
-
-def _library_file(ctx: CastxmlParserContext, file: str) -> bool:
-    if not is_system_header(file):
-        return True
-    return (
-        classify_origin(
-            file,
-            ctx.pub_header_segs,
-            ctx.pub_dir_segs,
-            have_public_set=ctx.have_public_set,
-        )
-        is ScopeOrigin.PUBLIC_HEADER
-    )
-
-
-def _parse(ctx: CastxmlParserContext, entries: list[_Decl]) -> list[Function]:
-    return parse_clang_functions(
+    additions = parse_clang_functions(
         entries,
         exports=ctx.exports,
         export_lookups=ctx.export_lookups,
@@ -113,3 +87,13 @@ def _parse(ctx: CastxmlParserContext, entries: list[_Decl]) -> list[Function]:
         target_triple=ctx.target_triple,
         default_value=lambda parameter: None,
     )
+    for fn in additions:
+        if fn.mangled in literals:
+            continue
+        fn.declared_in_headers_fact = Fact.present(
+            True,
+            producer=CASTXML_DELETED_METHOD
+            if fn.mangled in methods
+            else CASTXML_DELETED_COMPARISON,
+        )
+    return [*functions, *additions]

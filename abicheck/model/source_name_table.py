@@ -11,7 +11,8 @@ template pattern with their parameters spelled by position. A key is
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 #: ``<scope>::<name>`` -> JSON list of the :func:`encode_member` targets.
 USING = "using "
@@ -43,6 +44,53 @@ TEMPLATE_FUNCTION = "template-function "
 TEMPLATE_ALIAS = "template-alias "
 #: ``<class template>`` -> JSON ``[bases, [[field, type], ...]]`` in order.
 TEMPLATE_CLASS = "template-class "
+#: ``<class or alias template>`` -> JSON list of its parameters: ``type``,
+#: ``template`` or a constant's type, then ``...`` for a pack, ``=`` for a default.
+TEMPLATE_PARAMETERS = "template-params "
+#: ``<class template>`` -> JSON ``{arguments: members}`` of the partial and
+#: explicit specializations the headers define; members are a JSON list of
+#: ``[kind, name, spelling]``, and :data:`HIDDEN_MEMBER` precedes the kind of one that is
+#: not public. An ``other`` member only states its name.
+TEMPLATE_SPECIALIZATIONS = "template-specializations "
+#: ``<class template>`` -> JSON ``{arguments: names}``: the public member names
+#: of its own definition, under ``""``, and of each written specialization.
+#: The name ``""`` stands for what a definition's bases bring.
+TEMPLATE_MEMBERS = "template-members "
+HIDDEN_MEMBER = "hidden "
+#: ``<function template, or member of a class template>`` -> ``"1"`` when the
+#: header defines it, so a client instantiates it, ``""`` when it only declares it.
+TEMPLATE_DEFINED = "template-defined "
+#: ``<symbol>`` -> ``<the TEMPLATE_DEFINED name>`` of each ``template <>``
+#: specialization of one that the header writes, with one of the marks below
+#: when it is deleted or a member class.
+FUNCTION_SPECIALIZATION = "function-specialization "
+DELETED_SPECIALIZATION = " = delete"
+CLASS_SPECIALIZATION = " {}"
+#: ``<function template, or member of a class template>`` -> JSON
+#: ``{parameters: [[template parameters, flags], ...]}`` of its overloads, the
+#: template parameters as in :data:`TEMPLATE_PARAMETERS`, the flags of
+#: ``constrained``, ``static`` and ``noexcept`` (``noexcept?`` for a condition).
+TEMPLATE_HEAD = "template-head "
+#: ``<class template>`` -> JSON ``{arguments: digest}`` over everything that
+#: decides the layout of an instance of the primary definition (arguments ``""``)
+#: and of each written specialization. One whose layout depends on something the
+#: headers do not show has no entry.
+TEMPLATE_LAYOUT = "template-layout "
+#: ``<name>`` without its namespace, of the types a class template can have as an
+#: argument -> a digest over what the template can ask of it, ``""`` when that is
+#: not known.
+TYPE_LAYOUT = "type-layout "
+#: ``<class template>`` -> JSON list of the alignment and packing its primary
+#: definition states for itself and its members. Only when it states some.
+TEMPLATE_ALIGNMENT = "template-alignment "
+#: ``<class template>`` -> JSON ``{member: width}`` of its bit-fields, if any.
+TEMPLATE_BIT_FIELDS = "template-bit-fields "
+#: ``<class template>`` -> JSON list of the virtual bases and functions its
+#: primary definition introduces, in order. Only when it introduces some.
+TEMPLATE_VIRTUAL = "template-virtual "
+#: ``<function or member of a template>`` -> JSON ``{parameters: fingerprint}``
+#: of each overload the headers define.
+TEMPLATE_BODIES = "template-bodies "
 #: ``<qualified name>`` of a variable template -> JSON ``{arguments: value}``
 #: of its partial and explicit specializations.
 TEMPLATE_VARIABLE = "template-variable "
@@ -64,6 +112,16 @@ AGGREGATE = "aggregate "
 #: ``<class>`` -> JSON ``{operation: "declared" | "implicit" | "unknown"}`` of
 #: the special member operations a client may use.
 SPECIAL_MEMBERS = "special-members "
+#: The same of a class template, as an instance with scalar arguments has them.
+TEMPLATE_SPECIAL_MEMBERS = "template-special-members "
+#: ``<private member class>`` -> the same as :data:`SPECIAL_MEMBERS`, where a member
+#: a caller may use, or a friend, gives it an object of the class.
+HANDED_OUT_MEMBERS = "handed-out-members "
+#: ``<class or class template>`` -> which of its constructors keep it from being an aggregate:
+#: ``provided`` (one the library writes the body of) or ``inherited``
+#: (``using B::B;``, from C++17 on). ``""`` when each is ``= default`` or
+#: deleted on its first declaration, or there is none.
+OWN_CONSTRUCTORS = "own-constructors "
 #: ``<qualified name>`` of a type, alias, variable, template or concept a named
 #: module's primary interface declares -> ``+<module>`` when the interface
 #: exports it, ``-<module>`` when it does not.
@@ -118,6 +176,32 @@ NONPUBLIC_ENUMERATOR = "nonpublic-enumerator "
 UNUSED_PRIVATE = "unused-private "
 #: Present when the scope families above were collected.
 SCOPE_NAMES_MODELLED = "scope-names-modelled"
+#: Present when parameter lists, class template specializations and bodies were.
+SPECIALIZATIONS_MODELLED = "template-specializations-modelled"
+#: ``<qualified namespace>`` declared ``inline``: its parent offers its names.
+INLINE_NAMESPACE = "inline-namespace "
+#: ``<class> <befriended class>`` -> ``defined`` when the headers define the
+#: befriended class, :data:`FRIEND_ONLY` when nothing else declares it, else
+#: ``""``.
+FRIEND_CLASS = "friend-class "
+#: A name only friend declarations mention: ordinary lookup does not find it.
+FRIEND_ONLY = "friend-only"
+#: Present when the two families above, same-parameter :data:`HIDDEN` members
+#: and the attribute vocabulary in its value were collected.
+SCOPES_MODELLED = "scopes-modelled"
+#: ``<class, enumeration or class template>`` declared ``[[nodiscard]]``: every
+#: call that returns one by value warns when the caller drops it.
+NODISCARD_TYPE = "nodiscard-type "
+#: Beside the attributes in the value of :data:`SCOPES_MODELLED` when these rows
+#: were collected.
+NODISCARD_TYPES_MODELLED = "nodiscard-type"
+#: ``<typedef>`` -> JSON of what its declaration adds to the type it names:
+#: ``{"aligned": bytes, "may_alias": 1, "address_space": n}``.
+TYPEDEF_ATTRIBUTES = "typedef-attributes "
+#: As :data:`NODISCARD_TYPES_MODELLED`, for these rows.
+TYPEDEF_ATTRIBUTES_MODELLED = "typedef-attributes"
+#: The :data:`ATTRIBUTES` tokens of a table without :data:`SCOPES_MODELLED`.
+FIRST_ATTRIBUTES = frozenset({"warn_unused_result", "noreturn", "pure", "const"})
 
 #: The leaf a constructor is recorded under.
 CONSTRUCTOR = "{ctor}"
@@ -145,6 +229,85 @@ def decode_mapping(value: str | None) -> dict[str, str]:
     return {str(k): str(v) for k, v in json.loads(value or "{}").items()}
 
 
+def decode_member_names(value: str | None) -> dict[str, frozenset[str]]:
+    """A :data:`TEMPLATE_MEMBERS` row."""
+    rows = json.loads(value or "{}").items()
+    return {str(k): frozenset(map(str, names)) for k, names in rows}
+
+
+def decode_parameters(value: str) -> list[str]:
+    """A :data:`TEMPLATE_PARAMETERS` row, in declaration order."""
+    return [str(item) for item in json.loads(value)]
+
+
+def parameter_marks(parameter: str) -> tuple[str, bool, bool]:
+    """``(spelling, pack, defaulted)`` of a parameter of a :data:`TEMPLATE_PARAMETERS`
+    or :data:`TEMPLATE_FUNCTION` row."""
+    spelled = parameter.removesuffix("=")
+    bare = spelled.removesuffix("...")
+    return bare.rstrip(), bare != spelled, spelled != parameter
+
+
+_TYPE_PARAMETER = re.compile(r"\btype-param-(\d+)\b(?!-)")
+
+
+def type_parameters(spelled: str) -> list[int]:
+    """The template parameters of the outermost level *spelled* names, in order."""
+    return [int(index) for index in _TYPE_PARAMETER.findall(spelled)]
+
+
+def with_arguments(spelled: str, arguments: Sequence[str]) -> str:
+    """*spelled* with every such parameter replaced by its argument."""
+    return _TYPE_PARAMETER.sub(lambda match: arguments[int(match[1])], spelled)
+
+
+def any_parameter(spelled: str) -> str:
+    """*spelled* with every such parameter written alike."""
+    return _TYPE_PARAMETER.sub("type-param", spelled)
+
+
+def binds_an_lvalue(parameter: str) -> bool:
+    """Whether *parameter* is ``T &`` or ``T &&`` of a deduced ``T``, which takes
+    an lvalue as it is."""
+    spelled, pack, _ = parameter_marks(parameter)
+    return not pack and any_parameter(spelled) in ("type-param &", "type-param &&")
+
+
+def specialized_name(value: str) -> tuple[str, bool, bool]:
+    """``(the TEMPLATE_DEFINED name, deleted, member class)`` of a
+    :data:`FUNCTION_SPECIALIZATION` row."""
+    name = value.removesuffix(DELETED_SPECIALIZATION)
+    template = name.removesuffix(CLASS_SPECIALIZATION)
+    return template, name != value, template != name
+
+
+def specialization_members(body: str) -> list[tuple[str, str, str]]:
+    """``(kind, name, spelling)`` of each member in a body of a
+    :data:`TEMPLATE_SPECIALIZATIONS` row."""
+    return [(kind, name, spelled) for kind, name, spelled in json.loads(body)]
+
+
+def public_members(body: str) -> tuple[set[str], bool]:
+    """``(public names, whether there are bases)`` of a body in a
+    :data:`TEMPLATE_SPECIALIZATIONS` row."""
+    members = [(kind, name) for kind, name, _ in specialization_members(body)]
+    return (
+        {n for k, n in members if k not in ("base", "body") and HIDDEN_MEMBER not in k},
+        any(kind == "base" for kind, _ in members),
+    )
+
+
+def is_partial(arguments: str) -> bool:
+    """Whether the *arguments* of a :data:`TEMPLATE_SPECIALIZATIONS` entry name
+    a template parameter."""
+    return "type-param-" in arguments
+
+
+def mandatory_parameters(parameters: Iterable[str]) -> int:
+    """How many of *parameters* a use has to spell: no default and no pack."""
+    return sum(not any(parameter_marks(p)[1:]) for p in parameters)
+
+
 def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
     """The rows of one *family*, keyed without its prefix."""
     return {
@@ -152,6 +315,37 @@ def family_rows(table: Mapping[str, str], family: str) -> dict[str, str]:
         for key, value in table.items()
         if key.startswith(family)
     }
+
+
+def attribute_vocabulary(table: Mapping[str, str]) -> frozenset[str]:
+    """The contract attributes *table* would record on a function."""
+    listed = table.get(SCOPES_MODELLED)
+    return FIRST_ATTRIBUTES if listed is None else frozenset(listed.split(","))
+
+
+def without_inline_namespaces(inline: Iterable[str]) -> Callable[[str], str]:
+    """Reads the names in a text as a caller may write them, without the
+    components of the *inline* namespaces."""
+    spaces = sorted(inline, key=len, reverse=True)
+    if not spaces:
+        return lambda text: text
+
+    def outer(match: re.Match[str]) -> str:
+        space = match[1]
+        while space in spaces:
+            space = space.rpartition("::")[0]
+        return f"{space}::" if space else ""
+
+    pattern = re.compile(rf"(?<!\w)(?<!\w::)({'|'.join(map(re.escape, spaces))})::")
+    return lambda text: pattern.sub(outer, text)
+
+
+def friend_only_classes(table: Mapping[str, str]) -> frozenset[str]:
+    """The classes no declaration but a friend's names, so no caller sees them."""
+    rows = family_rows(table, FRIEND_CLASS).items()
+    return frozenset(
+        row.partition(" ")[2] for row, state in rows if state == FRIEND_ONLY
+    )
 
 
 def module_export_value(module: str, exported: bool) -> str:
@@ -171,3 +365,22 @@ def module_private_names(table: Mapping[str, str] | None) -> frozenset[str]:
         for name, value in family_rows(table or {}, MODULE_EXPORT).items()
         if not module_export_state(value)[1]
     )
+
+
+def merge_disagreeing(key: str, first: str, second: str) -> str | None:
+    """The row of *key* when two translation units state it differently, or
+    ``None`` when no single row holds for both.
+
+    What a template names can resolve to more declarations in the unit that
+    includes more, so its layout is known only where the digests agree. A
+    template one unit only declares is defined when another one defines it.
+    """
+    if key.startswith(TEMPLATE_DEFINED):
+        return first or second
+    if key.startswith(TYPE_LAYOUT):
+        return ""
+    if key.startswith(TEMPLATE_LAYOUT):
+        known, other = json.loads(first), json.loads(second)
+        shared = {k: v for k, v in known.items() if other.get(k) == v}
+        return json.dumps(shared, sort_keys=True)
+    return None

@@ -619,6 +619,7 @@ _TYPES = (
         expected=frozenset({"CONSTANT_CHANGED"}),
         verdict_min="API_BREAK",
         **_HEADERS,
+        edit_classes=("header_constant/macro_value_changed",),
     ),
     _op(
         "header_constant_added",
@@ -629,6 +630,7 @@ _TYPES = (
         **_COMPAT_ONLY,
         **_HEADERS,
         constructs=("header_constant",),
+        edit_classes=("header_constant/macro_added",),
     ),
     _op(
         "header_constant_removed",
@@ -638,6 +640,7 @@ _TYPES = (
         expected=frozenset({"CONSTANT_REMOVED"}),
         verdict_min="API_BREAK",
         **_HEADERS,
+        edit_classes=("header_constant/macro_removed",),
     ),
     _op(
         "union_member_added",
@@ -645,6 +648,7 @@ _TYPES = (
         _decl("elf.union", "union num { int i; float f; double d; };"),
         "a wider member grows the union passed by value",
         expected=frozenset({"UNION_FIELD_ADDED"}),
+        edit_classes=("union/union_member_added_grows",),
     ),
     _op(
         "union_member_removed",
@@ -653,6 +657,7 @@ _TYPES = (
         "users of u.f no longer compile; the size is unchanged",
         expected=frozenset({"UNION_FIELD_REMOVED"}),
         verdict_min="API_BREAK",
+        edit_classes=("union/union_member_removed_absorbed",),
     ),
     _op(
         "union_member_retyped",
@@ -660,6 +665,7 @@ _TYPES = (
         _decl("elf.union", "union num { int i; double f; };"),
         "float -> double grows the union passed by value",
         expected=frozenset({"UNION_FIELD_TYPE_CHANGED"}),
+        edit_classes=("union/union_member_resized",),
     ),
     _op(
         "field_became_bitfield",
@@ -741,6 +747,7 @@ _TYPES = (
         "consumers can no longer declare or size a struct ctx",
         expected=frozenset({"TYPE_BECAME_OPAQUE"}),
         verdict_min="API_BREAK",
+        verdict_max="API_BREAK",
         **_HEADERS,
         constructs=("struct",),
         edit_classes=("struct/record_opaque",),
@@ -901,6 +908,7 @@ _DEPRECATION = (
         ),
         **_COMPAT_ONLY,
         **_HEADERS,
+        edit_classes=("deprecation/deprecated_added",),
     ),
     _op(
         "api_undeprecated",
@@ -922,6 +930,7 @@ _DEPRECATION = (
         ),
         **_COMPAT_ONLY,
         **_HEADERS,
+        edit_classes=("deprecation/deprecated_removed",),
     ),
 )
 

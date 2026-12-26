@@ -102,6 +102,15 @@ _PRECONDITIONS: tuple[tuple[str, Predicate], ...] = (
         "requires a changed source name table",
         lambda o, n: o.cxx_source_names == n.cxx_source_names,
     ),
+    (
+        "requires the public header files of both sides",
+        lambda o, n: any(
+            not any(
+                key.startswith("@file ") for key in side.public_macro_constants or ()
+            )
+            for side in (o, n)
+        ),
+    ),
     ("missing ELF metadata", lambda o, n: o.elf is None or n.elf is None),
     (
         "requires SysV AMD64 ELF evidence",

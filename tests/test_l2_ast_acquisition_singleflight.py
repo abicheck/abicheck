@@ -208,7 +208,6 @@ def test_member_dumps_bind_one_observation_per_producer() -> None:
         _is_cxx = True
         _no_binary_evidence = False
         builtin_abi = None
-        # The walk of an AST that declares nothing beside the function below.
         _functions = _variables = _records = ()
         _explicit_specializations = _typedefs = ()
 
@@ -351,9 +350,8 @@ def test_castxml_singleflight_binds_producer_to_registered_key(
 #
 # The invariant under test is not "the second call is fast" but "one request
 # plus one effective acquisition key means exactly one decoded AST object,
-# whatever produced it".  Counting decodes rather than asserting equality is
-# deliberate: two separately-decoded roots compare equal, so an equality
-# assertion passes on the defect these tests exist to catch.
+# whatever produced it".  Decodes are counted because two separately-decoded
+# roots compare equal.
 # --------------------------------------------------------------------------
 
 
@@ -1103,6 +1101,7 @@ def test_cold_castxml_acquisition_shares_the_producer_run(
     monkeypatch.setattr(castxml_backend, "ast_cache_store", lambda *a, **k: store)
     monkeypatch.setattr(castxml_backend, "_write_castxml_cache", lambda *a, **k: None)
     produced = ElementTree.Element("GCC_XML")
+    declaration = ElementTree.SubElement(produced, "Function", name="api")
     runs = 0
 
     def one_run(*args: object, **kwargs: object) -> object:
@@ -1122,7 +1121,9 @@ def test_cold_castxml_acquisition_shares_the_producer_run(
         )
 
     assert runs == 1
-    assert first is second is produced
+    # Each result may carry joined facts on a root of its own; the parsed
+    # declarations are the run's, not a second copy.
+    assert all(len(root) == 1 and root[0] is declaration for root in (first, second))
     # `cc`, not the requested `c++`: the producer's own C-mode compiler
     # selection is what both consumers are told.
     assert first_meta == second_meta == [("cc", False)]

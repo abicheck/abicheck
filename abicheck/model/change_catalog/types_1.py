@@ -188,7 +188,7 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "layout_unverifiable",
         _R,
-        impact="The size and offsets of a public type were not available on one side, for example because it has no debug information. A real layout change may have gone unnoticed.",
+        impact="The size and offsets of a public type, or the values of an enum, were not available on one side, for example because its header only declares the type and it has no debug information. A real change may have gone unnoticed.",
         description_template="'{name}' layout could not be verified: one side carries a layout descriptor but the other has no layout evidence (no size/offsets). A real layout change cannot be ruled out — rebuild with debug info (or supply headers) to confirm. Informational and non-escalating.",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
@@ -229,16 +229,13 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
     ),
     _E(
         "opaque_invariant_broken",
-        _B,
+        _R,
         observable_at=(_OBS_H_HEADER,),
-        impact="A type that was opaque (its definition hidden from callers, crossed "
-        "only by pointer) or PIMPL now exposes its layout — its complete "
-        "definition became visible in the public include closure, or a "
-        "public function began passing it by value. Callers that relied on "
-        "never seeing the layout can now `sizeof`/embed it, so the type's "
-        "size and fields have joined the ABI and any later change to them is "
-        "a hard break. A definition that only became visible is graded as a "
-        "risk: no existing consumer can depend on it.",
+        impact="A type whose definition the header hid is now defined there, or a "
+        "public function passes it by value. No existing consumer breaks: each "
+        "holds a pointer and knows neither size nor members. A new consumer "
+        "can now embed the type or read its members, so its next layout "
+        "change will be an ABI break.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

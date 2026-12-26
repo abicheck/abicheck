@@ -141,8 +141,9 @@ RISK, SOURCE, BREAK = (
         ("void (*)(H *)", "void *", BREAK),  # no object pointer
         ("fn *", "void *", BREAK),  # a pointer to a function through a typedef
         ("H *", "long", BREAK),
-        ("int (H::*)(int)", "int (H::*)(int) const", BREAK),  # another function type
-        ("int (H::**)(int)", "int (H::**)(int) const", BREAK),
+        # The same pointer and the same call; only a rebuild sees the ``const``.
+        ("int (H::*)(int)", "int (H::*)(int) const", SOURCE),
+        ("int (H::**)(int)", "int (H::**)(int) const", SOURCE),
         ("void (*)(H *)", "void (*)(const H *)", SOURCE),
         ("void (*)(H *)", "void (*)(const G *)", BREAK),
     ],

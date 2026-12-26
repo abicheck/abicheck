@@ -22,6 +22,9 @@ references the collector saw but could not resolve to a declaration
 (typically a dependent call through a member of an unknown base), so a
 partial collection never reads as a complete one.
 
+``private_access`` tells which private member functions only the library can
+name (``extract/headers/clang/private_access.py``).
+
 ``AbiSnapshot.cxx_inline_reach is None`` means the fact was not collected:
 a CastXML run without its Clang join and snapshots predating the fact
 leave it absent. That is never the same as an empty :class:`InlineReach`.
@@ -33,6 +36,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
 __all__ = [
+    "FRIEND_CLASS",
     "OPERATOR_SPELLINGS",
     "InlineReach",
     "family_name",
@@ -47,6 +51,10 @@ class InlineReach:
     reached: Mapping[str, str] = field(default_factory=dict)
     unresolved: tuple[str, ...] = ()
     symbols: Mapping[str, str] = field(default_factory=dict)
+    #: Private member function -> the friends that the headers leave undefined.
+    #: A member that a consumer can name has no friends listed but ``None``, and
+    #: one that is missing is read the same way.
+    private_access: Mapping[str, tuple[str, ...] | None] = field(default_factory=dict)
 
     @property
     def complete(self) -> bool:
@@ -54,17 +62,24 @@ class InlineReach:
         return not self.unresolved
 
     def to_json(self) -> dict[str, object]:
-        return {
+        document: dict[str, object] = {
             "reached": dict(sorted(self.reached.items())),
             "symbols": dict(sorted(self.symbols.items())),
             "unresolved": sorted(set(self.unresolved)),
         }
+        if self.private_access:
+            document["private_access"] = {
+                symbol: None if friends is None else sorted(friends)
+                for symbol, friends in sorted(self.private_access.items())
+            }
+        return document
 
     @classmethod
     def from_json(cls, value: object) -> InlineReach:
-        # Every field is required: a writer always emits all of them, and a
-        # truncated ``{}`` must not read as a complete, empty collection.
-        if not isinstance(value, Mapping) or set(value) != _FIELDS:
+        # Every field but the later ``private_access`` is required: a writer always
+        # emits them, and a truncated ``{}`` must not read as a complete, empty
+        # collection.
+        if not isinstance(value, Mapping) or set(value) - {_PRIVATE} != _FIELDS:
             raise TypeError(
                 "expected an inline-reach object with reached, symbols and unresolved"
             )
@@ -79,9 +94,14 @@ class InlineReach:
             reached=reached,
             unresolved=tuple(sorted(set(unresolved))),
             symbols=symbols,
+            private_access=_private_access(value.get(_PRIVATE, {})),
         )
 
 
+#: Prefix of a friend class in :attr:`InlineReach.private_access`; a friend
+#: function is its linkage name.
+FRIEND_CLASS = "class "
+_PRIVATE = "private_access"
 _FIELDS = frozenset({"reached", "symbols", "unresolved"})
 
 
@@ -91,6 +111,20 @@ def _names_to_bodies(value: object, what: str) -> dict[str, str]:
     ):
         raise TypeError(f"expected {what} mapped to a body name")
     return dict(sorted(value.items()))
+
+
+def _private_access(value: object) -> dict[str, tuple[str, ...] | None]:
+    if not isinstance(value, Mapping):
+        raise TypeError("expected private members mapped to undefined friends")
+    found: dict[str, tuple[str, ...] | None] = {}
+    for symbol, friends in value.items():
+        if friends is not None and not (
+            isinstance(friends, (list, tuple))
+            and all(isinstance(name, str) for name in friends)
+        ):
+            raise TypeError("expected private members mapped to undefined friends")
+        found[str(symbol)] = None if friends is None else tuple(sorted(friends))
+    return dict(sorted(found.items()))
 
 
 #: The ``unresolved`` entry a merge records when one translation unit
@@ -104,12 +138,14 @@ def merge_inline_reach(parts: Iterable[InlineReach | None]) -> InlineReach | Non
     reached: dict[str, str] = {}
     symbols: dict[str, str] = {}
     unresolved: set[str] = set()
+    access: dict[str, tuple[str, ...] | None] = {}
     seen = missing = False
     for part in parts:
         if part is None:
             missing = True
             continue
         seen = True
+        _merge_access(access, part.private_access)
         for name, body in part.reached.items():
             reached.setdefault(name, body)
         for name, body in part.symbols.items():
@@ -123,7 +159,22 @@ def merge_inline_reach(parts: Iterable[InlineReach | None]) -> InlineReach | Non
         dict(sorted(reached.items())),
         tuple(sorted(unresolved)),
         dict(sorted(symbols.items())),
+        access,
     )
+
+
+def _merge_access(
+    merged: dict[str, tuple[str, ...] | None],
+    part: Mapping[str, tuple[str, ...] | None],
+) -> None:
+    """A member is closed when it is closed in every unit that declares it."""
+    for symbol, friends in part.items():
+        before = merged.get(symbol, ())
+        merged[symbol] = (
+            None
+            if friends is None or before is None
+            else tuple(sorted({*before, *friends}))
+        )
 
 
 #: Itanium operator codes (``<operator-name>``) and the spelling Clang gives

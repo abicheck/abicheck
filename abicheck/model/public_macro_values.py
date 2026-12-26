@@ -1,84 +1,84 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Context keys and value spellings of a public macro inventory.
+"""Context keys and markers of a public macro inventory.
 
-A value is one of:
-
-* a decimal integer, possibly negative: the expansion is an integer constant;
-* ``=`` and a normalized string, character or floating literal;
-* ``(a, b) body``: a function-like macro, parameters first;
-* ``?=`` and the expanded tokens: something else, such as an attribute, a cast
-  to a library type, or nothing at all;
-* one of the markers below.
+An inventory maps each macro name to its definition: a plain decimal integer up
+to 32767 as such, every other one in the form of ``macro_definitions.encode``.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
-#: A replacement the header pass could not read, such as one too long to expand.
+#: A definition the header pass did not record. Without :data:`NAMES_KEY` that
+#: is every one that is no plain integer, and possibly a header guard.
 UNMODELLED_VALUE = "?"
 #: The name guards the header; its replacement is not part of the contract.
 GUARD_VALUE = "?guard"
 #: ``#define NAME NAME``: the name keeps the meaning it has without the macro.
+#: An older snapshot records it as :data:`UNMODELLED_VALUE`.
 SELF_VALUE = "?self"
-#: Prefix of a literal that is no integer constant.
-LITERAL_PREFIX = "="
-#: Prefix of an expansion that has no evaluated value.
-TOKENS_PREFIX = "?="
+NON_INTEGER_VALUES = frozenset({UNMODELLED_VALUE, GUARD_VALUE, SELF_VALUE})
 
-#: The frontend that made the inventory, the listed public headers it covers
-#: (file names joined by :data:`HEADER_SEPARATOR`), and its layout version.
+#: The frontend that made the inventory, the names of the public headers it was
+#: given (joined by :data:`HEADER_SEPARATOR`), and a digest of the macros defined
+#: before the first header: the target's, the compiler's and the command line's.
+#: An older snapshot says :data:`HEADER_SET` for several headers.
 PRODUCER_KEY = "@producer"
 HEADER_KEY = "@header"
+ENVIRONMENT_KEY = "@environment"
+HEADER_SET = "(several)"
+HEADER_SEPARATOR = "/"
+#: With :data:`FORMAT_VERSION` the inventory says for each macro which of those
+#: outside definitions it depends on. Without it, two inventories with another
+#: :data:`ENVIRONMENT_KEY` cannot be told apart from two different headers.
 FORMAT_KEY = "@format"
 FORMAT_VERSION = "2"
-HEADER_SEPARATOR = "/"
-#: Names of macros that the parse defined outside the public headers, joined by
-#: spaces. :data:`UNMODELLED_VALUE` when there are too many to record.
-EXTERNAL_KEY = "@external"
-#: ``@env:NAME`` is a digest of a macro defined outside the project's headers
-#: that a public macro depends on, or :data:`UNDEFINED_DIGEST`.
+#: ``@deps:NAME`` lists the macros defined outside the project's headers that a
+#: public macro depends on: a condition around its definition tests them, also in
+#: a branch the parse did not take, or its text names them. ``@env:NAME`` is a
+#: digest of such a macro, or :data:`UNDEFINED_DIGEST`. One that a system header
+#: defines has :data:`SYSTEM_DIGEST_PREFIX` before its digest.
+DEPENDENCY_PREFIX = "@deps:"
 ENVIRONMENT_PREFIX = "@env:"
 UNDEFINED_DIGEST = "-"
-#: ``@deps:NAME`` lists the environment macros public macro NAME depends on: its
-#: expansion reaches them, or a condition around its definition names them.
-#: Present for a definition in an excluded branch too.
-DEPENDENCY_PREFIX = "@deps:"
+SYSTEM_DIGEST_PREFIX = "system "
+#: The bits of ``long`` and of a pointer, where they are not both 64.
+WIDTHS_KEY = "@widths"
+#: A digest of the macros other headers define, present when there were too many
+#: to record each.
+UNRECORDED_KEY = "@unrecorded"
+#: Present when the inventory has every public name and definition. An older
+#: one has names in capitals only, so a name it lacks may still be defined.
+NAMES_KEY = "@names"
+ALL_NAMES = "all"
+#: Before the name of a macro that is no part of the header's own contract: one
+#: that starts with an underscore, and any other of a header this one includes.
+#: A public macro can expand through it, so its definition is recorded.
+RESERVED_MACRO_PREFIX = "@macro "
+INCLUDED_MACRO_PREFIX = "@included "
+#: Before the name a client includes a public header by: one the run was given,
+#: and one it only reached through those. The value lists what the header
+#: includes, one name per line; ``?`` precedes one under a condition.
+HEADER_FILE_PREFIX = "@file "
+REACHED_FILE_PREFIX = "@reached "
+#: Before the name of a macro that a system header defines. One that a client may
+#: not name is there when another recorded macro reads it.
+SYSTEM_MACRO_PREFIX = "@system "
+#: Before the name of a macro of a header that ships beside a public one, which
+#: includes it, when the run states no boundary. A client gets it, so it is
+#: compared; nothing says that the header itself is public.
+SHIPPED_MACRO_PREFIX = "@shipped "
 
 _INTEGER = re.compile(r"-?[0-9]+")
-_NUMBER = re.compile(r"(?<![\w.])\d[\w.]*")
 #: A string literal with no escape, whose text is its value.
 _PLAIN_STRING = re.compile(r'(?:L|u8|u|U)?"[^"\\]*"')
 #: A character array or a pointer that cannot be changed.
 _CONSTANT_STRING = re.compile(r"const \w+ ?\[\d*\]|const \w+ ?\* ?const")
-_QUOTED = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 
 
 def is_integer_value(value: str) -> bool:
     return _INTEGER.fullmatch(value) is not None
-
-
-def is_literal_value(value: str) -> bool:
-    return value.startswith(LITERAL_PREFIX)
-
-
-def is_function_like(value: str) -> bool:
-    return value.startswith("(")
-
-
-def is_constant(value: str) -> bool:
-    """Whether the inventory states what the macro evaluates to."""
-    return is_integer_value(value) or is_literal_value(value)
-
-
-def is_marker(value: str) -> bool:
-    """A spelling that says nothing about the replacement text."""
-    return value in (UNMODELLED_VALUE, GUARD_VALUE, SELF_VALUE)
-
-
-def is_text_value(value: str) -> bool:
-    """The replacement is recorded, but its value is not known."""
-    return value.startswith(TOKENS_PREFIX)
 
 
 def is_string_value(value: str) -> bool:
@@ -96,64 +96,67 @@ def is_constant_string_type(spelled: str) -> bool:
     return _CONSTANT_STRING.fullmatch(spelled) is not None
 
 
-def display_value(value: str) -> str:
-    """*value* as a header spells it."""
-    if is_text_value(value):
-        return value[len(TOKENS_PREFIX) :]
-    return value[len(LITERAL_PREFIX) :] if is_literal_value(value) else value
+def client_macros(inventory: Mapping[str, str]) -> dict[str, str]:
+    """The entries of the macros a client gets by name, those of a header that
+    ships beside a public one included. A context key is never an identifier."""
+    shipped = {
+        name.removeprefix(SHIPPED_MACRO_PREFIX): entry
+        for name, entry in inventory.items()
+        if name.startswith(SHIPPED_MACRO_PREFIX)
+    }
+    return shipped | {n: e for n, e in inventory.items() if n.isidentifier()}
 
 
-def split_function(value: str) -> tuple[tuple[str, ...], str]:
-    """The parameters and the body of a function-like macro."""
-    parameters, _, body = value[1:].partition(")")
-    return tuple(p.strip() for p in parameters.split(",") if p.strip()), body.strip()
+def _same_headers(left: str, right: str) -> bool:
+    """A header split or a new header keeps some name. Two sets with no name in
+    common need not describe the same interface, unless both are whole trees."""
+    if not left or not right:
+        return False
+    before, after = left.split(HEADER_SEPARATOR), right.split(HEADER_SEPARATOR)
+    several = all(names[0] == HEADER_SET or len(names) > 1 for names in (before, after))
+    return several or not {*before}.isdisjoint(after)
 
 
-def differs_only_in_numbers(old: str, new: str) -> bool:
-    """Whether two replacements are the same text around different numbers.
-
-    ``((lib_err)1)`` and ``((lib_err)2)`` have an unknown type, but not the
-    same value. A quoted string takes part as text, not as a number."""
-
-    def split(text: str) -> tuple[str, list[str]]:
-        quoted = _QUOTED.findall(text)
-        bare = _QUOTED.sub('""', text)
-        return "\0".join([_NUMBER.sub("#", bare), *quoted]), _NUMBER.findall(bare)
-
-    (left, before), (right, after) = split(old), split(new)
-    return left == right and before != after
-
-
-def macro_names(inventory: dict[str, str]) -> list[str]:
-    """The macros of an inventory. A context key is never an identifier."""
-    return sorted(name for name in inventory if name.isidentifier())
-
-
-def incomparable_context(left: dict[str, str], right: dict[str, str]) -> list[str]:
+def incomparable_context(
+    left: Mapping[str, str], right: Mapping[str, str]
+) -> list[str]:
     """The context keys that stop any comparison of two inventories."""
-    differing = [
-        key
-        for key in (FORMAT_KEY, PRODUCER_KEY)
-        if not left.get(key) or left[key] != right.get(key)
-    ]
-    # A header split or a new header keeps some listed name. Two sets with no
-    # name in common need not describe the same interface.
-    shared = {*left.get(HEADER_KEY, "").split(HEADER_SEPARATOR)} & {
-        *right.get(HEADER_KEY, "").split(HEADER_SEPARATOR)
-    }
-    return differing if shared - {""} else [*differing, HEADER_KEY]
+    differing = []
+    if not left.get(PRODUCER_KEY) or left[PRODUCER_KEY] != right.get(PRODUCER_KEY):
+        differing.append(PRODUCER_KEY)
+    if not _same_headers(left.get(HEADER_KEY, ""), right.get(HEADER_KEY, "")):
+        differing.append(HEADER_KEY)
+    if not left.get(FORMAT_KEY) == right.get(FORMAT_KEY) == FORMAT_VERSION:
+        before, after = left.get(ENVIRONMENT_KEY), right.get(ENVIRONMENT_KEY)
+        if not before or not after:
+            # Nothing says what either side was read under.
+            same = left.get(FORMAT_KEY) == right.get(FORMAT_KEY)
+            differing.append(ENVIRONMENT_KEY if same else FORMAT_KEY)
+        elif before != after:
+            differing.append(ENVIRONMENT_KEY)
+    if left.get(UNRECORDED_KEY) != right.get(UNRECORDED_KEY):
+        differing.append(UNRECORDED_KEY)
+    return differing
 
 
-def environment_differs(name: str, left: dict[str, str], right: dict[str, str]) -> bool:
+def dependencies(name: str, inventory: Mapping[str, str]) -> set[str]:
+    """The outside macros that macro *name* of one side depends on."""
+    return set(inventory.get(DEPENDENCY_PREFIX + name, "").split())
+
+
+def environment_differs(
+    name: str, left: Mapping[str, str], right: Mapping[str, str]
+) -> bool:
     """Whether *name* depends on an outside macro that differs between the
-    runs. The headers do not own such a difference."""
-    outside = {
-        dependency
-        for side in (left, right)
-        for dependency in side.get(DEPENDENCY_PREFIX + name, "").split()
-    }
-    return any(
-        left[key] != right[key]
-        for key in (ENVIRONMENT_PREFIX + dependency for dependency in outside)
-        if key in left and key in right
-    )
+    runs. The headers do not own such a difference.
+
+    A system header that only one side includes is the headers' own edit."""
+
+    def differs(key: str) -> bool:
+        if key not in left or key not in right or left[key] == right[key]:
+            return False
+        kept = {left[key], right[key]} - {UNDEFINED_DIGEST}
+        return len(kept) == 2 or not kept.pop().startswith(SYSTEM_DIGEST_PREFIX)
+
+    outside = dependencies(name, left) | dependencies(name, right)
+    return any(differs(ENVIRONMENT_PREFIX + dependency) for dependency in outside)

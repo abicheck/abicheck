@@ -574,17 +574,10 @@ class _ClangAstParser:
         # subtree so parse_functions can flag it (matches castxml's
         # ``befriending`` link). Friends never define a new scope.
         child_in_friend = in_friend or kind == "FriendDecl"
-        # The template pattern's own CXXRecordDecl body (e.g. `template<typename T>
-        # struct Foo { T value; };`) is otherwise indistinguishable from an
-        # ordinary record: same kind, same bare name, no template-argument
-        # suffix. Its field *names*/*types* are still real public surface (a
-        # field added/removed from the pattern is a real API change regardless
-        # of instantiation), so it is still emitted as a RecordType — but it
-        # has no fixed *layout* for any one instantiation, so a plain-name
-        # DWARF match against it (e.g. layout backfill) would attach an
-        # unrelated type's or instantiation's real layout — silent corruption
-        # (Codex review). Mark the whole subtree so RecordType.is_template_pattern
-        # is set and the backfill matcher can skip it specifically.
+        # A template pattern's own CXXRecordDecl looks like an ordinary record.
+        # Its members are public surface, so it is emitted, but it has no
+        # layout: a match by plain name (layout backfill) would attach some
+        # instantiation's. RecordType.is_template_pattern marks the subtree.
         child_in_template = in_template or kind in (
             "ClassTemplateDecl",
             "ClassTemplatePartialSpecializationDecl",
@@ -728,7 +721,11 @@ class _ClangAstParser:
                 access=child.get("access", running),
                 extern_c=child_extern_c,
                 in_friend=child_in_friend,
-                in_template=child_in_template,
+                # A specialization's members are concrete, not the pattern's.
+                in_template=in_template
+                if kind == "ClassTemplateDecl"
+                and child.get("kind") == "ClassTemplateSpecializationDecl"
+                else child_in_template,
                 template_param_kinds=child_template_param_kinds,
                 template_type_param_names=child_template_type_param_names,
             )

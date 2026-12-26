@@ -145,6 +145,8 @@ class CastxmlParserContext:
         #: it reads (with the list they came from, so a new list recomputes).
         self.beside_public_cache: dict[str, bool] = {}
         self.owned_dirs: tuple[object, list[tuple[str, ...]]] | None = None
+        #: Whether a member hands out each private nested class (``location``).
+        self.handed_out_cache: dict[str, bool] = {}
         #: Preprocessed declaration text and the target's default calling
         #: convention (``preprocessed_text``); ``None`` when the document
         #: carries none.

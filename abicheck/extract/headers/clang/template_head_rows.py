@@ -21,7 +21,6 @@ from .specialization_arguments import (
 from .template_default_entries import positional_spelling
 from .template_shape import (
     Levels,
-    SpecializationReader,
     class_fields,
     class_member_facts,
     explicit_constructor,
@@ -50,7 +49,6 @@ class TemplateRows:
         self._heads: dict[str, tuple[Head, str]] = {}
         #: function name -> ``[signature row, head, explicit]`` per overload.
         self._functions: dict[str, tuple[list[list[Any]], str]] = {}
-        self._reader = SpecializationReader()
 
     def head(
         self,
@@ -97,9 +95,8 @@ class TemplateRows:
         if spelling is None:
             return
         if node.get("kind") == "ClassTemplateSpecializationDecl":
-            if self._reader.is_specialization(node, file):
-                qualified = "::".join((*scope, spelling))
-                self._add(keys.TEMPLATE_SPECIALIZATION + qualified, "", file)
+            qualified = "::".join((*scope, spelling))
+            self._add(keys.TEMPLATE_SPECIALIZATION + qualified, "", file)
             return
         inner = (_type_param_names(ast_inner(node)), *levels)
         spelling = positional_specialization_name(node, spelling)

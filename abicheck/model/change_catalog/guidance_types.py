@@ -166,6 +166,11 @@ ROWS: tuple[GuidanceRow, ...] = (
         ("class_template_friend_removed",),
     ),
     (
+        Do.CHECK_USAGE,
+        "Declare the released first member first again, since an initializer without a member name sets that one.",
+        ("union_first_member_changed",),
+    ),
+    (
         Do.CHANGE_SOURCE,
         "Keep the released member order, since designated initializers must follow it.",
         ("aggregate_designator_order_changed",),

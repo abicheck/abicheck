@@ -26,27 +26,28 @@ from ..model.header_only_definition import (
     qualified_source_name,
 )
 from ..model.identity import InlineNamespace, Namespace, Record
+from ..model.macro_definitions import MacroTable
 from ..model.public_macro_values import (
-    display_value,
-    environment_differs,
+    client_macros,
     incomparable_context,
-    is_constant,
     is_constant_string_type,
     is_integer_value,
     is_plain_string,
     is_string_value,
-    macro_names,
 )
 from ..model.resolved_constants import resolved_constant_values
 from ..model.snapshot import AbiSnapshot
 from ..model.source_contract_evidence import public_reachability
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
+from .macro_environment import environment_names
 
 _MACRO, _ENUMERATOR, _CONSTANT = "macro", "enumerator", "constant"
 
 _KINDS = frozenset(
     {
         ChangeKind.PUBLIC_MACRO_REMOVED,
+        ChangeKind.PUBLIC_MACRO_ADDED,
+        ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
         ChangeKind.TYPE_REMOVED,
         ChangeKind.TYPE_ADDED,
         ChangeKind.VAR_REMOVED,
@@ -61,6 +62,9 @@ _KINDS = frozenset(
 _TRIGGERS = frozenset(
     {
         ChangeKind.PUBLIC_MACRO_REMOVED,
+        # The macro is gone, and its comparison read the constant that took over.
+        ChangeKind.PUBLIC_MACRO_VALUE_CHANGED,
+        ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED,
         ChangeKind.TYPE_REMOVED,
         ChangeKind.CONSTANT_REMOVED,
     }
@@ -92,9 +96,13 @@ class _Forms:
 
         if macros:
             inventory = snapshot.public_macro_constants or {}
-            for name in macro_names(inventory):
-                if is_constant(inventory[name]):
-                    record(name, _MACRO, display_value(inventory[name]))
+            table, cxx = MacroTable(inventory), snapshot.language_profile != "c"
+            for name in sorted(client_macros(inventory)):
+                d = table.get(name)
+                if d is None or d.params is not None:
+                    continue
+                if (number := table.constant(name, cxx=cxx)) is not None:
+                    record(name, _MACRO, number.spelling())
         for enum in snapshot.declarations.enums:
             constant = _enumerator_name(enum.qualified_name or enum.name)
             if constant is not None and len(enum.members) == 1:
@@ -163,8 +171,9 @@ def join_constant_forms(
         if _joins(
             before.values[name], after.values[name], c=new.language_profile == "c"
         )
-        and not environment_differs(name, left, right)
     }
+    if macros:
+        moved -= environment_names(left, right)
     if not moved:
         return changes
     removed = {

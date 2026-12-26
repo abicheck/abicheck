@@ -954,7 +954,7 @@ class TestDetectorRegistry:
     def test_all_detectors_registered(self):
         """All built-in detectors are registered via decorators."""
         registry = _get_populated_registry()
-        assert len(registry) == 98
+        assert len(registry) == 102
         assert "source_scopes" in registry.detector_names
         assert "public_macro_constants" in registry.detector_names
 

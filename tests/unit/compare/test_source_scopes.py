@@ -253,19 +253,20 @@ def test_a_function_that_left_its_scope_is_lost(
 
 
 @pytest.mark.parametrize(
-    "rows,after,answer",
+    "rows,after,answers",
     [
-        ({f"{keys.NAMESPACE_TYPES}l::v": ""}, "_ZN1l1vli2_kEy", "kept"),
-        ({}, "_ZN1l1vli2_kEy", "lost"),
-        ({f"{keys.USING_DIRECTIVE}l m": ""}, "_ZN1mli2_kEy", "kept"),
+        ({f"{keys.NAMESPACE_TYPES}l::v": ""}, "_ZN1l1vli2_kEy", {"kept"}),
+        ({}, "_ZN1l1vli2_kEy", {"lost"}),
+        # The name is still offered where it was, so nothing was removed.
+        ({f"{keys.USING_DIRECTIVE}l m": ""}, "_ZN1mli2_kEy", set()),
     ],
 )
 def test_a_literal_operator_moves_like_any_function(
-    rows: dict[str, Any], after: str, answer: str
+    rows: dict[str, Any], after: str, answers: set[str]
 ) -> None:
     old = snap({}, functions=[fn('operator""_k', "_ZN1lli2_kEy")])
     new = snap(rows, functions=[fn('operator""_k', after)])
-    assert _verdicts(old, new, "inline_function_removed") == {answer}
+    assert _verdicts(old, new, "inline_function_removed") == answers
 
 
 @pytest.mark.parametrize(

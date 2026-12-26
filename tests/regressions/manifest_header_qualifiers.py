@@ -58,14 +58,20 @@ HEADER_QUALIFIER_BUG_CLASSES = (
         invariant=(
             "A name, template or attribute that only a header states is compared "
             "as written. A finding is reported exactly when a client that used "
-            "the old declaration stops compiling; a renamed template parameter "
-            "or an equivalent spelling is no change."
+            "the old declaration stops compiling or compiles to another "
+            "result; a renamed template parameter, an equivalent spelling or a "
+            "new home the old name still finds is no change."
         ),
         fixed_by=(2408,),
         seed_tests=(
             "tests/test_source_names_integration.py",
+            "tests/test_template_declarations_integration.py",
+            "tests/unit/compare/test_template_declarations.py",
+            "tests/test_api_names_integration.py",
+            "tests/test_public_macro_definitions.py",
+            "tests/test_header_body_change.py",
             "tests/test_template_contract_integration.py",
-            "tests/unit/compare/test_template_heads.py",
+            "tests/unit/compare/test_template_head_losses.py",
             "tests/test_name_scopes_integration.py",
             "tests/unit/compare/test_source_scopes.py",
             "tests/unit/policy/test_unused_private_members.py",
@@ -79,12 +85,20 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "hidden base member",
                 "deleted overload",
                 "class, function, variable and alias template",
+                "template parameter list, specialization and body",
+                "explicit instantiation declaration",
                 "lambda call operator",
                 "entity moved to another scope with its old name kept or lost",
                 "nested type access",
                 "private member no consumer refers to",
                 "literal operator",
                 "attribute",
+                "friend",
+                "inline namespace",
+                "nested class",
+                "member initializer",
+                "object-like and function-like macro",
+                "inline, constexpr, static and member function body",
             ),
         },
     ),
@@ -100,11 +114,21 @@ HEADER_QUALIFIER_BUG_CLASSES = (
         seed_tests=(
             "tests/test_cxx_abi_rules_integration.py",
             "tests/test_implicit_member_offers.py",
+            "tests/test_trivial_copy_use.py",
+            "tests/test_aggregate_initialization.py",
         ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang", "hybrid"),
-            "operation": ("default", "copy", "move", "destroy", "delete[]"),
+            "operation": (
+                "default",
+                "copy",
+                "move",
+                "assign",
+                "aggregate",
+                "destroy",
+                "delete[]",
+            ),
             "oracle": ("client compile", "allocation size", "old client run"),
             "edit": ("spelling", "first use", "inline namespace", "other member"),
         },

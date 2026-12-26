@@ -384,9 +384,25 @@ def sysv_complex_fact(
     return AbiFundamental(encoding, 2 * component_bytes, component_bytes)
 
 
+#: C++ character types by the C type they are laid out as and its size
+#: ([basic.fundamental]/9 with uint_least16_t and uint_least32_t). The layout
+#: probe is C, which has no such builtin types.
+_CHARACTER_LAYOUT = {
+    "char8_t": ("unsigned char", 1),
+    "char16_t": ("unsigned short", 2),
+    "char32_t": ("unsigned int", 4),
+}
+
+
+def _character_layout(name: str, abi: BuiltinAbi) -> tuple[int, int] | None:
+    base, size = _CHARACTER_LAYOUT.get(name, ("", 0))
+    layout = abi.layout.get(base)
+    return layout if layout is not None and layout[0] == size else None
+
+
 def _scalar(name: str, abi: BuiltinAbi) -> AbiFundamental | None:
     encoding = _encoding(name, abi)
-    layout = abi.layout.get(name)
+    layout = abi.layout.get(name) or _character_layout(name, abi)
     if encoding is FundamentalEncoding.IEEE_BINARY128 and name in {
         "_Float128",
         "__float128",

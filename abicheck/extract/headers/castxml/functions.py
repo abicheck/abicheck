@@ -64,6 +64,7 @@ from .location import (
     decl_is_system_dependency,
     deprecation_marker as _deprecation_marker,
     enclosing_class_qualified_name,
+    in_private_class,
     is_builtin_element,
     qualified_name,
     source_line_has_explicit,
@@ -423,7 +424,11 @@ def parse_function_element(
     # builtin (``__builtin_memcpy``) clang declares implicitly where an
     # implicit copy of an array member uses it, located at that record in the
     # user's header. No user wrote it and no library owes an export for it.
-    if el.tag == "Function" and el.get("artificial") == "1":
+    # Nor is a member the compiler made for a private nested class: no caller
+    # can name that class, and the member would read as public API.
+    if el.get("artificial") == "1" and (
+        el.tag == "Function" or in_private_class(ctx, el)
+    ):
         return None
     # castxml's own XML `mangled` attribute is always the pure, undecorated
     # Itanium spelling even under an explicit Darwin `--target=` (unlike
@@ -486,14 +491,9 @@ def parse_function_element(
     # exported_dynamic|exported_static union dumper_castxml.py's own
     # sibling variable-level override already uses.
     #
-    # Deliberately NOT gated on ``mangled.startswith("_Z")`` (an earlier
-    # revision was): that hard-coded the Itanium mangling prefix, so a
-    # Windows CI leg's real MSVC-targeting castxml -- which decorates a
-    # guessed C-linkage function with its own ``?...@@...`` prefix, never
-    # Itanium's ``_Z`` -- silently never matched the condition at all,
-    # leaving the bogus MSVC-decorated guess standing even though the
-    # real export table already confirmed the bare name (confirmed via a
-    # real Windows CI failure, Codex review, PR #943). Nothing else in
+    # Deliberately NOT gated on ``mangled.startswith("_Z")``: a castxml that
+    # targets MSVC decorates a guessed C-linkage function with its own
+    # ``?...@@...`` prefix (a real Windows CI failure, PR #943). Nothing else in
     # this condition is ABI-specific: `mangled not in
     # (exported_dynamic|exported_static)` already means "not itself a
     # real observed export" regardless of what guessed prefix produced
@@ -520,7 +520,7 @@ def parse_function_element(
 
     # Detect extern "C": explicit extern attribute OR no mangled name (C
     # linkage); the bare-name spelling below is extern "C" too. castxml also
-    # omits the mangled name of a C++ file-scope static, which is not C.
+    # omits the mangled name of a C++ function with internal linkage.
     unmangled_static = (
         ctx.is_cxx
         and not raw_mangled
@@ -600,7 +600,12 @@ def parse_function_element(
             entity_id=entity_id_for_function(
                 scope_path(ctx, el),
                 name,
-                mangled_name=None if is_extern_c or unmangled_static else spelling,
+                # A function castxml gives no name to is known by its scope.
+                mangled_name=(
+                    None
+                    if is_extern_c or (el.tag == "Function" and not raw_mangled)
+                    else spelling
+                ),
                 is_extern_c=is_extern_c,
                 param_types=tuple(p.type for p in params),
                 is_const=is_const,
@@ -646,9 +651,7 @@ def parse_function_element(
     ctx.last_export_lookup = lookup
     visibility_ = bound.visibility
 
-    # Hoisted so the identity constructor is handed the identical values
-    # the model object records, rather than a second, independently
-    # recomputed opinion about the same facts (ADR-063 Phase 2).
+    # Hoisted: the identity and the model object get one value (ADR-063 Phase 2).
     explicit_fact = function_explicit_fact(ctx, el, loc_el)
     return Function(
         name=name,

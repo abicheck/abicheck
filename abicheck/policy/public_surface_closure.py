@@ -97,6 +97,7 @@ full accounting of what remains open.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from ..compare.edge_query import UNIT_HEADERS, EdgeEvidence
@@ -116,6 +117,7 @@ from ..model.availability import FactStatus
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.edge_coverage import EdgeAnswer
 from ..model.graph_join import EDGE_KIND_EXPORTS
+from ..model.header_identifier_evidence import present_header_identifiers
 from ..model.name_heuristics import NameHeuristicEffect, register_name_heuristic
 from ..model.record_reexport_targets import reexported_records
 from ..model.surface_facts import in_public_surface
@@ -125,8 +127,12 @@ from .captured_type_identities import captured_identity_seeds, field_identities
 from .class_metadata_identity import declared_class_owner_scopes
 from .debug_only_members import nested_type_names
 from .export_surface_changes import index_method_removals
-from .header_identifier_evidence import present_header_identifiers
 from .header_origin_evidence import collect_header_origin_unknown_types
+from .nested_records import (
+    nested_in_known_record,
+    public_member_classes,
+    record_identities_of,
+)
 from .public_surface_index import (
     _DEMOTE_ORIGINS,
     PublicSurface,
@@ -264,21 +270,26 @@ def _referenced_identifiers_for_variable(
     """*var*'s own referenced type identifiers, by the collision fallback of
     :func:`_referenced_identifiers_for_function`."""
     cached = _node_identifiers_or_collision(refs, node_id)
-    if cached is not None:
-        return cached
-    return _type_identifiers(var.type)
+    return _type_identifiers(var.type) if cached is None else cached
 
 
 def _referenced_identifiers_for_record(
-    refs: ReferencedIdentifiers, node_id: str, rec: RecordType
+    refs: ReferencedIdentifiers,
+    node_id: str,
+    rec: RecordType,
+    members: Mapping[str, list[str]],
 ) -> set[str]:
-    """The types *rec* refers to, with its base patterns and field identities."""
-    idents = set(rec.instantiated_base_patterns or ())
+    """The types a caller reaches through the record: its fields and bases,
+    exact witnessed base patterns, and the classes it declares publicly."""
+    idents = {
+        *(rec.instantiated_base_patterns or ()),
+        *members.get(rec.qualified_name or rec.name, ()),
+    }
     if any(f.type_identities_fact is not None for f in rec.fields):
         idents.update(field_identities(rec))
     cached = _node_identifiers_or_collision(refs, node_id)
     if cached is not None:
-        return cached | idents
+        return cached | idents if idents else cached
     bases = (*fact_list(rec.bases_fact), *fact_list(rec.virtual_bases_fact))
     for spelling in (*member_type_spellings(rec), *bases):
         idents |= _type_identifiers(spelling)
@@ -451,6 +462,7 @@ def _walk_type_closure(
     walk cannot also answer "was this reached without ever passing through an
     ambiguous fork".
     """
+    members = public_member_classes(snap)
     queue = list(seed_types)
     seen: set[str] = set()
     while queue or (queue := nested_type_names(snap, surface.public_types, seen)):
@@ -492,7 +504,7 @@ def _walk_type_closure(
                 surface.public_types.add(rec_node.qualified_name)
             rec_node_id = refs.node_id(rec_node)
             for ident in _referenced_identifiers_for_record(
-                refs, rec_node_id, rec_node
+                refs, rec_node_id, rec_node, members
             ):
                 if ident not in seen:
                     queue.append(ident)
@@ -551,6 +563,7 @@ def _walk_exact_type_closure(
     construction nothing reachable through an ambiguous fork is ever queued
     in the first place.
     """
+    members = public_member_classes(snap)
     queue = list(seed_types)
     seen: set[str] = set()
     while queue:
@@ -587,7 +600,9 @@ def _walk_exact_type_closure(
             surface, rec_node, record_by_name, enum_by_name
         )
         rec_node_id = refs.node_id(rec_node)
-        for ident in _referenced_identifiers_for_record(refs, rec_node_id, rec_node):
+        for ident in _referenced_identifiers_for_record(
+            refs, rec_node_id, rec_node, members
+        ):
             if ident not in seen:
                 queue.append(ident)
 
@@ -614,19 +629,6 @@ INTERNAL_NAMESPACE_SEED_VETO = register_name_heuristic(
 )
 
 
-def _record_exact_identities(snap: AbiSnapshot) -> set[str]:
-    """Exact record identities, excluding unqualified aliases of nested records."""
-    return {rec.qualified_name or rec.name for rec in snap.declarations.types}
-
-
-def _record_nested_in_known_record(qname: str, record_identities: set[str]) -> bool:
-    """Whether the immediately enclosing scope is itself a record."""
-    if "::" not in qname:
-        return False
-    owner = qname.rsplit("::", 1)[0]
-    return owner in record_identities
-
-
 def _record_is_confirmed_public_seed(
     rec: RecordType, record_identities: set[str]
 ) -> bool:
@@ -646,7 +648,7 @@ def _record_is_confirmed_public_seed(
         rec.source_header
         and rec.origin is ScopeOrigin.PUBLIC_HEADER
         and not INTERNAL_NAMESPACE_SEED_VETO.matches(qname)
-        and not _record_nested_in_known_record(qname, record_identities)
+        and not nested_in_known_record(qname, record_identities)
     )
 
 
@@ -716,7 +718,7 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
     }
 
     # Public-header record declarations are roots even without a signature.
-    record_identities = _record_exact_identities(snap)
+    record_identities = record_identities_of(snap)
     seed_types |= {
         rec.qualified_name or rec.name
         for rec in snap.declarations.types
@@ -734,7 +736,7 @@ def _resolve_public_surface_from_snapshot(snap: AbiSnapshot) -> PublicSurface:
         surface,
         lambda q: (
             not INTERNAL_NAMESPACE_SEED_VETO.matches(q)
-            and not _record_nested_in_known_record(q, record_identities)
+            and not nested_in_known_record(q, record_identities)
         ),
     )
 

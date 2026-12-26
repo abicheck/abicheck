@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 494,
+  "count": 506,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -417,6 +417,15 @@
       "examples": ""
     },
     {
+      "kind": "class_template_specialization_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "class_template_specialization_changed",
+      "examples": ""
+    },
+    {
       "kind": "common_symbol_risk",
       "category": "quality",
       "default_verdict": "COMPATIBLE",
@@ -441,6 +450,15 @@
       "severity": "warning",
       "min_evidence": "L3",
       "doc_slug": "compile_context_conflict",
+      "examples": ""
+    },
+    {
+      "kind": "concept_added",
+      "category": "addition",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "concept_added",
       "examples": ""
     },
     {
@@ -553,8 +571,8 @@
     },
     {
       "kind": "ctor_explicit_condition_changed",
-      "category": "risk",
-      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
       "severity": "warning",
       "min_evidence": "L2",
       "doc_slug": "ctor_explicit_condition_changed",
@@ -1119,6 +1137,15 @@
       "examples": ""
     },
     {
+      "kind": "foreign_include_removed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "foreign_include_removed",
+      "examples": ""
+    },
+    {
       "kind": "fortify_source_weakened",
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
@@ -1560,6 +1587,15 @@
       "examples": "case51_protected_visibility"
     },
     {
+      "kind": "function_template_specialization_added",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "function_template_specialization_added",
+      "examples": ""
+    },
+    {
       "kind": "generated_file_dependency_unstable",
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
@@ -1746,6 +1782,15 @@
       "severity": "warning",
       "min_evidence": "L5",
       "doc_slug": "include_graph_public_header_drift",
+      "examples": ""
+    },
+    {
+      "kind": "initializer_list_constructor_added",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "initializer_list_constructor_added",
       "examples": ""
     },
     {
@@ -2182,9 +2227,9 @@
     },
     {
       "kind": "opaque_invariant_broken",
-      "category": "breaking",
-      "default_verdict": "BREAKING",
-      "severity": "error",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
       "min_evidence": "L2",
       "doc_slug": "opaque_invariant_broken",
       "examples": ""
@@ -2487,6 +2532,51 @@
       "examples": ""
     },
     {
+      "kind": "public_header_added",
+      "category": "addition",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_header_added",
+      "examples": ""
+    },
+    {
+      "kind": "public_header_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_header_removed",
+      "examples": ""
+    },
+    {
+      "kind": "public_include_removed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_include_removed",
+      "examples": ""
+    },
+    {
+      "kind": "public_macro_added",
+      "category": "addition",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_macro_added",
+      "examples": ""
+    },
+    {
+      "kind": "public_macro_expansion_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_macro_expansion_changed",
+      "examples": ""
+    },
+    {
       "kind": "public_macro_removed",
       "category": "api_break",
       "default_verdict": "API_BREAK",
@@ -2503,6 +2593,15 @@
       "min_evidence": "L2",
       "doc_slug": "public_macro_value_changed",
       "examples": "case214_calling_convention_macro_redefined_after_use"
+    },
+    {
+      "kind": "public_macro_version_changed",
+      "category": "quality",
+      "default_verdict": "COMPATIBLE",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "public_macro_version_changed",
+      "examples": ""
     },
     {
       "kind": "public_not_exported",
@@ -3657,21 +3756,21 @@
       "examples": "case223_header_only_template_default_changed,case225_header_only_template_default_removed,case227_nested_namespace_template_default_changed,case228_nontype_template_param_default_changed"
     },
     {
-      "kind": "template_param_list_changed",
-      "category": "api_break",
-      "default_verdict": "API_BREAK",
-      "severity": "warning",
-      "min_evidence": "L2",
-      "doc_slug": "template_param_list_changed",
-      "examples": ""
-    },
-    {
       "kind": "template_param_type_changed",
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
       "min_evidence": "L1",
       "doc_slug": "template_param_type_changed",
+      "examples": ""
+    },
+    {
+      "kind": "template_parameter_list_changed",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
+      "min_evidence": "L2",
+      "doc_slug": "template_parameter_list_changed",
       "examples": ""
     },
     {
@@ -3838,9 +3937,9 @@
     },
     {
       "kind": "type_became_opaque",
-      "category": "breaking",
-      "default_verdict": "BREAKING",
-      "severity": "error",
+      "category": "api_break",
+      "default_verdict": "API_BREAK",
+      "severity": "warning",
       "min_evidence": "L1",
       "doc_slug": "type_became_opaque",
       "examples": "case28_typedef_opaque"
@@ -3987,7 +4086,7 @@
       "severity": "error",
       "min_evidence": "L1",
       "doc_slug": "typedef_base_changed",
-      "examples": "case73_typedef_underlying_changed"
+      "examples": "case28_typedef_opaque,case73_typedef_underlying_changed"
     },
     {
       "kind": "typedef_removed",
@@ -4059,6 +4158,15 @@
       "severity": "error",
       "min_evidence": "L1",
       "doc_slug": "union_field_type_changed",
+      "examples": ""
+    },
+    {
+      "kind": "union_first_member_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L1",
+      "doc_slug": "union_first_member_changed",
       "examples": ""
     },
     {

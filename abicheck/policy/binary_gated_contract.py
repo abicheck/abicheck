@@ -103,6 +103,7 @@ BINARY_GATED: frozenset[ChangeKind] = frozenset(
         # DWARF-level type, field, enum, member and function facts.
         ChangeKind.TYPE_BECAME_ABSTRACT,
         ChangeKind.TYPE_BECAME_FINAL,
+        ChangeKind.TYPE_BECAME_OPAQUE,
         ChangeKind.TYPEDEF_REMOVED,
         ChangeKind.ENUM_BECAME_SCOPED,
         ChangeKind.ENUM_MEMBER_RENAMED,
@@ -134,7 +135,13 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.CONCEPT_TIGHTENED: (
         "header constraint tables (compare/concept_constraints) or L4 source replay"
     ),
+    ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED: (
+        "written constructor conditions (compare/castxml_source_contracts)"
+    ),
     ChangeKind.CONCEPT_REMOVED: "public header concept tables (compare/concept_constraints)",
+    ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED: (
+        "header template parameter lists (compare/template_declarations)"
+    ),
     ChangeKind.FUNC_VIRTUAL_NOEXCEPT_ADDED: (
         "header exception specifications (compare/noexcept_change)"
     ),
@@ -147,6 +154,8 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.FUNC_CONSTEXPR_REMOVED: "header function constexpr facts (compare/function_constexpr)",
     ChangeKind.FUNC_BECAME_CONSTEVAL: "header source-name table (compare/function_evaluation)",
     ChangeKind.CONSTEXPR_VALUE_CHANGED: "L4 source replay (buildsource/source_diff)",
+    ChangeKind.PUBLIC_HEADER_REMOVED: "public header files (compare/header_files)",
+    ChangeKind.PUBLIC_INCLUDE_REMOVED: "public header files (compare/header_files)",
     ChangeKind.PUBLIC_MACRO_REMOVED: "public header macro scan or L4 source replay",
     ChangeKind.PUBLIC_MACRO_VALUE_CHANGED: "public header macro scan or L4 source replay",
     ChangeKind.PUBLIC_TYPEDEF_REMOVED: "L4 source replay (buildsource/source_diff)",
@@ -167,7 +176,6 @@ NON_BINARY_REASONS: Mapping[ChangeKind, str] = {
     ChangeKind.PARAM_DEFAULT_VALUE_REMOVED: (
         "header default-argument spellings (parameter_facts) or L4 source replay"
     ),
-    ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED: "header template parameter lists (compare/template_head_losses)",
     ChangeKind.TEMPLATE_PARAM_DEFAULT_CHANGED: "header template-parameter defaults (compare/template_param_defaults, compare/template_default_table)",
 }
 

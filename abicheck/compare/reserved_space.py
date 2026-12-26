@@ -28,7 +28,8 @@ Both record tiers (the header tier in ``diff_types``, the debug-layout tier in
 field that is not reserved (or the end of the record). It is accepted only when
 
 * the record is no union and has the same known size and the same alignment;
-* no two fields of either side overlap, so the region holds nothing else;
+* no other field of either side overlaps the region, and those in it do not
+  overlap each other. Members of an anonymous union elsewhere may;
 * the field that ends the region starts at the same offset on both sides, and
   whatever precedes the region ends before it;
 * the new side fills the region only with reserved fields and added fields of a
@@ -53,12 +54,15 @@ from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..diff_types_surface import RESERVED_FIELD
-from ..model.abi_fundamental import AbiFundamental
+from ..model import canonicalize_type_name
+from ..model.abi_fundamental import AbiFundamental, Indirection
 from ..model.arithmetic_type_spellings import is_arithmetic_spelling
+from ..model.c_array_declarators import fixed_array
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import fact_confirmed_true
 from .debug_layout_view import debug_layout_view
+from .member_types import INTEGER_BITS, type_abi
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ..model.dwarf_facts import FieldInfo, StructLayout
@@ -110,19 +114,24 @@ class ReservedUse:
         return frozenset(slot.name for slot in self.new)
 
 
-def _ordered(slots: Sequence[Slot], size: int) -> list[tuple[int, Slot]] | None:
-    """*slots* by offset, or ``None`` when one is unplaced or two overlap."""
+def _ordered(slots: Sequence[Slot]) -> list[tuple[int, Slot]] | None:
+    """*slots* by offset, or ``None`` when one is unplaced."""
     placed = sorted(
         ((slot.start, slot) for slot in slots if slot.start is not None),
         key=lambda item: item[0],
     )
     if len(placed) != len(slots) or len({s.name for s in slots}) != len(slots):
         return None
-    ends = [start for start, _ in placed[1:]] + [size]
-    for (start, slot), end in zip(placed, ends):
-        if start >= end or (slot.size is not None and start + slot.size > end):
-            return None
     return placed
+
+
+def _fit(slots: Sequence[Slot], end: int) -> bool:
+    """Whether *slots*, in order, lie one behind the other before *end*."""
+    limits = [slot.start or 0 for slot in slots[1:]] + [end]
+    return all(
+        (start := slot.start or 0) < limit and start + (slot.size or 0) <= limit
+        for slot, limit in zip(slots, limits)
+    )
 
 
 def _regions(old: list[tuple[int, Slot]]) -> Iterable[tuple[int, int, int]]:
@@ -148,7 +157,7 @@ def reserved_space_uses(
     padding, so the last region may extend to the end of the record. Without
     it the fields after the old reserved bytes must be placed inside them.
     """
-    old_placed, new_placed = _ordered(old, size), _ordered(new, size)
+    old_placed, new_placed = _ordered(old), _ordered(new)
     if old_placed is None or new_placed is None:
         return []
     old_names = {slot.name: slot for slot in old}
@@ -165,11 +174,19 @@ def reserved_space_uses(
             if last.size is None:
                 continue
             end = last_start + last.size
-        before = [(o, slot) for o, slot in new_placed if o < start]
+        if not _fit(run, end) or any(
+            o < end and (o >= start or o + (slot.size or 0) > start)
+            for o, slot in (*old_placed[:first], *old_placed[past:])
+        ):
+            continue  # an anonymous union has another member in these bytes
         inside = tuple(slot for o, slot in new_placed if start <= o < end)
-        if not inside or _same_slots(run, inside):
+        if not inside or not _fit(inside, end) or _same_slots(run, inside):
             continue
-        if before and not _ends_before(before[-1], start, old_names):
+        before = [(o, slot) for o, slot in new_placed if o < start]
+        if not all(
+            _ends_before(placed, start, old_names) or _is_followed(placed, before)
+            for placed in before
+        ):
             continue
         if past == len(old_placed) and not tail_is_private:
             if any(o >= end for o, _ in new_placed) or any(
@@ -214,6 +231,14 @@ def _ends_before(
         slot.type,
         slot.start,
     )
+
+
+def _is_followed(placed: tuple[int, Slot], before: list[tuple[int, Slot]]) -> bool:
+    """Whether a field of unknown size is the only one at its offset and another
+    of *before* comes behind it, so that it ends there."""
+    offset, slot = placed
+    offsets = [o for o, _ in before]
+    return slot.size is None and offsets.count(offset) == 1 and max(offsets) > offset
 
 
 # --- what a type is ----------------------------------------------------------
@@ -306,25 +331,56 @@ def header_reserved_uses(
     ):
         return []
     old_snap, new_snap = snapshots or (None, None)
+    pointer = _pointer_bits((*old.fields, *new.fields))
     return reserved_space_uses(
-        _header_slots(old, old_snap),
-        _header_slots(new, new_snap),
+        _header_slots(old, old_snap, pointer),
+        _header_slots(new, new_snap, pointer),
         old.size_bits,
         tail_is_private=_tail_is_private(old, new, snapshots),
     )
 
 
-def _header_slots(record: RecordType, snapshot: AbiSnapshot | None) -> list[Slot]:
-    """A header record states no member size. The debug layout of the same
-    record states it, member by member at the same offset."""
+def _pointer_bits(members: Iterable[TypeField]) -> int | None:
+    """The width of a pointer, where a member of the record shows it."""
+    widths = {
+        fact.size * 8
+        for member in members
+        if (fact := type_abi(member)) is not None
+        and fact.indirection is Indirection.POINTER
+    }
+    return widths.pop() if len(widths) == 1 else None
+
+
+def _member_bits(member: TypeField, pointer: int | None) -> int | None:
+    """The size the producer or the spelling states for *member*."""
+    if (fact := type_abi(member)) is not None:
+        return fact.size * 8
+    if (array := fixed_array(member.type)) is None:
+        return None
+    element, count = array
+    bits = (
+        pointer if "*" in element else INTEGER_BITS.get(canonicalize_type_name(element))
+    )
+    return None if bits is None else bits * count
+
+
+def _header_slots(
+    record: RecordType, snapshot: AbiSnapshot | None, pointer: int | None
+) -> list[Slot]:
+    """The debug layout of the same record states each member's size at the same
+    offset. Without it the type of the member may."""
     sizes: dict[tuple[str, int | None], int | None] = {}
     if snapshot is not None:
+        sizes = {
+            (f.name, f.offset_bits): _member_bits(f, pointer) for f in record.fields
+        }
         structs = debug_layout_view(snapshot).layout.structs
         layout = structs.get(record.qualified_name or record.name)
         if layout is not None and layout.byte_size * 8 == record.size_bits:
             for member in layout.fields:
                 slot = _debug_slot(member, None)
-                sizes[slot.name, slot.start] = slot.size
+                if slot.size is not None:
+                    sizes[slot.name, slot.start] = slot.size
     return [
         Slot(
             field.name,
@@ -333,7 +389,7 @@ def _header_slots(record: RecordType, snapshot: AbiSnapshot | None) -> list[Slot
             field.bitfield_bits
             if field.is_bitfield
             else sizes.get((field.name, field.offset_bits)),
-            value_classes(snapshot, field.type),
+            _held_classes(type_abi(field), snapshot, field.type),
         )
         for field in record.fields
     ]
@@ -409,18 +465,20 @@ def _debug_slot(field: FieldInfo, snapshot: AbiSnapshot | None) -> Slot:
         field.type_name,
         start,
         size,
-        _debug_classes(field, snapshot),
+        _held_classes(field.type_abi_fact, snapshot, field.type_name),
     )
 
 
-def _debug_classes(
-    field: FieldInfo, snapshot: AbiSnapshot | None
+def _held_classes(
+    fact: AbiFundamental | None, snapshot: AbiSnapshot | None, spelling: str
 ) -> frozenset[str] | None:
-    fact: AbiFundamental | None = field.type_abi_fact
+    """:func:`value_classes`, from the producer's own answer where it has one."""
     if fact is None:
-        return value_classes(snapshot, field.type_name)
+        return value_classes(snapshot, spelling)
     if fact.lanes or fact.encoding.is_complex:
         return None
+    if fact.indirection not in (Indirection.NONE, Indirection.POINTER):
+        return None  # an old client's object leaves a reference unbound
     return _FLOATING if fact.encoding.is_float else _GENERAL
 
 
@@ -459,7 +517,11 @@ def _resolved(snapshot: AbiSnapshot, spelling: str) -> str:
 
 
 def used_reserved_changes(
-    record: str, uses: Sequence[ReservedUse], *, entity_id: EntityId | None = None
+    record: str,
+    uses: Sequence[ReservedUse],
+    *,
+    entity_id: EntityId | None = None,
+    qualified_name: str | None = None,
 ) -> list[Change]:
     """One ``USED_RESERVED_FIELD`` per field that took reserved bytes, or one
     for a region that was only divided differently and stays reserved."""
@@ -474,6 +536,7 @@ def used_reserved_changes(
                     name=record,
                     old=_holder(use, slot),
                     new=slot.name,
+                    qualified_name=qualified_name,
                     entity_id=entity_id,
                 )
             )
@@ -492,6 +555,7 @@ def used_reserved_changes(
                     ),
                     old_value=old,
                     new_value=new,
+                    qualified_name=qualified_name,
                     entity_id=entity_id,
                 )
             )

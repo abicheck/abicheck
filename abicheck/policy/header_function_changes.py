@@ -32,15 +32,21 @@ from ..model.header_only_definition import (
 from ..model.snapshot import AbiSnapshot
 from .client_compiled_bodies import SYMBOL_LOST_KINDS, ClientCompiledBodies
 
-_FUNCTION_KINDS = frozenset(
+#: A changed qualifier gives an inline member another symbol. An old client
+#: carries its own copy of the old one, so only the old side decides.
+_QUALIFIER_KINDS = frozenset(
     {
         ChangeKind.FUNC_CV_CHANGED,
+        ChangeKind.FUNC_REF_QUAL_CHANGED,
+        ChangeKind.FUNC_STATIC_CHANGED,
+    }
+)
+_FUNCTION_KINDS = _QUALIFIER_KINDS | frozenset(
+    {
         ChangeKind.FUNC_DELETED,
         ChangeKind.FUNC_LANGUAGE_LINKAGE_CHANGED,
         ChangeKind.FUNC_PARAMS_CHANGED,
-        ChangeKind.FUNC_REF_QUAL_CHANGED,
         ChangeKind.FUNC_RETURN_CHANGED,
-        ChangeKind.FUNC_STATIC_CHANGED,
         ChangeKind.PARAM_POINTER_LEVEL_CHANGED,
         ChangeKind.RETURN_POINTER_LEVEL_CHANGED,
         ChangeKind.TEMPLATE_RETURN_TYPE_CHANGED,
@@ -144,7 +150,9 @@ def _is_header_only_change(
     if after is None:
         # A qualifier or the linkage moved the new symbol. Any declaration of
         # the name could be the replacement, so all of them must qualify.
-        return new.all_header_only(qualified_source_name(before), new.exports)
+        return change.kind in _QUALIFIER_KINDS or new.all_header_only(
+            qualified_source_name(before), new.exports
+        )
     return new.header_only(after)
 
 

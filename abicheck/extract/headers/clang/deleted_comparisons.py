@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Public methods and friend comparisons that CastXML omits after C++ deletion."""
+"""Public declarations CastXML omits: deleted methods and friend comparisons, and
+the literal operators of a namespace."""
 
 from __future__ import annotations
 
@@ -14,7 +15,6 @@ from ....model.source_contract_evidence import (
 )
 from .ast_inner import ast_inner
 from .context import has_explicit_asm_label
-from .literal_operators import is_literal_operator, literal_operator_rows
 
 DeletedDeclarationRows = list[tuple[list[str], str, dict[str, Any]]]
 _COMPARISONS = {"operator<=>", "operator=="}
@@ -93,6 +93,19 @@ def collect_generated_equality(
     )
 
 
+def literal_operator(node: dict[str, Any]) -> bool:
+    """``T operator""_x(...)`` at namespace scope, with a symbol of its own."""
+    name = node.get("name")
+    return (
+        node.get("kind") == "FunctionDecl"
+        and isinstance(name, str)
+        and name.startswith('operator""')
+        and not node.get("isImplicit")
+        and _has_itanium_symbol(node)
+        and not has_explicit_asm_label(node)
+    )
+
+
 def _deleted_declaration(node: dict[str, Any]) -> bool:
     name = node.get("name")
     if not isinstance(name, str) or not _has_itanium_symbol(node):
@@ -144,8 +157,7 @@ def _deleted_record_declarations(record: dict[str, Any]) -> Iterator[dict[str, A
 
 
 def deleted_declaration_rows(root: dict[str, Any]) -> DeletedDeclarationRows:
-    """Keep deleted public methods and direct hidden friends of named records,
-    and the literal operators CastXML also leaves out."""
+    """Keep deleted public methods and direct hidden friends of named records."""
     rows: dict[str, tuple[list[str], str, dict[str, Any]]] = {}
     repeated: set[str] = set()
 
@@ -156,6 +168,11 @@ def deleted_declaration_rows(root: dict[str, Any]) -> DeletedDeclarationRows:
             kind, name = child.get("kind"), child.get("name")
             if kind == "LinkageSpecDecl":
                 walk(child, scope)
+            elif literal_operator(child):
+                loc = child.get("loc") or {}
+                file = loc.get("file")
+                if isinstance(file, str) and file:
+                    rows[child["mangledName"]] = (scope, file, child)
             elif kind == "NamespaceDecl" and isinstance(name, str) and name:
                 walk(child, [*scope, name])
             elif (
@@ -176,10 +193,7 @@ def deleted_declaration_rows(root: dict[str, Any]) -> DeletedDeclarationRows:
                     rows[symbol] = ([*scope, name], file, declaration)
 
     walk(root, [])
-    return [
-        *(row for symbol, row in rows.items() if symbol not in repeated),
-        *literal_operator_rows(root),
-    ]
+    return [row for symbol, row in rows.items() if symbol not in repeated]
 
 
 def decode_deleted_declaration_rows(value: Any) -> DeletedDeclarationRows | None:
@@ -194,11 +208,11 @@ def decode_deleted_declaration_rows(value: Any) -> DeletedDeclarationRows | None
         if (
             not isinstance(scope, list)
             or not isinstance(method, dict)
-            or not (scope or is_literal_operator(method))
+            or not (scope or literal_operator(method))
             or not all(isinstance(part, str) and part for part in scope)
             or not isinstance(file, str)
             or not file
-            or not (_deleted_declaration(method) or is_literal_operator(method))
+            or not (_deleted_declaration(method) or literal_operator(method))
             or not isinstance(method.get("loc"), dict)
             or method["loc"].get("file") != file
             or method["mangledName"] in symbols

@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (506 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -52,9 +52,11 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `char8t_migration` | breaking | `BREAKING` | `error` | L1 | `char8t_migration` | [case114](examples/case114_char8t_migration.md) |
 | `char_signedness_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `char_signedness_changed` | [case155](examples/case155_char_signedness_flip.md) |
 | `class_template_friend_removed` | api_break | `API_BREAK` | `warning` | L2 | `class_template_friend_removed` | — |
+| `class_template_specialization_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `class_template_specialization_changed` | — |
 | `common_symbol_risk` | quality | `COMPATIBLE` | `warning` | L0 | `common_symbol_risk` | — |
 | `compat_version_changed` | breaking | `BREAKING` | `error` | L0 | `compat_version_changed` | — |
 | `compile_context_conflict` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `compile_context_conflict` | — |
+| `concept_added` | addition | `COMPATIBLE` | `warning` | L2 | `concept_added` | — |
 | `concept_constraint_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `concept_constraint_changed` | — |
 | `concept_removed` | api_break | `API_BREAK` | `warning` | L2 | `concept_removed` | — |
 | `concept_tightened` | api_break | `API_BREAK` | `warning` | L4 | `concept_tightened` | [case105](examples/case105_concept_tightening.md) |
@@ -67,7 +69,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `cpo_kind_changed` | breaking | `BREAKING` | `error` | L2 | `cpo_kind_changed` | [case88](examples/case88_cpo_kind_changed.md) |
 | `cpu_dispatch_isa_dropped` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `cpu_dispatch_isa_dropped` | [case83](examples/case83_cpu_dispatch_isa_dropped.md) |
 | `ctor_explicit_added` | api_break | `API_BREAK` | `warning` | L2 | `ctor_explicit_added` | [case106](examples/case106_ctor_became_explicit.md) |
-| `ctor_explicit_condition_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_explicit_condition_changed` | — |
+| `ctor_explicit_condition_changed` | api_break | `API_BREAK` | `warning` | L2 | `ctor_explicit_condition_changed` | — |
 | `ctor_explicit_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_explicit_removed` | — |
 | `ctor_overload_ambiguity_risk` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `ctor_overload_ambiguity_risk` | — |
 | `cxx_standard_floor_raised` | api_break | `API_BREAK` | `warning` | L3 | `cxx_standard_floor_raised` | — |
@@ -130,6 +132,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `field_renamed` | api_break | `API_BREAK` | `warning` | L1 | `field_renamed` | [case35](examples/case35_field_rename.md) |
 | `flexible_array_member_changed` | quality | `COMPATIBLE` | `warning` | L1 | `flexible_array_member_changed` | [case70](examples/case70_flexible_array_member_changed.md) |
 | `float_abi_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `float_abi_changed` | — |
+| `foreign_include_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `foreign_include_removed` | — |
 | `fortify_source_weakened` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `fortify_source_weakened` | — |
 | `fortran_module_generic_members_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `fortran_module_generic_members_changed` | — |
 | `fortran_module_name_added` | quality | `COMPATIBLE` | `warning` | L0 | `fortran_module_name_added` | — |
@@ -179,6 +182,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `func_virtual_removed` | breaking | `BREAKING` | `error` | L2 | `func_virtual_removed` | [case168](examples/case168_virtual_method_devirtualized.md) |
 | `func_visibility_changed` | breaking | `BREAKING` | `error` | L0 | `func_visibility_changed` | [case06](examples/case06_visibility.md), [case59](examples/case59_func_became_inline.md) |
 | `func_visibility_protected_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `func_visibility_protected_changed` | [case51](examples/case51_protected_visibility.md) |
+| `function_template_specialization_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `function_template_specialization_added` | — |
 | `generated_file_dependency_unstable` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `generated_file_dependency_unstable` | — |
 | `generated_header_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `generated_header_changed` | — |
 | `generated_header_reaches_public_api` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `generated_header_reaches_public_api` | — |
@@ -200,6 +204,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `imported_symbol_removed` | quality | `COMPATIBLE` | `warning` | L0 | `imported_symbol_removed` | — |
 | `imported_symbol_unprovided` | breaking | `BREAKING` | `error` | L0 | `imported_symbol_unprovided` | — |
 | `include_graph_public_header_drift` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `include_graph_public_header_drift` | — |
+| `initializer_list_constructor_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `initializer_list_constructor_added` | — |
 | `inline_body_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `inline_body_changed` | — |
 | `inline_body_references_renamed_member` | breaking | `BREAKING` | `error` | L2 | `inline_body_references_renamed_member` | [case89](examples/case89_inline_accessor_renamed_pimpl_member.md) |
 | `inline_function_removed` | api_break | `API_BREAK` | `warning` | L4 | `inline_function_removed` | [case157](examples/case157_inline_function_removed.md) |
@@ -248,7 +253,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `numpy_target_floor_raised` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `numpy_target_floor_raised` | — |
 | `odr_source_conflict` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `odr_source_conflict` | — |
 | `odr_type_variant` | api_break | `API_BREAK` | `warning` | L4 | `odr_type_variant` | [case149](examples/case149_xcheck_odr_variant.md) |
-| `opaque_invariant_broken` | breaking | `BREAKING` | `error` | L2 | `opaque_invariant_broken` | — |
+| `opaque_invariant_broken` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `opaque_invariant_broken` | — |
 | `os_deployment_floor_raised` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `os_deployment_floor_raised` | — |
 | `overload_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `overload_added` | [case169](examples/case169_overload_added.md) |
 | `overload_ambiguity_introduced` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `overload_ambiguity_introduced` | [case111](examples/case111_enumerable_thread_specific_lambda_ambiguity.md) |
@@ -282,8 +287,14 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `public_consumer_compiled_dependency_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_consumer_compiled_dependency_changed` | [case222](examples/case222_public_consumer_compiled_dependency_changed.md) |
 | `public_dependency_role_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_dependency_role_changed` | — |
 | `public_dependency_role_unknown` | quality | `COMPATIBLE` | `warning` | L5 | `public_dependency_role_unknown` | — |
+| `public_header_added` | addition | `COMPATIBLE` | `warning` | L2 | `public_header_added` | — |
+| `public_header_removed` | api_break | `API_BREAK` | `warning` | L2 | `public_header_removed` | — |
+| `public_include_removed` | api_break | `API_BREAK` | `warning` | L2 | `public_include_removed` | — |
+| `public_macro_added` | addition | `COMPATIBLE` | `warning` | L2 | `public_macro_added` | — |
+| `public_macro_expansion_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_macro_expansion_changed` | — |
 | `public_macro_removed` | api_break | `API_BREAK` | `warning` | L4 | `public_macro_removed` | [case156](examples/case156_public_macro_removed.md) |
 | `public_macro_value_changed` | api_break | `API_BREAK` | `warning` | L2 | `public_macro_value_changed` | [case214](examples/case214_calling_convention_macro_redefined_after_use.md) |
+| `public_macro_version_changed` | quality | `COMPATIBLE` | `warning` | L2 | `public_macro_version_changed` | — |
 | `public_not_exported` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `public_not_exported` | [case150](examples/case150_xcheck_export_public_pair.md) |
 | `public_reachability_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `public_reachability_changed` | — |
 | `public_surface_grew` | informational | `COMPATIBLE` | `warning` | L2 | `public_surface_grew` | — |
@@ -412,8 +423,8 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `target_isa_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `target_isa_changed` | — |
 | `template_body_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `template_body_changed` | — |
 | `template_param_default_changed` | api_break | `API_BREAK` | `warning` | L2 | `template_param_default_changed` | [case223](examples/case223_header_only_template_default_changed.md), [case225](examples/case225_header_only_template_default_removed.md), [case227](examples/case227_nested_namespace_template_default_changed.md), [case228](examples/case228_nontype_template_param_default_changed.md) |
-| `template_param_list_changed` | api_break | `API_BREAK` | `warning` | L2 | `template_param_list_changed` | — |
 | `template_param_type_changed` | breaking | `BREAKING` | `error` | L1 | `template_param_type_changed` | — |
+| `template_parameter_list_changed` | api_break | `API_BREAK` | `warning` | L2 | `template_parameter_list_changed` | — |
 | `template_return_type_changed` | breaking | `BREAKING` | `error` | L1 | `template_return_type_changed` | — |
 | `text_relocation_introduced` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `text_relocation_introduced` | — |
 | `text_relocation_removed` | quality | `COMPATIBLE` | `warning` | L0 | `text_relocation_removed` | — |
@@ -432,7 +443,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `type_base_changed` | breaking | `BREAKING` | `error` | L1 | `type_base_changed` | [case188](examples/case188_public_class_private_base_class.md), [case37](examples/case37_base_class.md), [case72](examples/case72_covariant_return_changed.md) |
 | `type_became_abstract` | api_break | `API_BREAK` | `warning` | L1 | `type_became_abstract` | — |
 | `type_became_final` | api_break | `API_BREAK` | `warning` | L2 | `type_became_final` | [case125](examples/case125_class_became_final.md) |
-| `type_became_opaque` | breaking | `BREAKING` | `error` | L1 | `type_became_opaque` | [case28](examples/case28_typedef_opaque.md) |
+| `type_became_opaque` | api_break | `API_BREAK` | `warning` | L1 | `type_became_opaque` | [case28](examples/case28_typedef_opaque.md) |
 | `type_deprecated_added` | quality | `COMPATIBLE` | `warning` | L2 | `type_deprecated_added` | — |
 | `type_deprecated_removed` | quality | `COMPATIBLE` | `warning` | L2 | `type_deprecated_removed` | — |
 | `type_field_added` | breaking | `BREAKING` | `error` | L1 | `type_field_added` | [case43](examples/case43_base_class_member_added.md), [case77](examples/case77_detail_templated_base_changed.md) |
@@ -448,7 +459,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `type_visibility_changed` | breaking | `BREAKING` | `error` | L0 | `type_visibility_changed` | — |
 | `type_vtable_changed` | breaking | `BREAKING` | `error` | L1 | `type_vtable_changed` | [case09](examples/case09_cpp_vtable.md), [case38](examples/case38_virtual_methods.md), [case72](examples/case72_covariant_return_changed.md) |
 | `typedef_added` | addition | `COMPATIBLE` | `warning` | L1 | `typedef_added` | [case108](examples/case108_task_class_removed.md), [case109](examples/case109_flow_graph_policy_renames.md), [case111](examples/case111_enumerable_thread_specific_lambda_ambiguity.md) |
-| `typedef_base_changed` | breaking | `BREAKING` | `error` | L1 | `typedef_base_changed` | [case73](examples/case73_typedef_underlying_changed.md) |
+| `typedef_base_changed` | breaking | `BREAKING` | `error` | L1 | `typedef_base_changed` | [case28](examples/case28_typedef_opaque.md), [case73](examples/case73_typedef_underlying_changed.md) |
 | `typedef_removed` | api_break | `API_BREAK` | `warning` | L1 | `typedef_removed` | [case109](examples/case109_flow_graph_policy_renames.md), [case95](examples/case95_allocator_nested_typedef_removed.md) |
 | `typedef_version_sentinel` | quality | `COMPATIBLE` | `warning` | L2 | `typedef_version_sentinel` | — |
 | `unclassified_surface_change` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `unclassified_surface_change` | — |
@@ -457,6 +468,7 @@ One row per `ChangeKind` (494 total). Columns fuse the verdict partition (`check
 | `union_field_added` | addition | `COMPATIBLE` | `warning` | L1 | `union_field_added` | [case26](examples/case26_union_field_added.md), [case26b](examples/case26b_union_field_added_compatible.md) |
 | `union_field_removed` | breaking | `BREAKING` | `error` | L1 | `union_field_removed` | [case24](examples/case24_union_field_removed.md) |
 | `union_field_type_changed` | breaking | `BREAKING` | `error` | L1 | `union_field_type_changed` | — |
+| `union_first_member_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `union_first_member_changed` | — |
 | `unnamed_type_in_public_abi` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `unnamed_type_in_public_abi` | [case178](examples/case178_unnamed_type_in_public_abi.md) |
 | `unresolved_export_ratio_increased` | quality | `COMPATIBLE` | `warning` | L2 | `unresolved_export_ratio_increased` | — |
 | `unspecified_return_now_named` | quality | `COMPATIBLE` | `warning` | L2 | `unspecified_return_now_named` | — |

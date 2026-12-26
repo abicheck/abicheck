@@ -154,6 +154,7 @@ virtual_method_added             DH
 vptr_introduced                  DH
 # -- types: declaration-only facts (H) -------------------------------------
 aggregate_designator_order_changed H
+union_first_member_changed       DH
 class_template_friend_removed H
 base_class_access_narrowed       DH
 default_template_arg_changed      H
@@ -313,6 +314,10 @@ abi_relevant_build_flag_changed  DBD
 concept_constraint_changed       H
 static_assert_changed            H
 concept_removed                 H
+concept_added                   H
+class_template_specialization_changed H
+function_template_specialization_added H
+initializer_list_constructor_added H
 concept_tightened               H
 deduction_guide_set_changed      H
 using_declaration_removed        H
@@ -341,6 +346,13 @@ internal_type_leaks_via_public_api H
 private_header_leak              H
 public_macro_removed             H    # plan A5
 public_macro_value_changed       H
+public_macro_added               H
+public_header_added              H
+public_header_removed            H
+public_include_removed           H
+foreign_include_removed          H
+public_macro_expansion_changed   H
+public_macro_version_changed     H
 public_not_exported              BH
 public_surface_grew              H
 public_surface_shrank            H

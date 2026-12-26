@@ -42,6 +42,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 
 from ..model import Function
+from ..model.change import Change
+from ..model.change_catalog.registry import Verdict
+from ..model.surface_facts import is_binary_exported, is_export_confirmed_absent
+from ..model.synthetic_key import synthetic_ctor_owner
 
 
 def all_constituents_elf_bound(
@@ -84,3 +88,30 @@ def all_constituents_elf_bound(
         if matches is None or len(matches) != 1 or not matches[0].elf_binding:
             return False
     return True
+
+
+def grade_unexported_batch(
+    change: Change,
+    constituent_keys: Iterable[str],
+    old_map: Mapping[str, Function] | None,
+    key_fn: Callable[[Function], str | None],
+) -> Change:
+    """*change* graded as a source break when no constituent was a library
+    symbol: a renamed header-only function lives in each caller, so an
+    existing one still has it and only a recompiled one misses the name."""
+    wanted = set(constituent_keys)
+    renamed = [f for f in (old_map or {}).values() if key_fn(f) in wanted]
+    if {key_fn(f) for f in renamed} == wanted and all(
+        is_export_confirmed_absent(f)
+        or (f.is_compiler_generated is True and not is_binary_exported(f))
+        # A constructor CastXML gives no symbol: its body is in the header.
+        or (f.is_inline and synthetic_ctor_owner(f.mangled) is not None)
+        for f in renamed
+    ):
+        change.effective_verdict = Verdict.API_BREAK
+        change.modulation_rule = "symbol_renamed_batch.header_only"
+        change.modulation_reason = (
+            "None of the renamed functions was exported, so no existing "
+            "caller looks one up."
+        )
+    return change

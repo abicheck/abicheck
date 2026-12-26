@@ -33,6 +33,7 @@ from ....model.cc_attributes import CC_ATTRIBUTE_BASES
 from ....model.execution_cache import memoized
 from ....model.file_revision import content_witness
 from ..clang.ast_inner import ast_inner
+from ..scope_segments import castxml_scope
 from .vector_spellings import (
     _castxml_function_key,
     _castxml_scope,
@@ -277,7 +278,7 @@ def clang_function_type_cc(clang_root: dict[str, Any]) -> dict[str, str]:
             return
         _record_declaration(node, scope, function, out)
         if kind in ("NamespaceDecl", "RecordDecl", "CXXRecordDecl") and name:
-            walk(ast_inner(node), [*scope, name], function)
+            walk(ast_inner(node), [*castxml_scope(tuple(scope), node)], function)
             return
         walk(ast_inner(node), scope, function)
 

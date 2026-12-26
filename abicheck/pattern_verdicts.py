@@ -22,8 +22,9 @@ objects and before policy classification — the structural twin of ADR-024's
 
 - **demote** a layout change on a provably-opaque or PIMPL-hidden type to
   compatible (reason ``opaque-by-construction`` / ``pimpl-impl-hidden``), and
-- **raise** new breaks when an opacity/handle guarantee callers relied on is
-  *lost* (``OPAQUE_INVARIANT_BROKEN`` / ``HANDLE_TYPE_CHANGED``), and
+- **raise** a finding when an opacity/handle guarantee is *lost*: a risk for
+  a type whose layout became visible (``OPAQUE_INVARIANT_BROKEN``), a break for
+  a handle of another type (``HANDLE_TYPE_CHANGED``), and
 - **annotate** findings sitting on a recognised ABI anti-pattern surface.
 
 The governing contract is inherited verbatim from ADR-024: a modulation may
@@ -37,7 +38,7 @@ Anti-hiding guards:
   needs the AST (D4.1 "confidence floor by tier").
 - A demotion requires the idiom to hold on **both** snapshots; if opaqueness
   was lost, the opaque demote does not fire and an ``OPAQUE_INVARIANT_BROKEN``
-  break is emitted instead (never a silent demotion).
+  finding is emitted instead (never a silent demotion).
 - A ``frozen_namespace_violation`` finding is never demoted.
 - The PIMPL demote fires only when the wrapper's *own* layout is byte-identical
   across both snapshots and only the hidden pointee changed.
@@ -54,6 +55,7 @@ from .compare.callable_alias_targets import equivalent_callable_aliases
 from .compare.dependency_presence import DependencyPresence
 from .compare.nameless_types import AliasOwnedTags, alias_target_changes
 from .compare.same_type_slots import same_alias_target
+from .compare.source_only_retarget import retargets_a_handle
 from .idioms import (
     AntiPattern,
     Idiom,
@@ -232,7 +234,7 @@ def apply_pattern_verdicts(
     Demotions set ``Change.effective_verdict`` / ``modulation_reason`` /
     ``modulation_rule`` on the existing finding (re-categorised in place, never
     dropped). Lost-invariant transitions are appended to *changes* as new
-    ``OPAQUE_INVARIANT_BROKEN`` / ``HANDLE_TYPE_CHANGED`` breaks. The returned
+    ``OPAQUE_INVARIANT_BROKEN`` / ``HANDLE_TYPE_CHANGED`` findings. The returned
     list is the JSON/SARIF ``pattern_modulations`` ledger.
 
     *protected_kinds* are kinds the user has explicitly reclassified via a
@@ -404,15 +406,8 @@ def _emit_lost_invariants(
                 f"layout is now visible (definition exposed or passed by value), "
                 f"so its size/fields are now part of the ABI"
             ),
-            # No client of OLD could depend on a layout it never saw. Publishing
-            # the definition binds the releases after this one (ADR-027 D2.2).
-            effective_verdict=None if by_value_use else Verdict.COMPATIBLE_WITH_RISK,
-            modulation_reason="opaque-invariant-broken"
-            if by_value_use
-            else "opaque-definition-published",
-            modulation_rule="lost-opaque-invariant"
-            if by_value_use
-            else "opaque-definition-published",
+            modulation_reason="opaque-invariant-broken",
+            modulation_rule="lost-opaque-invariant",
             # ADR-044 (Codex review): this finding only exists because `name`
             # was tagged OPAQUE_POINTER in `old_idioms`, which itself requires
             # `_public_pointer_only` (removed) to have found a genuine `Visibility.PUBLIC`
@@ -435,11 +430,9 @@ def _emit_lost_invariants(
                 PatternModulation(
                     symbol=name,
                     original_category=_verdict_label(Verdict.COMPATIBLE),
-                    new_category=_verdict_label(Verdict.BREAKING)
-                    if by_value_use
-                    else "risk",
-                    rule_id=change.modulation_rule or "",
-                    reason=change.modulation_reason or "",
+                    new_category=_verdict_label(Verdict.COMPATIBLE_WITH_RISK),
+                    rule_id="lost-opaque-invariant",
+                    reason="opaque-invariant-broken",
                     evidence_tier=tier,
                     edges_matched=edges,
                 ),
@@ -495,6 +488,9 @@ def _emit_lost_invariants(
         # header-based scan merely happened to see. Tagging it would
         # reintroduce the reverted "no reliable signal" heuristic bug (see
         # MANDATORY_TEMPLATE_PARAM_ADDED's identical reasoning).
+        # A token whose old and new target clients never saw a definition of
+        # keeps its value and its use: only code naming the target notices.
+        unseen = retargets_a_handle(alias, old_target, new_target, old, new)
         change = Change(
             kind=ChangeKind.HANDLE_TYPE_CHANGED,
             symbol=alias,
@@ -504,6 +500,7 @@ def _emit_lost_invariants(
             ),
             old_value=old_target,
             new_value=new_target,
+            effective_verdict=Verdict.API_BREAK if unseen else None,
             modulation_reason="handle-token-changed",
             modulation_rule="handle-token-changed",
         )
@@ -515,7 +512,9 @@ def _emit_lost_invariants(
                 PatternModulation(
                     symbol=alias,
                     original_category=_verdict_label(Verdict.COMPATIBLE),
-                    new_category=_verdict_label(Verdict.BREAKING),
+                    new_category=_verdict_label(
+                        Verdict.API_BREAK if unseen else Verdict.BREAKING
+                    ),
                     rule_id="handle-token-changed",
                     reason="handle-token-changed",
                     evidence_tier=tier,

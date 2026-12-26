@@ -120,7 +120,9 @@ class TypeMap(Mapping[str, Q]):
     reopen the collision :func:`type_map_key` fixes.
     """
 
-    def __init__(self, types: Iterable[Q]) -> None:
+    def __init__(
+        self, types: Iterable[Q], reexported: Mapping[str, str] | None = None
+    ) -> None:
         self._primary: dict[str, Q] = {}
         self._bare_owner: dict[str, str | None] = {}
         for t in types:
@@ -138,6 +140,13 @@ class TypeMap(Mapping[str, Q]):
             bare: key
             for bare, key in self._bare_owner.items()
             if key is not None and bare not in self._primary
+        }
+        # A name a using-declaration or alias gives a type of another scope
+        # (compare/reexported_names) finds that type, for lookups only.
+        self._bare_alias |= {
+            name: key
+            for name, key in (reexported or {}).items()
+            if key in self._primary and name not in self._primary
         }
 
     @memoized_property

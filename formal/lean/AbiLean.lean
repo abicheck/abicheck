@@ -29,6 +29,7 @@ import AbiLean.ConditionalBranches
 import AbiLean.CoroutineBodies
 import AbiLean.OverloadUpgrade
 import AbiLean.CallSiteUpgrade
+import AbiLean.ApiBasis
 
 import AbiLean.ParameterInteractions
 import AbiLean.PackIndexing
@@ -130,3 +131,4 @@ import AbiLean.UnnamedRecords
 import AbiLean.DataObjects
 import AbiLean.PointerConversion
 import AbiLean.SymbolBinding
+import AbiLean.ApiVariants.Rows

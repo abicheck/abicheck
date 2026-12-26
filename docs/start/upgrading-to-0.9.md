@@ -66,7 +66,8 @@ with only a declaration can also qualify the reported assurance. See
   `#define OPT_A 5` next to `enum { OPT_A = 1 }`, now gives
   `public_macro_value_changed` (`API_BREAK`, exit 2). Previously it gave
   `NO_CHANGE` (exit 0). Both sides must have a macro inventory from the same
-  frontend that covers a public header with the same file name. Otherwise `analysis_assurance.notes` says that
+  frontend, for a single public header with the same file name or for several
+  headers, and the same predefined macros and `-D` options. Otherwise `analysis_assurance.notes` says that
   the values were not compared.
 - A declaration respelled to the same type, such as `void *` to `handle_t`,
   `struct s *` to `s_t *`, `uint8_t *` to `unsigned char *` or `L` to `n::L`,

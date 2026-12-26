@@ -194,6 +194,17 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
+        "concept_added",
+        _C,
+        is_addition=True,
+        impact="A public C++20 concept was added. No old source names it and a concept has no symbol, so existing consumers are unaffected.",
+        description_template="Public concept added: {name}",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
         "deduction_guide_set_changed",
         _R,
         impact="The public explicit deduction guide set changed. Consumers may "
@@ -412,6 +423,40 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         contract_subject=_CS.ANALYSIS,
         operation=_OP.MODIFIED,
         observable_at=(_OBS_L5,),
+    ),
+    _E(
+        "public_macro_added",
+        _C,
+        is_addition=True,
+        impact="A public header defines a new macro. Built consumers are unaffected. "
+        "Source is affected only if it already uses the same name for something else.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "public_macro_expansion_changed",
+        _R,
+        impact="A public macro expands to other text, or a name moved between a "
+        "macro and a declaration. Built consumers keep the old expansion. Rebuilt "
+        "ones get the new one, which can compute, call or convert something else. "
+        "The header alone does not show whether a given use is affected.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "public_macro_version_changed",
+        _C,
+        impact="A macro that states the library's own release number changed, as it "
+        "does in every release. Built consumers keep the number they were compiled "
+        "with.",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
     ),
     _E(
         "public_macro_removed",

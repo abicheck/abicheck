@@ -45,7 +45,7 @@ from .compare.export_names import default_export_names
 from .compare.finding_identity import SymbolIdentityIndex
 from .compare.finding_identity.ctor_dtor import (
     ctor_dtor_drift_old_by_new_key,
-    iter_matched_function_pairs,
+    iter_matched_function_pairs as _matched_pairs,
     reconcile_ctor_dtor_key_drift,
     synthetic_ctor_scope as _synthetic_ctor_scope,
 )
@@ -81,6 +81,7 @@ from .compare.public_surface import (
     should_filter_transitive_runtime_symbols,
 )
 from .compare.pure_virtual_peers import pure_virtual_pair_changes
+from .compare.reexported_names import removed_names
 from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import TypeMap, type_map_key
 from .compare.uninstantiated_records import measured_types
@@ -185,9 +186,8 @@ from .model.snapshot_reliability import (
 _UNKNOWN_TYPE = "?"
 
 
-# diff_platform.py still imports these two privates from here. Its split on
-# refactor/diff-platform-per-format owns switching them to compare.public_surface
-# and deleting these aliases; until then they keep that import resolving.
+# diff_platform.py still imports these two privates from here, until its split
+# on refactor/diff-platform-per-format switches them to compare.public_surface.
 _reconciled_function_surfaces = reconciled_function_surfaces
 _should_filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols
 _elf_only_demangled_name = elf_only_demangled_name
@@ -217,8 +217,10 @@ def _check_inline_transitions(
     # Built once (a per-pair table scan was quadratic); None: no export table read.
     new_exported = default_export_names(new_snapshot)
     changes: list[Change] = []
-    for mangled, f_old, f_new in iter_matched_function_pairs(old_map, new_map):
-        if is_internal_free_function(f_old):
+    for mangled, f_old, f_new in _matched_pairs(
+        old_map, new_map, (old_snapshot, new_snapshot)
+    ):
+        if is_internal_free_function(f_old) and is_internal_free_function(f_new):
             continue  # ``inline`` decides nothing without external linkage
         changes += inline_changes(
             mangled,
@@ -319,12 +321,11 @@ def _detect_newly_deleted_functions(
     reconciled ctor/dtor pair (PR #761 finding 2).
     """
     changes: list[Change] = []
-    drift_old_by_new_key = ctor_dtor_drift_old_by_new_key(old_all, new_all)
-    new_elf = getattr(new_snapshot, "elf", None)
-    exported = exported_symbol_names(new_elf, FUNCTION_SYMBOL_TYPES)
-    old_exported = exported_symbol_names(
-        getattr(old_snapshot, "elf", None), FUNCTION_SYMBOL_TYPES
+    drift_old_by_new_key = ctor_dtor_drift_old_by_new_key(
+        old_all, new_all, (old_snapshot, new_snapshot)
     )
+    exported = exported_symbol_names(new_snapshot.elf, FUNCTION_SYMBOL_TYPES)
+    old_exported = exported_symbol_names(old_snapshot.elf, FUNCTION_SYMBOL_TYPES)
     # "Not exported now and not exported before" is a proven absence only
     # where each side's table was read (I4, ``export_table_covered``): a
     # read table's empty *function* export set is authoritative (a
@@ -404,9 +405,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     new_map = function_identity_index(_reconciled_new_functions, new)
     _prewarm_elf_only_demangling(old_map, new_map)
 
-    # The virtual-method-addition check needs an ambiguity-safe TypeMap, the
-    # old surface's scope-qualified owner classes, and per-class virtual
-    # signatures (to skip inherited overrides). See ``virtual_method_addition``.
+    # What ``virtual_method_addition`` reads, inherited overrides included.
     old_decls = old.declarations
     old_types = build_type_map(old_decls.types)
     new_types = build_type_map(new.declarations.types)
@@ -415,8 +414,8 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     }
     old_all = old.function_map
     old_virtual_sigs = old_virtual_signatures(old_all.values())
-    # As diff_types.py computes it: virtual_method_addition's docstring says why
-    # it must know that TYPE_VTABLE_CHANGED declines (a pre-v21 clang snapshot).
+    # As diff_types.py computes it for the same pair of snapshots; see
+    # virtual_method_addition's docstring for why it needs this.
     vtable_facts_reliable = family_reliable(old, "clang_vtable") and family_reliable(
         new, "clang_vtable"
     )
@@ -445,7 +444,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     ctor_dtor_consumed_old, ctor_dtor_consumed_new, ctor_dtor_changes = (
         reconcile_ctor_dtor_key_drift(
-            old_map, new_map, check_signature, params_unconfirmed, is_llp64
+            old_map, new_map, check_signature, params_unconfirmed, is_llp64, (old, new)
         )
     )
     changes.extend(ctor_dtor_changes)
@@ -675,7 +674,7 @@ def _parameter_view_pairs(
     parameter cohort, ``compare/parameter_facts.py``)."""
     old_index = function_signature_index(old.canonical_ir, old_map.values())
     new_index = function_signature_index(new.canonical_ir, new_map.values())
-    for mangled, f_old, f_new in iter_matched_function_pairs(old_map, new_map):
+    for mangled, f_old, f_new in _matched_pairs(old_map, new_map, (old, new)):
         yield (
             mangled,
             f_old,
@@ -813,14 +812,13 @@ def _check_method_access_changes(
         new.canonical_ir if new is not None else None, new_map.values()
     )
     changes: list[Change] = []
-    for mangled, f_old, f_new in iter_matched_function_pairs(old_map, new_map):
+    for mangled, f_old, f_new in _matched_pairs(old_map, new_map, (old, new)):
         changes += access_changes(
             mangled,
             f_old.name,
             old_index.entity_for(f_old),
             new_index.entity_for(f_new),
             entity_id=f_old.entity_id or f_new.entity_id,
-            is_variable=False,
         )
     return changes
 
@@ -923,9 +921,8 @@ def _diff_symbol_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """
     old_map, new_map = reconciled_function_surfaces(old, new)
 
-    removed = set(old_map.keys()) - set(new_map.keys())
+    removed = removed_names(old_map, new_map, old, new)
     added = set(new_map.keys()) - set(old_map.keys())
-
     if not removed or not added:
         return []
 
@@ -1027,7 +1024,7 @@ def _diff_func_return_pointee_qualifier(
     old_index = function_signature_index(old.canonical_ir, old_map.values())
     new_index = function_signature_index(new.canonical_ir, new_map.values())
     changes: list[Change] = []
-    for mangled, f_old, f_new in iter_matched_function_pairs(old_map, new_map):
+    for mangled, f_old, f_new in _matched_pairs(old_map, new_map, (old, new)):
         r_old = old_index.signature_for(f_old).return_spelling
         r_new = new_index.signature_for(f_new).return_spelling
         if r_old == r_new:
@@ -1066,7 +1063,7 @@ def _diff_func_deprecated(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     old_map, new_map = reconciled_function_surfaces(old, new)
     old_index = function_signature_index(old.canonical_ir, old_map.values())
     new_index = function_signature_index(new.canonical_ir, new_map.values())
-    for mangled, f_old, f_new in iter_matched_function_pairs(old_map, new_map):
+    for mangled, f_old, f_new in _matched_pairs(old_map, new_map, (old, new)):
         changes += deprecation_changes(
             mangled,
             f_old.name,

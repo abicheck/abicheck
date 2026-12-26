@@ -171,27 +171,50 @@ def primary_bases(owner: str, types: Mapping[str, RecordType]) -> list[str]:
     a leaf name in different namespaces are never confused. An override of a
     primary base's virtual reuses its slot (Itanium C++ ABI 2.5.2); one of any
     other base's gets a slot of its own. The chain ends where a class's bases
-    are not recorded.
+    are not recorded, or name a class this snapshot does not describe.
     """
     chain: dict[str, None] = {}
     current = owner
     while True:
         record = types.get(current)
-        fact = record.cxx_direct_bases_fact if record is not None else None
-        if fact is None or not fact.is_present:
+        if record is None:
             return list(chain)
-        primary = next(
-            (
-                base.identity
-                for base in fact.value or ()
-                if not base.virtual and _is_dynamic(types.get(base.identity))
-            ),
-            None,
+        fact = record.cxx_direct_bases_fact
+        bases = (
+            [base.identity for base in fact.value or () if not base.virtual]
+            if fact.is_present
+            else _bases_in_scope(current, record, types)
         )
+        primary = next((base for base in bases if _is_dynamic(types.get(base))), None)
         if primary is None or primary == owner or primary in chain:
             return list(chain)
         chain[primary] = None
         current = primary
+
+
+def _bases_in_scope(
+    owner: str, record: RecordType, types: Mapping[str, RecordType]
+) -> list[str]:
+    """*record*'s non-virtual bases as the scopes around *owner* resolve their
+    spelling (a frontend that follows no declaration into an inline namespace
+    leaves only that). Stops at the first name no enclosing scope declares:
+    the class behind it could be the primary base."""
+    virtual = set(record.resolved_virtual_bases())
+    found: list[str] = []
+    for base in record.resolved_bases():
+        if base in virtual:
+            continue
+        scope = owner
+        while scope:
+            scope = scope.rpartition("::")[0]
+            name = f"{scope}::{base}" if scope else base
+            declared = types.get(name)
+            if declared and (declared.qualified_name or declared.name) == name:
+                found.append(name)
+                break
+        else:
+            return found
+    return found
 
 
 def _is_dynamic(record: RecordType | None) -> bool:

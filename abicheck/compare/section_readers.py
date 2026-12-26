@@ -92,11 +92,15 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "field_default_initializer": frozenset(
         ["binary", "debug", "declarations", "provenance", "types"]
     ),
-    "field_deprecated": frozenset(["binary", "declarations", "provenance", "types"]),
+    "field_deprecated": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "field_qualifiers": frozenset(
         ["binary", "debug", "declarations", "provenance", "types"]
     ),
-    "field_renames": frozenset(["binary", "declarations", "provenance", "types"]),
+    "field_renames": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "fingerprint_renames": frozenset(["binary", "provenance"]),
     "function_presence": frozenset(["binary", "declarations"]),
     "func_deprecated": frozenset(
@@ -123,9 +127,23 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "types",
         ]
     ),
-    "layout_build_config": frozenset(["binary", "debug", "declarations", "types"]),
+    "layout_build_config": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "func_final_specifier": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
+    ),
+    "replaced_declarations": frozenset(
+        [
+            "binary",
+            "debug",
+            "declarations",
+            "graph",
+            "layout",
+            "provenance",
+            "semantic_ir",
+            "types",
+        ]
     ),
     "func_return_pointee_qualifier": frozenset(
         [
@@ -158,7 +176,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "header_char_signedness": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
-    "inline_namespace": frozenset(["declarations"]),
+    "inline_namespace": frozenset(["debug", "declarations"]),
     "integer_model": frozenset(["binary", "declarations"]),
     "kabi": frozenset(["binary"]),
     "layout_descriptor": frozenset(
@@ -253,7 +271,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "protected_visibility": frozenset(["binary"]),
     "python_api": frozenset(["declarations"]),
     "python_ext": frozenset(["declarations"]),
-    "reserved_fields": frozenset(["binary", "declarations", "provenance", "types"]),
+    "reserved_fields": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "stdlib_impl": frozenset(["binary", "declarations", "types"]),
     "standalone_spirv": frozenset(["binary"]),
     "llvm_bitcode": frozenset(["binary", "provenance"]),
@@ -269,15 +289,21 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "runtime_needed_unresolved": frozenset(["binary", "provenance"]),
     "runtime_requirements": frozenset(["binary"]),
     "imported_symbols_unprovided": frozenset(["binary", "provenance"]),
-    "castxml_source_contracts": frozenset(["debug"]),
-    "public_macro_constants": frozenset(["debug"]),
+    "castxml_source_contracts": frozenset(
+        ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
+    ),
+    "public_header_files": frozenset(["debug"]),
+    "public_macro_constants": frozenset(["debug", "provenance"]),
     "value_passing": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
     ),
     "type_identities": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
     ),
-    "public_macro_enumerators": frozenset(["debug", "declarations"]),
+    "public_macro_enumerators": frozenset(["debug", "declarations", "provenance"]),
+    "public_macro_declarations": frozenset(
+        ["debug", "declarations", "provenance", "types"]
+    ),
     "concept_constraints": frozenset(["debug"]),
     "deduction_guides": frozenset(["debug"]),
     "array_cookie": frozenset(["declarations", "types"]),
@@ -289,6 +315,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "provenance",
         ]
     ),
+    "result_const": frozenset(
+        ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
+    ),
     "source_names": frozenset(["binary", "debug", "declarations", "types"]),
     "source_scopes": frozenset(["debug", "declarations", "provenance", "types"]),
     "debug_declarations": frozenset(["binary", "debug", "declarations"]),
@@ -298,8 +327,12 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     ),
     "time64_abi": frozenset(["binary", "declarations", "types"]),
     "tls_checks": frozenset(["binary"]),
-    "type_deprecated": frozenset(["binary", "declarations", "provenance", "types"]),
-    "type_kind_changes": frozenset(["binary", "declarations", "provenance", "types"]),
+    "type_deprecated": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
+    "type_kind_changes": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "typedefs": frozenset(
         ["binary", "debug", "declarations", "provenance", "semantic_ir", "types"]
     ),
@@ -315,7 +348,9 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "types",
         ]
     ),
-    "undeclared_exports": frozenset(["binary", "declarations", "provenance", "types"]),
+    "undeclared_exports": frozenset(
+        ["binary", "debug", "declarations", "provenance", "types"]
+    ),
     "unions": frozenset(["binary", "debug", "declarations", "provenance", "types"]),
     "unnamed_types": frozenset(["binary"]),
     "var_access": frozenset(

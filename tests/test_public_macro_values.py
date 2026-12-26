@@ -19,30 +19,23 @@ import pytest
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.compare.public_macro_constants import (
     diff_public_macro_constants,
-    macro_change,
-    unverified_macros,
-)
-from abicheck.extract.headers.c_constant_expression import (
-    NotConstant,
-    evaluate_integer,
-    literal_text,
-    tokenize,
+    diff_public_macro_declarations,
 )
 from abicheck.extract.headers.macro_constants import observe
-from abicheck.extract.headers.macro_expansion import (
-    NotExpanded,
-    expand_macro,
-    parse_definition,
-)
 from abicheck.model import AbiSnapshot
+from abicheck.model.change import Change
+from abicheck.model.macro_constants import Widths, evaluate
+from abicheck.model.macro_definitions import MacroTable, encode, tokens_of
+from abicheck.policy.analysis_assurance._macro_values import macro_value_findings
 from abicheck.workflows.dump.native import run_dump
 
-_LP64 = {
-    "__SIZEOF_LONG__": 8,
-    "__SIZEOF_SIZE_T__": 8,
-    "__SIZEOF_POINTER__": 8,
-    "__SIZEOF_PTRDIFF_T__": 8,
-}
+
+def _number(text: str, widths: Widths = Widths()) -> object:
+    """The integer *text* is for a target, or None."""
+    constant = evaluate(tokens_of(text), cxx=False, widths=widths)
+    return constant.value if constant and isinstance(constant.value, int) else None
+
+
 _EXPRESSIONS = (
     "0",
     "007",
@@ -112,7 +105,7 @@ def test_evaluation_agrees_with_the_compiler(tmp_path: Path) -> None:
     expected = subprocess.run(
         [tmp_path / "values"], check=True, capture_output=True, text=True
     ).stdout.split()
-    actual = [str(evaluate_integer(tokenize(e), _LP64)) for e in _EXPRESSIONS]
+    actual = [str(_number(e)) for e in _EXPRESSIONS]
     assert dict(zip(_EXPRESSIONS, actual)) == dict(zip(_EXPRESSIONS, expected))
 
 
@@ -131,7 +124,8 @@ def test_evaluation_agrees_with_the_compiler(tmp_path: Path) -> None:
         '"a"',
         "'ab'",
         "'\\xff'",
-        "(char)1",
+        # The sign of plain char is the target's.
+        "(char)200",
         "(mytype)1",
         "sizeof(int)",
         "NAME",
@@ -144,17 +138,33 @@ def test_evaluation_agrees_with_the_compiler(tmp_path: Path) -> None:
     ],
 )
 def test_what_has_no_portable_value_is_not_evaluated(text: str) -> None:
-    with pytest.raises(NotConstant):
-        evaluate_integer(tokenize(text), _LP64)
+    assert _number(text) is None
 
 
-def test_a_width_the_target_does_not_state_is_not_guessed() -> None:
-    assert evaluate_integer(tokenize("1 << 3"), {}) == 8
-    for text in ("1L", "(size_t)1", "0xFFFFFFFFF"):
-        with pytest.raises(NotConstant):
-            evaluate_integer(tokenize(text), {})
-    # ``~0UL`` is another number where long has 32 bits.
-    assert evaluate_integer(tokenize("~0UL"), {"__SIZEOF_LONG__": 4}) == 0xFFFFFFFF
+@pytest.mark.parametrize(
+    ("long", "pointer", "values"),
+    [
+        (64, 64, {"~0UL": 2**64 - 1, "(size_t)-1": 2**64 - 1, "1L << 31": 2**31}),
+        (32, 64, {"~0UL": 2**32 - 1, "(size_t)-1": 2**64 - 1, "1L << 31": -(2**31)}),
+        (32, 32, {"~0UL": 2**32 - 1, "(size_t)-1": 2**32 - 1, "1L << 31": -(2**31)}),
+    ],
+)
+def test_the_target_decides_the_wide_types(
+    long: int, pointer: int, values: dict[str, int]
+) -> None:
+    widths = Widths(long, pointer)
+    fixed = {
+        "1 << 3": 8,
+        "(int64_t)-1": -1,
+        "(uint64_t)-1": 2**64 - 1,
+        "~0ULL": 2**64 - 1,
+    }
+    for text, value in {**values, **fixed}.items():
+        assert _number(text, widths) == value, text
+    # Both sides are read for one target: another ``long`` is no edit.
+    table = MacroTable({"N": encode(" ~0UL"), "@widths": f"{long} {pointer}"})
+    constant = table.constant("N", cxx=False)
+    assert constant is not None and constant.value == values["~0UL"]
 
 
 @pytest.mark.parametrize(
@@ -165,7 +175,7 @@ def test_a_width_the_target_does_not_state_is_not_guessed() -> None:
         ("3.14", "3.14159", False),
         # A float constant is not the double with the same digits.
         ("3.14f", "3.14", False),
-        ("0.5f", "0.5", True),
+        ("0.5f", "0.5", True),  # and of another type, which is a finding too
         ("-1.5", "- 1.5", True),
         ('"ab"', '"a" "b"', True),
         ('("ab")', '"ab"', True),
@@ -175,9 +185,13 @@ def test_a_width_the_target_does_not_state_is_not_guessed() -> None:
     ],
 )
 def test_literals_compare_by_value(left: str, right: str, same: bool) -> None:
-    before, after = literal_text(tokenize(left)), literal_text(tokenize(right))
+    before = evaluate(tokens_of(left), cxx=True)
+    after = evaluate(tokens_of(right), cxx=True)
     assert before is not None and after is not None
-    assert (before == after) is same
+    if '"' in left:
+        assert ((before.type, before.value) == (after.type, after.value)) is same
+    else:
+        assert before.same_value(after) is same
 
 
 _LIBRARY_MACROS = """
@@ -199,7 +213,8 @@ _LIBRARY_MACROS = """
 #define PICKED FIRST(7, 8, 9) REST(7, 8, 9)
 #define LOOP LOOP2 + 1
 #define LOOP2 LOOP + 2
-#define QUOTED STR("a\\n" 'b')
+#define QUOTED STR("a\\n")
+#define QUOTED_CHAR STR('b')
 #define COMMA (ADD((1, 2), 3))
 #define NONE() 5
 #define CALLED_NONE NONE()
@@ -213,11 +228,10 @@ def test_expansion_agrees_with_the_preprocessor() -> None:
         pytest.skip("missing gcc")
     names, macros = [], {}
     for name, tail in re.findall(r"#define (\w+)(.*)", _LIBRARY_MACROS):
-        macro = parse_definition(tail, "lib.h")
-        assert macro is not None
-        macros[name] = macro
-        if macro.parameters is None:
+        macros[name] = encode(tail)
+        if macros[name].startswith("="):
             names.append(name)
+    table = MacroTable(macros)
     out = subprocess.run(
         ["gcc", "-E", "-P", "-"],
         input=_LIBRARY_MACROS + "".join(f"\n@{n}@ {n}\n" for n in names),
@@ -227,72 +241,89 @@ def test_expansion_agrees_with_the_preprocessor() -> None:
     ).stdout
     # The label itself is expanded too, so the rows are read by position.
     rows = [row for row in out.splitlines() if row.strip()]
-    expected = {n: tokenize(row)[-1:] for n, row in zip(names, rows)}
-    assert len(rows) == len(names) == len(expected)
-    for name, row in zip(names, rows):
-        mine = expand_macro(name, macros)[0]
-        assert tokenize(row)[-len(mine) :] == mine, name
+    assert len(rows) == len(names)
+    for name, row in zip(names, rows, strict=True):
+        mine = table.expansion(name)
+        assert tokens_of(row)[-len(mine) :] == mine, name
 
 
 @pytest.mark.parametrize(
-    "tail",
-    ["(x) x", " F(1)", " F(1, 2, 3)", " F(1", " HUGE16", " OPT(1)", " # x"],
+    ("tail", "expands"),
+    [
+        ("(x) x", True),
+        (" # x", True),
+        (" F(1)", False),
+        (" F(1, 2, 3)", False),
+        (" F(1", False),
+        (" HUGE16", False),
+        (" OPT(1)", False),
+        # An entry does not say how two tokens were spaced.
+        (""" STR("a\\n" 'b')""", False),
+    ],
 )
-def test_an_unreadable_expansion_is_no_value(tail: str) -> None:
-    text = "#define F(x, y) x\n#define OPT(x, ...) x __VA_OPT__(,)\n#define HUGE0 1 1\n"
+def test_an_unreadable_expansion_is_no_value(tail: str, expands: bool) -> None:
+    text = "#define STR(x) #x\n#define F(x, y) x\n#define OPT(x, ...) x __VA_OPT__(,)\n#define HUGE0 1 1\n"
     text += "".join(f"#define HUGE{i + 1} HUGE{i} HUGE{i}\n" for i in range(16))
-    macros = {
-        name: made
-        for name, rest in re.findall(r"#define (\w+)(.*)", text)
-        if (made := parse_definition(rest, "a.h"))
-    }
-    made = parse_definition(tail, "a.h")
-    assert made is not None
-    macros["X"] = made
-    if tail in ("(x) x", " # x"):
-        # A function-like name alone, and ``#`` outside one, are plain tokens.
-        assert expand_macro("X", macros)[0]
-        return
-    with pytest.raises(NotExpanded):
-        expand_macro("X", macros)
+    macros = {n: encode(rest) for n, rest in re.findall(r"#define (\w+)(.*)", text)}
+    table = MacroTable({**macros, "X": encode(tail)})
+    assert table.constant("X", cxx=False) is None
+    # It keeps its own text, and what that depends on takes part in a comparison.
+    assert (not table.meaning("X").leaves) is expands
+
+
+_VALUE, _RISK, _GONE = "value", "risk", "removed"
+_KINDS = {
+    ChangeKind.PUBLIC_MACRO_VALUE_CHANGED: _VALUE,
+    ChangeKind.PUBLIC_MACRO_EXPANSION_CHANGED: _RISK,
+    ChangeKind.PUBLIC_MACRO_REMOVED: _GONE,
+}
 
 
 @pytest.mark.parametrize(
     ("before", "after", "change"),
     [
-        ("1", "1", False),
-        ("1", "-1", True),
-        ('="a"', '="b"', True),
-        ("5", '="5"', True),
-        ("?=( ( lib_err ) 1 )", "?=( ( lib_err ) 2 )", True),
-        ("?=__attribute__ ( ( aligned ( 8 ) ) )", "?=__attribute__ ( ( aligned ( 16 ) ) )", True),
+        (" 1", " 1", None),
+        (" 1", " -1", _VALUE),
+        (' "a"', ' "b"', _VALUE),
+        (" 5", ' "5"', _VALUE),
+        (" ((lib_err)1)", " ((lib_err)2)", _VALUE),
+        (" ((lib_err)16)", " ((lib_err)0x10)", _RISK),
+        (" ((lib_err)1)", ' ((lib_err)"1")', _RISK),
+        (" __attribute__((aligned(8)))", " __attribute__((aligned(16)))", _VALUE),
+        # Specifiers that change nothing a client declares with them.
+        (" extern", "", None),
+        (' __attribute__((deprecated("use 1")))', ' __attribute__((deprecated("use 2")))', None),
         # Another way to write it, or another meaning: the text does not say.
-        ("?=extern", "?=", None),
-        ('?=__attribute__ ( ( deprecated ( "use 1" ) ) )', '?=__attribute__ ( ( deprecated ( "use 2" ) ) )', None),
-        ("?=x1", "?=x2", None),
-        ("5", "?=ENUMERATOR", None),
-        ("?", "5", None),
-        ("(x) ( x )", "(y) ( y )", False),
-        ("(x) ( x + 7 )", "(x) ( x + 15 )", True),
-        ("(x) ( x + 7 )", "(x) f ( x )", None),
-        ("(x) x", "(x, y) x", True),
-        ("(x, y) x", "(x) x", True),
+        (" x1", " x2", _RISK),
+        (" 5", " ENUMERATOR", _RISK),
+        ("(x) (x)", "(y) (y)", None),
+        ("(x) (x + 7)", "(x) (x + 15)", _RISK),
+        ("(x) (x + 7)", "(x) f(x)", _RISK),
+        ("(x) x", "(x, y) x", _VALUE),
+        ("(x, y) x", "(x) x", _VALUE),
+        # Every old call still fits, and the body is equal.
         ("(x) x", "(x, ...) x", None),
-        ("(x, ...) x", "(x) x", True),
-        ("(x, ...) x", "(x, y, ...) x", True),
-        ("(x) x", "5", True),
-        ("5", "(x) x", True),
-        ("(x) f ( x )", "?=f", None),
-        ("?guard", "1", None),
-        ("1", "?self", None),
+        ("(x, ...) x", "(x) x", _VALUE),
+        ("(x, ...) x", "(x, y, ...) x", _VALUE),
+        ("(x) x", " 5", _VALUE),
+        (" 5", "(x) x", _VALUE),
     ],
 )  # fmt: skip
 def test_only_a_shown_difference_is_a_change(
-    before: str, after: str, change: bool | None
+    before: str, after: str, change: str | None
 ) -> None:
-    result = macro_change(before, after)
-    # ``(x, ...)`` in place of ``(x)`` takes every old call; its body is equal.
-    assert result is (False if (before, after) == ("(x) x", "(x, ...) x") else change)
+    changes, _ = _changes({"N": encode(before)}, {"N": encode(after)})
+    assert [_KINDS[c.kind] for c in changes] == ([change] if change else [])
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "noted"),
+    [("?", "5", ["N"]), ("5", "?", ["N"]), ("?guard", "1", []), ("?self", "?self", [])],
+)
+def test_a_definition_that_was_not_recorded_is_no_change(
+    before: str, after: str, noted: list[str]
+) -> None:
+    assert _changes({"N": before}, {"N": after}) == ([], noted)
 
 
 def _inventory(
@@ -332,12 +363,45 @@ def _inventory(
     return table
 
 
-def _compared(old: dict[str, str], new: dict[str, str]) -> tuple[list[str], list[str]]:
-    left = AbiSnapshot(library="l", version="1", public_macro_constants=old)
-    right = AbiSnapshot(library="l", version="2", public_macro_constants=new)
+_SCOPE = {
+    "@producer": "clang",
+    "@header": "lib.h",
+    "@format": "2",
+    "@names": "all",
+}
+
+
+def _changes(
+    old: dict[str, str], new: dict[str, str]
+) -> tuple[list[Change], list[str]]:
+    """The findings of the macro comparison, and the names its note gives."""
+    left, right = (
+        AbiSnapshot(
+            library="l",
+            version="1",
+            from_headers=True,
+            language_profile="c",
+            public_macro_constants={**_SCOPE, **table},
+        )
+        for table in (old, new)
+    )
     changes = diff_public_macro_constants(left, right)
-    return [f"{c.symbol}:{c.new_value}" for c in changes], unverified_macros(
-        left, right
+    changes += diff_public_macro_declarations(left, right)
+    notes = macro_value_findings(left, right)
+    return (
+        [c for c in changes if c.kind in _KINDS],
+        [name for note in notes for name in re.findall(r"'(\w+)'", note.reason)],
+    )
+
+
+def _compared(old: dict[str, str], new: dict[str, str]) -> tuple[list[str], list[str]]:
+    """What is claimed as a source break, and what is named as undecided: with a
+    risk finding or in the note."""
+    changes, noted = _changes(old, new)
+    risks = [c for c in changes if _KINDS[c.kind] == _RISK]
+    return (
+        [f"{c.symbol}:{c.new_value}" for c in changes if c not in risks],
+        [c.symbol for c in risks] + noted,
     )
 
 
@@ -365,8 +429,11 @@ _GUARDED = "#ifndef LIB_H\n#define LIB_H\n{}\n#endif\n"
          "#ifdef __linux__\n#define F 2\n#endif", "", ["F:2"], []),
         ("#ifdef __linux__\n#define F 1\n#endif",
          "#ifdef __linux__\n#endif", "", ["F:"], []),
-        # A system header still defines the name for the client.
-        ("#define EOF (-1)", "#include <stdio.h>", "", [], ["EOF"]),
+        # The user's own definition replaces a default.
+        ("#ifndef F\n#define F 1\n#endif", "#ifndef F\n#define F 1\n#endif",
+         "-DF=9", [], ["F"]),
+        # A system header still defines the name for the client, as it was.
+        ("#define EOF (-1)", "#include <stdio.h>", "", [], []),
         # A client that does not override a default reads the new one.
         ("#ifndef F\n#define F 1\n#endif", "#ifndef F\n#define F 2\n#endif",
          "", ["F:2"], []),
@@ -379,9 +446,12 @@ _GUARDED = "#ifndef LIB_H\n#define LIB_H\n{}\n#endif\n"
         ("#define MK(a,b) ((a)*100+(b))\n#define F MK(1,2)",
          "#define MK(a,b) ((a)*100+(b))\n#define F MK(1,3)", "", ["F:103"], []),
         # Other spellings of one value.
-        ("#define F 16", "#define F (0x10u)", "", [], []),
+        ("#define F 16", "#define F (0x10)", "", [], []),
+        ("#define F 16", "#define F (0x10u)", "", [], ["F"]),  # another type
         ("#define F (1<<4)", "#define F 0x10", "", [], []),
-        ('#define F "ab"', '#define F ("a" "b")', "", [], []),
+        ('#define F "ab"', '#define F "a" "b"', "", [], []),
+        # In parentheses it joins no other literal.
+        ('#define F "ab"', '#define F ("a" "b")', "", [], ["F"]),
         # Reserved to the implementation by convention, so not an interface.
         ("#define _F 1", "#define _F 2", "", [], []),
         ("#define F", "", "", ["F:"], []),
@@ -425,8 +495,10 @@ def test_macros_of_an_included_header(
         )
         for side, value in (("old", 1), ("new", 2))
     ]
-    # VIA is public itself, and its value moved with the header it uses.
-    assert _compared(*sides) == ((["F:2"] if public else []) + ["VIA:2"], [])
+    # VIA is public itself, and its value moved with the header it uses. The
+    # note names a macro of a private header.
+    found = (["F:2"] if public else []) + ["VIA:2"]
+    assert _compared(*sides) == (found, [] if public else ["F"])
 
 
 @pytest.mark.integration
@@ -517,15 +589,17 @@ def test_a_cut_stream_gives_no_inventory(tmp_path: Path) -> None:
     second.write_text("#define B 1\n")
     begin = f'# 1 "agg.c"\n# 1 "{first}" 1\n#define A 1\n# 2 "agg.c" 2\n'
     whole = begin + f'# 1 "{second}" 1\n#define B 1\n# 3 "agg.c" 2\n'
-    payload = observe(whole, [first, second])
+    payload = observe(whole, first, second)
     assert payload is not None
-    assert set(json.loads(payload)["macros"]) == {str(first), str(second)}
+    assert json.loads(payload).keys() >= {"A", "B"}
     for cut in (begin, whole.rpartition("# 3")[0], "", begin + '# 1 "x.h" 2\n'):
-        assert observe(cut, [first, second]) is None
+        assert observe(cut, first, second) is None
     # A directive that renames the file makes ownership unknown.
     second.write_text('#line 4 "other.h"\n#define B 1\n')
-    assert observe(whole, [first, second]) is None
-    second.write_text('auto s = R"(\n#define B 2\n)";\n')
-    assert observe(whole, [first, second]) is None
-    second.write_text('auto s = R"(text)";\n#define B 1\n')
-    assert observe(whole, [first, second]) is not None
+    assert observe(whole, first, second) is None
+    # What a raw string holds is no directive.
+    literal = 'auto s = R"(\n#define B 2\n)";\n'
+    second.write_text("#define B 1\n" + literal)
+    text = whole.replace("#define B 1\n", "#define B 1\n" + literal)
+    payload = observe(text, first, second)
+    assert payload is not None and json.loads(payload)["B"] == "1"

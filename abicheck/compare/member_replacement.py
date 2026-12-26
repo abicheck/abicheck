@@ -24,8 +24,8 @@ from ..model.source_name_table import CONSTRUCTOR, Member, family_rows
 from ..model.specialization_spelling import split_top_level
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
 from ..name_classification import canonicalize_type_name
-from .name_equivalence import NameEquivalence
 from .declared_scopes import ScopeLookup, resolve_type, scope_lookup
+from .name_equivalence import NameEquivalence
 from .template_signature import accepts_every_call
 from .template_surface import strip_template_args
 

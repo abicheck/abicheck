@@ -67,6 +67,11 @@ from ....model import (
 )
 from ....model.export_index import export_names_or_modeled_fallback
 from ....model.header_lang_mode import recorded_lang_mode
+from ....model.source_name_table import (
+    INLINE_NAMESPACE,
+    family_rows,
+    without_inline_namespaces,
+)
 from ....name_classification import strip_anonymous_type_location
 from ... import cache_dep_manifest
 from ...compiler_driver import (
@@ -419,6 +424,10 @@ def _apply_record_facts(t: RecordType, facts: dict[str, Any]) -> RecordType:
     for attr in _LAYOUT_SCALAR_FIELDS:
         if getattr(t, attr) is None and facts.get(attr) is not None:
             updates[attr] = facts[attr]
+    if t.is_opaque and updates.get("size_bits") is not None:
+        # Only a complete type has a size: the member class of a specialization
+        # nobody completed yet is declared there and defined by its template.
+        updates["is_opaque"] = False
 
     if not t.base_offsets:
         base_facts = facts.get("bases")
@@ -517,6 +526,14 @@ def apply_layout_facts(
         e for n in live for e in default_elided_names(n)
     )
 
+    # Clang prints ``n::S`` for a class of an inline namespace of ``n``.
+    as_printed = without_inline_namespaces(
+        family_rows(snapshot.cxx_source_names or {}, INLINE_NAMESPACE)
+    )
+    printed_owners = collections.Counter(
+        normalized_record_name(as_printed(n)) for n in live
+    )
+
     def _facts_for(key: str) -> dict[str, Any] | None:
         # Exact spelling wins; each fallback must be unique (and an elided
         # default proven), so no record's spelling captures another's.
@@ -527,6 +544,10 @@ def apply_layout_facts(
         candidates = normalized.get(normalized_record_name(key), [])
         if candidates:
             return candidates[0] if len(candidates) == 1 else None
+        printed = normalized_record_name(as_printed(key))
+        candidates = normalized.get(printed, [])
+        if len(candidates) == 1 and printed_owners[printed] == 1:
+            return candidates[0]
         loose = unscoped_record_name(key)
         candidates = unscoped.get(loose, [])
         if len(candidates) == 1 and snapshot_unscoped[loose] == 1:

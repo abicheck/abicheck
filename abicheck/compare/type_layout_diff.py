@@ -139,6 +139,13 @@ def _candidates_at(
     return added_by_offset.get(offset, [])
 
 
+def _names_differ(old: FieldInfo, new: FieldInfo) -> bool:
+    """Whether the producer resolved the two types and they are not one:
+    ``a::T`` and ``b::T`` are both spelled ``T``."""
+    names = (old.qualified_type_name, new.qualified_type_name)
+    return None not in names and names[0] != names[1]
+
+
 def _rename_pairs(
     removed: list[tuple[str, FieldInfo]],
     added_by_offset: dict[int, list[FieldInfo]],
@@ -146,7 +153,7 @@ def _rename_pairs(
 ) -> dict[str, str]:
     """One-to-one pure-rename pairs, as ``{removed name: added name}``.
 
-    A pair needs the same offset, spelling and bit layout; its size must match
+    A pair needs the same offset, type and bit layout; its size must match
     when both sizes are known (an unknown size matches any size). The pairing
     is a maximum bipartite matching, so no pairing is lost that an alternative
     assignment would keep, and it is deterministic:
@@ -169,6 +176,7 @@ def _rename_pairs(
                     continue
                 if not (
                     old_f.type_name == c.type_name
+                    and not _names_differ(old_f, c)
                     and old_f.bit_offset == c.bit_offset
                     and old_f.bit_size == c.bit_size
                 ):

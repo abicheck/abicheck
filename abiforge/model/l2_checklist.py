@@ -39,6 +39,7 @@ REGISTRY = {
     "CPO_KIND_CHANGED": Target(
         "cxx_more", "function_became_customization_object", "kc::kc_swap"
     ),
+    "OPAQUE_INVARIANT_BROKEN": Target("cxx_more", "opaque_record_defined", "KOC"),
     "DEFAULT_TEMPLATE_ARG_CHANGED": Target(
         "cxx_more", "exported_instantiation_default_changed", "_Z4kdtaIiiET0_T_"
     ),
@@ -103,7 +104,6 @@ REGISTRY = {
     "INTERNAL_TYPE_LEAKS_VIA_PUBLIC_API": Target(
         "cxx_alt", "internal_type_grew", "Impl"
     ),
-    "OPAQUE_INVARIANT_BROKEN": Target("cxx_more", "opaque_record_defined", "KOC"),
     "PARAM_POINTER_LEVEL_CHANGED": Target(
         "c_elf", "param_pointer_level_changed", "pread_int"
     ),
@@ -158,7 +158,6 @@ REGISTRY = {
         "c_layout", "union_member_raises_alignment", "Envelope_ualign_add"
     ),
     "TYPE_BASE_CHANGED": Target("cxx_classes", "base_class_add", "Shape"),
-    "TYPE_BECAME_OPAQUE": Target("c_elf", "record_became_opaque", "ctx"),
     "TYPE_FIELD_ADDED": Target("cxx_more", "polymorphic_record_gained_storage", "KSA"),
     "TYPE_FIELD_OFFSET_CHANGED": Target(
         "cxx_linux_map", "pressure_payload_reordered", "Reals"
@@ -271,12 +270,17 @@ def audited_kinds() -> frozenset[str]:
     return (in_scope() - sycl) | _ALTERNATIVES.keys()
 
 
+#: Not a break by default, kept for the client whose rebuild picks another
+#: overload once the type is complete (``client_controls.OPAQUE``).
+_CLIENT_WITNESSES = frozenset({"OPAQUE_INVARIANT_BROKEN"})
+
+
 def check_inventory(c: Config, cxx: Config) -> None:
     """Reject taxonomy drift in either direction, including a renamed kind."""
     live = {
         kind
         for kind in audited_kinds()
-        if default_verdict(kind) == "BREAKING"
+        if (default_verdict(kind) == "BREAKING" or kind in _CLIENT_WITNESSES)
         and observable_at(kind)
         and (kind_observable(kind, c) or kind_observable(kind, cxx))
     }
@@ -356,6 +360,17 @@ def _check_proof(
     return ""
 
 
+#: Kinds with a BREAKING default whose witness breaks no compiled client.
+_MILDER: dict[str, set[str]] = {
+    # A version definition with no user.
+    "SYMBOL_VERSION_DEFINED_REMOVED": {"COMPATIBLE_WITH_RISK", "COMPATIBLE"},
+    # The handle stays one pointer; only a rebuild sees the other type.
+    "HANDLE_TYPE_CHANGED": {"API_BREAK"},
+    # The definition is shown for the first time, so no client laid it out.
+    "OPAQUE_INVARIANT_BROKEN": {"COMPATIBLE_WITH_RISK"},
+}
+
+
 def assess(
     kind: str, backend: str, positive: Observation, control: Observation
 ) -> tuple[str, str]:
@@ -371,13 +386,7 @@ def assess(
         for k, _ in control.identities
     ):
         return "failed", "compatible control raised a blocking or targeted finding"
-    # Removing a version definition with no user is deliberately a risk-only
-    # control for a kind with a BREAKING default.
-    verdicts = (
-        {"COMPATIBLE_WITH_RISK", "COMPATIBLE"}
-        if kind == "SYMBOL_VERSION_DEFINED_REMOVED"
-        else {"BREAKING"}
-    )
+    verdicts = _MILDER.get(kind, {"BREAKING"})
     if positive.verdict not in verdicts:
         return "failed", f"unexpected verdict {positive.verdict}"
     expected = _proofs(backend).get(kind)

@@ -72,6 +72,18 @@ def test_graph_keeps_the_data_member_owner_and_field_type(
     ]
 
 
+@pytest.mark.parametrize(
+    "wrapper", ["*", "&", "&&", "**", "*const", "*const *", "* volatile", "*&", "^"]
+)
+def test_a_callback_wrapper_hides_no_parameter_type(wrapper: str) -> None:
+    """``int (*const)(Record)`` depends on ``Record`` as ``int (*)(Record)``
+    does, so a parameter's own ``const`` changes no role."""
+    assert _resolve_nested_type_names(f"int ({wrapper})(element::Record)") == [
+        "int",
+        "element::Record",
+    ]
+
+
 @pytest.mark.parametrize("wrapper", ["", "&", "const &"])
 def test_graph_keeps_the_owner_and_callback_field_signature(wrapper: str) -> None:
     assert _resolve_nested_type_names(

@@ -26,13 +26,14 @@ from ..model.export_entity_name import entity_name_components
 from ..model.source_contract_evidence import public_reachability
 from ..model.source_name_table import family_rows
 from .pattern_types import PatternTypes
+from .template_layouts import template_pattern
 from .template_surface import strip_template_args
 
 if TYPE_CHECKING:
     from ..model.change import Change
     from ..model.entities import RecordType
 
-__all__ = ["PatternSide", "class_pattern_changes", "pattern_bases"]
+__all__ = ["PatternSide", "class_pattern_changes"]
 
 SameType = Callable[[str, str], bool]
 
@@ -87,10 +88,6 @@ class PatternSide:
             return None
         record = self.types.get(name)
         return record if record is not None and record.is_template_pattern else None
-
-
-def pattern_bases(value: str) -> list[str]:
-    return [str(base) for base in json.loads(value)[0]]
 
 
 def _finding(
@@ -422,7 +419,7 @@ def _members(
     same: SameType,
 ) -> Iterator[Change]:
     old_facts, new_facts = json.loads(before), json.loads(after)
-    bases = pattern_bases(new.table.get(keys.TEMPLATE_CLASS + name, "[[], []]"))
+    bases = template_pattern(new.table.get(keys.TEMPLATE_CLASS + name, "[[], []]"))[0]
     # Names the class still offers, in whatever form.
     taken = {
         *_offered(after),

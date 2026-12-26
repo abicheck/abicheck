@@ -185,6 +185,52 @@ Read `docs/contribute/testing.md` "Generated ABI edit corpus coverage" first.
   `model/edit_model.py`, never invented in an operator; a class with no operator
   stays in the model as a reported gap.
 
+## The API goal
+
+Every edit class has an operator, a computed Lean row and a passing measured
+cell: `goal.py` joins the three, `tests/test_api_goal.py` holds them, and
+`docs/contribute/plans/abiforge-language-goal.md` states the goal. A new class
+or an edit of a class goes in `model/api_basis/<family>.py` and
+`formal/lean/AbiLean/ApiBasis/<Family>.lean`; state its two outcomes
+(`old_client`, `rebuilt`) from the language and ABI rules. Its client must
+name a declaration the edit changes and use the property it changes. A new
+rule of the Lean model also gets sibling pairs in `model/api_witnesses.py`,
+which gcc and clang judge (`python -m abiforge.run.api_witnesses`). Then
+regenerate:
+
+- `(cd formal/lean && lake env lean --run ApiBasisExport.lean > ../fixtures/api_basis.csv)`
+- `(cd formal/lean && lake env lean --run OverloadChoiceExport.lean > ../fixtures/overload_choice.csv)`
+  after a change of overload resolution in `ApiBasis/Function.lean`; `tests/test_api_basis_overload_choice.py` compiles those calls.
+- `(cd formal/lean && lake env lean --run ApiWitnessesExport.lean > ../fixtures/api_witnesses.csv)`
+- `python -m abiforge.run.api_goal measure abiforge/receipts/api_goal/<family>.json --family <family> --jobs 4`
+
+`python -m abiforge.run.api_goal report` prints the matrix and every gap. A
+receipt row is stale when its edit's text changes.
+
+Variants of each class (`model/api_variants/`, `AbiLean/ApiVariants/`,
+`variant_goal.py`) vary the operand type, position, scope, spelling and
+standard. After a change of the schedule or of those Lean files:
+
+- `python -m abiforge.run.api_variants schedule > /tmp/schedule.csv`
+- `(cd formal/lean && lake env lean --run ApiVariantsExport.lean /tmp/schedule.csv > ../fixtures/api_variants.csv)`
+- `python -m abiforge.run.api_variants measure ROWS.jsonl --only <class> --jobs 4`, then `receipts ROWS.jsonl`
+
+### Two edits in one release
+
+`model/edit_pairs.py` derives which two classes can interact; `pairs.py` joins
+the tracks; `tests/test_api_pairs.py` holds them. The edits are changes of one
+release held as data (`model/pairs/`), so any two compose. To add one:
+
+1. Write it in `model/pairs/edits_*.py` and, at the same place of the list, in
+   `formal/lean/AbiLean/ApiBasis/Pairs/Edits.lean`. When the client does not use
+   what it changes, add a line to `USES` (`base.py`) and to `lines`
+   (`Pairs/Stage.lean`). A changed client or base makes every receipt row stale.
+2. Say in `model/pairs/shows.py` what a report of it must name.
+3. `(cd formal/lean && lake env lean --run ApiPairsExport.lean > ../fixtures/api_pairs.csv)`
+4. `python -m abiforge.run.api_pairs measure --alone --stale --verify --jobs 4`
+
+`python -m abiforge.run.api_pairs report` prints the shares and the open pairs.
+
 ## Comparing tools
 
 `python -m abiforge.run.competitors OUT --select pilot` builds each selected

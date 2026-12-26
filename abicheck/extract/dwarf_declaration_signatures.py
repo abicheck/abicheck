@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -30,6 +31,7 @@ _TYPE_WRAPPERS = frozenset(
         "DW_TAG_typedef",
     }
 )
+_TYPE_NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
 _RECORD_TAGS = frozenset(
     {"DW_TAG_class_type", "DW_TAG_structure_type", "DW_TAG_union_type"}
 )
@@ -95,6 +97,28 @@ def capture_dwarf_function_signatures(
         for function in functions
         if is_binary_exported(function)
     }
+
+
+def capture_signature_typedefs(
+    functions: Iterable[Function],
+    variables: Iterable[Variable],
+    typedefs: Mapping[str, str],
+) -> dict[str, str]:
+    """The *typedefs* a captured signature names, also through another one.
+
+    Without them a slot that went from a typedef to the type it names reads as
+    another type once the header's own typedefs are left out."""
+    todo = [v.type for v in variables if is_binary_exported(v)]
+    for function in functions:
+        if is_binary_exported(function):
+            todo += [function.return_type, *(p.type for p in function.params)]
+    found: dict[str, str] = {}
+    while todo:
+        for name in _TYPE_NAME.findall(todo.pop()):
+            if name in typedefs and name not in found:
+                found[name] = typedefs[name]
+                todo.append(typedefs[name])
+    return found
 
 
 def capture_dwarf_variable_signatures(

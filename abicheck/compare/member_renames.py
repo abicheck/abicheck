@@ -55,6 +55,7 @@ def rename_change(
     after: str,
     *,
     path: str = "",
+    qualified_name: str | None = None,
     entity_id: EntityId | None = None,
 ) -> Change:
     """What a paired member reports; a reserved one that is put to use is fine."""
@@ -65,5 +66,6 @@ def rename_change(
         name=record,
         old=path + before,
         new=path + after,
+        qualified_name=qualified_name,
         entity_id=entity_id,
     )

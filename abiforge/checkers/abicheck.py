@@ -468,6 +468,7 @@ def _findings(result: DiffResult, contract: bool = False) -> tuple[Finding, ...]
             new_value=None if ch.new_value is None else str(ch.new_value),
             affected_symbols=tuple(ch.affected_symbols or ()),
             contract_relevance=_relevance(ch) if contract else None,
+            text=ch.description or "",
         )
         for ch in result.changes
     )

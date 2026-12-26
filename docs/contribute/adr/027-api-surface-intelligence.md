@@ -265,16 +265,20 @@ new subsystem:
 |------------|----------|-----------|
 | `PUBLIC_API_EXPOSES_STL_BY_VALUE` | `RISK` | Public function takes/returns a `std::` type by value across the boundary (notoriously ABI-fragile across toolchains; ties into ADR-020a build context). |
 | `POLYMORPHIC_TYPE_NON_VIRTUAL_DTOR` | `RISK` | A type with virtual methods (has vtable) used as a `FACTORY` return / base, but no virtual destructor — `delete` through base is UB. |
-| `OPAQUE_INVARIANT_BROKEN` | `BREAKING`; `RISK` for a definition that only became visible (amended 2026-12-25) | A type that was `OPAQUE_POINTER`/`PIMPL` in old gains a by-value public use in new (the opaqueness guarantee that callers relied on is gone), or its definition becomes visible. |
+| `OPAQUE_INVARIANT_BROKEN` | `RISK` (`BREAKING` until 2026-12-25, see below) | A type that was `OPAQUE_POINTER`/`PIMPL` in old gains a by-value public use in new (the opaqueness guarantee that callers relied on is gone). |
 | `HANDLE_TYPE_CHANGED` | `BREAKING` | A `HANDLE` typedef's underlying token type changed in a way callers can observe. |
 
-**Amendment (2026-12-25).** The first implementation raised `BREAKING` for a
-definition that only became visible, which is wider than this table said. No
-client of the old library could read a field or take the size of the type, in
-its binary or in its source, so nothing it did can stop working. The finding is
-kept, because the layout is now a promise for every later release, and it is
-graded `COMPATIBLE_WITH_RISK` (rule `opaque-definition-published`). A by-value
-public use stays `BREAKING`, whether or not the definition is visible.
+**Amendment (2026-12-25): losing opaqueness is a risk, not a break.** No
+client of the old release could take the size of the type, embed it, or read a
+member, because the header did not define it. Showing the definition therefore
+breaks no built client and no source: a program compiled against the old header
+runs, and its source compiles against the new one, with GCC and Clang
+(`used_opaque_record_defined` in the [API goal](../plans/abiforge-language-goal.md)).
+What is lost is the library's freedom to change the layout later, which is a
+risk. A function that starts to pass the type by value is still `BREAKING`
+through its own signature finding. The reverse edit, `TYPE_BECAME_OPAQUE`, is
+an `API_BREAK` for the same reason: a built client keeps the old size and
+offsets, and only source that needs the definition stops compiling.
 
 Single-snapshot anti-patterns (the `RISK` ones) are reported by
 `surface-report` (A1) and, at diff time, only when *newly introduced* (old

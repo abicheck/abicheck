@@ -48,10 +48,13 @@ from typing import TYPE_CHECKING
 from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.concept_constraint import (
     ASSERTION_INVENTORY,
     NATIVE_TEXT_CONSTRAINTS,
+    TEMPLATE_KEY_PREFIX,
     assertion_fingerprint_base,
+    bound_atom_base,
     classify_constraint_change,
     conjunctive_atoms,
     dependent_atom_base,
@@ -78,6 +81,7 @@ def _comparable_atoms(atoms: frozenset[str], other: frozenset[str]) -> frozenset
             parent := dependent_atom_base(base)
             or fold_atom_base(base)
             or parameter_atom_base(base)
+            or bound_atom_base(base)
         ) is not None:
             if parent in other:
                 atom = parent
@@ -108,9 +112,19 @@ def _diff_assertions(old: dict[str, str], new: dict[str, str]) -> list[Change]:
             value for key, value in after.items() if new_keys[key] in added_keys
         )
         if removed or added:
+            # A template asks more of its arguments, as a new requires-clause does.
+            # One that asks less takes every argument it took. An assertion
+            # elsewhere held for the header itself, so it says nothing of clients.
+            templated = _in_template(subject, old, new)
+            grade = None
+            if templated and not removed:
+                grade = Verdict.API_BREAK
+            elif templated and not added:
+                grade = Verdict.COMPATIBLE
             changes.append(
                 Change(
                     kind=ChangeKind.STATIC_ASSERT_CHANGED,
+                    effective_verdict=grade,
                     symbol=subject,
                     description=f"Compile-time assertion predicates changed in {subject}",
                     old_value="\n".join(removed) or None,
@@ -119,6 +133,16 @@ def _diff_assertions(old: dict[str, str], new: dict[str, str]) -> list[Change]:
                 )
             )
     return changes
+
+
+def _in_template(subject: str, old: dict[str, str], new: dict[str, str]) -> bool:
+    """Whether *subject* is a template on both sides, or a member of one."""
+    parts = subject.split("::")
+    owners = {"::".join(parts[:i]) for i in range(1, len(parts) + 1)}
+    return any(
+        TEMPLATE_KEY_PREFIX + owner in old and TEMPLATE_KEY_PREFIX + owner in new
+        for owner in owners
+    )
 
 
 def _comparable_assertion_keys(
@@ -286,6 +310,18 @@ def diff_concept_constraint_tables(
                     symbol=name,
                     description=f"Public concept removed: {name}",
                     old_value=old[key],
+                    **public_reachability(True),
+                )
+            )
+    for key in sorted(new.keys() - old.keys()):
+        kind_, name = split_table_key(key)
+        if kind_ == "concept":
+            changes.append(
+                Change(
+                    kind=ChangeKind.CONCEPT_ADDED,
+                    symbol=name,
+                    description=f"Public concept added: {name}",
+                    new_value=new[key],
                     **public_reachability(True),
                 )
             )

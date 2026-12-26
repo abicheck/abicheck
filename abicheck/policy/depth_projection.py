@@ -393,18 +393,14 @@ def _strip_header_and_above_evidence(
         snap.semantic_ir = None
         snap.declarations.types = []
         snap.declarations.enums = []
-        snap.declarations.typedefs = {}
-        # Sidecars keyed exactly like `typedefs` (model/snapshot.py's own
-        # `typedefs_qualified`/`typedef_entity_ids` docstring) -- clearing
-        # only `typedefs` left them standing, so a projected, non-DWARF-
-        # sourced snapshot's typedef *identity* facts survived on one side
-        # of a comparison the sibling entries above were specifically
-        # stripped to make symmetric, manufacturing a residual
-        # TYPEDEF_REMOVED/TYPEDEF_ADDED finding `diff_types._diff_typedefs`
-        # derives from these two dicts independently of `typedefs` itself
-        # (found via project_pair_to_depth's own joint-floor fix, which made
-        # the params/return_type asymmetry these two sidecars had been
-        # masking finally visible).
+        # A binary-only dump has the typedefs its debug signatures name.
+        debug = snap.declarations.debug_layout
+        snap.declarations.typedefs = dict(
+            (debug.signature_typedefs if debug is not None else None) or {}
+        )
+        # Sidecars keyed exactly like `typedefs`: left standing they gave one
+        # side of a pair typedef *identity* facts, from which
+        # `diff_types._diff_typedefs` read a typedef added or removed.
         snap.declarations.typedefs_qualified = {}
         snap.declarations.typedef_entity_ids = {}
 

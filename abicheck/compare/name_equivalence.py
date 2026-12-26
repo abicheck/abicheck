@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 
 from ..model.type_identifiers import IDENT_RE
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
-from .retained_contract import RetainedContract, fact_values
 from .declared_scopes import ScopeLookup, members_of, resolve_type, template_arguments
+from .retained_contract import RetainedContract, fact_values
 from .template_signature import accepts_every_call, decode_signatures
 from .type_map_pair import Side, TypeMap, TypeMapPair
 
