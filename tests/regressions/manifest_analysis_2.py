@@ -287,6 +287,27 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
     ),
     BugClass(
+        id="extraction.declared_language_linkage",
+        invariant=(
+            "The library decides under which name a function is recorded; it "
+            "must not overwrite which language linkage the header declares. A "
+            'header that gains or loses `extern "C"` beside an unchanged '
+            "library is a finding, graded by what a C++ client built before "
+            "and one built after can bind to. A header that never declared a "
+            "linkage, or was read as C, or a snapshot without the fact, is not."
+        ),
+        fixed_by=(2446,),
+        seed_tests=("tests/test_declared_language_linkage.py",),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("castxml", "clang"),
+            "form": ("single", "block", "guarded", "one_of_two", "cxx_header"),
+            "direction": ("lost", "gained"),
+            "new_library": ("c_name", "cxx_name", "both_names"),
+            "operands": ("live", "stored", "stored_without_the_fact"),
+        },
+    ),
+    BugClass(
         id="extraction.language_mode_export_evidence",
         invariant=(
             "Whole-TU C/C++ language-mode auto-detection must not rely on "

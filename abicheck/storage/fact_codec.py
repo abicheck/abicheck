@@ -260,6 +260,7 @@ def encode_fact_fields(d: dict[str, Any]) -> None:
         # Side-table fact (extension_facts._sync_final_member_functions).
         func_dict.pop("is_final", None)
         func_dict.pop("module_export", None)
+        func_dict.pop("declared_extern_c", None)
         for fact_key in _FUNCTION_FACT_KEYS:
             _encode_one(func_dict.get(fact_key))
         for param_dict in func_dict.get("params", []):

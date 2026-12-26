@@ -46,6 +46,7 @@ class FunctionSpelling:
     #: Per-parameter pack-index types; ``None`` leaves the parameters as built.
     param_pack_index_types: tuple[str | None, ...] | None
     entity_id: EntityId
+    declared_extern_c: bool | None
 
     def apply(self, fn: Function) -> Function:
         params = fn.params
@@ -59,6 +60,7 @@ class FunctionSpelling:
             fn,
             mangled=self.mangled,
             is_extern_c=self.is_extern_c,
+            declared_extern_c=self.declared_extern_c,
             is_noexcept=bool(noexcept),
             is_noexcept_fact=(
                 Fact.not_collected() if noexcept is None else Fact.present(noexcept)

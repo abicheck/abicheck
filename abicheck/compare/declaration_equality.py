@@ -45,6 +45,7 @@ _IDENTITY = frozenset(
         "entity_id", "ownership_fact", "visibility", "elf_visibility",
         "elf_binding", "elf_binding_fact", "declared_in_headers_fact",
         "in_public_contract_fact", "binary_exported_fact", "module_export",
+        "declared_extern_c",
     }
 )  # fmt: skip
 #: A deprecation only warns, and is compared for a type under its new name.

@@ -164,7 +164,7 @@
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
       "abicheck/extract/headers/castxml/friend_only_records.py": "ce4875f67a3819555790b61fd8bf4b5504f155c14f4d142ab315f8d7921df20d",
       "abicheck/extract/headers/castxml/function_type_cc.py": "a56c1e21daba84a209f38ada7ed8a01cd3e02fea7e0296371e0bb52ea33fd65d",
-      "abicheck/extract/headers/castxml/functions.py": "07ea3570d2a2174ca5ef392aeeaf94b07906c7f29d65beb72be0f1257b951f11",
+      "abicheck/extract/headers/castxml/functions.py": "0023bfbc262ba632b817f9e83ef230469754418d2891ea701998ed6b328d6c56",
       "abicheck/extract/headers/castxml/header_code.py": "57ab8ead8b2a0d21a3374862be90d388ecc0cfee50636a4874f465998bcacb70",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
       "abicheck/extract/headers/castxml/inline_variables.py": "521a45871bdf6b75b527d97fb6cb21cbf4b685748bf59fd630d65a87d3ab4359",
@@ -247,7 +247,7 @@
       "abicheck/extract/headers/clang/expr.py": "c51d33857f8c92cb9b8c9a174098023fbeb462caaef8369f4a4972827008d81a",
       "abicheck/extract/headers/clang/friend_template_grants.py": "d84e6d8278f988b3b170699a496981ab4051bb5ae12eda427eea354f1546f661",
       "abicheck/extract/headers/clang/function_template_defaults.py": "8b7230107e319541002d27a310706156a6461df05429329cb423f654fc7715be",
-      "abicheck/extract/headers/clang/functions.py": "0ef0d33bf0dfb58903fe119e5171c0de84a36b4af82dc528f4c8aaf77931ec83",
+      "abicheck/extract/headers/clang/functions.py": "3a2c4e835f51a273bd31cb9ab8b1d3283595e5885a0c47be44de3c48a429358a",
       "abicheck/extract/headers/clang/header_probes.py": "a8df65a767d648bfad1f8d4ee43fdb7d81a5467df001e1cc49963ea37635cc68",
       "abicheck/extract/headers/clang/i386_transport.py": "d66dd7f2746eb06a3b8094dda50fefb49c5157495002a01940c6f1b8d04fcdd1",
       "abicheck/extract/headers/clang/initializer_nodes.py": "139ad2b1f963d75538488c996edc1b211240fcd1f80b367765b1922dfca3dad0",
@@ -343,7 +343,7 @@
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
       "abicheck/extract/headers/gcc/gcc_facts.cc": "a669dd41237d8c56559ff6a616396da18bf217ccb834e8a2bfb2c21df5ea7e95",
       "abicheck/extract/headers/gcc/named_specializations.py": "680795668ce7da01a54ab5a4c2ed8f4578bcda5a0ddd4ad91572788f7d0793b1",
-      "abicheck/extract/headers/gcc/projection.py": "c34020757983e6545040f0a2a6b0406da3d9433c094a2842ad68f86bf24e7a14",
+      "abicheck/extract/headers/gcc/projection.py": "fdadba5b3661dd7187ee0704bcc9f65f7e670be7201df2745214f27b8066dc76",
       "abicheck/extract/headers/header_files.py": "fd89536c331ca2296c21d75fcbde717743d41cc7fb118e19606ef0bac1ac8288",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "d41e89e7fcf90404c9da86c378cb5da9547ebb4e2e08e814f2dda96676ad63d4",
@@ -452,10 +452,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "837a0e24aae4c807eac869f9954a3d92fbc864341c7115759eb5e22ee067883c",
+    "fingerprint": "04ec986a9e308e2b38f117e929ada565392937c1f9a4cd5870666c421cd44f55",
     "generation": 150,
     "pending_release": true,
-    "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records"
+    "reason": "functions record the language linkage their header declares (declared_extern_c)"
   },
   "resolver": {
     "files": {

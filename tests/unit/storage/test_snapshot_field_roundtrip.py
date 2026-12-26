@@ -564,7 +564,11 @@ def _build_case(
     leaf = _construct(cls, {fname: value})
     if cls is DwarfParameterSignature and fname == "record_by_value":
         leaf = dataclasses.replace(leaf, pointer_depth=0)
-    if cls is Function and fname in {"module_export", "resolved_pack_index_return"}:
+    if cls is Function and fname in {
+        "module_export",
+        "resolved_pack_index_return",
+        "declared_extern_c",
+    }:
         leaf.is_extern_c = True
     if cls.__name__ == "FieldInfo" and fname == "legacy_unit_bytes":
         # DWARF records a legacy storage unit only on a bit-field.
