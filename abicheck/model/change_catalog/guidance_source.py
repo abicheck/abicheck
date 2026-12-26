@@ -8,6 +8,16 @@ from .guidance_row import ConsumerAction as Do, GuidanceRow
 
 ROWS: tuple[GuidanceRow, ...] = (
     (
+        Do.CHANGE_SOURCE,
+        "Keep a header under the old name that includes the new one.",
+        ("public_header_removed",),
+    ),
+    (
+        Do.CHANGE_SOURCE,
+        "Keep the include, or announce which header clients must now name.",
+        ("public_include_removed", "foreign_include_removed"),
+    ),
+    (
         Do.CHECK_USAGE,
         "Hide the symbol, or declare it in a public header if it is meant to be API.",
         (
@@ -113,6 +123,16 @@ ROWS: tuple[GuidanceRow, ...] = (
             "declaration_identity_reconciled",
             "declaration_identity_reconciled_unresolved",
         ),
+    ),
+    (
+        Do.CHECK_USAGE,
+        "Compile a client that uses the macro against both headers and compare what it does; ask consumers to rebuild if the difference is meant.",
+        ("public_macro_expansion_changed",),
+    ),
+    (
+        Do.NONE,
+        "Nothing to fix: a new release has a new version number.",
+        ("public_macro_version_changed",),
     ),
     (
         Do.CHECK_USAGE,

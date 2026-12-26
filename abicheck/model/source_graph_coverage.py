@@ -63,6 +63,9 @@ __all__ = [
     "SOURCE_ABI_PASS",
     "graph_records_passes",
     "HEADER_BODY_ATTR",
+    "HEADER_BODY_HASH_ATTR",
+    "HEADER_BODY_RUNS_ATTR",
+    "HEADER_HELPER_HASH_ATTR",
     "HEADER_CALL_GRAPH_PASS",
     "HEADER_FULL_VISIBILITY_KINDS",
     "HEADER_INCLUDE_GRAPH_PASS",
@@ -247,10 +250,52 @@ HEADER_INLINE_BODIES = "header_inline_bodies"
 #: (ADR-077 D5). Read through :func:`bodies_seen`.
 HEADER_BODY_ATTR = "header_body"
 
+#: The fingerprint of such a body, ``"<as written>:<as compiled>"``. Absent for
+#: a body the pass does not compare. A node several functions share has
+#: :func:`joined_header_bodies`. Read through :func:`same_header_body`.
+HEADER_BODY_HASH_ATTR = "header_body_hash"
+
+#: The same for the body of a template or an instantiation, which is compared
+#: only as a part of a public body that calls it.
+HEADER_HELPER_HASH_ATTR = "header_helper_body_hash"
+
+#: The constructors and destructors a body runs, as :func:`joined_header_bodies`.
+#: No edge leads to them, and one of a private class may have no node.
+HEADER_BODY_RUNS_ATTR = "header_body_runs"
+
 L5_EDGE_KINDS: frozenset[str] = frozenset().union(*PASS_EDGE_KINDS.values())
 
 #: The kinds a header pass sees only inside a header-written body.
 _BODY_KINDS: frozenset[str] = frozenset({"DECL_CALLS_DECL", "DECL_REFERENCES_DECL"})
+
+
+def joined_header_bodies(bodies: Mapping[str, str]) -> str:
+    """One attribute for the bodies of several functions, by linkage name."""
+    return " ".join(f"{name}={body}" for name, body in sorted(bodies.items()))
+
+
+def same_header_body(before: str, after: str) -> bool:
+    """Whether two fingerprints are of one body: written or compiled alike. Of
+    several bodies, those of the functions both sides have."""
+    return not changed_header_bodies(before, after)
+
+
+def changed_header_bodies(before: str, after: str) -> list[str]:
+    """The functions of both sides whose body differs, by linkage name."""
+    left, right = _bodies(before), _bodies(after)
+    return sorted(
+        n
+        for n in left.keys() & right.keys()
+        if all(a != b for a, b in zip(left[n], right[n], strict=False))
+    )
+
+
+def _bodies(joined: str) -> dict[str, list[str]]:
+    found = {}
+    for item in joined.split(" "):
+        name, _, body = item.rpartition("=")
+        found[name] = body.split(":")
+    return found
 
 
 def pass_for_edge_kind(edge_kind: str) -> str | None:

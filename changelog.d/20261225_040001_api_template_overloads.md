@@ -1,0 +1,5 @@
+### Fixed
+
+- A template overload added beside a function template is reported (`overload_added`, or `func_added` in a set that was already overloaded), also when it repeats the old one with further defaulted parameters. A more specialized one can take over an existing call; the comparison read as no change.
+- A function template that gained only default arguments is `param_default_value_added`, unless another overload took the shorter calls, which can now be ambiguous (API break). One that gained a defaulted parameter, or a reference qualifier, changed its type: `header_only_function_params_changed` (API break), because `&f<int>` no longer converts.
+- A changed template parameter that the function's type does not name is reported (`template_parameter_list_changed`): `template <int N> int f()` to `template <unsigned N> int f()`, an added parameter nothing deduces, a removed one. For functions and classes it stays an API break unless the new constant type holds every value of the old one, which is a risk.

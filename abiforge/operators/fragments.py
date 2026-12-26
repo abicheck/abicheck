@@ -360,6 +360,7 @@ _UNION_OPS = (
         "bits: uint64_t -> double: same size and alignment, so no byte moves, "
         "but the member's declared type changes",
         construct="union",
+        edit_classes=("union/union_member_retyped_same_size",),
     ),
     _op(
         "union_member_retyped_same_size_back",
@@ -367,6 +368,7 @@ _UNION_OPS = (
         _u("uretype_back", _c(8), _U64),
         "bits: double -> uint64_t, the reverse retype",
         construct="union",
+        edit_classes=("union/union_member_retyped_same_size",),
     ),
     _op(
         "union_member_added_same_layout",
@@ -374,6 +376,7 @@ _UNION_OPS = (
         _u("uadd", _c(8), _U64, _REAL),
         "a double member joins char[8] and uint64_t: size and alignment unchanged",
         construct="union",
+        edit_classes=("union/union_member_added_absorbed",),
     ),
     _op(
         "union_member_raises_alignment",
@@ -382,6 +385,7 @@ _UNION_OPS = (
         "adding uint64_t beside char[8] raises the unpacked union alignment "
         "from 1 to 8 without growing the union; its enclosing record grows",
         construct="union",
+        edit_classes=("union/union_member_added_grows",),
     ),
     _op(
         "union_member_lowers_alignment",
@@ -390,6 +394,7 @@ _UNION_OPS = (
         "removing the sole uint64_t lowers the unpacked union alignment "
         "from 8 to 1 and moves both the union and the following word",
         construct="union",
+        edit_classes=("union/union_member_removed_shrinks",),
     ),
     _op(
         "union_member_removed_same_layout",
@@ -397,6 +402,7 @@ _UNION_OPS = (
         _u("uremove", _c(8), _U64),
         "the double member leaves: size and alignment unchanged",
         construct="union",
+        edit_classes=("union/union_member_removed_absorbed",),
     ),
     *(
         _op(
@@ -407,6 +413,11 @@ _UNION_OPS = (
             "only when the array crosses the 8-byte alignment unit (unpacked), "
             "and the enclosing record's trailing member moves with it",
             construct="union",
+            edit_classes=(
+                "union/union_member_resized"
+                if a % 8 == 0
+                else "union/union_member_retyped_same_size",
+            ),
         )
         for a, b in ((7, 8), (8, 9), (15, 16), (16, 17))
     ),
@@ -418,6 +429,11 @@ _UNION_OPS = (
             "three embedded union elements multiply a change in element stride "
             "at the trailing word; an extent change inside padding preserves its offset",
             construct="union",
+            edit_classes=(
+                "union/union_member_retyped_same_size"
+                if direction == "unchanged"
+                else "union/union_member_resized",
+            ),
         )
         for direction, fid, n in (
             ("grows", "ustride_grow", 9),
@@ -431,6 +447,7 @@ _UNION_OPS = (
         _u("uext_char", _c(9)),
         "a char-only union grows 8 -> 9 bytes: alignment stays 1",
         construct="union",
+        edit_classes=("union/union_member_resized",),
     ),
     _op(
         "union_rebuild_packed",
@@ -441,6 +458,7 @@ _UNION_OPS = (
         construct="union",
         rebuild=_with(pack=1),
         carrier=_BUILD_RECORD,
+        edit_classes=("union/union_packing_change",),
     ),
     _op(
         "union_rebuild_packed_alignment_only",
@@ -451,6 +469,7 @@ _UNION_OPS = (
         construct="union",
         rebuild=_with(pack=1),
         carrier=_BUILD_RECORD,
+        edit_classes=("union/union_packing_change",),
     ),
     _op(
         "union_rebuild_optimized",

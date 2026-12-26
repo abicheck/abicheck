@@ -29,7 +29,7 @@ from ..diff_helpers import make_change
 from ..model import source_contract_evidence as _contract
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.identity import InlineNamespace, Namespace, Record
+from ..model.identity import scope_names
 from ..model.qualified_name_split import enclosing_close_positions
 from ..model.snapshot import AbiSnapshot
 from ..model.template_default_table import (
@@ -75,12 +75,8 @@ def _fact_evaluated(old: AbiSnapshot, new: AbiSnapshot) -> set[tuple[str, str]]:
     for entity in (
         _function_pattern_groups(old).keys() & _function_pattern_groups(new).keys()
     ):
-        scope = [
-            segment.name
-            for segment in entity.scope
-            if isinstance(segment, (Namespace, Record, InlineNamespace))
-        ]
-        evaluated.add(("function", "::".join([*scope, entity.leaf_name])))
+        path = (*scope_names(entity.scope), entity.leaf_name)
+        evaluated.add(("function", "::".join(path)))
     return evaluated
 
 

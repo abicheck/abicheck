@@ -25,6 +25,7 @@ from ..model.canonical_type_spelling import (
 )
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.declarations import Function
 from ..model.identity import Namespace, Record
 from ..model.snapshot import AbiSnapshot
 from ..model.source_name_table import CANONICAL_TYPE
@@ -95,11 +96,31 @@ def _keyword_type(
     return builtin_canonical_spelling(value) if value else None
 
 
+def _sides(
+    change: Change, old: AbiSnapshot, new: AbiSnapshot
+) -> tuple[Function | None, Function | None]:
+    """The function of *change* on both sides. A constructor without a symbol is
+    keyed by its written parameters, so its other side can have another key: it
+    is the only constructor of the class that the first side does not have."""
+    maps = old.function_map, new.function_map
+    before, after = (functions.get(change.symbol) for functions in maps)
+    owner = synthetic_ctor_owner(change.symbol)
+    if owner is None or (before is None) == (after is None):
+        return before, after
+    here, there = maps if after is None else maps[::-1]
+    others = [
+        function
+        for key, function in there.items()
+        if key not in here and synthetic_ctor_owner(key) == owner
+    ]
+    other = others[0] if len(others) == 1 else None
+    return (before, other) if after is None else (other, after)
+
+
 def _reordered(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
     """Whether parameters of one type traded places. Every slot then keeps its
     type, and the change is still real: a caller's values reach other parameters."""
-    before = old.function_map.get(change.symbol)
-    after = new.function_map.get(change.symbol)
+    before, after = _sides(change, old, new)
     if before is None or after is None:
         return False
     return bool(
@@ -124,7 +145,7 @@ def _size_changed(
             if change.symbol in s.variable_map
         ]
     else:
-        functions = [s.function_map.get(change.symbol) for s in (old, new)]
+        functions = _sides(change, old, new)
         facts = [
             [f.return_type_abi_fact]
             if family == "result"
@@ -188,7 +209,9 @@ class _ConstructorSets:
         return bool(old - new), bool(new - old)
 
 
-def _constructor_respelled(change: Change, sets: _ConstructorSets) -> bool:
+def _constructor_respelled(
+    change: Change, sets: _ConstructorSets, old: AbiSnapshot, new: AbiSnapshot
+) -> bool:
     if change.kind is ChangeKind.OVERLOAD_SET_REROUTED:
         owner, _, leaf = change.symbol.rpartition("::")
         if not owner or leaf != owner.rpartition("::")[2].partition("<")[0]:
@@ -200,8 +223,14 @@ def _constructor_respelled(change: Change, sets: _ConstructorSets) -> bool:
     if owner_name is None:
         return False
     differing = sets.differing(owner_name)
-    if differing is None:
+    if differing is None or _reordered(change, old, new):
         return False
+    if change.kind is ChangeKind.FUNC_PARAMS_CHANGED:
+        return (
+            not any(differing)
+            and None not in _sides(change, old, new)
+            and not _size_changed(change, "parameters", old, new)
+        )
     # One spelling cannot be matched to one row, so every constructor of the
     # class on this side of the change must have its equal on the other side.
     return not differing[change.kind is ChangeKind.FUNC_ADDED]
@@ -222,7 +251,11 @@ def drop_same_type_respellings(
         if change.kind in _SYMBOL_SLOTS or change.kind in _NAMED_SLOTS:
             if _same_slot(change, old, new):
                 continue
-        elif change.kind in _KINDS and _constructor_respelled(change, sets):
+            if change.kind is ChangeKind.FUNC_PARAMS_CHANGED and (
+                _constructor_respelled(change, sets, old, new)
+            ):
+                continue
+        elif change.kind in _KINDS and _constructor_respelled(change, sets, old, new):
             continue
         kept.append(change)
     return kept

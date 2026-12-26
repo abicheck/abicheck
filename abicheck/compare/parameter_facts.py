@@ -59,6 +59,7 @@ from ..name_classification import (
     cv_qualifiers_only_differ,
     func_signature_cv_only_differ,
 )
+from .callable_pointee_cv import callable_pointer_levels, without_result_marker
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -515,8 +516,16 @@ def _pointee_qualifier_delta(
 ) -> _PointeeQualifierDelta | None:
     """Compare qualifiers for two spellings of the
     same indirection depth that differ only in cv; ``None`` otherwise."""
+    old, new = without_result_marker(old), without_result_marker(new)
     if not old or not new or old == new:
         return None
+    if not resolved_member_pointer and (
+        callable_levels := callable_pointer_levels(old, new)
+    ):
+        (was, levels), (now, _) = callable_levels
+        if was == now:
+            return None
+        return _PointeeQualifierDelta(now - was, was - now, levels)
     binds_converted_member_pointer = False
     if resolved_member_pointer:
         slot_old = member_pointer_value_cv(old)

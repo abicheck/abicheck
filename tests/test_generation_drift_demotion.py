@@ -266,17 +266,23 @@ def test_same_generation_respelling_stays_breaking() -> None:
 
 
 @pytest.mark.parametrize(
-    ("old_ret", "new_ret", "declares"),
-    [("int", "long", ()), ("Foo&", "Bar&", ("Foo", "Bar")), ("Thing*", "Thing&", ())],
+    ("old_ret", "new_ret", "declares", "verdict"),
+    [
+        ("int", "long", (), Verdict.BREAKING),
+        ("Foo&", "Bar&", ("Foo", "Bar"), Verdict.BREAKING),
+        ("Thing*", "Thing", (), Verdict.BREAKING),
+        # The call returns the same address, so only source notices.
+        ("Thing*", "Thing&", (), Verdict.API_BREAK),
+    ],
 )
 def test_cross_generation_real_type_change_stays_breaking(
-    old_ret: str, new_ret: str, declares: tuple[str, ...]
+    old_ret: str, new_ret: str, declares: tuple[str, ...], verdict: Verdict
 ) -> None:
     old = _loaded(_snapshot(old_ret, declares=declares), 5)
     result = compare(old, _snapshot(new_ret, declares=declares))
     finding = _return_finding(result)
     assert finding.modulation_rule != GENERATION_DRIFT_RULE
-    assert result.verdict is Verdict.BREAKING
+    assert result.verdict is verdict
 
 
 @pytest.mark.parametrize(

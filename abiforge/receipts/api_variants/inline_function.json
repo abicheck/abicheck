@@ -1,0 +1,86 @@
+{
+ "inline_function/constexpr_added": {
+  "digest": "e32c3e6f48a94095",
+  "instances": 6,
+  "measured": [
+   "inline_function/constexpr_added,-,inline_became_constexpr,-,inline_namespace,-,c++17"
+  ],
+  "open": {}
+ },
+ "inline_function/inline_added": {
+  "digest": "4d6231da42e8d051",
+  "instances": 49,
+  "measured": [
+   "inline_function/inline_added,char,-,pointee,global,typedef,c11",
+   "inline_function/inline_added,short,-,callback_parameter,global,direct,c23",
+   "inline_function/inline_added,ulong,-,referent,inline_namespace,direct,c++26",
+   "inline_function/inline_added,bool,-,pointee,global,direct,c17",
+   "inline_function/inline_added,char16,-,template_argument,inline_namespace,using,c++11",
+   "inline_function/inline_added,char32,-,plain,extern_c,macro,c++14",
+   "inline_function/inline_added,enum,-,referent,namespace,elaborated,c++11",
+   "inline_function/inline_added,ptr,-,plain,namespace,using,c++23",
+   "inline_function/inline_added,ref,-,plain,namespace,using,c++11",
+   "inline_function/inline_added,array,-,plain,global,typedef,c23"
+  ],
+  "open": {}
+ },
+ "inline_function/inline_body_changed": {
+  "digest": "9a447ff0770fa1f7",
+  "instances": 6,
+  "measured": [
+   "inline_function/inline_body_changed,-,inline_body_rescaled,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "inline_function/inline_body_refactored": {
+  "digest": "e3551815a140c748",
+  "instances": 6,
+  "measured": [
+   "inline_function/inline_body_refactored,-,inline_local_renamed,-,inline_namespace,-,c++17",
+   "inline_function/inline_body_refactored,-,inline_local_renamed,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "inline_function/inline_calls_new_export": {
+  "digest": "c6109591dd3b1407",
+  "instances": 6,
+  "measured": [
+   "inline_function/inline_calls_new_export,-,inline_started_new_call,-,namespace,-,c++23",
+   "inline_function/inline_calls_new_export,-,inline_started_new_call,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "inline_function/inline_removed": {
+  "digest": "167d45c401d36bba",
+  "instances": 49,
+  "measured": [
+   "inline_function/inline_removed,schar,-,plain,global,direct,c++17",
+   "inline_function/inline_removed,ushort,-,referent,namespace,using,c++11",
+   "inline_function/inline_removed,long,-,template_argument,namespace,macro,c++23",
+   "inline_function/inline_removed,bool,-,pointee,global,direct,c17",
+   "inline_function/inline_removed,char16,-,template_argument,inline_namespace,using,c++11",
+   "inline_function/inline_removed,char32,-,plain,extern_c,macro,c++14",
+   "inline_function/inline_removed,vector,-,pointee,global,typedef,c23",
+   "inline_function/inline_removed,ptr_const,-,template_argument,inline_namespace,macro,c++26",
+   "inline_function/inline_removed,handle,-,callback_parameter,global,typedef,c11",
+   "inline_function/inline_removed,nullptr,-,referent,extern_c,direct,c++17",
+   "inline_function/inline_removed,small,-,plain,global,macro,c11",
+   "inline_function/inline_removed,instance,-,referent,extern_c,elaborated,c++20"
+  ],
+  "open": {}
+ },
+ "inline_function/inline_signature_changed": {
+  "digest": "786dce26cb528fb7",
+  "instances": 49,
+  "measured": [
+   "inline_function/inline_signature_changed,uint,ulong,pointee,extern_c,using,c++20",
+   "inline_function/inline_signature_changed,bool,int,pointee,global,direct,c17",
+   "inline_function/inline_signature_changed,char8,char32,referent,namespace,using,c++20",
+   "inline_function/inline_signature_changed,uint128,ulong,callback_parameter,global,direct,c17",
+   "inline_function/inline_signature_changed,ptr_void,ptr,pointee,extern_c,direct,c++17",
+   "inline_function/inline_signature_changed,memfn,memobj,template_argument,inline_namespace,macro,c++26",
+   "inline_function/inline_signature_changed,nontrivial,small,pointee,inline_namespace,elaborated,c++14"
+  ],
+  "open": {}
+ }
+}

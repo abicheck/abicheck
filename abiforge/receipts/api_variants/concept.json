@@ -1,0 +1,18 @@
+{
+ "concept/concept_relaxed": {
+  "digest": "9913f11d64e8034d",
+  "instances": 3,
+  "measured": [
+   "concept/concept_relaxed,-,constraint_admits_more,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "concept/concept_tightened": {
+  "digest": "783297d24f76460c",
+  "instances": 3,
+  "measured": [
+   "concept/concept_tightened,-,concept_excludes_client_type,-,namespace,-,c++23"
+  ],
+  "open": {}
+ }
+}

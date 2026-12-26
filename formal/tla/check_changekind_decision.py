@@ -540,6 +540,13 @@ RESTATEMENTS: dict[tuple[str, str], str] = {
         "the public-surface reading of a typedef retarget, stated with its "
         "layout consequence"
     ),
+    ("public_macro_expansion_changed", "public_macro_removed"): (
+        "replay's sight of a macro whose name is a declaration now, refined by "
+        "the header tier's proof that the declaration does not take the old call"
+    ),
+    ("public_macro_expansion_changed", "public_macro_value_changed"): (
+        "the same sight, refined by the header tier's value of the declaration"
+    ),
     ("symbol_version_alias_changed", "symbol_moved_version_node"): (
         "an alias edit that, with the old node gone, is the move itself"
     ),

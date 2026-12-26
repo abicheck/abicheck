@@ -47,7 +47,7 @@
     },
     {
       "path": "abicheck/buildsource/call_graph.py",
-      "baseline_lines": 941,
+      "baseline_lines": 915,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -168,7 +168,7 @@
     },
     {
       "path": "abicheck/buildsource/source_diff.py",
-      "baseline_lines": 945,
+      "baseline_lines": 910,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -443,7 +443,7 @@
     },
     {
       "path": "abicheck/diff_filtering.py",
-      "baseline_lines": 966,
+      "baseline_lines": 950,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -465,7 +465,7 @@
     },
     {
       "path": "abicheck/diff_platform.py",
-      "baseline_lines": 1596,
+      "baseline_lines": 1534,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -487,7 +487,7 @@
     },
     {
       "path": "abicheck/diff_symbols.py",
-      "baseline_lines": 1244,
+      "baseline_lines": 1239,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -498,7 +498,7 @@
     },
     {
       "path": "abicheck/diff_templates.py",
-      "baseline_lines": 1274,
+      "baseline_lines": 1248,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -509,7 +509,7 @@
     },
     {
       "path": "abicheck/diff_types.py",
-      "baseline_lines": 1085,
+      "baseline_lines": 1060,
       "target": "compare",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -751,7 +751,7 @@
     },
     {
       "path": "abicheck/surface.py",
-      "baseline_lines": 1036,
+      "baseline_lines": 1032,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -1235,7 +1235,7 @@
     },
     {
       "path": "tests/test_diff_types_deep.py",
-      "baseline_lines": 1942,
+      "baseline_lines": 1920,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",

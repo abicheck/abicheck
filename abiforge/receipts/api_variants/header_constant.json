@@ -1,0 +1,140 @@
+{
+ "header_constant/function_macro_added": {
+  "digest": "7acf62077dbd27fc",
+  "instances": 9,
+  "measured": [
+   "header_constant/function_macro_added,-,function_macro_added_beside,-,global,-,c++11",
+   "header_constant/function_macro_added,-,function_macro_added_beside,-,global,-,c++26"
+  ],
+  "open": {}
+ },
+ "header_constant/function_macro_body_changed": {
+  "digest": "d4ac2e8d295dd720",
+  "instances": 9,
+  "measured": [
+   "header_constant/function_macro_body_changed,-,function_macro_factor_changed,-,global,-,c++26",
+   "header_constant/function_macro_body_changed,-,function_macro_factor_changed,-,global,-,c17"
+  ],
+  "open": {}
+ },
+ "header_constant/function_macro_removed": {
+  "digest": "feacd41cc1c9e601",
+  "instances": 9,
+  "measured": [
+   "header_constant/function_macro_removed,-,function_macro_dropped,-,global,-,c++17"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_added": {
+  "digest": "11c7f18f216fd886",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_added,-,macro_added_beside,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_became_constant": {
+  "digest": "f654c6845a9cacb3",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_became_constant,-,macro_became_enumerator,-,global,-,c17"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_became_function": {
+  "digest": "b0a1e8809143d902",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_became_function,-,function_macro_became_function,-,global,-,c++14",
+   "header_constant/macro_became_function,-,function_macro_became_function,-,global,-,c23"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_form_changed": {
+  "digest": "504c256544e6567a",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_form_changed,-,macro_became_function_like,-,global,-,c++17",
+   "header_constant/macro_form_changed,-,macro_became_function_like,-,global,-,c++26",
+   "header_constant/macro_form_changed,-,macro_became_function_like,-,global,-,c17"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_hides_declaration": {
+  "digest": "f9b8709b1fa3d0f4",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_hides_declaration,-,macro_redirects_function,-,global,-,c++17",
+   "header_constant/macro_hides_declaration,-,macro_redirects_function,-,global,-,c17",
+   "header_constant/macro_hides_declaration,-,macro_redirects_function,-,global,-,c23"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_removed": {
+  "digest": "4dec18898203efee",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_removed,-,macro_dropped,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_respelled": {
+  "digest": "979cd7340c8141bc",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_respelled,-,macro_written_as_expression,-,global,-,c++23"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_type_changed": {
+  "digest": "7c19977deed156b4",
+  "instances": 9,
+  "measured": [
+   "header_constant/macro_type_changed,-,macro_became_unsigned,-,global,-,c++23",
+   "header_constant/macro_type_changed,-,macro_became_unsigned,-,global,-,c23"
+  ],
+  "open": {}
+ },
+ "header_constant/macro_value_changed": {
+  "digest": "de16be043229dc29",
+  "instances": 232,
+  "measured": [
+   "header_constant/macro_value_changed,-,macro_capacity_raised,-,global,-,c++26",
+   "header_constant/macro_value_changed,schar,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,char,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,uchar,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,short,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,ushort,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,int,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,uint,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,long,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,ulong,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,llong,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,ullong,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c11",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c17",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c23",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++11",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++14",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++20",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++23",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++26",
+   "header_constant/macro_value_changed,wchar,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,char8,-,-,global,direct,c++20",
+   "header_constant/macro_value_changed,char16,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,char32,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,float,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,double,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,ldouble,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,int128,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,uint128,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,enum,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,enum_fixed,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,enum_class,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,ptr_void,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,handle,-,-,global,direct,c++17"
+  ],
+  "open": {}
+ }
+}

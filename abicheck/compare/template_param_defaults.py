@@ -36,7 +36,7 @@ from ..model.availability import FactStatus
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.evidence_status import ReachabilityState
-from ..model.identity import EntityId, InlineNamespace, Namespace, Record
+from ..model.identity import EntityId, scope_names
 from ..model.signature_token_scan import _split_top_level_commas
 from .fact_gate import both_facts_present
 from .template_surface import (
@@ -211,12 +211,7 @@ def detect_function_template_param_default_changed(
         old_decls, new_decls = old_groups[key], new_groups[key]
         # The identity carries the namespace/record path and the leaf name, so
         # the qualified name needs no demangled spelling (a pattern has none).
-        scope_names = [
-            segment.name
-            for segment in key.scope
-            if isinstance(segment, (Namespace, Record, InlineNamespace))
-        ]
-        qname = "::".join([*scope_names, key.leaf_name])
+        qname = "::".join([*scope_names(key.scope), key.leaf_name])
         if not both_facts_present(
             old_decls[0], new_decls[0], "template_param_defaults", qname
         ):

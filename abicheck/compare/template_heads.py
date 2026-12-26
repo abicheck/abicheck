@@ -1,147 +1,165 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare what a function template declares beside its types.
+"""Compare the template parameter lists of templates, functions included.
 
-A template has no symbol, so its attributes and the overloads its default
-arguments collide with are read from the ``template-head`` rows of
-``AbiSnapshot.cxx_source_names``. A side without the row for a template proves
-nothing about it, and nothing is reported.
+A function's type does not name every template parameter. ``f<-1>()`` stops
+compiling when ``template <int N> int f()`` takes an ``unsigned``, and every
+call does when the template gains a parameter nothing deduces, with the same
+``int ()`` on both sides.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import NamedTuple
 
-from ..diff_helpers import make_change
 from ..model import source_name_table as keys
+from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
+from .scope_names import finding
+from .template_parameters import parameter_list_change
 
-if TYPE_CHECKING:
-    from ..model.change import Change
+__all__ = [
+    "Head",
+    "function_head_changes",
+    "function_heads",
+]
 
-#: ``(return type, parameters, qualifiers)``; a defaulted parameter ends in ``=``.
-_Signature = tuple[str, tuple[str, ...], str]
+
+class Head(NamedTuple):
+    parameters: tuple[str, ...]
+    flags: frozenset[str]
 
 
-def _finding(kind: ChangeKind, name: str, detail: str, **kwargs: Any) -> Change:
-    return make_change(
-        kind,
-        symbol=name,
-        name=name,
-        detail=detail,
-        description=detail,
-        qualified_name=name,
-        **kwargs,
+def function_heads(value: str | None) -> dict[str, list[Head]]:
+    """A ``TEMPLATE_HEAD`` row: per parameter list, the templates that have it."""
+    return {
+        signature: [Head(tuple(p), frozenset(f)) for p, f in heads]
+        for signature, heads in json.loads(value or "{}").items()
+    }
+
+
+def _spelled(name: str, signature: str, head: Head) -> str:
+    return f"template <{', '.join(head.parameters)}> {name}{signature}"
+
+
+def _parameters_differ(
+    display: str, signature: str, old: Head, new: Head
+) -> Change | None:
+    before, now = list(old.parameters), list(new.parameters)
+    difference = parameter_list_change(before, now)
+    # The function's type is the same, so nothing deduces one it gained.
+    mandatory = keys.mandatory_parameters(now[len(before) :])
+    if not mandatory and not any(difference):
+        return None
+    spelled = [_spelled(display, signature, head) for head in (old, new)]
+    change = finding(
+        ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED,
+        display,
+        f"Template parameters of {display} changed: {spelled[0]} -> {spelled[1]}",
+        *spelled,
+    )
+    if not mandatory and not difference.breaks:
+        change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
+        change.modulation_rule = "template_parameter_list_changed.constant_type"
+        change.modulation_reason = (
+            "Only the type of a constant parameter changed, and the new one holds "
+            "every value of the old."
+        )
+    return change
+
+
+def _lost_static(display: str, signature: str, old: Head, new: Head) -> Change:
+    was, now = (
+        ("static " if "static" in head.flags else "") + display + signature
+        for head in (old, new)
+    )
+    return finding(
+        ChangeKind.HEADER_ONLY_FUNCTION_PARAMS_CHANGED,
+        display,
+        f"Template member function changed between static and not: {was} -> {now}",
+        was,
+        now,
     )
 
 
-def _types(parameters: tuple[str, ...]) -> list[str]:
-    return [keys.split_parameter(p)[0] for p in parameters]
+def _same_type_added(
+    display: str, signature: str, old: list[Head], added: list[Head]
+) -> Change:
+    text = "; ".join(_spelled(display, signature, head) for head in added)
+    change = finding(
+        ChangeKind.OVERLOAD_ADDED,
+        display,
+        f"Template overload added to {display}: {text}",
+        "; ".join(_spelled(display, signature, head) for head in old),
+        text,
+    )
+    if any(
+        not head.flags & {"constrained"}
+        and any(not other.flags & {"constrained"} for other in old)
+        for head in added
+    ):
+        change.effective_verdict = Verdict.API_BREAK
+        change.modulation_rule = "overload_added.same_function_type"
+        change.modulation_reason = (
+            "Both templates have one function type and no constraint, so nothing "
+            "ranks them: a call that both accept is ambiguous."
+        )
+    return change
 
 
-def _head(name: str, signature: _Signature) -> str:
-    _, parameters, qualifiers = signature
-    written = ", ".join(_types(parameters))
-    return f"{name}({written}){' ' + qualifiers if qualifiers else ''}"
-
-
-def _signatures(value: str) -> list[_Signature]:
-    return [(str(r), tuple(map(str, p)), str(q)) for r, p, q in json.loads(value)]
-
-
-def _attributes(value: str) -> set[str]:
-    return set(json.loads(value)["attributes"])
-
-
-def _call_counts(signature: _Signature) -> range:
-    required = len(signature[1])
-    while required and keys.split_parameter(signature[1][required - 1])[1]:
-        required -= 1
-    return range(required, len(signature[1]) + 1)
-
-
-def _same_call(a: _Signature, b: _Signature, count: int) -> bool:
-    """Whether a call with *count* arguments deduces and binds both alike."""
-    return (
-        a[2] == b[2]
-        and count in _call_counts(a)
-        and count in _call_counts(b)
-        and _types(a[1][:count]) == _types(b[1][:count])
+def _lost_noexcept(display: str, signature: str) -> Change:
+    return finding(
+        ChangeKind.FUNC_NOEXCEPT_REMOVED,
+        display,
+        f"noexcept specifier removed: template function {display}{signature}",
+        "noexcept",
+        None,
     )
 
 
-def _unconstrained(name: str, signature: _Signature, heads: Mapping[str, str]) -> bool:
-    """Whether nothing but the call's arguments can rule the template out.
+def function_head_changes(
+    old: Mapping[str, str], new: Mapping[str, str], recorded: frozenset[str]
+) -> Iterator[Change]:
+    """The findings for overloads whose function type both sides declare.
 
-    A constraint, a defaulted template parameter, a dependent default parameter
-    and a computed return type can each remove it from the overload set.
+    A function in *recorded* has a record that states whether it is static.
+    Constraints are compared by ``concept_constraints``.
     """
-    head = heads.get(_head(name, signature))
-    if head is None or json.loads(head)["constrained"]:
-        return False
-    spelled = (signature[0], *(p for p in signature[1] if keys.split_parameter(p)[1]))
-    return not any("type-param" in s and ("<" in s or "::" in s) for s in spelled)
-
-
-def _collisions(
-    name: str, before: str, after: str, heads: Mapping[str, str]
-) -> Iterator[Change]:
-    old_set, new_set = _signatures(before), _signatures(after)
-    kept = [s for s in old_set if s in new_set]
-    for added in (s for s in new_set if s not in old_set):
-        for old in kept:
-            if old[0] != added[0] or not (
-                _unconstrained(name, old, heads) and _unconstrained(name, added, heads)
+    before, after = (keys.family_rows(t, keys.TEMPLATE_HEAD) for t in (old, new))
+    for name in sorted(before.keys() & after.keys()):
+        if before[name] == after[name]:
+            continue
+        owner, _, leaf = name.rpartition("::")
+        constructor = leaf == keys.CONSTRUCTOR
+        display = f"{owner}::{owner.rpartition('::')[2]}" if constructor else name
+        was, now = function_heads(before[name]), function_heads(after[name])
+        for signature in sorted(was.keys() & now.keys()):
+            gone = [head for head in was[signature] if head not in now[signature]]
+            come = [head for head in now[signature] if head not in was[signature]]
+            if not gone and come:
+                yield _same_type_added(display, signature, was[signature], come)
+            if name not in recorded and all(
+                "noexcept" in head.flags for head in was[signature]
             ):
-                continue
-            counts = [
-                n
-                for n in _call_counts(old)
-                if _same_call(old, added, n)
-                and not any(_same_call(old, s, n) for s in old_set if s != old)
-            ]
-            if not counts:
-                continue
-            yield _finding(
-                ChangeKind.OVERLOAD_AMBIGUITY_INTRODUCED,
-                name,
-                f"A call of template {name} with {counts[-1]} argument(s) now "
-                f"matches both {_head(name, old)} and {_head(name, added)}",
-                old=_head(name, old),
-                new=_head(name, added),
-                effective_verdict=Verdict.API_BREAK,
-                modulation_rule="overload_ambiguity.default_arguments",
-                modulation_reason="Every call with these arguments matches both "
-                "overloads: one of them has defaults for the rest.",
-            )
-            break
-
-
-def template_head_changes(
-    old: Mapping[str, str], new: Mapping[str, str]
-) -> Iterator[Change]:
-    """Attributes and new ambiguities of the templates both tables declare."""
-    before = keys.family_rows(old, keys.TEMPLATE_HEAD)
-    after = keys.family_rows(new, keys.TEMPLATE_HEAD)
-    for head in sorted(before.keys() & after.keys()):
-        had, has = _attributes(before[head]), _attributes(after[head])
-        if gained := ", ".join(sorted(has - had)):
-            yield _finding(
-                ChangeKind.FUNC_CONTRACT_ATTRIBUTE_ADDED,
-                head,
-                f"Template {head} gained contract attribute(s): {gained}",
-                new=gained,
-            )
-        if lost := ", ".join(sorted(had - has)):
-            yield _finding(
-                ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED,
-                head,
-                f"Template {head} lost contract attribute(s): {lost}",
-                old=lost,
-            )
-    functions = keys.family_rows(new, keys.TEMPLATE_FUNCTION)
-    for name, value in sorted(keys.family_rows(old, keys.TEMPLATE_FUNCTION).items()):
-        if functions.get(name, value) != value:
-            yield from _collisions(name, value, functions[name], after)
+                if not any(
+                    {"noexcept", "noexcept?"} & head.flags for head in now[signature]
+                ):
+                    yield _lost_noexcept(display, signature)
+            for head in gone:
+                # Of several candidates, the one that keeps the most counts.
+                changes = [
+                    _parameters_differ(display, signature, head, other)
+                    for other in now[signature]
+                ]
+                differing = [change for change in changes if change is not None]
+                if len(differing) == len(changes):
+                    yield next(
+                        (c for c in differing if c.effective_verdict), differing[0]
+                    )
+                elif name not in recorded and all(
+                    ("static" in head.flags) != ("static" in other.flags)
+                    for other in now[signature]
+                ):
+                    yield _lost_static(display, signature, head, now[signature][0])

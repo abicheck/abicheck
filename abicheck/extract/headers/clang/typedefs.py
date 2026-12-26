@@ -34,6 +34,7 @@ from ....model.fundamental_type import is_fundamental_type_spelling
 from ...builtin_abi import builtin_type_fact
 from ..pack_index_returns import AliasReturnModifier, PackIndexReturn, ReturnIndirection
 from .ast_inner import ast_inner
+from .base_resolution import resolver_for
 from .callable_alias_types import named_type_declarations, record_alias_target_id
 from .context import _Decl, is_builtin_file
 from .qualifiers import desugared_qualtype
@@ -59,6 +60,8 @@ class TypedefSource(Protocol):
     def _typedefs(self) -> Sequence[_Decl]: ...
 
     def _qualified(self, entry: _Decl) -> str: ...
+
+    def _base_lookup_index(self) -> dict[str, dict[str, Any]]: ...
 
 
 def typedef_underlying(node: dict[str, Any]) -> str:
@@ -269,7 +272,9 @@ def declared_typedef_facts(
 
     :func:`typedef_abi_facts` keeps only the typedefs that have a fact; a
     name lookup needs the others too, so a nearer typedef without a fact
-    shadows an outer same-named one that has one.
+    shadows an outer same-named one that has one. A class also answers for the
+    typedefs of its bases, which lookup finds before an enclosing scope's
+    ([class.member.lookup]).
     """
     out: dict[str, Fact[AbiFundamental] | None] = {}
     for entry in parser._typedefs:
@@ -278,4 +283,36 @@ def declared_typedef_facts(
         out[parser._qualified(entry)] = builtin_type_fact(
             desugared_qualtype(entry.node), parser.builtin_abi
         )
+    _add_inherited(out, parser._base_lookup_index())
     return out
+
+
+def _add_inherited(
+    facts: dict[str, Fact[AbiFundamental] | None],
+    records: dict[str, dict[str, Any]],
+) -> None:
+    """Add each class's inherited typedefs under the class's own name."""
+    members: dict[str, dict[str, Fact[AbiFundamental] | None]] = {}
+    for key, fact in facts.items():
+        owner, _, name = key.rpartition("::")
+        if owner in records:
+            members.setdefault(owner, {})[name] = fact
+    if not members:
+        return
+    resolver = resolver_for(records)
+    waiting = list(reversed(records))
+    bases: dict[str, list[str]] = {}
+    while waiting:
+        key = waiting[-1]
+        if key not in bases:
+            # The bases first; each class is opened once.
+            named = (resolver.resolve(b, key) for b in records[key].get("bases") or ())
+            bases[key] = [base for base in named if base]
+            waiting.extend(base for base in bases[key] if base not in bases)
+            continue
+        waiting.pop()
+        for base in bases[key]:
+            for name, fact in list(members.get(base, {}).items()):
+                own = members.setdefault(key, {})
+                if name not in own:
+                    own[name] = facts[f"{key}::{name}"] = fact

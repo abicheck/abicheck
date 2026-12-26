@@ -29,6 +29,7 @@ import AbiLean.ConditionalBranches
 import AbiLean.CoroutineBodies
 import AbiLean.OverloadUpgrade
 import AbiLean.CallSiteUpgrade
+import AbiLean.ApiBasis
 
 import AbiLean.ParameterInteractions
 import AbiLean.PackIndexing
@@ -125,3 +126,4 @@ import AbiLean.SyclLaunch
 import AbiLean.SyclDeviceInterface
 import AbiLean.SyclEvolution
 import AbiLean.ScalarSlot
+import AbiLean.ApiVariants.Rows

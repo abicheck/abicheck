@@ -48,14 +48,14 @@ from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING
 
-from abicheck.compare.overload_signature import format_overload_key, overload_keys
+from abicheck.compare.overload_signature import format_overload_key
 
 from .compare import instantiation_replacement as ir
 from .compare.naming_conventions import (
     _INTERNAL_TEMPLATE_NAMESPACES as _INTERNAL_TEMPLATE_NAMESPACES,
     INTERNAL_TEMPLATE_LEAK,
 )
-from .compare.overload_set_key import function_overload_set_key
+from .compare.overload_rerouting import rerouted_overload_sets
 from .compare.template_pattern_arity import (
     detect_mandatory_template_param_added,
 )
@@ -79,6 +79,7 @@ from .diff_helpers import make_change
 from .model.castxml_spelling_artifacts import has_unresolved_component
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.change_catalog.registry import Verdict
 from .model.evidence_status import ReachabilityState
 from .model.execution_cache import memoized
 from .model.graph_identity import _normalize_graph_identity
@@ -87,7 +88,7 @@ from .model.source_contract_evidence import (
     has_observed_source_contract_evidence,
     public_reachability,
 )
-from .model.surface_facts import is_public_export
+from .model.surface_facts import is_export_confirmed_absent, is_public_export
 
 if TYPE_CHECKING:
     from .model import AbiSnapshot, Function, Variable
@@ -773,6 +774,11 @@ def detect_cpo_kind_changed(
     new_funcs = _func_names(new, new_fs)
     new_vars = _var_names(new, new_vs)
 
+    # A header-only function is compiled into every client that calls it, so only
+    # a rebuild meets the object that took its name.
+    exported = _func_names(
+        old, [f for f in old_fs if not is_export_confirmed_absent(f)]
+    )
     changes: list[Change] = []
 
     # ADR-044 D1 (Codex review): _func_names/_var_names above both filter to
@@ -796,6 +802,7 @@ def detect_cpo_kind_changed(
                 # Polymorphic: the *new* side is stated, since the finding's
                 # point is what a call site must bind against now.
                 entity_discriminator="variable",
+                effective_verdict=None if name in exported else Verdict.API_BREAK,
                 public_reachable=True,
                 reachability_state=ReachabilityState.PROVEN_REACHABLE,
                 reachability_kind="direct_public_symbol",
@@ -841,42 +848,16 @@ def detect_overload_set_rerouted(
     overload (silent re-routing).
     """
 
-    def _by_stem(snap: AbiSnapshot, funcs: list[Function]) -> dict[str, list[Function]]:
-        name_of = qualified_name_lookup(snap)
-        out: dict[str, list[Function]] = defaultdict(list)
-        for f in funcs:
-            out[function_overload_set_key(f, name_of(f))].append(f)
-        return out
-
-    old_by_stem, new_by_stem = (
-        _by_stem(snap, funcs)
-        for snap, funcs in zip(
-            (old, new), reconciled_public_functions(old, new), strict=True
-        )
-    )
-
     changes: list[Change] = []
-    for stem in sorted(set(old_by_stem) & set(new_by_stem)):
-        # Export-table stubs carry no params: key them on their mangling.
-        old_sigs, new_sigs = overload_keys(old_by_stem[stem], new_by_stem[stem])
-        removed = old_sigs - new_sigs
-        added = new_sigs - old_sigs
-        if not (removed and added):
-            continue
-        # Re-routing needs a real overload set: two or more overloads on some
-        # side. 1->1 is a signature change (FUNC_PARAMS_CHANGED) and C has no
-        # overloading. Count Function entries so cv/ref-only overloads, which
-        # share a parameter-type tuple, are not under-counted.
-        if len(old_by_stem[stem]) < 2 and len(new_by_stem[stem]) < 2:
-            continue
+    for found in rerouted_overload_sets(old, new):
         changes.append(
             make_change(
                 ChangeKind.OVERLOAD_SET_REROUTED,
-                symbol=stem,
-                name=stem,
-                detail=f"{len(removed)} overload(s) removed and {len(added)} added in the same revision",
-                old_value=str(sorted(format_overload_key(k) for k in old_sigs)),
-                new_value=str(sorted(format_overload_key(k) for k in new_sigs)),
+                symbol=found.stem,
+                name=found.stem,
+                detail=f"{found.removed} overload(s) removed and {found.added} added in the same revision",
+                old_value=str(sorted(format_overload_key(k) for k in found.old)),
+                new_value=str(sorted(format_overload_key(k) for k in found.new)),
                 # ADR-044 D1 (Codex review): _by_stem above filters to
                 # Visibility.PUBLIC, so this finding's mere existence already
                 # proves its subject is public — same reliable-signal tagging as

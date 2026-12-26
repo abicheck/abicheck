@@ -159,6 +159,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         expected=frozenset({"INLINE_NAMESPACE_VERSION_BUMPED"}),
         # A source-namespace fact: abicheck reads it from declarations (DWARF
         # or headers), never from a bare export table (in_source_declaration_index).
+        edit_classes=("inline_namespace/inline_namespace_bumped",),
     ),
     _op(
         "experimental_api_graduated",
@@ -382,6 +383,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="API_BREAK",
         verdict_max="API_BREAK",
         **_HEADERS,
+        edit_classes=("using_declaration/using_removed",),
     ),
     _op(
         "unnamed_type_api_added",
@@ -412,6 +414,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="COMPATIBLE",
         verdict_max=None,
         **_HEADERS,
+        edit_classes=("inline_function/inline_body_refactored",),
     ),
     _op(
         "cpu_dispatch_variants_dropped",
@@ -441,12 +444,11 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "handle_typedef_retargeted",
         "k.hnd",
         _replace("k.hnd", ("typedef KHC* khandle;", "typedef void* khandle;")),
-        "the opaque handle now names void*: the pointer is the same size, but "
-        "code that used khandle as a KHC* no longer compiles, and the library "
-        "may now hand out something that is not a KHC",
+        "the opaque handle now names void*: the pointer and its symbol are the "
+        "same, but code that uses khandle as a KHC* no longer compiles",
         expected=frozenset({"HANDLE_TYPE_CHANGED"}),
         verdict_min="API_BREAK",
-        verdict_max=None,
+        verdict_max="API_BREAK",
         **_HEADERS,
         edit_classes=("typedef/retarget_pointee",),
     ),
@@ -463,7 +465,7 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         "so its layout becomes part of the contract",
         expected=frozenset({"OPAQUE_INVARIANT_BROKEN"}),
         verdict_min="COMPATIBLE",
-        verdict_max=None,
+        verdict_max="COMPATIBLE_WITH_RISK",
         **_HEADERS,
         edit_classes=("struct/record_defined",),
     ),

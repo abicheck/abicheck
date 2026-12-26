@@ -38,12 +38,13 @@ one: ``S(int)`` next to ``S(const int &)`` was already ambiguous) and the same
 type, or a reference to it, at every other position -- or that could win
 (``initializer_list``) withdraws the witness too.
 
-A second shape is not conditional. When the shorter form of one overload is
-another overload's whole list -- ``f(int)`` joined by ``f(int, opts = {})`` --
-every call that passes exactly the shared parameters binds both identically
-([over.match.best]), and no caller has to write anything unusual to meet it.
-:func:`_default_collision` finds the argument count, and the finding is graded
-as an API break.
+Default arguments give a second witness that needs no ``{}``. After
+``f(int, int = 0)`` joins ``f(int)``, ``f(3)`` has two exact matches, and a
+default argument or an ellipsis that no argument uses does not take part in the
+ranking ([over.match.best]). When every call that passes those arguments stops
+compiling, it is an API break; when only some do, or a type is not resolved, it
+is a risk (``overload_exact_match``). It also covers an overload that both sides
+have and that gained the default.
 """
 
 from __future__ import annotations
@@ -52,23 +53,29 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from ..detector_registry import registry
-from ..diff_cxx_rules import itanium_qualified_name
-from ..diff_helpers import make_change
+from ..diff_helpers import depth_aware_bare_name, make_change
 from ..model.availability import FactStatus
 from ..model.callback_noexcept import rvalue_std_function
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
-from ..model.execution_cache import memoized
 from ..model.snapshot_reliability import both_header_aware
-from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
+from .callable_keys import CTOR_LEAF, callable_key
+from .overload_exact_match import Tie, tie_of
+from .pattern_parameter_defaults import with_pattern_defaults
 from .public_surface import reconciled_function_surfaces
+from .slot_types import SlotTypes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot, Function, Param
     from ..model.change import Change
 
-__all__ = ["callable_key", "is_scalar_type", "ambiguity_witness"]
+__all__ = [
+    "ambiguity_witness",
+    "callable_key",
+    "is_scalar_type",
+    "resolved_spelling",
+]
 
 _ARITHMETIC = frozenset(
     {
@@ -85,28 +92,13 @@ _ARITHMETIC = frozenset(
     }
 )  # fmt: skip
 _CV = frozenset({"const", "volatile"})
-_CTOR_LEAF = "{ctor}"
 _MAX_TYPEDEF_HOPS = 8
-
-
-def callable_key(f: Function) -> str | None:
-    """Scope-qualified identity of *f*'s overload set (``ns::C::{ctor}`` for a
-    constructor, synthetic header-only keys included); ``None`` for a C name."""
-    return _callable_key(f.mangled)
-
-
-@memoized(maxsize=16384)
-def _callable_key(mangled: str) -> str | None:
-    owner = synthetic_ctor_owner(mangled)
-    if owner is not None:
-        return f"{owner}::{_CTOR_LEAF}"
-    return itanium_qualified_name(mangled)
 
 
 def _display(key: str) -> str:
     """*key* as a caller spells the callable (``ns::C`` for a constructor)."""
     scope, _, leaf = key.rpartition("::")
-    return scope if leaf == _CTOR_LEAF else key
+    return scope if leaf == CTOR_LEAF else key
 
 
 def _top_level(spelling: str) -> str:
@@ -136,7 +128,7 @@ def _strip_cv(spelling: str) -> str:
     return " ".join(tokens)
 
 
-def _resolve(spelling: str, typedefs: Mapping[str, str]) -> str:
+def resolved_spelling(spelling: str, typedefs: Mapping[str, str]) -> str:
     current = canonicalize_type_name(spelling).strip()
     for _ in range(_MAX_TYPEDEF_HOPS):
         bare = _strip_cv(current)
@@ -153,7 +145,7 @@ def is_scalar_type(
     """Whether a parameter of type *spelling* is a scalar ``{}`` converts to by
     identity: arithmetic, enum, object/function pointer, pointer-to-member.
     References and class types are not (their conversions rank differently)."""
-    resolved = _resolve(spelling, typedefs)
+    resolved = resolved_spelling(spelling, typedefs)
     top = _top_level(resolved)
     if "&" in top:
         return False
@@ -187,7 +179,9 @@ def _witness_argument(
 ) -> str | None:
     """The argument for one position: the parameter's own name when both
     sides take the same type, ``{}`` when both take a scalar, else ``None``."""
-    if _resolve(p_old.type, typedefs) == _resolve(p_new.type, typedefs):
+    if resolved_spelling(p_old.type, typedefs) == resolved_spelling(
+        p_new.type, typedefs
+    ):
         return p_old.name or "_"
     both_scalar = is_scalar_type(p_old.type, typedefs, enums) and is_scalar_type(
         p_new.type, typedefs, enums
@@ -225,48 +219,53 @@ def _witness_args(
     return [a for a in args if a is not None] if None not in args else None
 
 
-def _call_counts(f: Function) -> range:
-    """The argument counts that a call of *f* can have."""
-    required = len(f.params)
-    while required and f.params[required - 1].default is not None:
-        required -= 1
-    return range(required, len(f.params) + 1)
+def _required(f: Function) -> int:
+    """How many arguments a call must pass."""
+    count = len(f.params)
+    while count and f.params[count - 1].default is not None:
+        count -= 1
+    return count
 
 
-def _same_call(
-    a: Function, b: Function, count: int, typedefs: Mapping[str, str]
-) -> bool:
-    """Whether a call with *count* arguments binds *a* and *b* identically."""
-    return (
-        not (a.is_variadic or b.is_variadic)
-        and a.name == b.name
-        and _same_object_shape(a, b)
-        and count in _call_counts(a)
-        and count in _call_counts(b)
-        and all(
-            _resolve(p.type, typedefs) == _resolve(q.type, typedefs)
-            for p, q in zip(a.params[:count], b.params[:count], strict=True)
-        )
-    )
+def _passed(spelling: str, typedefs: Mapping[str, str]) -> str:
+    """The type of the argument that a parameter matches exactly.
+
+    ``T`` and ``const T &`` take the same argument equally well. A ``const``
+    behind a pointer or another reference is part of the type and ranks."""
+    text = canonicalize_type_name(spelling).strip()
+    declarators = [c for c in _top_level(text) if c in "*&"]
+    if declarators == ["&"] and "const" in text.split():
+        return resolved_spelling(_strip_reference(text), typedefs)
+    if declarators:
+        return " ".join(text.split())
+    return resolved_spelling(text, typedefs)
 
 
-def _default_collision(
-    old: Function,
-    added: Function,
-    previous: list[Function],
-    typedefs: Mapping[str, str],
-) -> int | None:
-    """The argument count that selected *old* alone and now also fits *added*."""
-    if old.is_deleted or old.is_variadic or added.is_variadic:
+def _default_witness(
+    old: Function, new: Function, typedefs: Mapping[str, str], types: SlotTypes
+) -> tuple[list[str], Tie] | None:
+    """The shortest call of *old* that matches *new* just as well, because the
+    parameters that *new* has in addition can be left out."""
+    for f in (old, new):
+        # A specialization of a function template loses against a function.
+        if f.is_deleted or "<" in depth_aware_bare_name(f.name or ""):
+            return None
+    count = max(_required(old), _required(new))
+    if count > min(len(old.params), len(new.params)):
         return None
-    for count in reversed(_call_counts(old)):
-        if _same_call(old, added, count, typedefs) and not any(
-            _same_call(old, other, count, typedefs)
-            for other in previous
-            if other is not old
-        ):
-            return count
-    return None
+    # The object does not rank a static member function ([over.ics.rank]/2).
+    if old.is_static == new.is_static and not _same_object_shape(old, new):
+        return None
+    tie = tie_of(
+        old,
+        new,
+        count,
+        types,
+        lambda a, b: _passed(a.type, typedefs) == _passed(b.type, typedefs),
+    )
+    if tie is Tie.NEVER:
+        return None
+    return [a.name or "_" for a in old.params[:count]], tie
 
 
 def _strip_reference(spelling: str) -> str:
@@ -299,11 +298,11 @@ def _may_tie_or_win(
     if _wins_braced_call(rival, braced, typedefs):
         return True
     for i, arg in enumerate(args):
-        theirs = _strip_reference(_resolve(rival.params[i].type, typedefs))
+        theirs = _strip_reference(resolved_spelling(rival.params[i].type, typedefs))
         if arg == "{}":
             if not is_scalar_type(theirs, typedefs, enums):
                 return False  # a user-defined conversion: worse
-        elif theirs != _resolve(best.params[i].type, typedefs):
+        elif theirs != resolved_spelling(best.params[i].type, typedefs):
             return False  # a conversion where *best* binds exactly: worse
     return True
 
@@ -316,7 +315,7 @@ def _wins_braced_call(
     ``std::initializer_list`` at one of them (see the module docstring)."""
     return any(
         i < len(other.params)
-        and "initializer_list" in _resolve(other.params[i].type, typedefs)
+        and "initializer_list" in resolved_spelling(other.params[i].type, typedefs)
         for i in braced
     )
 
@@ -331,7 +330,9 @@ def _callback_specialization(param: Param, typedefs: Mapping[str, str]) -> str |
     identities = (
         fact.value if fact is not None and fact.status is FactStatus.PRESENT else None
     )
-    return rvalue_std_function(param.type, _resolve(param.type, typedefs), identities)
+    return rvalue_std_function(
+        param.type, resolved_spelling(param.type, typedefs), identities
+    )
 
 
 def _callback_witness(
@@ -390,8 +391,12 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
     """
     if not both_header_aware(old, new):
         return []
-    old_map, new_map = reconciled_function_surfaces(old, new)
+    old_map, new_map = (
+        with_pattern_defaults(functions, side)
+        for functions, side in zip(reconciled_function_surfaces(old, new), (old, new))
+    )
     typedefs = {**old.declarations.typedefs, **new.declarations.typedefs}
+    types = SlotTypes(old, new)
     enums = frozenset(
         e.name for e in (*old.declarations.enums, *new.declarations.enums)
     )
@@ -399,6 +404,8 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
     old_groups = _groups(old_map.values(), declaration_keys)
     changes: list[Change] = []
     for key, declarations in _groups(new_map.values(), declaration_keys).items():
+        if len(declarations) < 2:
+            continue
         old_decls = old_groups.get(key, {})
         previous = [symbols[0] for symbols in old_decls.values()]
         # A declaration is kept when any of its symbols survives, not only
@@ -410,10 +417,13 @@ def _diff_overload_ambiguity(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]
         ]
         members = [symbols[0] for symbols in declarations.values()]
         for decl, symbols in declarations.items():
-            if decl in old_decls or any(f.mangled in old_map for f in symbols):
-                continue  # not added: the declaration or its symbol existed
+            before = old_decls.get(decl) or [
+                old_map[f.mangled] for f in symbols if f.mangled in old_map
+            ]
+            if before and _required(symbols[0]) >= _required(before[0]):
+                continue  # no call is new to it
             change = _first_new_ambiguity(
-                key, symbols[0], kept, previous, members, typedefs, enums
+                key, symbols[0], kept, previous, members, typedefs, enums, types
             )
             if change is not None:
                 changes.append(change)
@@ -428,29 +438,17 @@ def _first_new_ambiguity(
     current: list[Function],
     typedefs: Mapping[str, str],
     enums: frozenset[str],
+    types: SlotTypes,
 ) -> Change | None:
     """The finding for the first kept overload *added* makes ambiguous with a
     call that was not already ambiguous among the old overloads and that no
     other member of the *current* overload set wins outright."""
     for o in kept:
-        count = _default_collision(o, added, previous, typedefs)
-        if count is not None:
-            shared = ", ".join(p.type for p in o.params[:count])
-            return make_change(
-                ChangeKind.OVERLOAD_AMBIGUITY_INTRODUCED,
-                symbol=added.mangled,
-                name=key,
-                detail=f"{_display(key)}({shared})",
-                old=_signature(o),
-                new=_signature(added),
-                entity_id=added.entity_id,
-                effective_verdict=Verdict.API_BREAK,
-                modulation_rule="overload_ambiguity.default_arguments",
-                modulation_reason="Every call with these arguments matches both "
-                "overloads: one of them has defaults for the rest.",
-            )
-    for o in kept:
-        args = _witness_args(o, added, typedefs, enums)
+        if o.mangled == added.mangled:
+            continue
+        args, tie = _default_witness(o, added, typedefs, types) or (None, Tie.NEVER)
+        if args is None and not any(f.mangled == added.mangled for f in previous):
+            args = _witness_args(o, added, typedefs, enums)
         if args is None and len(previous) == 1 and len(current) == 2:
             # Both distinct callback specializations can be default
             # constructed from {}. Restrict this rule to two candidates.
@@ -471,7 +469,7 @@ def _first_new_ambiguity(
             if o2 is not o
         ):
             continue  # the call did not select *o* alone before
-        return make_change(
+        change = make_change(
             ChangeKind.OVERLOAD_AMBIGUITY_INTRODUCED,
             symbol=added.mangled,
             name=key,
@@ -480,4 +478,11 @@ def _first_new_ambiguity(
             new=_signature(added),
             entity_id=added.entity_id,
         )
+        if tie is Tie.ALWAYS:
+            change.effective_verdict = Verdict.API_BREAK
+            change.modulation_rule = "overload_ambiguity.default_argument"
+            change.modulation_reason = (
+                "Every call that passes these arguments matches both overloads."
+            )
+        return change
     return None

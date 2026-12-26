@@ -72,8 +72,8 @@ Same result with the CastXML and the Clang header backend
 ## Minimum evidence
 
 `L4` (source replay) for the macro. From binaries and headers alone (`L0`-`L2`)
-abicheck reports NO_CHANGE: those scans record no value for a macro that expands
-to an attribute. The `calling_convention_changed` control needs `L2`, where
+abicheck reports NO_CHANGE: those scans compare the macros of two headers only
+when both have one name, and these are `v1.h` and `v2.h`. The `calling_convention_changed` control needs `L2`, where
 conventions are read from headers.
 
 ## Why abicheck catches it

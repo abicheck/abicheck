@@ -617,6 +617,7 @@ class TestSupportPredicateSemantics:
             "dwarf_layout_coherence",
             "castxml_source_contracts",
             "public_macro_constants",
+            "public_macro_declarations",
             "public_macro_enumerators",
         }
 

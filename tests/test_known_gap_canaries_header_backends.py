@@ -260,34 +260,3 @@ def test_case98_standard_floor_reads_partial_no_change_at_debug_headers(
         "NO_CHANGE",
         "partial",
     )
-
-
-# -- "A complete type behind a pointer respelled through a typedef gates as a
-#    type change"
-
-
-def test_respelling_a_complete_pointee_reads_as_a_parameter_change(
-    tmp_path: Path,
-) -> None:
-    """``rec_t *`` is ``struct rec *`` here, but an aligned alias looks alike."""
-    _require("clang", "gcc")
-    header = (
-        "struct rec {{ int a; }}; typedef struct rec rec_t; int use({parameter} p);\n"
-    )
-    report = _compare_libraries(
-        tmp_path,
-        frontend="clang",
-        lang="c",
-        sides=_write_pair(
-            tmp_path,
-            "c",
-            (
-                header.format(parameter="struct rec *"),
-                header.format(parameter="rec_t *"),
-            ),
-            '#include "api.h"\nint use(struct rec *p) { return p->a; }\n',
-        ),
-        debug=False,
-    )
-    assert report["verdict"] == "BREAKING"
-    assert "func_params_changed" in _kinds(report)

@@ -151,7 +151,7 @@ _ENUM_ROLES: dict[str, RoleText] = {
 }
 
 _VARIABLE_ROLES: dict[str, RoleText] = {
-    "vr.shrink": ("extern long long g_vshr;", "long long g_vshr = 1;"),
+    "vr.shrink": ("extern long long g_vshr;", "long long g_vshr = -1;"),
     "vr.same": ("extern int g_vsame;", "int g_vsame = 2;"),
     "vr.weak": ("extern int g_vweak;", "int g_vweak = 3;"),
     "vr.rename": ("extern int g_vold;", "int g_vold = 4;"),

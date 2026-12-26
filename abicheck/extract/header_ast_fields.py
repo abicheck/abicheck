@@ -28,6 +28,7 @@ from ..model.identity import EntityId
 from ..model.inline_reach import InlineReach
 from ..model.lambda_call_kinds import legacy_static_flags
 from ..model.semantic_ir import SemanticIR
+from ..model.source_name_table import friend_only_classes
 from ..model.template_default_table import TemplateDefaults
 from ..model.vocabulary import ScopeOrigin
 from .declaration_provenance import classify_origin
@@ -57,12 +58,12 @@ from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
 )
-from .headers.clang.record_reexports import record_reexports
-from .headers.clang.source_names import (
+from .headers.clang.public_source_names import (
     public_header_predicate,
     public_source_names,
-    source_name_entries,
 )
+from .headers.clang.record_reexports import record_reexports
+from .headers.clang.source_names import source_name_entries
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_defined_class_templates,
@@ -343,13 +344,12 @@ def _source_names(parser: object, producer: str) -> dict[str, str] | None:
     directories = getattr(parser, "_pub_dir_segs", [])
     if producer == "castxml" and isinstance(root, Element):
         entries = load_clang_semantics(root).source_names
-    elif (
-        producer == "clang"
-        and isinstance(root, dict)
-        and getattr(parser, "_is_cxx", False)
-    ):
+    elif producer == "clang" and isinstance(root, dict):
         entries = source_name_entries(
-            root, public_header_predicate(headers, directories)
+            root,
+            public_header_predicate(headers, directories)
+            if getattr(parser, "_is_cxx", False)
+            else None,
         )
     else:
         return None
@@ -436,7 +436,13 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     if producer == "clang":
         stamp_module_exports(root, functions)
     variables = tuple(parser.parse_variables())
-    types = tuple(parser.parse_types())
+    source_names = _source_names(parser, producer)
+    friend_only = friend_only_classes(source_names or {})
+    types = tuple(
+        t
+        for t in parser.parse_types()
+        if not (t.is_opaque and (t.qualified_name or t.name) in friend_only)
+    )
     enums = tuple(parser.parse_enums())
     typedefs_qualified = parser.parse_typedefs_qualified()
     typedef_entity_ids = parser.parse_typedef_entity_ids()
@@ -508,7 +514,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         semantic_ir=SemanticIR(),
         cxx_concept_constraints=parser_concept_constraints(parser, producer),
         cxx_deduction_guides=_deduction_guides(parser, producer),
-        cxx_source_names=_source_names(parser, producer),
+        cxx_source_names=source_names,
         cxx_template_defaults=defaults,
         class_template_min_args=arities,
         class_template_defined=defined,

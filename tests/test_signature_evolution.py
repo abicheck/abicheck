@@ -41,7 +41,7 @@ from abicheck.compare.namespace_move import (
 from abicheck.compare.namespace_shape_detectors import (
     detect_inline_namespace_version_bump,
 )
-from abicheck.compare.template_heads import template_head_changes
+from abicheck.compare.template_overloads import template_overload_changes
 from abicheck.model import (
     AbiSnapshot,
     Function,
@@ -233,12 +233,13 @@ def _template_table(*rows: tuple[str, list[str], str, str, bool]) -> dict[str, s
     table = {
         keys.TEMPLATE_FUNCTION + "f": json.dumps([[r, p, q] for r, p, _, q, _ in rows])
     }
+    heads = {}
     for _, parameters, attribute, qualifiers, constrained in rows:
         written = ", ".join(p.removesuffix("=") for p in parameters)
-        suffix = f" {qualifiers}" if qualifiers else ""
-        table[f"{keys.TEMPLATE_HEAD}f({written}){suffix}"] = json.dumps(
-            {"attributes": [attribute] if attribute else [], "constrained": constrained}
-        )
+        head = f"({written})" + (f" {qualifiers}" if qualifiers else "")
+        table[f"{keys.TEMPLATE_ATTRIBUTES}f{head}"] = attribute
+        heads[head] = [[["type"], ["constrained"] if constrained else []]]
+    table[keys.TEMPLATE_HEAD + "f"] = json.dumps(heads)
     return table
 
 
@@ -261,23 +262,25 @@ def test_a_template_overload_that_nothing_else_rules_out(
     added: tuple[str, list[str], str, str, bool], ambiguous: bool
 ) -> None:
     old, new = _template_table(_BASE), _template_table(_BASE, added)
-    found = [c.kind for c in template_head_changes(old, new)]
+    found = [c.kind for c in template_overload_changes(old, new)]
     assert found == ([_AMBIGUOUS] if ambiguous else [])
-    assert not list(template_head_changes(new, old))
+    assert not list(template_overload_changes(new, old))
 
 
 def test_a_template_attribute_needs_both_sides() -> None:
     plain = _template_table(_BASE)
     marked = _template_table((*_BASE[:2], "warn_unused_result", *_BASE[3:]))
-    assert [c.kind for c in template_head_changes(plain, marked)] == [
+    assert [c.kind for c in template_overload_changes(plain, marked)] == [
         ChangeKind.FUNC_CONTRACT_ATTRIBUTE_ADDED
     ]
-    assert [c.kind for c in template_head_changes(marked, plain)] == [
+    assert [c.kind for c in template_overload_changes(marked, plain)] == [
         ChangeKind.FUNC_CONTRACT_ATTRIBUTE_REMOVED
     ]
     # A snapshot of an earlier producer has no such row.
-    bare = {k: v for k, v in plain.items() if not k.startswith(keys.TEMPLATE_HEAD)}
-    assert not list(template_head_changes(bare, marked))
+    bare = {
+        k: v for k, v in plain.items() if not k.startswith(keys.TEMPLATE_ATTRIBUTES)
+    }
+    assert not list(template_overload_changes(bare, marked))
 
 
 #: ``(declaration, the overload a new version adds, whether a call breaks)``.
@@ -336,7 +339,7 @@ def test_a_template_collision_against_the_compiler(
     call = "int a[2]; void use() { f(a); }"
     assert not clang("before", old, call, dump=False).returncode
     rejected = bool(clang("after", old, added, call, dump=False).returncode)
-    found = _AMBIGUOUS in {c.kind for c in template_head_changes(*tables)}
+    found = _AMBIGUOUS in {c.kind for c in template_overload_changes(*tables)}
     assert found is rejected
 
 

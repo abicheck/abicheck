@@ -124,7 +124,7 @@ def resolve_callable_alias_evidence(
     suffixes = evidence["callable_alias_suffixes"]
     signatures = evidence["nested_callable_alias_signatures"]
     named_types = None
-    for key, node in named_aliases(root):
+    for key, node in named_aliases(root, inline_namespaces=False):
         candidate = candidates.get(key)
         if candidate is None:
             continue

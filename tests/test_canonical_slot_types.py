@@ -190,6 +190,7 @@ def _reported(old: AbiSnapshot, new: AbiSnapshot) -> dict[str, set[str]]:
         if change.kind in COMPATIBLE_KINDS:
             continue
         text = f"{change.symbol} {change.qualified_name} {change.entity_id}"
+        text = text.replace("__abicheck_ctor__", "")
         # A mangled name has the length of the namespace before its name.
         cells = set(re.findall(r"([a-z_]+_cell)", re.sub(r"\d+", " ", text)))
         for cell in cells or {f"? {change.kind} {text}"}:
@@ -326,6 +327,23 @@ _TRAPS = {
         (
             "void f(lib::Box<A, 1> *b, int mid, int right, int left);",
             "void f(lib::Box<A> *, int, int, int) {}",
+        ),
+    ),
+    "reordered_and_respelled_constructor": (
+        (
+            "struct S { S(lib::Box<A> *b, int left, int right); };",
+            "S::S(lib::Box<A> *, int, int) {}",
+        ),
+        (
+            "typedef lib::Box<A> T; struct S { S(T *b, int right, int left); };",
+            "S::S(lib::Box<A> *, int, int) {}",
+        ),
+    ),
+    "respelled_and_widened_constructor": (
+        ("struct S { S(lib::Box<A> *b, int v); };", "S::S(lib::Box<A> *, int) {}"),
+        (
+            "typedef lib::Box<A> T; struct S { S(T *b, long v); };",
+            "S::S(lib::Box<A> *, long) {}",
         ),
     ),
     "condition_of_noexcept": (

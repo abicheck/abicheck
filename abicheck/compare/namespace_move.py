@@ -52,7 +52,7 @@ from ..model.synthetic_key import (
     is_synthetic_dtor_key,
 )
 from .rename_ambiguity import added_side_ambiguity_resolver
-from .rename_evidence import all_constituents_elf_bound
+from .rename_evidence import all_constituents_elf_bound, grade_unexported_batch
 
 #: Sentinel standing in for the one scope component a candidate namespace
 #: substitution replaces. A real Itanium component can never contain a NUL,
@@ -573,18 +573,20 @@ def emit_namespace_move_batches(
             )
             else None
         )
+        batch = make_change(
+            ChangeKind.SYMBOL_RENAMED_BATCH,
+            symbol=f"batch_rename:{old_seg}→{new_seg}",
+            description=(
+                "Batch symbol rename detected (namespace refactoring): "
+                f"namespace segment '{old_seg}' → '{new_seg}' on "
+                f"{len(pairs)} symbols ({pair_desc})"
+            ),
+            old_value=", ".join(o for o, _ in pairs),
+            new_value=", ".join(n for _, n in pairs),
+            symbol_binding=binding,
+        )
+        constituents = [old for old, _new in pairs]
         changes.append(
-            make_change(
-                ChangeKind.SYMBOL_RENAMED_BATCH,
-                symbol=f"batch_rename:{old_seg}→{new_seg}",
-                description=(
-                    "Batch symbol rename detected (namespace refactoring): "
-                    f"namespace segment '{old_seg}' → '{new_seg}' on "
-                    f"{len(pairs)} symbols ({pair_desc})"
-                ),
-                old_value=", ".join(o for o, _ in pairs),
-                new_value=", ".join(n for _, n in pairs),
-                symbol_binding=binding,
-            )
+            grade_unexported_batch(batch, constituents, old_map, _old_scope_id)
         )
     return changes

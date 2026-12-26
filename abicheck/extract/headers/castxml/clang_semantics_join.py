@@ -65,6 +65,7 @@ from ..clang.template_default_entries import (
 from ..clang.type_identity import record_call_traits
 from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
+from ..scope_segments import castxml_scope
 from ..using_enum import EnumUsingRows, enum_using_rows
 from .abi_fundamental import probe_target_triple
 from .callable_alias_suffixes import (
@@ -75,6 +76,7 @@ from .callable_alias_suffixes import (
 from .callback_noexcept import has_callback_parameters, resolve_callback_noexcept
 from .clang_semantics import SEMANTICS_ATTR, valid_semantics_sidecar
 from .deduced_returns import clang_deduced_returns, deduced_return_targets
+from .header_code import has_header_code, spells_literal_variable
 from .preprocessed_text import PreprocessedText, file_key, read_preprocessed_text
 from .variable_alignment import natural_alignment_candidates
 from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
@@ -91,7 +93,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v114"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v119"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -307,7 +309,7 @@ def clang_noexcept_map(
         if kind in _SCOPES and name:
             # A template's own pattern record repeats the template's name.
             if not (kind == "CXXRecordDecl" and scope and scope[-1] == name):
-                child_scope = (*scope, name)
+                child_scope = castxml_scope(scope, node)
         walk(ast_inner(node), child_scope)
 
     walk(ast_inner(clang_root), ())
@@ -397,19 +399,20 @@ def _with_semantics(
 
 
 _CPP_JOIN_TEXT = re.compile(
-    rb"\b(?:template|auto|delete|using|typedef|thread_local)\b"
-    rb"|(?i:nodiscard|noreturn|warn_unused)|\bnamespace\s+\w+\s*=|~\s*\w+\s*\("
-    rb"|[(,]\s*_*(?:pure|const)_*\s*(?:,|\)\s*\))"
+    rb"\b(?:template|auto|delete|using|typedef|thread_local)\b|=\s*default\b"
+    rb"|\bnamespace\s+\w+\s*=|~\s*\w+\s*\(|\binline\s+namespace\b|\bfriend\b"
+    rb"|\boperator\s*\"\""
 )
-_C_LINKAGE = re.compile(rb'\bextern\s+"C"')
-_NUMERIC_LITERAL_INIT = re.compile(
-    r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
+#: A contract attribute, or a macro named after one.
+_CONTRACT_ATTRIBUTE_TEXT = re.compile(
+    rb"(?i:nodiscard|noreturn|may_?alias|address_space|warn_unused|returns_twice|assume_aligned|alloc_(?:size|align))"
+    rb"|(?i:_(?:printf|scanf|format|malloc|pure|const|sentinel)_*\b)|\b__wur\b"
+    rb"|[(,]\s*_*(?:pure|const|format|format_arg|malloc|sentinel)_*\s*(?:\(|,|\)\s*\))"
 )
 
 
-def _spells_cpp_join_trigger(headers: Iterable[Path]) -> bool:
-    """Request a compiler check for templates, aliases, possible deleted methods
-    or C functions in a namespace, which CastXML writes without one.
+def _spells(headers: Iterable[Path], *triggers: re.Pattern[bytes]) -> bool:
+    """Request a compiler check for what one of *triggers* may introduce.
 
     A spelling in a comment or an inactive branch can only trigger the
     parse. Only a Clang declaration can establish a deletion.
@@ -417,9 +420,7 @@ def _spells_cpp_join_trigger(headers: Iterable[Path]) -> bool:
     for header in headers:
         try:
             text = Path(header).read_bytes()
-            if _CPP_JOIN_TEXT.search(text):
-                return True
-            if b"namespace" in text and _C_LINKAGE.search(text):
+            if any(trigger.search(text) for trigger in triggers):
                 return True
         except OSError:
             return True
@@ -483,11 +484,13 @@ def join_clang_semantics(
     }
     # Every parsed local header, not just the -H files: an umbrella header
     # that only #includes spells no template itself (oneDAL's dal.hpp).
+    spelling = [*headers, *map(Path, sorted(local_files))]
     wants_cpp_semantics = cxx and (
         (language_standard_year(edition) or 0) >= 2020
         or concept_header_scan(headers)
-        or _spells_cpp_join_trigger([*headers, *map(Path, sorted(local_files))])
+        or _spells(spelling, _CPP_JOIN_TEXT)
     )
+    wants_attributes = _spells(spelling, _CONTRACT_ATTRIBUTE_TEXT)
     # Record returns, parameters and typed callback arguments need
     # Clang's call-triviality facts even without a template or noexcept clause.
     from .return_by_value import has_record_argument
@@ -527,6 +530,7 @@ def join_clang_semantics(
                 and el.get("file") in local_ids
                 for el in root
             )
+            or has_header_code(root, [*headers, *map(Path, local_files)], local_ids)
         )
     )
     wants_traits = cxx and has_record_argument(
@@ -540,6 +544,7 @@ def join_clang_semantics(
     if (
         not mention_files
         and not wants_cpp_semantics
+        and not wants_attributes
         and not wants_alignment
         and not wants_traits
         and not wants_inline_reach
@@ -548,27 +553,23 @@ def join_clang_semantics(
         and not wants_constexpr
         and not deduced_targets
         and not alias_candidates
-        and not (
-            cxx
-            and any(
-                el.get("file") in local_ids
-                and (
-                    (init := el.get("init") or "").startswith('"')
-                    or _NUMERIC_LITERAL_INIT.fullmatch(init)
-                )
-                for el in root.iter("Variable")
-            )
-        )
+        and not (cxx and spells_literal_variable(root, local_ids))
     ):
-        if not cxx:
-            return root
         # No public header spells ``template`` or ``auto`` (the same gate
         # that skips the join's template scan), so the public headers declare
         # no template: the table is known and empty, not unread. Without this
         # a template added to or removed from a header with none on the other
         # side compared against an unknown table and read as no change.
+        templates: list[TemplateDefaultEntry] | None = [] if cxx else None
         return _with_semantics(
-            root, None, mention_files, None, [], None, source_names=NO_SOURCE_NAMES
+            root,
+            None,
+            mention_files,
+            None,
+            templates,
+            None,
+            inline_reach=InlineReach() if any(inline_scope) else None,
+            source_names=NO_SOURCE_NAMES,
         )
     store = ast_cache_store(key, SEMANTICS_SIDECAR_BACKEND)
     entry = store.path(key)
@@ -669,10 +670,8 @@ def join_clang_semantics(
     guides = deduction_guide_entries(clang_root) if cxx else None
     conditional_explicit = conditional_explicit_entries(clang_root) if cxx else None
     is_dependency = dependency_header_predicate(headers)
-    source_names = (
-        source_name_entries(clang_root, lambda file: not is_dependency(file))
-        if cxx
-        else None
+    source_names = source_name_entries(
+        clang_root, (lambda file: not is_dependency(file)) if cxx else None
     )
     arities: list[tuple[str, int, str, bool]] = []
     template_defaults = template_default_entries(clang_root, arities=arities)
@@ -728,6 +727,8 @@ def join_clang_semantics(
     inline_reach = (
         scoped_inline_reach(clang_root, public_headers, public_dirs)
         if wants_inline_reach and have_scope
+        else InlineReach()
+        if cxx and have_scope
         else None
     )
     deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}

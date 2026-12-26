@@ -132,6 +132,16 @@ _ON_ARGUMENT = {
 }
 
 
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.parametrize("shape", _ON_ARGUMENT)
+def test_a_specialization_neither_side_can_measure_is_no_finding(
+    shape: str, frontend: str, tmp_path: Path
+) -> None:
+    """The new headers still define the template: no definition was hidden."""
+    same = _argument(shape, complete=False)
+    assert not _kinds(_pair(same, same, frontend), tmp_path)
+
+
 @pytest.mark.parametrize("complete_side", ["old", "new"])
 @pytest.mark.parametrize("shape", _ON_ARGUMENT)
 def test_a_specialization_of_an_incomplete_argument_is_unmeasured_not_opaque(
@@ -154,7 +164,8 @@ def test_a_template_that_lost_its_definition_became_opaque(
     new = _cxx(f"{base}template<{_DECLARED[args]}> struct W;", args=args)
     kinds = _kinds(_pair(old, new), tmp_path)
     assert "type_became_opaque" in kinds
-    assert "layout_unverifiable" not in kinds
+    # The library may have changed the definition it no longer shows.
+    assert "layout_unverifiable" in kinds
 
 
 def test_specializations_named_on_both_sides_are_silent(tmp_path: Path) -> None:

@@ -14,17 +14,20 @@ anonymous namespace, an inline one).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 
 from ..detector_registry import registry
 from ..diff_helpers import lookup_matched_type, make_change
 from ..diff_types_surface import surface_type_maps
-from ..model import AbiSnapshot, Fact
+from ..model import AbiSnapshot, Fact, Param, TypeField, Variable
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.return_evidence import contextual_return_spelling
 from ..model.specialization_spelling import split_top_level
+from ..model.synthetic_key import synthetic_ctor_owner
 from ..name_classification import canonicalize_type_name
+from .alias_meaning import AliasMeanings, Meaning
 from .finding_identity.ctor_dtor import iter_matched_function_pairs
 from .injected_class_parameter import names_own_class
 from .parameter_spellings import enum_parameter_spellings
@@ -32,16 +35,24 @@ from .public_surface import (
     reconciled_function_surfaces,
     reconciled_variable_surfaces,
 )
+from .short_names import RenamedTypes
 
 __all__ = ["identity_change"]
 
 _Identities = Fact[tuple[str, ...]] | None
+_Pair = tuple[str, str] | None
 
 
 def identity_change(
-    old_type: str, new_type: str, old: _Identities, new: _Identities
+    old_type: str,
+    new_type: str,
+    old: _Identities,
+    new: _Identities,
+    renamed: RenamedTypes | None = None,
 ) -> tuple[str, str] | None:
-    """The two spellings, qualified, when equal spellings name two types."""
+    """The two spellings, qualified, when equal spellings name two types.
+
+    A type *renamed* proves alike under its new name is not another one."""
     if (
         old is None
         or new is None
@@ -66,18 +77,44 @@ def identity_change(
         return None
     if leaf not in old_type or leaf not in new_type:
         return None  # spelled through an alias, which keeps its own meaning
-    return old_type.replace(leaf, before, 1), new_type.replace(leaf, after, 1)
+    if renamed is not None and renamed.one_type(before, after):
+        return None
+    named = re.compile(rf"(?:\w+::)*{re.escape(leaf)}(?!\w)")
+    return (
+        named.sub(lambda _: before, old_type, count=1),
+        named.sub(lambda _: after, new_type, count=1),
+    )
+
+
+def _named(old: _Identities, new: _Identities) -> list[tuple[str, str]]:
+    if old is None or new is None or not old.is_present or not new.is_present:
+        return []
+    return list(zip(old.value or (), new.value or ()))
 
 
 @registry.detector("type_identities")
 def diff_type_identities(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     if old.from_headers != new.from_headers:
         return []
+    aliases = AliasMeanings(old, new)
     return [
-        *_function_changes(old, new),
-        *_variable_changes(old, new),
-        *_field_changes(old, new),
+        *_function_changes(old, new, aliases),
+        *_variable_changes(old, new, aliases),
+        *_field_changes(old, new, aliases),
     ]
+
+
+def _changed(old: Meaning, new: Meaning, aliases: AliasMeanings) -> _Pair:
+    """Both types when equal spellings name two, through an alias or not."""
+    if old == new:
+        return None
+    return identity_change(
+        old.spelling, new.spelling, old.identities, new.identities, aliases.renamed
+    ) or aliases.change(old, new)
+
+
+def _slot(value: Param | Variable | TypeField) -> Meaning:
+    return Meaning(value.type, value.type_identities_fact, value.type_abi_fact)
 
 
 def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
@@ -89,18 +126,15 @@ def _enum_names(snap: AbiSnapshot) -> frozenset[str]:
     )
 
 
-def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+def _function_changes(
+    old: AbiSnapshot, new: AbiSnapshot, aliases: AliasMeanings
+) -> Iterator[Change]:
     old_enums, new_enums = _enum_names(old), _enum_names(new)
     for symbol, before, after in iter_matched_function_pairs(
-        *reconciled_function_surfaces(old, new)
+        *reconciled_function_surfaces(old, new), (old, new)
     ):
         entity_id = before.entity_id or after.entity_id
-        returned = identity_change(
-            before.return_type,
-            after.return_type,
-            before.return_type_identities_fact,
-            after.return_type_identities_fact,
-        )
+        returned = _changed(*aliases.looked_up(before, after), aliases)
         if returned is not None and not (
             contextual_return_spelling(before) and contextual_return_spelling(after)
         ):
@@ -114,6 +148,23 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             )
         if len(before.params) != len(after.params):
             continue
+        # A C++ symbol spells its parameters: another type is another symbol,
+        # and only the pairing of a lone constructor joins two of those.
+        if symbol.startswith("_Z") and before.mangled == after.mangled:
+            continue
+        # A caller compiles such a constructor itself, and the lookup of its
+        # class by the short name is compared as a name (``short_names``).
+        named = [
+            pair
+            for p, q in zip(before.params, after.params, strict=True)
+            for pair in _named(p.type_identities_fact, q.type_identities_fact)
+        ]
+        if (
+            named
+            and synthetic_ctor_owner(symbol) is not None
+            and all(aliases.renamed.respelled(*pair) for pair in named)
+        ):
+            continue
         # The signature comparison spells an enum in full and reports it itself.
         if any(
             p and q and p != q
@@ -124,9 +175,7 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
         ):
             continue
         pairs = [
-            identity_change(
-                p.type, q.type, p.type_identities_fact, q.type_identities_fact
-            )
+            _changed(_slot(p), _slot(q), aliases)
             for p, q in zip(before.params, after.params, strict=True)
         ]
         if len(pairs) == 1 and pairs[0]:
@@ -150,16 +199,13 @@ def _function_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             )
 
 
-def _variable_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+def _variable_changes(
+    old: AbiSnapshot, new: AbiSnapshot, aliases: AliasMeanings
+) -> Iterator[Change]:
     old_variables, new_variables = reconciled_variable_surfaces(old, new)
     for symbol in sorted(old_variables.keys() & new_variables.keys()):
         before, after = old_variables[symbol], new_variables[symbol]
-        pair = identity_change(
-            before.type,
-            after.type,
-            before.type_identities_fact,
-            after.type_identities_fact,
-        )
+        pair = _changed(_slot(before), _slot(after), aliases)
         if pair is not None:
             yield make_change(
                 ChangeKind.VAR_TYPE_CHANGED,
@@ -171,7 +217,9 @@ def _variable_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             )
 
 
-def _field_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
+def _field_changes(
+    old: AbiSnapshot, new: AbiSnapshot, aliases: AliasMeanings
+) -> Iterator[Change]:
     old_types, new_types = surface_type_maps(old, new)
     for before in old_types.values():
         after = lookup_matched_type(old_types, new_types, before)
@@ -182,12 +230,7 @@ def _field_changes(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[Change]:
             peer = fields.get(field.name)
             if peer is None:
                 continue
-            pair = identity_change(
-                field.type,
-                peer.type,
-                field.type_identities_fact,
-                peer.type_identities_fact,
-            )
+            pair = _changed(_slot(field), _slot(peer), aliases)
             if pair is not None:
                 yield make_change(
                     ChangeKind.UNION_FIELD_TYPE_CHANGED

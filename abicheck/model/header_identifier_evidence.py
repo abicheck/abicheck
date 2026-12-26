@@ -15,17 +15,17 @@
 
 """Read side of the public-header identifier index (ADR-063 2026-10-01
 amendment): the index only when its ``Fact`` is present. A leaf, so the
-surface closure can import it without joining the contract modules' cycle.
+comparison and the surface closure read it alike.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..model.availability import FactStatus
+from .availability import FactStatus
 
 if TYPE_CHECKING:
-    from ..model.snapshot import AbiSnapshot
+    from .snapshot import AbiSnapshot
 
 
 def present_header_identifiers(snap: AbiSnapshot) -> frozenset[str] | None:

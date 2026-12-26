@@ -11,6 +11,7 @@ from ..detector_registry import registry
 from ..model import castxml_source_contract as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.change_catalog.registry import Verdict
 from ..model.concept_constraint import (
     NATIVE_TEXT_CONSTRAINTS,
     constraint_declaration_name,
@@ -18,6 +19,8 @@ from ..model.concept_constraint import (
     split_table_key,
 )
 from .concept_constraints import diff_concept_constraint_tables
+from .explicit_condition import only_loosened
+from .public_surface import reconciled_function_surfaces
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -126,6 +129,94 @@ def _specializations(
     return changes
 
 
+def _only_loosened(prior: str, current: str) -> bool:
+    """Whether the constructor is explicit for no argument it was not before."""
+    whole = {"explicit": "true", "implicit": "false"}
+    return only_loosened(
+        *(whole.get(s) or keys.explicit_condition(s) for s in (prior, current))
+    )
+
+
+def _explicit_change(name: str, prior: str, current: str) -> Change:
+    change = Change(
+        kind=ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
+        symbol=name,
+        description=f"Conditional explicit specifier changed: {name}",
+        old_value=prior,
+        new_value=current,
+    )
+    if _only_loosened(prior, current):
+        change.effective_verdict = Verdict.COMPATIBLE_WITH_RISK
+        change.modulation_rule = "explicit_condition.only_loosened"
+        change.modulation_reason = (
+            "Every implicit conversion the old condition allowed is still allowed."
+        )
+    return change
+
+
+def _bare_name(declaration: str) -> str:
+    """The constructor's own name, or ``operator`` for a conversion."""
+    head = declaration.partition("(")[0]
+    if "::operator " in f"::{head}":
+        return "operator"
+    return head.partition("<")[0].rsplit("::", 1)[-1]
+
+
+def _flagged_templates(old: AbiSnapshot, new: AbiSnapshot) -> set[tuple[str, bool]]:
+    """The template declarations whose own ``explicit`` flag tells the change.
+
+    A template has no mangled name, so Clang's declarations are keyed by the
+    bare one, of which only the first is compared.
+    """
+    before, after = reconciled_function_surfaces(old, new)
+    return {
+        (_bare_name(key), bool(after[key].is_explicit))
+        for key in before.keys() & after.keys()
+        if key == before[key].name
+        and {before[key].is_explicit, after[key].is_explicit} == {False, True}
+    }
+
+
+def _template_specifier_changes(
+    old: AbiSnapshot, new: AbiSnapshot, before: dict[str, str], after: dict[str, str]
+) -> list[Change]:
+    """``explicit`` that came or went whole on a template's own function.
+
+    CastXML's inventory has no uninstantiated template, and Clang's has one
+    declaration per bare name; the written rows know each of them.
+    """
+    if any(
+        keys.CLANG_EXPLICIT_ONLY not in (side.castxml_source_contracts or {})
+        for side in (old, new)
+    ):
+        return []
+    changed = [
+        name
+        for name in sorted(before.keys() & after.keys())
+        if {before[name], after[name]} == {"implicit", "explicit"}
+    ]
+    if not changed:
+        return []
+    subjects = Counter((_bare_name(n), after[n] == "explicit") for n in changed)
+    flagged = _flagged_templates(old, new)
+    return [
+        Change(
+            kind=ChangeKind.CTOR_EXPLICIT_ADDED
+            if after[name] == "explicit"
+            else ChangeKind.CTOR_EXPLICIT_REMOVED,
+            # An argument type is no owner of the finding.
+            symbol=f"{name.partition('(')[0]}(...)",
+            description=f"Template function changed from {before[name]} to "
+            f"{after[name]}: {name}",
+            old_value=before[name],
+            new_value=after[name],
+        )
+        for name in changed
+        if (subject := (_bare_name(name), after[name] == "explicit")) not in flagged
+        or subjects[subject] > 1
+    ]
+
+
 def _has_source_contracts(
     old: AbiSnapshot, new: AbiSnapshot
 ) -> tuple[bool, str | None]:
@@ -172,16 +263,20 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
             subject="Variable template initializer",
         )
     )
+    old_rows, new_rows = old_families[keys.EXPLICIT], new_families[keys.EXPLICIT]
+    changes.extend(
+        _explicit_change(name, old_rows[name], new_rows[name])
+        for name in sorted(old_rows.keys() & new_rows.keys())
+        if old_rows[name] != new_rows[name]
+        # The declaration's own flag reports `explicit` that came or went whole.
+        and any(map(keys.is_conditional_explicit, (old_rows[name], new_rows[name])))
+    )
+    changes.extend(_template_specifier_changes(old, new, old_rows, new_rows))
     for prefix, kind, description in (
         (
             keys.MODULE_MEMBER,
             ChangeKind.MODULE_DECLARATION_VISIBILITY_CHANGED,
             "Direct module visibility changed",
-        ),
-        (
-            keys.EXPLICIT,
-            ChangeKind.CTOR_EXPLICIT_CONDITION_CHANGED,
-            "Conditional explicit specifier changed",
         ),
         (
             keys.RECEIVER,
@@ -198,11 +293,6 @@ def diff_castxml_source_contracts(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
         for name in sorted(old_rows.keys() & new_rows.keys()):
             prior, current = old_rows[name], new_rows[name]
             if prior == current:
-                continue
-            if prefix == keys.EXPLICIT and not any(
-                keys.is_conditional_explicit(expression)
-                for expression in (prior, current)
-            ):
                 continue
             changes.append(
                 Change(

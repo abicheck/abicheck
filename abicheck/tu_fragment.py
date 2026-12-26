@@ -30,7 +30,7 @@ TuFragment`` call sites (tests included) keep working unchanged.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
 
@@ -40,7 +40,7 @@ from .model.fact import Fact
 from .model.identity import EntityId
 from .model.inline_reach import InlineReach, merge_inline_reach
 from .model.semantic_ir import SemanticIR
-from .model.source_name_table import merged_canonical_types
+from .model.source_name_table import merge_disagreeing, merged_canonical_types
 from .model.template_default_table import TemplateDefaults
 
 
@@ -228,8 +228,10 @@ _Value = TypeVar("_Value", bound=str | int | tuple[str, ...])
 
 def merge_public_tables(
     tables: Iterable[dict[str, _Value] | None],
+    reconcile: Callable[[str, _Value, _Value], _Value | None] = lambda *_: None,
 ) -> dict[str, _Value] | None:
-    """Union of per-TU facts when all tables were collected and agree on shared names."""
+    """Union of per-TU facts when all tables were collected and agree on shared
+    names, or *reconcile* gives the fact both sides support."""
     merged: dict[str, _Value] = {}
     seen = False
     for table in tables:
@@ -237,8 +239,10 @@ def merge_public_tables(
             return None
         seen = True
         for declared, target in table.items():
-            if merged.setdefault(declared, target) != target:
-                return None
+            if (known := merged.setdefault(declared, target)) != target:
+                if (agreed := reconcile(declared, known, target)) is None:
+                    return None
+                merged[declared] = agreed
     return dict(sorted(merged.items())) if seen else None
 
 
@@ -252,7 +256,8 @@ def merged_header_tables(fragments: Sequence[TuFragment]) -> dict[str, Any]:
             t.cxx_deduction_guides for t in fragments
         ),
         "cxx_source_names": merge_public_tables(
-            merged_canonical_types(t.cxx_source_names for t in fragments)
+            merged_canonical_types(t.cxx_source_names for t in fragments),
+            merge_disagreeing,
         ),
         "class_template_min_args": merge_public_tables(
             t.class_template_min_args for t in fragments

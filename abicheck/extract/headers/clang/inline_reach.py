@@ -23,7 +23,9 @@ resolution where the AST carries one: ``DeclRefExpr``/``MemberExpr``
 declaration IDs, the candidate set of an ``UnresolvedLookupExpr``
 (``detail::apply<T>(v)``), a conversion function, and the class a
 ``CXXConstructExpr`` builds (its constructor and destructor). A body includes
-a constructor's member initializers. A reference the language does not
+a constructor's member initializers. A default argument, a default member
+initializer and the initializer of a header's variable are read like a body: the
+consumer evaluates them. A reference the language does not
 odr-use (``nonOdrUseReason``; the operand of ``sizeof``/``alignof``/
 ``noexcept``) creates no linkage dependency and is not recorded.
 
@@ -58,6 +60,7 @@ from ....model.name_decoration.itanium_structors import sibling_spellings
 from ....model.symbol_ownership import DEFAULT_INTERNAL_NAMESPACES
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
+from .initializer_nodes import destructor_subobjects, initializer_nodes
 
 __all__ = ["collect_inline_reach"]
 
@@ -158,16 +161,12 @@ def _advance(node: _Node, file: str, *, own: bool = True) -> str:
 _Body = tuple[str, tuple[str, ...], list[_Node]]
 
 
-def _destructor_subobjects(record: _Node) -> tuple[list[_Node], list[_Node]]:
-    """Direct bases and by-value fields destroyed at an inline destructor."""
-    return (
-        [node for node in record.get("bases", ()) if isinstance(node, dict)],
-        [
-            node
-            for node in ast_inner(record)
-            if isinstance(node, dict) and node.get("kind") == "FieldDecl"
-        ],
-    )
+#: The owner of a friend of a class outside every namespace.
+_GLOBAL = ("",)
+
+
+def _named(owner: tuple[str, ...], leaf: str) -> str:
+    return leaf if owner == _GLOBAL else "::".join((*owner, leaf))
 
 
 def _object_paths(node: _Node) -> list[str]:
@@ -197,6 +196,9 @@ class _Index:
         self.bodies: dict[str, list[_Body]] = {}
         self.subobjects: dict[str, tuple[list[_Node], list[_Node]]] = {}
         self.record_destructors: dict[str, set[str]] = {}
+        #: Constructors whose own definition decides whether a consumer runs the
+        #: class's default member initializers.
+        self.initializers: list[tuple[str, _Body]] = []
 
     def canonical(self, ident: str) -> str:
         seen = set()
@@ -219,7 +221,63 @@ class _Index:
             self.mangled[ident] = mangled
         return ident
 
-    def walk(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
+    def _friend(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
+        """A friend function defined in the class is a member of the enclosing
+        namespace, and its body looks names up in the class first."""
+        owner = scope
+        while owner and "::".join(owner) in self.records:
+            owner = owner[:-1]
+        for child in ast_inner(node):
+            if not isinstance(child, dict):
+                continue
+            templated = child.get("kind") == "FunctionTemplateDecl"
+            inner = ast_inner(child) if templated else [child]
+            defined = any(
+                isinstance(part, dict) and part.get("kind") in _BODIES
+                for function in inner
+                if isinstance(function, dict) and function.get("kind") in _FUNCTIONS
+                for part in ast_inner(function)
+            )
+            if defined:
+                file = self.walk(child, scope, file, owner or _GLOBAL)
+            else:
+                file = _advance(child, _loc_file(child, file), own=False)
+        return file
+
+    def _member_initializers(
+        self, node: _Node, scope: tuple[str, ...], file: str
+    ) -> None:
+        """Default member initializers run in the constructors a consumer
+        compiles: one with a body in a header, or one the compiler defines."""
+        children = [c for c in ast_inner(node) if isinstance(c, dict)]
+        values = [
+            value
+            for child in children
+            if child.get("kind") == "FieldDecl" and child.get("hasInClassInitializer")
+            for value in initializer_nodes(child)
+        ]
+        if not values:
+            return
+        body = (file, scope, values)
+        declared = [
+            child
+            for child in children
+            if child.get("kind") == "CXXConstructorDecl" and not child.get("isImplicit")
+        ]
+        written = [c for c in declared if not c.get("explicitlyDefaulted")]
+        if len(written) == len(declared) > 0:
+            self.initializers += [(str(c.get("id")), body) for c in written]
+        elif isinstance(ident := node.get("id"), str):
+            self.bodies.setdefault(ident, []).append(body)
+
+    def walk(
+        self,
+        node: _Node,
+        scope: tuple[str, ...],
+        file: str,
+        owned: tuple[str, ...] = (),
+    ) -> str:
+        """Index *node*; *owned* replaces *scope* in the name of a friend."""
         file = _loc_file(node, file)
         kind = node.get("kind")
         leaf = node.get("name")
@@ -241,10 +299,11 @@ class _Index:
             self.record_leaves.add(leaf)
             inner = scope if kind == "ClassTemplateDecl" else (*scope, leaf)
             if kind == "CXXRecordDecl" and node.get("completeDefinition"):
+                self._member_initializers(node, inner, file)
                 return self._record_definition(node, inner, file)
             return self._children(node, inner, file)
         if kind == "FunctionTemplateDecl" and isinstance(leaf, str):
-            ident = self.add(node, "::".join((*scope, leaf)), file)
+            ident = self.add(node, _named(owned or scope, leaf), file)
             if ident is not None:
                 self.patterns[ident] = [
                     c["id"]
@@ -253,10 +312,13 @@ class _Index:
                     and c.get("kind") in _FUNCTIONS
                     and isinstance(c.get("id"), str)
                 ]
-            return self._children(node, scope, file)
+            return self._children(node, scope, file, owned)
+        if kind == "FriendDecl":
+            return self._friend(node, scope, file)
         if kind in _FUNCTIONS and isinstance(leaf, str):
-            ident = self.add(node, "::".join((*scope, leaf)), file)
+            ident = self.add(node, _named(owned or scope, leaf), file)
             start, nodes = file, []
+            defaults: list[_Node] = []
             if kind == "CXXDestructorDecl" and ident is not None:
                 owner = "::".join(scope)
                 self.record_destructors.setdefault(owner, set()).add(ident)
@@ -268,7 +330,12 @@ class _Index:
                     or child.get("kind") == "CXXCtorInitializer"
                 ):
                     nodes.append(child)
+                elif child.get("kind") == "ParmVarDecl":
+                    # A call that omits the argument evaluates it.
+                    defaults += initializer_nodes(child)
                 file = _advance(child, file)
+            if ident is not None and defaults:
+                self.bodies.setdefault(ident, []).append((start, scope, defaults))
             if ident is not None and any(n.get("kind") in _BODIES for n in nodes):
                 self.bodies.setdefault(ident, []).append((start, scope, nodes))
             return file
@@ -276,7 +343,9 @@ class _Index:
             name = "::".join((*scope, leaf))
             self.alias_targets.setdefault(name, set()).add(tuple(_type_paths(node)))
         if kind in _VARIABLES and isinstance(leaf, str):
-            self.add(node, "::".join((*scope, leaf)), file)
+            ident = self.add(node, "::".join((*scope, leaf)), file)
+            if ident is not None and (initializer := initializer_nodes(node)):
+                self.bodies.setdefault(ident, []).append((file, scope, initializer))
         elif kind == "VarTemplateDecl" and isinstance(leaf, str):
             self.add(node, "::".join((*scope, leaf)), file)
             return self._children(node, scope, file)
@@ -285,7 +354,7 @@ class _Index:
         return _advance(node, file, own=False)
 
     def _record_definition(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
-        bases, fields = _destructor_subobjects(node)
+        bases, fields = destructor_subobjects(node)
         if not (bases or fields):
             return self._children(node, scope, file)
         record_file = file
@@ -315,10 +384,16 @@ class _Index:
             file = self.walk(child, scope, file)
         return file
 
-    def _children(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
+    def _children(
+        self,
+        node: _Node,
+        scope: tuple[str, ...],
+        file: str,
+        owned: tuple[str, ...] = (),
+    ) -> str:
         for child in ast_inner(node):
             if isinstance(child, dict):
-                file = self.walk(child, scope, file)
+                file = self.walk(child, scope, file, owned)
         return file
 
     def finish(self) -> None:
@@ -328,6 +403,9 @@ class _Index:
         for ident, found in self.bodies.items():
             bodies.setdefault(self.canonical(ident), []).extend(found)
         self.bodies = bodies
+        for ident, body in self.initializers:
+            if (chain := self.canonical(ident)) in bodies:
+                bodies[chain].append(body)
         self.subobjects = {
             self.canonical(ident): subobjects
             for ident, subobjects in self.subobjects.items()
@@ -500,7 +578,11 @@ class _Collector:
         if base not in ("", "this", "(*this)"):
             record = self._receiver(node, scope)
             if record == "":
-                return None  # a member of a type the consumer picks
+                # A member of a type the consumer picks, which can be the class
+                # that the body belongs to.
+                own = "::".join((*scope, flat))
+                member = "::".join(scope) in self.index.records
+                return own if member and own in self.index.ids_by_name else None
             if record is not None and (f"{record}::{flat}" in self.index.ids_by_name):
                 return f"{record}::{flat}"
             self.unresolved.add(text)

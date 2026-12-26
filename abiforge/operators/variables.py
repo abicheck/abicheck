@@ -40,7 +40,7 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
             "vr.shrink",
             "extern long long g_vshr;",
             "extern int g_vshr;",
-            source=("long long g_vshr = 1;", "int g_vshr = 1;"),
+            source=("long long g_vshr = -1;", "int g_vshr = -1;"),
         ),
         "long long -> int: the object shrinks 8 -> 4 bytes, but a consumer's "
         "copy relocation and every access it compiled still use 8",
@@ -53,11 +53,11 @@ VARIABLE_OPERATORS: tuple[EditOp, ...] = (
         _replace(
             "vr.same",
             "extern int g_vsame;",
-            "extern unsigned g_vsame;",
-            source=("int g_vsame = 2;", "unsigned g_vsame = 2;"),
+            "extern float g_vsame;",
+            source=("int g_vsame = 2;", "float g_vsame = 2;"),
         ),
-        "int -> unsigned: the size and symbol stay, but the value range old "
-        "code reads and writes changes",
+        "int -> float: the size and symbol stay, but old code reads and writes "
+        "the bits as another type",
         expected=frozenset({"VAR_TYPE_CHANGED"}),
         edit_classes=("variable/retyped_same_size",),
     ),

@@ -41,6 +41,7 @@ from typing import Any
 import pytest
 
 from abicheck.detector_registry import DetectorRegistry, registry
+from abicheck.model import AbiSnapshot
 
 
 def _function_def(fn: Callable[..., Any]) -> ast.FunctionDef | None:
@@ -200,15 +201,15 @@ def test_run_one_sided_runs_only_declared_detectors_and_marks_them() -> None:
         calls.append("comparison")
         return [_mk("c")]
 
-    snap = object()
-    changes, results = reg.run_one_sided(snap)  # type: ignore[arg-type]
+    snap = AbiSnapshot(library="lib.so", version="1")
+    changes, results = reg.run_one_sided(snap)
     assert calls == ["hygiene"]
     assert [c.symbol for c in changes] == ["h"]
     assert all(c.candidate_side_enrichment for c in changes)
     assert [r.name for r in results] == ["hygiene"]
 
     calls.clear()
-    two_sided, _ = reg.run_all(snap, snap)  # type: ignore[arg-type]
+    two_sided, _ = reg.run_all(snap, snap)
     assert calls == ["hygiene", "comparison"]
     # Two-sided runs keep the finding unmarked: the marker is applied only by
     # the no-baseline entry point, so ordinary compare reports are unchanged.

@@ -40,19 +40,22 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "wchar_model_changed",
             }
         ),
-        "anon_fields": frozenset({"anon_field_changed"}),
+        "anon_fields": frozenset({"anon_field_changed", "union_first_member_changed"}),
         "array_cookie": frozenset({"array_cookie_changed"}),
         "atomic_qualifier": frozenset({"atomic_qualifier_changed"}),
         "bit_int_width": frozenset({"bit_int_width_changed"}),
         "castxml_source_contracts": frozenset(
             {
+                "concept_added",
                 "concept_constraint_changed",
                 "concept_removed",
                 "concept_tightened",
                 "constant_added",
                 "constant_changed",
                 "constant_removed",
+                "ctor_explicit_added",
                 "ctor_explicit_condition_changed",
+                "ctor_explicit_removed",
                 "func_params_changed",
                 "module_declaration_visibility_changed",
                 "static_assert_changed",
@@ -62,6 +65,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
         "char8t_migration": frozenset({"char8t_migration"}),
         "concept_constraints": frozenset(
             {
+                "concept_added",
                 "concept_constraint_changed",
                 "concept_removed",
                 "concept_tightened",
@@ -98,6 +102,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "field_bitfield_changed",
                 "field_renamed",
                 "flexible_array_member_changed",
+                "layout_unverifiable",
                 "struct_alignment_changed",
                 "struct_field_offset_changed",
                 "struct_field_removed",
@@ -124,6 +129,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "union_field_added",
                 "union_field_removed",
                 "union_field_type_changed",
+                "union_first_member_changed",
                 "used_reserved_field",
             }
         ),
@@ -242,7 +248,9 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "enum_member_value_changed",
                 "enum_underlying_signedness_changed",
                 "enum_underlying_size_changed",
+                "layout_unverifiable",
                 "type_added",
+                "type_became_opaque",
                 "type_removed",
             }
         ),
@@ -307,6 +315,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "ctor_explicit_added",
                 "ctor_explicit_removed",
                 "func_added",
+                "func_became_consteval",
                 "func_became_inline",
                 "func_constexpr_removed",
                 "func_contract_attribute_added",
@@ -333,6 +342,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "header_only_function_params_changed",
                 "hidden_friend_added",
                 "hidden_friend_removed",
+                "initializer_list_constructor_added",
                 "inline_function_removed",
                 "template_param_type_changed",
                 "type_vtable_changed",
@@ -476,8 +486,30 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {"param_pointer_level_changed", "return_pointer_level_changed"}
         ),
         "protected_visibility": frozenset({"protected_visibility_changed"}),
+        "public_header_files": frozenset(
+            {
+                "foreign_include_removed",
+                "public_header_added",
+                "public_header_removed",
+                "public_include_removed",
+            }
+        ),
         "public_macro_constants": frozenset(
-            {"public_macro_removed", "public_macro_value_changed"}
+            {
+                "public_macro_expansion_changed",
+                "public_macro_removed",
+                "public_macro_value_changed",
+                "public_macro_version_changed",
+            }
+        ),
+        "public_macro_declarations": frozenset(
+            {
+                "public_macro_added",
+                "public_macro_expansion_changed",
+                "public_macro_removed",
+                "public_macro_value_changed",
+                "public_macro_version_changed",
+            }
         ),
         "public_macro_enumerators": frozenset({"public_macro_value_changed"}),
         "python_api": frozenset(
@@ -508,29 +540,81 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "python_stable_abi_violation",
             }
         ),
+        "replaced_declarations": frozenset(
+            {
+                "calling_convention_changed",
+                "ctor_explicit_added",
+                "ctor_explicit_removed",
+                "func_became_inline",
+                "func_contract_attribute_added",
+                "func_contract_attribute_removed",
+                "func_deleted",
+                "func_exception_spec_changed",
+                "func_language_linkage_changed",
+                "func_lost_inline",
+                "func_noexcept_added",
+                "func_noexcept_removed",
+                "func_params_changed",
+                "func_ref_qual_changed",
+                "func_return_changed",
+                "func_static_changed",
+                "func_variadic_added",
+                "func_variadic_removed",
+                "func_virtual_added",
+                "func_virtual_noexcept_added",
+                "func_virtual_removed",
+                "hidden_friend_added",
+                "hidden_friend_removed",
+                "method_access_changed",
+                "method_access_widened",
+                "param_default_value_added",
+                "param_default_value_changed",
+                "param_default_value_removed",
+                "type_vtable_changed",
+                "var_access_changed",
+                "var_access_widened",
+            }
+        ),
         "reserved_fields": frozenset({"used_reserved_field"}),
+        "result_const": frozenset({"func_return_changed"}),
         "runtime_needed_unresolved": frozenset({"runtime_needed_unresolved"}),
         "runtime_requirements": frozenset({"sanitizer_runtime_required"}),
         "source_names": frozenset(
             {
                 "base_member_hidden",
+                "class_template_friend_removed",
+                "class_template_specialization_changed",
                 "deleted_overload_added",
+                "field_access_changed",
+                "field_bitfield_changed",
+                "func_added",
                 "func_contract_attribute_added",
                 "func_contract_attribute_removed",
+                "func_noexcept_removed",
+                "func_params_changed",
                 "func_return_changed",
+                "function_template_specialization_added",
                 "header_only_function_params_changed",
+                "initializer_list_constructor_added",
                 "inline_function_removed",
                 "inline_namespace_version_bumped",
                 "module_export_removed",
                 "namespace_alias_changed",
                 "overload_ambiguity_introduced",
+                "overload_added",
+                "param_default_value_added",
+                "template_body_changed",
+                "template_parameter_list_changed",
                 "tls_constant_initialization_lost",
+                "type_alignment_changed",
                 "type_base_changed",
                 "type_field_added",
                 "type_field_offset_changed",
                 "type_field_removed",
                 "type_field_type_changed",
                 "type_removed",
+                "type_vtable_changed",
+                "typedef_added",
                 "typedef_base_changed",
                 "typedef_removed",
                 "using_declaration_removed",
@@ -635,6 +719,7 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "union_field_added",
                 "union_field_removed",
                 "union_field_type_changed",
+                "union_first_member_changed",
                 "used_reserved_field",
             }
         ),
@@ -649,7 +734,13 @@ DETECTOR_KINDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "unions": frozenset(
-            {"union_field_added", "union_field_removed", "union_field_type_changed"}
+            {
+                "field_renamed",
+                "union_field_added",
+                "union_field_removed",
+                "union_field_type_changed",
+                "union_first_member_changed",
+            }
         ),
         "unnamed_types": frozenset({"unnamed_type_in_public_abi"}),
         "value_passing": frozenset({"value_abi_trait_changed"}),

@@ -412,9 +412,18 @@ class TestDestructorVisibility:
         new_snap.declarations.functions = [
             f for f in new_snap.declarations.functions if f.mangled != base1_mangled
         ]
+        kept = compare(castxml_snap, new_snap)
+        assert ChangeKind.FUNC_REMOVED in {
+            c.kind for c in kept.changes if c.symbol == base1_mangled
+        }
+        # The library still exports it, so only a rebuild fails.
+        assert kept.verdict == Verdict.API_BREAK
+        new_snap.elf.symbols = [
+            s
+            for s in new_snap.elf.symbols
+            if not (s.name.startswith("_ZN") and "Base1D" in s.name)
+        ]
         r = compare(castxml_snap, new_snap)
-        kinds = {c.kind for c in r.changes if c.symbol == base1_mangled}
-        assert ChangeKind.FUNC_REMOVED in kinds
         assert r.verdict == Verdict.BREAKING
 
 

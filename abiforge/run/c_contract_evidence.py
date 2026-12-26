@@ -248,20 +248,19 @@ def macro(root: Path, backend: str, *, change: bool) -> dict[str, Any]:
             raise ValueError(f"unexpected client diagnostic: {proc.stderr}")
         accepted.append(proc.returncode == 0)
     values = _observe_client(folder, client, (17, 17))
-    l2 = _compare(folder, backend, "libpilot.so")
-    l4 = _compare(
-        folder, backend, "libpilot.so", source=True, expected=2 if change else 0
-    )
-    findings = [(c["kind"], c["symbol"]) for c in l4["changes"]]
-    if (
-        l2["verdict"] != "NO_CHANGE"
-        or l2["changes"]
-        or l4["verdict"] != ("API_BREAK" if change else "NO_CHANGE")
-        or findings != ([("public_macro_value_changed", "GET")] if change else [])
-    ):
-        raise ValueError(
-            f"unexpected macro results: {l2['verdict']}, {l4['verdict']}, {findings}"
-        )
+    code = 2 if change else 0
+    l2 = _compare(folder, backend, "libpilot.so", expected=code)
+    l4 = _compare(folder, backend, "libpilot.so", source=True, expected=code)
+    wanted = [("public_macro_value_changed", "GET")] if change else []
+    for level in (l2, l4):
+        findings = [(c["kind"], c["symbol"]) for c in level["changes"]]
+        if (
+            level["verdict"] != ("API_BREAK" if change else "NO_CHANGE")
+            or findings != wanted
+        ):
+            raise ValueError(
+                f"unexpected macro results: {level['verdict']}, {findings}"
+            )
     return {
         "old_client": values,
         "compiles": accepted,

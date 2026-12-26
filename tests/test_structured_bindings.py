@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.compare.graph_risk_names import HEADER_GRAPH_LOCATION
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.model import binding_packs, condition_declarations
@@ -56,6 +57,16 @@ def _compare_source(
     return data["verdict"], [
         (change["kind"], change["symbol"]) for change in data["changes"]
     ]
+
+
+def _replayed_kinds(tmp_path: Path) -> set[str]:
+    """What the last report holds beside the findings read from the headers."""
+    data = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    return {
+        change["kind"]
+        for change in data["changes"]
+        if change["source_location"] != HEADER_GRAPH_LOCATION
+    }
 
 
 def _compare_live(tmp_path: Path, before: Path, after: Path):
@@ -146,8 +157,9 @@ def test_binding_attributes_preserve_source_body_evidence(
     legacy = tmp_path / "legacy.json"
     save_snapshot(old, legacy)
     _, findings = _compare_source(tmp_path, legacy, selection_changed)
-    assert "source_fact_coverage_incomplete" in {kind for kind, _ in findings}
-    assert "inline_body_changed" not in {kind for kind, _ in findings}
+    # The headers of both releases show the change; the older facts do not count.
+    assert ("inline_body_changed", "fixture::compute") in findings
+    assert _replayed_kinds(tmp_path) == {"source_fact_coverage_incomplete"}
 
 
 @pytest.mark.parametrize(
@@ -232,5 +244,6 @@ def test_binding_pack_size_uses_keep_local_identity(
     legacy = tmp_path / "legacy-packs.json"
     save_snapshot(old, legacy)
     _, findings = _compare_source(tmp_path, legacy, updated)
-    assert "source_fact_coverage_incomplete" in {kind for kind, _ in findings}
-    assert "inline_body_changed" not in {kind for kind, _ in findings}
+    # The headers of both releases show the change; the older facts do not count.
+    assert ("inline_body_changed", "fixture::compute") in findings
+    assert _replayed_kinds(tmp_path) == {"source_fact_coverage_incomplete"}
