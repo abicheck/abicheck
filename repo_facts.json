@@ -1,7 +1,6 @@
 {
   "canonical_python": "3.14",
   "example_cases": 232,
-  "fast_test_cases_collected": 139954,
   "generated_utc": "2026-12-26T01:16:56+00:00",
   "latest_release": "0.10.0",
   "project_version": "0.10.0",

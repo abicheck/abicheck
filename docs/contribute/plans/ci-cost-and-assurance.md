@@ -487,3 +487,32 @@ The recorded test seconds of one pull request go from 5970 to about 4280.
 
 **What this gives up.** A `lean` selection that stops standing for the full one is
 found by the weekly run.
+
+## Phase 11 — run the Action's shell tests for changes they can see
+
+**Goal.** The same 130 minutes: pull request #2440, a product fix, used 142.
+
+In its unit shards the shell tests of the Action took 2507 of 5728
+worker-seconds, although it changed nothing they read. It had edited
+`mutation.yml`, which was missing from a hand-written list of this repository's
+own workflows. Of the last 60 merged pull requests 22 ran all of these tests,
+most for a change to the Action and the rest for reasons of this kind.
+
+- `tests/pr_unit_selection.py` keeps no such list. A workflow, a script or a
+  test helper triggers those tests when one of them, or the Action, names or
+  imports it. The one test that scans every workflow runs when any changes. Over
+  the same 60 pull requests, 16 run all of the shell tests, 8 a third and 36
+  none (before: 22, 14 and 24).
+- A change to the pull request comment (`abicheck/pr_comment*.py`) runs a third
+  of them, like any other report they read through the CLI.
+- `tests/rotating_tests.json` is refreshed from a push to `main` and a nightly
+  integration run. On `main`'s recorded durations, a pull request that the shell
+  tests cannot see keeps 2220-2356 worker-seconds of the unit suite, against
+  4220-4320 when they all ran.
+- `repo_facts.json` no longer counts the unit tests. Nothing read the number, a
+  difference was only a warning, and collecting the suite for it held the
+  `ai-readiness` job for 75 s with every core.
+
+**What this gives up.** An Action test that depends on a workflow or a script
+without naming it is left to the push on `main`. A test added to the rotating
+list runs in one pull request of three and on every push.

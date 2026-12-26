@@ -1815,7 +1815,6 @@ def test_repo_facts_json_exists_and_is_fresh():
         "project_version",
         "latest_release",
         "example_cases",
-        "fast_test_cases_collected",
         "canonical_python",
     ):
         assert key in facts, f"repo_facts.json missing {key!r}"
