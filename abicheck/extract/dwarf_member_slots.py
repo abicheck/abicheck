@@ -16,7 +16,7 @@ C++ symbol names, so the cost follows the library's interface.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -57,7 +57,7 @@ _NESTED = frozenset(
         "DW_TAG_typedef",
     }
 )
-_NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+_LENGTH = re.compile(r"[1-9][0-9]{0,3}")
 _GNU = re.compile(r"\bGNU \S+ (\d+)")
 #: The first release checked to write a nested type's access where it differs
 #: from the class default, which is what gives a missing attribute a meaning.
@@ -67,15 +67,53 @@ _STATES_NESTED_ACCESS = 13
 Spell = Callable[[Any, Any], str | None]
 
 
-def of_exports(elf: ElfMetadata, demangled: Iterable[str]) -> MemberSlots:
-    """A collector for the classes that *demangled* export names mention."""
-    classes: set[str] = set()
-    for text in demangled:
-        for name in _NAME.findall(text):
-            classes.add(name)
-            classes.add(name.rpartition("::")[0])
+def _written_names(symbol: str) -> Iterator[str]:
+    """Every identifier that a mangled *symbol* may write, as ``<length><name>``.
+
+    A digit that belongs to something else (a literal, a substitution, the end of
+    the identifier before) gives at most a name that is not there. No name that
+    is there is left out.
+    """
+    for start in range(2, len(symbol)):
+        found = _LENGTH.match(symbol, start)
+        if found is None:
+            continue
+        end = found.end() + int(found[0])
+        name = symbol[found.end() : end]
+        if end <= len(symbol) and name.isidentifier():
+            yield name
+    if "St" in symbol:
+        yield "std"
+
+
+class ExportedNames:
+    """The scoped names that one export mentions, read without a demangler.
+
+    A machine may have no demangler, and what is recorded must not depend on it.
+    """
+
+    def __init__(self, symbols: Iterable[str]) -> None:
+        self._exports: dict[str, set[int]] = {}
+        for number, symbol in enumerate(symbols):
+            if symbol.startswith("_Z"):
+                for name in _written_names(symbol):
+                    self._exports.setdefault(name, set()).add(number)
+
+    def __contains__(self, scoped: object) -> bool:
+        """Whether one export writes every part of *scoped*."""
+        if not isinstance(scoped, str):
+            return False
+        found = [self._exports.get(part) for part in scoped.split("::")]
+        exports = [f for f in found if f]
+        if len(exports) != len(found):
+            return False
+        return bool(set.intersection(*sorted(exports, key=len)))
+
+
+def of_exports(elf: ElfMetadata) -> MemberSlots:
+    """A collector for the classes that the C++ exports of *elf* name."""
     return MemberSlots(
-        frozenset(classes),
+        ExportedNames(s.name for s in elf.symbols),
         frozenset(s.name for s in elf.symbols if s.binding is SymbolBinding.GLOBAL),
     )
 
@@ -104,7 +142,7 @@ def _without_arguments(name: str) -> str:
 
 @dataclass
 class MemberSlots:
-    classes: frozenset[str] = frozenset()
+    classes: Container[str] = frozenset()
     #: Exports that bind to one definition, which an inline function's do not.
     strong: frozenset[str] = frozenset()
     _rows: list[tuple[str, str | None]] = field(default_factory=list)
