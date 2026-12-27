@@ -28,6 +28,7 @@ from abicheck.dumper import dump
 from abicheck.model import AbiSnapshot, EnumType, RecordType, TypeField
 from abicheck.model.dwarf_facts import FieldInfo, StructLayout
 from abicheck.model.fact import Fact
+from tests._integration_platform import LINUX_ONLY
 
 _TWO = "namespace a { struct T { int x; }; } namespace b { struct T { float x; }; }"
 _TEXT = (
@@ -106,6 +107,7 @@ def _build(root: Path, header: str, body: str) -> tuple[Path, Path]:
     return root / "liba.so", root / "api.h"
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("place", sorted(_PLACES))

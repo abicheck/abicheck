@@ -14,6 +14,7 @@ from abiforge.model.sycl_goal import LANES, coverage, shares, table, totals
 from abiforge.model.sycl_predictions import predictions
 from abiforge.model.sycl_space import FAMILIES, cells
 from abiforge.run import sycl_host_slots, sycl_surface_census
+from tests._integration_platform import LINUX_ONLY
 
 SPACE = {cell.name: cell for cell in cells()}
 #: Covered cells of each lane. Raise a floor when a run records more.
@@ -161,6 +162,7 @@ def test_the_shards_hold_every_cell_once() -> None:
     assert held == list(SPACE.values())
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("shard", sorted(_FAST))
@@ -170,6 +172,7 @@ def test_the_checker_reports_what_the_model_predicts(
     _judge(tmp_path, shard, backend)
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.sparse_matrix(sample=3)

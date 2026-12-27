@@ -63,10 +63,14 @@ def build_side(
     unit.write_text(source + "\n", encoding="utf-8")
     library = directory / "liblib.so"
     driver = "g++" if cxx else "gcc"
-    # A client records the SONAME, so the loader takes either side's library.
-    flags = ("-g", "-shared", "-fPIC", "-w", "-Wl,-soname,liblib.so")
+    # A client records the library's own name, so the loader takes either side's
+    # library. Mach-O spells it as an install name.
+    mach_o = sys.platform == "darwin"
+    identity = "-install_name,@rpath/" if mach_o else "-soname,"
+    flags = ("-g", "-shared", "-fPIC", "-w", f"-Wl,{identity}liblib.so")
     run(driver, *flags, unit, *link, "-o", library)
-    run("strip", "--strip-unneeded", "-o", directory / "stripped.so", library)
+    strip = "-x" if mach_o else "--strip-unneeded"
+    run("strip", strip, "-o", directory / "stripped.so", library)
     return directory
 
 

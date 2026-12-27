@@ -33,6 +33,7 @@ from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
 from abicheck.model.elf_facts import ElfMetadata, ElfSymbol, SymbolType
+from tests._integration_platform import LINUX_ONLY
 
 
 def _new(exported: bool) -> AbiSnapshot:
@@ -217,6 +218,7 @@ def _library(root: Path, header: str, kept: tuple[str, ...]) -> tuple[Path, Path
     return root / "liba.so", root / "api.h"
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("kept", [0, 1, 2])

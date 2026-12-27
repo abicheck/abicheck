@@ -31,6 +31,7 @@ from abiforge.operators.common import COMMON_OPERATORS
 from abiforge.run import common_lanes, common_oracle
 from abiforge.run.cells import CellContext
 from abiforge.run.common_debug_info import recorded_difference
+from tests._integration_platform import LINUX_ONLY
 
 pytestmark = pytest.mark.integration
 
@@ -38,6 +39,7 @@ DRIVERS = {"gcc": ("gcc", "g++"), "clang": ("clang", "clang++")}
 OPERATORS = {op.name: op for op in COMMON_OPERATORS}
 
 
+@LINUX_ONLY
 @pytest.mark.parametrize("family", tuple(DRIVERS))
 @pytest.mark.parametrize("name", tuple(STEPS))
 def test_a_client_shows_what_the_edit_does(name, family, tmp_path) -> None:
@@ -51,6 +53,7 @@ def test_a_client_shows_what_the_edit_does(name, family, tmp_path) -> None:
     assert common_oracle.problem(step, seen) is None
 
 
+@LINUX_ONLY
 @pytest.mark.parametrize(
     "name", tuple(n for n, (_, step) in STEPS.items() if not step.compatible)
 )
@@ -65,6 +68,7 @@ def test_debug_info_shows_the_break_unless_the_table_says_not(name, tmp_path) ->
     assert (not difference) == bool(matching(UNRECORDED, name)), difference
 
 
+@LINUX_ONLY
 @pytest.mark.parametrize(
     "name", tuple(n for n, (_, step) in STEPS.items() if not step.compatible)
 )
@@ -93,6 +97,7 @@ def _symbols_can_show(name: str) -> bool:
     return any(kind_observable(kind, config) for kind in kinds)
 
 
+@LINUX_ONLY
 @pytest.mark.parametrize(
     "name", tuple(n for n in STEPS if _symbols_can_show(n) or matching(SYMBOLS_KEPT, n))
 )
