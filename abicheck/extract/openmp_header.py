@@ -58,22 +58,24 @@ def _omp_header_directory(compiler: str) -> str | None:
     return Path(found.group(1)).parent.as_posix() if found else None
 
 
-def with_omp_header(command: Sequence[str], compiler: str) -> list[str]:
+def with_omp_header(command: Sequence[str], *compilers: str) -> list[str]:
     """*command* able to read a header that includes ``<omp.h>`` under OpenMP.
 
     The file comes from a compiler of the family that built the library when there
-    is one. With no ``omp.h`` on the machine the parse runs without OpenMP, and
-    says so: a header that includes it could not be read at all.
+    is one, else from one of *compilers*. With no ``omp.h`` on the machine the parse
+    runs without OpenMP, and says so: a header that includes it could not be read at
+    all.
     """
     derived = [arg for arg in command if arg.startswith(OPENMP_MACRO)]
     if not derived and "-fopenmp" not in command:
         return list(command)
     llvm = bool(derived) and derived[-1] != _GCC
     order = ("clang++", "icpx", "g++") if llvm else ("g++", "clang++", "icpx")
-    directory = next(filter(None, map(_omp_header_directory, order)), None)
+    candidates = dict.fromkeys((*order, *compilers))
+    directory = next(filter(None, map(_omp_header_directory, candidates)), None)
     if directory:
         return [*command, "-idirafter", directory]
-    if not derived or _omp_header_directory(compiler):
+    if not derived:
         return list(command)
     warnings.warn(
         "The library is built with OpenMP, but no omp.h was found. The headers are "

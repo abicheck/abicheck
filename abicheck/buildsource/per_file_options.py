@@ -44,6 +44,9 @@ _PROCESSOR = re.compile(
     r"vaes|pclmul|vpclmul|sha|gfni|adx|movbe|rdrnd|rdseed|prfchw|xsave|clflushopt|clwb)"
 )
 
+_WIDE = re.compile(r"-m(?:avx512|avx10|amx)")
+_NO_WIDE = re.compile(r"-mno-(?:avx512|avx10|amx)")
+
 #: The macros those options define, spelled out: an include guard such as
 #: ``__SHAPE_H__`` or ``__AVX_UTILS_H__`` starts like one.
 _X86_MACRO = re.compile(
@@ -76,16 +79,28 @@ def _is_processor(flag: str) -> bool:
 
 
 def _processor(flags: Sequence[str]) -> tuple[str, ...]:
-    """The processor *flags* choose, the same for every order with one meaning.
+    """The processor *flags* choose, spelled alike when they surely mean the same.
 
-    The last ``-march=`` and the last word on each feature count.
+    The last ``-march=`` counts, wherever it stands. Features that are all turned
+    on, or all off, may stand in any order. A mix keeps its order, because one
+    feature implies others: ``-mno-avx -mavx2`` has AVX2, the reverse has not.
+    Only another wide feature implies AVX-512 or AMX, so a ``-mno-avx512f`` may
+    stand anywhere among the narrower ones.
     """
-    chosen: dict[str, str] = {}
+    cpu: dict[str, str] = {}
+    features: list[str] = []
     for flag in flags:
-        name = flag.partition("=")[0] if "=" in flag else flag
-        name = "/arch" if flag.startswith("/arch:") else name
-        chosen[name.replace("-mno-", "-m", 1)] = flag
-    return tuple(sorted(chosen.values()))
+        if "=" in flag or flag.startswith("/arch:"):
+            cpu[re.split("[=:]", flag)[0]] = flag
+        else:
+            features.append(flag)
+    without: list[str] = []
+    if not any(_WIDE.match(f) for f in features):
+        without = sorted({f for f in features if _NO_WIDE.match(f)})
+        features = [f for f in features if not _NO_WIDE.match(f)]
+    if len({f.startswith("-mno-") for f in features}) < 2:
+        features = sorted(set(features))
+    return (*sorted(cpu.values()), *features, *without)
 
 
 def _with_flags(unit: CompileUnit, flags: list[str]) -> CompileUnit:
@@ -125,7 +140,7 @@ def settle_per_file_options(
     what a consumer compiled without such an option sees, and it does not depend
     on how many kernels there are. A header that tests a processor macro itself
     has several layouts and keeps the disagreement, which the caller refuses to
-    guess at. OpenMP is on only when it is on everywhere.
+    guess at. OpenMP is on only when it is on everywhere, in its oldest version.
     """
     settled = list(units)
     silent = {
@@ -142,7 +157,13 @@ def settle_per_file_options(
         settled = _settle_processor(settled, headers)
     openmp = [openmp_parse_flags(u.argv, msvc=_is_msvc_command(u.argv)) for u in units]
     if all(openmp):
-        return settled, openmp[0] if openmp else []
+        versions = sorted({flag for flags in openmp for flag in flags})
+        if len(versions) > 1 and _reaches_openmp(headers, units):
+            _warn(
+                "use different OpenMP versions, and a header they read tests "
+                f"_OPENMP. The headers are read with {versions[0]}"
+            )
+        return settled, versions[:1]
     if any(openmp) and _reaches_openmp(headers, units):
         _warn(
             "disagree on OpenMP, and a header they read tests _OPENMP. The headers "

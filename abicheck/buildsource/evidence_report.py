@@ -48,7 +48,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..model.debug_evidence import debug_info_evidence
-from .coverage_confidence import header_layer_coverage, side_status_label
+from .coverage_confidence import (
+    header_layer_coverage,
+    read_headers,
+    side_status_label,
+)
 from .evidence_policy import (
     apply_evidence_policy,
     evidence_coverage_metrics,
@@ -571,15 +575,11 @@ def diff_embedded_build_source(
         # After the policy: a category verdict a policy set is not overridden.
         demote_unexposed_enum_size_flag(_build_changes, old_snapshot, new_snapshot)
         changes.extend(_build_changes)
-    # Header-parse-context drift needs a public-header AST (L2) in the new snapshot.
-    new_has_headers = bool(
-        new_snapshot.from_headers and not new_snapshot.from_headers_inferred
-    )
-    if new_build is not None and new_has_headers:
+    if new_build is not None and read_headers(new_snapshot):
         _drift = check_header_parse_drift(
             new_build,
             headers_parsed_with_context=new_snapshot.parsed_with_build_context,
-            old=old_build if old_snapshot and old_snapshot.from_headers else None,
+            old=old_build if read_headers(old_snapshot) else None,
         )
         tag_evidence_category(_drift, "build_context")
         apply_evidence_policy(_drift, "build_context", policy_file)

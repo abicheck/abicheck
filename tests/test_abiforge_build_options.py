@@ -209,6 +209,26 @@ def test_a_setting_that_is_not_in_effect_must_not_be_reported(
     assert "not in effect" in problem
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("family", ["codegen", "link"])
+def test_a_note_with_the_wrong_value_does_not_count(family: str, reverse: bool) -> None:
+    for value in list(FAMILIES[family])[1:]:
+        build = Build(**{family: value})
+        ((_, note),) = notes(build).items()
+        name = note.marks[0].partition(" ")[0]
+        wrong = Finding(
+            note.kind,
+            f"{note.symbol}{name}",
+            impact=IMPACT[note.kind],
+            old_value="wrong" if reverse else None,
+            new_value=None if reverse else "wrong",
+        )
+        problems = runner.option_problems(
+            build, _result("COMPATIBLE", wrong), reverse=reverse
+        )
+        assert any("finding names it" in p for p in problems), value
+
+
 def test_a_checker_that_always_says_the_same_fails_every_row() -> None:
     """Such a checker names every option of three families, used or not."""
     always = [

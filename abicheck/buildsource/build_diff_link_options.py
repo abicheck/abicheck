@@ -32,6 +32,7 @@ from pathlib import PurePosixPath
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.link_facts import linker_tokens, normalize_source_path
+from .adapters.adapter_shared import _is_msvc_command
 from .adapters.link_commands import is_msvc_linker, output_from_argv
 from .build_diff_export_policy import is_absolute, output_name
 from .build_evidence import BuildEvidence, CompileUnit, LinkUnit
@@ -113,7 +114,7 @@ _COMPILE_ONLY = frozenset({"-c", "-S", "-E", "/c"})
 
 def link_options(argv: list[str]) -> dict[str, str]:
     """The options in effect on one link command, keyed as they are reported."""
-    if is_msvc_linker(argv) or "/link" in argv or _is_msvc_fragments(argv):
+    if is_msvc_linker(argv) or _msvc_link_at(argv) or _is_msvc_fragments(argv):
         found = _msvc_options(argv)
     else:
         found = _gnu_options(linker_tokens(_without_driver_prefix_options(argv)))
@@ -192,7 +193,23 @@ def _msvc_options(argv: Iterable[str]) -> Iterator[tuple[str, str]]:
 def _links_itself(unit: CompileUnit) -> bool:
     """A command that compiles one source straight into a shared library."""
     argv = set(unit.argv)
-    return bool(argv & _SHARED_FLAGS) and not argv & _COMPILE_ONLY
+    if argv & _COMPILE_ONLY:
+        return False
+    return bool(argv & _SHARED_FLAGS) or _makes_dll(unit.argv)
+
+
+def _makes_dll(argv: list[str]) -> bool:
+    """``cl /LD``. A GNU driver reads ``-LD`` as the library directory ``D``."""
+    if {"/LD", "/LDd"} & set(argv):
+        return True
+    return bool({"-LD", "-LDd"} & set(argv)) and _is_msvc_command(argv)
+
+
+def _msvc_link_at(argv: list[str]) -> int:
+    """Where the linker options of a ``cl`` command start, 0 for no such command."""
+    if "/link" in argv:
+        return argv.index("/link")
+    return argv.index("-link") if "-link" in argv and _is_msvc_command(argv) else 0
 
 
 def _linked_file(unit: CompileUnit) -> str:
@@ -203,9 +220,9 @@ def _linked_file(unit: CompileUnit) -> str:
     object file. A GNU driver without ``-o`` writes ``a.out``.
     """
     argv = unit.argv
-    if not {"/LD", "/LDd"} & set(argv):
+    if not _makes_dll(argv):
         return unit.output or output_from_argv(argv) or "a.out"
-    split = argv.index("/link") if "/link" in argv else len(argv)
+    split = _msvc_link_at(argv) or len(argv)
     named = [a[5:] for a in argv[split:] if a[1:5].upper() == "OUT:"]
     for i, arg in enumerate(argv[:split]):
         if not named and arg[1:3] == "Fe" and arg[0] in "/-":

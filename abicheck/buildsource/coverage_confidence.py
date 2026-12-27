@@ -33,12 +33,22 @@ from .model import CoverageStatus, LayerConfidence, LayerCoverage
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
 
-__all__ = ["header_layer_coverage", "side_status_label"]
+__all__ = ["header_layer_coverage", "read_headers", "side_status_label"]
+
+
+def read_headers(snapshot: AbiSnapshot | None) -> bool:
+    """Whether *snapshot* surely read public headers.
+
+    An old dump that only had debug info can carry a guessed ``from_headers``.
+    """
+    return bool(
+        snapshot and snapshot.from_headers and not snapshot.from_headers_inferred
+    )
 
 
 def header_layer_coverage(snap: AbiSnapshot) -> LayerCoverage:
     """The L2 coverage row for one side's snapshot (``from_headers`` provenance)."""
-    has_headers = bool(snap.from_headers and not snap.from_headers_inferred)
+    has_headers = read_headers(snap)
     if not has_headers:
         return LayerCoverage(
             layer="L2",

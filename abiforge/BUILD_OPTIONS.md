@@ -117,7 +117,8 @@ without it. The database has one entry, whose command compiles and links.
 | `q_cancelled` | none | the last token puts the released state back |
 
 A finding must also describe what is in effect. For `march2_then_x512` a
-note about `haswell` is wrong.
+note about `haswell` is wrong, and so is a note about
+`-mprefer-vector-width` with any width but 256.
 
 `-qopenmp` needs `libiomp5` at link time. If the installation does not ship
 it, the runner links an empty library with that name and says so in the

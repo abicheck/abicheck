@@ -191,7 +191,7 @@ def castxml_parser_arguments(arguments: Sequence[str], *compilers: str) -> list[
             out.append("-std=" + _MSVC_TO_CLANG_STD.get(value, value))
         else:
             out.append(token)
-    return with_omp_header(out, compilers[0] if compilers else "castxml")
+    return with_omp_header(out, *compilers)
 
 
 def _msvc_std_for_emulation(token: str) -> str | None:

@@ -88,7 +88,9 @@ _MSVC_ARCH = frozenset({"IA32", "SSE", "SSE2", "SSE4.2", "AVX", "AVX2", "AVX512"
 
 #: Options whose next argument is a file or a name, never another option.
 _OPERAND_OPTIONS = frozenset(
-    {"-o", "-MF", "-MT", "-MQ", "-MJ", "-include", "-imacros", "-Xclang", "-Xlinker"}
+    "-o -MF -MT -MQ -MJ -I -isystem -iquote -idirafter -iprefix -iwithprefix "
+    "-iwithprefixbefore -isysroot -include -imacros -include-pch -D -U -L -B -T "
+    "-Xclang -Xlinker -Xassembler -Xpreprocessor /I /D /U /FI".split()
 )
 
 _SPELLINGS = {
@@ -170,7 +172,8 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
         arg = argv[i]
         if msvc and arg.startswith("-arch:"):
             arg = "/" + arg[1:]
-        if arg in _OPERAND_OPTIONS:
+        # ``cl`` has no dependency options: its ``-MT`` is the static runtime.
+        if arg in _OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
             out += argv[i : i + 2]
             i += 2
             continue
@@ -215,6 +218,8 @@ OPENMP_MACRO = "-D_OPENMP="
 
 
 _LAUNCHERS = frozenset({"env", "ccache", "sccache", "distcc", "icecc", "gomacc"})
+#: Options of ``env`` whose next argument is a directory or a name.
+_ENV_OPERANDS = frozenset({"-C", "--chdir", "-u", "--unset"})
 #: ``mpicxx`` holds ``icx`` by accident; ``mpiicpx`` is Intel's wrapper of icpx.
 _LLVM_DRIVER = re.compile(r"clang|dpcpp|(?:^|[-_]|^mpii?)icp?x")
 #: What ``-fopenmp-version=`` makes Clang define; 5.1 is its default.
@@ -226,7 +231,9 @@ _OPENMP_VERSIONS = {
 
 def _driver(argv: Sequence[str]) -> str:
     """The file name of the compiler *argv* runs, past ``env`` and a cache."""
-    for arg in argv:
+    for before, arg in zip(("", *argv), argv):
+        if arg.startswith("-") or before in _ENV_OPERANDS:
+            continue
         name = arg.replace("\\", "/").rsplit("/", 1)[-1].lower()
         if name.removesuffix(".exe") not in _LAUNCHERS and "=" not in name:
             return name
@@ -266,6 +273,20 @@ def openmp_option(argv: Sequence[str], *, msvc: bool = False) -> str | None:
     return next(filter(None, state.values()), None)
 
 
+def _sets_openmp_macro(argv: Sequence[str]) -> bool:
+    """Whether *argv* defines or undefines ``_OPENMP`` itself.
+
+    That beats the option in any order, and the parse gets it with the other
+    macros of the build.
+    """
+    for before, arg in zip(("", *argv), argv):
+        joined = arg[2:] if arg[:2] in ("-D", "-U", "/D", "/U") else ""
+        split = arg if before in ("-D", "-U", "/D", "/U") else ""
+        if "_OPENMP" in (joined.partition("=")[0], split.partition("=")[0]):
+            return True
+    return False
+
+
 def openmp_parse_flags(argv: Sequence[str], *, msvc: bool) -> list[str]:
     """What a header parse needs to see the ``_OPENMP`` this build defined.
 
@@ -274,8 +295,7 @@ def openmp_parse_flags(argv: Sequence[str], *, msvc: bool) -> list[str]:
     lines, some of which it rejects although GCC accepts them, and they declare
     nothing.
     """
-    undefined = {"-U_OPENMP", "/U_OPENMP"} & set(argv)
-    if undefined or openmp_option(argv, msvc=msvc) is None:
+    if _sets_openmp_macro(argv) or openmp_option(argv, msvc=msvc) is None:
         return []
     driver = _driver(argv)
     if driver in ("cl", "cl.exe"):
