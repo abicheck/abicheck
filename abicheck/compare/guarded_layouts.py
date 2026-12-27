@@ -72,7 +72,8 @@ def _is_stated(macro: str, args: Sequence[str]) -> bool:
 def _open_macros(snap: AbiSnapshot) -> dict[str, list[str]]:
     """Macro to the records whose layout depends on it, when nothing states it."""
     if (
-        not snap.from_headers
+        not snap.conditional_fields
+        or not snap.from_headers
         or snap.parsed_with_build_context
         or snap.build_context_defines
         or debug_info_evidence(snap).any

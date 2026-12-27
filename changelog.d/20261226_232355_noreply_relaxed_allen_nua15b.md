@@ -20,14 +20,3 @@
 - `-mtune=`, `-f[no-]omit-frame-pointer`, `-mprefer-vector-width=` and other
   options that only change scheduling are now compatible
   `build_context_changed` findings, not `abi_relevant_build_flag_changed`.
-- **Options that only set a macro reach the header parse.** `-O0`, `-Os`,
-  `-pthread`, `-ffreestanding`, `-fsanitize=address` and `-fno-sized-deallocation`
-  define or remove a macro. A type behind such a macro now gets the layout its
-  build has. GCC's own `-m` switches that Clang rejects, such as
-  `-mstringop-strategy=`, no longer stop the parse.
-- **A layout that rests on an unknown macro is named.** When a public record
-  depends on `__AVX512F__` or a feature macro and no build data states it, `compare`
-  warns and lists the records and the macros. The verdict and the exit code stay.
-- `-static-libasan` and the other static sanitizer runtimes are compared, and an
-  `icpx -std=c++11` build is no longer refused against a build with the default
-  standard.

@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -32,6 +31,7 @@ from abicheck.extract.headers.guarded_layouts import (
 )
 from abicheck.header_conditionals import scan_conditional_fields
 from abicheck.model import AbiSnapshot, RecordType
+from tests._abicheck_subprocess import abicheck_command
 
 
 def _snapshot(*records: str, **changes) -> AbiSnapshot:
@@ -288,8 +288,8 @@ def test_the_released_library_alone_says_what_it_does_not_know(tmp_path, told):
         database.write_text(json.dumps([entry]))
         libraries.append(str(library))
         databases += ["--build-info", f"{name}={database}"]
-    command = [sys.executable, "-m", "abicheck", "compare", *libraries]
-    command += ["-H", str(header), *(databases if told else [])]
+    given = databases if told else []
+    command = abicheck_command("compare", *libraries, "-H", header, *given)
     run = subprocess.run(command, capture_output=True, text=True)
     text = run.stdout + run.stderr
     named = [side for side in ("old", "new") if f"{side} side: the layout of" in text]
