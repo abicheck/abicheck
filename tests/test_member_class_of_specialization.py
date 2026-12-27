@@ -10,12 +10,15 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from abicheck.compare.measured_patterns import pattern_needed
-from abicheck.model import RecordType, TypeField
+from abicheck.extract.headers.clang.lazy_members import LazyMembers
+from abicheck.model import AbiSnapshot, RecordType, TypeField
+from abicheck.model.fact import replace_with_fact_sync
 from tests.test_source_names_integration import build, compare
 
 _LAYOUT_BREAKS = {
@@ -170,3 +173,41 @@ def test_a_measured_instance_stands_for_a_pattern_it_repeats(
     # One release alone proves nothing about the edit.
     assert pattern_needed(side, [pattern], True)(pattern)
     assert not pattern_needed(side, side, False)(pattern)
+
+
+_LAID_OUT = {
+    "size_bits": 128,
+    "fields": [{"name": "a", "offset_bits": 0}, {"name": "b", "offset_bits": 64}],
+}
+
+
+@pytest.mark.parametrize(
+    ("change", "pattern", "taken"),
+    [
+        ({}, _record("Host::Rec", *_AB), True),
+        # A type the snapshot knows, and one it does not: the parameter.
+        ({}, _record("Host::Rec", ("a", "Known *"), ("b", "char")), True),
+        ({}, _record("Host::Rec", ("a", "T"), ("b", "char")), False),
+        # The layout is of other members than the template declares.
+        ({}, _record("Host::Rec", *_AB, ("c", "int")), False),
+        ({}, _record("Host::Rec", ("b", "char"), ("a", "long")), False),
+        ({}, _record("Other::Rec", *_AB), False),
+        # Not lazy: the class is complete, or is no instance of a template.
+        ({"is_opaque": False}, _record("Host::Rec", *_AB), False),
+        ({"qualified_name": "Host::Rec"}, _record("Host::Rec", *_AB), False),
+    ],
+)
+def test_a_lazy_class_takes_the_members_its_layout_confirms(
+    change: dict[str, object], pattern: RecordType, taken: bool
+) -> None:
+    lazy = replace(_record("Host<int>::Rec"), is_template_pattern=False, is_opaque=True)
+    lazy = replace_with_fact_sync(lazy, **change)
+    known = _record("Known", ("x", "int"), size=32)
+    snapshot = AbiSnapshot(library="lib", version="1", types=[pattern, known, lazy])
+    filled = LazyMembers(snapshot)(lazy, _LAID_OUT)
+    assert (filled is not lazy) is taken
+    assert [(f.name, f.type) for f in filled.fields] == (
+        [(f.name, f.type) for f in pattern.fields] if taken else []
+    )
+    # The pattern's own fields are not shared: offsets are written into these.
+    assert not {id(f) for f in filled.fields} & {id(f) for f in pattern.fields}
