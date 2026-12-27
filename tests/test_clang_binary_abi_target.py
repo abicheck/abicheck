@@ -523,14 +523,16 @@ def test_a_cross_compiler_names_the_target(monkeypatch, clang, gnu, cross, expor
     monkeypatch.setattr(abi_target, "_probe_gnu_triple", lambda _: gnu)
     monkeypatch.setattr(abi_target, "_supports", lambda *_: True)
 
-    def token(*given: str) -> str | None:
+    def token(*given: str, probe: str = "cross-g++") -> str | None:
         return abi_target.binary_abi_target_token(
             clang_bin="clang++",
             exported=exported,
             gcc_options=None,
             gcc_option_tokens=given,
-            probe_cc="g++",
+            probe_cc=probe,
         )
 
     assert token() == (f"--target={gnu}" if cross else None)
     assert token("--target=mips-linux-gnu") is None
+    # The system's own g++ says nothing about a clang with another default.
+    assert token(probe="g++") is None and token(probe="gcc") is None

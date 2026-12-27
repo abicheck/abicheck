@@ -100,6 +100,7 @@ caller — both were deleted (not renamed) when `scan` itself was deleted
 | `adapters/compile_db.py` | `compile_commands.json` → `CompileUnit`s (reuses `build_context.py`) | 029 D3 |
 | `adapters/cmake_file_api.py` | CMake File API reply → targets/toolchains/fileSets | 029 D4 |
 | `target_members.py` | Which compile and link units belong to a set of targets; shared by `target_scope.py` and `build_diff.py` | 029 D9 |
+| `effective_modes.py` | What `char8_t`, aligned `new` and sized deallocation are in each source, omitted switches resolved against that source's standard and compiler | 029 D9 |
 | `codegen_options.py` | Options that change generated code and not the ABI, derived from recorded commands for `build_context_changed` | 029 D9 |
 | `build_diff_link_options.py` | Link options compared library by library: static runtimes, `--exclude-libs`, `-Bsymbolic*`, hardening, the `link.exe` switches | 029 D9 |
 | `per_file_options.py` | Which options sources behind one header may disagree on: link-time optimization, tuning, processor, OpenMP | 029 D9 |

@@ -292,6 +292,9 @@ def layout_problems(
 ) -> list[str]:
     """Each field is one byte, beside the two that are always there."""
     if old == new:
+        moved = [f for f in result.findings if f.kind.startswith("TYPE_")]
+        if result.verdict == "BREAKING" or moved:
+            return [f"same layout, verdict {result.verdict}, saw {moved}"]
         return []
     problems = []
     if result.verdict != "BREAKING":

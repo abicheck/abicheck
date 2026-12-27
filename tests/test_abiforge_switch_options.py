@@ -155,7 +155,10 @@ def test_the_measured_size_must_be_reported():
         "TYPE_SIZE_CHANGED", "Packet", impact="BREAKING", old_value="16", new_value="32"
     )
     assert runner.layout_problems(none, both, _result([size])) == []
-    assert runner.layout_problems(both, both, _result([])) == []
+    assert len(runner.layout_problems(both, both, _result([]))) == 1  # BREAKING
+    same = replace(_result([]), verdict="COMPATIBLE")
+    assert runner.layout_problems(both, both, same) == []
+    assert len(runner.layout_problems(both, both, replace(same, findings=(size,)))) == 1
     swapped = replace(size, old_value="32", new_value="16")
     for wrong in ([], [swapped], [size, size]):
         assert len(runner.layout_problems(none, both, _result(wrong))) == 1

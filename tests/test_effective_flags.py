@@ -17,7 +17,7 @@ from abicheck.buildsource import header_compiler
 from abicheck.buildsource.adapters.adapter_shared import derive_build_options
 from abicheck.buildsource.adapters.unit_from_argv import compile_unit_from_argv
 from abicheck.buildsource.build_diff import diff_build_evidence
-from abicheck.buildsource.build_evidence import BuildEvidence, Toolchain
+from abicheck.buildsource.build_evidence import BuildEvidence, BuildOption, Toolchain
 from abicheck.buildsource.effective_flags import effective_sanitizers
 from abicheck.buildsource.redaction import RedactionPolicy
 from abicheck.extract.headers.clang import abi_target
@@ -48,7 +48,10 @@ SANITIZERS = [
     ("-fsanitize=address", "address"),
     ("-fsanitize=address -fsanitize=undefined", "address,undefined"),
     ("-fsanitize=undefined,address", "address,undefined"),
-    ("-fsanitize=undefined -fno-sanitize=vptr", "undefined"),
+    ("-fsanitize=undefined -fno-sanitize=vptr", "undefined,-vptr"),
+    ("-fsanitize=undefined -fno-sanitize=null,address", "undefined,-null"),
+    ("-fsanitize=undefined -fno-sanitize=null -fsanitize=null", "undefined"),
+    ("-fno-sanitize=null -fsanitize=undefined", "undefined"),
     ("-fsanitize=address,undefined -fno-sanitize=address", "undefined"),
     ("-fsanitize=address -fno-sanitize=address", "none"),
     ("-fsanitize=address,undefined -fno-sanitize=all", "none"),
@@ -84,6 +87,8 @@ def test_clang_adds_them_up_the_same_way():
         said = set(found[0].split(","))
         # Clang spells the group out; ``null`` is in it and ``vptr`` may be off.
         assert ("undefined" in said) == ("null" in real), (flags, real)
+        if "undefined" in said and "alignment" in real:
+            assert ("-vptr" in said) == ("vptr" not in real), (flags, real)
         for name in ("address", "leak"):
             assert (name in said) == (name in real), (flags, real)
 
@@ -98,6 +103,9 @@ def test_clang_adds_them_up_the_same_way():
         ("-fstack-protector-all -fno-stack-protector", "-fno-stack-protector", None),
         ("-ftrapv -fwrapv", "-fwrapv", None),
         ("-ftrapv -fno-wrapv", "-fno-wrapv", "-ftrapv"),
+        ("-ftrapv -fwrapv -fno-wrapv", "-fno-wrapv", "-ftrapv"),
+        ("-ftrapv -fwrapv -fno-wrapv", "-ftrapv -fno-wrapv", None),
+        ("-fwrapv -ftrapv -fno-trapv", "-fwrapv -fno-trapv", None),
         ("-mavx2 -mno-avx2", "-mno-avx2", None),
         ("-mavx2 -mfma", "-mfma", "-mavx2"),
         ("-fno-omit-frame-pointer -fomit-frame-pointer", "-fomit-frame-pointer", None),
@@ -169,3 +177,87 @@ def test_a_processor_without_a_backend_leaves_the_parse_alone(caplog, triple, kn
     clang = shutil.which("clang++")
     assert abi_target._supports(clang, "digest", triple) is known
     assert ("cannot read headers" in caplog.text) is not known
+
+
+def test_clang_traps_wherever_the_option_stands():
+    assert _changes(_build("clang++ -ftrapv -fwrapv"), _build("clang++ -ftrapv")) == {}
+
+
+def _sources(*commands: str, tools: tuple[Toolchain, ...] = ()) -> BuildEvidence:
+    units = [_unit(command) for command in commands]
+    build = BuildEvidence(compile_units=units, toolchains=list(tools))
+    build.build_options = derive_build_options(units)
+    return build
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "changed"),
+    [
+        # One source changes, and the other makes the values of both builds alike.
+        (("-std=c++11 -fno-char8_t",), ("-std=c++11 -fchar8_t",), True),
+        (("-std=c++11 -fchar8_t",), ("-std=c++20",), False),
+        (("-std=c++20 -fno-char8_t",), ("-std=c++11",), False),
+    ],
+)
+@pytest.mark.parametrize("other", ["", "-std=c++20 -fno-char8_t"])
+def test_a_default_belongs_to_the_standard_of_its_source(old, new, changed, other):
+    rest = (f"g++ {other}",) if other else ()
+    sides = [_sources(*(f"g++ {c}" for c in side), *rest) for side in (old, new)]
+    assert ("char8_t" in _changes(*sides)) is changed
+
+
+def test_an_objective_cxx_source_has_a_standard_too():
+    def build(flags: str) -> BuildEvidence:
+        argv = ["clang++", "-std=c++11", *flags.split(), "-c", "a.mm"]
+        unit = compile_unit_from_argv(argv, "a.mm", Path("/b"), RedactionPolicy())
+        assert unit.language == "OBJCXX"
+        evidence = BuildEvidence(compile_units=[unit])
+        evidence.build_options = derive_build_options([unit])
+        return evidence
+
+    assert "aligned_new" in _changes(build("-faligned-new"), build(""))
+
+
+def test_another_target_does_not_choose_the_default():
+    """A tool built with an old Clang beside a library built with a new one."""
+
+    def build(flags: str) -> BuildEvidence:
+        evidence = _sources(f"clang++-20 -std=c++17 {flags}", "clang++-18 -std=c++17")
+        for unit, target in zip(evidence.compile_units, ("lib", "tool")):
+            unit.target_id = target
+        evidence.library_targets = ["lib"]
+        return evidence
+
+    found = _changes(build("-fno-sized-deallocation"), build(""))
+    assert "sized_deallocation" in found
+    assert "sized_deallocation" not in _changes(
+        build("-fsized-deallocation"), build("")
+    )
+
+
+@pytest.mark.parametrize(
+    ("command", "older", "real"),
+    [
+        (
+            "-fsanitize=undefined,address",
+            [("sanitizer", "undefined,address")],
+            "-fsanitize=address",
+        ),
+        (
+            "-march=haswell -march=nehalem",
+            [("-march", "-march=haswell"), ("-march", "-march=nehalem")],
+            "-march=haswell",
+        ),
+        (
+            "-fsanitize=address -fsanitize=undefined",
+            [("sanitizer", "undefined")],
+            "-fsanitize=undefined",
+        ),
+    ],
+)
+def test_a_baseline_of_an_older_release_reads_the_same(command, older, real):
+    stored = _build(f"g++ {command}")
+    stored.build_options = [BuildOption(k, v, abi_relevant=True) for k, v in older]
+    assert _changes(stored, _build(f"g++ {command}")) == {}
+    assert _changes(_build(f"g++ {command}"), stored) == {}
+    assert len(_changes(stored, _build(f"g++ {real}"))) == 1

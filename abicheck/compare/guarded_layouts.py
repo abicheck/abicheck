@@ -41,6 +41,8 @@ from ..model.guarded_layout import (
     layout_scan,
     measured_layouts,
     open_macros,
+    plain_layout,
+    sources_compared,
     unit_layouts,
 )
 from ..model.snapshot import AbiSnapshot
@@ -136,21 +138,53 @@ def _parsed(record: RecordType) -> MeasuredLayout | None:
     }
 
 
+#: The setting of a snapshot that does not say which ones it was measured with.
+_OTHER = "the other setting"
+
+
 def _under(
     snap: AbiSnapshot, record: str, macro: str, plain: MeasuredLayout
-) -> MeasuredLayout | None:
-    """The layout of *record* with *macro* the other way round, if it is known."""
+) -> dict[str, MeasuredLayout] | None:
+    """The layout of *record* by the setting of *macro*, as far as it is known.
+
+    ``None`` when the layout is *plain* under every setting. A header that turns a
+    default round has the old other setting as its own.
+    """
+    scan = layout_scan(snap)
+    here, other = "", _OTHER
+    if scan is not None:
+        here, other = scan.get("settings", {}).get(macro) or (here, other)
     found = measured_layouts(snap, record).get(macro)
     if found is not None:
-        return found
-    scan = layout_scan(snap)
+        return {here: plain, other: found}
     if scan is None:
-        return None
+        return {}
     if record in scan["same"].get(macro, ()):
-        return plain
+        return {here: plain, other: plain}
     if record in scan["depends"].get(macro, ()) or not scan["complete"]:
-        return None
-    return plain  # The headers do not test it for this record.
+        return {}
+    return None  # The headers do not test it for this record.
+
+
+def _with_sizes(
+    plain: MeasuredLayout,
+    record: RecordType,
+    other: RecordType,
+    measured: MeasuredLayout | None,
+) -> MeasuredLayout:
+    """*plain* with the member sizes measured on the other side.
+
+    A parse knows no member sizes. A member of the same type has the same one.
+    """
+    if measured is None:
+        return plain
+    types = {f.name: f.type for f in other.fields}
+    fields = dict(plain["fields"])
+    for f in record.fields:
+        known = measured["fields"].get(f.name, [])
+        if f.name in fields and len(known) == 2 and types.get(f.name) == f.type:
+            fields[f.name] = [fields[f.name][0], known[1]]
+    return {**plain, "fields": fields}
 
 
 def _assumed(snap: AbiSnapshot) -> bool:
@@ -225,14 +259,31 @@ def guarded_layout_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
 def _macro_changes(old: AbiSnapshot, new: AbiSnapshot, pair: _Pair) -> Iterator[str]:
     one_side = measured_layouts(old, pair.old_key)
+    before, after = pair.before, pair.after
+    answers = plain_layout(old, pair.old_key), plain_layout(new, pair.new_key)
+    old_plain = _with_sizes(pair.old_plain, before, before, answers[0])
+    old_plain = _with_sizes(old_plain, before, after, answers[1])
+    new_plain = _with_sizes(pair.new_plain, after, before, answers[0])
+    new_plain = _with_sizes(new_plain, after, after, answers[1])
     for macro in sorted(one_side.keys() | measured_layouts(new, pair.new_key).keys()):
-        one = _under(old, pair.old_key, macro, pair.old_plain)
-        two = _under(new, pair.new_key, macro, pair.new_plain)
-        if what := layout_change(one, two) if one and two else []:
-            yield (
-                f"with the other setting of {macro}, {', '.join(what)}, while the "
-                "layout under the parser's setting is unchanged"
-            )
+        one = _under(old, pair.old_key, macro, old_plain)
+        two = _under(new, pair.new_key, macro, new_plain)
+        defaults = {next(iter(known)) for known in (one, two) if known}
+        for setting in sorted({**(one or {}), **(two or {})}):
+            first = old_plain if one is None else one.get(setting)
+            second = new_plain if two is None else two.get(setting)
+            if first is None or second is None:
+                continue  # Not known under this setting on both sides.
+            if first is old_plain and second is new_plain:
+                continue
+            if what := layout_change(first, second):
+                named = (
+                    setting if setting in defaults else f"the other setting of {macro}"
+                )
+                yield (
+                    f"with {named}, {', '.join(what)}, while the "
+                    "layout under the parser's setting is unchanged"
+                )
 
 
 _UNKNOWN_SOURCES = (
@@ -248,6 +299,8 @@ def _split_change(old: AbiSnapshot, new: AbiSnapshot, pair: _Pair) -> str:
     one, two = unit_layouts(old, pair.old_key), unit_layouts(new, pair.new_key)
     if not two:
         return ""
+    if not one and not sources_compared(old):
+        return ""  # Nobody looked, so nothing says that its sources agreed.
     if not one:
         return f"its layout now depends on the source: {_by_options(two)}"
     return "; ".join(

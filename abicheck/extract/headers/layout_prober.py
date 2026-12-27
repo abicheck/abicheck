@@ -39,6 +39,7 @@ from ...errors import SnapshotError, ValidationError
 from ...header_utils import resolve_inferred_header_roots
 from ...model.guarded_layout import MeasuredLayout, layout_keys
 from ...model.header_lang_mode import recorded_lang_mode
+from ...model.macro_options import own_macros, without_macros
 from ...process_resources import BudgetedExecutor
 from ..compiler_driver import resolve_clang_bin
 from .ast_config import (
@@ -119,6 +120,8 @@ class Prober:
         self._includes = list(includes)
         self._ctx = compile_ctx
         self._cpp = recorded_lang_mode(snap.ast_toolchain) != "c"
+        #: Macros that the variants of the running :meth:`measure` set.
+        self._varied: set[str] = set()
         #: What each line after the includes asks for.
         self._lines: list[tuple[str, str | None] | None] = []
         self._source = "".join(f'#include "{h.as_posix()}"\n' for h in self._headers)
@@ -174,8 +177,10 @@ class Prober:
     ) -> list[dict[str, MeasuredLayout]]:
         """The layouts under each variant's options, empty where the run failed.
 
-        *without* are options of the parse that the variants replace.
+        *without* are options of the parse that the variants replace. A macro
+        that one variant sets is undefined in the others, whatever the parse had.
         """
+        self._varied = own_macros([option for v in variants for option in v])
         if not self._lines or not self._headers:
             return [{} for _ in variants]
         found: list[dict[str, MeasuredLayout]] = [{} for _ in variants]
@@ -191,24 +196,23 @@ class Prober:
     def _run(
         self, options: tuple[str, ...], without: tuple[str, ...]
     ) -> dict[str, MeasuredLayout]:
-        with tempfile.TemporaryDirectory(prefix="abicheck-layouts-") as folder:
-            probe = Path(folder) / ("probe.cpp" if self._cpp else "probe.c")
-            probe.write_text(self._source, encoding="utf-8")
-            try:
-                command = self._command(probe, options, without)
+        try:
+            with tempfile.TemporaryDirectory(prefix="abicheck-layouts-") as folder:
+                probe = Path(folder) / ("probe.cpp" if self._cpp else "probe.c")
+                probe.write_text(self._source, encoding="utf-8")
                 done = run_bounded(
-                    command,
+                    self._command(probe, options, without),
                     capture_output=True,
                     text=True,
                     errors="replace",
                     timeout=PROBE_HANG_TIMEOUT_S,
                 )
-            except (
-                *(OSError, ValueError, subprocess.SubprocessError),
-                *(SnapshotError, ValidationError),
-            ) as exc:
-                log.debug("layout probe with %s failed: %s", options, exc)
-                return {}
+        except (
+            *(OSError, ValueError, subprocess.SubprocessError),
+            *(SnapshotError, ValidationError),
+        ) as exc:
+            log.debug("layout probe with %s failed: %s", options, exc)
+            return {}
         text = done.stderr or ""
         if _STOPPED.search(text):
             log.debug("layout probe with %s stopped: %s", options, text[:2000])
@@ -261,6 +265,7 @@ class Prober:
         for token in without:
             if token in tokens:
                 tokens.remove(token)
+        tokens = without_macros(tokens, self._varied)
         path = ctx.gcc_path if ctx else None
         prefix = ctx.gcc_prefix if ctx else None
         gcc_options = ctx.gcc_options if ctx else None

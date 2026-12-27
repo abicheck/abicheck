@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 import shutil
 import subprocess
 import warnings
@@ -39,6 +40,8 @@ from abicheck.buildsource.source_extractors.compile_invocation import (
 )
 from abicheck.extract import compiler_driver
 from abicheck.model.gcc_switches import GCC_CODEGEN_SWITCHES, machine_switch
+from abicheck.model.intel_options import openmp_parse_flags
+from abicheck.model.macro_options import own_macros, without_macros
 from abicheck.model.option_macros import OPTION_MACROS, macro_flag, option_macros
 
 COMPILERS = ("g++", "clang++", "icpx")
@@ -46,6 +49,7 @@ COMPILERS = ("g++", "clang++", "icpx")
 #: Options that define one of the macros, cancel another option, or stay out of it.
 WORDS = (
     "-O0 -O -O2 -O3 -Os -Oz -Og -Ofast -fno-inline -finline -ffreestanding -fhosted "
+    "-fno-hosted -fno-freestanding "
     "-pthread -fopenmp -fopenmp-simd -fsanitize=address -fsanitize=thread "
     "-fsanitize=undefined,leak -fno-sanitize=address -fno-sanitize=all "
     "-fsized-deallocation -fno-sized-deallocation -std=c++11 -std=c++17 "
@@ -54,10 +58,18 @@ WORDS = (
 ).split()
 
 
+_REFUSED = re.compile(
+    r"not allowed with|incompatible|not compatible|not supported|unsupported|"
+    r"unknown argument|unrecognized|not valid|invalid|requires"
+)
+
+
 def _predefined(cc: str, words: tuple[str, ...]) -> dict[str, str] | None:
     command = [cc, *words, "-dM", "-E", "-xc++", "/dev/null"]
     run = subprocess.run(command, capture_output=True, text=True)
     if run.returncode:
+        # Options that cannot stand together, or that this compiler does not have.
+        assert words and _REFUSED.search(run.stderr), (command, run.stderr)
         return None
     lines = (line.split(maxsplit=2) for line in run.stdout.splitlines())
     return {parts[1]: parts[2] if len(parts) > 2 else "" for parts in lines}
@@ -288,3 +300,47 @@ def test_an_old_standard_compares_with_the_default_one(tmp_path, standard):
             )
         )  # fmt: skip
     assert not [c for c in compare(*snaps).changes if c.symbol.startswith("A")]
+
+
+@pytest.mark.parametrize("folder", [["-I", "inc"], ["-Iinc"], ["-isystem", "inc"], []])
+def test_an_operand_does_not_hide_the_next_option(folder):
+    assert option_macros(["g++", *folder, "-fopenmp", "-c", "a.cpp"])["_REENTRANT"]
+
+
+@pytest.mark.parametrize("forward", ["-Xpreprocessor", "-Xclang"])
+@pytest.mark.parametrize("setting", [["-U_OPENMP"], ["-D_OPENMP=1"]])
+def test_a_forwarded_macro_is_the_commands_own(forward, setting):
+    argv = ["g++", "-fopenmp", forward, *setting, "-c", "a.cpp"]
+    assert own_macros(argv) == {"_OPENMP"}
+    assert openmp_parse_flags(argv, msvc=False) == []
+    linker = ["g++", "-fopenmp", "-Xlinker", *setting, "-c", "a.cpp"]
+    assert openmp_parse_flags(linker, msvc=False) == ["-D_OPENMP=201511"]
+
+
+def test_macros_are_taken_out_in_every_spelling():
+    argv = "-O2 -DA=1 -D A -UA -U A -DAB -D B -I -DA -DC".split()
+    assert without_macros(argv, {"A"}) == "-O2 -DAB -D B -I -DA -DC".split()
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_a_program_does_not_choose_the_processor(tmp_path, first):
+    api = _header(tmp_path, "__AVX2__")
+    (tmp_path / "test.cpp").write_text("int main() {}\n")
+    units = [
+        _unit(tmp_path, "g++", "-msse2", name="test.cpp"),
+        _unit(tmp_path, "g++", "-mavx2"),
+    ]
+    units = units[first:] + units[:first]
+    settled = settle_per_file_options(units, [api])
+    assert settled.unit_options is None
+    assert [u.abi_relevant_flags for u in settled.units] == [["-mavx2"]] * 2
+
+
+def test_a_program_does_not_choose_a_macro(tmp_path):
+    api = _header(tmp_path, "__OPTIMIZE__")
+    (tmp_path / "test.cpp").write_text("int main() {}\n")
+    units = [
+        _unit(tmp_path, "g++", "-O0", name="test.cpp"),
+        _unit(tmp_path, "g++", "-O2"),
+    ]
+    assert settle_per_file_options(units, [api]).flags == ["-D__OPTIMIZE__=1"]

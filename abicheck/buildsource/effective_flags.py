@@ -24,12 +24,12 @@ import re
 from collections.abc import Iterable
 from pathlib import PurePosixPath
 
-from .build_evidence import BuildEvidence, CompileUnit
+from .build_evidence import CompileUnit, Toolchain
 
 __all__ = [
     "clang_major",
-    "default_sized_delete",
     "effective_sanitizers",
+    "sized_delete_default",
     "without_overridden",
 ]
 
@@ -49,38 +49,49 @@ def clang_major(unit: CompileUnit) -> int | None:
     return None
 
 
-def default_sized_delete(build: BuildEvidence) -> str:
-    """What C++14 and later mean for sized deallocation without a switch.
+def sized_delete_default(unit: CompileUnit, toolchains: Iterable[Toolchain]) -> str:
+    """What C++14 and later mean for sized deallocation in *unit* without a switch.
 
     ``on``, but ``off`` for a Clang before 19, and ``compiler default`` when the
     build does not say which Clang it used.
     """
-    majors = {m for unit in build.compile_units if (m := clang_major(unit)) is not None}
-    if not majors:
+    major = clang_major(unit)
+    if major is None:
         return "on"
-    versions = {
-        int(tool.version.partition(".")[0])
-        for tool in build.toolchains
-        if tool.compiler_id == "Clang" and tool.version[:1].isdigit()
-    }
-    known = (majors - {0}) | versions if 0 in majors else majors
-    if not known or known == {0}:
+    if not major:
+        versions = {
+            tool.id: int(tool.version.partition(".")[0])
+            for tool in toolchains
+            if tool.compiler_id == "Clang" and tool.version[:1].isdigit()
+        }
+        major = versions.get(unit.compiler) or min(versions.values(), default=0)
+    if not major:
         return "compiler default"
-    return "off" if min(known) < 19 else "on"
+    return "off" if major < 19 else "on"
 
 
 _ON, _OFF = "-fsanitize=", "-fno-sanitize="
 #: A cap from ``-fpack-struct=4`` outlives ``-fno-pack-struct``; the caller knows.
 _OWN_RULE = (_ON, _OFF, "-fpack-struct", "-fno-pack-struct")
+#: Sanitizers that stand for several checks.
+_GROUPS = frozenset(
+    {"undefined", "integer", "implicit-conversion", "nullability", "bounds", "cfi"}
+)
+#: Sanitizers that no group has, so that excluding one says nothing about a group.
+_ALONE = re.compile(
+    r"(?:kernel-|hw|kernel-hw)?address|memory|kernel-memory|thread|leak|dataflow|fuzzer"
+    r"|fuzzer-no-link|safe-stack|shadow-call-stack|scudo|pointer-(?:compare|subtract)"
+)
 
 
 def effective_sanitizers(flags: Iterable[str]) -> tuple[str, str] | None:
     """The enabled sanitizers and the last option about them, ``None`` for none.
 
-    Taking away a part of a group, as in ``-fsanitize=undefined
-    -fno-sanitize=vptr``, leaves the group.
+    A part taken away from a group stays visible: ``-fsanitize=undefined
+    -fno-sanitize=vptr`` is ``undefined,-vptr``.
     """
     enabled: set[str] = set()
+    without: set[str] = set()
     last = None
     for flag in flags:
         if not flag.startswith((_ON, _OFF)):
@@ -88,12 +99,20 @@ def effective_sanitizers(flags: Iterable[str]) -> tuple[str, str] | None:
         last = flag
         names = {name for name in flag.partition("=")[2].split(",") if name}
         if flag.startswith(_ON):
-            enabled |= names
+            enabled |= names - without
+            without = set() if names & _GROUPS else without - names
+        elif "all" in names:
+            enabled, without = set(), set()
         else:
-            enabled = set() if "all" in names else enabled - names
+            if enabled & _GROUPS:
+                without |= {n for n in names - _GROUPS if not _ALONE.fullmatch(n)}
+            enabled -= names
+        if not enabled & _GROUPS:
+            without = set()
     if last is None:
         return None
-    return ",".join(sorted(enabled)) or "none", last
+    parts = [*sorted(enabled), *(f"-{name}" for name in sorted(without))]
+    return ",".join(parts) or "none", last
 
 
 def _subject(flag: str) -> str:

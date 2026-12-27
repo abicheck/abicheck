@@ -24,12 +24,14 @@ from pathlib import Path
 import pytest
 
 from abicheck.compare.guarded_layouts import guarded_layout_warnings
+from abicheck.compile_context import CompileContext
 from abicheck.extract.headers.guarded_layouts import (
     LAYOUT,
     SCAN,
     attach_guarded_layouts,
     guarded_layouts,
 )
+from abicheck.extract.headers.layout_prober import Prober
 from abicheck.header_conditionals import scan_conditional_fields
 from abicheck.model import AbiSnapshot, RecordType
 from tests._abicheck_subprocess import abicheck_command
@@ -179,7 +181,14 @@ def test_an_alignment_behind_a_macro_is_found(source, found):
     assert guarded_layouts([source]) == found
 
 
-def test_the_scan_fills_the_registry_for_parsed_records(tmp_path):
+@pytest.fixture
+def no_compiler(monkeypatch):
+    monkeypatch.setattr(
+        Prober, "measure", lambda self, variants, **_: [{} for _ in variants]
+    )
+
+
+def test_the_scan_fills_the_registry_for_parsed_records(tmp_path, no_compiler):
     (tmp_path / "config.h").write_text(ALIGNED)
     (tmp_path / "api.h").write_text(
         "namespace v1 {\nstruct ALIGNED Packet {\n  int x;\n"
@@ -246,7 +255,7 @@ def test_an_option_of_the_parse_states_its_macros(macro, option):
     assert len(guarded_layout_warnings(None, _guarded("WIDE_ID", **given))) == 1
 
 
-def test_records_of_a_template_are_found_by_their_arguments(tmp_path):
+def test_records_of_a_template_are_found_by_their_arguments(tmp_path, no_compiler):
     header = tmp_path / "api.h"
     header.write_text(
         "namespace n {\ntemplate<class T> struct Tr {\n#ifdef A\n T a;\n#endif\n};\n"
@@ -313,3 +322,46 @@ def test_the_released_library_alone_says_what_it_does_not_know(tmp_path, told):
 def test_a_macro_before_the_name_is_not_the_name(head):
     source = f"{head} {{\npublic:\n#ifdef WIDE\n  int wide;\n#endif\n}};\n"
     assert scan_conditional_fields(source).keys() == {"Packet"}
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "struct S { char d[N]; };",
+        "#define LEN N\nstruct S { char d[LEN]; };",
+        "#define LEN (N * 2)\n#define ALL LEN\nstruct S { char d[ALL]; };",
+        "#define LOOP LEN\n#define LEN LOOP + N\nstruct S { char d[LEN]; };",
+        "#define AL alignas(N)\nstruct AL S { char d; };",
+    ],
+)
+def test_a_macro_that_stands_for_another_is_followed(source):
+    sizes = "#ifdef WIDE\n#define N 16\n#else\n#define N 8\n#endif\n"
+    assert guarded_layouts([sizes + source]) == {"S": ["WIDE"]}
+    assert guarded_layouts(["#define N 8\n" + source]) == {}
+
+
+@pytest.mark.parametrize(
+    ("option", "decides"),
+    [
+        ("-mtune=generic", False), ("-mcmodel=large", False), ("-mno-red-zone", False),
+        ("-mavx2", True), ("-mno-sse4.2", True), ("-mcpu=native", True),
+        ("-mgeneral-regs-only", True), ("/arch:AVX2", True), ("-mrdrnd", True),
+    ],
+)  # fmt: skip
+def test_only_an_instruction_set_option_states_a_processor_macro(option, decides):
+    snap = _guarded("__AVX512F__", ast_compile_args=(option,))
+    assert (guarded_layout_warnings(None, snap) == []) is decides
+
+
+def test_a_header_is_found_through_the_options_of_the_parse(tmp_path, no_compiler):
+    dep = tmp_path / "dep"
+    dep.mkdir()
+    (dep / "conf.h").write_text("struct Packet {\n#ifdef WIDE\n int w;\n#endif\n};\n")
+    header = tmp_path / "api" / "api.h"
+    header.parent.mkdir()
+    header.write_text("#include <conf.h>\n")
+    for tokens in (("-I", str(dep)), (f"-isystem{dep}",)):
+        snap = _snapshot("Packet")
+        context = CompileContext(gcc_option_tokens=tokens)
+        attach_guarded_layouts(snap, [header], compile_ctx=context)
+        assert snap.conditional_fields["Packet"][LAYOUT]["guard"] == "WIDE"

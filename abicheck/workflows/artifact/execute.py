@@ -404,106 +404,110 @@ def _resolve_side_snapshot_impl(
                 ),
                 static_archive=static_archive,
             )
-        finally:
-            _artifact_plan.run_cleanups()
-        # P0.3: a genuine L3 CompileUnit context was resolved and folded into
-        # this side's L2 header-AST invocation above -- record that so the
-        # existing header_parse_context_drift/header_build_context_mismatch
-        # advisory findings correctly stop firing for this snapshot (they key
-        # off this exact flag). Gated on snap.from_headers the same way every
-        # other parsed_with_build_context stamp site is (cli_dump_helpers.py):
-        # a snapshot that never actually parsed the headers (e.g. --dwarf-only
-        # ignored them) must not claim their parse used real build context.
-        if context_applied and snap.from_headers:
-            snap.parsed_with_build_context = True
-        # PR C / PR 3A (typed dump/scan convergence): the ADR-039
-        # build-context collector, previously reachable only from the ELF
-        # `dump` CLI's own `perform_elf_dump` (one call site) -- now available
-        # to every caller of this shared primitive (compare's implicit-dump
-        # operand, dump's typed `run_dump_request` API), and, since this
-        # helper was extracted, to the since-retired `scan_engine._build_new_snapshot` too. Every
-        # gate the three call sites used to hand-write now lives in one place;
-        # see `attach_build_context_for_parsed_headers`' own docstring for what
-        # each of them is and why.
-        #
-        # `side.compile` is this side's *pre-fold*, caller-supplied
-        # `CompileContext` (the ADR-055 D1 per-side override resolved before
-        # `_seeded_includes_and_compile_context`'s L3->L2 fold ran above) --
-        # never `compile_ctx`, the folded/derived result, which would union a
-        # per-header-matched compile unit's own -D snapshot-wide (see
-        # `user_define_flags`' own docstring, and the ninth finding in the root
-        # AGENTS.md's L3->L2-fold entry).
-        #
-        # `side.compile_db_filter` (PR 3A investigation, 2026-08-21): the same
-        # filter narrowed `_seeded_includes_and_compile_context`'s fold above,
-        # forwarded here too so the ADR-039 collector scans the identical
-        # translation-unit subset the header parse used -- exactly the
-        # "the fold, the legacy match and the ADR-039 collector cannot select
-        # different translation units for the same filter" invariant
-        # `build_context.source_matches_filter` establishes for the three
-        # CLI-side layers (root AGENTS.md's PR C entry). `resolve_dump_
-        # request` is what refuses the combination this can't safely narrow
-        # (a filter with a resolved collect mode that also embeds *this*
-        # side's L3 evidence via `embed_side_build_source` below, which has no
-        # filter concept of its own) before this function is ever reached.
-        live_elf_parse = snap.elf is not None and sniff_text_format(side_path) != "json"
-        if (
-            (call_options_omitted or vector_options_omitted)
-            and not build_info_applied
-            and live_elf_parse
-            and snap.from_headers
-        ):
-            # A probe using compiler defaults cannot stand in for conflicting
-            # translation units. Filter this side only, never the cached AST.
-            from ...model.call_interface import (
-                CLANG_DELETED_ARGUMENT_PREFIX,
-                CLANG_I386_CALL_PREFIX,
-                CLANG_RECORD_CALL_PREFIX,
-                CLANG_VECTOR_RETURN_WIDTH_PREFIX,
+            # P0.3: a genuine L3 CompileUnit context was resolved and folded into
+            # this side's L2 header-AST invocation above -- record that so the
+            # existing header_parse_context_drift/header_build_context_mismatch
+            # advisory findings correctly stop firing for this snapshot (they key
+            # off this exact flag). Gated on snap.from_headers the same way every
+            # other parsed_with_build_context stamp site is (cli_dump_helpers.py):
+            # a snapshot that never actually parsed the headers (e.g. --dwarf-only
+            # ignored them) must not claim their parse used real build context.
+            if context_applied and snap.from_headers:
+                snap.parsed_with_build_context = True
+            # PR C / PR 3A (typed dump/scan convergence): the ADR-039
+            # build-context collector, previously reachable only from the ELF
+            # `dump` CLI's own `perform_elf_dump` (one call site) -- now available
+            # to every caller of this shared primitive (compare's implicit-dump
+            # operand, dump's typed `run_dump_request` API), and, since this
+            # helper was extracted, to the since-retired `scan_engine._build_new_snapshot` too. Every
+            # gate the three call sites used to hand-write now lives in one place;
+            # see `attach_build_context_for_parsed_headers`' own docstring for what
+            # each of them is and why.
+            #
+            # `side.compile` is this side's *pre-fold*, caller-supplied
+            # `CompileContext` (the ADR-055 D1 per-side override resolved before
+            # `_seeded_includes_and_compile_context`'s L3->L2 fold ran above) --
+            # never `compile_ctx`, the folded/derived result, which would union a
+            # per-header-matched compile unit's own -D snapshot-wide (see
+            # `user_define_flags`' own docstring, and the ninth finding in the root
+            # AGENTS.md's L3->L2-fold entry).
+            #
+            # `side.compile_db_filter` (PR 3A investigation, 2026-08-21): the same
+            # filter narrowed `_seeded_includes_and_compile_context`'s fold above,
+            # forwarded here too so the ADR-039 collector scans the identical
+            # translation-unit subset the header parse used -- exactly the
+            # "the fold, the legacy match and the ADR-039 collector cannot select
+            # different translation units for the same filter" invariant
+            # `build_context.source_matches_filter` establishes for the three
+            # CLI-side layers (root AGENTS.md's PR C entry). `resolve_dump_
+            # request` is what refuses the combination this can't safely narrow
+            # (a filter with a resolved collect mode that also embeds *this*
+            # side's L3 evidence via `embed_side_build_source` below, which has no
+            # filter concept of its own) before this function is ever reached.
+            live_elf_parse = (
+                snap.elf is not None and sniff_text_format(side_path) != "json"
             )
-
-            prefixes: tuple[str, ...] = (
-                (
-                    CLANG_I386_CALL_PREFIX,
+            if (
+                (call_options_omitted or vector_options_omitted)
+                and not build_info_applied
+                and live_elf_parse
+                and snap.from_headers
+            ):
+                # A probe using compiler defaults cannot stand in for conflicting
+                # translation units. Filter this side only, never the cached AST.
+                from ...model.call_interface import (
                     CLANG_DELETED_ARGUMENT_PREFIX,
+                    CLANG_I386_CALL_PREFIX,
                     CLANG_RECORD_CALL_PREFIX,
-                )
-                if call_options_omitted
-                else ()
-            )
-            # A conflicting fallback contributes no vector tokens. Any
-            # surviving host ISA choice comes from the higher priority
-            # compile context used to parse this side.
-            if vector_options_omitted and not _has_vector_selection(compile_ctx):
-                prefixes += (
-                    "clang_sysv_vector_register_bytes",
-                    "gcc_sysv_vector_register_bytes:",
                     CLANG_VECTOR_RETURN_WIDTH_PREFIX,
                 )
-            snap.ast_toolchain = {
-                k: v
-                for k, v in snap.ast_toolchain.items()
-                if not k.startswith(prefixes)
-            }
-        collected = attach_build_context_for_parsed_headers(
-            snap,
-            evidence.headers,
-            build_info=side.build_info,
-            live_elf_parse=live_elf_parse,
-            user_gcc_option_tokens=(
-                side.compile.gcc_option_tokens if side.compile else ()
-            ),
-            user_gcc_options=side.compile.gcc_options if side.compile else None,
-            source_filter=side.compile_db_filter,
-        )
-        if live_elf_parse and not collected:
-            attach_guarded_layouts(
-                snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
+
+                prefixes: tuple[str, ...] = (
+                    (
+                        CLANG_I386_CALL_PREFIX,
+                        CLANG_DELETED_ARGUMENT_PREFIX,
+                        CLANG_RECORD_CALL_PREFIX,
+                    )
+                    if call_options_omitted
+                    else ()
+                )
+                # A conflicting fallback contributes no vector tokens. Any
+                # surviving host ISA choice comes from the higher priority
+                # compile context used to parse this side.
+                if vector_options_omitted and not _has_vector_selection(compile_ctx):
+                    prefixes += (
+                        "clang_sysv_vector_register_bytes",
+                        "gcc_sysv_vector_register_bytes:",
+                        CLANG_VECTOR_RETURN_WIDTH_PREFIX,
+                    )
+                snap.ast_toolchain = {
+                    k: v
+                    for k, v in snap.ast_toolchain.items()
+                    if not k.startswith(prefixes)
+                }
+            collected = attach_build_context_for_parsed_headers(
+                snap,
+                evidence.headers,
+                build_info=side.build_info,
+                live_elf_parse=live_elf_parse,
+                user_gcc_option_tokens=(
+                    side.compile.gcc_option_tokens if side.compile else ()
+                ),
+                user_gcc_options=side.compile.gcc_options if side.compile else None,
+                source_filter=side.compile_db_filter,
             )
-        if live_elf_parse:
-            attach_unit_layouts(
-                snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
-            )
+            # The layout probes read the generated headers again, so the seeded
+            # folders must still be there.
+            if live_elf_parse and not collected:
+                attach_guarded_layouts(
+                    snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
+                )
+            if live_elf_parse:
+                attach_unit_layouts(
+                    snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
+                )
+        finally:
+            _artifact_plan.run_cleanups()
         if side.sources or side.build_info:
             # Known, accepted limitation (Codex review, fresh evidence, not
             # fixed here): when a trusted build_query was authorized and

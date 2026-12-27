@@ -33,7 +33,7 @@ from typing import NamedTuple
 from .._compiler_options import replays_into_parse
 from ..header_utils import build_context_include_dirs_ordered
 from ..model.intel_options import openmp_parse_flags
-from ..model.macro_options import own_macros
+from ..model.macro_options import options_only, own_macros
 from ..model.option_macros import (
     DEFAULT_MACROS,
     OPTION_MACROS,
@@ -163,6 +163,12 @@ def _is_program(unit: CompileUnit) -> bool:
     return _MAIN.search(_code(source)) is not None
 
 
+def _options(unit: CompileUnit) -> tuple[str, ...]:
+    """The words of the command that can set a processor or a macro."""
+    words = [a for a in options_only(unit.argv) if a.startswith("-")]
+    return (*unit.argv[:1], *unit.abi_relevant_flags, *words)
+
+
 def _with_flags(unit: CompileUnit, flags: list[str]) -> CompileUnit:
     return replace(unit, abi_relevant_flags=flags)
 
@@ -178,22 +184,24 @@ class Settled(NamedTuple):
 
 
 def _settle_processor(
-    units: list[CompileUnit], headers: Sequence[Path]
+    units: list[CompileUnit], headers: Sequence[Path], own: list[int]
 ) -> tuple[list[CompileUnit], list[str], list[list[str]]]:
-    """The units with one processor, its options, and the options of each unit.
+    """The units with one processor, its options, and the options of each of *own*.
 
+    *own* are the positions of the library's units, which choose the processor.
     The last two are empty when there is nothing to tell apart.
     """
-    none: tuple[list[str], list[list[str]]] = ([], [[] for _ in units])
+    none: tuple[list[str], list[list[str]]] = ([], [[] for _ in own])
     spelled = [[f for f in u.abi_relevant_flags if _is_processor(f)] for u in units]
     if all(flags == spelled[0] for flags in spelled):
         return units, *none
-    chosen = {_processor(flags): flags for flags in reversed(spelled)}
+    ours = [spelled[i] for i in own]
+    chosen = {_processor(flags): flags for flags in reversed(ours)}
     rest = [[f for f in u.abi_relevant_flags if not _is_processor(f)] for u in units]
     if len(chosen) == 1:
         # One processor in several spellings.
-        return [_with_flags(u, [*r, *spelled[0]]) for u, r in zip(units, rest)], *none
-    arm = any(_ARM_OPTION.match(f) for flags in spelled for f in flags)
+        return [_with_flags(u, [*r, *ours[0]]) for u, r in zip(units, rest)], *none
+    arm = any(_ARM_OPTION.match(f) for flags in ours for f in flags)
     macro = _ARM_MACRO if arm else _X86_MACRO
     named = ", ".join(sorted(" ".join(v) or "(none)" for v in chosen))
     if any(macro.search(_code(h)) for h in headers):
@@ -206,14 +214,14 @@ def _settle_processor(
         return (
             [_with_flags(u, [*r, *parsed]) for u, r in zip(units, rest)],
             parsed,
-            spelled,
+            ours,
         )
     _warn(
         f"are compiled for different processors: {named}. The headers are read "
         "without these options. A type that another header makes depend on one is "
         "compared in its default layout, and reported if the sources differ on it"
     )
-    return [_with_flags(u, r) for u, r in zip(units, rest)], [], spelled
+    return [_with_flags(u, r) for u, r in zip(units, rest)], [], ours
 
 
 def settle_per_file_options(
@@ -241,14 +249,15 @@ def settle_per_file_options(
         ]
     if not settled:
         return Settled(settled, [], None)
-    settled, parsed, processors = _settle_processor(settled, headers)
-    flags, macros = _implied_macros(units, headers)
-    every = [(*p, *m) for p, m in zip(processors, macros)]
-    if len(set(every)) > 1:
-        every = [own for own, u in zip(every, units) if not _is_program(u)] or every
-    own = dict.fromkeys(every)
+    # A test or a tool that reads the headers too does not speak for the library.
+    own = list(range(len(units)))
+    if len({_options(u) for u in units}) > 1:
+        own = [i for i in own if not _is_program(units[i])] or own
+    settled, parsed, processors = _settle_processor(settled, headers, own)
+    flags, macros = _implied_macros([units[i] for i in own], headers)
+    every = dict.fromkeys((*p, *m) for p, m in zip(processors, macros))
     return Settled(
-        settled, flags, (tuple(parsed), tuple(own)) if len(own) > 1 else None
+        settled, flags, (tuple(parsed), tuple(every)) if len(every) > 1 else None
     )
 
 

@@ -41,6 +41,8 @@ from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.guarded_layout import (
     measured_layouts,
     other_way_round,
+    setting_of,
+    sources_compared,
     unit_layouts,
 )
 from tests._abicheck_subprocess import abicheck_command
@@ -156,6 +158,26 @@ def test_the_option_that_turns_a_macro_over(macro, defined, options):
     assert other_way_round(macro, defined=defined) == (options,)
 
 
+@pytest.mark.parametrize("default", ["0", "1", "0x0", "0x10", "8", "010", "(1)", "2u"])
+def test_the_two_settings_of_a_default_differ(default):
+    here = setting_of("WIDE", defined=True, default=default)
+    (there,) = other_way_round("WIDE", defined=True, default=default)
+    assert here.startswith("-DWIDE=") and here != there
+    assert here.endswith("=0") is (default in ("0", "0x0"))
+
+
+def test_an_optional_probe_does_not_stop_the_dump(tmp_path, monkeypatch):
+    def full(*_args, **_kwargs):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr("tempfile.TemporaryDirectory", full)
+    header = tmp_path / "api.h"
+    header.write_text(HEADER)
+    snap = _parsed_sizes({"Vec": 256})
+    attach_guarded_layouts(snap, [header])
+    assert not measured_layouts(snap, "Vec")
+
+
 def test_the_holders_of_a_record_follow_it():
     records = [
         _record("n::Vec", 32),
@@ -190,6 +212,7 @@ def _parsed_sizes(sizes: dict[str, int]) -> AbiSnapshot:
     return snap
 
 
+@pytest.mark.integration
 @needs_castxml
 def test_the_compiler_measures_the_other_setting(tmp_path):
     header = tmp_path / "api.h"
@@ -203,6 +226,7 @@ def test_the_compiler_measures_the_other_setting(tmp_path):
     assert not measured_layouts(snap, "Plain")
 
 
+@pytest.mark.integration
 @needs_castxml
 @pytest.mark.parametrize("option", ["-mavx512f", "-mavx2"])
 def test_the_layouts_of_the_sources_are_compared(tmp_path, option):
@@ -225,6 +249,7 @@ def test_the_layouts_of_the_sources_are_compared(tmp_path, option):
 def _units(**layouts: tuple[int, int]) -> AbiSnapshot:
     """``P`` with (size, offset of x) under the options of some sources."""
     snap = _side("", {}, parsed_with_build_context=True)
+    snap.conditional_fields[SCAN][LAYOUT]["sources"] = True
     if layouts:
         snap.conditional_fields["P"] = {
             LAYOUT: {
@@ -262,6 +287,20 @@ def test_a_layout_that_starts_to_depend_on_the_source_is_a_risk(old, new, said):
     assert [line.split()[0] for line in lines] == ["old"] * bool(old) + ["new"] * bool(
         new
     )
+
+
+def test_a_baseline_that_nobody_looked_at_does_not_say_its_sources_agreed():
+    old, new = _units(), _units(a=(32, 0), b=(64, 0))
+    assert guarded_layout_changes(old, new)
+    del old.conditional_fields[SCAN][LAYOUT]["sources"]
+    assert guarded_layout_changes(old, new) == []
+
+
+def test_a_build_whose_sources_agree_says_so():
+    old = _parsed_sizes({"Vec": 256})
+    old.parsed_with_build_context = True
+    attach_unit_layouts(old, [], compile_ctx=CompileContext())
+    assert sources_compared(old)
 
 
 def test_without_unit_options_there_is_nothing_to_measure():
@@ -346,6 +385,22 @@ CASES: dict[str, tuple[dict[str, str], dict[str, str], set[str]]] = {
     "a member under a macro with a default": (
         {"api.h": DEFAULT + (S % "").replace("ifdef", "if")},
         {"api.h": DEFAULT + (S % " long c;").replace("ifdef", "if")},
+        {"S"},
+    ),
+    "a default turned round": (
+        {"api.h": DEFAULT + "struct S { char a[WIDE ? 8 : 4]; };"},
+        {"api.h": DEFAULT.replace("0", "1") + "struct S { char a[WIDE ? 4 : 8]; };"},
+        {"S"},
+    ),
+    "another default for the same layouts": (
+        {"api.h": DEFAULT + "struct S { int a; char b[WIDE ? 4 : 4]; };"},
+        {"api.h": DEFAULT.replace("0", "1") + "struct S { int a; char b[WIDE ? 4 : 4]; };"},
+        set(),
+    ),
+    "a member of a union that gets longer": (
+        {"api.h": "union S { char a[4]; char all[16]; };"},
+        {"api.h": "#ifdef WIDE\n#define N 8\n#else\n#define N 4\n#endif\n#define LEN N\n"
+            "union S { char a[LEN]; char all[16]; };"},
         {"S"},
     ),
     "a header that nobody has": (
@@ -492,3 +547,50 @@ def test_what_two_sources_make_of_one_header(tmp_path, case, program):
 def test_a_new_kernel_keeps_the_context_of_the_headers(before, after):
     first, second = (_least([c.split() for c in side]) for side in (before, after))
     assert first == second
+
+
+@pytest.mark.integration
+@needs_castxml
+def test_a_macro_of_the_parse_does_not_reach_every_source(tmp_path):
+    """The caller sets ``_OPENMP``; one of the sources is built without it."""
+    header = tmp_path / "api.h"
+    header.write_text(HEADER.replace("__AVX512F__", "_OPENMP"))
+    snap = _parsed_sizes({"Vec": 512})
+    on = "-D_OPENMP=201511"
+    for tokens in ((on,), ("-D", "_OPENMP=201511")):
+        context = CompileContext(
+            gcc_option_tokens=tokens, unit_options=((), ((), (on,)))
+        )
+        attach_unit_layouts(snap, [header], compile_ctx=context)
+        layouts = unit_layouts(snap, "Vec").values()
+        assert sorted(layout["size"] for layout in layouts) == [256, 512]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("g++") is None, reason="needs g++")
+def test_the_probes_run_before_the_generated_headers_go(tmp_path, monkeypatch):
+    from click.testing import CliRunner
+
+    from abicheck.cli import main
+    from abicheck.workflows.artifact import execute, resolved_plan
+
+    order = []
+    for name in ("attach_guarded_layouts", "attach_unit_layouts"):
+        monkeypatch.setattr(execute, name, lambda *_, _n=name, **__: order.append(_n))
+    monkeypatch.setattr(
+        resolved_plan.ResolvedArtifactPlan,
+        "run_cleanups",
+        lambda _self: order.append("cleanups"),
+    )
+    (tmp_path / "api.h").write_text('extern "C" int f();\n')
+    source, library = tmp_path / "a.cpp", tmp_path / "a.so"
+    source.write_text('extern "C" int f() { return 1; }\n')
+    command = ["g++", "-shared", "-fPIC", str(source), "-o", str(library)]
+    subprocess.run(command, check=True)
+    header = str(tmp_path / "api.h")
+    result = CliRunner().invoke(
+        main, ["compare", str(library), str(library), "-H", header]
+    )
+    assert result.exit_code == 0, result.output
+    side = ["attach_guarded_layouts", "attach_unit_layouts", "cleanups"]
+    assert order[:3] == side

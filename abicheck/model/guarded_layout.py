@@ -45,6 +45,9 @@ __all__ = [
     "measured_layouts",
     "open_macros",
     "other_way_round",
+    "plain_layout",
+    "setting_of",
+    "sources_compared",
     "unit_layouts",
 ]
 
@@ -65,6 +68,8 @@ class LayoutScan(TypedDict):
     depends: dict[str, list[str]]
     #: Macro to the records found to have the same layout either way.
     same: dict[str, list[str]]
+    #: Macro to its setting in the parse and the other one, as options.
+    settings: dict[str, list[str]]
 
 
 class MeasuredLayout(TypedDict):
@@ -133,6 +138,16 @@ def measured_layouts(snap: AbiSnapshot, record: str) -> dict[str, MeasuredLayout
     return _layouts(snap, record, "layouts")
 
 
+def plain_layout(snap: AbiSnapshot, record: str) -> MeasuredLayout | None:
+    """What the compiler answered for *record* under the parse's own options."""
+    return _layouts(snap, record, "plain").get("")
+
+
+def sources_compared(snap: AbiSnapshot) -> bool:
+    """Whether the options of the sources were read, and any disagreement kept."""
+    return snap.conditional_fields.get(SCAN, {}).get(LAYOUT, {}).get("sources") is True
+
+
 def unit_layouts(snap: AbiSnapshot, record: str) -> dict[str, MeasuredLayout]:
     """Options to the layout *record* has in the sources built with them.
 
@@ -163,6 +178,10 @@ _PROCESSOR = re.compile(
     r"POPCNT|AMX|ADX|RTM|RD|CLWB|CLFLUSH|WAITPKG|XSAVE|PRFCHW|MOVBE|MOVDIR|"
     r"ARM_FEATURE|ARM_NEON|GCC_HAVE_SYNC|tune_|CRC32)"
 )
+#: The same for the name in an option.
+_FEATURE = re.compile(
+    rf"{_PROCESSOR.pattern}|__general_regs_only|__(?:neon|sve|x87|80387)", re.IGNORECASE
+)
 #: A macro named after the option that defines it.
 _X86_FEATURE = re.compile(
     r"__(AVX2?|AVX512[A-Z0-9]+|SSE3|SSSE3|SSE4_[12]|FMA|F16C|AES|PCLMUL|BMI2?|"
@@ -180,8 +199,17 @@ def _is_stated(macro: str, args: Sequence[str]) -> bool:
         return True
     if macro == "_OPENMP":
         return any("openmp" in arg for arg in args)
-    return _PROCESSOR.match(macro) is not None and any(
-        arg.startswith(("-m", "/arch:")) for arg in args
+    return is_processor_macro(macro) and any(map(_chooses_processor, args))
+
+
+def _chooses_processor(option: str) -> bool:
+    """``-mavx2`` and ``-march=haswell`` do, ``-mtune=haswell`` does not."""
+    if option.startswith(("-march=", "-mcpu=", "-mfpu=", "/arch:")):
+        return True
+    feature = re.match(r"-m(?:no-)?([\w-]+)", option)
+    return (
+        feature is not None
+        and _FEATURE.match("__" + feature[1].replace("-", "_")) is not None
     )
 
 
@@ -206,6 +234,22 @@ def open_macros(snap: AbiSnapshot) -> dict[str, list[str]]:
     return found
 
 
+_INTEGER = re.compile(r"\(?\s*(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*\)?")
+
+
+def setting_of(macro: str, *, defined: bool, default: str | None = None) -> str:
+    """What *macro* is in the parse, spelled like :func:`other_way_round`'s answer."""
+    number = _INTEGER.fullmatch(default) if default is not None else None
+    if number is not None:
+        text = number[1]
+        base = 16 if text[:2] in ("0x", "0X") else 8 if text[0] == "0" else 10
+        try:
+            return f"-D{macro}={int(text, base)}"
+        except ValueError:  # ``09``
+            return ""
+    return f"-D{macro}" if defined else f"-U{macro}"
+
+
 def is_processor_macro(macro: str) -> bool:
     return _PROCESSOR.match(macro) is not None
 
@@ -219,7 +263,7 @@ def other_way_round(
     integer there is no telling what the other setting is.
     """
     if default is not None:
-        number = re.fullmatch(r"\(?\s*(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*\)?", default)
+        number = _INTEGER.fullmatch(default)
         if number is None:
             return ()
         return (f"-D{macro}={0 if number[1].strip('0xX') else 1}",)

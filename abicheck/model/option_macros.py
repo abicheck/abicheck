@@ -73,6 +73,14 @@ def _last(argv: Sequence[str], on: str, off: str) -> bool | None:
     return next((a == on for a in reversed(argv) if a in (on, off)), None)
 
 
+def _hosted(argv: Sequence[str], *, gxx: bool) -> bool:
+    """The last of the four spellings counts. For C++, GCC ignores two of them."""
+    states = {"-ffreestanding": False, "-fno-freestanding": True}
+    if not gxx:
+        states |= {"-fhosted": True, "-fno-hosted": False}
+    return next((states[a] for a in reversed(argv) if a in states), True)
+
+
 def _sanitizers(argv: Sequence[str]) -> set[str]:
     active: set[str] = set()
     for arg in argv:
@@ -145,16 +153,15 @@ def option_macros(argv: Sequence[str], *, cxx: bool = True) -> dict[str, str | N
     or that *argv* sets itself, is missing.
     """
     own = own_macros(argv)
+    openmp = openmp_option(argv) is not None
     argv = options_only(argv)
     driver = compiler_name(argv)
     intel = _INTEL_DRIVER.search(driver) is not None
     gcc = not is_llvm_driver(driver)
     macros = _optimization_macros(argv, intel=intel)
-    if "-pthread" in argv or (gcc and openmp_option(argv) is not None):
+    if "-pthread" in argv or (gcc and openmp):
         macros["_REENTRANT"] = "1"
-    if _last(argv, "-ffreestanding", "-fhosted") or _last(
-        argv, "-fno-hosted", "-fno-freestanding"
-    ):
+    if not _hosted(argv, gxx=gcc and cxx):
         macros["__STDC_HOSTED__"] = "0"
     if (gcc or intel) and any("-fsanitize=" in a for a in argv):
         active = _sanitizers(argv)

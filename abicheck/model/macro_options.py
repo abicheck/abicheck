@@ -17,9 +17,15 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
-__all__ = ["OPERAND_OPTIONS", "macro_option", "options_only", "own_macros"]
+__all__ = [
+    "OPERAND_OPTIONS",
+    "macro_option",
+    "options_only",
+    "own_macros",
+    "without_macros",
+]
 
 #: Options whose next argument is a file or a name, never another option.
 OPERAND_OPTIONS = frozenset(
@@ -27,6 +33,9 @@ OPERAND_OPTIONS = frozenset(
     "-iwithprefixbefore -isysroot -include -imacros -include-pch -D -U -L -B -T "
     "-Xclang -Xlinker -Xassembler -Xpreprocessor /I /D /U /FI".split()
 )
+
+#: Options that hand the next argument to the preprocessor.
+_FORWARDS = frozenset({"-Xpreprocessor", "-Xclang"})
 
 _DEFINE_RE = re.compile(r"^-D(.+?)(?:=(.*))?$")
 _UNDEF_RE = re.compile(r"^-U(.+)$")
@@ -82,6 +91,7 @@ def options_only(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
 def own_macros(argv: Sequence[str], *, msvc: bool = False) -> set[str]:
     """The macros *argv* defines or undefines with ``-D``/``-U`` or ``/D``/``/U``."""
     found: set[str] = set()
+    forwarded: list[str] = []
     i = 0
     while i < len(argv):
         arg = argv[i]
@@ -89,6 +99,8 @@ def own_macros(argv: Sequence[str], *, msvc: bool = False) -> set[str]:
         if arg in OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
             body = argv[i + 1] if i + 1 < len(argv) else ""
             i += 2
+            if arg in _FORWARDS:
+                forwarded.append(body)
         else:
             body = arg[2:]
             i += 1
@@ -96,4 +108,18 @@ def own_macros(argv: Sequence[str], *, msvc: bool = False) -> set[str]:
             found |= own_macros(arg.split(",")[1:])
         elif macro:
             found.add(re.split(r"[=#(]", body, maxsplit=1)[0])
+    if forwarded:
+        found |= own_macros(forwarded)
     return found - {""}
+
+
+def without_macros(argv: Sequence[str], names: Collection[str]) -> list[str]:
+    """*argv* less the ``-D`` and ``-U`` options for the macros *names*."""
+    kept: list[str] = []
+    i = 0
+    while i < len(argv):
+        option = list(argv[i : i + 2 if argv[i] in OPERAND_OPTIONS else i + 1])
+        i += len(option)
+        if option[0][:2] not in ("-D", "-U") or own_macros(option).isdisjoint(names):
+            kept += option
+    return kept

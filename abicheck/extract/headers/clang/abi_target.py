@@ -137,7 +137,12 @@ def _cross_triple(
 
     ``aarch64-linux-gnu-g++`` takes no ``--target``, so its command line says
     nothing about the processor, and clang would read the headers for the host.
+
+    A bare ``g++`` is only where the system headers come from: it says nothing
+    about a selected clang that has another default.
     """
+    if probe_cc in (None, "gcc", "g++"):
+        return None
     probed = _probe_gnu_triple(probe_cc) or ""
     if default is None or "-linux" not in default or "-linux" not in probed:
         return None

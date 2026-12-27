@@ -22,7 +22,7 @@ and neither may be imported from here, so it sits below both.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 SYCL_ALLOW_UNNAMED_LAMBDA = "-fsycl-unnamed-lambda"
 SYCL_REQUIRE_NAMED_LAMBDA = "-fno-sycl-unnamed-lambda"
@@ -129,7 +129,8 @@ _STANDARD_YEARS = {
 _DEFAULT_CXX_YEAR = 2017
 
 
-def _standard_default(key: str, standard: str) -> str:
+def standard_default(key: str, standard: str) -> str:
+    """What a compiler does about *key* when only *standard* is given."""
     year = _STANDARD_YEARS.get(standard.lower().rpartition("++")[2], _DEFAULT_CXX_YEAR)
     return "on" if year >= STANDARD_DEFAULT_MODES[key] else "off"
 
@@ -138,25 +139,7 @@ def standard_relative_mode(key: str, value: str, standard: str) -> str:
     """*value*, or :data:`STANDARD_DEFAULT` when *standard* implies it anyway."""
     if key not in STANDARD_DEFAULT_MODES:
         return value
-    return STANDARD_DEFAULT if value == _standard_default(key, standard) else value
-
-
-def standard_default_values(
-    key: str, values: set[str], options: Mapping[str, set[str]], *, sized: str = "on"
-) -> set[str]:
-    """*values* with :data:`STANDARD_DEFAULT` replaced by what it means.
-
-    *options* has the language standard of the same build. ``-std=c++11
-    -fsized-deallocation`` means what C++17 means without the switch. *sized* is
-    what a standard with sized deallocation means to the compiler of the build.
-    """
-    standards = options.get("std:CXX") or options.get("std") or {""}
-    means = {_standard_default(key, standard) for standard in standards}
-    if key == "sized_deallocation" and "on" in means:
-        means = means - {"on"} | {sized}
-    return {v for v in values if v != STANDARD_DEFAULT} | (
-        means if STANDARD_DEFAULT in values else set()
-    )
+    return STANDARD_DEFAULT if value == standard_default(key, standard) else value
 
 
 ADAPTIVECPP_TARGET_FLAG_PREFIXES = (

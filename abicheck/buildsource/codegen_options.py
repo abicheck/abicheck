@@ -39,7 +39,7 @@ import re
 from collections.abc import Iterable
 
 from ..model.gcc_switches import GCC_CODEGEN_SWITCHES, machine_switch
-from ..model.intel_options import openmp_option
+from ..model.intel_options import compiler_name, is_llvm_driver, openmp_option
 from .abi_flags import is_abi_relevant_flag
 from .adapters.adapter_shared import _is_msvc_command
 from .build_evidence import BuildOption, CompileUnit
@@ -169,6 +169,22 @@ def _replaced_by(key: str, value: str) -> frozenset[str]:
     return frozenset()
 
 
+def _in_effect(
+    last: dict[str, tuple[str, str]], *, llvm: bool
+) -> dict[str, tuple[str, str]]:
+    """*last*, each switch's final setting in order, less those another replaces.
+
+    A driver first drops what the same switch cancels: ``-ftrapv -fwrapv
+    -fno-wrapv`` still traps. Clang's ``-ftrapv`` wins wherever it stands.
+    """
+    found: dict[str, tuple[str, str]] = {}
+    for key in sorted(last, key=lambda k: llvm and k == "-ftrapv"):
+        for other in _replaced_by(key, last[key][0]):
+            found.pop(other, None)
+        found[key] = last[key]
+    return found
+
+
 def codegen_build_options(compile_units: Iterable[CompileUnit]) -> list[BuildOption]:
     """One option per distinct ``(key, value)`` across *compile_units*."""
     seen: dict[tuple[str, str], str] = {}
@@ -185,9 +201,9 @@ def codegen_build_options(compile_units: Iterable[CompileUnit]) -> list[BuildOpt
                 ) or _codegen_option(flag)
             option = read[msvc, flag]
             if option is not None:
-                for other in _replaced_by(*option):
-                    effective.pop(other, None)
+                effective.pop(option[0], None)
                 effective[option[0]] = (option[1], flag)
+        effective = _in_effect(effective, llvm=is_llvm_driver(compiler_name(unit.argv)))
         openmp = openmp_option(unit.argv, msvc=msvc)
         if openmp is not None:
             effective[OPENMP] = ("on", openmp)

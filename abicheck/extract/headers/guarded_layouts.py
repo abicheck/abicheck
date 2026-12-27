@@ -31,7 +31,9 @@ from itertools import combinations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..._compiler_options import split_gcc_options
 from ...header_conditionals import expand_collector_headers
+from ...header_utils import include_operand_dirs
 from ...model.guarded_layout import (
     LAYOUT,
     SCAN,
@@ -41,6 +43,7 @@ from ...model.guarded_layout import (
     layout_keys,
     open_macros,
     other_way_round,
+    setting_of,
 )
 from ..extraction_limitations import add_snapshot_limitation
 from .layout_prober import Containers, Prober
@@ -321,9 +324,11 @@ def _guarded(headers: Sequence[_Header]) -> dict[str, list[str]]:
     tests: dict[str, set[str]] = {}
     definitions: dict[str, int] = {}
     aligns: set[str] = set()
+    bodies: dict[str, set[str]] = {}
     for name, body, tested in (d for header in headers for d in header.defines):
         tests.setdefault(name, set()).update(tested)
         definitions[name] = definitions.get(name, 0) + 1
+        bodies.setdefault(name, set()).update(_WORD.findall(body))
         if _ALIGNED.search(body):
             aligns.add(name)
     # A macro with one definition has one value wherever the header compiles.
@@ -341,7 +346,13 @@ def _guarded(headers: Sequence[_Header]) -> dict[str, list[str]]:
         """Macros in its alignment and its array sizes."""
         sizes = _ALIGNED.findall(declaration) + _EXTENT.findall(declaration)
         words = {w for size in sizes for w in _WORD.findall(size)}
-        return (words | (set(_WORD.findall(declaration)) & aligns)) & varies
+        words |= set(_WORD.findall(declaration)) & aligns
+        left = list(words & bodies.keys())
+        while left:  # ``#define LEN N`` varies with ``N``.
+            more = bodies[left.pop()] - words
+            words |= more
+            left += more & bodies.keys()
+        return words & varies
 
     found: dict[str, set[str]] = {}
     for header in headers:
@@ -373,7 +384,18 @@ def _defaults(headers: Iterable[_Header]) -> dict[str, str]:
 class _Project:
     """The given headers and those of the same project that they include."""
 
-    def __init__(self, headers: Iterable[Path], includes: Sequence[Path]) -> None:
+    def __init__(
+        self,
+        headers: Iterable[Path],
+        includes: Sequence[Path],
+        compile_ctx: CompileContext | None,
+    ) -> None:
+        if compile_ctx is not None:
+            passed = (
+                *split_gcc_options(compile_ctx.gcc_options or ""),
+                *compile_ctx.gcc_option_tokens,
+            )
+            includes = [*includes, *include_operand_dirs(passed)]
         #: The given ones that could be read.
         self.given: list[Path] = []
         self.headers: list[_Header] = []
@@ -396,7 +418,9 @@ class _Project:
             for quote, name in self.headers[-1].included:
                 found = _find(name, path, includes)
                 if found is None:
-                    # ``<vector>`` belongs to the system, ``"config.h"`` does not.
+                    # Every folder that the parse was given is searched, so
+                    # ``<vector>`` comes from the compiler's own. ``"config.h"``
+                    # does not.
                     self.complete = self.complete and quote == "<"
                 elif found not in seen:
                     seen.add(found)
@@ -447,14 +471,19 @@ def attach_guarded_layouts(
     """
     if not snap.from_headers or snap.conditional_fields:
         return
-    project = _Project(headers, includes)
+    project = _Project(headers, includes, compile_ctx)
     guarded = _guarded_records(snap, project.headers)
     for record, macros in guarded.items():
         entry: dict[str, object] = {"guard": " ".join(macros), "ambiguous": True}
         snap.conditional_fields[record] = {LAYOUT: entry}
     # A later release can test a macro that this one does not. That this one was
     # read, and does not, is what makes the two comparable.
-    scan: LayoutScan = {"complete": project.complete, "depends": {}, "same": {}}
+    scan: LayoutScan = {
+        "complete": project.complete,
+        "depends": {},
+        "same": {},
+        "settings": {},
+    }
     looked: dict[str, object] = {"guard": "", "ambiguous": True, "scan": scan}
     macros = sorted(open_macros(snap))[:_MOST_MACROS]
     snap.conditional_fields[SCAN] = {LAYOUT: looked}
@@ -480,14 +509,19 @@ def attach_guarded_layouts(
         if macro not in prober.defined or not is_processor_macro(macro)
     }
     left = [macro for macro, options in turned.items() if options]
+    for macro in left:
+        here = setting_of(
+            macro, defined=macro in prober.defined, default=defaults.get(macro)
+        )
+        scan["settings"][macro] = [here, " ".join(turned[macro])]
     for macro, layouts in zip(left, prober.measure([turned[m] for m in left])):
         for record in sorted(plain.keys() & layouts.keys()):
             if not layout_change(plain[record], layouts[record]):
                 scan["same"].setdefault(macro, []).append(record)
                 continue
-            _entry(snap, record, macro).setdefault("layouts", {})[macro] = layouts[
-                record
-            ]
+            known = _entry(snap, record, macro)
+            known.setdefault("layouts", {})[macro] = layouts[record]
+            known["plain"] = {"": plain[record]}
 
 
 def _entry(snap: AbiSnapshot, record: str, macro: str = "") -> dict[str, Any]:
@@ -498,6 +532,12 @@ def _entry(snap: AbiSnapshot, record: str, macro: str = "") -> dict[str, Any]:
     if macro and macro not in guards:
         entry["guard"] = " ".join(sorted([*guards, macro]))
     return entry
+
+
+def _sources_compared(snap: AbiSnapshot) -> None:
+    """Note that a record without per-source layouts has one in every source."""
+    looked = snap.conditional_fields.setdefault(SCAN, {})
+    looked.setdefault(LAYOUT, {"guard": "", "ambiguous": True})["sources"] = True
 
 
 def attach_unit_layouts(
@@ -512,10 +552,14 @@ def attach_unit_layouts(
     They were built with options that the headers test, and a parse has room for
     one set of them.
     """
-    if compile_ctx is None or compile_ctx.unit_options is None or not snap.from_headers:
+    if not snap.from_headers:
+        return
+    if compile_ctx is None or compile_ctx.unit_options is None:
+        if snap.parsed_with_build_context:
+            _sources_compared(snap)
         return
     parsed, units = compile_ctx.unit_options
-    project = _Project(headers, includes)
+    project = _Project(headers, includes, compile_ctx)
     # Every record: ``alignas(__BIGGEST_ALIGNMENT__)`` has no condition around it.
     records = layout_keys(snap)
     first = Containers(records).around(_guarded_records(snap, project.headers))
@@ -530,6 +574,8 @@ def attach_unit_layouts(
     measured = dict(zip(units, prober.measure(units, without=parsed)))
     if prober.left_out or (prober.asks and not all(measured.values())):
         add_snapshot_limitation(snap, _UNMEASURED)
+    else:
+        _sources_compared(snap)
     defined = list(prober.defined_with.values())
     if apart := set().union(*defined) - set(tested).intersection(*defined):
         shown = ", ".join(sorted(apart)[:_MOST_MACROS])
