@@ -42,6 +42,7 @@ _INTEGRATION_WORKFLOW_STEPS = {
     "abicc-parity",
     "demo-libz",
     "sycl",
+    "abiforge-targets",
 }
 
 

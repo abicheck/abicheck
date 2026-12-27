@@ -41,6 +41,7 @@ from ...extract.dpcpp_forwarding import (
 )
 from ...header_utils import match_gnu_forced_include, match_msvc_forced_include
 from ...model.intel_options import openmp_parse_flags
+from ...model.option_macros import macro_flag, option_macros
 from ..abi_flags import is_split_operand_abi_flag_survivor, split_operand_survivor
 from ..build_evidence import CompileUnit
 from ._argv import (
@@ -659,6 +660,10 @@ def parse_compile_invocation(
             CarriedFlag(token, deduplicated=False)
             for token in openmp_parse_flags(compile_unit.argv, msvc=msvc)
         ),
+        *(
+            CarriedFlag(macro_flag(name, value), deduplicated=False)
+            for name, value in _implied_macros(compile_unit, msvc).items()
+        ),
     )
     action, operands, link_inputs = _source_operands(compile_unit, msvc)
     return CompilerInvocation(
@@ -689,6 +694,13 @@ def parse_compile_invocation(
         operands=operands,
         link_inputs=link_inputs,
     )
+
+
+def _implied_macros(compile_unit: CompileUnit, msvc: bool) -> dict[str, str | None]:
+    if msvc:
+        return {}
+    # Not cxx: sized deallocation travels as its own option here.
+    return option_macros(compile_unit.argv, cxx=False)
 
 
 def _probe_operand_tokens(

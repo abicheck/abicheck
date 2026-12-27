@@ -40,6 +40,7 @@ from .target_members import Members, split_library_units
 
 __all__ = ["diff_link_options", "link_options"]
 
+_SANITIZERS = ("san", "asan", "hwasan", "lsan", "tsan", "ubsan")
 #: Option to ``(key, value)``. A later one with the same key replaces it. Long
 #: linker options are listed with one dash; the linker takes two as well.
 _GNU_SWITCHES: dict[str, tuple[str, str]] = {
@@ -48,6 +49,10 @@ _GNU_SWITCHES: dict[str, tuple[str, str]] = {
     "-shared-libgcc": ("-static-libgcc", "off"),
     "-static-intel": ("-static-intel", "on"),
     "-shared-intel": ("-static-intel", "off"),
+    # A sanitizer run-time library inside the library, or one the program shares.
+    **{f"-static-lib{name}": (f"-static-lib{name}", "on") for name in _SANITIZERS},
+    "-shared-libsan": ("-static-libsan", "off"),
+    "-shared-libasan": ("-static-libsan", "off"),
     "-qopenmp-link=static": ("-qopenmp-link", "static"),
     "-qopenmp-link=dynamic": ("-qopenmp-link", "dynamic"),
     "-Bsymbolic": ("-Bsymbolic", "all"),
@@ -110,6 +115,8 @@ _MSVC_LINK_OPTION = re.compile(
 )
 _SHARED_FLAGS = frozenset({"-shared", "-dynamiclib", "/LD", "/LDd"})
 _COMPILE_ONLY = frozenset({"-c", "-S", "-E", "/c"})
+#: ``cl`` options that preprocess or check only, so that ``/LD`` links nothing.
+_CL_NO_LINK = frozenset({"/E", "/EP", "/P", "/Zs", "-EP", "-P", "-Zs"})
 
 
 def link_options(argv: list[str]) -> dict[str, str]:
@@ -195,7 +202,9 @@ def _links_itself(unit: CompileUnit) -> bool:
     argv = set(unit.argv)
     if argv & _COMPILE_ONLY:
         return False
-    return bool(argv & _SHARED_FLAGS) or _makes_dll(unit.argv)
+    if _makes_dll(unit.argv):
+        return not argv & _CL_NO_LINK
+    return bool(argv & _SHARED_FLAGS)
 
 
 def _makes_dll(argv: list[str]) -> bool:

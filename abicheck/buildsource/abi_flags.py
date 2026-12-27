@@ -129,13 +129,17 @@ _STANDARD_YEARS = {
 _DEFAULT_CXX_YEAR = 2017
 
 
+def standard_default(key: str, standard: str) -> str:
+    """What a compiler does about *key* when only *standard* is given."""
+    year = _STANDARD_YEARS.get(standard.lower().rpartition("++")[2], _DEFAULT_CXX_YEAR)
+    return "on" if year >= STANDARD_DEFAULT_MODES[key] else "off"
+
+
 def standard_relative_mode(key: str, value: str, standard: str) -> str:
     """*value*, or :data:`STANDARD_DEFAULT` when *standard* implies it anyway."""
-    since = STANDARD_DEFAULT_MODES.get(key)
-    if since is None:
+    if key not in STANDARD_DEFAULT_MODES:
         return value
-    year = _STANDARD_YEARS.get(standard.lower().rpartition("++")[2], _DEFAULT_CXX_YEAR)
-    return STANDARD_DEFAULT if value == ("on" if year >= since else "off") else value
+    return STANDARD_DEFAULT if value == standard_default(key, standard) else value
 
 
 ADAPTIVECPP_TARGET_FLAG_PREFIXES = (
@@ -249,6 +253,10 @@ ABI_RELEVANT_FLAG_PREFIXES: tuple[str, ...] = (
     "-fno-threadsafe-statics",
     "-fthreadsafe-statics",
     "-freg-struct-return",
+    # Which registers a call keeps. ``-ffixed-x18`` code relies on every callee.
+    "-ffixed-",
+    "-fcall-used-",
+    "-fcall-saved-",
     "-fpcc-struct-return",
     # Sanitizers change object layout/instrumentation and the runtime contract.
     "-fsanitize=",

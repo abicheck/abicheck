@@ -69,6 +69,9 @@ class CompileContext:
     # dump_manifest.py's own docstring for the manifest-field half of this
     # same rule).
     frontend_context: str = "host"
+    #: Set when the sources behind one header were built with options that it
+    #: tests and that differ: the options the parse got, and those of each source.
+    unit_options: tuple[tuple[str, ...], tuple[tuple[str, ...], ...]] | None = None
 
     @property
     def is_default(self) -> bool:

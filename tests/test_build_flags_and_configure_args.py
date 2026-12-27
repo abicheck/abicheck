@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
 from abicheck._compiler_options import replays_into_parse
@@ -82,6 +84,31 @@ def test_feature_default_follows_the_standard(feature, since, year):
 
     assert not _changed([], [redundant], cc="g++", standard=std)
     assert _changed([], [deviating], cc="g++", standard=std)
+
+
+@pytest.mark.parametrize(
+    ("feature", "since"),
+    [("char8_t", 20), ("aligned-new", 17), ("sized-deallocation", 14)],
+)
+def test_a_switch_that_restores_the_old_default_is_no_change(feature, since):
+    """``-std=c++11 -fsized-deallocation`` is what C++17 does by itself."""
+    key = feature.replace("-", "_")
+    years, flags = (11, 14, 17, 20, 23), ("", f"-f{feature}", f"-fno-{feature}")
+    for old_year, new_year in itertools.product(years, repeat=2):
+        for old_flag, new_flag in itertools.product(flags, repeat=2):
+            sides = ((old_year, old_flag), (new_year, new_flag))
+            on = [not f.startswith("-fno") if f else y >= since for y, f in sides]
+            builds = [
+                _evidence(["g++", *([f] if f else []), "-c", "x.cpp"], f"c++{y}")
+                for y, f in sides
+            ]
+            found = {c.symbol for c in diff_build_evidence(*builds)}
+            named = f"build-option:{key}" in found
+            # A flag that says what its standard does anyway is the standard's doing.
+            told = any(
+                f and (y >= since) != (not f.startswith("-fno")) for y, f in sides
+            )
+            assert named == (on[0] != on[1] and told), sides
 
 
 @pytest.mark.parametrize(
