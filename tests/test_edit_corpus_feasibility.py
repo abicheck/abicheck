@@ -103,7 +103,7 @@ def test_a_coroutine_frame_crosses_compilers_on_64_bits_only(
 @pytest.mark.parametrize("std", ["c++14", "c++17", "c++23"])
 @pytest.mark.parametrize("user", [GCC, CLANG])
 @pytest.mark.parametrize(
-    ("ours", "theirs"), itertools.product((None, 11, 12, 18), repeat=2)
+    ("ours", "theirs"), itertools.product((None, 0, 11, 12, 18), repeat=2)
 )
 def test_a_class_without_copies_crosses_one_calling_rule_only(
     seed, std, user, ours, theirs
@@ -118,6 +118,14 @@ def test_a_class_without_copies_crosses_one_calling_rule_only(
     differ = (ours == 11) != (theirs == 11)
     refused = differ and std != "c++14" and seed == "cxx_language"
     assert ("copies are all deleted" in (why or "")) is refused
+
+
+def test_a_client_that_never_sees_the_class_has_no_conflict() -> None:
+    old, new = Flags(abi_version=11), Flags()
+    for ustd, refused in (("c++14", False), ("c++17", True)):
+        config, consumer = _pair("cxx_language", old, new, std="c++17", ustd=ustd)
+        why = consumer_conflict(SEED_BY_NAME["cxx_language"], config, consumer)
+        assert (why is not None) is refused
 
 
 def test_every_need_names_a_condition_some_flag_removes() -> None:
@@ -261,7 +269,7 @@ def test_an_edit_of_a_construct_needs_the_standard_that_has_it(year: str) -> Non
         assert (op.requires(config) is None) is (year != "c89"), op.name
 
 
-@pytest.mark.parametrize("evidence", ["dwarf", "headers"])
+@pytest.mark.parametrize("evidence", ["binary", "dwarf", "headers"])
 @pytest.mark.parametrize("tc", [GCC, CLANG])
 @pytest.mark.parametrize("pack", [None, 1])
 def test_clang_debug_info_of_a_packed_union_may_read_as_unpacked(
@@ -269,7 +277,10 @@ def test_clang_debug_info_of_a_packed_union_may_read_as_unpacked(
 ) -> None:
     config = default_config("c", tc).with_(flags=Flags(pack=pack), evidence=evidence)
     exp = OP_BY_NAME["union_member_raises_alignment"].expect(config)
-    if pack is None:
+    if evidence == "binary":
+        assert exp.verdict_min != "BREAKING"
+        assert (exp.verdict_max is None) is (pack is None)
+    elif pack is None:
         assert exp.verdict_min == "BREAKING"
     else:
         ambiguous = evidence == "dwarf" and tc is CLANG
@@ -288,6 +299,10 @@ def test_only_a_stripped_32_bit_header_may_misname_an_added_function(
     exp = OP_BY_NAME["class_allocator_added"].expect(config)
     misread = bits == 32 and stripped
     assert exp.verdict_max == ("COMPATIBLE_WITH_RISK" if misread else "COMPATIBLE")
+    # ``unsigned long long`` has one name on every target.
+    assert OP_BY_NAME["literal_operator_added"].expect(config).verdict_max != (
+        "COMPATIBLE_WITH_RISK"
+    )
 
 
 @pytest.mark.parametrize("evidence", ["binary", "dwarf", "headers"])

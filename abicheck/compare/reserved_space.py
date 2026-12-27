@@ -343,37 +343,52 @@ def header_reserved_uses(
     if old.alignment_bits is not None:
         return uses
     before, after = (
-        [_scalar_bits(f, slot, pointer) for f, slot in zip(fields, slots, strict=True)]
+        [
+            (slot, _scalar_bits(f, slot, pointer), f.is_bitfield)
+            for f, slot in zip(fields, slots, strict=True)
+        ]
         for fields, slots in ((old.fields, old_slots), (new.fields, new_slots))
     )
-    return _within_alignment(
-        uses,
-        dict(zip(((f.name, f.type) for f in old.fields), before, strict=True)),
-        dict(zip((f.name for f in new.fields), after, strict=True)),
-    )
+    return _within_alignment(uses, before, after, old.size_bits)
+
+
+#: A field, the bits of the scalar it (or one of its elements) holds, and
+#: whether it is a bit-field.
+_Held = tuple[Slot, "int | None", bool]
 
 
 def _within_alignment(
-    uses: list[ReservedUse],
-    old: dict[tuple[str, str], int | None],
-    new: dict[str, int | None],
+    uses: list[ReservedUse], old: list[_Held], new: list[_Held], size: int
 ) -> list[ReservedUse]:
     """The uses that cannot raise an alignment neither side states, as in a
     packed record.
 
     No alignment of a scalar decreases as its size grows, so a new field no
-    larger than the largest old scalar cannot raise it.
+    larger than the largest old scalar cannot raise it. An old bit-field bounds
+    new bit-fields only: a packed one has no alignment of its own. A record
+    that registers can hold goes to memory once a field of it is misaligned, so
+    both sides must have such a field or neither.
     """
-    widest = max((size or 1 for size in old.values()), default=1)
-    return [
-        use
-        for use in uses
-        if all(
-            (slot.name, slot.type) in old
-            or (new.get(slot.name) or widest + 1) <= widest
-            for slot in use.new
-        )
-    ]
+    if size <= _MOST_IN_REGISTERS and _is_misaligned(old) != _is_misaligned(new):
+        return []
+    widest = max((bits or 1 for _, bits, is_bits in old if not is_bits), default=1)
+    any_widest = max((bits or 1 for _, bits, _ in old), default=1)
+    known = {(slot.name, slot.type) for slot, _, _ in old}
+    fits = {
+        slot.name
+        for slot, bits, is_bits in new
+        if (slot.name, slot.type) in known
+        or (bits is not None and bits <= (any_widest if is_bits else widest))
+    }
+    return [use for use in uses if use.filled <= fits]
+
+
+def _is_misaligned(held: list[_Held]) -> bool:
+    return any(
+        bits and slot.start is not None and slot.start % bits
+        for slot, bits, is_bits in held
+        if not is_bits
+    )
 
 
 def _pointer_bits(members: Iterable[TypeField]) -> int | None:
@@ -477,19 +492,23 @@ def debug_reserved_uses(
     ):
         return []
     old_snap, new_snap = snapshots or (None, None)
-    uses = reserved_space_uses(
-        [_debug_slot(f, old_snap) for f in old.fields],
-        [_debug_slot(f, new_snap) for f in new.fields],
-        old.byte_size * 8,
-        tail_is_private=False,
-    )
+    old_slots = [_debug_slot(f, old_snap) for f in old.fields]
+    new_slots = [_debug_slot(f, new_snap) for f in new.fields]
+    size = old.byte_size * 8
+    uses = reserved_space_uses(old_slots, new_slots, size, tail_is_private=False)
     if old.alignment:
         return uses
-    return _within_alignment(
-        uses,
-        {(f.name, f.type_name): _scalar_bytes(f, old_snap) for f in old.fields},
-        {f.name: _scalar_bytes(f, new_snap) for f in new.fields},
+    before, after = (
+        [
+            (slot, (_scalar_bytes(f, snap) or 0) * 8 or None, bool(f.bit_size))
+            for f, slot in zip(fields, slots, strict=True)
+        ]
+        for fields, slots, snap in (
+            (old.fields, old_slots, old_snap),
+            (new.fields, new_slots, new_snap),
+        )
     )
+    return _within_alignment(uses, before, after, size)
 
 
 def _debug_slot(field: FieldInfo, snapshot: AbiSnapshot | None) -> Slot:

@@ -279,7 +279,7 @@ class _Plan:
         if (
             config.flags.pack is None
             or config.producer.family != "clang"
-            or config.evidence_set.atoms & {"H", "BD"}
+            or config.evidence_set.atoms & {"H", "D", "BD"} != {"D"}
         ):
             return False
         unpacked = expected_rows(

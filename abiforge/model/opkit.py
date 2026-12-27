@@ -140,6 +140,9 @@ class EditOp:
     # For a dialect rebuild, the old header's ABI can vary with the consumer's
     # standard. Use the edit's baseline range to keep the old pair linkable.
     consumer_uses_baseline_standards: bool = False
+    # The edited header declares something with ``size_t``, whose mangled name
+    # depends on the width of the target (``expect.width_invisible_names``).
+    names_size_t: bool = False
 
     def applies_to(self, seed: Seed) -> bool:
         if seed.gate_role is not None and seed.gate_role not in self.roles:
@@ -232,7 +235,7 @@ class EditOp:
             config,
             lambda other: self._expect_at(other, facts),
         )
-        return width_invisible_names(exp, config)
+        return width_invisible_names(exp, config) if self.names_size_t else exp
 
     def _expect_at(
         self, config: Config, facts: Mapping[str, bool] | None

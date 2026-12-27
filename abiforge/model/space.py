@@ -788,11 +788,10 @@ _ONLY_DELETED_COPIES = re.compile(
 )
 
 
-def _older_class_rule(config: Config, flags: Flags) -> bool:
-    """Whether *flags* select the rule gcc had before -fabi-version=12. No
-    standard before C++17 returns a class that has only deleted copies."""
-    version = flags.abi_version
-    return config.std.year >= 2017 and version is not None and version < 12
+def _older_class_rule(flags: Flags) -> bool:
+    """Whether *flags* select the rule gcc had before -fabi-version=12 (0 is the
+    newest version)."""
+    return flags.abi_version is not None and 0 < flags.abi_version < 12
 
 
 def _spells(seed: Seed, pattern: re.Pattern[str]) -> bool:
@@ -840,8 +839,11 @@ def consumer_conflict(
             "the library and the consumer give an enum different sizes, and "
             "-fpack-struct leaves no padding to absorb the difference"
         )
-    if _older_class_rule(config, ours) != _older_class_rule(config, theirs) and _spells(
-        seed, _ONLY_DELETED_COPIES
+    # No standard before C++17 returns a class that has only deleted copies.
+    if (
+        min(config.std.year, consumer.std.year) >= 2017
+        and _older_class_rule(ours) != _older_class_rule(theirs)
+        and _spells(seed, _ONLY_DELETED_COPIES)
     ):
         return (
             "gcc passes a class whose copies are all deleted in registers up to "

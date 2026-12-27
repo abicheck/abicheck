@@ -167,6 +167,16 @@ def _owned_records(snap, case_dir: Path) -> dict[str, object]:
     return out
 
 
+#: ``extern template struct knn_descriptor<>`` whose default names a class: clang
+#: spells the record without the default, and castxml writes the argument out as
+#: DWARF does (docs/contribute/known-gaps.md). ``{clang name: castxml name}``.
+DEFAULTED_NAMES = {
+    "case77_detail_templated_base_changed": {
+        "mylib::knn_descriptor<>": "mylib::knn_descriptor<mylib::task::classification>"
+    }
+}
+
+
 def _vtable_present(t) -> bool | None:
     fact = t.vtable_fact
     if fact is None or not fact.is_present:
@@ -189,6 +199,8 @@ def record_divergences(
     """Every layout fact *candidate* (clang) records differently from *oracle*
     (castxml) for the library-owned records of one side of one case."""
     want, got = _owned_records(oracle, case_dir), _owned_records(candidate, case_dir)
+    spelled = DEFAULTED_NAMES.get(case_dir.name, {})
+    got = {spelled.get(name, name): rec for name, rec in got.items()}
     out: list[Divergence] = []
     for name in sorted(set(want) | set(got)):
         ref, rec = want.get(name), got.get(name)
@@ -255,25 +267,8 @@ class BackendException:
         return (case, d.record, d.fact) == (self.case, self.record, self.fact)
 
 
-#: ``extern template struct knn_descriptor<>`` whose default names a class: clang
-#: spells the record, and every base that names it, without the default. castxml
-#: writes the argument out, as DWARF does. Each side then has a name the other
-#: lacks for one record; both report the layout change of it.
-BACKEND_EXCEPTIONS: tuple[BackendException, ...] = tuple(
-    BackendException(
-        "clang",
-        "case77_detail_templated_base_changed",
-        record,
-        "presence",
-        "clang omits a template argument equal to a default that names a class",
-        "docs/contribute/known-gaps.md#castxml-and-clang-report-different-change-kind-"
-        "sets-for-the-same-case-2026-11-06",
-    )
-    for record in (
-        "mylib::knn_descriptor<>",
-        "mylib::knn_descriptor<mylib::task::classification>",
-    )
-)
+#: Empty since the clang backend records the specializations the headers use.
+BACKEND_EXCEPTIONS: tuple[BackendException, ...] = ()
 
 
 def unexplained(
