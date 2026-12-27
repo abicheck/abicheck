@@ -22,6 +22,8 @@ from ..._compiler_options import (
 )
 from ...header_utils import drop_include_tokens_duplicating_paths
 from ..compiler_driver import needs_sycl_host_only, sycl_host_selector
+from ..openmp_header import with_omp_header
+from ..target_cpu import known_target_cpu
 
 
 @dataclass(frozen=True)
@@ -144,5 +146,7 @@ def render_clang_header_argv(
             cmd += ["-std=gnu++20"]
     if context.dpcpp_multi_context:
         cmd += ["-fsycl", "-v"]
+    cmd = known_target_cpu(cmd, context.cc_bin)
+    cmd = with_omp_header(cmd, context.cc_bin)
     cmd += clang_ast_dump_tail(str(agg_path))
     return cmd

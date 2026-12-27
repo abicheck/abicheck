@@ -59,6 +59,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .._compiler_options import replays_into_parse
+from .openmp_header import with_omp_header
+from .target_cpu import known_target_cpu
 
 __all__ = [
     "emulated_compiler_command",
@@ -169,7 +171,7 @@ def _is_msvc_std(token: str) -> bool:
     return token.lower().startswith(("/std:", "-std:"))
 
 
-def castxml_parser_arguments(arguments: Sequence[str]) -> list[str]:
+def castxml_parser_arguments(arguments: Sequence[str], *compilers: str) -> list[str]:
     """*arguments* as castxml's own parser must receive them.
 
     castxml's internal Clang driver is GNU-style in every emulation mode, so
@@ -179,15 +181,17 @@ def castxml_parser_arguments(arguments: Sequence[str]) -> list[str]:
     inside the emulated ``cl`` group, which :func:`emulation_arguments`
     derives back from it. The one place both the L2 header dump and the L4
     source replay translate this, so they cannot disagree.
+
+    *compilers* are castxml and the compiler it emulates. Both read ``-march=``.
     """
     out: list[str] = []
-    for token in arguments:
+    for token in known_target_cpu(arguments, *compilers):
         if _is_msvc_std(token):
             value = token.split(":", 1)[1].lower()
             out.append("-std=" + _MSVC_TO_CLANG_STD.get(value, value))
         else:
             out.append(token)
-    return out
+    return with_omp_header(out, compilers[0] if compilers else "castxml")
 
 
 def _msvc_std_for_emulation(token: str) -> str | None:

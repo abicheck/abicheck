@@ -33,6 +33,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .execution_cache import memoized
+from .intel_options import gnu_target_argv
 from .producer_switches import producer_words
 
 __all__ = [
@@ -170,7 +171,7 @@ def parse_producer_target_isa(producer: str | None) -> TargetIsa | None:
     """
     if not producer:
         return None
-    toks = producer_words(producer)
+    toks = gnu_target_argv(producer_words(producer))
     arch: str | None = None
     for tok in toks:
         for prefix in _ARCH_FLAGS:

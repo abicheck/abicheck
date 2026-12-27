@@ -140,6 +140,24 @@ dependency walk and debug roots to every member. No open gap remains.
 
 <!-- no-canary: pinned by the stripped nightly's strict-xfail entries in abiforge/known.py, which fail once the answer changes -->
 
+#### A layout behind an ISA or feature macro reads as unchanged without build data (2026-12-26)
+
+**Status: OPEN.** A public header with `#ifdef __AVX512F__` or `#ifdef WIDE_ID` around a field or an alignment gives both sides of a `{B,H}` comparison the same layout, because both are parsed with the parser's default macros. A stripped library built with `-xCORE-AVX512` against one built without it is then `NO_CHANGE`, with the missing build data named in the coverage lines. With `compile_commands.json` the same pair is `BREAKING`. `LAYOUT_BUILD_CONFIG_UNVERIFIED` (ADR-095) covers only layout flags the header does not test. A fix would report which macros guard a public layout and that no evidence states their value; `header_conditionals.py` already finds such guards. The generator witness is `abiforge/BUILD_OPTIONS.md`. Owner: `compare/layout_build_config.py`.
+
+<!-- no-canary: abiforge/run/build_options.py records the answer without build data for every scheduled build -->
+
+#### `_OPENMP` flips when one source of an all-OpenMP library is built without it (2026-12-26)
+
+**Status: OPEN.** A header that tests `_OPENMP` is parsed with it only when every source that includes the header uses OpenMP. Adding the first source without OpenMP turns the macro off for the whole parse, and a type that depends on it reads as changed. The library then really holds two layouts of that type, and the dump warns that its sources disagree. Reporting that conflict in one library, and not as a change between two, needs a parse per context. Owner: `buildsource/per_file_options.py`.
+
+<!-- no-canary: tests/test_build_option_spellings.py pins the warning -->
+
+#### Headers of a `cl`-style compile database are not parsed (2026-12-26)
+
+**Status: OPEN.** For a unit compiled by `cl`, `clang-cl` or `icx-cl`, the derived context starts with `--driver-mode=cl`, and both header backends then add GNU options (`-x c++`, `-MF`, `-isystem`) that the CL driver rejects. The dump warns, falls back to the export table and the comparison is `UNCONFIRMED`. The options themselves (`/QxCORE-AVX512`, `/guard:cf`, ...) are compared from the build data. A fix renders the whole command in one dialect: either CL spellings for every added option, or the unit's CL options translated to GNU for a GNU-mode parse. Owner: `extract/headers/clang_header_argv.py`, `extract/castxml_compiler_emulation.py`.
+
+<!-- no-canary: needs a CL driver; the fallback warning and the UNCONFIRMED verdict are the visible state -->
+
 ### Report and detector coverage
 
 #### An exported instantiation of a `detail::` base of a public class template is out of contract (2026-12-09)

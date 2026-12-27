@@ -746,7 +746,7 @@ def _build_castxml_command(
         else:
             cmd += ["-x", "c++", "-std=gnu++20"]
 
-    cmd = castxml_parser_arguments(cmd)
+    cmd = castxml_parser_arguments(cmd, castxml_bin, cc_bin)
     return [
         castxml_bin,
         "--castxml-output=1",

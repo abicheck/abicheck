@@ -571,8 +571,7 @@ def diff_embedded_build_source(
         # After the policy: a category verdict a policy set is not overridden.
         demote_unexposed_enum_size_flag(_build_changes, old_snapshot, new_snapshot)
         changes.extend(_build_changes)
-    # Header-parse-context drift only applies when the new snapshot actually
-    # carries a public-header AST (L2); a binary-only compare has none to drift.
+    # Header-parse-context drift needs a public-header AST (L2) in the new snapshot.
     new_has_headers = bool(
         new_snapshot.from_headers and not new_snapshot.from_headers_inferred
     )
@@ -580,6 +579,7 @@ def diff_embedded_build_source(
         _drift = check_header_parse_drift(
             new_build,
             headers_parsed_with_context=new_snapshot.parsed_with_build_context,
+            old=old_build if old_snapshot and old_snapshot.from_headers else None,
         )
         tag_evidence_category(_drift, "build_context")
         apply_evidence_policy(_drift, "build_context", policy_file)
