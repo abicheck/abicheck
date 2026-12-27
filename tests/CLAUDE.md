@@ -43,9 +43,11 @@ left out. Change the rule for one test with `@pytest.mark.sparse_matrix(...)`:
   replaying the whole space.
 
 Of what is left, `ABICHECK_TEST_SLICE=<PR number>/3` (`tests/pytest_pr_slice.py`)
-gives each pull request one third: of every integration or slow test with more
-than three cells, and of the tests in `tests/rotating_tests.json` (2 s or more),
-unit tests included. The edit corpora give it a sixth. A test file the pull
+gives each pull request a third or less: of every integration or slow test with
+more than three cells, and of the tests in `tests/rotating_tests.json` (2 s or
+more, with their seconds), unit tests included. A recorded test that takes over
+30 s is cut further, to 10 s for each pull request, in at most 24 parts. A test
+file the pull
 request changes runs whole, as do the call-count budgets. Unit tests run unsliced
 on every push to `main`, integration and slow tests every night, so a failure on
 `main` there can come from any pull request of that day. To

@@ -36,7 +36,8 @@ _NEEDS_POSIX_PROCESS_TOOLS = pytest.mark.skipif(
 
 _WF = "integration.yml"
 _CONFIG = yaml.safe_load(read_repo_text(WORKFLOW_DIR / _WF))
-_SHARD_COUNT = _CONFIG["env"]["LINUX_INTEGRATION_SHARDS"]
+# The full run's count; an ordinary pull request has fewer shards.
+_SHARD_COUNT = _CONFIG["env"]["LINUX_INTEGRATION_SHARDS"].split("'")[-2]
 _ALL_SHARDS = tuple(str(n) for n in range(1, int(_SHARD_COUNT) + 1))
 _FLOOR = find_run_step(_WF, "edit-corpus-coverage", "Check the PR-tier floor")
 _SHARD_REPORT = find_run_step(_WF, "integration", "Edit corpus coverage (Linux)")
@@ -258,8 +259,7 @@ def test_the_floor_only_waits_for_linux_shards() -> None:
     jobs = _CONFIG["jobs"]
     dependency = jobs["edit-corpus-coverage"]["needs"]
     assert isinstance(dependency, str)
-    matrix = jobs[dependency]["strategy"]["matrix"]["include"]
-    assert all(entry["os"].startswith("ubuntu") for entry in matrix)
-    assert len(matrix) == len(_ALL_SHARDS)
-    assert {str(entry["shard"]) for entry in matrix} == set(_ALL_SHARDS)
+    matrix = jobs[dependency]["strategy"]["matrix"]
+    assert all(os.startswith("ubuntu") for os in matrix["os"])
+    assert f"[{', '.join(_ALL_SHARDS)}]" in matrix["shard"]
     assert jobs["integration-windows"]["runs-on"] == "windows-latest"

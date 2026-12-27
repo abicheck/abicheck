@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -89,11 +90,19 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
     (libabigail, ABICC, libz demo) must run on exactly one existing shard."""
     workflow = _yaml_fast.safe_load(_read(".github/workflows/integration.yml"))
     job = workflow["jobs"]["integration"]
-    entries = job["strategy"]["matrix"]["include"]
-    linux = sorted(e["shard"] for e in entries if e["os"].startswith("ubuntu"))
-    assert linux == list(range(1, len(linux) + 1)) and len(linux) >= 2, linux
-    assert len(entries) == len(linux), entries
-    assert int(workflow["env"]["LINUX_INTEGRATION_SHARDS"]) == len(linux)
+    matrix = job["strategy"]["matrix"]
+    assert set(matrix) == {"os", "shard"} and len(matrix["os"]) == 1
+    # The full run's shards, then a pull request's.
+    full, sliced = map(json.loads, re.findall(r"'(\[.*?\])'", matrix["shard"]))
+    for shards in (full, sliced):
+        assert shards == list(range(1, len(shards) + 1)) and len(shards) >= 2
+    ordinary = "github.event_name == 'pull_request' && !contains("
+    count = workflow["env"]["LINUX_INTEGRATION_SHARDS"]
+    assert matrix["shard"].startswith(
+        "${{ fromJSON((github.event_name != 'pull_request' || contains("
+    )
+    assert ordinary in count
+    assert re.findall(r"'(\d+)'", count) == [str(len(sliced)), str(len(full))]
     steps = {st.get("name"): st for st in job["steps"]}
     addopts = steps["Integration tests (Linux, with coverage)"]["env"]["PYTEST_ADDOPTS"]
     assert (
@@ -111,7 +120,7 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
         step = steps[name]
         assert f"--only {lane}" in step["run"]
         shards = [int(m) for m in re.findall(r"matrix\.shard == (\d+)", step["if"])]
-        assert len(shards) == 1 and shards[0] in linux, (name, step["if"])
+        assert len(shards) == 1 and shards[0] in sliced, (name, step["if"])
 
 
 def test_integration_step_excludes_the_files_other_lanes_own() -> None:

@@ -22,10 +22,10 @@ name: Integration
 #   * pull requests: a covering subset of every compiler matrix on Linux, and
 #     on Windows only the files whose result depends on the platform
 #     (verify.py's `integration-platform` step);
-#     Of a long or slow list of cells each pull request takes a third, by its
-#     number (tests/pytest_pr_slice.py);
+#     Of a long or slow list of cells each pull request takes a third or less,
+#     by its number and the list's recorded cost (tests/pytest_pr_slice.py);
 #   * nightly: the same subset of the whole lane, on Linux and Windows, with no
-#     third left out;
+#     part left out;
 #   * weekly, on dispatch, and on a PR labelled `ci:full`: every cell.
 # Nothing runs on a push to main: the pull request already tested the merge
 # commit, and the next one catches two merges that break each other or a
@@ -73,7 +73,7 @@ permissions:
   contents: read
 
 env:
-  LINUX_INTEGRATION_SHARDS: '3'
+  LINUX_INTEGRATION_SHARDS: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '2' || '3' }}
   ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
   # One part of the long and slow test lists per pull request; the nightly run on
   # main takes all of them (tests/pytest_pr_slice.py).
@@ -85,7 +85,7 @@ jobs:
     # Nightly too: a pull request runs one part of the long test lists.
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.shard == 3 && 270 || 140 }}
+    timeout-minutes: ${{ matrix.shard == 1 && 270 || 140 }}
     permissions:
       contents: read
       id-token: write  # Codecov OIDC upload (Linux)
@@ -93,16 +93,12 @@ jobs:
       fail-fast: false
       # Balance Linux shards by measured integration durations.
       # Assign files before collection so each worker only imports its own
-      # shard. The last shard also runs the independent parity and demo
+      # shard. The first shard also runs the independent parity and demo
       # steps. Codecov merges every shard under its integration flag.
+      # A pull request's part of the tests fits in two shards.
       matrix:
-        include:
-          - os: ubuntu-24.04
-            shard: 1
-          - os: ubuntu-24.04
-            shard: 2
-          - os: ubuntu-24.04
-            shard: 3
+        os: [ubuntu-24.04]
+        shard: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[1, 2, 3]' || '[1, 2]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -129,14 +125,14 @@ jobs:
         # `collect2: ld returned 1` without it).
         uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ cmake ninja-build meson autoconf automake libtool clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 3 && 'abi-compliance-checker abi-dumper gfortran rustc cbindgen' || '' }}
+          packages: gcc g++ cmake ninja-build meson autoconf automake libtool clang clang-19 lld llvm zlib1g-dev curl ca-certificates gcc-multilib g++-multilib libc6-dev-i386 libc6-x32 libx32gcc-13-dev libx32stdc++-13-dev gcc-14-multilib g++-14-multilib lib32gcc-14-dev libx32gcc-14-dev libx32stdc++-14-dev libc++-dev libc++abi-dev ${{ matrix.shard == 1 && 'abi-compliance-checker abi-dumper gfortran rustc cbindgen' || '' }}
       - name: Install Go for the C facade checks
-        if: matrix.shard == 3
+        if: matrix.shard == 1
         uses: ./.github/actions/install-system-deps
         with:
           packages: golang-go
       - name: Install abidiff (Linux)
-        if: matrix.shard == 3
+        if: matrix.shard == 1
         # Spelled `abigail-tools` on some releases, `libabigail-tools` on
         # others -- its own either/or step because the package list above
         # cannot express an alternative. If neither lands, the
@@ -169,7 +165,7 @@ jobs:
           python -m abicheck.extract.headers.gcc.build --compiler g++
 
       - name: Set up SPIR-V assembler and validator (Linux)
-        if: runner.os == 'Linux' && matrix.shard == 3
+        if: runner.os == 'Linux' && matrix.shard == 1
         # This release assembles SPV_KHR_untyped_pointers test modules.
         run: |
           set -euo pipefail
@@ -189,7 +185,7 @@ jobs:
           git diff --name-only HEAD^1 HEAD | python tests/pr_unit_selection.py \
             | grep '^ABICHECK_TEST_CHANGED=' | tee -a "$GITHUB_ENV"
       - name: Measure native CLI integration coverage
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 1
         # These ABIForge cases invoke the CLI in fresh Python processes.
         # Keep their coverage separate so tracing stays out of corpus subprocesses.
         # Tracing every subprocess doubles this step and the next one, so only
@@ -204,7 +200,7 @@ jobs:
           clang++ --version
           python scripts/verify.py --profile full --only standalone-module-coverage --require-complete
       - name: Upload native CLI coverage to Codecov
-        if: ${{ always() && matrix.shard == 3 && hashFiles('coverage-standalone-modules.xml') != '' }}
+        if: ${{ always() && matrix.shard == 1 && hashFiles('coverage-standalone-modules.xml') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
         with:
           use_oidc: true
@@ -214,7 +210,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Linux x86-64 C ABI at L2
-        if: (success() || failure()) && matrix.shard == 3
+        if: (success() || failure()) && matrix.shard == 1
         timeout-minutes: 125
         env:
           COVERAGE_FILE: .coverage-c-abi-linux
@@ -246,7 +242,7 @@ jobs:
           python -m abiforge.run.c_abi_l2_receipts ${receipts[@]+"${receipts[@]}"} "$C_ABI_WITNESS_DIR" "$RUNNER_TEMP/c-abi-linux-inventory.json"
 
       - name: Upload Linux C ABI coverage to Codecov
-        if: ${{ always() && matrix.shard == 3 && hashFiles('coverage-c-abi-linux.xml') != '' }}
+        if: ${{ always() && matrix.shard == 1 && hashFiles('coverage-c-abi-linux.xml') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
         with:
           use_oidc: true
@@ -256,7 +252,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload Linux C ABI receipts
-        if: ${{ always() && matrix.shard == 3 }}
+        if: ${{ always() && matrix.shard == 1 }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
           name: linux-c-abi-l2-receipts
@@ -368,18 +364,18 @@ jobs:
       - name: libabigail parity
         # Marker-scoped, and the step sets its own ABICHECK_MIN_EXECUTED.
         # This tail (libabigail, ABICC, libz demo) runs on one Linux shard.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 1
         run: python scripts/verify.py --profile full --only libabigail-parity --require-complete
       - name: ABICC parity
         # Native `compare` verdicts against the real abi-compliance-checker;
         # the step sets its own ABICHECK_MIN_EXECUTED.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 1
         run: python scripts/verify.py --profile full --only abicc-parity --require-complete
       - name: End-to-end demo (libz)
         # Formerly ci.yml's `e2e` job: the distro libz dumped with its real
         # zlib.h through CastXML, then mutated and classified. The demo takes
         # ~3 s; as its own job it paid a full runner's setup on every PR.
-        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 3
+        if: (success() || failure()) && runner.os == 'Linux' && matrix.shard == 1
         run: python scripts/verify.py --profile full --only demo-libz --require-complete
       - name: Upload integration coverage to Codecov
         if: ${{ always() && runner.os == 'Linux' }}
@@ -538,7 +534,7 @@ jobs:
           fi
           floor=(--check-floor pr)
           if [ -n "${ABICHECK_TEST_SLICE:-}" ]; then
-            # A pull request ran a third of the corpus. The nightly run holds
+            # A pull request ran a part of the corpus. The nightly run holds
             # the floor over all of it.
             floor=()
           fi

@@ -28,12 +28,16 @@ def _list(name: str, count: int, *marks: str) -> list[SimpleNamespace]:
 
 
 TURNS = [f"tests/test_a.py::test_slow_{n}" for n in range(7)]
-SLOW = [
-    *TURNS,
-    "tests/test_b.py::test_heavy",
-    "tests/test_b.py::test_pair",
-    "tests/test_compare_cost_budgets.py::test_budget",
-]
+SLOW = {
+    **dict.fromkeys(TURNS, 5.0),
+    "tests/test_b.py::test_heavy": 9.0,
+    "tests/test_b.py::test_pair": 9.0,
+    "tests/test_compare_cost_budgets.py::test_budget": 500.0,
+    # Expensive: six and twelve parts, whatever the lane asks for.
+    "tests/test_abi_edit_corpus.py::test_cell": 60.0,
+    "tests/test_b.py::test_costly_pair": 120.0,
+}
+EXPENSIVE = {"test_cell": 6, "test_costly_pair": 12}
 ITEMS = [
     *_list("tests/test_a.py::test_long", 20, "integration"),
     *_list("tests/test_b.py::test_long", 4, "slow"),
@@ -41,6 +45,7 @@ ITEMS = [
     *_list("tests/test_a.py::test_unit", 50),
     *_list("tests/test_b.py::test_heavy", 9),
     *_list("tests/test_b.py::test_pair", 2),
+    *_list("tests/test_b.py::test_costly_pair", 2),
     _item("tests/test_compare_cost_budgets.py::test_budget"),
     *_list("tests/test_abi_edit_corpus.py::test_cell", 12, "integration"),
     *_list("tests/test_a.py::test_parity", 30, "integration", "abicc"),
@@ -58,20 +63,21 @@ def _kept(part: int, parts: int = 3, **options) -> set[str]:
 @pytest.mark.parametrize("action", [False, True])
 @pytest.mark.parametrize("parts", [1, 2, 3, 4])
 def test_the_parts_together_run_everything(parts: int, action: bool) -> None:
-    # The edit corpora take twice as many pull requests.
-    kept = [_kept(part, parts, action=action) for part in range(parts * 2)]
+    # Twelve consecutive pull requests are whole rounds of 1, 2, 3, 4, 6 and 12.
+    kept = [_kept(part, parts, action=action) for part in range(12)]
     assert set().union(*kept) == ALL
     always = set.intersection(*kept)
-    corpus = {name for name in ALL if "edit_corpus" in name}
-    # Every other test runs in all parts, or in one of *parts* consecutive ones.
-    if parts > 1:
-        assert not corpus & always
-        assert sum(len((k - always) - corpus) for k in kept) == 2 * len(
-            ALL - always - corpus
-        )
-    assert sum(len(k & corpus) for k in kept) == len(corpus)
+    for name in ALL:
+        # A test runs in every pull request, or in one of each round.
+        test = name.split("::")[1].split("[")[0]
+        rounds = EXPENSIVE.get(test, parts)
+        ran = [n for n, names in enumerate(kept) if name in names]
+        if name not in always:
+            assert ran == list(range(ran[0], 12, rounds)), name
+        else:
+            assert test not in EXPENSIVE
     sizes = [len(k) for k in kept]
-    assert max(sizes) - min(sizes) <= 5
+    assert max(sizes) - min(sizes) <= 9
 
 
 @pytest.mark.parametrize("part", [0, 1, 2])
@@ -95,6 +101,29 @@ def test_a_changed_file_runs_whole(part: int, file: str) -> None:
     assert {name for name in ALL if name.startswith(f"{path}::")} <= kept
 
 
+@pytest.mark.parametrize("seconds", [0.0, 2.0, 29.9, 31.0, 95.0, 240.0, 9000.0])
+def test_a_part_costs_its_share_until_the_most_parts(seconds: float) -> None:
+    parts = pr_slice.parts_of(seconds, 3)
+    assert 3 <= parts <= pr_slice.MOST_PARTS
+    if parts < pr_slice.MOST_PARTS:
+        assert seconds / parts <= pr_slice.SHARE_SECONDS
+    if parts > 3:
+        assert seconds / (parts - 1) > pr_slice.SHARE_SECONDS
+
+
+def test_long_lists_do_not_all_start_in_one_pull_request() -> None:
+    lists = [f"tests/test_a.py::test_long_{n}" for n in range(40)]
+    items = [item for name in lists for item in _list(name, 4, "integration")]
+    slow = dict.fromkeys(lists, 9000.0)
+    names = {item.nodeid for item in items}
+    kept = [
+        len(names - pr_slice.leave_out(items, part, 3, slow=slow)) for part in range(24)
+    ]
+    assert sum(kept) == len(names)
+    # 160 cells over 24 pull requests; counted from zero, four would run them all.
+    assert max(kept) <= 20
+
+
 def test_the_environment_names_the_part() -> None:
     assert pr_slice.parse({}) is None
     assert pr_slice.parse({pr_slice.ENV: ""}) is None
@@ -115,7 +144,8 @@ def test_the_environment_names_the_part() -> None:
 
 def test_the_slow_list_names_tests_of_this_repository() -> None:
     names = json.loads(read_repo_text(pr_slice.SLOW_TESTS))
-    assert names == sorted(set(names)) and names
+    assert list(names) == sorted(names) and names
+    assert all(seconds >= 0 for seconds in names.values())
     assert all((REPO_ROOT / name.split("::")[0]).is_file() for name in names)
     assert not any("[" in name for name in names)
     for file in pr_slice.KEPT:
@@ -128,7 +158,10 @@ def test_the_slow_list_sums_the_phases_of_a_test(tmp_path: Path) -> None:
     file.write_text(
         json.dumps([{"nodeid": n, "when": w, "duration": d} for n, w, d in rows])
     )
-    assert pr_slice._slow_tests([str(file)]) == ["a"]
+    assert pr_slice.refresh({}, [str(file)]) == {"a": 2.0}
+    # A known test takes its new time, or keeps the record when it did not run.
+    known = {"b": 5.0, "c": 7.0}
+    assert pr_slice.refresh(known, [str(file)]) == {"a": 2.0, "b": 1.9, "c": 7.0}
 
 
 def _workflow(name: str) -> dict:
@@ -144,6 +177,7 @@ def test_only_an_ordinary_pull_request_is_sliced(name: str) -> None:
     assert "github.event_name == 'pull_request' &&" in value
     assert "!contains(" in value and "'ci:full'" in value
     assert value.endswith("|| '' }}")
+    assert f"format('{{0}}/{pr_slice.PULL_REQUEST_PARTS}'," in value
     # Each sliced lane also runs unsliced on a schedule.
     assert doc.get("on", doc.get(True))["schedule"]
     text = read_repo_text(REPO_ROOT / ".github/workflows" / name)

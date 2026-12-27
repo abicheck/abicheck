@@ -7,15 +7,17 @@ every axis, so a test over 200 examples runs 200 times on each push. With
 
 * the cells of an ``integration`` or ``slow`` test that has more than
   ``SHORT`` of them left after the sparse selection, and of any other test
-  named in ``tests/rotating_tests.json`` (at least ``SLOW_SECONDS`` seconds
+  recorded in ``tests/rotating_tests.json`` (at least ``SLOW_SECONDS`` seconds
   over all its cells);
 * the tests of that file with ``SHORT`` cells or fewer, whole, in turn; and
 * with ``ABICHECK_SLICE_ACTION_TESTS=1``, the unit tests of the Action's shell
   (``tests/pr_unit_selection.py`` says when).
 
-The edit corpora (``THIN``) are cut into twice as many parts: a cell is two full
-dumps, and edit-corpus-tiers.yml replays them on a schedule. Tests that hold a
-recorded budget (``KEPT``) always run, since the change must update the record.
+A test is cut into more parts than that when it is expensive: into as many as
+make one part ``SHARE_SECONDS`` of its recorded time, up to ``MOST_PARTS``. A few
+long lists hold most of the time, and the cheap ones keep their coverage. Tests
+that hold a recorded budget (``KEPT``) always run, since the change must update
+the record.
 
 Everything else runs in every pull request, and so does every test file the
 pull request changes (``ABICHECK_TEST_CHANGED``, its changed paths). Consecutive
@@ -26,8 +28,9 @@ and newest-clang lanes every week.
 Parity tests against other tools are never sliced: their steps require a
 minimum count.
 
-Refresh the list of slow tests from the ``*-durations-*`` artifacts
-of an unsliced run (names already listed stay)::
+Refresh the recorded seconds from the ``*-durations-*`` artifacts of unsliced
+runs (a push to ``main`` and a nightly integration run; tests in none of them
+keep their record)::
 
     python -m tests.pytest_pr_slice *-durations-shard*.json
 """
@@ -36,8 +39,10 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import math
 import os
 import sys
+import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -51,10 +56,14 @@ ACTION = "ABICHECK_SLICE_ACTION_TESTS"
 SHORT = 3
 #: Seconds above which a test joins ``rotating_tests.json``.
 SLOW_SECONDS = 2.0
+#: The seconds of one test that a pull request runs, if it can be cut that far.
+SHARE_SECONDS = 10.0
+MOST_PARTS = 24
+#: The ``<parts>`` that the pull-request workflows pass.
+PULL_REQUEST_PARTS = 3
 SLOW_TESTS = Path(__file__).with_name("rotating_tests.json")
 _SLICED_LANES = ("integration", "slow")
 _NEVER = ("libabigail", "abicc")
-THIN = ("tests/test_abi_edit_corpus*.py", "tests/test_edit_corpus_source_evidence.py")
 KEPT = (
     "tests/test_compare_call_complexity.py",
     "tests/test_compare_cost_budgets.py",
@@ -77,6 +86,17 @@ def _others(ids: Iterable[str], number: int, parts: int) -> set[str]:
     return {name for n, name in enumerate(ids) if n % parts != number % parts}
 
 
+def parts_of(seconds: float, parts: int) -> int:
+    """How many pull requests share a test that takes *seconds*."""
+    return max(parts, min(MOST_PARTS, math.ceil(seconds / SHARE_SECONDS)))
+
+
+def _first(test: str) -> int:
+    """Where *test* starts counting, so that the long lists do not all give
+    their first cell to the same pull request."""
+    return zlib.crc32(test.encode("utf-8"))
+
+
 def _among(file: str, globs: Iterable[str]) -> bool:
     return any(fnmatch.fnmatch(file, glob) for glob in globs)
 
@@ -86,14 +106,14 @@ def leave_out(
     number: int,
     parts: int,
     *,
-    slow: Iterable[str],
+    slow: Mapping[str, float],
     changed: Iterable[str] = (),
     action: bool = False,
 ) -> set[str]:
     """Node ids among *items* that another pull request's part runs."""
-    changed, slow = set(changed), set(slow)
+    changed = set(changed)
     groups: dict[str, list[str]] = {}
-    turns: list[str] = []
+    turns: dict[int, list[str]] = {}
     shell: dict[str, list[str]] = {}
     for item in items:
         name, test = item.nodeid, item.nodeid.split("[", 1)[0]
@@ -111,13 +131,14 @@ def leave_out(
             groups.setdefault(test, []).append(name)
     dropped: set[str] = set()
     for test, names in groups.items():
+        share = parts_of(slow.get(test, 0.0), parts)
         if len(names) > SHORT:
-            thin = _among(test.split("::", 1)[0], THIN)
-            dropped |= _others(names, number, parts * 2 if thin else parts)
+            dropped |= _others(names, number + _first(test), share)
         elif test in slow:
-            turns.append(test)
-    for test in _others(sorted(turns), number, parts):
-        dropped.update(groups[test])
+            turns.setdefault(share, []).append(test)
+    for share, tests in turns.items():
+        for test in _others(sorted(tests), number, share):
+            dropped.update(groups[test])
     for names in shell.values():
         dropped |= _others(names, number, parts)
     return dropped
@@ -141,19 +162,30 @@ def deselect(items: Sequence[Any], environ: Mapping[str, str] = os.environ) -> s
     )
 
 
-def _slow_tests(files: Iterable[str]) -> list[str]:
-    """The tests, without their parameters, that took ``SLOW_SECONDS`` in all."""
+def _seconds(files: Iterable[str]) -> dict[str, float]:
+    """What each test, without its parameters, took in all."""
     seconds: dict[str, float] = {}
     for file in files:
         for row in json.loads(Path(file).read_text(encoding="utf-8")):
             test = row["nodeid"].split("[", 1)[0]
             seconds[test] = seconds.get(test, 0.0) + row["duration"]
-    return [name for name, spent in seconds.items() if spent >= SLOW_SECONDS]
+    return seconds
+
+
+def refresh(known: Mapping[str, float], files: Iterable[str]) -> dict[str, float]:
+    """*known* with the times in *files*. A known test stays when it is faster now,
+    so that one near ``SLOW_SECONDS`` does not come and go."""
+    merged = {**known, **_seconds(files)}
+    return {
+        name: round(merged[name], 1)
+        for name in sorted(merged)
+        if name in known or merged[name] >= SLOW_SECONDS
+    }
 
 
 if __name__ == "__main__":
-    known = {name for name in json.loads(SLOW_TESTS.read_text(encoding="utf-8"))}
+    recorded = json.loads(SLOW_TESTS.read_text(encoding="utf-8"))
     SLOW_TESTS.write_text(
-        json.dumps(sorted(known.union(_slow_tests(sys.argv[1:]))), indent=1) + "\n",
+        json.dumps(refresh(recorded, sys.argv[1:]), indent=1) + "\n",
         encoding="utf-8",
     )
