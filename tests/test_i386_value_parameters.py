@@ -65,14 +65,15 @@ pytestmark = [
 
 def _measure(
     tmp_path: Path, monkeypatch, member: str, bits: str, backend: str
-) -> tuple[dict[str, bool], dict[str, bool]]:
-    """Per slot: whether the built client fails, and whether the report breaks."""
+) -> tuple[dict[str, bool], dict[str, bool], dict[str, bool]]:
+    """Per slot: whether the built client fails, whether the report breaks, and
+    whether it names the function whose call changed."""
     if not shutil.which("g++") or not shutil.which(backend):
         pytest.skip(f"needs g++ and {backend}")
     monkeypatch.setenv("ABICHECK_AST_FRONTEND", backend)
     # An address where a value is due, or the reverse, may be read as a number:
     # a wrong answer and a crash both count.
-    broken, reported = {}, {}
+    broken, reported, named = {}, {}, {}
     for slot, (declaration, definition, use) in _SLOTS.items():
         for side, extra in (("old", ""), ("new", _MEMBERS[member])):
             root = tmp_path / slot / side
@@ -114,8 +115,14 @@ def _measure(
         CliRunner().invoke(
             main, ["compare", *map(str, operands), *headers, "-o", f"json={report}"]
         )
-        reported[slot] = json.loads(report.read_text())["verdict"] == "BREAKING"
-    return broken, reported
+        found = json.loads(report.read_text())
+        reported[slot] = found["verdict"] == "BREAKING"
+        function = declaration.split("(")[0].split()[-1]
+        named[slot] = any(
+            c["kind"] == "value_abi_trait_changed" and function in c["symbol"]
+            for c in found["changes"]
+        )
+    return broken, reported, named
 
 
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
@@ -124,8 +131,9 @@ def _measure(
 def test_the_report_breaks_exactly_where_a_built_client_does(
     tmp_path: Path, monkeypatch, member: str, bits: str, backend: str
 ) -> None:
-    broken, reported = _measure(tmp_path, monkeypatch, member, bits, backend)
+    broken, reported, named = _measure(tmp_path, monkeypatch, member, bits, backend)
     assert broken["parameter"] is (member != "copy_assignment")
+    assert named == broken
     if bits == "-m32":  # the canary below
         assert not broken.pop("callback_result")
         del reported["callback_result"]
@@ -136,7 +144,7 @@ def test_the_report_breaks_exactly_where_a_built_client_does(
 def test_an_i386_result_alone_reads_as_a_break(tmp_path: Path, monkeypatch) -> None:
     """Known gap: i386 returns every class through a hidden pointer, so a class
     that only crosses as a result keeps its convention."""
-    broken, reported = _measure(
+    broken, reported, _ = _measure(
         tmp_path, monkeypatch, "copy_constructor", "-m32", "castxml"
     )
     assert (broken["callback_result"], reported["callback_result"]) == (False, True)

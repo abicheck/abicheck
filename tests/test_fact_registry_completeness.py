@@ -979,7 +979,7 @@ class TestSideTableWiring:
         from abicheck.storage import extension_facts
 
         codec = tmp_path / "side.py"
-        monkeypatch.setattr(extension_facts, "_RECORD_FACTS", ())
+        monkeypatch.setattr(extension_facts, "DECLARATION_EXTENSION_FIELDS", ())
         monkeypatch.setattr(
             fact_registry_completeness,
             "_SIDE_TABLE_CODECS",

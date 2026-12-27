@@ -473,6 +473,7 @@ def test_a_defaulted_parameter_is_never_mandatory() -> None:
 
     def side(parameters: list[str], instance: str) -> AbiSnapshot:
         snapshot = snap({f"{keys.TEMPLATE_PARAMETERS}X": parameters}, _record(instance))
+        snapshot.from_headers = True
         return snapshot
 
     def kinds(new: list[str], instance: str) -> set[str]:

@@ -26,6 +26,7 @@ def _snap(funcs=None, types=None) -> AbiSnapshot:
     return AbiSnapshot(
         library="libt.so",
         version="0",
+        from_headers=True,
         functions=list(funcs or []),
         types=list(types or []),
     )

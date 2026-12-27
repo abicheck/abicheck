@@ -627,6 +627,7 @@ class TestAClassTemplateFindingIsATypeFinding:
         new = _snap(
             funcs=[_fn(n) for n in funcs[1:]], types=[_rec(n) for n in types[1:]]
         )
+        old.from_headers = new.from_headers = True
         return detect_mandatory_template_param_added(old, new)
 
     def test_a_class_template_only_stem_is_a_type_finding(self):

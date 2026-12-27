@@ -259,7 +259,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 1 |
 | `enum_member_added` | COMPATIBLE | 2 | 0 | 4 |
-| `enum_member_removed` | BREAKING | 1 | 0 | 7 |
+| `enum_member_removed` | BREAKING | 1 | 0 | 8 |
 | `enum_member_renamed` | API_BREAK | 1 | 0 | 0 |
 | `enum_member_value_changed` | BREAKING | 2 | 0 | 1 |
 | `enum_underlying_signedness_changed` | BREAKING | 0 | 0 | 1 |

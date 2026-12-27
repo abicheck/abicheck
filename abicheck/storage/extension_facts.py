@@ -22,7 +22,6 @@ Reads distinguish a decoded value, absence, and a blocked or invalid value.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from functools import partial
 from typing import Any, TypeVar
 
@@ -62,8 +61,7 @@ from .function_extension_facts import FUNCTION_FACTS
 from .header_extension_tables import HEADER_TABLES as _HEADER_TABLES
 from .record_extension_values import (
     CXX_INLINE_REACH,
-    ENUM_EXTENSION_FIELDS as _ENUM_FACTS,
-    RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
+    DECLARATION_EXTENSION_FIELDS,
     VARIABLE_EMBEDDED_AGGREGATES,
     apply_inline_reach,
     capture_record_values,
@@ -425,10 +423,10 @@ def sync_model_extension_facts(snap: Any) -> None:
             write_extension_fact(snap, descriptor, rows)
         else:
             _drop_extension_fact(snap, descriptor)
-    for entities, attr, descriptor in _entity_facts(snap):
+    for entities, attr, descriptor in DECLARATION_EXTENSION_FIELDS:
         if _blocked_reason(snap, descriptor.section) is not None:
             continue
-        traits = capture_record_values(entities, attr)
+        traits = capture_record_values(getattr(snap.declarations, entities), attr)
         if traits:
             write_extension_fact(snap, descriptor, traits)
         else:
@@ -439,11 +437,6 @@ def sync_model_extension_facts(snap: Any) -> None:
             write_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES, aggregates)
         else:
             _drop_extension_fact(snap, VARIABLE_EMBEDDED_AGGREGATES)
-
-
-def _entity_facts(snap: Any) -> Iterator[tuple[Any, str, ExtensionFact[Any]]]:
-    yield from ((snap.declarations.types, *row) for row in _RECORD_FACTS)
-    yield from ((snap.declarations.enums, *row) for row in _ENUM_FACTS)
 
 
 def _sync_typedef_origins(snap: Any) -> None:
@@ -718,10 +711,10 @@ def apply_model_extension_facts(snap: Any) -> None:
             and _blocked_reason(snap, descriptor.section) is None
         ):
             raise SnapshotError(f"unreadable {label}")
-    for entities, attr, descriptor in _entity_facts(snap):
+    for entities, attr, descriptor in DECLARATION_EXTENSION_FIELDS:
         traits = read_extension_fact(snap, descriptor)
         if traits.is_present and traits.value is not None:
-            for record in entities:
+            for record in getattr(snap.declarations, entities):
                 value = traits.value.get(record.qualified_name or record.name)
                 if attr.endswith("_fact"):
                     value = (

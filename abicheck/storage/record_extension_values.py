@@ -25,7 +25,7 @@ __all__ = [
     "CXX_DESIGNATOR_ORDERS",
     "CXX_DIRECT_BASES",
     "EMBEDDED_AGGREGATES",
-    "ENUM_EXTENSION_FIELDS",
+    "DECLARATION_EXTENSION_FIELDS",
     "RECORD_EXTENSION_FIELDS",
     "RECORD_CALL_TRAITS",
     "VARIABLE_EMBEDDED_AGGREGATES",
@@ -332,10 +332,6 @@ UNLISTED_ENUMS: ExtensionFact[dict[str, bool]] = ExtensionFact(
     decode=_flagged_names,
 )
 
-ENUM_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
-    ("enumerators_unseen", UNLISTED_ENUMS),
-)
-
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),
     ("native_record_layout", NATIVE_RECORD_LAYOUT),
@@ -371,3 +367,11 @@ def apply_inline_reach(snap: Any, fact: Fact[InlineReach], *, blocked: bool) -> 
         snap.cxx_inline_reach = fact.value
     elif fact.status is FactStatus.FAILED and not blocked:
         raise SnapshotError("snapshot's cxx_inline_reach extension fact is unreadable")
+
+
+#: Every per-declaration fact as (list on ``snap.declarations``, attribute, fact).
+#: The list is a name, because reading it decodes a lazily loaded snapshot.
+DECLARATION_EXTENSION_FIELDS: tuple[tuple[str, str, ExtensionFact[Any]], ...] = (
+    *(("types", *row) for row in RECORD_EXTENSION_FIELDS),
+    ("enums", "enumerators_unseen", UNLISTED_ENUMS),
+)
