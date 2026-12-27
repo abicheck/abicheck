@@ -94,10 +94,11 @@ def _names(finding: Finding, note: Note, family: str, *, reverse: bool) -> bool:
     # ``-mtune`` names a processor too, but it does not choose one.
     if released or ("tune" in finding.symbol and family != "codegen"):
         return False
-    text = f"{finding.symbol} {build or ''}".lower()
-    return text.startswith(note.symbol) and any(
-        re.search(rf"(?<![\w.+-]){re.escape(m)}(?![\w.+-])", text) for m in note.marks
-    )
+    # Several values are reported as a list, and each of them must be the option's.
+    texts = [f"{finding.symbol} {v}".lower() for v in (build or "").split(", ")]
+    marks = "|".join(map(re.escape, note.marks))
+    whole = re.compile(rf"(?<![\w.+-])(?:{marks})(?![\w.+-])")
+    return finding.symbol.startswith(note.symbol) and all(map(whole.search, texts))
 
 
 def option_problems(

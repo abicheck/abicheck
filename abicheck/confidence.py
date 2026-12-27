@@ -465,7 +465,9 @@ def attach_coverage_reports(
     export census (report schema 6.7, from
     :func:`compute_confidence_and_census`)."""
     from .compare.edge_query import edge_coverage_report
+    from .compare.guarded_layouts import guarded_layout_warnings
 
+    result.coverage_warnings.extend(guarded_layout_warnings(old, new))
     result.edge_coverage = edge_coverage_report(old, new)
     result.undeclared_export_census = census_block
 

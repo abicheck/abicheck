@@ -393,7 +393,10 @@ def _std_steps() -> list[Step]:
             ),
             "source",
             "the object is no longer callable",
-            kinds=("INLINE_FUNCTION_REMOVED FUNC_REMOVED DECLARATION_RENAMED",),
+            kinds=(
+                "INLINE_FUNCTION_REMOVED FUNC_REMOVED FUNC_REMOVED_ELF_ONLY "
+                "DECLARATION_RENAMED",
+            ),
             sibling="cxx_functor_first_used_in_header",
             edit_classes=("operator_function/member_operator_removed",),
             fixture="cxx_std_functor",

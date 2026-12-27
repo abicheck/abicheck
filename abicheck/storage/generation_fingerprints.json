@@ -33,7 +33,7 @@
       "abicheck/extract/castxml_compiler_emulation.py": "757e2b22b95081d287835f488b5bada507a6ad03d682963192b5c394922e2e54",
       "abicheck/extract/castxml_header_compat.py": "fcbdb1dcd9009c81d770e806253739b608039063fe12f14034a59275b4be814b",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
-      "abicheck/extract/compiler_driver.py": "1349b8f212c8cc5c6a8b6a577ab5f8f72446fca63a774a33c4399f59d20b27e6",
+      "abicheck/extract/compiler_driver.py": "e710c883d4eeba1a5b4fa662e78225b7683ce7d5277df6133665e3fcd5fb90ea",
       "abicheck/extract/consumer_imports.py": "c50971a1e5790e87a74604e73d6ac102a35b9427d69da985533dbc0cca9082c5",
       "abicheck/extract/cpp20_header_prep.py": "bfc43b5382a9e60e83a022979b25e91dce311813b06b592ede31e099889228fe",
       "abicheck/extract/ctf_gnu.py": "52d7926c0dc7e53e8293663d9ea113e921402df33095d57122ef26186e823c18",
@@ -206,7 +206,7 @@
       "abicheck/extract/headers/castxml/vector_spellings.py": "9266813cf8baf6b05ab5d2384b3f0d2880ee68c8946ca746c8c8e8f8324f570e",
       "abicheck/extract/headers/castxml_fallback.py": "a781b2735f27afb0ea4404321ab0ee91b1feff50df85e600b54352c7d74709b0",
       "abicheck/extract/headers/clang/__init__.py": "538add12f3ff39e1c1b39e6f5def93b50a584b78b30c4e7e59058207222757d0",
-      "abicheck/extract/headers/clang/abi_target.py": "8ef0582d25568446ca355199324fd1a3ac96f4bae3832cd989e7c55df98567e5",
+      "abicheck/extract/headers/clang/abi_target.py": "635abc4ea25280bed0e3f8c24a1425408ae1c70fc773f461cf3171778140feab",
       "abicheck/extract/headers/clang/address_probe.py": "7e8becc8b98ff9156315be00a4a41f888216166bb442642859aa8ed7994fe67f",
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "575cf24c083c60fa93ca3adad3cfdd81edb66127a62f6bda3029aad093f87a1f",
@@ -345,7 +345,9 @@
       "abicheck/extract/headers/gcc/gcc_facts.cc": "2390c11ef47823aaa484c76b91d92294dd8e8bfaab1d694b05fb46836e5ae4a8",
       "abicheck/extract/headers/gcc/named_specializations.py": "680795668ce7da01a54ab5a4c2ed8f4578bcda5a0ddd4ad91572788f7d0793b1",
       "abicheck/extract/headers/gcc/projection.py": "1a05901411f7dc67298aeb6ce9abdfe4c73737a34c53454134796aad1bcc1576",
+      "abicheck/extract/headers/guarded_layouts.py": "348c39b82d890cf8e69972de6fce82fe6bc1bf8d75b6d0cf283a6239e377be80",
       "abicheck/extract/headers/header_files.py": "fd89536c331ca2296c21d75fcbde717743d41cc7fb118e19606ef0bac1ac8288",
+      "abicheck/extract/headers/layout_prober.py": "060752bf5474bba27ae88812c6342c194eabdf82411aab9a7c609ada1c6d706d",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "d41e89e7fcf90404c9da86c378cb5da9547ebb4e2e08e814f2dda96676ad63d4",
       "abicheck/extract/headers/macro_environment.py": "5c7b228241b3f66a869fec7d9afedeab0eb9ebbd0e30850c8d9164134390bbf2",
@@ -353,6 +355,7 @@
       "abicheck/extract/headers/member_kind.py": "267fa542378721738093df55a47fca5081f54b4da24cd7fc30e9a2fc4e7e5ff3",
       "abicheck/extract/headers/pack_index_returns.py": "388e29a08124cd1dc77a8cebb032dd0ce0f9f473f9ba5b062fa5fbd3085935b0",
       "abicheck/extract/headers/preprocessor_branches.py": "d3a409d126b0dd1b19a634d4aad25660d372dad931b310cfbaaefc9d769b244d",
+      "abicheck/extract/headers/record_heads.py": "a023fd61852eb995c67335edf831f24644d8e39fff824245a25407c19ff82fb4",
       "abicheck/extract/headers/resolved_slots.py": "c20dbc41e2e07610a17383ebb4ce400d26a0af05139b2f90c0d51b8da56730f2",
       "abicheck/extract/headers/scope_segments.py": "4f548450dd5e64b036652904b1a88cefcd94fa9ea4a392d4211c74a47035dc2a",
       "abicheck/extract/headers/source_identifiers.py": "4f897638d051d17965250cbcdecfb6de2a37adfab10ca397cbf02a8de5190df6",
@@ -455,10 +458,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "122b884682be5ba5dba884ab12a0f2acf92d29cf0b5ecda5959cf20d2d4bf44e",
+    "fingerprint": "b028d2f7431a5e59b80a47914d6f32275d446c22ced6922c84d4c3ebd6027908",
     "generation": 150,
     "pending_release": true,
-    "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it.; functions record the language linkage their header declares (declared_extern_c); Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted.; opaque DWARF enums, GCC va_list parameters and designator orders; members of a class nested in a class template under Clang"
+    "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it.; functions record the language linkage their header declares (declared_extern_c); Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted.; opaque DWARF enums, GCC va_list parameters and designator orders; the scan records which macros a layout depends on, and option macros reach the parse.; public record layouts are measured under the other setting of a macro and under the options of each source, the headers of several processors are read for the least capable one, and a GNU cross compiler named by the build data gives the target; members of a class nested in a class template under Clang"
   },
   "resolver": {
     "files": {
@@ -487,10 +490,10 @@
   },
   "source": {
     "files": {
-      "abicheck/buildsource/abi_flags.py": "9e3dc2879e85f1ed177d930d841e6ef7d13eced9e3c5d6c8b25f7d18535e6510",
+      "abicheck/buildsource/abi_flags.py": "375b49a325bb1428ad39412b437c053e08d4aa403f426413d5d435492a7a588f",
       "abicheck/buildsource/call_graph.py": "fef0300e1571e15d80109592eb4be572c0f1cdc925874814ed951ebe93053302",
       "abicheck/buildsource/clang_ast_run.py": "36e945771f14f2d6909061e8d1b2c7669576facb2a441ab3dfbb9264d66e2b9a",
-      "abicheck/buildsource/header_compiler.py": "7285a45a42f7ddf97805d5695df608218c7a9a34d3d2d2a610e8d24321ab2d4c",
+      "abicheck/buildsource/header_compiler.py": "b7ae3a56d4fc54363420f2c33e8b74549b2554d3048e5479669438db9cb93c78",
       "abicheck/buildsource/include_graph.py": "66e0153b7bb6887ed532818ee1f8789667551179f40de9a35a34bcfbe415cd99",
       "abicheck/buildsource/include_graph_workers.py": "efd233af0f27f8c50f29eb467e88fe42cb907246de22285a78f8552981d0c027",
       "abicheck/buildsource/inline_graph_fold.py": "adb7db738f350679e27b2e3c79f9da4e127bb0963dd309767144cc15df34057a",
@@ -525,7 +528,7 @@
       "abicheck/buildsource/source_extractors/clang_source_edges.py": "c9b8c3daacd02c4913b486a6ac658b435744243ed4433f14792588f67ef800e9",
       "abicheck/buildsource/source_extractors/clang_typedefs.py": "587f6303a6395e5409bbe75586a2a2e28d77a4758d2efb9d9fc057203d5ddf5d",
       "abicheck/buildsource/source_extractors/compile_action.py": "1ff73dabbc5eb58f910a766f3d87b2d13961c18233f6b9415607e2ac0ed92593",
-      "abicheck/buildsource/source_extractors/compile_invocation.py": "fa56caf96b1481ffe974524d46dfa1f0ab6d0c5b3c370b675e146207e876f46e",
+      "abicheck/buildsource/source_extractors/compile_invocation.py": "0781f5b77d7663171fef8b22d181a2a879fb0b5a817064dfa51b39ba20636b8d",
       "abicheck/buildsource/source_extractors/concept_constraints.py": "0f88fccdde860b7f7c717468b3940b9b93f6e39711682cad4452fbe2a7ea0127",
       "abicheck/buildsource/source_extractors/launcher_env.py": "d9d190682bb9be61bc99dd85e275e54d0e8dcc2c5ce3a0a82bb106f07e051827",
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
@@ -547,7 +550,7 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "604976014439c35234f8f59246f35546cc4ea1c36292b8a690dcb8ac0e4b0802",
+    "fingerprint": "ba3fe4fa644d4ec7f1d35a9d098e47b0eee985bb520d9f3064143c694d5c85d2",
     "generation": 26,
     "pending_release": true,
     "reason": "The linker rules for non-public member exports moved to extract/source and are now covered by the source fingerprint; the Clang extractor version is 0.34. Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted."

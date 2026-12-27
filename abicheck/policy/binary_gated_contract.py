@@ -17,7 +17,7 @@
 Every kind in :data:`~abicheck.model.change_catalog.assembled.API_BREAK_KINDS` is a claim
 about the *source* contract. Some of those kinds can be produced from binary
 or debug-info input alone (``type_removed`` from DWARF, ``field_renamed``,
-``mandatory_template_param_added`` from exported names). For those, a run
+``removed_const_overload`` from exported names). For those, a run
 with no header or source evidence used to report ``API_BREAK`` (exit 2) on the
 strength of registry membership alone. That is a claim the run cannot back.
 

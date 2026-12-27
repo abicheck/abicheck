@@ -371,6 +371,7 @@ def _merge_l3_compile_context(
         ),
         gcc_path=gcc_path,
         gcc_prefix=gcc_prefix,
+        unit_options=derived.unit_options,
     )
 
 

@@ -27,6 +27,7 @@ from abiforge.model.api_variants.types import (
     SHRINKS,
     TYPES,
 )
+from tests._integration_platform import LINUX_ONLY
 
 TYPED = [c for c in goal.classes() if rules.is_typed(c)]
 
@@ -282,7 +283,7 @@ def _first_open(cause: variant_goal.Cause) -> str:
 
 @pytest.mark.integration
 @pytest.mark.known_gap_canary
-@pytest.mark.skipif(platform.system() != "Linux", reason="Requires the ELF loader")
+@LINUX_ONLY
 @pytest.mark.parametrize("cause", variant_goal.CAUSES, ids=lambda c: c.classes[0])
 def test_an_open_instance_is_still_graded_so(cause: variant_goal.Cause) -> None:
     """When this fails, measure the classes of the cause again and remove it."""
@@ -298,6 +299,7 @@ def test_an_open_instance_is_still_graded_so(cause: variant_goal.Cause) -> None:
     assert graded == variant_goal.open_cells(inst.cls)[key]
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("g++") is None, reason="Requires g++")
 def test_the_sizes_the_edits_rely_on_are_the_compilers(tmp_path) -> None:

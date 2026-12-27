@@ -101,7 +101,9 @@ without it. The database has one entry, whose command compiles and links.
   measured numbers. A break that quotes the wrong processor's size fails.
 * An unchanged layout is never a break. This holds without build data too.
 * Without build data the header alone cannot show the change. Such a miss is
-  counted in the summary and is not a failure.
+  counted in the summary and is not a failure. The report warns that `Packet`'s
+  layout depends on macros that nothing states, and gives its size with and
+  without each.
 * Each changed option leaves its own `build-option:` or `link-option:`
   finding, and there is no other such finding. `EXPECTED` in the model states
   the kind for every value.
@@ -141,3 +143,104 @@ Measured on 2026-12-26 with icpx 2026.2.0 and `--full`.
 
 The misses without build data are recorded in
 [known gaps](../docs/contribute/known-gaps.md).
+
+## Thirteen builds for the other switches
+
+The product above has the options that change a layout in twelve ways. Native
+projects also use many plain switches: `-msse4.2`, `-maes`, `-mavx512vl`,
+`-fprofile-arcs`, `-ftest-coverage`, `-fno-plt`, `-Os` and so on. A
+[second campaign](model/switch_options.py) asks one thing of each: does the
+checker see it?
+
+```sh
+python -m abiforge.run.switch_options /tmp/switches.json --cc g++
+python -m abiforge.run.switch_options /tmp/switches.json --cc icpx
+```
+
+The header has one field for each of 36 macros that these switches set. The
+compiler's own preprocessor says which fields a build has, so the model cannot
+agree with itself. For each build the checker must find exactly those fields, the
+right size of the record before and after, and one finding per switch with the
+right values on both sides, in both directions.
+
+Eight switches have no finding of their own. Four are seen as a field:
+`-DNDEBUG`, `-pthread` and both `-D_FORTIFY_SOURCE` values. Four state a default:
+`-frtti`, `-fexceptions`, `-fsized-deallocation` and `-fno-short-enums`. For those
+the campaign only checks that nothing false is reported.
+
+Many switches fit into one build. Two need separate builds only when one hides
+the other: `-O1` and `-Os` fill the same slot, and every macro of `-mavx` is also
+one of `-mavx2`. Thirteen switches hide each other pairwise, from `-msse3` up to
+`-march=icelake-server`. So **thirteen** builds are necessary, and the schedule
+shows that they are enough. The bound holds for these 36 fields. A header that
+also tests `__nehalem__` could show `-march=nehalem` beside `-mavx`, and eleven
+builds would do. [Lean](../formal/lean/AbiLean/SwitchOptions.lean)
+proves both.
+
+Seeing each switch is not seeing each **pair**: a fault that needs two switches
+together can escape the thirteen builds (`pairs_are_not_covered`).
+
+### Ninety-three builds for every pair
+
+```sh
+python -m abiforge.run.switch_options /tmp/pairs.json --cc g++ --pairs
+```
+
+These builds show every two switches side by side in one command, unless one
+hides the other. The largest group of switches that must stay apart has 93
+members, so **93** builds are necessary, and the schedule shows that they are
+enough. [Lean](../formal/lean/AbiLean/SwitchPairs.lean) proves both. A fault that
+needs three switches together can still escape.
+
+Sanitizers add up: `-fsanitize=address -fsanitize=undefined` has both, and the
+checker names them as one setting. Address, thread and memory exclude each
+other, and so do leak and the last two.
+
+The pairs found one false finding. `-std=c++11 -fsized-deallocation` compared
+with a C++17 build was reported as a change of the switch, although both have
+sized deallocation. This is fixed.
+
+| Measured on 2026-12-27 | Switches | 13 builds: disagreements | 93 builds: disagreements |
+|---|---|---|---|
+| g++ 13.3 | 102 | 0 | 0 |
+| clang++ 18.1 | 111 | 0 | 0 |
+| icpx 2026.2.0 | 116 | 0 | 0 |
+
+`-O2`, `-std=c++17` and `-march=native` are left out: the first two are the
+released build, and the third names another processor on every machine. Windows
+switches are not part of any campaign.
+
+## Other processors and SYCL
+
+A [third campaign](model/target_options.py) asks the same of the options of
+AArch64, 32-bit ARM, MIPS, RISC-V and POWER, and of three SYCL and offload
+options of icpx. It compiles and links without the target's C library, and runs
+nothing.
+
+```sh
+python -m abiforge.run.target_options /tmp/targets.json
+```
+
+| Target | Compiler | Builds | Disagreements |
+|---|---|---|---|
+| AArch64 | `aarch64-linux-gnu-g++` 13.3, headers read by clang and by CastXML | 14 | 0 |
+| AArch64 | clang++ 18.1 | 14 | 0 |
+| ARM, MIPS r5 and r6, RISC-V, POWER | clang++ 18.1 | 12 | 0 |
+| SYCL and offload | icpx 2026.2.0 | 3 | 0 |
+
+A GNU cross compiler has its target in its name and in no option. The clang
+header parse now takes the target from the compiler, also when only the build
+data names it and it is installed. Before, it read the header
+for x86-64.
+
+Clang and GCC do not define the same macros for one command: `-mcpu=neoverse-n1`
+sets `__ARM_FEATURE_AES` in clang only, and `-mstrict-align` keeps
+`__ARM_FEATURE_UNALIGNED` in GCC only. A layout behind such a macro is read
+wrongly by the clang parser for a GCC build. CastXML asks GCC and reads it
+right. `Target.clang_adds` lists both cases.
+
+`-fsycl-link` and `-fopenmp-targets=spir64` make no shared library here (one
+writes a relocatable object, the other needs a device runtime that the package
+does not ship). For these two the option is only in the recorded command.
+
+This campaign tests one option at a time and has no Lean proof.

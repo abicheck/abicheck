@@ -30,6 +30,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .adapters.adapter_shared import derive_build_options, extract_abi_relevant_flags
 from .build_evidence import OTHER_TARGETS_SCOPE, BuildEvidence, CompileUnit
+from .effective_flags import without_overridden
 from .target_members import split_library_units
 
 __all__ = ["check_unread_processor", "recaptured"]
@@ -52,12 +53,41 @@ def _read_again(unit: CompileUnit) -> CompileUnit:
     return replace(unit, abi_relevant_flags=flags)
 
 
+def _older_options(units: list[CompileUnit]) -> set[tuple[str, str]]:
+    """What an earlier release stored for *units* and this one resolves.
+
+    It kept every ``-march=`` of a command where only the last one counts, and
+    the names of ``-fsanitize=`` as they were written.
+    """
+    found: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, tuple[str, ...]]] = set()
+    for unit in units:
+        flags = unit.abi_relevant_flags
+        sanitizers = [f for f in flags if f.startswith("-fsanitize=")]
+        if len(without_overridden(flags)) == len(flags):
+            continue  # Nothing was replaced, and nothing is a sanitizer.
+        command = (unit.language, unit.standard, tuple(flags))
+        if command in seen:
+            continue
+        seen.add(command)
+        alone = [replace(unit, abi_relevant_flags=[flag]) for flag in flags]
+        found |= {(o.key, o.value) for o in derive_build_options(alone)}
+        found |= {("sanitizer", f.partition("=")[2]) for f in sanitizers}
+    return found
+
+
 def recaptured(ev: BuildEvidence) -> BuildEvidence:
     """*ev* as this release would have captured it from the same commands."""
     units = [_read_again(unit) for unit in ev.compile_units]
-    if all(fresh is unit for fresh, unit in zip(units, ev.compile_units)):
+    older = _older_options(ev.compile_units)
+    unchanged = all(fresh is unit for fresh, unit in zip(units, ev.compile_units))
+    if unchanged and not older:
         return ev
     from_units = {(o.key, o.value) for o in derive_build_options(ev.compile_units)}
+    stored = {(o.key, o.value) for o in ev.build_options}
+    if unchanged and from_units <= stored and not stored & (older - from_units):
+        return ev
+    from_units |= older
     fresh_ev = replace(ev, compile_units=units)
     library, others = split_library_units(fresh_ev)
     options = [o for o in ev.build_options if (o.key, o.value) not in from_units]

@@ -16,8 +16,11 @@
 
 from __future__ import annotations
 
+import logging
+import platform
+import re
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from ..extract.compiler_driver import is_adaptivecpp_driver
@@ -26,6 +29,8 @@ from .source_extractors.compile_invocation import pick_compiler_binary
 
 if TYPE_CHECKING:
     from .build_evidence import CompileUnit
+
+log = logging.getLogger(__name__)
 
 _ADAPTIVECPP_SOURCE_TARGETS = {"generic", "omp", "omp.accelerated", "omp.library-only"}
 
@@ -61,6 +66,34 @@ def installed_adaptivecpp_driver(unit: CompileUnit) -> str | None:
                 return None
         except OSError:
             return None
+    return str(Path(installed).absolute())
+
+
+#: ``aarch64-linux-gnu-g++-13``: a GNU driver with its target in its name.
+_CROSS_DRIVER = re.compile(
+    r"([a-z0-9_]+)-(?:[\w.]+-)*linux-\w+-(?:g\+\+|gcc|c\+\+)(?:-[\d.]+)?"
+)
+
+
+def installed_cross_driver(unit: CompileUnit) -> str | None:
+    """The GNU cross compiler of *unit*, when it builds for another processor.
+
+    Its command line has no other sign of the processor, and with the scanner's
+    own compiler the headers would be read for this machine. As above, the
+    executable comes from the scanner's PATH.
+    """
+    name = PurePosixPath(pick_compiler_binary(unit, None)).name
+    driver = _CROSS_DRIVER.fullmatch(name)
+    if driver is None or driver[1] == platform.machine().lower():
+        return None
+    installed = shutil.which(name)
+    if installed is None:
+        log.warning(
+            "%s built the library but is not installed: the headers are read for "
+            "this machine, and layouts that depend on the processor may be wrong",
+            name,
+        )
+        return None
     return str(Path(installed).absolute())
 
 

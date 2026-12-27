@@ -38,10 +38,9 @@ BASELINE = MachineProfile("sysv")
 
 
 def minimum_cover(*, runtime_only: bool) -> dict[MachineProfile, MachineProfile]:
-    # Build-data findings also observe which outgoing-frame option was used.
+    # Build-data findings also name the outgoing-frame option and the optimization
+    # level, so every profile has its own joint observation.
     return {
-        profile: MachineProfile(
-            profile.abi, accumulate=runtime_only or profile.accumulate
-        )
+        profile: MachineProfile(profile.abi) if runtime_only else profile
         for profile in PROFILES
     }

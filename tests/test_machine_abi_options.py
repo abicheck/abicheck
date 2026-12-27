@@ -18,13 +18,8 @@ def test_machine_abi_minima_distinguish_client_and_build_evidence():
     assert set(runtime) == set(joint) == set(PROFILES)
     assert {r.register_result() for r in runtime.values()} == {1234, 4356}
     assert len(set(runtime.values())) == 2
-    assert {(r.abi, r.accumulate) for r in joint.values()} == {
-        ("sysv", True),
-        ("sysv", False),
-        ("ms", True),
-        ("ms", False),
-    }
-    assert len(set(joint.values())) == 4
+    # Build data names every option, so no profile stands for another one.
+    assert all(profile == chosen for profile, chosen in joint.items())
 
 
 @pytest.mark.abiforge_full
@@ -39,7 +34,7 @@ def test_compact_machine_abi_replays_preserve_their_observations(tmp_path: Path)
     runtime = replay(tmp_path / "runtime", compact=True, runtime_only=True)
     assert full["control"] == joint["control"] == runtime["control"] == 1234
     assert len(full["rows"]) == 8
-    assert len(joint["rows"]) == 4
+    assert len(joint["rows"]) == 8
     assert len(runtime["rows"]) == 2
     assert {
         row["observation"]["register_result"] for row in runtime["rows"].values()

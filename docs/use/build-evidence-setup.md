@@ -84,11 +84,14 @@ How common options are read:
 Link options come from a recorded link command (`link.txt`, `ninja -t compdb`,
 the File API) or from a command that compiles and links in one step.
 
-Sources that include one header can be built for different processors, as with
-a kernel per instruction set. The headers are then parsed without a processor
-option, and a warning says so. If a public header itself tests a macro such as
-`__AVX512F__`, no single parse is right and the dump stops: use
-`--compile-db-filter` to choose the sources.
+Sources that include one header can be built with different options, as with a
+kernel per instruction set. The headers are then parsed without a processor
+option, and a warning says so. If a public type has another size or alignment in
+some of the sources, the report warns and gives both. When a new release starts
+this, the finding is `layout_build_config_unverified`, a risk. Declarations other
+than sizes, alignments and member offsets are not compared across the sources,
+and the report says so. To judge only some of the sources, use
+`--compile-db-filter`.
 
 A processor newer than the compiler that reads the headers is replaced by the
 closest one it knows, with a warning.

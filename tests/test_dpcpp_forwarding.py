@@ -67,7 +67,10 @@ def test_compile_db_separates_global_defines_and_keeps_replay_order(tmp_path, se
     ]
     for compile_unit in (unit, legacy):
         assert not parse_compile_invocation(compile_unit).defines
-        assert replayed_tokens_for(compile_unit) == ["-fsycl", *expected]
+        # The macros of icpx's own default ``-O2`` follow the recorded ones.
+        defaults = ["-U__NO_INLINE__", "-D__OPTIMIZE__=1", "-U__OPTIMIZE_SIZE__"]
+        replayed = replayed_tokens_for(compile_unit)
+        assert replayed == ["-fsycl", *expected, *defaults]
         assert _context_flags(compile_unit) == ["-fsycl", *expected]
 
 

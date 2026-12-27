@@ -142,15 +142,27 @@ dependency walk and debug roots to every member. No open gap remains.
 
 #### A layout behind an ISA or feature macro reads as unchanged without build data (2026-12-26)
 
-**Status: OPEN.** A public header with `#ifdef __AVX512F__` or `#ifdef WIDE_ID` around a field or an alignment gives both sides of a `{B,H}` comparison the same layout, because both are parsed with the parser's default macros. A stripped library built with `-xCORE-AVX512` against one built without it is then `NO_CHANGE`, with the missing build data named in the coverage lines. With `compile_commands.json` the same pair is `BREAKING`. `LAYOUT_BUILD_CONFIG_UNVERIFIED` (ADR-095) covers only layout flags the header does not test. A fix would report which macros guard a public layout and that no evidence states their value; `header_conditionals.py` already finds such guards. The generator witness is `abiforge/BUILD_OPTIONS.md`. Owner: `compare/layout_build_config.py`.
+**Status: OPEN.** A public header with `#ifdef __AVX512F__` or `#ifdef WIDE_ID` around a field or an alignment gives both sides of a `{B,H}` comparison the same layout, because both are parsed with the parser's default macros. A stripped library built with `-xCORE-AVX512` against one built without it is then `NO_CHANGE`. When nothing states the macro, the report names the record, the macro and the record's size with and without it: a warning, and no change of the verdict or the exit code. If the layout under the other setting changed between the two versions, the finding is `LAYOUT_BUILD_CONFIG_UNVERIFIED` (ADR-095 D7), a risk. With `compile_commands.json` the same pair is `BREAKING`. The value itself is not in a stripped library, so only build data or a compiler option can close this. The scan is textual. It follows an `#include` of a project header that it can find, and makes no finding when one is missing. At most eight macros are measured, and a macro whose default in the header is not an integer is not. The generator witness is `abiforge/BUILD_OPTIONS.md`. Owner: `extract/headers/guarded_layouts.py`, `compare/guarded_layouts.py`.
 
 <!-- no-canary: abiforge/run/build_options.py records the answer without build data for every scheduled build -->
 
 #### `_OPENMP` flips when one source of an all-OpenMP library is built without it (2026-12-26)
 
-**Status: OPEN.** A header that tests `_OPENMP` is parsed with it only when every source that includes the header uses OpenMP. Adding the first source without OpenMP turns the macro off for the whole parse, and a type that depends on it reads as changed. The library then really holds two layouts of that type, and the dump warns that its sources disagree. Reporting that conflict in one library, and not as a change between two, needs a parse per context. Owner: `buildsource/per_file_options.py`.
+**Status: OPEN, narrower.** A header that tests `_OPENMP` is parsed with it only when every source that includes the header uses OpenMP. Adding the first source without OpenMP turns the macro off for the whole parse, and a type that depends on it reads as changed. The dump measures the type under the options of each source and warns that they disagree, but the change between the two versions is still reported. Closing this needs a parse per context. Owner: `buildsource/per_file_options.py`.
 
 <!-- no-canary: tests/test_build_option_spellings.py pins the warning -->
+
+#### The sources of one library are compared by layout only (2026-12-27)
+
+**Status: OPEN.** When the sources behind a public header were built with different options, the header is read once. Record sizes, alignments and member offsets are measured for the options of every source. A type or function that exists only under the options of other sources, a virtual function, a bit-field width or a parameter typedef that depends on them is not compared, also between two versions. The dump records an extraction limitation that names the macros. Closing this needs a parse per context, as above. Owner: `extract/headers/guarded_layouts.py`.
+
+<!-- no-canary: tests/test_measured_layouts.py pins the limitation -->
+
+#### Clang reads a few AArch64 macros differently from the GCC that built the library (2026-12-27)
+
+**Status: OPEN.** Clang defines `__ARM_FEATURE_AES` for `-mcpu=neoverse-n1` and drops `__ARM_FEATURE_UNALIGNED` under `-mstrict-align`; GCC does neither. A public layout behind such a macro is wrong when the clang backend reads the header of a GCC build. CastXML takes the macros from GCC and is right, and it is the default. A fix gives the clang parse GCC's own macro values. Owner: `extract/headers/clang/abi_target.py`.
+
+<!-- no-canary: abiforge/model/target_options.py lists both macros in clang_adds, and the campaign fails once the answer changes -->
 
 #### Headers of a `cl`-style compile database are not parsed (2026-12-26)
 
@@ -210,6 +222,13 @@ dependency walk and debug roots to every member. No open gap remains.
 
 `false-positive` — the report overstates a source-only risk on i386.
 <!-- canary: tests/test_i386_value_parameters.py::test_an_i386_result_alone_reads_as_a_break -->
+
+#### A retype between types of one representation is a risk although a client stops compiling (2026-12-27)
+
+**Status (2026-12-27): OPEN.** `long` to `long long` on LP64 and `int` to `long` under `-m32` become `abi_equivalent_type_changed`, `COMPATIBLE_WITH_RISK`. No built client can tell the types apart, so the change is no ABI break. A source that names the type does not compile again: `const long *p = &k;` for a public constant, or `long (C::*f)() = &C::f;`. The finding covers fields and parameters too, where most sources convert silently. Closing it means a source-break grade for the slots whose type a client must match, which changes a default verdict. Owner: `policy/`.
+
+`false-clean` — the report states the retype as a risk, not as a source break. The edit corpus leaves the two `int` to `long` edits of this kind out of its 32-bit cells (`int_and_long_differ` in `abiforge/model/config.py`).
+<!-- canary: tests/test_same_representation_retype_gap.py::test_a_source_that_names_the_type_breaks_and_the_report_says_risk -->
 
 #### `dumper.dump()` never runs the clang record-layout pass (2026-11-05)
 

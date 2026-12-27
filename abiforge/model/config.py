@@ -300,6 +300,12 @@ NEEDS: dict[str, tuple[Callable[[Flags], bool], str]] = {
         lambda f: f.bits == 64,
         "the outcome rests on long being wider than int",
     ),
+    "int_and_long_differ": (
+        lambda f: f.bits == 64,
+        "int and long have one representation here, and abicheck grades a retype "
+        "between such types as a risk, not as the source break a client shows "
+        "(docs/contribute/known-gaps.md, 2026-12-27)",
+    ),
     "size_t_is_long": (
         lambda f: f.bits == 64,
         "the outcome rests on size_t being unsigned long",

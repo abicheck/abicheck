@@ -63,10 +63,14 @@ def build_side(
     unit.write_text(source + "\n", encoding="utf-8")
     library = directory / "liblib.so"
     driver = "g++" if cxx else "gcc"
-    # A client records the SONAME, so the loader takes either side's library.
-    flags = ("-g", "-shared", "-fPIC", "-w", "-Wl,-soname,liblib.so")
+    # A client records the library's own name, so the loader takes either side's
+    # library. Mach-O spells it as an install name.
+    mach_o = sys.platform == "darwin"
+    identity = "-install_name,@rpath/" if mach_o else "-soname,"
+    flags = ("-g", "-shared", "-fPIC", "-w", f"-Wl,{identity}liblib.so")
     run(driver, *flags, unit, *link, "-o", library)
-    run("strip", "--strip-unneeded", "-o", directory / "stripped.so", library)
+    strip = "-x" if mach_o else "--strip-unneeded"
+    run("strip", strip, "-o", directory / "stripped.so", library)
     return directory
 
 
@@ -108,6 +112,11 @@ def client_output(sides: tuple[Path, Path], source: str, work: Path) -> list[str
     unit.write_text(source + "\n", encoding="utf-8")
     client = work / "client"
     run("gcc", "-w", f"-I{old}", unit, old / "liblib.so", "-o", client)
+    # Both loaders look a library up by its file name in these directories.
+    mach_o = sys.platform == "darwin"
+    path = "DYLD_LIBRARY_PATH" if mach_o else "LD_LIBRARY_PATH"
+    bind = "DYLD_BIND_AT_LAUNCH" if mach_o else "LD_BIND_NOW"
+    missing = "Symbol not found" if mach_o else "symbol lookup error"
     output = []
     for side in (old, new):
         loaded = subprocess.run(
@@ -115,11 +124,10 @@ def client_output(sides: tuple[Path, Path], source: str, work: Path) -> list[str
             capture_output=True,
             text=True,
             timeout=30,
-            env={"LD_LIBRARY_PATH": str(side), "LD_BIND_NOW": "1"},
+            env={path: str(side), bind: "1"},
         )
-        output.append(
-            loaded.stdout.strip()
-            if "symbol lookup error" not in loaded.stderr
-            else "unresolved"
-        )
+        unresolved = missing in loaded.stderr
+        # A client that failed for any other reason shows nothing about the library.
+        assert unresolved or loaded.returncode == 0, loaded.stderr
+        output.append("unresolved" if unresolved else loaded.stdout.strip())
     return output

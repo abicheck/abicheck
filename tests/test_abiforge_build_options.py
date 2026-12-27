@@ -381,3 +381,18 @@ def test_real_builds_have_the_predicted_layouts(tmp_path: Path) -> None:
     assert not row["layout_changed"]
     for way in ("forward", "reversed"):
         assert row["answers"][f"headers/{way}"]["problems"] == []
+
+
+@pytest.mark.parametrize("family", ["codegen", "link"])
+def test_a_second_value_beside_the_right_one_does_not_count(family: str) -> None:
+    for value in list(FAMILIES[family])[1:]:
+        build = Build(**{family: value})
+        for finding in _notes(build):
+            both = Finding(
+                finding.kind,
+                finding.symbol,
+                impact=finding.impact,
+                new_value=f"{finding.new_value}, other",
+            )
+            problems = runner.option_problems(build, _result("COMPATIBLE", both))
+            assert any("finding names it" in p for p in problems), value

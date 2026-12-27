@@ -30,12 +30,16 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+from .macro_options import OPERAND_OPTIONS, options_only, own_macros
+
 __all__ = [
     "COMPILER_LAUNCHERS",
     "OPENMP_MACRO",
     "before_features",
+    "compiler_name",
     "gnu_target_argv",
     "intel_isa_flags",
+    "is_llvm_driver",
     "openmp_option",
     "openmp_parse_flags",
 ]
@@ -86,13 +90,6 @@ _CODE = re.compile(r"[A-Z][A-Z0-9][A-Z0-9_.-]+")
 
 #: ``/arch:`` values ``cl`` and ``clang-cl`` read themselves.
 _MSVC_ARCH = frozenset({"IA32", "SSE", "SSE2", "SSE4.2", "AVX", "AVX2", "AVX512"})
-
-#: Options whose next argument is a file or a name, never another option.
-_OPERAND_OPTIONS = frozenset(
-    "-o -MF -MT -MQ -MJ -I -isystem -iquote -idirafter -iprefix -iwithprefix "
-    "-iwithprefixbefore -isysroot -include -imacros -include-pch -D -U -L -B -T "
-    "-Xclang -Xlinker -Xassembler -Xpreprocessor /I /D /U /FI".split()
-)
 
 _SPELLINGS = {
     "-ipo": "-flto",
@@ -175,7 +172,7 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
         if msvc and arg.startswith("-arch:"):
             arg = "/" + arg[1:]
         # ``cl`` has no dependency options: its ``-MT`` is the static runtime.
-        if arg in _OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
+        if arg in OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
             out.append(tuple(argv[i : i + 2]))
             i += 2
             continue
@@ -190,7 +187,7 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
         fast = fast or arg == ("/fast" if msvc else "-fast")
         out.append((_SPELLINGS.get(arg, arg),))
         i += 1
-    fast = fast and "clang" not in _driver(argv)
+    fast = fast and "clang" not in compiler_name(argv)
     if fast and not {("-flto",), ("-fno-lto",)} & set(out):
         out.append(("-flto",))
     if fast and not intel:
@@ -237,7 +234,7 @@ _OPENMP_VERSIONS = {
 }
 
 
-def _driver(argv: Sequence[str]) -> str:
+def compiler_name(argv: Sequence[str]) -> str:
     """The file name of the compiler *argv* runs, past ``env`` and a cache."""
     for before, arg in zip(("", *argv), argv):
         if arg.startswith("-") or before in _ENV_OPERANDS:
@@ -248,8 +245,13 @@ def _driver(argv: Sequence[str]) -> str:
     return ""
 
 
+def is_llvm_driver(name: str) -> bool:
+    """Whether the compiler called *name* is Clang or built on it."""
+    return _LLVM_DRIVER.search(name) is not None
+
+
 def _msvc_openmp_switches(argv: Sequence[str]) -> dict[str, tuple[str, bool]]:
-    driver = _driver(argv)
+    driver = compiler_name(argv)
     if driver in ("cl", "cl.exe"):
         # clang-cl accepts this value and compiles without OpenMP.
         return {**_MSVC_OPENMP, "/openmp:llvm": ("gnu", True)}
@@ -268,7 +270,7 @@ def openmp_option(argv: Sequence[str], *, msvc: bool = False) -> str | None:
     switches = _msvc_openmp_switches(argv) if msvc else _GNU_OPENMP
     state: dict[str, str | None] = {}
     runtime = ""
-    for arg in argv:
+    for arg in options_only(argv, msvc=msvc):
         spelled = "/" + arg[1:] if msvc and arg[:1] == "-" else arg
         if not msvc and arg.startswith(_RUNTIME):
             runtime = arg.removeprefix(_RUNTIME)
@@ -281,20 +283,6 @@ def openmp_option(argv: Sequence[str], *, msvc: bool = False) -> str | None:
     return next(filter(None, state.values()), None)
 
 
-def _sets_openmp_macro(argv: Sequence[str]) -> bool:
-    """Whether *argv* defines or undefines ``_OPENMP`` itself.
-
-    That beats the option in any order, and the parse gets it with the other
-    macros of the build.
-    """
-    for before, arg in zip(("", *argv), argv):
-        joined = arg[2:] if arg[:2] in ("-D", "-U", "/D", "/U") else ""
-        split = arg if before in ("-D", "-U", "/D", "/U") else ""
-        if "_OPENMP" in (joined.partition("=")[0], split.partition("=")[0]):
-            return True
-    return False
-
-
 def openmp_parse_flags(argv: Sequence[str], *, msvc: bool) -> list[str]:
     """What a header parse needs to see the ``_OPENMP`` this build defined.
 
@@ -303,12 +291,15 @@ def openmp_parse_flags(argv: Sequence[str], *, msvc: bool) -> list[str]:
     lines, some of which it rejects although GCC accepts them, and they declare
     nothing.
     """
-    if _sets_openmp_macro(argv) or openmp_option(argv, msvc=msvc) is None:
+    # A ``-D_OPENMP`` beats the option in any order, and reaches the parse itself.
+    if "_OPENMP" in own_macros(argv, msvc=msvc):
         return []
-    driver = _driver(argv)
+    if openmp_option(argv, msvc=msvc) is None:
+        return []
+    driver = compiler_name(argv)
     if driver in ("cl", "cl.exe"):
         return [f"{OPENMP_MACRO}200203"]
-    if _LLVM_DRIVER.search(driver) is None:
+    if not is_llvm_driver(driver):
         return [f"{OPENMP_MACRO}201511"]
     option = "-fopenmp-version="
     asked = [a.removeprefix(option) for a in argv if a.startswith(option)]
