@@ -6,6 +6,11 @@ from __future__ import annotations
 import os
 import shlex
 
+from .model.gcc_switches import (
+    GCC_CODEGEN_SWITCHES,
+    GCC_SHARED_SWITCHES,
+    machine_switch,
+)
 from .model.language_standard import (
     language_standard_is_cxx,
     language_standard_year,
@@ -43,16 +48,23 @@ CLANG_GCC_HEADER_COMPAT_DEFINES: tuple[str, ...] = ("-D__malloc__(...)=__malloc_
 #: clang-based parse is skipped.
 #: ``-fabi-version=``/``-fabi-compat-version=`` pick GCC's mangling and layout
 #: revision, which clang spells ``-fclang-abi-compat=`` and numbers differently.
+#: The register switches name registers clang may not let go of, and no
+#: declaration shows them.
 GCC_CODEGEN_ONLY_FLAG_PREFIXES: tuple[str, ...] = (
     "-mveclibabi=",
     "-fabi-version",
     "-fabi-compat-version",
+    "-ffixed-",
+    "-fcall-used-",
+    "-fcall-saved-",
 )
 
 
 def replays_into_parse(flag: str) -> bool:
     """False for a captured compile flag that must not reach a clang-based parse."""
-    return not flag.startswith(GCC_CODEGEN_ONLY_FLAG_PREFIXES)
+    if flag.startswith(GCC_CODEGEN_ONLY_FLAG_PREFIXES):
+        return False
+    return machine_switch(flag) not in GCC_CODEGEN_SWITCHES | GCC_SHARED_SWITCHES
 
 
 #: Flags only the source-replay AST pass (L4/L5) adds. On an MSVC target clang

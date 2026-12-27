@@ -111,7 +111,7 @@ def clang_lane_steps(
     pyscript: Callable[..., tuple[str, ...]],
     profiles: frozenset[str],
 ) -> tuple[Any, ...]:
-    """The two clang-sensitive steps, built with ``verify.py``'s own
+    """The steps that need clang, built with ``verify.py``'s own
     ``Step``/``_py``/``_pyscript`` so they behave like every other step."""
     return (
         step(
@@ -146,5 +146,15 @@ def clang_lane_steps(
             env={"CC": "clang", "CXX": "clang++", "PYTHONPATH": "."},
             precondition=_need_all_bins("clang", "clang++", "castxml"),
             description="Representative catalog subset built and checked with the clang on PATH",
+        ),
+        step(
+            # The processors that a distro compiles for without a C library.
+            "abiforge-targets",
+            py("pytest", "tests/test_abiforge_target_options.py", "-rs", "--tb=short"),
+            profiles,
+            precondition=_need_all_bins(
+                "aarch64-linux-gnu-g++", "clang++", "ld.lld", "castxml", "gcc", "g++"
+            ),
+            description="Options of AArch64, ARM, MIPS, RISC-V and POWER compilers",
         ),
     )

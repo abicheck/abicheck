@@ -84,7 +84,7 @@ class TestCastxmlDumpBranches:
         _castxml_dump(
             [header], [], compiler="c++", gcc_prefix="aarch64-linux-gnu-", run=self._run
         )
-        assert "aarch64-linux-gnu-g++" in captured
+        assert "aarch64-linux-gnu-g++" in {Path(str(arg)).name for arg in captured}
 
     def test_gcc_prefix_c(self, tmp_path, monkeypatch):
         header = self._setup(monkeypatch, tmp_path)

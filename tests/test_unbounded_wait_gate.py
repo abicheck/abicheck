@@ -64,6 +64,14 @@ ALLOWED_UNBOUNDED: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "reaps a forked child whose only work is one atomic cache-entry write, which ends or dies; a bound would leave a zombie and a half-written temp",
     ),
+    ("abicheck/extract/headers/layout_prober.py", "as_completed()"): (
+        1,
+        "each job is one run_bounded compiler run with PROBE_HANG_TIMEOUT_S",
+    ),
+    ("abicheck/extract/headers/layout_prober.py", "job.result()"): (
+        1,
+        "result of an already-completed future from as_completed",
+    ),
     ("abicheck/buildsource/callback_graph.py", "parse.result()"): (
         1,
         "CallbackParse.result(): a parser's own result, not a Future",

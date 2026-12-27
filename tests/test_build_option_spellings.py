@@ -428,6 +428,9 @@ def test_one_build_captured_by_two_releases_is_one_build(argv, stored):
     said = check_header_parse_drift(new, headers_parsed_with_context=True, old=old)
     assert [c.symbol for c in said] == ["header-parse:context@old"]
     assert not check_header_parse_drift(new, headers_parsed_with_context=True, old=new)
+    # The new side is judged whatever is known about the old one.
+    (alone,) = check_header_parse_drift(old, headers_parsed_with_context=True)
+    assert alone.symbol == "header-parse:context@new"
     # A real change is still seen through the old capture.
     moved = _evidence(["icpx", "-xSSE4.2", "-c", "a.cpp"])
     assert (RISK, "build-option:-march") in _findings(old, moved)
@@ -538,18 +541,21 @@ def test_an_abi_option_set_per_file_is_still_ambiguous(tmp_path):
         _openmp_context(tmp_path, ["g++", "-m32", "-c"], ["g++", "-m64", "-c"])
 
 
-def test_a_header_that_tests_the_processor_has_no_single_context(tmp_path):
+def test_a_header_that_tests_the_processor_is_read_as_one_source_does(tmp_path):
     header = tmp_path / "isa.h"
     header.write_text("#ifdef __AVX512F__\n#endif\n")
     units = [
         CompileUnit(id=f, source="x.cpp", argv=["g++", f], abi_relevant_flags=[f])
         for f in ("-mavx2", "-march=skylake-avx512")
     ]
-    settled, _ = settle_per_file_options(units, [header])
-    assert [u.abi_relevant_flags for u in settled] == [
-        ["-mavx2"],
-        ["-march=skylake-avx512"],
-    ]
+    for order in (units, units[::-1], [*units, units[0]]):
+        with pytest.warns(UserWarning, match="has another layout in some sources"):
+            settled, _, options = settle_per_file_options(order, [header])
+        # Every source is parsed alike, whatever their order and number.
+        assert {tuple(u.abi_relevant_flags) for u in settled} == {("-mavx2",)}
+        assert options is not None
+        assert options[0] == ("-mavx2",)
+        assert set(options[1]) == {("-mavx2",), ("-march=skylake-avx512",)}
 
 
 def test_a_parse_without_omp_h_drops_the_macro_and_says_so(monkeypatch):
@@ -729,19 +735,20 @@ def test_a_name_that_only_looks_like_a_processor_macro_is_no_ambiguity(tmp_path,
         for f in ([], ["-march=skylake-avx512"])
     ]
     with pytest.warns(UserWarning, match="different processors"):
-        settled, _ = settle_per_file_options(units, [tmp_path / "p.h"])
+        settled, *_ = settle_per_file_options(units, [tmp_path / "p.h"])
     assert [u.abi_relevant_flags for u in settled] == [[], []]
 
 
 @pytest.mark.parametrize("macro", ["__AVX512F__", "__BIGGEST_ALIGNMENT__"])
-def test_a_macro_used_in_a_declaration_keeps_the_ambiguity(tmp_path, macro):
+def test_a_macro_used_in_a_declaration_keeps_both_processors(tmp_path, macro):
     (tmp_path / "p.h").write_text(f"struct alignas({macro}) P {{ int a; }};")
     units = [
         CompileUnit(id=f, source="x.cpp", abi_relevant_flags=[f])
         for f in ("-mavx2", "-mavx512f")
     ]
-    settled, _ = settle_per_file_options(units, [tmp_path / "p.h"])
-    assert [u.abi_relevant_flags for u in settled] == [["-mavx2"], ["-mavx512f"]]
+    with pytest.warns(UserWarning, match="The headers test the processor"):
+        _, _, options = settle_per_file_options(units, [tmp_path / "p.h"])
+    assert options == (("-mavx2",), (("-mavx2",), ("-mavx512f",)))
 
 
 def test_one_processor_spelled_in_two_orders_is_kept(tmp_path):
@@ -752,7 +759,7 @@ def test_one_processor_spelled_in_two_orders_is_kept(tmp_path):
     ]
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        settled, _ = settle_per_file_options(units, [])
+        settled, *_ = settle_per_file_options(units, [])
     flags = [u.abi_relevant_flags for u in settled]
     assert flags == [["-fPIC", "-mavx2", "-mfma"]] * 3
     # The order matters between a feature and its negation.

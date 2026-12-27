@@ -95,6 +95,7 @@ class TestTheResolvedCompileContextReachesTheParse:
         "nostdinc": True,
         "frontend": "clang",
         "frontend_context": "device",
+        "unit_options": ((), ((), ("-mavx2",))),
     }
 
     @staticmethod

@@ -31,6 +31,7 @@ from abicheck.model import (
 )
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fact import Fact
+from tests._integration_platform import LINUX_ONLY
 
 # -- the rule on stated facts
 
@@ -342,6 +343,7 @@ def _survives(old: Path, new: Path, name: str) -> bool:
     return run(new) == (0, b"4")
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("edit", sorted(_EDITS))
@@ -434,6 +436,7 @@ _HOLDERS = {
 }
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
 @pytest.mark.parametrize("case", sorted(_HOLDERS))

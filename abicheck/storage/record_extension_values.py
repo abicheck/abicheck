@@ -13,7 +13,6 @@ from ..model.entities import (
     DirectBase,
     EmbeddedAggregate,
     EmbeddedAggregateMember,
-    EnumType,
     RecordType,
 )
 from ..model.fact import Fact
@@ -31,14 +30,15 @@ __all__ = [
     "VARIABLE_EMBEDDED_AGGREGATES",
     "capture_variable_aggregates",
     "decode_embedded_aggregate",
+    "capture_declaration_values",
     "capture_record_values",
 ]
 
 
 def capture_record_values(
-    records: Iterable[RecordType | EnumType], attribute: str
+    records: Iterable[RecordType], attribute: str
 ) -> dict[str, Any]:
-    """Omit names shared by multiple definitions."""
+    """Omit names shared by multiple record definitions."""
     values: dict[str, Any] = {}
     seen: set[str] = set()
     for record in records:
@@ -53,6 +53,20 @@ def capture_record_values(
                 values[key] = value
         seen.add(key)
     return values
+
+
+def capture_declaration_values(
+    declarations: Any, entities: str, attribute: str
+) -> dict[str, Any]:
+    """One attribute of ``declarations.types`` or ``declarations.enums`` by name.
+
+    An enum's row is the loss of a fact, so one of two equal names is enough:
+    leaving the name out would say that its enumerators were read.
+    """
+    listed = getattr(declarations, entities)
+    if entities != "enums":
+        return capture_record_values(listed, attribute)
+    return {e.qualified_name or e.name: True for e in listed if getattr(e, attribute)}
 
 
 def _designator_orders(value: Any) -> dict[str, tuple[str, ...]]:

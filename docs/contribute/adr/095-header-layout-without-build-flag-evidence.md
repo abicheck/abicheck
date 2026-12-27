@@ -1,7 +1,7 @@
 # ADR-095: A Header-Derived Layout Without Build-Flag Evidence Cannot Back a Padding-Dependent Compatible Verdict
 
 **Date:** 2026-11-21
-**Status:** Accepted (2026-11-21) — implemented; amended 2026-12-14 (D5) and 2026-12-20 (D6). New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
+**Status:** Accepted (2026-11-21) — implemented; amended 2026-12-14 (D5), 2026-12-20 (D6) and 2026-12-27 (D7). New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
 
 Governed by: [ADR-028](028-source-build-evidence-pack.md) / [ADR-063](063-one-semantic-pipeline.md) (weaker evidence narrows conclusions), [ADR-064](064-canonical-gate-algorithm-and-exit-decision.md) (exit decision), [ADR-090](090-unresolved-surface-is-not-a-clean-verdict.md) (a clean claim needs type-level evidence), [ADR-093](093-declared-change-kind-relations-and-observability.md) (`observable_at`).
 
@@ -29,6 +29,16 @@ The stripped nightly lane (plan §11.2, WS-2 A3) showed the consequence. Built w
 **D6 (amendment, 2026-12-20). Corroborate an unchanged public layout with paired access offsets.** A public record can reach the ABI only by pointer. Its size is absent from the dynamic symbol table. Under D2, compare a direct 32-bit read by the same exported C-linkage getter on both sides of a Linux x86-64 comparison. Require a unique public record identity, a single pointer parameter, matching field and return ABI, and matching natural layouts reconstructed from the header facts. Report D3 only if one read starts at the field and the other starts in its preceding padding at an offset predicted by packing to one or two bytes. Preserve the observed function, field, and offsets. Changing which declared member a getter reads does not meet this test.
 
 The optional binary section fact `abicheck.elf_rdi_load32_offsets` (ADR-062 D19) stores the byte displacement by unique unversioned strong function export. The producer accepts a complete load from RDI into EAX followed by a return, optionally preceded by ENDBR64. It never runs the input. A standalone displacement describes the implementation. Neither the instruction nor the pairing establishes the source expression, the compiler flag or a definite ABI break. An older snapshot, opaque handle, unsupported instruction sequence or ambiguous binding provides no such evidence. These limitations keep the rule narrower than the set of possible packing changes.
+
+**D7 (amendment, 2026-12-27). A layout behind a macro is measured under both settings.** D1 to D6 cover flags that the header does not mention. A header can also test a macro that only the build knows (`__AVX512F__`, a feature macro). When a snapshot has no build context, the dump finds the macros that guard a public record's fields or alignment, at most eight, and has clang measure the size and alignment of each such record with the macro the other way round. The values are stored in the free-form `conditional_fields` of the snapshot, so the schema stays.
+
+- The other-setting layout changed between the versions, and the parsed layout does not show it: `LAYOUT_BUILD_CONFIG_UNVERIFIED`, a risk as in D3. The library may be built either way.
+- It did not change: no finding. The report still warns, and gives both sizes.
+- With build data the macro is known, so nothing is guessed. The dump then measures the record once for each set of options that the sources use. A type that starts to have several layouts, or whose layout changes under the options of some sources only, is `LAYOUT_BUILD_CONFIG_UNVERIFIED` as well. It is not `ODR_TYPE_VARIANT`: a compile database does not say which of its sources are in the library. Sources with a `main` are left out. A conflict that both versions have is a warning.
+- Sizes, alignments and member offsets are compared across the sources. When the headers test a macro that only some sources define, an extraction limitation says that other declarations (virtual functions, bit-fields, parameter types) were not.
+- The headers are read with the options of the least capable processor, so that a new kernel for a better one does not change the parse.
+
+The snapshot also records that the headers were scanned, which project headers could not be found, and for which records a macro changed nothing. Only with that record does "no measurement" mean "one layout". A snapshot without it, from an earlier release, causes no finding.
 
 ## Alternatives considered
 

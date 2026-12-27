@@ -208,7 +208,7 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHECK_DEPLOYMENT,
-        "Provide debug info or build data that records the packing and enum-size flags, then compare again.",
+        "Provide debug info or build data that records the options, and compare again; build all sources with the same ones if the message names several.",
         ("layout_build_config_unverified",),
     ),
     (

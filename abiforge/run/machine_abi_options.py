@@ -131,32 +131,42 @@ def _snapshot(library: Path, version: str, commands: Path | None = None) -> AbiS
 def _build_judgement(
     old: AbiSnapshot, new: AbiSnapshot, profile: MachineProfile
 ) -> dict[str, Any]:
-    changes: list[tuple[str, str | None, str | None]] = []
+    changes: list[tuple[str, str, str | None, str | None]] = []
+    verdict = "NO_CHANGE"
     if profile.abi != BASELINE.abi:
-        changes.append(("build-option:-mabi", "-mabi=sysv", "-mabi=ms"))
+        risk = "ABI_RELEVANT_BUILD_FLAG_CHANGED"
+        changes.append((risk, "build-option:-mabi", "-mabi=sysv", "-mabi=ms"))
+    # The frozen client measures the same result with either frame and at either
+    # optimization level, so these are recorded and are no risk.
+    if profile.optimization != BASELINE.optimization:
+        levels = f"-{BASELINE.optimization}", f"-{profile.optimization}"
+        changes.append(("BUILD_CONTEXT_CHANGED", "build-option:optimization", *levels))
     if profile.accumulate != BASELINE.accumulate:
         changes.extend(
             [
                 (
+                    "BUILD_CONTEXT_CHANGED",
                     "build-option:-maccumulate-outgoing-args",
                     "-maccumulate-outgoing-args",
                     None,
                 ),
                 (
+                    "BUILD_CONTEXT_CHANGED",
                     "build-option:-mno-accumulate-outgoing-args",
                     None,
                     "-mno-accumulate-outgoing-args",
                 ),
             ]
         )
-    expected = sorted(
-        ("ABI_RELEVANT_BUILD_FLAG_CHANGED", *change) for change in changes
-    )
+    if changes:
+        verdict = "COMPATIBLE"
+    if profile.abi != BASELINE.abi:
+        verdict = "COMPATIBLE_WITH_RISK"
+    expected = sorted(changes)
     judgement = CHECKER.judge(old, new)
     observed = sorted(
         (f.kind, f.symbol, f.old_value, f.new_value) for f in judgement.findings
     )
-    verdict = "COMPATIBLE_WITH_RISK" if changes else "NO_CHANGE"
     if observed != expected or judgement.verdict != verdict:
         raise ValueError(
             f"{profile.name}: expected {verdict} {expected}, got {judgement.verdict} {observed}"

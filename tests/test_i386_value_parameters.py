@@ -70,6 +70,11 @@ def _measure(
     whether it names the function whose call changed."""
     if not shutil.which("g++") or not shutil.which(backend):
         pytest.skip(f"needs g++ and {backend}")
+    # Headers and a runtime of this width; the fixtures themselves must build.
+    probe = tmp_path / "probe.cpp"
+    probe.write_text("#include <cstdlib>\nint main() { return std::abs(0); }\n")
+    if subprocess.run(["g++", bits, probe, "-o", tmp_path / "probe"]).returncode:
+        pytest.skip(f"g++ cannot build with {bits}")
     monkeypatch.setenv("ABICHECK_AST_FRONTEND", backend)
     # An address where a value is due, or the reverse, may be read as a number:
     # a wrong answer and a crash both count.
@@ -92,9 +97,7 @@ def _measure(
                 "-o",
                 root / "libapi.so",
             ]
-            done = subprocess.run([*build, root / "api.cpp"], capture_output=True)
-            if done.returncode:
-                pytest.skip(f"g++ cannot build with {bits}")
+            subprocess.run([*build, root / "api.cpp"], check=True)
         old, new = (tmp_path / slot / side for side in ("old", "new"))
         (old / "client.cpp").write_text(
             _CLIENT.format(helper=_HELPERS.get(slot, ""), use=use)

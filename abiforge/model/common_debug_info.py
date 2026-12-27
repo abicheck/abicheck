@@ -9,7 +9,7 @@ clients. The symbol table says less still. The tables state the consequences:
 * ``SYMBOLS_KEPT``: a breaking edit that debug info shows and the symbol table does
   not: every name, binding and object size stays. Checked against ``nm``, both
   ways, for every edit with an expected kind that symbols alone can show.
-* ``INLINE_COPY``: the same, once the compiler inlines or hides the emitted copy.
+* ``INLINE_COPY``: the same, once the compiler inlines the emitted copy.
 * ``CLANG_UNRECORDED``: the same as ``UNRECORDED``, for Clang alone.
 * ``GCC_UNDECIDED``: what only GCC leaves open.
 * ``MAY_BE_HARMLESS``: a breaking edit whose debug info a harmless edit gives too.
@@ -86,8 +86,7 @@ SYMBOLS_KEPT: Mapping[str, str] = {
 }
 
 INLINE_COPY: Mapping[str, str] = {
-    "cxx_functor_call_removed": "no copy of an inlined or hidden member function "
-    "is exported",
+    "cxx_functor_call_removed": "no copy of an inlined member function is exported",
 }
 
 CLANG_UNRECORDED: Mapping[str, str] = {
@@ -171,8 +170,7 @@ def _headerless_by(family: str) -> Callable[[Config], bool]:
 
 
 def _inlined(config: Config) -> bool:
-    flags = config.flags
-    return _symbols_only(config) and (flags.opt != "O0" or flags.visibility == "hidden")
+    return _symbols_only(config) and config.flags.opt != "O0"
 
 
 def headerless_rules(

@@ -153,8 +153,10 @@ python -m abiforge.run.fragment_campaign OUT   # receipt.json + cells.csv
 
 ## Clang compiler-option interactions
 
-The [build option campaign](BUILD_OPTIONS.md) covers instruction sets, OpenMP,
-code generation and link options with 12 builds out of 9720.
+The [build option campaigns](BUILD_OPTIONS.md) cover instruction sets, OpenMP,
+code generation and link options with 12 builds out of 9720, and 116 other
+popular Linux switches with 13 builds, or 93 for every pair. A third campaign
+reads the options of AArch64, ARM, MIPS, RISC-V, POWER and SYCL.
 
 The [Clang 19 campaign](CLANG_ABI.md) compares stripped Linux providers with
 and without exact header flags. It includes 16 pairs, their compiler and
@@ -304,8 +306,9 @@ convention. Both profiles export the same `route` name.
 
 GCC 14.2.0 produced two client and stripped-ELF outcomes across the eight
 builds. Abicheck reads the stripped pairs as `NO_CHANGE`. With the recorded
-compile commands it reports `-mabi` drift separately from the outgoing frame
-flag changes. The four distinct joint observations need four representatives.
+compile commands it reports `-mabi` drift as a risk, and the outgoing frame flag
+and the optimization level as compatible changes. All eight joint observations
+differ, so they need all eight builds.
 The two client and stripped-ELF outcomes need two representatives. Both
 minimum schedules were rebuilt independently and compared with the full run.
 

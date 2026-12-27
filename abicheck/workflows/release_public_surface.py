@@ -174,6 +174,8 @@ def _compile_options(
     defines = getattr(compile_context, "defines", ())
     if defines:
         pairs.append(("defines", "\x00".join(str(d) for d in defines)))
+    if (units := getattr(compile_context, "unit_options", None)) is not None:
+        pairs.append(("unit_options", repr(units)))
     return tuple(sorted(pairs))
 
 

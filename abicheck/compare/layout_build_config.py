@@ -49,6 +49,7 @@ from ..model.entities import EnumType, RecordType
 from ..model.execution_cache import memoized_property
 from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
+from .guarded_layouts import guarded_layout_changes
 from .member_moves import member_moves
 from .member_types import MemberTypes
 from .packed_absorption import grows_when_packed
@@ -263,4 +264,7 @@ def build_config_sensitive_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[C
 
 @registry.detector("layout_build_config")
 def _diff_layout_build_config(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    return build_config_sensitive_changes(old, new)
+    return [
+        *build_config_sensitive_changes(old, new),
+        *guarded_layout_changes(old, new),
+    ]
