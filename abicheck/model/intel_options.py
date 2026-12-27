@@ -30,6 +30,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+from .macro_options import OPERAND_OPTIONS, options_only, own_macros
+
 __all__ = [
     "COMPILER_LAUNCHERS",
     "OPENMP_MACRO",
@@ -88,13 +90,6 @@ _CODE = re.compile(r"[A-Z][A-Z0-9][A-Z0-9_.-]+")
 
 #: ``/arch:`` values ``cl`` and ``clang-cl`` read themselves.
 _MSVC_ARCH = frozenset({"IA32", "SSE", "SSE2", "SSE4.2", "AVX", "AVX2", "AVX512"})
-
-#: Options whose next argument is a file or a name, never another option.
-_OPERAND_OPTIONS = frozenset(
-    "-o -MF -MT -MQ -MJ -I -isystem -iquote -idirafter -iprefix -iwithprefix "
-    "-iwithprefixbefore -isysroot -include -imacros -include-pch -D -U -L -B -T "
-    "-Xclang -Xlinker -Xassembler -Xpreprocessor /I /D /U /FI".split()
-)
 
 _SPELLINGS = {
     "-ipo": "-flto",
@@ -177,7 +172,7 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
         if msvc and arg.startswith("-arch:"):
             arg = "/" + arg[1:]
         # ``cl`` has no dependency options: its ``-MT`` is the static runtime.
-        if arg in _OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
+        if arg in OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
             out.append(tuple(argv[i : i + 2]))
             i += 2
             continue
@@ -275,7 +270,7 @@ def openmp_option(argv: Sequence[str], *, msvc: bool = False) -> str | None:
     switches = _msvc_openmp_switches(argv) if msvc else _GNU_OPENMP
     state: dict[str, str | None] = {}
     runtime = ""
-    for arg in argv:
+    for arg in options_only(argv, msvc=msvc):
         spelled = "/" + arg[1:] if msvc and arg[:1] == "-" else arg
         if not msvc and arg.startswith(_RUNTIME):
             runtime = arg.removeprefix(_RUNTIME)
@@ -288,20 +283,6 @@ def openmp_option(argv: Sequence[str], *, msvc: bool = False) -> str | None:
     return next(filter(None, state.values()), None)
 
 
-def _sets_openmp_macro(argv: Sequence[str]) -> bool:
-    """Whether *argv* defines or undefines ``_OPENMP`` itself.
-
-    That beats the option in any order, and the parse gets it with the other
-    macros of the build.
-    """
-    for before, arg in zip(("", *argv), argv):
-        joined = arg[2:] if arg[:2] in ("-D", "-U", "/D", "/U") else ""
-        split = arg if before in ("-D", "-U", "/D", "/U") else ""
-        if "_OPENMP" in (joined.partition("=")[0], split.partition("=")[0]):
-            return True
-    return False
-
-
 def openmp_parse_flags(argv: Sequence[str], *, msvc: bool) -> list[str]:
     """What a header parse needs to see the ``_OPENMP`` this build defined.
 
@@ -310,7 +291,10 @@ def openmp_parse_flags(argv: Sequence[str], *, msvc: bool) -> list[str]:
     lines, some of which it rejects although GCC accepts them, and they declare
     nothing.
     """
-    if _sets_openmp_macro(argv) or openmp_option(argv, msvc=msvc) is None:
+    # A ``-D_OPENMP`` beats the option in any order, and reaches the parse itself.
+    if "_OPENMP" in own_macros(argv, msvc=msvc):
+        return []
+    if openmp_option(argv, msvc=msvc) is None:
         return []
     driver = compiler_name(argv)
     if driver in ("cl", "cl.exe"):

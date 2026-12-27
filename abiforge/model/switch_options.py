@@ -7,6 +7,13 @@ options fit into one build. Two of them need separate builds only when one hides
 the other: both fill the same slot (``-O1`` and ``-Os``), or the macros of one
 are among the macros of the other (``-mavx2`` hides ``-mavx``).
 
+The fields are a choice: 36 macros that change with these switches. Compilers
+define more. ``-march=nehalem`` also
+sets ``__nehalem__``, which ``-mavx`` does not; a header that tests it tells the
+two apart in one build. So thirteen is the least for these fields and not for
+every possible header. An option with an empty note and no field (``-frtti``) is
+a default: only a false finding about it can show up.
+
 ``formal/lean/AbiLean/SwitchOptions.lean`` holds the same table and proves that
 thirteen builds are necessary and enough.
 """

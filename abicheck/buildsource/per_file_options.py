@@ -215,7 +215,8 @@ def _tested_macros(
         )
     )
     left = list(headers)
-    seen = set(left)
+    # ``inc/a.h`` can include itself as ``../inc/a.h``: the path grows, the file is one.
+    seen = {header.resolve() for header in left}
     found: set[str] = set()
     while left:
         header = left.pop()
@@ -224,8 +225,8 @@ def _tested_macros(
         for name in _INCLUDE.findall(text):
             candidates = (folder / name for folder in (header.parent, *folders))
             included = next((c for c in candidates if c.is_file()), None)
-            if included is not None and included not in seen:
-                seen.add(included)
+            if included is not None and (file := included.resolve()) not in seen:
+                seen.add(file)
                 left.append(included)
     return frozenset(found)
 

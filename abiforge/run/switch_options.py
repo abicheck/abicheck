@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run the thirteen builds that show the popular Linux switches.
 
-The public header has one field per macro. The compiler's own preprocessor says
+The public header has one field per macro of the model. The compiler's own preprocessor says
 which fields a build has. A build the model describes wrongly stops the run. A
 checker answer that differs is written down for its row, and the run then ends
 with a nonzero status.
@@ -45,6 +45,16 @@ LIBRARY = "libswitch.so"
 _COMMON = ("-g0", "-fPIC", "-shared", "-s")
 _OPTION = ("build-option:", "link-option:")
 _BREAK = {"BREAKING", "API_BREAK"}
+#: What :data:`BASE` means for a setting that always has a value. A checker may
+#: also leave out a value that no option of the released build states.
+_RELEASED = {
+    "optimization": ("-O2",),
+    "std:CXX": ("c++17",),
+    "exceptions:CXX": ("on",),
+    "rtti:CXX": ("on",),
+    "sanitizer": ("none",),
+    "lto": ("off",),
+}
 HEADER = "\n".join(
     [
         "#pragma once",
@@ -174,9 +184,15 @@ def _seen(snap: AbiSnapshot) -> frozenset[str]:
 
 def _names(finding: Finding, option: Option, *, reverse: bool) -> bool:
     key, value = option.named
-    new = finding.old_value if reverse else finding.new_value
+    old, new = finding.old_value, finding.new_value
+    if reverse:
+        old, new = new, old
     _, _, symbol = finding.symbol.partition(":")
-    return symbol == key and (new or "") in (value, option.text)
+    return (
+        symbol == key
+        and (new or "") in (value, option.text)
+        and (old or "") in _RELEASED.get(key, ("",))
+    )
 
 
 def option_problems(
@@ -194,6 +210,8 @@ def option_problems(
         kind = KINDS[option.note]
         if not named:
             problems.append(f"{option.text}: no finding names it")
+        elif len(named) > 1:
+            problems.append(f"{option.text}: {len(named)} findings name it")
         elif any((f.kind, f.impact) != (kind, IMPACT[kind]) for f in named):
             seen = sorted({f"{f.kind} ({f.impact})" for f in named})
             problems.append(f"{option.text}: expected {kind}, saw {', '.join(seen)}")
@@ -209,6 +227,26 @@ def _field_problems(truth: frozenset[str], seen: frozenset[str]) -> list[str]:
         problems.append(f"header parse misses {sorted(truth - seen)}")
     if seen - truth:
         problems.append(f"header parse invents {sorted(seen - truth)}")
+    return problems
+
+
+def layout_problems(
+    old: frozenset[str], new: frozenset[str], result: Judgement
+) -> list[str]:
+    """Each field is one byte, beside the two that are always there."""
+    if old == new:
+        return []
+    problems = []
+    if result.verdict != "BREAKING":
+        problems.append(f"layout changed, verdict {result.verdict}")
+    want = tuple(str(8 * (2 + len(fields))) for fields in (old, new))
+    sizes = [
+        (f.old_value, f.new_value)
+        for f in result.findings
+        if (f.kind, f.symbol) == ("TYPE_SIZE_CHANGED", "Packet")
+    ]
+    if sizes != [want]:
+        problems.append(f"Packet has {' -> '.join(want)} bits, saw {sizes}")
     return problems
 
 
@@ -232,14 +270,17 @@ def measure(
         new = _scan(folder / LIBRARY, driver, "new", database, backend)
         parsed = _field_problems(frozenset(), _seen(old))
         parsed += _field_problems(truth, _seen(new))
-        for name, pair in (("forward", (old, new)), ("reversed", (new, old))):
+        none = frozenset[str]()
+        for name, pair, fields in (
+            ("forward", (old, new), (none, truth)),
+            ("reversed", (new, old), (truth, none)),
+        ):
             result = CHECKER.judge(*pair)
             problems = [
                 *parsed,
                 *option_problems(options, result, reverse=name == "reversed"),
+                *layout_problems(*fields, result),
             ]
-            if truth and result.verdict != "BREAKING":
-                problems.append(f"layout changed, verdict {result.verdict}")
             answers[name] = {"verdict": result.verdict, "problems": problems}
     except Exception as exc:
         answers["headers"] = _crash(exc)

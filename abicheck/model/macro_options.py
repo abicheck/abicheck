@@ -12,14 +12,21 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""The ``-D`` and ``-U`` options of a compile command."""
+"""The macro options of a compile command, and the operands that only look like one."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
 
-__all__ = ["macro_option"]
+__all__ = ["OPERAND_OPTIONS", "macro_option", "options_only", "own_macros"]
+
+#: Options whose next argument is a file or a name, never another option.
+OPERAND_OPTIONS = frozenset(
+    "-o -MF -MT -MQ -MJ -I -isystem -iquote -idirafter -iprefix -iwithprefix "
+    "-iwithprefixbefore -isysroot -include -imacros -include-pch -D -U -L -B -T "
+    "-Xclang -Xlinker -Xassembler -Xpreprocessor /I /D /U /FI".split()
+)
 
 _DEFINE_RE = re.compile(r"^-D(.+?)(?:=(.*))?$")
 _UNDEF_RE = re.compile(r"^-U(.+)$")
@@ -56,3 +63,35 @@ def macro_option(
     defines[name] = value
     undefines.discard(name)
     return after
+
+
+def options_only(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
+    """*argv* without operands: the ``-Os`` of ``-I -Os`` is a directory."""
+    kept: list[str] = []
+    skip = False
+    for arg in argv:
+        if skip:
+            skip = False
+            continue
+        kept.append(arg)
+        # ``cl`` has no dependency options: its ``-MT`` is the static runtime.
+        skip = arg in OPERAND_OPTIONS and not (msvc and arg.startswith("-M"))
+    return kept
+
+
+def own_macros(argv: Sequence[str], *, msvc: bool = False) -> set[str]:
+    """The macros *argv* defines or undefines with ``-D``/``-U`` or ``/D``/``/U``."""
+    found: set[str] = set()
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        macro = arg[:2] in ("-D", "-U", "/D", "/U")
+        if arg in OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
+            body = argv[i + 1] if i + 1 < len(argv) else ""
+            i += 2
+        else:
+            body = arg[2:]
+            i += 1
+        if macro:
+            found.add(re.split(r"[=#(]", body, maxsplit=1)[0])
+    return found - {""}

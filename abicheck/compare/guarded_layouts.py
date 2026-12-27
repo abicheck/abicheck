@@ -23,9 +23,11 @@ builds did. That is less assurance, not a finding: nothing was observed to chang
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Sequence
 
 from ..model.debug_evidence import debug_info_evidence
+from ..model.macro_options import own_macros
+from ..model.option_macros import option_macros
 from ..model.snapshot import AbiSnapshot
 
 __all__ = ["guarded_layout_warnings"]
@@ -43,15 +45,28 @@ _KNOWN_TO_THE_PARSE = re.compile(
     r"__cpp_\w+|__GXX_\w+|__ia64\w*|__sparc\w*|__loongarch\w*|__PPC\w*|_ARCH_\w+|"
     r"__AARCH\w+|__ARME[LB]__|__ARM_(?!FEATURE)\w+"
 )
+#: Macros of an instruction set: ``-march=`` and ``-m<feature>`` answer for them.
+_PROCESSOR = re.compile(
+    r"__(?:AVX|SSE|SSSE|MMX|3dNOW|FMA|F16C|AES|VAES|PCLMUL|VPCLMUL|SHA|GFNI|BMI|LZCNT|"
+    r"POPCNT|AMX|ADX|RTM|RD|CLWB|CLFLUSH|WAITPKG|XSAVE|PRFCHW|MOVBE|MOVDIR|"
+    r"ARM_FEATURE|ARM_NEON|GCC_HAVE_SYNC|tune_|CRC32)"
+)
 _SHOWN = 5
 
 
-def _stated(args: Iterable[str]) -> set[str]:
-    """Macros the parse was told about with ``-D`` or ``-U``."""
-    tokens = list(args)
-    bodies = [t[2:] for t in tokens if t.startswith(("-D", "-U")) and len(t) > 2]
-    bodies += [b for a, b in zip(tokens, tokens[1:]) if a in ("-D", "-U")]
-    return {body.partition("=")[0] for body in bodies}
+def _is_stated(macro: str, args: Sequence[str]) -> bool:
+    """Whether the options *args* of the parse decide *macro*.
+
+    ``-DWIDE_ID`` names it. ``-mavx2`` or ``-fno-openmp`` answers for the macros
+    that belong to the option, whether it defines them or not.
+    """
+    if macro in own_macros(args) or macro in option_macros(args):
+        return True
+    if macro == "_OPENMP":
+        return any("openmp" in arg for arg in args)
+    return _PROCESSOR.match(macro) is not None and any(
+        arg.startswith(("-m", "/arch:")) for arg in args
+    )
 
 
 def _open_macros(snap: AbiSnapshot) -> dict[str, list[str]]:
@@ -63,13 +78,13 @@ def _open_macros(snap: AbiSnapshot) -> dict[str, list[str]]:
         or debug_info_evidence(snap).any
     ):
         return {}
-    stated = _stated(snap.ast_compile_args)
+    args = snap.ast_compile_args
     records = {record.name for record in snap.declarations.types}
     found: dict[str, list[str]] = {}
     for record in sorted(records & snap.conditional_fields.keys()):
         entries = snap.conditional_fields[record].values()
         for macro in {m for e in entries for m in str(e.get("guard", "")).split()}:
-            if macro not in stated and not _KNOWN_TO_THE_PARSE.fullmatch(macro):
+            if not _is_stated(macro, args) and not _KNOWN_TO_THE_PARSE.fullmatch(macro):
                 found.setdefault(macro, []).append(record)
     return found
 

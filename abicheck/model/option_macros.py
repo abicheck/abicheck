@@ -31,7 +31,7 @@ import re
 from collections.abc import Sequence
 
 from .intel_options import compiler_name, is_llvm_driver, openmp_option
-from .macro_options import macro_option
+from .macro_options import options_only, own_macros
 
 __all__ = ["OPTION_MACROS", "macro_flag", "option_macros"]
 
@@ -70,16 +70,6 @@ def _sanitizers(argv: Sequence[str]) -> set[str]:
             gone = set(values.split(","))
             active = set() if "all" in gone else active - gone
     return active
-
-
-def _own_macros(argv: Sequence[str]) -> set[str]:
-    """Macros the command defines or undefines itself. Those win."""
-    defines: dict[str, str | None] = {}
-    undefines: set[str] = set()
-    i = 0
-    while i < len(argv):
-        i = max(i + 1, macro_option(argv[i], argv, i, defines, undefines))
-    return defines.keys() | undefines
 
 
 def _gcc_macros(argv: Sequence[str], *, cxx: bool) -> dict[str, str | None]:
@@ -123,6 +113,8 @@ def option_macros(argv: Sequence[str], *, cxx: bool = True) -> dict[str, str | N
     A value means defined, ``None`` undefined. A macro the options do not decide,
     or that *argv* sets itself, is missing.
     """
+    own = own_macros(argv)
+    argv = options_only(argv)
     driver = compiler_name(argv)
     intel = _INTEL_DRIVER.search(driver) is not None
     gcc = not is_llvm_driver(driver)
@@ -139,7 +131,6 @@ def option_macros(argv: Sequence[str], *, cxx: bool = True) -> dict[str, str | N
             macros[f"__SANITIZE_{name.upper()}__"] = "1" if name in active else None
     if gcc:
         macros.update(_gcc_macros(argv, cxx=cxx))
-    own = _own_macros(argv)
     return {name: value for name, value in macros.items() if name not in own}
 
 

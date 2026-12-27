@@ -115,6 +115,8 @@ _MSVC_LINK_OPTION = re.compile(
 )
 _SHARED_FLAGS = frozenset({"-shared", "-dynamiclib", "/LD", "/LDd"})
 _COMPILE_ONLY = frozenset({"-c", "-S", "-E", "/c"})
+#: ``cl`` options that preprocess or check only, so that ``/LD`` links nothing.
+_CL_NO_LINK = frozenset({"/E", "/EP", "/P", "/Zs", "-EP", "-P", "-Zs"})
 
 
 def link_options(argv: list[str]) -> dict[str, str]:
@@ -200,7 +202,9 @@ def _links_itself(unit: CompileUnit) -> bool:
     argv = set(unit.argv)
     if argv & _COMPILE_ONLY:
         return False
-    return bool(argv & _SHARED_FLAGS) or _makes_dll(unit.argv)
+    if _makes_dll(unit.argv):
+        return not argv & _CL_NO_LINK
+    return bool(argv & _SHARED_FLAGS)
 
 
 def _makes_dll(argv: list[str]) -> bool:

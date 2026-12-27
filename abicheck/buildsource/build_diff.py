@@ -159,12 +159,11 @@ def check_header_parse_drift(
     ``compile_commands.json`` (ADR-020a ``-p``/``--compile-db``); when False and
     ABI-relevant flags exist, the parse context drifted.
 
-    *old* is the other side's evidence when that side has a header AST too. With
-    both, a side parsed without the processor its build asked for is named.
+    *old* is the other side's evidence when that side has a header AST too. A
+    side parsed without the processor its build asked for is named.
     """
     unread = check_unread_processor(old, side="old") if old is not None else []
-    if old is not None:
-        unread += check_unread_processor(build_evidence, side="new")
+    unread += check_unread_processor(build_evidence, side="new")
     if headers_parsed_with_context:
         return unread
     abi_flags = sorted(

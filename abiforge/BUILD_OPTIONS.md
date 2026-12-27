@@ -147,7 +147,7 @@ The misses without build data are recorded in
 
 The product above has the options that change a layout in twelve ways. Native
 projects also use many plain switches: `-msse4.2`, `-maes`, `-mavx512vl`,
-`-fprofile-generate`, `-ftest-coverage`, `-fno-plt`, `-Os` and so on. A
+`-fprofile-arcs`, `-ftest-coverage`, `-fno-plt`, `-Os` and so on. A
 [second campaign](model/switch_options.py) asks one thing of each: does the
 checker see it?
 
@@ -156,16 +156,24 @@ python -m abiforge.run.switch_options /tmp/switches.json --cc g++
 python -m abiforge.run.switch_options /tmp/switches.json --cc icpx
 ```
 
-The header has one field per macro that a switch can define or remove. The
+The header has one field for each of 36 macros that these switches set. The
 compiler's own preprocessor says which fields a build has, so the model cannot
-agree with itself. For each build the checker must find exactly those fields and
-one finding per switch, in both directions.
+agree with itself. For each build the checker must find exactly those fields, the
+right size of the record before and after, and one finding per switch with the
+right values on both sides, in both directions.
+
+Eight switches have no finding of their own. Four are seen as a field:
+`-DNDEBUG`, `-pthread` and both `-D_FORTIFY_SOURCE` values. Four state a default:
+`-frtti`, `-fexceptions`, `-fsized-deallocation` and `-fno-short-enums`. For those
+the campaign only checks that nothing false is reported.
 
 Many switches fit into one build. Two need separate builds only when one hides
 the other: `-O1` and `-Os` fill the same slot, and every macro of `-mavx` is also
 one of `-mavx2`. Thirteen switches hide each other pairwise, from `-msse3` up to
 `-march=icelake-server`. So **thirteen** builds are necessary, and the schedule
-shows that they are enough. [Lean](../formal/lean/AbiLean/SwitchOptions.lean)
+shows that they are enough. The bound holds for these 36 fields. A header that
+also tests `__nehalem__` could show `-march=nehalem` beside `-mavx`, and eleven
+builds would do. [Lean](../formal/lean/AbiLean/SwitchOptions.lean)
 proves both.
 
 It also states the limit. Seeing each switch is not seeing each **pair**: a fault

@@ -45,6 +45,7 @@ from abicheck.model.intel_options import (
     gnu_target_argv,
     openmp_parse_flags,
 )
+from abicheck.model.option_macros import option_macros
 
 
 def _macros(cc: str, *flags: str) -> set[str]:
@@ -203,3 +204,50 @@ def test_guessed_header_provenance_is_no_header_parse():
     snap.from_headers_inferred = True
     assert not read_headers(snap)
     assert not read_headers(None)
+
+
+@pytest.mark.parametrize("quiet", ["/E", "/EP", "/P", "/Zs", "-EP"])
+def test_a_cl_command_that_only_preprocesses_links_no_library(quiet):
+    def links(*extra: str) -> bool:
+        argv = ["cl", "/LD", *extra, "a.cpp", "/link", "/DYNAMICBASE:NO"]
+        unit = CompileUnit(id="a", source="a.cpp", argv=argv)
+        return build_diff_link_options._links_itself(unit)
+
+    assert links() and not links(quiet)
+
+
+@pytest.mark.parametrize("option", ["-I", "-isystem", "-L", "-include", "-o"])
+@pytest.mark.parametrize("operand", ["-D_OPENMP=0", "-U_OPENMP", "-fno-openmp"])
+def test_the_operand_of_an_option_is_no_openmp_choice(option, operand):
+    argv = ["g++", "-fopenmp", option, operand, "-c", "a.cpp"]
+    plain = openmp_parse_flags(["g++", "-fopenmp", "-c", "a.cpp"], msvc=False)
+    assert plain and openmp_parse_flags(argv, msvc=False) == plain
+    assert openmp_parse_flags(["g++", option, "-fopenmp", "a.cpp"], msvc=False) == []
+
+
+@pytest.mark.parametrize("own", [["-D_OPENMP=0"], ["-D", "_OPENMP"], ["-U", "_OPENMP"]])
+def test_a_macro_the_command_sets_itself_beats_the_option(own):
+    assert openmp_parse_flags(["g++", "-fopenmp", *own, "a.cpp"], msvc=False) == []
+
+
+@pytest.mark.parametrize("operand", ["-Os", "-O0", "-pthread", "-D__OPTIMIZE__=7"])
+def test_the_operand_of_an_option_sets_no_macro(operand):
+    plain = ["g++", "-O2", "-c", "a.cpp"]
+    assert option_macros([*plain, "-I", operand]) == option_macros(plain)
+
+
+def test_a_header_that_includes_itself_by_a_longer_path_is_read_once(tmp_path):
+    folder = tmp_path / "inc"
+    folder.mkdir()
+    header = folder / "a.h"
+    header.write_text('#ifdef _OPENMP\n#endif\n#include "../inc/a.h"\n')
+    argvs = (["g++", "-fopenmp"], ["clang++", "-fopenmp"])
+    units = [
+        compile_unit_from_argv(
+            [*argv, "-c", "a.cpp"], "a.cpp", tmp_path, RedactionPolicy()
+        )
+        for argv in argvs
+    ]
+    with pytest.warns(UserWarning, match="different OpenMP versions"):
+        _, flags = settle_per_file_options(units, [header])
+    assert len(flags) == 1

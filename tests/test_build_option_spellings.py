@@ -428,6 +428,9 @@ def test_one_build_captured_by_two_releases_is_one_build(argv, stored):
     said = check_header_parse_drift(new, headers_parsed_with_context=True, old=old)
     assert [c.symbol for c in said] == ["header-parse:context@old"]
     assert not check_header_parse_drift(new, headers_parsed_with_context=True, old=new)
+    # The new side is judged whatever is known about the old one.
+    (alone,) = check_header_parse_drift(old, headers_parsed_with_context=True)
+    assert alone.symbol == "header-parse:context@new"
     # A real change is still seen through the old capture.
     moved = _evidence(["icpx", "-xSSE4.2", "-c", "a.cpp"])
     assert (RISK, "build-option:-march") in _findings(old, moved)

@@ -344,7 +344,7 @@
       "abicheck/extract/headers/gcc/gcc_facts.cc": "a669dd41237d8c56559ff6a616396da18bf217ccb834e8a2bfb2c21df5ea7e95",
       "abicheck/extract/headers/gcc/named_specializations.py": "680795668ce7da01a54ab5a4c2ed8f4578bcda5a0ddd4ad91572788f7d0793b1",
       "abicheck/extract/headers/gcc/projection.py": "fdadba5b3661dd7187ee0704bcc9f65f7e670be7201df2745214f27b8066dc76",
-      "abicheck/extract/headers/guarded_layouts.py": "219e6a3b3222f97ecfa17ad2fbbedb0a3853b6eec5e6fbb41d9c6e35664cce50",
+      "abicheck/extract/headers/guarded_layouts.py": "f6dc076fc9337816e9d826043476ef50db48c05c0caf5719f015248ffdf50bcb",
       "abicheck/extract/headers/header_files.py": "fd89536c331ca2296c21d75fcbde717743d41cc7fb118e19606ef0bac1ac8288",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "d41e89e7fcf90404c9da86c378cb5da9547ebb4e2e08e814f2dda96676ad63d4",
@@ -456,7 +456,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "b976f7694d636186bcab41eeafc93868f444e30c5599e946a852e26a9f671eee",
+    "fingerprint": "05ae85d16356699773464ab1f6002fce64a69feffa57213414426820138b2255",
     "generation": 150,
     "pending_release": true,
     "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it.; functions record the language linkage their header declares (declared_extern_c); Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted; the scan records which macros a layout depends on, and option macros reach the parse."

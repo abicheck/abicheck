@@ -3,13 +3,16 @@ import AbiLean.PackIndexing
 /- Smallest set of builds in which each popular Linux switch can be seen.
 
    A switch acts in up to two places. It defines or removes macros, and the
-   public record has one field per macro, so the header shows it. It may also
+   public record has one field for each macro below, so the header shows it. It may also
    fill a slot that holds one value, as `-O1` and `-Os` do. Every other
    switch only has to be on the command line.
 
    Many switches fit into one build. Two need separate builds only when one
    hides the other. Thirteen builds are necessary and enough for all of them,
    although there are more than a hundred switches.
+
+   The bound is about these gates. A header that also tests `__nehalem__` can
+   show `-march=nehalem` beside `-mavx`, and needs fewer builds.
 
    The gates below are what the macros of GCC 13 and icpx 2026.2 show on
    x86-64. The native half measures them again. A gate is a macro state that

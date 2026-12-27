@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import itertools
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -69,6 +70,17 @@ def test_no_build_shows_two_options_of_the_chain():
         assert not all(shows(pair, option) for option in pair)
 
 
+#: What the released build has where a setting always has a value.
+RELEASED = {
+    "optimization": "-O2",
+    "std:CXX": "c++17",
+    "exceptions:CXX": "on",
+    "rtti:CXX": "on",
+    "sanitizer": "none",
+    "lto": "off",
+}
+
+
 def _findings(index: int) -> list[Finding]:
     found = []
     for option in row(index):
@@ -76,7 +88,8 @@ def _findings(index: int) -> list[Finding]:
             key, value = option.named
             kind = KINDS[option.note]
             symbol = f"build-option:{key}"
-            found.append(Finding(kind, symbol, impact=IMPACT[kind], new_value=value))
+            sides = {"old_value": RELEASED.get(key), "new_value": value}
+            found.append(Finding(kind, symbol, impact=IMPACT[kind], **sides))
     return found
 
 
@@ -93,9 +106,26 @@ def test_each_option_needs_its_own_finding(index):
         rest = found[:position] + found[position + 1 :]
         (problem,) = runner.option_problems(options, _result(rest))
         assert "no finding names it" in problem
+        (problem,) = runner.option_problems(options, _result([*found, found[position]]))
+        assert "2 findings name it" in problem
+        wrong = replace(found[position], old_value="wrong")
+        problems = runner.option_problems(options, _result([*rest, wrong]))
+        assert any("no finding names it" in p for p in problems)
     stray = Finding("X", "build-option:-fstray", impact="COMPATIBLE", new_value="on")
     (problem,) = runner.option_problems(options, _result([*found, stray]))
     assert "-fstray" in problem
+
+
+def test_the_measured_size_must_be_reported():
+    none, both = frozenset(), frozenset({"avx", "fma"})
+    size = Finding(
+        "TYPE_SIZE_CHANGED", "Packet", impact="BREAKING", old_value="16", new_value="32"
+    )
+    assert runner.layout_problems(none, both, _result([size])) == []
+    assert runner.layout_problems(both, both, _result([])) == []
+    swapped = replace(size, old_value="32", new_value="16")
+    for wrong in ([], [swapped], [size, size]):
+        assert len(runner.layout_problems(none, both, _result(wrong))) == 1
 
 
 @pytest.mark.integration

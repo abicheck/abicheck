@@ -111,6 +111,56 @@ ALIGNED = """\
             "struct S { char x[N]; };\n#endif",
             {},
         ),
+        (
+            "#include <stddef.h>\n#ifndef S_H\n#define S_H\n#ifdef BIG\n#define N 64\n"
+            "#else\n#define N 8\n#endif\nstruct S { char x[N]; };\n#endif",
+            {"S": ["BIG"]},
+        ),
+        (
+            "#ifndef S_H\n#include <a.h>\n#define S_H\nstruct S {\n"
+            " [[A(1)]] int x[2];\n};\n#endif",
+            {},
+        ),
+        # A member of an unnamed member, and a record that only a typedef names.
+        (
+            "struct S {\n union {\n int a;\n#ifdef A\n long b[4];\n#endif\n } u;\n};",
+            {"S": ["A"]},
+        ),
+        ("struct S {\n struct {\n#ifdef A\n int b;\n#endif\n };\n};", {"S": ["A"]}),
+        (
+            "typedef struct {\n#ifdef A\n int b;\n#endif\n int z;\n} S, *PS;",
+            {"S": ["A"]},
+        ),
+        # A named one counts when a member has its type at once.
+        (
+            "struct S {\n struct In {\n#ifdef A\n int b;\n#endif\n } in;\n};",
+            {"S": ["A"], "In": ["A"]},
+        ),
+        ("struct S {\n struct In {\n#ifdef A\n int b;\n#endif\n };\n};", {"In": ["A"]}),
+        # Parentheses do not make every member a function.
+        ("struct S {\n#ifdef A\n void (*cb)(int);\n#endif\n};", {"S": ["A"]}),
+        (
+            "struct S {\n#ifdef A\n std::function<void(int)> cb;\n#endif\n};",
+            {"S": ["A"]},
+        ),
+        ("struct S {\n#ifdef A\n int x = f(1);\n#endif\n};", {"S": ["A"]}),
+        ("struct S {\n#ifdef A\n int x{1};\n#endif\n};", {"S": ["A"]}),
+        ("struct S {\n#ifdef A\n virtual void g() {}\n#endif\n};", {"S": ["A"]}),
+        # A specialization is a record of its own.
+        (
+            "template<> struct Tr< int > : Base {\n#ifdef A\n int w;\n#endif\n};",
+            {"Tr<int>": ["A"]},
+        ),
+        # What a guard holds ends with it.
+        (
+            "class S {\n#ifdef A\n int g() const { return x; }\n#endif\n int x;\n};",
+            {},
+        ),
+        ("class S {\n#ifdef A\n Q_OBJECT\n#endif\n int x;\n};", {}),
+        (
+            "class S {\n#ifdef A\npublic:\n#else\nprivate:\n#endif\n int x;\n};",
+            {},
+        ),
         # Not part of the layout.
         ("struct S {\n#ifdef A\n void g(int a[4]);\n#endif\n int x;\n};", {}),
         ("struct S {\n#ifdef A\n static int g;\n#endif\n int x;\n};", {}),
@@ -174,6 +224,35 @@ def test_each_side_names_its_unstated_macro(macro):
 )
 def test_a_stated_macro_is_not_in_doubt(changes):
     assert guarded_layout_warnings(None, _guarded("WIDE_ID", **changes)) == []
+
+
+@pytest.mark.parametrize(
+    ("macro", "option"),
+    [
+        ("__AVX512F__", "-mavx512f"),
+        ("__AVX512F__", "-march=haswell"),
+        ("__AVX512F__", "-mno-avx512f"),
+        ("_OPENMP", "-fopenmp"),
+        ("_OPENMP", "-fno-openmp"),
+        ("__OPTIMIZE__", "-O2"),
+    ],
+)
+def test_an_option_of_the_parse_states_its_macros(macro, option):
+    given = {"ast_compile_args": (option,)}
+    assert guarded_layout_warnings(None, _guarded(macro, **given)) == []
+    assert len(guarded_layout_warnings(None, _guarded("WIDE_ID", **given))) == 1
+
+
+def test_records_of_a_template_are_found_by_their_arguments(tmp_path):
+    header = tmp_path / "api.h"
+    header.write_text(
+        "namespace n {\ntemplate<class T> struct Tr {\n#ifdef A\n T a;\n#endif\n};\n"
+        "template<> struct Tr<int> {\n#ifdef B\n int b;\n#endif\n};\n}\n"
+    )
+    snap = _snapshot("n::Tr<int>", "n::Tr<m::X>")
+    attach_guarded_layouts(snap, [header])
+    guards = {k: v[LAYOUT]["guard"] for k, v in snap.conditional_fields.items()}
+    assert guards == {"n::Tr<int>": "B", "n::Tr<m::X>": "A"}
 
 
 @pytest.mark.parametrize("macro", ["_WIN32", "__cplusplus", "__sparc__", "__ARM_ARCH"])
