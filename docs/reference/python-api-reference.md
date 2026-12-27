@@ -100,6 +100,7 @@ L2 header-AST compile context — shared by ``dump`` and ``scan``.
 | `nostdinc` | `bool` | `False` |
 | `frontend` | `str` | `'auto'` |
 | `frontend_context` | `str` | `'host'` |
+| `unit_options` | `tuple[tuple[str, ...], tuple[tuple[str, ...], ...]] \| None` | `None` |
 
 ## `CostEstimate`
 

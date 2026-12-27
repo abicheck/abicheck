@@ -618,4 +618,6 @@ jobs:
           clang++ --version
           ld.lld --version
       - name: Option campaign
-        run: python -m pytest tests/test_abiforge_target_options.py -n 4 -rs -q
+        env:
+          PYTEST_ADDOPTS: -n 4
+        run: python scripts/verify.py --profile full --only abiforge-targets --require-complete

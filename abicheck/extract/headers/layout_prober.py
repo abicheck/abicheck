@@ -29,7 +29,7 @@ import re
 import subprocess
 import tempfile
 from collections.abc import Collection, Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import as_completed
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -39,6 +39,7 @@ from ...errors import SnapshotError, ValidationError
 from ...header_utils import resolve_inferred_header_roots
 from ...model.guarded_layout import MeasuredLayout, layout_keys
 from ...model.header_lang_mode import recorded_lang_mode
+from ...process_resources import BudgetedExecutor
 from ..compiler_driver import resolve_clang_bin
 from .ast_config import (
     _build_castxml_command,
@@ -177,12 +178,15 @@ class Prober:
         """
         if not self._lines or not self._headers:
             return [{} for _ in variants]
-        with ThreadPoolExecutor(min(4, len(variants) or 1)) as pool:
-            jobs = [
-                pool.submit(contextvars.copy_context().run, self._run, v, without)
-                for v in variants
-            ]
-            return [job.result() for job in jobs]
+        found: list[dict[str, MeasuredLayout]] = [{} for _ in variants]
+        with BudgetedExecutor(min(4, len(variants) or 1)) as pool:
+            jobs = {
+                pool.submit(contextvars.copy_context().run, self._run, v, without): i
+                for i, v in enumerate(variants)
+            }
+            for job in as_completed(jobs):
+                found[jobs[job]] = job.result()
+        return found
 
     def _run(
         self, options: tuple[str, ...], without: tuple[str, ...]

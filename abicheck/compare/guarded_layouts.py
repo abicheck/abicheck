@@ -26,6 +26,7 @@ layout under the parser's own setting does not, it is a finding (ADR-095 D7).
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import NamedTuple
 
 from ..diff_helpers import make_change
 from ..model.change import Change
@@ -33,6 +34,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import RecordType
 from ..model.guarded_layout import (
+    SCAN,
     MeasuredLayout,
     layout_change,
     layout_keys,
@@ -70,6 +72,8 @@ def _sizes(snap: AbiSnapshot, record: str) -> str:
 
 
 def _split_records(side: str, snap: AbiSnapshot) -> list[str]:
+    if not snap.conditional_fields:
+        return []
     split = [
         f"{record} ({_by_options(layouts)})"
         for record in sorted(layout_keys(snap))
@@ -158,10 +162,23 @@ def _assumed(snap: AbiSnapshot) -> bool:
     )
 
 
-def _in_both(
-    old: AbiSnapshot, new: AbiSnapshot
-) -> Iterator[tuple[str, RecordType, str, RecordType]]:
-    """Each record of both sides whose parsed layout is the same, by its key there."""
+class _Pair(NamedTuple):
+    """One record on both sides: its key, the record and its parsed layout."""
+
+    old_key: str
+    before: RecordType
+    old_plain: MeasuredLayout
+    new_key: str
+    after: RecordType
+    new_plain: MeasuredLayout
+
+
+def _in_both(old: AbiSnapshot, new: AbiSnapshot) -> Iterator[_Pair]:
+    """Each record of both sides that was measured under other options and whose
+    parsed layout is the same, by its key there."""
+    measured = [s.conditional_fields.keys() - {SCAN} for s in (old, new)]
+    if not measured[0] and not measured[1]:
+        return
     old_records = {
         r.qualified_name or r.name: (key, r) for key, r in layout_keys(old).items()
     }
@@ -169,9 +186,11 @@ def _in_both(
         found = old_records.get(after.qualified_name or after.name)
         if found is None:
             continue
+        if found[0] not in measured[0] and new_key not in measured[1]:
+            continue
         one, two = _parsed(found[1]), _parsed(after)
         if one is not None and two is not None and not layout_change(one, two):
-            yield *found, new_key, after
+            yield _Pair(*found, one, new_key, after, two)
 
 
 def _finding(before: RecordType, after: RecordType, what: str, why: str) -> Change:
@@ -188,46 +207,51 @@ def _finding(before: RecordType, after: RecordType, what: str, why: str) -> Chan
 
 def guarded_layout_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Records whose layout changes only under other options than the parse had."""
-    changes = _split_changes(old, new)
-    if not _assumed(old) or not _assumed(new):
-        return changes
-    for old_key, before, new_key, after in _in_both(old, new):
-        plain = _parsed(before), _parsed(after)
-        macros = measured_layouts(old, old_key).keys() | measured_layouts(new, new_key)
-        for macro in sorted(macros):
-            one = plain[0] and _under(old, old_key, macro, plain[0])
-            two = plain[1] and _under(new, new_key, macro, plain[1])
-            if what := layout_change(one, two) if one and two else []:
-                text = (
-                    f"with the other setting of {macro}, {', '.join(what)}, while the "
-                    "layout under the parser's setting is unchanged"
-                )
-                changes.append(_finding(before, after, text, ""))
-    return changes
-
-
-def _split_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
-    """Records that the sources of the new library alone lay out differently, and
-    those whose layout changed under the options of some sources."""
+    pairs = list(_in_both(old, new))
+    if not pairs:
+        return []
+    assumed = _assumed(old) and _assumed(new)
     changes = []
-    for old_key, before, new_key, after in _in_both(old, new):
-        one, two = unit_layouts(old, old_key), unit_layouts(new, new_key)
-        if not two:
-            continue
-        if one:
-            what = [
-                f"with {options}, {', '.join(change)}"
-                for options in sorted(one.keys() & two.keys())
-                if (change := layout_change(one[options], two[options]))
+    for pair in pairs:
+        if what := _split_change(old, new, pair):
+            changes.append(_finding(pair.before, pair.after, what, _UNKNOWN_SOURCES))
+        if assumed:
+            changes += [
+                _finding(pair.before, pair.after, what, "")
+                for what in _macro_changes(old, new, pair)
             ]
-            text = "; ".join(what)
-        else:
-            text = f"its layout now depends on the source: {_by_options(two)}"
-        if text:
-            why = (
-                "The headers are read with one set of options, and the build data "
-                "names sources with others. It does not say which of them belong to "
-                "the library, so this is a risk and not a proven break."
-            )
-            changes.append(_finding(before, after, text, why))
     return changes
+
+
+def _macro_changes(old: AbiSnapshot, new: AbiSnapshot, pair: _Pair) -> Iterator[str]:
+    one_side = measured_layouts(old, pair.old_key)
+    for macro in sorted(one_side.keys() | measured_layouts(new, pair.new_key).keys()):
+        one = _under(old, pair.old_key, macro, pair.old_plain)
+        two = _under(new, pair.new_key, macro, pair.new_plain)
+        if what := layout_change(one, two) if one and two else []:
+            yield (
+                f"with the other setting of {macro}, {', '.join(what)}, while the "
+                "layout under the parser's setting is unchanged"
+            )
+
+
+_UNKNOWN_SOURCES = (
+    "The headers are read with one set of options, and the build data names sources "
+    "with others. It does not say which of them belong to the library, so this is a "
+    "risk and not a proven break."
+)
+
+
+def _split_change(old: AbiSnapshot, new: AbiSnapshot, pair: _Pair) -> str:
+    """Whether the sources of the new library alone lay the record out differently,
+    or its layout changed under the options of some sources."""
+    one, two = unit_layouts(old, pair.old_key), unit_layouts(new, pair.new_key)
+    if not two:
+        return ""
+    if not one:
+        return f"its layout now depends on the source: {_by_options(two)}"
+    return "; ".join(
+        f"with {options}, {', '.join(change)}"
+        for options in sorted(one.keys() & two.keys())
+        if (change := layout_change(one[options], two[options]))
+    )

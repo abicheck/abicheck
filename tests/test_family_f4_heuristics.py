@@ -247,9 +247,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # names the SYCL runtime defines.
     # 31: plus the std:: ownership test of dependency_presence (for a record or
     # an alias with no recorded header origin) and template_pattern_arity.
-    # 34: plus compare/guarded_layouts' macros that compilers predefine, those of
-    # an instruction set, and the options (-m, /arch:) that decide them.
-    "platform": 34,
+    # The macros that compilers predefine moved to model/guarded_layout.
+    "platform": 31,
     # 9: main replaced the two fnmatch frozen-namespace matchers with one
     # policy.frozen_namespace helper.
     "user_rule": 9,
