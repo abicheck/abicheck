@@ -112,6 +112,7 @@ def test_the_symbol_table_keeps_quiet_where_the_table_says_so(name, tmp_path) ->
     assert (not seen) == bool(matching(SYMBOLS_KEPT, name)), seen
 
 
+@LINUX_ONLY
 @pytest.mark.parametrize("family", tuple(DRIVERS))
 @pytest.mark.parametrize("name", tuple(n for n in STEPS if _symbols_can_show(n)))
 def test_only_the_stated_symbols_depend_on_inlining(name, family, tmp_path) -> None:

@@ -21,6 +21,7 @@ from abiforge.model.sycl_device_predictions import predictions
 from abiforge.model.sycl_device_space import FAMILIES, Cell, cell_count, cells
 from abiforge.model.sycl_device_states import device
 from abiforge.run import sycl_device_cells, sycl_device_clients, sycl_device_sdk
+from tests._integration_platform import LINUX_ONLY
 
 _KERNEL = "_ZTS1K"
 #: Covered cells of each lane. Raise a floor when a run records more.
@@ -239,12 +240,14 @@ def _judge(family: str, lane: str, out: Path, compiler: str = "") -> None:
 
 
 @pytest.mark.integration
+@LINUX_ONLY
 @pytest.mark.parametrize("family", FAMILIES)
 def test_the_checker_agrees_on_the_libraries(family: str, tmp_path: Path) -> None:
     _judge(family, "binary", tmp_path)
 
 
 @pytest.mark.integration
+@LINUX_ONLY
 @pytest.mark.parametrize("family", ["arguments", "constant"])
 def test_a_header_shows_what_the_library_hides(family: str, tmp_path: Path) -> None:
     _judge(family, "headers", tmp_path)
