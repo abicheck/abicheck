@@ -214,7 +214,7 @@ def clean_probe_caches() -> object:
     for fn in (
         tcs._flags_build,
         tcs.driver_width,
-        tcs.lacks_feature,
+        tcs._rejects,
         tcs.default_cxx11_abi,
         tcs.rejects_flags,
         tcs.predefines,
@@ -224,7 +224,7 @@ def clean_probe_caches() -> object:
     for fn in (
         tcs._flags_build,
         tcs.driver_width,
-        tcs.lacks_feature,
+        tcs._rejects,
         tcs.default_cxx11_abi,
         tcs.rejects_flags,
         tcs.predefines,

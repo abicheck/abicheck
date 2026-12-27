@@ -497,7 +497,7 @@ VARIABLE_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
 # presence in the API.
 
 TYPEDEF_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
-    EditClass("typedef", n, d, _CXX_ONLY if n == "respelled" else None)
+    EditClass("typedef", n, d)
     for n, d in (
         ("retarget_size_change", "the typedef names a type of another size"),
         (
@@ -514,7 +514,8 @@ TYPEDEF_EDIT_CLASSES: tuple[EditClass, ...] = tuple(
         ),
         (
             "respelled",
-            "the typedef becomes an alias-declaration (using) naming the same type",
+            "the typedef is written another way and names the same type (in C++, "
+            "also as an alias-declaration)",
         ),
     )
 )

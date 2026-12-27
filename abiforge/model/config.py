@@ -29,6 +29,7 @@ expectation in ``abiforge.operators``.
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 
 # --- language standards ----------------------------------------------------
@@ -283,6 +284,32 @@ class Flags:
             for f in self.render(tc, lang)
             if f.startswith(("-m32", "-fshort-enums", "-fpack-struct", "-D_GLIBCXX"))
         ]
+
+
+#: What an edit's stated outcome can rest on, and which flags take it away.
+NEEDS: dict[str, tuple[Callable[[Flags], bool], str]] = {
+    "natural_layout": (
+        lambda f: f.pack is None,
+        "the outcome rests on natural alignment, which -fpack-struct removes",
+    ),
+    "int_enum": (
+        lambda f: not f.short_enums,
+        "the outcome rests on an int-sized enum, which -fshort-enums narrows",
+    ),
+    "wide_long": (
+        lambda f: f.bits == 64,
+        "the outcome rests on long being wider than int",
+    ),
+    "x86_64_calls": (
+        lambda f: f.bits == 64,
+        "the outcome rests on the x86-64 calling conventions",
+    ),
+}
+
+
+def unmet(needs: Iterable[str], flags: Flags) -> str | None:
+    """Why a build with *flags* does not show the outcome that *needs* carry."""
+    return next((NEEDS[n][1] for n in needs if not NEEDS[n][0](flags)), None)
 
 
 # --- evidence and platform -------------------------------------------------

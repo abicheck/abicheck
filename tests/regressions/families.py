@@ -824,6 +824,7 @@ _F7 = (
     "abiforge.import_oracle_loader_diagnostic",
     "tests.producer_fact_expectation_assumed_one_producer",
     "tests.export_expectation_assumed_default_visibility",
+    "corpus.pair_that_never_worked_before_the_edit",
     "harness.drives_a_configuration_no_front_end_produces",
     "scanner.position_counter_skips_a_line_kind",
     # Masked by suite-wide shared interpreter state: passed in a full run,

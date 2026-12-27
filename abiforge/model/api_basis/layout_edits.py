@@ -15,6 +15,7 @@ def edit(
     kinds: str = "",
     any_of: str = "",
     verdict_max: str | None = None,
+    needs: tuple[str, ...] = (),
 ) -> ApiEdit:
     old, rebuilt = outcome.split("/")
     return ApiEdit(
@@ -28,6 +29,7 @@ def edit(
         kinds=tuple(kinds.split()),
         any_of=tuple(tuple(group.split("|")) for group in any_of.split()),
         verdict_max=verdict_max,
+        needs=needs,
     )
 
 

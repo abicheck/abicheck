@@ -69,6 +69,8 @@ class Pair:
     #: Statements of ``main`` that add to ``r``, which it prints.
     client: str
     client_decl: str = ""
+    #: Each release's further installed headers, as ``(name, text)``.
+    files: tuple[tuple[tuple[str, str], ...], ...] = ((), ())
 
 
 #: A schema renders the instances of the classes it names.

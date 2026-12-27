@@ -858,7 +858,6 @@
     },
     {
      "kinds": [
-      "public_surface_shrank",
       "struct_field_type_changed"
      ],
      "only_in": "clang",
@@ -2732,7 +2731,6 @@
     {
      "kinds": [
       "func_removed",
-      "public_reachability_changed",
       "public_surface_shrank"
      ],
      "only_in": "castxml",
@@ -3070,16 +3068,6 @@
    ]
   },
   "case55_type_kind_changed": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "typedef_base_changed"
-     ],
-     "only_in": "clang",
-     "reason": "UNEXPLAINED: only clang reports it; root cause not yet traced",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,
@@ -3403,24 +3391,6 @@
    ]
   },
   "case71_inline_namespace_moved": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "func_params_changed"
-     ],
-     "only_in": "castxml",
-     "reason": "TRACED backend limit: castxml emits the implicitly-declared copy/move members of the class as inline members and the clang backend does not, so only castxml sees them take crypto::v2::Context instead of crypto::v1::Context",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    },
-    {
-     "kinds": [
-      "inline_function_removed"
-     ],
-     "only_in": "castxml",
-     "reason": "TRACED: castxml emits the implicit copy/move assignment operators of crypto::v1::Context (_ZN6crypto2v17ContextaSERKS1_) as inline members and the clang backend does not, so only castxml sees them leave with the namespace",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": true,
    "api_break": false,
    "bad_practice": false,
@@ -3446,17 +3416,6 @@
   },
   "case72_covariant_return_changed": {
    "frontend_kind_differences": [
-    {
-     "kinds": [
-      "public_reachability_changed"
-     ],
-     "only_in": "castxml",
-     "modes": [
-      "build-source"
-     ],
-     "reason": "UNEXPLAINED: only castxml reports it; root cause not yet traced",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    },
     {
      "kinds": [
       "unresolved_export_ratio_increased"
@@ -3575,6 +3534,17 @@
    ]
   },
   "case77_detail_templated_base_changed": {
+   "frontend_kind_differences": [
+    {
+     "kinds": [
+      "struct_field_offset_changed",
+      "struct_size_changed"
+     ],
+     "only_in": "clang",
+     "reason": "TRACED spelling limit: v1.h defaults `Task` to `task::classification`, and clang names that instantiation `knn_descriptor<>` while DWARF writes `mylib::knn_descriptor<mylib::task::classification>`, so the DWARF layout findings do not dedup against the header ones; castxml spells the argument",
+     "known_gap": "castxml and clang report different change-kind sets for the same case"
+    }
+   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,
@@ -3642,36 +3612,6 @@
    ]
   },
   "case80_pimpl_shared_to_unique": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "public_surface_shrank"
-     ],
-     "only_in": "castxml",
-     "reason": "UNEXPLAINED: only castxml reports it; root cause not yet traced",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    },
-    {
-     "kinds": [
-      "public_reachability_changed"
-     ],
-     "only_in": "castxml",
-     "modes": [
-      "debug-headers"
-     ],
-     "reason": "UNEXPLAINED: only castxml reports it; root cause not yet traced",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    },
-    {
-     "kinds": [
-      "type_added",
-      "type_removed"
-     ],
-     "only_in": "clang",
-     "reason": "TRACED: clang records the uninstantiated std::shared_ptr / std::unique_ptr template next to the instantiation the class uses, castxml only the instantiation, so the template itself reads as a type removed and one added",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,
@@ -3824,16 +3764,6 @@
    ]
   },
   "case86_tag_struct_renamed": {
-   "frontend_kind_differences": [
-    {
-     "kinds": [
-      "inline_function_removed"
-     ],
-     "only_in": "castxml",
-     "reason": "TRACED backend limit: castxml emits the implicitly-declared copy/move members of the class as inline members and the clang backend does not, so only castxml sees them leave with the instantiation descriptor<brute_force, classification>",
-     "known_gap": "castxml and clang report different change-kind sets for the same case"
-    }
-   ],
    "abi_break": true,
    "api_break": true,
    "bad_practice": false,

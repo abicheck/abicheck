@@ -453,15 +453,14 @@ def test_coverage_counts_the_edit_class_that_ran() -> None:
     [
         ("enum", "scoped_change", set()),
         ("variable", "became_inline", {"tls_initialization_change"}),
-        ("typedef", "respelled", set()),
         ("struct", "no_unique_address_change", set()),
     ],
 )
 def test_a_cxx_only_class_of_a_c_construct_has_no_c_point(
     construct: str, edit: str, others: set[str]
 ) -> None:
-    """C has no scoped enum, inline variable, constinit, alias-declaration or
-    empty member that shares its storage."""
+    """C has no scoped enum, inline variable, constinit or empty
+    member that shares its storage."""
     edits_by_lang = {
         lang: {
             p.edit

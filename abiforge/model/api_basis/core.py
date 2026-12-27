@@ -80,6 +80,11 @@ class ApiEdit:
     verdict_max: str | None = None
     #: The first standard the *edit* needs, when later than the fixture's.
     since: int | None = None
+    #: Conditions of ``NEEDS`` the two outcomes rest on. A build without one of
+    #: them makes another edit of the same text, so no cell judges it there.
+    needs: tuple[str, ...] = ()
+    #: ``EditOp.syntax``: what a compiler of that standard may still lack.
+    syntax: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.old_client not in OLD_CLIENT or self.rebuilt not in REBUILT:
@@ -175,6 +180,19 @@ class Family:
             return text
         return f"#if __cplusplus >= {since}\n{text}\n#endif"
 
+    def client_guard(self, text: str, f: Fixture) -> str:
+        """Client *text* of *f*, withheld where the library has no definition.
+
+        A client newer than its library sees a declaration whose definition the
+        library's own standard left out.
+        """
+        if self.lang == "c++" and f.since > 201103 and f.source and text:
+            text = (
+                "#if !defined EDIT_LIBRARY_STD || "
+                f"EDIT_LIBRARY_STD >= {f.since // 100}\n{text}\n#endif"
+            )
+        return self.guard(text, f.since)
+
     @property
     def _slots(self) -> tuple[str, ...]:
         return tuple(f"@@{self.role(name)}@@" for name in self.fixtures)
@@ -212,8 +230,8 @@ class Family:
                 if f.client
                 else ""
             )
-            body.append(self.guard(block, f.since))
-        decls = [self.guard(f.client_decl, f.since) for f in self.fixtures.values()]
+            body.append(self.client_guard(block, f))
+        decls = [self.client_guard(f.client_decl, f) for f in self.fixtures.values()]
         lines: Iterable[str] = (
             '#include "edit_seed.h"',
             f"#include {stdio}",

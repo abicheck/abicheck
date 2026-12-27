@@ -44,6 +44,7 @@ order) is not in the denominator at all.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass
@@ -62,6 +63,7 @@ from abiforge.model.common_seeds import (
 from abiforge.model.config import (
     EVIDENCE,
     FAMILIES,
+    FEATURES,
     HEADER_BACKENDS,
     STANDARDS,
     Config,
@@ -768,6 +770,21 @@ def seed_constructs(seed: Seed, op: EditOp | None = None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(names))
 
 
+#: Containers whose node handling libstdc++ keeps in its own binary.
+_NODE_CONTAINER = re.compile(r"\bstd::(?:multi)?(?:map|set)\b|\bstd::list\b")
+
+
+def uses_containers(seed: Seed) -> bool:
+    """Whether *seed*'s own code uses a node-based standard container."""
+    return _spells(seed, _NODE_CONTAINER)
+
+
+def _spells(seed: Seed, pattern: re.Pattern[str]) -> bool:
+    texts = [*seed.header_template, *seed.source_template]
+    texts += [text for pair in seed.roles.values() for text in pair]
+    return any(pattern.search(text) for text in texts)
+
+
 def seed_flags_conflict(
     seed: Seed, flags: Flags, op: EditOp | None = None
 ) -> str | None:
@@ -785,6 +802,38 @@ def seed_flags_conflict(
             why = CONSTRUCT_CONFIG_CONFLICTS.get((con, cfg))
             if why is not None:
                 return why
+    if flags.pack is not None and uses_containers(seed):
+        return (
+            "-fpack-struct moves the members of a standard container's nodes, "
+            "which the installed libstdc++ links at their own offsets"
+        )
+    return None
+
+
+def consumer_conflict(
+    seed: Seed, config: Config, consumer: ResolvedConsumer, op: EditOp | None = None
+) -> str | None:
+    """Why *consumer* cannot use the library of *config* whatever the edit."""
+    ours, theirs = config.flags, consumer.flags
+    packed = ours.pack is not None or theirs.pack is not None
+    enums = _spells(seed, re.compile(r"\benum\b")) or any(
+        c.startswith("enum") for c in seed_constructs(seed, op)
+    )
+    if packed and enums and ours.short_enums != theirs.short_enums:
+        return (
+            "the library and the consumer give an enum different sizes, and "
+            "-fpack-struct leaves no padding to absorb the difference"
+        )
+    if (
+        theirs.bits == 32
+        and "coroutine" in seed_constructs(seed, op)
+        and min(config.std.year, consumer.std.year) >= FEATURES["coroutines"]["c++"]
+        and (config.producer.family == "gcc") != (consumer.toolchain.family == "gcc")
+    ):
+        return (
+            "gcc and clang place a coroutine's promise at different offsets of "
+            "its frame on i386"
+        )
     return None
 
 
@@ -894,6 +943,8 @@ __all__ = [
     "cell_points",
     "config_features",
     "seed_flags_conflict",
+    "consumer_conflict",
+    "uses_containers",
     "seed_constructs",
     "coverage",
     "feasible_points",

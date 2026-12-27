@@ -727,7 +727,7 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
     conflicts = {("std_string", "packed"), ("std_string", "short_enums")}
     # Edits C has no spelling for (written out, not read from the model):
     # overloads, default arguments, exception specifications and language
-    # linkage; scoped enums; inline variables; alias-declarations; constexpr
+    # linkage; scoped enums; inline variables; constexpr
     # functions (C23 has constexpr objects only); immediate functions, function
     # objects, deduced results, ABI tags, shared empty members and constinit.
     cxx_only_edits = {
@@ -738,7 +738,6 @@ def test_infeasibility_matches_an_independent_oracle_exhaustively() -> None:
         ("enum", "scoped_change"),
         ("enum_fixed_underlying", "scoped_change"),
         ("variable", "became_inline"),
-        ("typedef", "respelled"),
         ("inline_function", "constexpr_added"),
         ("inline_function", "constexpr_removed"),
         ("callback", "callback_noexcept_change"),
@@ -959,13 +958,15 @@ def test_a_rebuild_cell_counts_the_flag_it_rebuilds_with() -> None:
 
 
 def test_the_generator_refuses_what_the_space_calls_a_conflict() -> None:
-    # One rule, read by both: a seed containing std::string is refused when
+    # One rule, read by both: a seed containing std::string, or packed nodes of
+    # a standard container, is refused when
     # built (seed_conflict) or consumed (pair_blocked) under -fpack-struct or
     # -fshort-enums, whatever the edited role.
     from abiforge.run.cells import pair_blocked
 
     for seed in SEEDS:
         has_string = "std_string" in space.seed_constructs(seed)
+        has_nodes = space.uses_containers(seed)
         std = STANDARD_BY_NAME["c++17" if seed.lang == "c++" else "c17"]
         op = next(
             edit
@@ -973,20 +974,18 @@ def test_the_generator_refuses_what_the_space_calls_a_conflict() -> None:
             if edit.applies_to(seed) and not edit.features and edit.standard_ok(std)
         )
         for flags in (Flags(), Flags(pack=1), Flags(short_enums=True), Flags(opt="O2")):
-            bad = flags.pack is not None or flags.short_enums
-            build = Config(std=std, producer=GCC, flags=flags)
-            assert (seed_conflict(seed, build) is not None) is (has_string and bad), (
-                seed.name,
-                flags,
+            packed = flags.pack is not None
+            bad = (has_string and (packed or flags.short_enums)) or (
+                has_nodes and packed
             )
+            build = Config(std=std, producer=GCC, flags=flags)
+            assert (seed_conflict(seed, build) is not None) is bad, (seed.name, flags)
             consumed = Config(std=std, producer=GCC, consumers=(Consumer(flags=flags),))
             (consumer,) = consumed.consumer_set
             blocked = pair_blocked(op, seed, consumed, consumer)
             refused = blocked is not None and blocked[0] == "infeasible"
-            assert refused is (has_string and bad), (seed.name, flags, blocked)
-            assert (space.seed_flags_conflict(seed, flags) is not None) is (
-                has_string and bad
-            )
+            assert refused is bad, (seed.name, flags, blocked)
+            assert (space.seed_flags_conflict(seed, flags) is not None) is bad
 
 
 def test_space_report_against_a_hand_counted_space() -> None:

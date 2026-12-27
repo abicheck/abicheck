@@ -219,6 +219,9 @@ _LOADER = re.compile(
     r"|error while loading shared libraries|runtime does not come first"
 )
 _LOADER_STEPS = frozenset({"load-image", "bind-symbol"})
+# Kinds whose symbol stays: the loader binds it without a word, to another
+# definition, so the failed step shows only in what the client computes.
+_BINDS_ANOTHER = frozenset({"SYMBOL_REBOUND"})
 
 
 def unexplained_failures(kinds: Iterable[str], signals: Iterable[str]) -> list[str]:
@@ -231,17 +234,17 @@ def unexplained_failures(kinds: Iterable[str], signals: Iterable[str]) -> list[s
     failed step. A report without breaking kinds declares nothing and is
     the verdict's business.
     """
+    kinds = frozenset(kinds)
     steps = {step for kind in kinds for step in consumer_operations(kind)}
     if not steps:
         return []
+    past_loader = steps if kinds & _BINDS_ANOTHER else steps - _LOADER_STEPS
     return [
         signal
         for signal in signals
         if signal.startswith("run ")
         and ": loader diagnostics" not in signal
-        and not (
-            steps & _LOADER_STEPS if _LOADER.search(signal) else steps - _LOADER_STEPS
-        )
+        and not (steps & _LOADER_STEPS if _LOADER.search(signal) else past_loader)
     ]
 
 

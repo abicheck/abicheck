@@ -247,7 +247,7 @@ def _edit(
     source: str | None = None,
     kinds: str = "",
     any_of: tuple[str, ...] = (),
-    **more: str,
+    **more: object,
 ) -> ApiEdit:
     return ApiEdit(
         name,
@@ -393,6 +393,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "struct LaTicket { explicit LaTicket(int v) : id(v) {} "
         "LaTicket(const LaTicket &) = default; int id; };\nLaTicket la_issue(int v);",
         any_of=("VALUE_ABI_TRAIT_CHANGED STRUCT_RETURN_CONVENTION_CHANGED",),
+        needs=("x86_64_calls",),
     ),
     _edit(
         "deleted_overload_defined",
@@ -490,6 +491,7 @@ EDITS: tuple[ApiEdit, ...] = (
         "int LaCursor::peek(this const LaCursor &self, int by) "
         "{ return self.at + by; }",
         kinds="FUNC_REMOVED",
+        syntax=("explicit_object_parameter",),
     ),
     _edit(
         "constinit_dropped_from_tls",

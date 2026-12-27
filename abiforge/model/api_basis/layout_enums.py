@@ -201,6 +201,7 @@ EDITS += (
         "packed makes the implied type the smallest that fits, one byte here",
         _enum_text("enum", "enum __attribute__((packed)) LyTone"),
         any_of="ENUM_UNDERLYING_SIZE_CHANGED",
+        needs=("int_enum",),
     ),
     edit(
         "dispatched_fixed_enum_narrowed",
@@ -228,6 +229,7 @@ EDITS += (
         "[dcl.enum]/11: a scoped enumerator is not visible outside its enum",
         _enum_text("enum", "enum class LyTone", spell="LyTone::"),
         "ENUM_BECAME_SCOPED",
+        needs=("int_enum",),
     ),
     edit(
         "dispatched_fixed_enum_became_scoped",
