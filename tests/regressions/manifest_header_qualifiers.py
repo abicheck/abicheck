@@ -140,6 +140,7 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "tests/test_implicit_member_offers.py",
             "tests/test_trivial_copy_use.py",
             "tests/test_aggregate_initialization.py",
+            "tests/test_i386_value_parameters.py",
         ),
         public_surfaces=("cli",),
         axes={
@@ -154,6 +155,7 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "delete[]",
             ),
             "oracle": ("client compile", "allocation size", "old client run"),
+            "target": ("x86-64", "i386"),
             "edit": ("spelling", "first use", "inline namespace", "other member"),
         },
     ),

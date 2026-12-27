@@ -300,6 +300,10 @@ NEEDS: dict[str, tuple[Callable[[Flags], bool], str]] = {
         lambda f: f.bits == 64,
         "the outcome rests on long being wider than int",
     ),
+    "size_t_is_long": (
+        lambda f: f.bits == 64,
+        "the outcome rests on size_t being unsigned long",
+    ),
     "x86_64_calls": (
         lambda f: f.bits == 64,
         "the outcome rests on the x86-64 calling conventions",

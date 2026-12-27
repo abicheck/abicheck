@@ -26,12 +26,23 @@ static std::string q(const char *p) {
     default:if(c<32){char b[8];snprintf(b,sizeof(b),"\\u%04x",c);s+=b;}else s+=c;}
   } return s+"\"";
 }
-static std::string spelled(tree t) {
+static std::string printed(tree t) {
 #ifdef GCC_CPP
   if(TYPE_P(t)) return type_as_string(t,TFF_SCOPE | TFF_NO_OMIT_DEFAULT_TEMPLATE_ARGUMENTS);
 #endif
   char *buf=nullptr; size_t n=0; FILE *f=open_memstream(&buf,&n);
   print_generic_expr(f,t,TDF_NONE); fclose(f); std::string s(buf,n);free(buf);return s;
+}
+// GCC prints the record behind an array va_list (`__va_list_tag` on x86-64)
+// without its name: a parameter reads as ` *`, which no detector can compare.
+static std::string spelled(tree t) {
+  std::string text=printed(t);
+  if(!TYPE_P(t)||!va_list_type_node||TREE_CODE(va_list_type_node)!=ARRAY_TYPE)return text;
+  tree base=t;while(POINTER_TYPE_P(base)||TREE_CODE(base)==ARRAY_TYPE)base=TREE_TYPE(base);
+  if(TYPE_MAIN_VARIANT(base)!=TYPE_MAIN_VARIANT(TREE_TYPE(va_list_type_node))||text.find("va_list")!=std::string::npos)return text;
+  size_t at=text.find_first_of("*[&(");if(at==std::string::npos)at=text.size();
+  while(at&&text[at-1]==' ')at--;
+  return (at?text.substr(0,at)+" ":"")+"__va_list_tag"+text.substr(at);
 }
 #ifdef GCC_CPP
 // TREE_PURPOSE belongs to noexcept expressions. A dynamic throw list
@@ -341,6 +352,7 @@ static void type(void *data,void *) {
     fprintf(out,",\"data_size_bits\":%s",number(CLASSTYPE_SIZE(t)).c_str());
   if(TREE_CODE(t)==RECORD_TYPE && TYPE_LANG_SPECIFIC(t) && !dependent_type_p(t)) {
     fprintf(out,",\"standard_layout\":%s,\"trivially_copyable\":%s,\"abstract\":%s,\"final\":%s",CLASSTYPE_NON_STD_LAYOUT(t)?"false":"true",trivially_copyable_p(t)?"true":"false",ABSTRACT_CLASS_TYPE_P(t)?"true":"false",CLASSTYPE_FINAL(t)?"true":"false");
+    fprintf(out,",\"aggregate\":%s",CP_AGGREGATE_TYPE_P(t)&&!TYPE_HAS_USER_CONSTRUCTOR(t)?"true":"false");
     /* GCC passes a TREE_ADDRESSABLE class by invisible reference: the
        Itanium "non-trivial for the purposes of calls" rule. */
     if(COMPLETE_TYPE_P(t)) fprintf(out,",\"trivial_for_calls\":%s",TREE_ADDRESSABLE(t)?"false":"true");

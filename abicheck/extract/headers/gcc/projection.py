@@ -40,6 +40,7 @@ from .acquisition import HeaderScope
 from .contracts import (
     attributes,
     clean,
+    designator_order,
     leaf,
     qualified,
     scope,
@@ -338,6 +339,7 @@ def project(
                 is_standard_layout=r.get("standard_layout"),
                 is_trivially_copyable=r.get("trivially_copyable"),
                 trivial_for_calls=None if dependent else r.get("trivial_for_calls"),
+                cxx_designator_order=designator_order(r),
                 is_final=r.get("final"),
                 is_abstract=r.get("abstract"),
                 is_template_pattern=dependent,
@@ -406,6 +408,8 @@ def project(
                 if p.get("implicit_this") or p.get("artificial"):
                     continue
                 t = clean(p["type"])
+                if p.get("va_list") and "va_list" not in t:
+                    t = "va_list"  # a pointer typedef, printed as its target
                 kind = ParamKind(p["param_kind"])
                 params.append(
                     Param(

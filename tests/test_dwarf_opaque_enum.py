@@ -133,11 +133,50 @@ def test_a_hidden_enum_is_no_abi_break(
     assert report["verdict"] == "API_BREAK"
 
 
+EMPTY = "enum class E : int {};"
+#: One side's units, and whether its debug information lists the enumerators.
+_SIDES = {
+    "listed": ((DEFINED, DEFINED), True),
+    "one unit": ((OPAQUE, DEFINED), True),
+    "declared": ((OPAQUE, OPAQUE), False),
+    "emptied": ((EMPTY, EMPTY), True),
+}
+
+
 @pytest.mark.integration
-@pytest.mark.known_gap_canary
 @pytest.mark.skipif(sys.platform != "linux", reason="ELF and DWARF")
 @pytest.mark.parametrize("compiler", ["g++", "clang++"])
-def test_unobserved_enumerators_read_as_removed(tmp_path: Path, compiler: str) -> None:
-    """Known gap: a declaration does not say that the enumerators are gone."""
-    gone = _enumerators_gone(tmp_path, compiler, (OPAQUE, OPAQUE))
-    assert gone == {"E::A", "E::B", "E::C"}
+@pytest.mark.parametrize("stored", [False, True], ids=["live", "stored"])
+def test_enumerators_are_compared_only_where_both_sides_list_them(
+    tmp_path: Path, compiler: str, stored: bool
+) -> None:
+    """A declaration does not say that the enumerators are gone, or new."""
+    if shutil.which(compiler) is None:
+        pytest.skip(f"requires {compiler}")
+    runner, operands = CliRunner(), {}
+    for name, (units, _) in _SIDES.items():
+        slug = name.replace(" ", "")
+        operands[name] = _library(tmp_path, compiler, slug, units)
+        if stored:
+            dump = str(tmp_path / f"{slug}.json")
+            done = runner.invoke(main, ["dump", operands[name], "-o", dump])
+            assert done.exit_code == 0, done.output
+            operands[name] = dump
+    out = tmp_path / "r.json"
+    for old, new in product(_SIDES, repeat=2):
+        runner.invoke(
+            main, ["compare", operands[old], operands[new], "-o", f"json={out}"]
+        )
+        report = json.loads(out.read_text(encoding="utf-8"))
+        about = {c["kind"] for c in report["changes"] if c["symbol"].startswith("E")}
+        seen = _SIDES[old][1] and _SIDES[new][1]
+        full = {"listed", "one unit"}
+        expected = set()
+        if seen and (old in full) != (new in full):
+            expected = {"enum_member_removed" if old in full else "enum_member_added"}
+        elif not seen and old in full:
+            expected = {"layout_unverifiable"}
+        assert about == expected, (old, new, report["changes"])
+        assert (report["verdict"] == "BREAKING") is (
+            expected == {"enum_member_removed"}
+        )

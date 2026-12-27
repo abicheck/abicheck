@@ -21,20 +21,30 @@ _Declared = RecordType | EnumType
 __all__ = ["hidden_definition_compared", "not_compared"]
 
 
-def not_compared(name: str, old: _Declared, new: _Declared) -> Change:
-    """The finding that a hidden definition may have changed unseen."""
+def not_compared(
+    name: str, old: _Declared, new: _Declared, *, debug_only: bool = False
+) -> Change:
+    """The finding that a hidden definition may have changed unseen.
+
+    *debug_only*: no header was read, and the new debug information only
+    declares the type."""
     held, risk = (
         ("values", "the library may have renumbered them")
         if isinstance(new, EnumType)
         else ("size and offsets", "the library may have changed them")
+    )
+    cause = (
+        "the new debug information only declares the type"
+        if debug_only
+        else "the new header only declares the type, and no debug information on "
+        "both sides defines it"
     )
     return make_change(
         ChangeKind.LAYOUT_UNVERIFIABLE,
         symbol=name,
         name=name,
         description=(
-            f"'{name}' {held} could not be verified: the new header only declares "
-            "the type, and no debug information on both sides defines it. A built "
+            f"'{name}' {held} could not be verified: {cause}. A built "
             f"client keeps the old {held}, and {risk}. Rebuild both with debug "
             "info to confirm."
         ),

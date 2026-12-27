@@ -1209,6 +1209,7 @@ def _data_steps() -> list[Step]:
             constructs=("typedef",),
             edit_classes=("typedef/retarget_same_size",),
             fixture="c_alias_alignment",
+            needs=("natural_layout",),
         ),
     ]
     for kind, decl, init in (
@@ -1422,6 +1423,7 @@ def _return_steps() -> list[Step]:
                 "changes type. Parameter names are not part of either",
                 kinds=("FUNC_RETURN_CHANGED",),
                 sibling=f"{fixture}_renamed",
+                needs=("x86_64_calls",),
                 edit_classes=("function/return_retyped",),
                 fixture=fixture,
                 point={"parameters": name},
