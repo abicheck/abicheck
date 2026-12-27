@@ -41,7 +41,12 @@ from abicheck.model import AbiSnapshot, RecordType, TypeField
 from abicheck.model.identity import Namespace, entity_id_for_type
 
 
-def _snap(version: str, records: dict[str, tuple[str, str]]) -> AbiSnapshot:
+def _snap(
+    version: str,
+    records: dict[str, tuple[str, str]],
+    alignment: int | None = None,
+    debug: bool = True,
+) -> AbiSnapshot:
     """A header + debug snapshot of ``{qualified name: (field, field)}``."""
     types = []
     structs = {}
@@ -53,6 +58,7 @@ def _snap(version: str, records: dict[str, tuple[str, str]]) -> AbiSnapshot:
                 qualified_name=qualified if scope else None,
                 kind="struct",
                 size_bits=64,
+                alignment_bits=alignment,
                 fields=[
                     TypeField(name=n, type="int", offset_bits=32 * i)
                     for i, n in enumerate(fields)
@@ -75,7 +81,7 @@ def _snap(version: str, records: dict[str, tuple[str, str]]) -> AbiSnapshot:
         version=version,
         types=types,
         from_headers=True,
-        dwarf=DwarfMetadata(has_dwarf=True, structs=structs),
+        dwarf=DwarfMetadata(has_dwarf=True, structs=structs) if debug else None,
     )
 
 
@@ -83,6 +89,8 @@ RENAME = (("a", "verbosity"), ("a", "log_level"), ChangeKind.FIELD_RENAMED)
 RESERVED = (("a", "_reserved1"), ("a", "log_level"), ChangeKind.USED_RESERVED_FIELD)
 
 
+@pytest.mark.parametrize("debug", [True, False])
+@pytest.mark.parametrize("alignment", [None, 32])
 @pytest.mark.parametrize(("before", "after", "kind"), [RENAME, RESERVED])
 @pytest.mark.parametrize(
     ("edited", "untouched"),
@@ -106,11 +114,12 @@ def test_one_finding_per_edited_record(
     kind: ChangeKind,
     edited: list[str],
     untouched: list[str],
+    alignment: int | None,
+    debug: bool,
 ) -> None:
-    old = _snap("1", dict.fromkeys(edited + untouched, before))
-    new = _snap(
-        "2", {**dict.fromkeys(edited, after), **dict.fromkeys(untouched, before)}
-    )
+    old = _snap("1", dict.fromkeys(edited + untouched, before), alignment, debug)
+    records = {**dict.fromkeys(edited, after), **dict.fromkeys(untouched, before)}
+    new = _snap("2", records, alignment, debug)
     found = [
         c
         for c in compare(old, new, scope_to_public_surface=False).changes
