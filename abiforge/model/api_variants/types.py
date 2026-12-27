@@ -242,8 +242,9 @@ _ALL = (
     VType(
         "memobj",
         "int VHas::*{}",
-        "&VHas::v",
-        "(v_has.*{} == 7)",
+        # Not the first member: that one's offset is zero, as empty memory is.
+        "&VHas::w",
+        "(v_has.*{} == 9)",
         _HAS,
         _HASD,
         c="",
@@ -285,8 +286,9 @@ _ALL = (
     VType(
         "small",
         "struct VSmall {}",
-        "{7, 7}",
-        "({}.b == 7)",
+        # Two values: a client that reads the wrong member must see it.
+        "{7, 9}",
+        "({}.b == 9)",
         "struct VSmall { int a; int b; };",
         size=8,
         align=4,

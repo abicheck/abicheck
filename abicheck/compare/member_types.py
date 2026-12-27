@@ -29,6 +29,7 @@ from ..model.entities import TypeField
 from ..model.execution_cache import memoized_property
 from ..model.fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
 from .nameless_spelling import is_nameless
+from .short_names import RenamedTypes
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -254,6 +255,7 @@ class MemberTypes:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self.snapshots = old, new
         self.old, self.new = _Side(old), _Side(new)
+        self.renamed = RenamedTypes(old, new)
 
     def within(self, before: RecordType, after: RecordType) -> SameType:
         """:meth:`same` for members of *before* and *after*, which also reads

@@ -113,6 +113,29 @@ def test_a_nested_class_the_header_never_completes(
     assert not kinds[False]
 
 
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
+@pytest.mark.skipif(not shutil.which("g++"), reason="needs g++")
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.parametrize("edit", EDITS)
+@pytest.mark.parametrize("result", ["{}", "{} *", "const {} &"])
+def test_a_class_only_signatures_name_is_judged_by_its_layout(
+    tmp_path: Path, result: str, edit: str, frontend: str
+) -> None:
+    """As above with no member of the type: clang lists no member of the class
+    then, and its template says which ones the layout is of."""
+    around, spelling = HOSTS["member"]
+    for side, rec in (("old", _OLD), ("new", EDITS[edit])):
+        where = tmp_path / side
+        where.mkdir()
+        header = around.format(rec=rec)
+        (where / "api.h").write_text(f"{header}\n{result.format(spelling)} make();\n")
+        build(where, "extern int anchor; int anchor = 1;")
+    moved = _layout(tmp_path / "old", spelling) != _layout(tmp_path / "new", spelling)
+    found = compare(tmp_path, frontend=frontend)
+    assert bool(_LAYOUT_BREAKS & found.keys()) == moved, found
+
+
 def _record(name: str, *fields: tuple[str, str], size: int | None = None) -> RecordType:
     return RecordType(
         name=name.rsplit("::", 1)[-1],

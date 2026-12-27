@@ -377,7 +377,7 @@ def _diff_type_pair(
     changes += without_named_inline_members(
         members, t_old, t_new, *member_types.snapshots
     )
-    changes.extend(_diff_type_bases(name, t_old, t_new))
+    changes.extend(_diff_bases(name, t_old, t_new, member_types.renamed.one_type))
     changes.extend(
         _diff_type_vtable(
             name,
@@ -821,11 +821,6 @@ def _diff_type_field_pair(
             )
         )
     return changes
-
-
-def _diff_type_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
-    """Delegation-only facade -- see :func:`~.compare.base_class_diff.diff_bases`."""
-    return _diff_bases(name, t_old, t_new)
 
 
 @registry.detector("enums")
