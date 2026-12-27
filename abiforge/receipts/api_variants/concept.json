@@ -1,18 +1,55 @@
 {
- "concept/concept_relaxed": {
-  "digest": "9913f11d64e8034d",
+ "concept/concept_added": {
+  "digest": "427a87ea9e1ed9cb",
   "instances": 3,
   "measured": [
-   "concept/concept_relaxed,-,constraint_admits_more,-,inline_namespace,-,c++26"
+   "concept/concept_added,-,concept_declared,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "concept/concept_relaxed": {
+  "digest": "11dcee53df8d34fb",
+  "instances": 3,
+  "open": {}
+ },
+ "concept/concept_removed": {
+  "digest": "6c4c0ed60b91a5f8",
+  "instances": 3,
+  "measured": [
+   "concept/concept_removed,-,concept_withdrawn,-,global,-,c++20",
+   "concept/concept_removed,-,concept_withdrawn,-,namespace,-,c++23"
   ],
   "open": {}
  },
  "concept/concept_tightened": {
-  "digest": "783297d24f76460c",
+  "digest": "5380a4572bfd2679",
   "instances": 3,
   "measured": [
-   "concept/concept_tightened,-,concept_excludes_client_type,-,namespace,-,c++23"
+   "concept/concept_tightened,-,concept_excludes_client_type,-,namespace,-,c++23",
+   "concept/concept_tightened,-,concept_excludes_client_type,-,inline_namespace,-,c++26"
   ],
+  "open": {}
+ },
+ "concept/constraint_added": {
+  "digest": "d407b1ae334594d2",
+  "instances": 3,
+  "measured": [
+   "concept/constraint_added,-,class_constraint_added,-,global,-,c++20",
+   "concept/constraint_added,-,class_constraint_added,-,namespace,-,c++23"
+  ],
+  "open": {}
+ },
+ "concept/member_constraint_added": {
+  "digest": "e4500e57a4c67507",
+  "instances": 3,
+  "measured": [
+   "concept/member_constraint_added,-,member_constraint_added,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "concept/member_constraint_removed": {
+  "digest": "2f683180d5fa702f",
+  "instances": 3,
   "open": {}
  }
 }

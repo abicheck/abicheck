@@ -1,27 +1,51 @@
 {
- "inline_namespace/inline_namespace_removed": {
-  "digest": "0f72425851f6e1c4",
+ "inline_namespace/inline_namespace_added": {
+  "digest": "7191a88c9e7cbb18",
   "instances": 6,
   "measured": [
-   "inline_namespace/inline_namespace_removed,-,function_left_inline_namespace,-,namespace,-,c++23",
-   "inline_namespace/inline_namespace_removed,-,function_left_inline_namespace,-,inline_namespace,-,c++26"
+   "inline_namespace/inline_namespace_added,-,function_entered_inline_namespace,-,namespace,-,c++14",
+   "inline_namespace/inline_namespace_added,-,function_entered_inline_namespace,-,global,-,c++20",
+   "inline_namespace/inline_namespace_added,-,function_entered_inline_namespace,-,namespace,-,c++23",
+   "inline_namespace/inline_namespace_added,-,function_entered_inline_namespace,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "inline_namespace/inline_namespace_bumped": {
+  "digest": "dd7fc4189f9eabe9",
+  "instances": 6,
+  "open": {}
+ },
+ "inline_namespace/inline_namespace_removed": {
+  "digest": "3a5d85d1a133a97d",
+  "instances": 6,
+  "measured": [
+   "inline_namespace/inline_namespace_removed,-,function_left_inline_namespace,-,global,-,c++11",
+   "inline_namespace/inline_namespace_removed,-,function_left_inline_namespace,-,namespace,-,c++14",
+   "inline_namespace/inline_namespace_removed,-,function_left_inline_namespace,-,inline_namespace,-,c++17"
   ],
   "open": {}
  },
  "inline_namespace/namespace_lost_inline": {
-  "digest": "136a7258ee7020be",
+  "digest": "59c325f696b10f80",
   "instances": 6,
   "measured": [
-   "inline_namespace/namespace_lost_inline,-,versioned_namespace_not_inline,-,namespace,-,c++23"
+   "inline_namespace/namespace_lost_inline,-,versioned_namespace_not_inline,-,namespace,-,c++14",
+   "inline_namespace/namespace_lost_inline,-,versioned_namespace_not_inline,-,inline_namespace,-,c++17",
+   "inline_namespace/namespace_lost_inline,-,versioned_namespace_not_inline,-,global,-,c++20",
+   "inline_namespace/namespace_lost_inline,-,versioned_namespace_not_inline,-,namespace,-,c++23",
+   "inline_namespace/namespace_lost_inline,-,versioned_namespace_not_inline,-,inline_namespace,-,c++26"
   ],
   "open": {}
  },
  "inline_namespace/old_version_kept": {
-  "digest": "d2d2b1798b116865",
+  "digest": "ebef4fb6e0f8ad7c",
   "instances": 6,
   "measured": [
    "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,global,-,c++11",
-   "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,inline_namespace,-,c++17"
+   "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,namespace,-,c++14",
+   "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,global,-,c++20",
+   "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,namespace,-,c++23",
+   "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,inline_namespace,-,c++26"
   ],
   "open": {}
  }

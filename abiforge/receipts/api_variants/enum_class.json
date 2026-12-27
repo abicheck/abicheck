@@ -1,41 +1,134 @@
 {
  "enum_class/became_opaque": {
-  "digest": "683ea839c39ad4b5",
+  "digest": "9a6199084d1f11b8",
   "instances": 6,
   "measured": [
-   "enum_class/became_opaque,-,dispatched_scoped_enum_became_opaque,-,namespace,-,c++23"
+   "enum_class/became_opaque,-,dispatched_scoped_enum_became_opaque,-,namespace,-,c++14",
+   "enum_class/became_opaque,-,dispatched_scoped_enum_became_opaque,-,inline_namespace,-,c++17",
+   "enum_class/became_opaque,-,dispatched_scoped_enum_became_opaque,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "enum_class/enum_added": {
+  "digest": "f1028d0fdf889b7e",
+  "instances": 6,
+  "measured": [
+   "enum_class/enum_added,-,enum_class_added,-,global,-,c++11",
+   "enum_class/enum_added,-,enum_class_added,-,inline_namespace,-,c++17",
+   "enum_class/enum_added,-,enum_class_added,-,namespace,-,c++23",
+   "enum_class/enum_added,-,enum_class_added,-,inline_namespace,-,c++26"
   ],
   "open": {}
  },
  "enum_class/enum_removed": {
-  "digest": "addb6fe7d7e9a20e",
+  "digest": "e0c7852e2f0e8dd6",
   "instances": 6,
   "measured": [
-   "enum_class/enum_removed,-,used_scoped_enum_removed,-,namespace,-,c++23"
+   "enum_class/enum_removed,-,used_scoped_enum_removed,-,namespace,-,c++14",
+   "enum_class/enum_removed,-,used_scoped_enum_removed,-,inline_namespace,-,c++17",
+   "enum_class/enum_removed,-,used_scoped_enum_removed,-,global,-,c++20",
+   "enum_class/enum_removed,-,used_scoped_enum_removed,-,namespace,-,c++23",
+   "enum_class/enum_removed,-,used_scoped_enum_removed,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "enum_class/enumerator_alias_added": {
+  "digest": "2a1aa6a56a305c3f",
+  "instances": 6,
+  "measured": [
+   "enum_class/enumerator_alias_added,-,dispatched_scoped_enum_enumerator_alias_added,-,namespace,-,c++14",
+   "enum_class/enumerator_alias_added,-,dispatched_scoped_enum_enumerator_alias_added,-,inline_namespace,-,c++17",
+   "enum_class/enumerator_alias_added,-,dispatched_scoped_enum_enumerator_alias_added,-,global,-,c++20",
+   "enum_class/enumerator_alias_added,-,dispatched_scoped_enum_enumerator_alias_added,-,namespace,-,c++23",
+   "enum_class/enumerator_alias_added,-,dispatched_scoped_enum_enumerator_alias_added,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "enum_class/enumerator_appended": {
+  "digest": "3ba0257c39b7cdec",
+  "instances": 6,
+  "measured": [
+   "enum_class/enumerator_appended,-,dispatched_scoped_enum_enumerator_appended,-,namespace,-,c++14",
+   "enum_class/enumerator_appended,-,dispatched_scoped_enum_enumerator_appended,-,inline_namespace,-,c++26"
   ],
   "open": {}
  },
  "enum_class/enumerator_inserted": {
-  "digest": "196f803464da1e23",
+  "digest": "7806cb3eb56ebe46",
   "instances": 6,
   "measured": [
-   "enum_class/enumerator_inserted,-,dispatched_scoped_enum_enumerator_inserted,-,inline_namespace,-,c++26"
+   "enum_class/enumerator_inserted,-,dispatched_scoped_enum_enumerator_inserted,-,global,-,c++11",
+   "enum_class/enumerator_inserted,-,dispatched_scoped_enum_enumerator_inserted,-,namespace,-,c++14",
+   "enum_class/enumerator_inserted,-,dispatched_scoped_enum_enumerator_inserted,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "enum_class/enumerator_removed": {
+  "digest": "367817596dd944ee",
+  "instances": 6,
+  "measured": [
+   "enum_class/enumerator_removed,-,dispatched_scoped_enum_enumerator_removed,-,global,-,c++11",
+   "enum_class/enumerator_removed,-,dispatched_scoped_enum_enumerator_removed,-,inline_namespace,-,c++17",
+   "enum_class/enumerator_removed,-,dispatched_scoped_enum_enumerator_removed,-,global,-,c++20",
+   "enum_class/enumerator_removed,-,dispatched_scoped_enum_enumerator_removed,-,namespace,-,c++23",
+   "enum_class/enumerator_removed,-,dispatched_scoped_enum_enumerator_removed,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "enum_class/enumerator_renamed": {
+  "digest": "cbc98ee5edd1a997",
+  "instances": 6,
+  "measured": [
+   "enum_class/enumerator_renamed,-,dispatched_scoped_enum_enumerator_renamed,-,global,-,c++11",
+   "enum_class/enumerator_renamed,-,dispatched_scoped_enum_enumerator_renamed,-,namespace,-,c++14",
+   "enum_class/enumerator_renamed,-,dispatched_scoped_enum_enumerator_renamed,-,inline_namespace,-,c++17",
+   "enum_class/enumerator_renamed,-,dispatched_scoped_enum_enumerator_renamed,-,namespace,-,c++23",
+   "enum_class/enumerator_renamed,-,dispatched_scoped_enum_enumerator_renamed,-,inline_namespace,-,c++26"
   ],
   "open": {}
  },
  "enum_class/enumerator_value_changed": {
-  "digest": "95a3330706084ca1",
+  "digest": "686562234f299af5",
   "instances": 6,
   "measured": [
-   "enum_class/enumerator_value_changed,-,dispatched_scoped_enum_enumerator_value_changed,-,inline_namespace,-,c++26"
+   "enum_class/enumerator_value_changed,-,dispatched_scoped_enum_enumerator_value_changed,-,global,-,c++11",
+   "enum_class/enumerator_value_changed,-,dispatched_scoped_enum_enumerator_value_changed,-,global,-,c++20",
+   "enum_class/enumerator_value_changed,-,dispatched_scoped_enum_enumerator_value_changed,-,namespace,-,c++23"
   ],
   "open": {}
  },
  "enum_class/enumerator_values_swapped": {
-  "digest": "07d24de276a92dfc",
+  "digest": "dcf49fd5ae647864",
   "instances": 6,
   "measured": [
+   "enum_class/enumerator_values_swapped,-,dispatched_scoped_enum_enumerator_values_swapped,-,global,-,c++11",
+   "enum_class/enumerator_values_swapped,-,dispatched_scoped_enum_enumerator_values_swapped,-,namespace,-,c++14",
+   "enum_class/enumerator_values_swapped,-,dispatched_scoped_enum_enumerator_values_swapped,-,inline_namespace,-,c++17",
    "enum_class/enumerator_values_swapped,-,dispatched_scoped_enum_enumerator_values_swapped,-,global,-,c++20"
+  ],
+  "open": {}
+ },
+ "enum_class/scoped_change": {
+  "digest": "d2c1599dae40665a",
+  "instances": 6,
+  "measured": [
+   "enum_class/scoped_change,-,dispatched_scoped_enum_became_plain,-,global,-,c++11",
+   "enum_class/scoped_change,-,dispatched_scoped_enum_became_plain,-,inline_namespace,-,c++17",
+   "enum_class/scoped_change,-,dispatched_scoped_enum_became_plain,-,global,-,c++20",
+   "enum_class/scoped_change,-,dispatched_scoped_enum_became_plain,-,namespace,-,c++23",
+   "enum_class/scoped_change,-,dispatched_scoped_enum_became_plain,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "enum_class/underlying_type_change": {
+  "digest": "6f326eab147c8d45",
+  "instances": 6,
+  "measured": [
+   "enum_class/underlying_type_change,-,dispatched_scoped_enum_narrowed,-,global,-,c++11",
+   "enum_class/underlying_type_change,-,dispatched_scoped_enum_narrowed,-,namespace,-,c++14",
+   "enum_class/underlying_type_change,-,dispatched_scoped_enum_narrowed,-,global,-,c++20",
+   "enum_class/underlying_type_change,-,dispatched_scoped_enum_narrowed,-,namespace,-,c++23",
+   "enum_class/underlying_type_change,-,dispatched_scoped_enum_narrowed,-,inline_namespace,-,c++26"
   ],
   "open": {}
  }

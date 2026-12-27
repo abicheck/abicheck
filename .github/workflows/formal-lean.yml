@@ -1346,7 +1346,7 @@ jobs:
 
   api-variants:
     name: API goal, variants of every class (${{ matrix.shard }}/8)
-    # About 13000 library pairs, each with gcc, clang and both header backends:
+    # About 18700 library pairs, each with gcc, clang and both header backends:
     # 90 minutes on four cores. A pull request checks the receipts and the
     # schedule (tests/test_api_variants.py) and a sample of the pairs.
     if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))

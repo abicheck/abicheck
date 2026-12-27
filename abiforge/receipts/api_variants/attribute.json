@@ -1,25 +1,87 @@
 {
- "attribute/format_added": {
-  "digest": "15646637f452f72a",
+ "attribute/abi_tag_change": {
+  "digest": "d63e6b049ed738c8",
+  "instances": 6,
+  "measured": [
+   "attribute/abi_tag_change,-,function_abi_tag_added,-,namespace,-,c++14",
+   "attribute/abi_tag_change,-,function_abi_tag_added,-,inline_namespace,-,c++17",
+   "attribute/abi_tag_change,-,function_abi_tag_added,-,global,-,c++20",
+   "attribute/abi_tag_change,-,function_abi_tag_added,-,namespace,-,c++23",
+   "attribute/abi_tag_change,-,function_abi_tag_added,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "attribute/allocation_attribute_change": {
+  "digest": "86bc1de3afb26d54",
   "instances": 9,
   "measured": [
-   "attribute/format_added,-,format_check_gained,-,global,-,c++17"
+   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c++17",
+   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c++20",
+   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c++23",
+   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c11",
+   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c23"
+  ],
+  "open": {}
+ },
+ "attribute/format_added": {
+  "digest": "496a4736576ecee5",
+  "instances": 9,
+  "measured": [
+   "attribute/format_added,-,format_check_gained,-,global,-,c++11",
+   "attribute/format_added,-,format_check_gained,-,global,-,c++17",
+   "attribute/format_added,-,format_check_gained,-,global,-,c++20",
+   "attribute/format_added,-,format_check_gained,-,global,-,c++26",
+   "attribute/format_added,-,format_check_gained,-,global,-,c17",
+   "attribute/format_added,-,format_check_gained,-,global,-,c23"
   ],
   "open": {}
  },
  "attribute/nodiscard_added": {
-  "digest": "7fff04dedb77649a",
+  "digest": "183e19046b1cbe63",
   "instances": 4,
+  "open": {}
+ },
+ "attribute/nodiscard_removed": {
+  "digest": "6c39e004acbc9872",
+  "instances": 9,
   "measured": [
-   "attribute/nodiscard_added,-,methods_became_nodiscard,-,namespace,-,c++20"
+   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++11",
+   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++17",
+   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++20",
+   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++26",
+   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c11",
+   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c23"
   ],
   "open": {}
  },
+ "attribute/noreturn_added": {
+  "digest": "56e612e8cf77247f",
+  "instances": 6,
+  "open": {}
+ },
  "attribute/noreturn_removed": {
-  "digest": "035820c11950054b",
+  "digest": "ae6f3a6dd113115d",
   "instances": 6,
   "measured": [
-   "attribute/noreturn_removed,-,noreturn_withdrawn,-,global,-,c++20"
+   "attribute/noreturn_removed,-,noreturn_withdrawn,-,global,-,c++11",
+   "attribute/noreturn_removed,-,noreturn_withdrawn,-,global,-,c++20",
+   "attribute/noreturn_removed,-,noreturn_withdrawn,-,namespace,-,c++23",
+   "attribute/noreturn_removed,-,noreturn_withdrawn,-,inline_namespace,-,c++26"
+  ],
+  "open": {}
+ },
+ "attribute/value_attribute_added": {
+  "digest": "2b8d6017242025c5",
+  "instances": 9,
+  "measured": [
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++11",
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++17",
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++20",
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++23",
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++26",
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c11",
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c17",
+   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c23"
   ],
   "open": {}
  }

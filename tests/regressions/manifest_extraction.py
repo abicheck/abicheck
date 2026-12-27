@@ -883,6 +883,8 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_i386_transport.py",
             "tests/test_clang_call_matrix.py",
             "tests/test_abiforge_c_abi_l2.py",
+            "tests/test_inline_namespace_facts.py",
+            "tests/test_member_class_of_specialization.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={
