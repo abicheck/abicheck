@@ -229,6 +229,13 @@ dependency walk and debug roots to every member. No open gap remains.
 `false-positive` — an ABI-equivalent builtin retype stays a type change instead of `abi_equivalent_type_changed`; nothing is fabricated. [Full write-up](known-gaps/clang-builtin-abi-probe-needs-a-linker-and-a-runnable-target.md)
 <!-- canary: tests/test_default_install_fact_invariants.py::test_clang_builtin_abi_facts_are_marked_without_a_linker -->
 
+#### A few variants of an edit class are graded unlike their siblings (2026-12-27)
+
+**Status (2026-12-27): OPEN.** The measurement of every scheduled variant of the edit classes (`abiforge/model/api_variants/`) leaves about 40 of 18,692 that gcc and clang decide one way and abicheck another. They have five causes, and `CAUSES` in `abiforge/variant_goal.py` names the classes and values of each: with CastXML, an enumeration or a character type that becomes the integer type of its representation (a break, a risk or nothing, by the slot); with Clang, a member of a class template that leaves the header while an explicit instantiation exports it (no finding), and a `char8_t` overload added to a class template (a break); a callback type and its typedef where a parameter leads to `nullptr_t` or a C vector (a break); with CastXML in an inline namespace, a private member function that goes and a deleted overload that gets a body (a source break, a risk).
+
+`false-positive` and `false-negative`, by cause. `python -m abiforge.run.api_variants report` counts the open instances; `abiforge/receipts/api_variants/` holds each with the answer it got. Fixing one: measure its classes again and drop the entry from `CAUSES`.
+<!-- canary: tests/test_api_variants.py::test_an_open_instance_is_still_graded_so -->
+
 #### Clang leaves enum-typed parameter slots without a `type_abi_fact` that castxml records (2026-11-05)
 
 **Status (2026-11-11): OPEN, narrowed.** For `handle_t make(Point, Color, Mode, count_t)` castxml records `type_abi_fact` PRESENT for the `Color`/`Mode` parameters; the clang frontend records `NOT_COLLECTED` for them (it records `count_t`, every plain builtin and, since extractor generation 55, the typedef'd `handle_t` return). The gap is marked, not empty, so it narrows the ABI-equivalence path rather than manufacturing a break. Found by the default-install invariant suite while comparing frontends; independent of optional tools (the same with every tool present). Cause not traced; `builtin_type_fact` is called on the desugared spelling, and has no enum underlying-type input. Owner: `extract/headers/clang/functions.py`.

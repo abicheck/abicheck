@@ -234,16 +234,49 @@ class Cause:
 
 CAUSES: tuple[Cause, ...] = (
     Cause(
-        "a member that turns from an enumeration into the integer type of its "
-        "representation: Clang calls it a binary break, CastXML a respelling",
-        ("struct/retype_same_layout",),
-        {"type": ("enum_fixed", "enum_class")},
-    ),
-    Cause(
         "gcc takes a C23 enumeration and its underlying type for one type in a "
         "callback's parameter list; the Lean model rejects the pair",
         ("typedef/retarget_same_size",),
-        {"type": ("enum_fixed",), "std": ("c23",)},
+        {
+            "type": ("enum_fixed",),
+            "std": ("c23",),
+            "position": ("callback_parameter",),
+        },
+    ),
+    Cause(
+        "CastXML: an enumeration or a character type that becomes the integer type "
+        "of its representation is graded by the slot it is spelled in",
+        (
+            "struct/retype_same_layout",
+            "union/union_member_retyped_same_size",
+            "typedef/retarget_same_size",
+            "variable/retyped_same_size",
+        ),
+        {"type": ("enum_fixed", "enum_class", "char", "char8", "char16")},
+    ),
+    Cause(
+        "Clang: a member of a class template that leaves the header, where an "
+        "explicit instantiation exports it on both sides, gets no finding",
+        ("method/became_out_of_line", "special_member/ctor_became_out_of_line"),
+        {"context": ("class_template",)},
+    ),
+    Cause(
+        "a callback type written out and named by a typedef compare as two types "
+        "when a parameter leads to a nullptr_t (Clang) or a C vector (CastXML)",
+        ("callback/callback_typedef_added", "callback/callback_typedef_removed"),
+        {"type": ("nullptr", "vector")},
+    ),
+    Cause(
+        "Clang: a char8_t overload added to a class template beside another one "
+        "reads as a char8_t migration of that one",
+        ("method/overload_added", "special_member/ctor_overload_added"),
+        {"type": ("char8",), "context": ("class_template",)},
+    ),
+    Cause(
+        "CastXML in an inline namespace: a private member function that goes, or "
+        "a deleted overload that gets a body, is graded as a public change",
+        ("method/nonpublic_method_removed", "method/undeleted"),
+        {"context": ("inline_namespace",)},
     ),
 )
 

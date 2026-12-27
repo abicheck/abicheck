@@ -50,7 +50,7 @@ def _under_old_names(
     CastXML states the inline namespace of a class only when a function of the
     class shows it, so a base can lose it without having changed."""
     before, after = old.cxx_direct_bases_fact, new.cxx_direct_bases_fact
-    known = [base.identity for base in before.value or ()]
+    known = dict.fromkeys(base.identity for base in before.value or ())
     bases = tuple(
         base
         if base.identity in known
