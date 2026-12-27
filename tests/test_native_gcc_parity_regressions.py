@@ -56,6 +56,16 @@ class Cell:
     new_source: str | None = None  # when the edit is in the definitions
 
 
+_VLOG = (
+    '#include <stdarg.h>\n#ifdef __cplusplus\nextern "C"\n#endif\n'
+    "int vlog(const char *fmt, {}ap);\n"
+)
+_VLOG_DEF = "int vlog(const char *fmt, {}ap) {{ (void)ap; return fmt[0]; }}\n"
+_DESIGNATED = (
+    "struct Ea {{}};\nstruct Eb {{}};\n"
+    "struct Opt {{ [[no_unique_address]] {} int n; }};\nint use(Opt *o);\n"
+)
+
 CELLS = (
     Cell(
         "c_field_became_atomic",
@@ -229,6 +239,46 @@ CELLS = (
         frozenset({"type_size_changed", "type_field_offset_changed"}),
         frozenset(),
         "BREAKING",
+    ),
+    *(
+        Cell(
+            f"{'c' if lang == 'c' else 'cxx'}_parameter_{how}_va_list",
+            lang,
+            _VLOG.format(old),
+            _VLOG.format(new),
+            _VLOG_DEF.format(old),
+            frozenset({f"param_{how}_va_list"}),
+            frozenset(),
+            "BREAKING",
+            new_source=_VLOG_DEF.format(new),
+        )
+        for lang in ("c", "c++")
+        for how, old, new in (
+            ("became", "void *", "va_list "),
+            ("lost", "va_list ", "void *"),
+        )
+    ),
+    Cell(
+        # [dcl.init.aggr]/3: designators follow the declaration order.
+        "cxx_empty_members_swapped",
+        "c++",
+        _DESIGNATED.format("Ea a; [[no_unique_address]] Eb b;"),
+        _DESIGNATED.format("Eb b; [[no_unique_address]] Ea a;"),
+        "int use(Opt *o) { return o->n; }\n",
+        frozenset({"aggregate_designator_order_changed"}),
+        frozenset({"type_field_offset_changed", "type_size_changed"}),
+        "API_BREAK",
+    ),
+    Cell(
+        # A constructor leaves no aggregate, so no client can write designators.
+        "cxx_empty_members_swapped_in_a_class_with_a_constructor",
+        "c++",
+        _DESIGNATED.format("Ea a; [[no_unique_address]] Eb b; Opt(int);"),
+        _DESIGNATED.format("Eb b; [[no_unique_address]] Ea a; Opt(int);"),
+        "int use(Opt *o) { return o->n; }\nOpt::Opt(int v) : n(v) {}\n",
+        frozenset(),
+        frozenset({"aggregate_designator_order_changed"}),
+        "NO_CHANGE",
     ),
 )
 

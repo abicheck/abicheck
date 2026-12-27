@@ -88,6 +88,7 @@ from adr_status_sync import (  # noqa: E402
     _adr_status_text,
     check_adr_status_sync,
 )
+from changed_tests import to_read  # noqa: E402
 from container_corpus_gate import check_container_corpus  # noqa: E402
 from engine_cli_boundary import check_engine_cli_boundary  # noqa: E402
 from fact_detector_misuse import check_fact_detector_misuse  # noqa: E402
@@ -2494,7 +2495,7 @@ def check_test_change_symbol_is_typed(f: Findings) -> None:
     someone. A test needing a nameless finding uses `""`, which is
     type-valid and is the reachable case.
     """
-    for path in sorted((ROOT / "tests").rglob("*.py")):
+    for path in to_read((ROOT / "tests").rglob("*.py"), ROOT):
         rel = path.relative_to(ROOT).as_posix()
         try:
             tree = ast.parse(_read(path), filename=rel)
@@ -3312,9 +3313,7 @@ def check_test_assertion_density(f: Findings) -> None:
     comparisons) are not flagged. Remaining hits are genuine smoke tests —
     legitimate, but worth a deliberate confirmation rather than an accident.
     """
-    if not TESTS.exists():
-        return
-    for path in sorted(TESTS.glob("test_*.py")):
+    for path in to_read(TESTS.glob("test_*.py"), ROOT):
         rel = _rel(path)
         try:
             tree = ast.parse(_read(path), filename=rel)

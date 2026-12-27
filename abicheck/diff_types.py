@@ -867,7 +867,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         changes.extend(underlying_size_changes(e_old, e_new))
         old_members = {m.name: m.value for m in e_old.members}
         new_members = {m.name: m.value for m in e_new.members}
-        if opaque := enum_became_opaque(e_old, e_new, (old, new)):
+        if (opaque := enum_became_opaque(e_old, e_new, (old, new))) is not None:
             changes.extend(opaque)
             continue
         renames = enum_renames(old_members, new_members)

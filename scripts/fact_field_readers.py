@@ -112,6 +112,7 @@ from fact_field_readers_scope import (  # noqa: E402
     _parent_map,
     walk_tree,
 )
+from findings_report import stale_entries  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PKG = ROOT / "abicheck"
@@ -879,14 +880,9 @@ def check_fact_field_readers(f: Findings) -> None:
     `vptr_offset_bits`, `Param.is_va_list`) directly, without the read
     being a previously reviewed, `KNOWN_UNMIGRATED_READERS`-baselined site.
 
-    Real, repo-wide AST scan, not a `diff_*.py` glob -- see this module's
-    own docstring for why a glob (or any other hand-maintained scope) is
-    exactly what let a real reader keep going unnoticed across several
-    review rounds. New violations are rejected outright; every
-    *currently* known one is recorded in `KNOWN_UNMIGRATED_READERS`
-    (docs/contribute/plans/one-semantic-pipeline.md, Phase 0's Design
-    section) rather than silently passing.
+    An entry of either list that names no read is an ERROR too.
     """
+    keys, fns = set[str](), set[str]()
     for path in sorted(PKG.rglob("*.py")):
         rel = _rel(path)
         source = _read(path)
@@ -897,8 +893,10 @@ def check_fact_field_readers(f: Findings) -> None:
         for key, lineno, attr, qualname in unmigrated_fact_reader_sites(
             tree, rel, source
         ):
-            if f"{rel}::{qualname}" in EXEMPT_FUNCTIONS:
+            fns.add(function := f"{rel}::{qualname}")
+            if function in EXEMPT_FUNCTIONS:
                 continue
+            keys.add(key)
             if key in KNOWN_UNMIGRATED_READERS:
                 continue
             f.err(
@@ -918,3 +916,5 @@ def check_fact_field_readers(f: Findings) -> None:
                 "reviewed baseline entry (see "
                 "docs/contribute/plans/one-semantic-pipeline.md Phase 0)",
             )
+    for entry in stale_entries(KNOWN_UNMIGRATED_READERS - keys, EXEMPT_FUNCTIONS - fns):
+        f.err("fact-field-readers", entry)

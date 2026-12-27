@@ -266,7 +266,13 @@ def detect_mandatory_template_param_added(
     Pattern evidence wins when both sides have it (a rising instantiation
     minimum can also mean the smallest instantiation was dropped); a stem
     with no shared evidence kind reports nothing. Keys are qualified names.
+
+    Without headers only instantiations are seen, and ``f<int>`` that became
+    ``f<int, int>`` says that the template has one more parameter, never that
+    the parameter has no default. So no argument count is read there.
     """
+    if not (old.from_headers and new.from_headers):
+        return []
     reconciled_old, reconciled_new = reconciled_public_functions(old, new)
     old_obs = collect_arity_observations(old, reconciled_old)
     new_obs = collect_arity_observations(new, reconciled_new)

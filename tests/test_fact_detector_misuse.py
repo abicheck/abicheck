@@ -51,17 +51,6 @@ from scripts.fact_detector_misuse import (  # noqa: E402
 )
 
 
-@pytest.mark.repo_scan
-def test_no_violation_in_real_repo() -> None:
-    """The real repository has zero `Fact[T]` equality-misuse sites under
-    `abicheck/` — this check has no baseline, so any hit at all is an
-    error; this pins that the check is clean against the actual tree."""
-    findings = Findings()
-    check_fact_detector_misuse(findings)
-    errors = [m for c, m in findings.errors if c == "fact-detector-misuse"]
-    assert errors == [], "Fact[T] equality misuse:\n" + "\n".join(errors)
-
-
 class TestFactEqualityMisuseSites:
     """Direct tests on the AST-walking primitive, independent of the real
     repository tree — pins the detection logic's own contract."""

@@ -1234,8 +1234,7 @@
     ],
     "template_param_type_changed": [
       "edit_corpus:nightly",
-      "edit_corpus:pr",
-      "edit_corpus:sycl"
+      "edit_corpus:pr"
     ],
     "template_return_type_changed": [
       "edit_corpus:nightly",

@@ -307,7 +307,7 @@ STEPS: tuple[Step, ...] = (
                 "repo_scan and not integration and not libabigail and not abicc and not slow",
                 "--collect-mentioning=repo_scan",
                 "-n",
-                "auto",
+                "2",  # each keeps every tree (2.3 GB); four re-parse and take longer
                 "--dist",
                 "worksteal",
                 "-q",

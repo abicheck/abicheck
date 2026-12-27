@@ -226,7 +226,7 @@ release held as data (`model/pairs/`), so any two compose. To add one:
    what it changes, add a line to `USES` (`base.py`) and to `lines`
    (`Pairs/Stage.lean`). A changed client or base makes every receipt row stale.
 2. Say in `model/pairs/shows.py` what a report of it must name.
-3. `(cd formal/lean && lake env lean --run ApiPairsExport.lean > ../fixtures/api_pairs.csv)`
+3. `(cd formal/lean && lake exe api_pairs > ../fixtures/api_pairs.csv)`
 4. `python -m abiforge.run.api_pairs measure --alone --stale --verify --jobs 4`
 
 `python -m abiforge.run.api_pairs report` prints the shares and the open pairs.

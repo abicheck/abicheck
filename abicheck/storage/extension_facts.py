@@ -61,7 +61,7 @@ from .function_extension_facts import FUNCTION_FACTS
 from .header_extension_tables import HEADER_TABLES as _HEADER_TABLES
 from .record_extension_values import (
     CXX_INLINE_REACH,
-    RECORD_EXTENSION_FIELDS as _RECORD_FACTS,
+    DECLARATION_EXTENSION_FIELDS,
     VARIABLE_EMBEDDED_AGGREGATES,
     apply_inline_reach,
     capture_record_values,
@@ -423,10 +423,10 @@ def sync_model_extension_facts(snap: Any) -> None:
             write_extension_fact(snap, descriptor, rows)
         else:
             _drop_extension_fact(snap, descriptor)
-    for attr, descriptor in _RECORD_FACTS:
+    for entities, attr, descriptor in DECLARATION_EXTENSION_FIELDS:
         if _blocked_reason(snap, descriptor.section) is not None:
             continue
-        traits = capture_record_values(snap.declarations.types, attr)
+        traits = capture_record_values(getattr(snap.declarations, entities), attr)
         if traits:
             write_extension_fact(snap, descriptor, traits)
         else:
@@ -711,10 +711,10 @@ def apply_model_extension_facts(snap: Any) -> None:
             and _blocked_reason(snap, descriptor.section) is None
         ):
             raise SnapshotError(f"unreadable {label}")
-    for attr, descriptor in _RECORD_FACTS:
+    for entities, attr, descriptor in DECLARATION_EXTENSION_FIELDS:
         traits = read_extension_fact(snap, descriptor)
         if traits.is_present and traits.value is not None:
-            for record in snap.declarations.types:
+            for record in getattr(snap.declarations, entities):
                 value = traits.value.get(record.qualified_name or record.name)
                 if attr.endswith("_fact"):
                     value = (

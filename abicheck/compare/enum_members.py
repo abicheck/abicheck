@@ -27,17 +27,23 @@ def removed_enumerator(old: EnumType, new: EnumType, member: str, value: int) ->
 
 def enum_became_opaque(
     old: EnumType, new: EnumType, sides: tuple[AbiSnapshot, AbiSnapshot]
-) -> list[Change]:
-    """The header still declares the enum but lists none of its enumerators.
+) -> list[Change] | None:
+    """The findings of a side that lists no enumerators; ``None`` if both do.
+
+    The header still declares the enum but lists none of its enumerators.
 
     That is ``enum class E : int;``: the definition moved out of the header.
     It says nothing about the values the library handles, so no enumerator is
     reported as removed, and a second finding says when nothing compared them.
     Debug information holds the library's definition, so there an empty list is
-    a real one.
+    a real one, unless every unit only declares the enum. Then no value of that
+    side is known, and the finding says that the old ones were not compared.
     """
+    if old.enumerators_unseen or new.enumerators_unseen:
+        unlisted = new.enumerators_unseen and bool(old.members)
+        return [not_compared(old.name, old, new, debug_only=True)] if unlisted else []
     if not old.members or new.members or not sides[1].from_headers:
-        return []
+        return None
     changes = [
         make_change(
             ChangeKind.TYPE_BECAME_OPAQUE,

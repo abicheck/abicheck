@@ -598,6 +598,12 @@ class EnumType:
     # "not deprecated" there).
     deprecated_fact: Fact[str | None] | None = field(default=None, kw_only=True)
     is_scoped_fact: Fact[bool | None] | None = field(default=None, kw_only=True)
+    # True when the producer read only a declaration (``enum class E : int;``)
+    # and knows of no definition, so ``members`` is unknown rather than empty.
+    # Persisted as ``abicheck.unlisted_enums``.
+    enumerators_unseen: bool | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
 
     def __post_init__(self) -> None:
         self.qualified_name, self.qualified_name_fact = bridge_legacy_and_fact(

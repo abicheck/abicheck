@@ -32,7 +32,7 @@ from .module_exports import EDITIONS
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 Observation = tuple[bool, bool]
-_SEVERITY = ("NO_CHANGE", "COMPATIBLE", "API_BREAK", "BREAKING")
+_SEVERITY = ("NO_CHANGE", "COMPATIBLE", "COMPATIBLE_WITH_RISK", "API_BREAK", "BREAKING")
 
 
 def _accepts_identifier(root: Path, compiler: str, standard: str, word: str) -> bool:
@@ -147,9 +147,14 @@ def check_pair(
     after: Observation,
     *,
     symbols: tuple[str, ...] = SYMBOLS,
-    macros: tuple[bool, bool] = (False, False),
+    spellings: tuple[int, int] = (0, 0),
 ) -> dict:
-    """*macros* says on which side the header defines the macro ``ENTRY``."""
+    """*spellings*: how each side's header spells the declarations (``State``).
+
+    Spelling 1 defines the macro ``ENTRY`` and spelling 2 includes a standard
+    header, and a client may use either. Their loss or gain is a finding of its
+    own, whatever the names and types do.
+    """
     diff = run_compare_request(
         CompareRequest(
             InputSpec(path=old), InputSpec(path=new), depth="headers", contract="all"
@@ -161,12 +166,18 @@ def check_pair(
         if a != b
     )
     verdict = "BREAKING" if expected else "NO_CHANGE"
-    if macros == (False, True):
-        verdict = max(verdict, "COMPATIBLE", key=_SEVERITY.index)
-        expected.append(("public_macro_added", "ENTRY", "", "final"))
-    elif macros == (True, False):
-        verdict = max(verdict, "API_BREAK", key=_SEVERITY.index)
-        expected.append(("public_macro_removed", "ENTRY", "final", ""))
+    before, after = spellings
+    also = []
+    if before != 1 and after == 1:
+        also.append(("COMPATIBLE", ("public_macro_added", "ENTRY", "", "final")))
+    if before == 1 and after != 1:
+        also.append(("API_BREAK", ("public_macro_removed", "ENTRY", "final", "")))
+    if before == 2 and after != 2:
+        lost = ("foreign_include_removed", "api.h", "stddef.h", "")
+        also.append(("COMPATIBLE_WITH_RISK", lost))
+    for least, finding in also:
+        verdict = max(verdict, least, key=_SEVERITY.index)
+        expected.append(finding)
     expected.sort()
     findings = sorted(
         (c.kind.value, c.symbol, c.old_value or "", c.new_value or "")
@@ -234,10 +245,7 @@ def replay(
                 outcomes[a],
                 outcomes[b],
                 symbols=unicode_identifiers.SYMBOLS if unicode else SYMBOLS,
-                # Next to another set of system headers no macro is compared.
-                macros=(False, False)
-                if unicode or 2 in (a[-1], b[-1])
-                else (a[-1] == 1, b[-1] == 1),
+                spellings=(0, 0) if unicode else (a[-1], b[-1]),
             ),
         )
 

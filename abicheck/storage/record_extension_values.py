@@ -13,6 +13,7 @@ from ..model.entities import (
     DirectBase,
     EmbeddedAggregate,
     EmbeddedAggregateMember,
+    EnumType,
     RecordType,
 )
 from ..model.fact import Fact
@@ -24,6 +25,7 @@ __all__ = [
     "CXX_DESIGNATOR_ORDERS",
     "CXX_DIRECT_BASES",
     "EMBEDDED_AGGREGATES",
+    "DECLARATION_EXTENSION_FIELDS",
     "RECORD_EXTENSION_FIELDS",
     "RECORD_CALL_TRAITS",
     "VARIABLE_EMBEDDED_AGGREGATES",
@@ -34,9 +36,9 @@ __all__ = [
 
 
 def capture_record_values(
-    records: Iterable[RecordType], attribute: str
+    records: Iterable[RecordType | EnumType], attribute: str
 ) -> dict[str, Any]:
-    """Omit names shared by multiple record definitions."""
+    """Omit names shared by multiple definitions."""
     values: dict[str, Any] = {}
     seen: set[str] = set()
     for record in records:
@@ -311,6 +313,25 @@ CXX_FRIEND_TEMPLATES: ExtensionFact[dict[str, tuple[str, ...]]] = ExtensionFact(
     decode=_friend_template_values,
 )
 
+
+def _flagged_names(value: Any) -> dict[str, bool]:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str) and flag is True for name, flag in value.items()
+    ):
+        raise TypeError("expected enum names mapped to true")
+    return dict(value)
+
+
+UNLISTED_ENUMS: ExtensionFact[dict[str, bool]] = ExtensionFact(
+    name="abicheck.unlisted_enums",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="every enum's enumerators were read",
+    owner="ADR-062",
+    encode=_flagged_names,
+    decode=_flagged_names,
+)
+
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("trivial_for_calls", RECORD_CALL_TRAITS),
     ("native_record_layout", NATIVE_RECORD_LAYOUT),
@@ -346,3 +367,11 @@ def apply_inline_reach(snap: Any, fact: Fact[InlineReach], *, blocked: bool) -> 
         snap.cxx_inline_reach = fact.value
     elif fact.status is FactStatus.FAILED and not blocked:
         raise SnapshotError("snapshot's cxx_inline_reach extension fact is unreadable")
+
+
+#: Every per-declaration fact as (list on ``snap.declarations``, attribute, fact).
+#: The list is a name, because reading it decodes a lazily loaded snapshot.
+DECLARATION_EXTENSION_FIELDS: tuple[tuple[str, str, ExtensionFact[Any]], ...] = (
+    *(("types", *row) for row in RECORD_EXTENSION_FIELDS),
+    ("enums", "enumerators_unseen", UNLISTED_ENUMS),
+)
