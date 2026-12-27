@@ -21,8 +21,7 @@ source that omits it.
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 
 from .abi_flags import STANDARD_DEFAULT, standard_default
@@ -30,7 +29,7 @@ from .adapters.adapter_shared import derive_build_options, extract_abi_relevant_
 from .build_evidence import CompileUnit, Toolchain
 from .effective_flags import language_standard, sized_delete_default
 
-__all__ = ["effective_modes", "mode_changed"]
+__all__ = ["effective_modes", "mode_changed", "recorded_modes"]
 
 #: C has none of these modes.
 _NOT_CXX = frozenset({"C", "OBJC"})
@@ -59,26 +58,53 @@ def effective_modes(
     return found
 
 
+def recorded_modes(key: str, options: Mapping[str, set[str]]) -> list[tuple[str, str]]:
+    """The same for evidence that has options and names no source."""
+    standards = options.get("std:CXX") or options.get("std") or {""}
+    return [
+        ("", standard_default(key, standard) if value == STANDARD_DEFAULT else value)
+        for value in sorted(options.get(key) or {STANDARD_DEFAULT})
+        for standard in sorted(standards)
+    ]
+
+
+def _paired(
+    old: dict[str, set[str]], new: dict[str, set[str]]
+) -> Iterator[tuple[set[str], set[str]]]:
+    """The modes of each source on both sides, the longest common path end first.
+
+    Two releases are often built in two folders, next to sources that are not.
+    """
+    left = [dict(old), dict(new)]
+    for depth in (None, 4, 3, 2, 1):
+        ends: list[dict[str, set[str]]] = []
+        for side in left:
+            by_end: dict[str, set[str]] = {}
+            for source in side:
+                parts = source.replace("\\", "/").split("/")
+                end = source if depth is None else "/".join(parts[-depth:])
+                by_end.setdefault(end, set()).add(source)
+            ends.append(by_end)
+        for end in ends[0].keys() & ends[1].keys():
+            sources = [by_end[end] for by_end in ends]
+            yield (
+                {mode for s in sources[0] for mode in left[0].pop(s)},
+                {mode for s in sources[1] for mode in left[1].pop(s)},
+            )
+
+
 def mode_changed(
-    old: Sequence[tuple[str, str]], new: Sequence[tuple[str, str]]
+    old: Iterable[tuple[str, str]], new: Iterable[tuple[str, str]]
 ) -> bool:
     """Whether a source changed its mode, or the build has another set of modes.
 
-    A set alone misses a source that joins one that had the mode before.
-    Without sources there is nothing that would explain a changed option.
+    The set alone misses a source that joins one that had the mode before.
     """
-    if not old or not new:
-        return True
-    sides = []
+    sides: list[dict[str, set[str]]] = []
     for modes in (old, new):
         by_source: dict[str, set[str]] = {}
         for source, value in modes:
             by_source.setdefault(source, set()).add(value)
         sides.append(by_source)
-    before, after = sides
-    values = [Counter(value for _, value in modes) for modes in (old, new)]
-    if values[0].keys() != values[1].keys():
-        return True
-    if shared := before.keys() & after.keys():
-        return any(before[source] != after[source] for source in shared)
-    return len(old) == len(new) and values[0] != values[1]
+    before, after = (set().union(*side.values()) for side in sides)
+    return before != after or any(one != two for one, two in _paired(*sides))

@@ -167,11 +167,11 @@ def _under(
     return None  # The headers do not test it for this record.
 
 
-#: Types that no header of the library defines, and arrays of them.
+#: Types that no header of the library defines, pointers, and arrays of them.
 _FUNDAMENTAL = re.compile(
     r"(?:(?:const|volatile|signed|unsigned|char|short|int|long|float|double|bool|"
-    r"_Bool|wchar_t|char(?:8|16|32)_t|(?:std::)?u?int(?:8|16|32|64)_t)\b|"
-    r"\[\d*\]|\s)+"
+    r"_Bool|wchar_t|char(?:8|16|32)_t|(?:std::)?(?:u?int(?:8|16|32|64|ptr)|s?size|ptrdiff)_t)\b|"
+    r"\[\d*\]|\s)+|[^()]*\*(?:\s|const\b|\[\d*\])*"
 )
 
 

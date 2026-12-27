@@ -25,6 +25,7 @@ import pytest
 
 from abicheck.buildsource.per_file_options import _least
 from abicheck.compare.guarded_layouts import (
+    _FUNDAMENTAL,
     guarded_layout_changes,
     guarded_layout_warnings,
 )
@@ -364,6 +365,19 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
         assert "64 bytes with -mavx512f, 32 bytes with none of these options" in written
     else:
         assert "32 bytes, 64 with the other setting of __AVX512F__" in written
+
+
+@pytest.mark.parametrize(
+    ("spelled", "known"),
+    [
+        ("char[4]", True), ("const unsigned int", True), ("size_t[2]", True),
+        ("void *[4]", True), ("Vec *const", True), ("std::uint8_t[8]", True),
+        ("Vec", False), ("Vec[2]", False), ("std::array<char *, 2>", False),
+        ("mode_t", False),
+    ],
+)  # fmt: skip
+def test_the_size_of_a_library_type_is_not_carried_over(spelled, known):
+    assert (_FUNDAMENTAL.fullmatch(spelled) is not None) is known
 
 
 S = "struct S { int a;\n#ifdef WIDE\n long b;%s\n#endif\n};"

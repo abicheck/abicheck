@@ -19,6 +19,7 @@ from abicheck.buildsource.adapters.unit_from_argv import compile_unit_from_argv
 from abicheck.buildsource.build_diff import diff_build_evidence
 from abicheck.buildsource.build_evidence import BuildEvidence, BuildOption, Toolchain
 from abicheck.buildsource.effective_flags import effective_sanitizers
+from abicheck.buildsource.effective_modes import effective_modes, mode_changed
 from abicheck.buildsource.redaction import RedactionPolicy
 from abicheck.extract.headers.clang import abi_target
 
@@ -276,20 +277,52 @@ def test_a_baseline_of_an_older_release_reads_the_same(command, older, real):
         ("sized_deallocation", "c++14", "c++11", "-fno-sized-deallocation"),
     ],
 )
-@pytest.mark.parametrize("moved", [False, True])
-def test_a_source_that_joins_an_older_one_is_seen(key, newer, older, switch, moved):
+@pytest.mark.parametrize("folders", [("", ""), ("/v1/src/", "/v2/src/")])
+@pytest.mark.parametrize("added", [[], ["z.cpp"], ["/opt/dep/fmt.cc"]])
+def test_a_source_that_joins_an_older_one_is_seen(
+    key, newer, older, switch, folders, added
+):
     """``off`` is among the modes of both builds, and one more source has it."""
 
-    def build(folder: str, flags: str) -> BuildEvidence:
-        lines = (f"-std={newer}", f"-std={older}", f"-std={newer} {flags}")
+    def build(folder: str, flags: str, more: list[str]) -> BuildEvidence:
+        lines = [f"-std={newer}", f"-std={older}", f"-std={newer} {flags}"]
+        lines += [f"-std={newer}"] * (len(more) + 1)
         evidence = _sources(*(f"g++ {line}" for line in lines))
-        for unit, name in zip(evidence.compile_units, "abc"):
-            unit.source = f"{folder}{name}.cpp"
+        names = [f"{folder}{n}.cpp" for n in "abc"] + ["/opt/dep/same.cc", *more]
+        for unit, name in zip(evidence.compile_units, names, strict=True):
+            unit.source = name
         return evidence
 
-    old = build("", "")
-    assert key in _changes(old, build("/new/" if moved else "", switch))
-    assert _changes(old, build("/new/" if moved else "", "")) == {}
+    old = build(folders[0], "", [])
+    assert key in _changes(old, build(folders[1], switch, added))
+    assert _changes(old, build(folders[1], "", added)) == {}
+
+
+def test_sources_of_one_name_are_told_apart():
+    def build(root: str, *folders: str) -> BuildEvidence:
+        evidence = _sources("g++ -std=c++20", "g++ -std=c++20 -fno-char8_t")
+        for unit, folder in zip(evidence.compile_units, folders, strict=True):
+            unit.source = f"{root}/{folder}/util.cpp"
+        return evidence
+
+    modes = [
+        effective_modes("char8_t", build(root, *folders).compile_units, [])
+        for root, folders in (("/v1", "ab"), ("/v2", "ab"), ("/v2", "ba"))
+    ]
+    assert not mode_changed(modes[0], modes[1])
+    assert mode_changed(modes[0], modes[2])
+
+
+def test_a_cxx_switch_does_nothing_to_a_c_library():
+    def build(flags: str) -> BuildEvidence:
+        argv = ["gcc", *flags.split(), "-c", "a.c"]
+        unit = compile_unit_from_argv(argv, "a.c", Path("/b"), RedactionPolicy())
+        evidence = BuildEvidence(compile_units=[unit])
+        evidence.build_options = derive_build_options([unit])
+        return evidence
+
+    for switch in ("-fno-sized-deallocation", "-fno-aligned-new"):
+        assert _changes(build(""), build(switch)) == {}
 
 
 @pytest.mark.parametrize(
@@ -322,10 +355,18 @@ def test_a_msvc_switch_is_read_against_its_standard(before, after, changed):
     assert _changes(_build(f"cl {before}"), _build(f"cl {after}")).keys() == changed
 
 
-def test_options_without_sources_are_compared_as_they_stand():
-    old, new = _build("g++ -std=c++20"), _build("g++ -std=c++20 -fno-char8_t")
+@pytest.mark.parametrize(
+    ("before", "after", "changed"),
+    [
+        ("-std=c++20", "-std=c++20 -fno-char8_t", True),
+        ("-std=c++11 -fchar8_t", "-std=c++20", False),
+        ("-std=c++20 -fno-char8_t", "-std=c++17", False),
+    ],
+)
+def test_options_without_sources_are_compared_too(before, after, changed):
+    old, new = _build(f"g++ {before}"), _build(f"g++ {after}")
     old.compile_units, new.compile_units = [], []
-    assert "char8_t" in _changes(old, new)
+    assert ("char8_t" in _changes(old, new)) is changed
 
 
 def test_an_older_value_of_one_source_that_is_right_for_another():
