@@ -297,7 +297,10 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
             "linkage, or was read as C, or a snapshot without the fact, is not."
         ),
         fixed_by=(2447,),
-        seed_tests=("tests/test_declared_language_linkage.py",),
+        seed_tests=(
+            "tests/test_declared_language_linkage.py",
+            "tests/unit/compare/test_language_linkage.py",
+        ),
         public_surfaces=("cli",),
         axes={
             "frontend": ("castxml", "clang"),
