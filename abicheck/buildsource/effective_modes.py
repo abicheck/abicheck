@@ -60,7 +60,8 @@ def effective_modes(
 
 def recorded_modes(key: str, options: Mapping[str, set[str]]) -> list[tuple[str, str]]:
     """The same for evidence that has options and names no source."""
-    standards = options.get("std:CXX") or options.get("std") or {""}
+    recorded = (options.get(k, set()) for k in ("std", "std:CXX", "std:OBJCXX"))
+    standards = set().union(*recorded) or {""}
     return [
         ("", standard_default(key, standard) if value == STANDARD_DEFAULT else value)
         for value in sorted(options.get(key) or {STANDARD_DEFAULT})

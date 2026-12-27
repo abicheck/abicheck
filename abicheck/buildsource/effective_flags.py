@@ -66,14 +66,16 @@ def sized_delete_default(unit: CompileUnit, toolchains: Iterable[Toolchain]) -> 
     if major is None:
         return "on"
     if not major:
-        versions = {
+        majors = {
             tool.id: int(tool.version.partition(".")[0])
             for tool in toolchains
             if tool.compiler_id == "Clang" and tool.version[:1].isdigit()
         }
-        major = versions.get(unit.compiler) or min(versions.values(), default=0)
-    if not major:
-        return "compiler default"
+        if unit.compiler in majors:
+            majors = {unit.compiler: majors[unit.compiler]}
+        answers = {"off" if m < 19 else "on" for m in majors.values()}
+        # Another target's Clang says nothing when they do not agree.
+        return answers.pop() if len(answers) == 1 else "compiler default"
     return "off" if major < 19 else "on"
 
 

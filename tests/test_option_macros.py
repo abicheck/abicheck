@@ -323,6 +323,10 @@ def test_macros_are_taken_out_in_every_spelling():
     argv = "-Wp,-DA=1,-DB -Wp,-UA -Xclang -DA -Xpreprocessor -DB -Xlinker -DA".split()
     kept = "-Wp,-DB -Xpreprocessor -DB -Xlinker -DA".split()
     assert without_macros(argv, {"A"}) == kept
+    argv = "-Xclang -D -Xclang A=1 -Xclang -U -Xclang B -Xclang -include -Xclang -DA"
+    kept = "-Xclang -U -Xclang B -Xclang -include -Xclang -DA".split()
+    assert without_macros(argv.split(), {"A"}) == kept
+    assert without_macros(["-Xclang", "-D"], {"A"}) == ["-Xclang", "-D"]
 
 
 @pytest.mark.parametrize("first", [0, 1])

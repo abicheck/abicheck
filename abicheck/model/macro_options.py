@@ -126,6 +126,10 @@ def without_macros(argv: Sequence[str], names: Collection[str]) -> list[str]:
             kept += [",".join(["-Wp", *left])] if left else []
             continue
         if option[0] in _FORWARDS:
+            if option[-1] in OPERAND_OPTIONS and argv[i : i + 1] == option[:1]:
+                # ``-Xclang -D -Xclang NAME`` hands over an option and its operand.
+                option += argv[i : i + 2]
+                i += 2
             if own_macros(option).isdisjoint(names):
                 kept += option
             continue

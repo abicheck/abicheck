@@ -298,6 +298,27 @@ def test_a_source_that_joins_an_older_one_is_seen(
     assert _changes(old, build(folders[1], "", added)) == {}
 
 
+@pytest.mark.parametrize(
+    ("versions", "changed"),
+    [(("20.1",), False), (("20.1", "19.1"), False), (("18.1", "17.0"), True),
+     (("20.1", "18.1"), True)],
+)  # fmt: skip
+def test_the_clang_of_another_target_is_not_the_one_of_the_library(versions, changed):
+    """``clang++`` without a version: the toolchains answer only if they agree."""
+
+    def build(flags: str) -> BuildEvidence:
+        evidence = _build(f"clang++ -std=c++17 {flags}")
+        evidence.toolchains = [
+            Toolchain(f"t{v}", compiler_id="Clang", version=v) for v in versions
+        ]
+        return evidence
+
+    found = _changes(build("-fsized-deallocation"), build(""))
+    assert ("sized_deallocation" in found) is changed
+    found = _changes(build("-fno-sized-deallocation"), build(""))
+    assert ("sized_deallocation" in found) is (versions != ("18.1", "17.0"))
+
+
 def test_sources_of_one_name_are_told_apart():
     def build(root: str, *folders: str) -> BuildEvidence:
         evidence = _sources("g++ -std=c++20", "g++ -std=c++20 -fno-char8_t")
@@ -367,6 +388,17 @@ def test_options_without_sources_are_compared_too(before, after, changed):
     old, new = _build(f"g++ {before}"), _build(f"g++ {after}")
     old.compile_units, new.compile_units = [], []
     assert ("char8_t" in _changes(old, new)) is changed
+
+
+@pytest.mark.parametrize("language", ["std", "std:CXX", "std:OBJCXX"])
+def test_the_standard_without_sources_is_that_of_any_cxx_language(language):
+    def build(standard: str, *more: BuildOption) -> BuildEvidence:
+        option = BuildOption(language, standard, abi_relevant=True)
+        return BuildEvidence(build_options=[option, *more])
+
+    on = BuildOption("aligned_new", "on", abi_relevant=True)
+    assert "aligned_new" in _changes(build("c++11", on), build("c++11"))
+    assert "aligned_new" not in _changes(build("c++17", on), build("c++17"))
 
 
 def test_an_older_value_of_one_source_that_is_right_for_another():

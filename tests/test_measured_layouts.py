@@ -585,9 +585,10 @@ def test_a_macro_of_the_parse_does_not_reach_every_source(tmp_path):
     """The caller sets ``_OPENMP``; one of the sources is built without it."""
     header = tmp_path / "api.h"
     header.write_text(HEADER.replace("__AVX512F__", "_OPENMP"))
-    snap = _parsed_sizes({"Vec": 512})
     on = "-D_OPENMP=201511"
-    for tokens in ((on,), ("-D", "_OPENMP=201511"), (f"-Wp,{on}",), ("-Xclang", on)):
+    split = ("-Xclang", "-D", "-Xclang", "_OPENMP=201511")
+    for tokens in ((on,), ("-D", split[-1]), (f"-Wp,{on}",), split[:1] + (on,), split):
+        snap = _parsed_sizes({"Vec": 512})
         context = CompileContext(
             gcc_option_tokens=tokens, unit_options=((), ((), (on,)))
         )
