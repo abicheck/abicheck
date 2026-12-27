@@ -25,15 +25,17 @@ layout under the parser's own setting does not, it is a finding (ADR-095 D7).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator
 from typing import NamedTuple
 
 from ..diff_helpers import make_change
+from ..model.arithmetic_type_spellings import is_arithmetic_spelling
+from ..model.c_array_declarators import fixed_array
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.debug_evidence import debug_info_evidence
 from ..model.entities import RecordType
+from ..model.fundamental_type import is_fundamental_type_spelling
 from ..model.guarded_layout import (
     SCAN,
     MeasuredLayout,
@@ -46,6 +48,7 @@ from ..model.guarded_layout import (
     sources_compared,
     unit_layouts,
 )
+from ..model.pointer_declarator import is_pointer_spelling
 from ..model.snapshot import AbiSnapshot
 
 __all__ = ["guarded_layout_changes", "guarded_layout_warnings"]
@@ -167,12 +170,12 @@ def _under(
     return None  # The headers do not test it for this record.
 
 
-#: Types that no header of the library defines, pointers, and arrays of them.
-_FUNDAMENTAL = re.compile(
-    r"(?:(?:const|volatile|signed|unsigned|char|short|int|long|float|double|bool|"
-    r"_Bool|wchar_t|char(?:8|16|32)_t|(?:std::)?(?:u?int(?:8|16|32|64|ptr)|s?size|ptrdiff)_t)\b|"
-    r"\[\d*\]|\s)+|[^()]*\*(?:\s|const\b|\[\d*\])*"
-)
+def _is_fixed_size(type_name: str) -> bool:
+    """Whether no header of the library can change the size of *type_name*."""
+    if is_pointer_spelling(type_name) or is_fundamental_type_spelling(type_name):
+        return True
+    element, _count = fixed_array(type_name) or (type_name, 1)
+    return is_arithmetic_spelling(element.replace("std::", ""))
 
 
 def _with_sizes(
@@ -194,7 +197,7 @@ def _with_sizes(
         known = measured["fields"].get(f.name, [])
         if types.get(f.name) != f.type:
             continue
-        if record is not other and not _FUNDAMENTAL.fullmatch(f.type):
+        if record is not other and not _is_fixed_size(f.type):
             continue
         if f.name in fields and len(known) == 2:
             fields[f.name] = [fields[f.name][0], known[1]]
