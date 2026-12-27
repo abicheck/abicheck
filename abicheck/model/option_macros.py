@@ -33,7 +33,7 @@ from collections.abc import Sequence
 from .intel_options import compiler_name, is_llvm_driver, openmp_option
 from .macro_options import options_only, own_macros
 
-__all__ = ["OPTION_MACROS", "macro_flag", "option_macros"]
+__all__ = ["DEFAULT_MACROS", "OPTION_MACROS", "macro_flag", "option_macros"]
 
 #: Every macro :func:`option_macros` can answer for.
 OPTION_MACROS = (
@@ -49,11 +49,24 @@ OPTION_MACROS = (
     "__cpp_sized_deallocation",
 )
 
+#: What they are when no option decides them. Every driver here agrees.
+DEFAULT_MACROS: dict[str, str | None] = {
+    "_REENTRANT": None,
+    "__NO_INLINE__": "1",
+    "__OPTIMIZE_SIZE__": None,
+    "__OPTIMIZE__": None,
+    "__SANITIZE_ADDRESS__": None,
+    "__SANITIZE_THREAD__": None,
+    "__STDC_HOSTED__": "1",
+}
+
 _LEVEL = re.compile(r"-O(\d*|s|z|g|fast)")
 _INTEL_DRIVER = re.compile(r"(?:^|[-_]|^mpii?)icp?x|dpcpp")
 _WIDE = re.compile(r"-mavx(?:512|10)")
 _BASELINE_CPU = re.compile(r"-march=(?:x86-64|k8|nocona|core2)")
-_BEFORE_CXX14 = re.compile(r"-std=(?:c|gnu)\+\+(?:98|03|0x|11)")
+_BEFORE_CXX14 = re.compile(r"(?:c|gnu)\+\+(?:98|03|0x|11)")
+#: Intel's compiler optimizes unless it is asked for debug information.
+_INTEL_DEBUG = re.compile(r"-g(?:\d|gdb\d?|dwarf(?:-\d)?|line-tables-only)?|-debug")
 
 
 def _last(argv: Sequence[str], on: str, off: str) -> bool | None:
@@ -72,15 +85,30 @@ def _sanitizers(argv: Sequence[str]) -> set[str]:
     return active
 
 
-def _gcc_macros(argv: Sequence[str], *, cxx: bool) -> dict[str, str | None]:
+def _standard(argv: Sequence[str]) -> str:
+    """The language standard *argv* asks for, empty when it asks for none."""
+    found = ""
+    for arg, following in zip(argv, [*argv[1:], ""]):
+        if arg == "-ansi":
+            found = "c++98"
+        elif arg.startswith(("-std=", "--std=")):
+            found = arg.partition("=")[2]
+        elif arg == "--std":
+            found = following
+    return found
+
+
+def _sized_deallocation(argv: Sequence[str]) -> str | None:
+    """GCC and Intel turn it on with C++14; Clang did so only in version 19."""
+    asked = _last(argv, "-fsized-deallocation", "-fno-sized-deallocation")
+    if asked is None:
+        asked = _BEFORE_CXX14.fullmatch(_standard(argv)) is None
+    return "201309L" if asked else None
+
+
+def _gcc_macros(argv: Sequence[str]) -> dict[str, str | None]:
     """Where GCC differs from the Clang that reads the headers for it."""
     macros: dict[str, str | None] = {}
-    if cxx:
-        # GCC turns it on with C++14; Clang did so only in version 19.
-        asked = _last(argv, "-fsized-deallocation", "-fno-sized-deallocation")
-        standard = next((a for a in reversed(argv) if a.startswith("-std=")), "")
-        on = _BEFORE_CXX14.fullmatch(standard) is None if asked is None else asked
-        macros["__cpp_sized_deallocation"] = "201309L" if on else None
     cpu = next((a for a in reversed(argv) if a.startswith("-march=")), None)
     if any(_WIDE.match(a) for a in argv) and (
         cpu is None or _BASELINE_CPU.fullmatch(cpu)
@@ -92,8 +120,11 @@ def _gcc_macros(argv: Sequence[str], *, cxx: bool) -> dict[str, str | None]:
     return macros
 
 
-def _optimization_macros(argv: Sequence[str]) -> dict[str, str | None]:
+def _optimization_macros(argv: Sequence[str], *, intel: bool) -> dict[str, str | None]:
     levels = [m[1] for a in argv if (m := _LEVEL.fullmatch(a))]
+    if intel and not levels:
+        debug = any(map(_INTEL_DEBUG.fullmatch, argv)) and "-fast" not in argv
+        levels = ["0" if debug else "2"]
     inline = _last(argv, "-finline", "-fno-inline")
     if not levels:
         # The driver's own default level stands.
@@ -118,7 +149,7 @@ def option_macros(argv: Sequence[str], *, cxx: bool = True) -> dict[str, str | N
     driver = compiler_name(argv)
     intel = _INTEL_DRIVER.search(driver) is not None
     gcc = not is_llvm_driver(driver)
-    macros = _optimization_macros(argv)
+    macros = _optimization_macros(argv, intel=intel)
     if "-pthread" in argv or (gcc and openmp_option(argv) is not None):
         macros["_REENTRANT"] = "1"
     if _last(argv, "-ffreestanding", "-fhosted") or _last(
@@ -129,8 +160,10 @@ def option_macros(argv: Sequence[str], *, cxx: bool = True) -> dict[str, str | N
         active = _sanitizers(argv)
         for name in ("address", "thread"):
             macros[f"__SANITIZE_{name.upper()}__"] = "1" if name in active else None
+    if (gcc or intel) and cxx:
+        macros["__cpp_sized_deallocation"] = _sized_deallocation(argv)
     if gcc:
-        macros.update(_gcc_macros(argv, cxx=cxx))
+        macros.update(_gcc_macros(argv))
     return {name: value for name, value in macros.items() if name not in own}
 
 

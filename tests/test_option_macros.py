@@ -143,6 +143,53 @@ def test_files_that_disagree_on_a_tested_macro_are_reported(
     assert bool([w for w in caught if macro in str(w.message)]) is not agree
 
 
+@pytest.mark.parametrize(
+    ("words", "macro", "value"),
+    [
+        (("icpx",), "__OPTIMIZE__", "1"),
+        (("icpx", "-g"), "__OPTIMIZE__", None),
+        (("icpx", "-g", "-O1"), "__OPTIMIZE__", "1"),
+        (("icpx",), "__cpp_sized_deallocation", "201309L"),
+        (("icpx", "-std=c++11"), "__cpp_sized_deallocation", None),
+        (("g++", "--std=c++11"), "__cpp_sized_deallocation", None),
+        (("g++", "-ansi"), "__cpp_sized_deallocation", None),
+        (("g++", "-ansi", "-std=c++20"), "__cpp_sized_deallocation", "201309L"),
+    ],
+)
+def test_a_driver_default_is_stated(words, macro, value):
+    assert option_macros([*words, "-c", "a.cpp"])[macro] == value
+
+
+@pytest.mark.parametrize("own", ["-Wp,-U__OPTIMIZE__", "-Wp,-DX=1,-U__OPTIMIZE__"])
+def test_a_macro_set_through_the_preprocessor_option_is_the_commands_own(own):
+    assert "__OPTIMIZE__" not in option_macros(["g++", "-O2", own, "-c", "a.cpp"])
+
+
+@pytest.mark.parametrize("folder_option", ["-I", "-isystem", "-iquote", "-idirafter"])
+def test_a_header_is_found_through_every_search_option(tmp_path, folder_option):
+    (tmp_path / "dep" / "sub").mkdir(parents=True)
+    (tmp_path / "dep" / "sub" / "cfg.h").write_text(
+        "#ifdef __OPTIMIZE_SIZE__\n#endif\n"
+    )
+    api = tmp_path / "api.h"
+    api.write_text('#include "sub/cfg.h"\n')
+    unit = _unit(tmp_path, "g++", "-Os", folder_option, "dep")
+    assert "-D__OPTIMIZE_SIZE__=1" in settle_per_file_options([unit], [api])[1]
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "agree"),
+    [("-O0", "-Wall", True), ("-O2", "-Wall", False), ("-Wall", "-g", True)],
+)
+def test_a_missing_option_means_the_default(tmp_path, first, second, agree):
+    api = _header(tmp_path, "__OPTIMIZE__")
+    units = [_unit(tmp_path, "g++", f) for f in (first, second)]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        settle_per_file_options(units, [api])
+    assert (not [w for w in caught if "__OPTIMIZE__" in str(w.message)]) is agree
+
+
 def test_the_source_replay_gets_the_macros(tmp_path):
     carried = parse_compile_invocation(_unit(tmp_path, "g++", "-Os")).carried
     assert "-D__OPTIMIZE_SIZE__=1" in [c.token for c in carried]

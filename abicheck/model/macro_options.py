@@ -92,6 +92,8 @@ def own_macros(argv: Sequence[str], *, msvc: bool = False) -> set[str]:
         else:
             body = arg[2:]
             i += 1
-        if macro:
+        if arg.startswith("-Wp,"):
+            found |= own_macros(arg.split(",")[1:])
+        elif macro:
             found.add(re.split(r"[=#(]", body, maxsplit=1)[0])
     return found - {""}

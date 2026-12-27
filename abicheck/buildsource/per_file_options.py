@@ -30,8 +30,15 @@ from dataclasses import replace
 from pathlib import Path
 
 from .._compiler_options import replays_into_parse
+from ..header_utils import build_context_include_dirs_ordered
 from ..model.intel_options import openmp_parse_flags
-from ..model.option_macros import OPTION_MACROS, macro_flag, option_macros
+from ..model.macro_options import own_macros
+from ..model.option_macros import (
+    DEFAULT_MACROS,
+    OPTION_MACROS,
+    macro_flag,
+    option_macros,
+)
 from .adapters.adapter_shared import _is_msvc_command
 from .build_evidence import CompileUnit
 from .codegen_options import is_codegen_only_key
@@ -175,6 +182,14 @@ def _implied_macros(units: Sequence[CompileUnit], headers: Sequence[Path]) -> li
         for u in units
     ]
     names = {name for macros in implied for name in macros}
+    for unit, macros in zip(units, implied):
+        # A unit without the option has the macro's default, and one that sets the
+        # macro itself is not for this function to judge.
+        own = own_macros(unit.argv)
+        for name in names - macros.keys():
+            macros[name] = DEFAULT_MACROS.get(name, _UNDECIDED)
+            if name in own or _is_msvc_command(unit.argv):
+                macros[name] = _UNDECIDED
     versions = sorted({flag for flags in openmp for flag in flags})
     split = len({tuple(flags) for flags in openmp}) > 1
     tested = _tested_macros(headers, units) if names or split else frozenset()
@@ -192,7 +207,7 @@ def _implied_macros(units: Sequence[CompileUnit], headers: Sequence[Path]) -> li
             "are read without it"
         )
     for name in sorted(names & tested):
-        values = {macros.get(name, _UNDECIDED) for macros in implied}
+        values = {macros[name] for macros in implied}
         if len(values) == 1:
             flags.append(macro_flag(name, implied[0][name]))
         else:
@@ -203,16 +218,24 @@ def _implied_macros(units: Sequence[CompileUnit], headers: Sequence[Path]) -> li
     return flags
 
 
+def _quoted_paths(unit: CompileUnit) -> list[str]:
+    """Search folders that a compile unit keeps in its command only."""
+    return build_context_include_dirs_ordered(
+        unit.argv,
+        base_dir=unit.directory or None,
+        expand_user=True,
+        prefixes=("-iquote", "-idirafter"),
+    )
+
+
 def _tested_macros(
     headers: Sequence[Path], units: Sequence[CompileUnit]
 ) -> frozenset[str]:
     """The macros that *headers*, or project headers they include, name."""
-    folders = list(
-        dict.fromkeys(
-            Path(u.directory).expanduser() / Path(path).expanduser()
-            for u in units
-            for path in u.include_paths
-        )
+    folders = dict.fromkeys(
+        Path(u.directory).expanduser() / Path(path).expanduser()
+        for u in units
+        for path in (*u.include_paths, *u.system_include_paths, *_quoted_paths(u))
     )
     left = list(headers)
     # ``inc/a.h`` can include itself as ``../inc/a.h``: the path grows, the file is one.
