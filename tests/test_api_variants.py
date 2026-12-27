@@ -293,7 +293,9 @@ def test_an_open_instance_is_still_graded_so(cause: variant_goal.Cause) -> None:
     key = _first_open(cause)
     inst = Instance.parse(key)
     row = api_variants.measure(inst)
-    assert variant_goal.why_not(inst, variant_goal.computed()[key], row) != ""
+    # The recorded answer, not just any: a pair that no longer builds is no gap.
+    graded = variant_goal.why_not(inst, variant_goal.computed()[key], row)
+    assert graded == variant_goal.open_cells(inst.cls)[key]
 
 
 @pytest.mark.integration

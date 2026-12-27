@@ -19,48 +19,79 @@ from ....model.export_entity_name import strip_template_args
 from ....model.fact import replace_with_fact_sync
 
 if TYPE_CHECKING:
-    from ....model import AbiSnapshot, RecordType
+    from ....model import AbiSnapshot, RecordType, TypeField
 
 __all__ = ["LazyMembers"]
 
-_WORD = re.compile(r"[A-Za-z_]\w*")
-_LANGUAGE = frozenset(
-    "const volatile struct class union enum void bool char wchar_t char8_t char16_t "
-    "char32_t short int long signed unsigned float double __int128 std nullptr_t "
-    "noexcept".split()
-)
+_TAG = re.compile(r"\b(?:struct|class|union|enum)\s+")
+_TOP_CV = re.compile(r"^(?:(?:const|volatile)\s+)+")
+
+
+def _plain(spelling: str) -> str:
+    """*spelling* without what clang prints in one place and not in another."""
+    text = _TAG.sub("", spelling).replace("_Bool", "bool")
+    return "".join(re.sub(r"(?<![\w>])::", "", text).split())
 
 
 class LazyMembers:
-    """Gives a laid out record the members its class template declares."""
+    """Gives a laid out record the members its class template declares.
+
+    The layout names the type each member has in this instance. A member whose
+    declared type is another one leads to a template parameter, or belongs to
+    another specialization: that template does not define this record."""
 
     def __init__(self, snapshot: AbiSnapshot) -> None:
         declared = snapshot.declarations
-        self._patterns = {
-            t.qualified_name or t.name: t
-            for t in declared.types
-            if t.is_template_pattern
-        }
-        names = (
-            *(t.qualified_name or t.name for t in declared.types),
-            *(e.qualified_name or e.name for e in declared.enums),
-            *declared.typedefs,
-        )
-        self._known = (
-            _LANGUAGE.union(*map(_WORD.findall, names)) if names else _LANGUAGE
-        )
+        self._patterns: dict[str, list[RecordType]] = {}
+        for t in declared.types:
+            if t.is_template_pattern:
+                name = strip_template_args(t.qualified_name or t.name)
+                self._patterns.setdefault(name, []).append(t)
+        self._typedefs = {**declared.typedefs, **declared.typedefs_qualified}
+
+    def _names(self, scope: str, declared: str) -> set[str]:
+        """What *declared* can name inside *scope*, typedefs followed."""
+        parts = scope.split("::")
+        scopes = ["::".join(parts[:n]) for n in range(len(parts), 0, -1)]
+        found: set[str] = set()
+        todo = [_TOP_CV.sub("", declared)]
+        while todo:
+            name = _TAG.sub("", todo.pop()).strip()
+            rooted = name.startswith("::")
+            for full in (
+                [name[2:]] if rooted else [*(f"{s}::{name}" for s in scopes), name]
+            ):
+                if full not in found:
+                    found.add(full)
+                    if full in self._typedefs:
+                        todo.append(self._typedefs[full])
+        return {_plain(name) for name in found}
+
+    def _has_type(self, scope: str, declared: str, measured: object) -> bool:
+        if not isinstance(measured, str):
+            return False
+        if _plain(declared) == _plain(measured):
+            return True
+        # Clang prints a member of class type by the full name of the class.
+        by_value = _TAG.match(measured) is not None and "*" not in measured
+        return by_value and _plain(measured) in self._names(scope, declared)
 
     def __call__(self, record: RecordType, facts: Mapping[str, Any]) -> RecordType:
         name = record.qualified_name or record.name
         if not record.is_opaque or record.fields or "<" not in name:
             return record
-        pattern = self._patterns.get(strip_template_args(name))
-        if pattern is None or [f.name for f in pattern.fields] != [
-            f.get("name") for f in facts.get("fields", ()) if isinstance(f, dict)
-        ]:
-            return record
-        if any(set(_WORD.findall(f.type)) - self._known for f in pattern.fields):
-            return record
-        return replace_with_fact_sync(
-            record, fields=[replace(f) for f in pattern.fields]
+        scope = strip_template_args(name)
+        measured = [f for f in facts.get("fields", ()) if isinstance(f, dict)]
+        for pattern in self._patterns.get(scope, ()):
+            if self._lies_there(scope, pattern.fields, measured):
+                members = [replace(f) for f in pattern.fields]
+                return replace_with_fact_sync(record, fields=members)
+        return record
+
+    def _lies_there(
+        self, scope: str, members: list[TypeField], measured: list[dict[str, Any]]
+    ) -> bool:
+        return [f.name for f in members] == [m.get("name") for m in measured] and all(
+            self._has_type(scope, f.type, m.get("type"))
+            for f, m in zip(members, measured, strict=True)
         )

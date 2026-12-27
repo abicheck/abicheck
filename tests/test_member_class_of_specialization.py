@@ -17,6 +17,7 @@ import pytest
 
 from abicheck.compare.measured_patterns import pattern_needed
 from abicheck.extract.headers.clang.lazy_members import LazyMembers
+from abicheck.header_only_dump import build_header_only_snapshot
 from abicheck.model import AbiSnapshot, RecordType, TypeField
 from abicheck.model.fact import replace_with_fact_sync
 from tests.test_source_names_integration import build, compare
@@ -175,39 +176,127 @@ def test_a_measured_instance_stands_for_a_pattern_it_repeats(
     assert not pattern_needed(side, side, False)(pattern)
 
 
-_LAID_OUT = {
-    "size_bits": 128,
-    "fields": [{"name": "a", "offset_bits": 0}, {"name": "b", "offset_bits": 64}],
-}
+def _laid_out(*types: str | None) -> dict[str, object]:
+    """What the layout pass says of ``Host<int>::Rec``; an older tool has no types."""
+    fields = [
+        {"name": name, "offset_bits": 64 * n} | ({"type": kind} if kind else {})
+        for n, (name, kind) in enumerate(zip("ab", types, strict=True))
+    ]
+    return {"size_bits": 128, "fields": fields}
 
 
 @pytest.mark.parametrize(
-    ("change", "pattern", "taken"),
+    ("declared", "measured", "taken"),
     [
-        ({}, _record("Host::Rec", *_AB), True),
-        # A type the snapshot knows, and one it does not: the parameter.
-        ({}, _record("Host::Rec", ("a", "Known *"), ("b", "char")), True),
-        ({}, _record("Host::Rec", ("a", "T"), ("b", "char")), False),
+        ("long", "long", True),
+        ("bool", "_Bool", True),
+        ("Known *", "Known *", True),
+        ("int Known::*", "int struct Known::*", True),
+        # A member of class type is printed by its full name.
+        ("Known", "struct Known", True),
+        ("const Known", "struct Known", True),
+        ("In", "struct Host::In", True),
+        ("Alias", "struct Known", True),
+        ("::Known", "struct Known", True),
+        # The parameter, also where a global class has its name.
+        ("T", "int", False),
+        ("Known", "int", False),
+        ("Known", "struct other::Known", False),
+        ("Known *", "int *", False),
+        # Another specialization, and a layout that names no type.
+        ("long", "double", False),
+        ("long", None, False),
+    ],
+)
+def test_a_lazy_class_takes_members_of_the_types_it_has(
+    declared: str, measured: str | None, taken: bool
+) -> None:
+    pattern = _record("Host::Rec", ("a", declared), ("b", "char"))
+    assert _filled([pattern], _laid_out(measured, "char")) is taken
+
+
+@pytest.mark.parametrize(
+    ("change", "patterns", "taken"),
+    [
+        ({}, [_record("Host::Rec", *_AB)], True),
         # The layout is of other members than the template declares.
-        ({}, _record("Host::Rec", *_AB, ("c", "int")), False),
-        ({}, _record("Host::Rec", ("b", "char"), ("a", "long")), False),
-        ({}, _record("Other::Rec", *_AB), False),
+        ({}, [_record("Host::Rec", *_AB, ("c", "int"))], False),
+        ({}, [_record("Host::Rec", *_AB[::-1])], False),
+        ({}, [_record("Other::Rec", *_AB)], False),
+        # Of a partial specialization and the primary, the one laid out.
+        (
+            {},
+            [_record("Host::Rec", *_AB), _record("Host<X *>::Rec", ("a", "int"))],
+            True,
+        ),
         # Not lazy: the class is complete, or is no instance of a template.
-        ({"is_opaque": False}, _record("Host::Rec", *_AB), False),
-        ({"qualified_name": "Host::Rec"}, _record("Host::Rec", *_AB), False),
+        ({"is_opaque": False}, [_record("Host::Rec", *_AB)], False),
+        ({"qualified_name": "Host::Rec"}, [_record("Host::Rec", *_AB)], False),
     ],
 )
 def test_a_lazy_class_takes_the_members_its_layout_confirms(
-    change: dict[str, object], pattern: RecordType, taken: bool
+    change: dict[str, object], patterns: list[RecordType], taken: bool
 ) -> None:
+    assert _filled(patterns, _laid_out("long", "char"), **change) is taken
+
+
+def _filled(
+    patterns: list[RecordType], facts: dict[str, object], **change: object
+) -> bool:
     lazy = replace(_record("Host<int>::Rec"), is_template_pattern=False, is_opaque=True)
     lazy = replace_with_fact_sync(lazy, **change)
-    known = _record("Known", ("x", "int"), size=32)
-    snapshot = AbiSnapshot(library="lib", version="1", types=[pattern, known, lazy])
-    filled = LazyMembers(snapshot)(lazy, _LAID_OUT)
-    assert (filled is not lazy) is taken
-    assert [(f.name, f.type) for f in filled.fields] == (
-        [(f.name, f.type) for f in pattern.fields] if taken else []
+    snapshot = AbiSnapshot(
+        library="lib",
+        version="1",
+        types=[*patterns, _record("Known", ("x", "int"), size=32), lazy],
+        typedefs={"Alias": "Again", "Again": "Known"},
     )
+    filled = LazyMembers(snapshot)(lazy, facts)
+    if filled is lazy:
+        return False
+    declared = patterns[0].fields
+    assert [(f.name, f.type) for f in filled.fields] == [
+        (f.name, f.type) for f in declared
+    ]
     # The pattern's own fields are not shared: offsets are written into these.
-    assert not {id(f) for f in filled.fields} & {id(f) for f in pattern.fields}
+    assert not {id(f) for f in filled.fields} & {id(f) for f in declared}
+    return True
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
+@pytest.mark.skipif(not shutil.which("clang++"), reason="needs clang++")
+def test_no_member_gets_the_type_of_a_parameter_or_another_specialization(
+    tmp_path: Path,
+) -> None:
+    header = tmp_path / "api.h"
+    header.write_text(
+        "struct T { int y; };\n"
+        "template <class T> struct Host { struct Rec { T a; char b; }; };\n"
+        "template <class X> struct Box { struct Rec { long a; char b; }; };\n"
+        "template <class X> struct Box<X *> { struct Rec { double a; char b; }; };\n"
+        "Host<int>::Rec *one();\nBox<int *>::Rec *two();\nBox<int>::Rec *three();\n"
+    )
+    snapshot = build_header_only_snapshot(
+        library_hint=None,
+        version="1",
+        headers=[header],
+        extra_includes=[],
+        dump_manifest=None,
+        backend="clang",
+        compile=None,
+        lang="c++",
+        lang_explicit=True,
+        public_headers=[header],
+        public_header_dirs=[],
+    )
+    types = {
+        t.qualified_name: [f.type for f in t.fields]
+        for t in snapshot.declarations.types
+        if t.name == "Rec" and not t.is_template_pattern
+    }
+    assert types == {
+        "Host<int>::Rec": [],
+        "Box<int>::Rec": ["long", "char"],
+        "Box<int *>::Rec": ["double", "char"],
+    }

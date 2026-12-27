@@ -199,7 +199,8 @@ def _parse_entry(lines: list[str]) -> dict[str, Any] | None:
             continue
         name = _field_name(text)
         if name is not None:
-            fields.append({"name": name, "offset_bits": offset_bits})
+            declared = text[: -len(name)].strip()
+            fields.append({"name": name, "offset_bits": offset_bits, "type": declared})
     if record is None or "size" not in sizes:
         return None
     record["size_bits"] = sizes["size"] * 8

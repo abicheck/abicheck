@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from .compare.base_change_layout import grade_base_changes
-from .compare.base_class_diff import diff_bases as _diff_bases
+from .compare.base_class_diff import SameClass, diff_bases as _diff_bases
 from .compare.dependency_presence import DependencyPresence
 from .compare.embedded_aggregates import embedded_aggregate_changes
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
@@ -70,7 +70,7 @@ from .compare.reserved_space import (
     reserved_field_rename,
     used_reserved_changes,
 )
-from .compare.short_names import drop_renamed_slots
+from .compare.short_names import RenamedTypes, drop_renamed_slots
 from .compare.stripped_sides import removals_are_unconfirmed
 from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import comparable_template_patterns, type_map_key
@@ -203,6 +203,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         record_layout_index(new.canonical_ir, nd.types, new.elf, nd.functions),
     )
     member_types = MemberTypes(old, new)
+    one_class = RenamedTypes(old, new).one_type
 
     # A legacy bare-name alias can match a qualified key. Track the matching
     # object so the different keys cannot produce a spurious TYPE_ADDED.
@@ -249,6 +250,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 vtable_facts_reliable=vtable_facts_reliable,
                 layout_indexes=layout_indexes,
                 member_types=member_types,
+                one_class=one_class,
             )
         )
 
@@ -358,6 +360,7 @@ def _diff_type_pair(
     vtable_facts_reliable: bool,
     layout_indexes: tuple[RecordLayoutIndex, RecordLayoutIndex],
     member_types: MemberTypes,
+    one_class: SameClass | None = None,
 ) -> list[Change]:
     changes: list[Change] = []
 
@@ -377,7 +380,7 @@ def _diff_type_pair(
     changes += without_named_inline_members(
         members, t_old, t_new, *member_types.snapshots
     )
-    changes.extend(_diff_bases(name, t_old, t_new, member_types.renamed.one_type))
+    changes.extend(_diff_bases(name, t_old, t_new, one_class))
     changes.extend(
         _diff_type_vtable(
             name,

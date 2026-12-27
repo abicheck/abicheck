@@ -70,11 +70,11 @@ def test_parse_top_level_members_only_and_bases() -> None:
         0,
     )
     assert base["fields"] == [
-        {"name": "base_id", "offset_bits": 64},
-        {"name": "extra_field", "offset_bits": 96},
+        {"name": "base_id", "offset_bits": 64, "type": "int"},
+        {"name": "extra_field", "offset_bits": 96, "type": "int"},
     ]
     # The base's own members (deeper indent) never leak into Derived.
-    assert derived["fields"] == [{"name": "value", "offset_bits": 128}]
+    assert derived["fields"] == [{"name": "value", "offset_bits": 128, "type": "int"}]
     assert derived["bases"] == [{"name": "Base", "offset_bits": 0, "is_virtual": False}]
     assert derived["data_size_bits"] == 160
     assert "vptr_offset_bits" not in derived
@@ -84,10 +84,10 @@ def test_parse_bitfields_and_nested_by_value() -> None:
     (rec,) = parse_record_layout_dump(_BITFIELD_DUMP)
     assert rec["qualified_name"] == "ns::Flags<int>"
     assert rec["fields"] == [
-        {"name": "a", "offset_bits": 0},
-        {"name": "b", "offset_bits": 3},
-        {"name": "c", "offset_bits": 8},
-        {"name": "inner", "offset_bits": 64},
+        {"name": "a", "offset_bits": 0, "type": "unsigned int"},
+        {"name": "b", "offset_bits": 3, "type": "unsigned int"},
+        {"name": "c", "offset_bits": 8, "type": "char"},
+        {"name": "inner", "offset_bits": 64, "type": "struct ns::Inner"},
     ]
 
 
@@ -239,27 +239,27 @@ def test_parse_shapes_empty_virtual_anonymous_and_c_typedef() -> None:
         {"name": "Payload", "offset_bits": 0, "is_virtual": False},
     ]
     assert recs["W"]["fields"] == [
-        {"name": "y", "offset_bits": 32},
-        {"name": "t", "offset_bits": 64},
+        {"name": "y", "offset_bits": 32, "type": "int"},
+        {"name": "t", "offset_bits": 64, "type": "struct Tag"},
     ]
     # Both virtual-base spellings are bases, marked virtual -- never fields.
     assert recs["V"]["bases"] == [
         {"name": "L", "offset_bits": 0, "is_virtual": True},
         {"name": "M", "offset_bits": 128, "is_virtual": True},
     ]
-    assert recs["V"]["fields"] == [{"name": "z", "offset_bits": 64}]
+    assert recs["V"]["fields"] == [{"name": "z", "offset_bits": 64, "type": "int"}]
     # Unnamed member aggregates flatten (nested ones too); a named member of
     # unnamed type is one field, and the members after them stay top level.
     assert recs["A"]["fields"] == [
-        {"name": "tag", "offset_bits": 0},
-        {"name": "i", "offset_bits": 32},
-        {"name": "lo", "offset_bits": 32},
-        {"name": "hi", "offset_bits": 48},
-        {"name": "s", "offset_bits": 64},
-        {"name": "after", "offset_bits": 96},
+        {"name": "tag", "offset_bits": 0, "type": "int"},
+        {"name": "i", "offset_bits": 32, "type": "int"},
+        {"name": "lo", "offset_bits": 32, "type": "short"},
+        {"name": "hi", "offset_bits": 48, "type": "short"},
+        {"name": "s", "offset_bits": 64, "type": "struct A::(unnamed at ./t.hpp:6:48)"},
+        {"name": "after", "offset_bits": 96, "type": "int"},
         # An empty unnamed member has no members; the next line is the
         # record's own member again, not one of its (absent) children.
-        {"name": "last", "offset_bits": 128},
+        {"name": "last", "offset_bits": 128, "type": "int"},
     ]
     # C prints a typedef naming an unnamed struct with no tag keyword.
     assert recs["T"]["size_bits"] == 32 and "data_size_bits" not in recs["T"]
