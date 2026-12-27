@@ -27,7 +27,7 @@ from functools import cache
 
 from abiforge import goal
 from abiforge.model.api_variants import schedule
-from abiforge.model.api_variants.core import Instance
+from abiforge.model.api_variants.core import Instance, Pair
 from abiforge.model.config import Toolchain, default_config
 from abiforge.model.expect import VERDICT_RANK
 
@@ -160,9 +160,15 @@ def why_not(inst: Instance, c: Computed | None, row: Mapping[str, str]) -> str:
 # --- receipts ----------------------------------------------------------------
 
 
+def _shown(pair: Pair) -> list[object]:
+    """*pair* as the digest reads it; further headers only where there are any."""
+    *texts, files = astuple(pair)
+    return [*texts, files] if any(files) else texts
+
+
 def digest(instances: Iterable[Instance]) -> str:
     """What the instances of a class change, all library pairs together."""
-    text = json.dumps([[i.key, astuple(schedule.render(i))] for i in instances])
+    text = json.dumps([[i.key, _shown(schedule.render(i))] for i in instances])
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 

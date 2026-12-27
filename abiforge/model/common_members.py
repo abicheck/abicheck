@@ -279,7 +279,10 @@ def member_steps() -> list[Step]:
                     ),
                     aggregate.source
                     + (
-                        "\nint $_peek(const $ *s) { return (int)s->w; }"
+                        # GCC gives a function first declared by a friend
+                        # declaration no visibility from the header's pragma.
+                        '\n__attribute__((visibility("default"))) '
+                        "int $_peek(const $ *s) { return (int)s->w; }"
                         * ("$_peek" in members)
                     ),
                 ),
@@ -296,6 +299,10 @@ def member_steps() -> list[Step]:
                     }[name],
                 ),
                 fixture="cxx_aggregate",
+                # The tail padding holds the private member.
+                needs=("natural_layout", "wide_long")
+                if name == "private_data_added"
+                else (),
             )
         )
     first_use = Form(

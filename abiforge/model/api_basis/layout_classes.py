@@ -159,6 +159,7 @@ _EDITS += [
             FIXTURES["padded"].source + "\nLyPad::~LyPad() {}",
         ),
         any_of="TYPE_SIZE_CHANGED|TYPE_FIELD_OFFSET_CHANGED",
+        needs=("natural_layout", "wide_long"),
     ),
 ]
 

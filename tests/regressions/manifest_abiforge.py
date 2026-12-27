@@ -122,4 +122,25 @@ ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
             "other edit": ("result", "access", "noexcept", "inline", "deleted"),
         },
     ),
+    BugClass(
+        id="corpus.pair_that_never_worked_before_the_edit",
+        invariant=(
+            "A generated cell blames an edit only for what the edit did: the "
+            "consumer links and runs against the library it was built for, or "
+            "the pair is refused with the reason. A library built with hidden "
+            "visibility exports what its header declares, and an operator is "
+            "not run where a flag removes the ground of its stated outcome."
+        ),
+        # Found by the nightly edit corpus on main (2026-12-26).
+        fixed_by=(2446,),
+        seed_tests=(
+            "tests/test_edit_corpus_feasibility.py",
+            "tests/test_edit_corpus_coverage.py",
+        ),
+        public_surfaces=(),
+        axes={
+            "flags": ("hidden", "packed", "short enums", "32 bits"),
+            "consumer": ("same build", "other flags", "other compiler", "newer std"),
+        },
+    ),
 )

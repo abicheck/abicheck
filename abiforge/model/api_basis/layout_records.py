@@ -178,6 +178,7 @@ def _members(
     kinds: str = "",
     any_of: str = "",
     verdict_max: str | None = None,
+    needs: tuple[str, ...] = (),
     **kwargs: object,
 ) -> ApiEdit:
     record = {
@@ -191,7 +192,16 @@ def _members(
     }[fixture]
     text = record_text(record, members, **kwargs)  # type: ignore[arg-type]
     return edit(
-        name, f"struct/{cls}", fixture, outcome, why, text, kinds, any_of, verdict_max
+        name,
+        f"struct/{cls}",
+        fixture,
+        outcome,
+        why,
+        text,
+        kinds,
+        any_of,
+        verdict_max,
+        needs,
     )
 
 
@@ -232,6 +242,7 @@ EDITS += (
         ("int id=1", "short kind=2", "short flags=0", "int length=3"),
         "TYPE_FIELD_ADDED_COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
+        needs=("natural_layout",),
     ),
     _members(
         "used_record_member_appended",
@@ -251,6 +262,7 @@ EDITS += (
         (*_ENTRY, "short extra=0"),
         "TYPE_FIELD_ADDED_COMPATIBLE",
         verdict_max="COMPATIBLE_WITH_RISK",
+        needs=("natural_layout",),
     ),
     _members(
         "used_first_member_removed",
@@ -314,6 +326,7 @@ EDITS += (
         "int to long moves the members behind it; the values are the same",
         ("long id=1", *_PACKET[1:]),
         any_of=f"{_TYPED} {_SIZED}",
+        needs=("wide_long",),
     ),
     _members(
         "used_member_narrowed",
@@ -333,6 +346,7 @@ EDITS += (
         _PSABI + "alignas moves the member without changing its type or size",
         ("char tag=1", "alignas(4) char raw[4]=7"),
         any_of=f"{_MOVED} {_SIZED}",
+        needs=("natural_layout",),
     ),
     _members(
         "used_array_grown",
@@ -415,6 +429,7 @@ EDITS += (
         _PACKET,
         any_of=f"{_MOVED} {_SIZED}",
         head="struct __attribute__((packed))",
+        needs=("natural_layout",),
     ),
     _members(
         "used_record_overaligned",
