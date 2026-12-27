@@ -183,7 +183,8 @@ def build_library(folder: Path, tools: Toolchain, build: Build) -> dict[str, obj
     dynamic = run(["readelf", "-dW", library], folder).stdout
     needed = re.findall(r"\(NEEDED\).*\[(.+)\]", dynamic)
     linked = {
-        "openmp": OPENMP_RUNTIME in needed,
+        # LLVM installs its own runtime under this name too.
+        "openmp": bool({OPENMP_RUNTIME, "libomp.so.5"} & {*needed}),
         "static_stdcxx": "libstdc++.so.6" not in needed,
         "static_gcc": "libgcc_s.so.1" not in needed,
         "static_intel": "libintlc.so.5" not in needed,
