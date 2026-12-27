@@ -117,6 +117,10 @@ import AbiLean.UsingEnumRetarget
 import AbiLean.Assurance
 import AbiLean.EditPairs
 import AbiLean.ClangOptions
+import AbiLean.ClangRecovery
+import AbiLean.ClangRefusals
+import AbiLean.ClangDriverInventory
+import AbiLean.ClangLayoutOptions
 import AbiLean.ClangRoutes
 import AbiLean.ClangI386
 import AbiLean.ClangCalls

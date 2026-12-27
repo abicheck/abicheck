@@ -23,7 +23,13 @@ from abiforge.model.clang_frontier import (
 from abiforge.model.clang_routes import ROUTES
 from abiforge.run.clang_abi_verify import argument_inventory, inventory
 from abiforge.run.clang_frontier import audit
-from abiforge.run.clang_frontier_verify import ledger, summarize, verify, verify_grid
+from abiforge.run.clang_frontier_verify import (
+    candidate_dispositions,
+    ledger,
+    summarize,
+    verify,
+    verify_grid,
+)
 
 
 def test_i386_lean_projection() -> None:
@@ -88,7 +94,8 @@ def test_remaining_clang_candidates(tmp_path: Path) -> None:
         "candidates": first["candidate_spellings"],
         "pending": set(first["pending_candidates"]) & set(second["pending_candidates"]),
     }
-    assert ledger(reference, previous) == {
+    summary = ledger(reference, previous)
+    assert summary == {
         "candidates": 91,
         "linked": 85,
         "unclassified": [],
@@ -101,6 +108,14 @@ def test_remaining_clang_candidates(tmp_path: Path) -> None:
         ],
         "link_limits": ["-fsjlj-exceptions"],
     }
+    fixture = (
+        Path(__file__).resolve().parents[1]
+        / "formal/fixtures/clang_driver_inventory.tsv"
+    )
+    with fixture.open() as stream:
+        expected = dict(csv.reader(stream, delimiter="\t"))
+    assert candidate_dispositions(help_options, summary) == expected
+
     reference["grid"]["220"]["sha256"] = "1" * 64
     with pytest.raises(ValueError, match="alias"):
         verify(reference)

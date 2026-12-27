@@ -140,9 +140,10 @@ def match_side_compile_db(
             f"Build context: {match.entry_count} entries from {compile_db}, "
             f"{len(match.tokens)} flags derived"
         )
-        if match.has_conflicts:
-            notify(
-                "Warning: conflicting flags detected in compile database; "
-                "using first-match values. See --verbose for details."
-            )
+    if notify is not None and match.has_conflicts:
+        notify(
+            "Warning: conflicting flags detected in compile database; "
+            "Select the intended translation unit with "
+            "build.compile_db_filter in .abicheck.yml."
+        )
     return match

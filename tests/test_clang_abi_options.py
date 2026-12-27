@@ -26,6 +26,8 @@ from abiforge.model.clang_abi import (
 )
 from abiforge.run.clang_abi import audit
 from abiforge.run.clang_abi_limits import classify_failure
+from abiforge.run.clang_abi_recovery import replay
+from abiforge.run.clang_abi_refusals import replay as replay_refusals
 from abiforge.run.clang_abi_verify import (
     _check,
     check_target,
@@ -179,4 +181,36 @@ def test_clang_abi_replay(tmp_path: Path) -> None:
     }
     # The existing compiler matrix runs the short schedule on PRs.
     if os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
-        verify(compact, reference=run(True))
+        reference = run(True)
+        verify(compact, reference=reference)
+        work = tmp_path / "database-recovery"
+        work.mkdir()
+        driver = which("clang-19")
+        assert driver is not None
+        report = replay(work, driver, reference)
+        fixture = Path(__file__).parents[1] / "formal/fixtures/clang_recovery.csv"
+        with fixture.open() as stream:
+            planned = {
+                f"{pair}/{cell}": {outcome: int(count)}
+                for pair, cell, outcome, count in csv.reader(stream)
+            }
+        assert {
+            name: row["histories"] for name, row in report["rows"].items()
+        } == planned
+        assert report["replacements"] == len(planned) == 16
+        assert report["recovered_histories"] == {"partial": 8, "unobserved": 56}
+        work = tmp_path / "refusal-audit"
+        work.mkdir()
+        report = replay_refusals(work, driver, reference)
+        fixture = fixture.with_name("clang_refusals.csv")
+        with fixture.open() as stream:
+            refused = {
+                f"{pair}/{cell}": (int(count), outcome)
+                for pair, cell, count, outcome in csv.reader(stream)
+            }
+        assert {
+            name: (row["histories"], row["outcome"])
+            for name, row in report["rows"].items()
+        } == refused
+        assert report["replacements"] == len(refused) == 10
+        assert report["histories"] == {"loaded": 4, "missing-import": 28}

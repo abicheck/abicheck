@@ -168,3 +168,53 @@ PROFILES = tuple(
     )
     for options in orders
 )
+
+
+def artifact_key(profile: Profile) -> tuple[bool, bool, int, bool, bool] | None:
+    """Predict the artifact class for this fixture, excluding diagnostic text."""
+    if profile.refuses:
+        return None
+    return (
+        profile.language == "c++",
+        profile.optimization == "-O2",
+        min(profile.cap, 16),
+        profile.enum_width == 1,
+        profile.wchar_width == 2,
+    )
+
+
+def artifact_schedule() -> tuple[Profile, ...]:
+    representatives = {}
+    for profile in PROFILES:
+        representatives.setdefault(artifact_key(profile), profile)
+    return tuple(representatives.values())
+
+
+def diagnostic_key(
+    profile: Profile,
+) -> tuple[
+    tuple[bool, bool, int, bool, bool] | None, tuple[bool, ...], bool, str | None
+]:
+    """Predict the artifact class and ordered Clang diagnostic lines."""
+    unused = (
+        tuple(flag == PACK for flag in profile.options if flag in (PACK, NO_PACK))
+        if profile.unused_packing_spelling and SUPPRESS_UNUSED not in profile.options
+        else ()
+    )
+    numeric = profile.numeric_limit
+    invalid = numeric if numeric in INVALID_LIMITS else None
+    promoted = bool(unused) and "-Werror" in profile.options
+    # A fatal unused-switch error stops the driver before numeric validation.
+    return (
+        artifact_key(profile),
+        unused,
+        promoted,
+        None if promoted else invalid,
+    )
+
+
+def diagnostic_schedule() -> tuple[Profile, ...]:
+    representatives = {}
+    for profile in PROFILES:
+        representatives.setdefault(diagnostic_key(profile), profile)
+    return tuple(representatives.values())
