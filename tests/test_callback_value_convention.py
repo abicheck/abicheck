@@ -84,3 +84,26 @@ def test_changed_callback_prototype_never_joins_different_slots():
     assert callback_value_changes(old, new, old.function_map, new.function_map) == []
     new.function_map["run"].params.clear()
     assert callback_value_changes(old, new, old.function_map, new.function_map) == []
+
+
+@pytest.mark.parametrize(
+    ("machine", "bits", "parameter", "result"),
+    [
+        ("EM_X86_64", 64, True, True),
+        # i386 copies a trivial argument to the stack and returns every class
+        # through a hidden pointer (tests/test_i386_value_parameters.py runs it).
+        ("EM_386", 32, True, False),
+        ("EM_AARCH64", 64, False, False),
+        ("EM_ARM", 32, False, False),
+    ],
+)
+def test_the_target_decides_which_slots_can_move(machine, bits, parameter, result):
+    for signature, table, expected in (
+        ("int (*)(V)", False, parameter),
+        ("V (*)()", True, result),
+    ):
+        sides = [snapshot(t, signature, table=table) for t in (True, False)]
+        for side in sides:
+            side.elf.machine, side.elf.elf_class = machine, bits
+        maps = (side.function_map for side in sides)
+        assert bool(callback_value_changes(*sides, *maps)) is expected
