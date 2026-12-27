@@ -800,6 +800,9 @@ def _access_steps() -> list[Step]:
                     if name == "nested_enum_renumbered" and label == "public"
                     else None,
                     edit_classes=(classes[name],),
+                    needs=("wide_long",)
+                    if label == "public" and " long " in f" {new}"
+                    else (),
                     point={"member": name, "access": label},
                 )
             )
@@ -1214,6 +1217,7 @@ def _constant_steps() -> list[Step]:
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="cxx_constant_namespace_respelled_product",
             edit_classes=("variable/size_grows",),
+            needs=("wide_long",),
         ),
     ]
     linkages = {

@@ -23,6 +23,16 @@ def _op(name: str, role: str, edit: Edit, why: str, **kw: Any) -> EditOp:
     return EditOp(name, (role,), edit, why, **kw)
 
 
+_OPAQUE_IN_DEBUG = (
+    "debug info holds the library's own definition of the handle's target, so it "
+    "looks the same as a typedef that leaves a type clients use"
+)
+
+
+def _debug_info_alone(config: Config) -> bool:
+    return config.evidence == "dwarf"
+
+
 def _replace(
     role: str, *pairs: tuple[str, str], source: tuple[tuple[str, str], ...] = ()
 ) -> Edit:
@@ -450,6 +460,18 @@ KIND_OPERATORS: tuple[EditOp, ...] = (
         verdict_min="API_BREAK",
         verdict_max="API_BREAK",
         **_HEADERS,
+        rules=(
+            Rule(
+                _debug_info_alone,
+                {
+                    "expected": frozenset(),
+                    "verdict_min": "NO_CHANGE",
+                    "verdict_max": None,
+                    "undecided": _OPAQUE_IN_DEBUG,
+                },
+                _OPAQUE_IN_DEBUG,
+            ),
+        ),
         edit_classes=("typedef/retarget_pointee",),
     ),
     _op(

@@ -1384,9 +1384,6 @@ class _DwarfSnapshotBuilder:
                 log.debug("Duplicate enum skipped (first-wins): %s", qualified)
             return
         declared = "DW_AT_declaration" in die.attributes
-        if not declared:
-            self._seen_enum_names.add(qualified)
-
         underlying, scoped = enum_type_facts(die, CU, self._resolve_type)
         enum = EnumType(
             name=qualified,
@@ -1395,10 +1392,12 @@ class _DwarfSnapshotBuilder:
             is_scoped=scoped,
             source_location=self._resolve_decl_file(die, CU),
             entity_id=entity_id_for_enum(scope_path, leaf_name),
+            enumerators_unseen=declared or None,
         )
         if declared:
             self._declared_enums.setdefault(qualified, enum)
         else:
+            self._seen_enum_names.add(qualified)
             self.enums.append(enum)
 
     # -------------------------------------------------------------------

@@ -13,6 +13,7 @@ from ..model.entities import (
     DirectBase,
     EmbeddedAggregate,
     EmbeddedAggregateMember,
+    EnumType,
     RecordType,
 )
 from ..model.fact import Fact
@@ -24,6 +25,7 @@ __all__ = [
     "CXX_DESIGNATOR_ORDERS",
     "CXX_DIRECT_BASES",
     "EMBEDDED_AGGREGATES",
+    "ENUM_EXTENSION_FIELDS",
     "RECORD_EXTENSION_FIELDS",
     "RECORD_CALL_TRAITS",
     "VARIABLE_EMBEDDED_AGGREGATES",
@@ -34,9 +36,9 @@ __all__ = [
 
 
 def capture_record_values(
-    records: Iterable[RecordType], attribute: str
+    records: Iterable[RecordType | EnumType], attribute: str
 ) -> dict[str, Any]:
-    """Omit names shared by multiple record definitions."""
+    """Omit names shared by multiple definitions."""
     values: dict[str, Any] = {}
     seen: set[str] = set()
     for record in records:
@@ -309,6 +311,29 @@ CXX_FRIEND_TEMPLATES: ExtensionFact[dict[str, tuple[str, ...]]] = ExtensionFact(
     owner="ADR-062",
     encode=_friend_template_values,
     decode=_friend_template_values,
+)
+
+
+def _flagged_names(value: Any) -> dict[str, bool]:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str) and flag is True for name, flag in value.items()
+    ):
+        raise TypeError("expected enum names mapped to true")
+    return dict(value)
+
+
+UNLISTED_ENUMS: ExtensionFact[dict[str, bool]] = ExtensionFact(
+    name="abicheck.unlisted_enums",
+    section="declarations",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="every enum's enumerators were read",
+    owner="ADR-062",
+    encode=_flagged_names,
+    decode=_flagged_names,
+)
+
+ENUM_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
+    ("enumerators_unseen", UNLISTED_ENUMS),
 )
 
 RECORD_EXTENSION_FIELDS: tuple[tuple[str, ExtensionFact[Any]], ...] = (

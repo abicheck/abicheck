@@ -204,12 +204,12 @@ dependency walk and debug roots to every member. No open gap remains.
 <!-- canary: tests/test_rebuild_toolchain_drift_integration.py::test_gcc_dwarf_loses_a_definition_only_alignas -->
 `false-clean` — From a GCC-built DWARF snapshot, an exported object whose definition-only `alignas` is dropped reports the address reduction demoted to COMPATIBLE; a header specifier change is missed only when the new placement still satisfies both sides.
 
-#### An enum that new debug info only declares reads as having lost its enumerators (2026-12-25)
+#### An i386 class that only crosses as a result reads as a convention change (2026-12-27)
 
-**Status (2026-12-25): OPEN.** When every unit of the new library holds only `enum class E : int;`, a debug-info-only comparison reports each old enumerator as `enum_member_removed` (BREAKING). The declaration does not say that the enumerators are gone. Before 2026-12-25 the whole enum read as `type_removed`. Owner: `dwarf_snapshot.py`.
+**Status (2026-12-27): OPEN.** i386 System V returns every class through a hidden pointer, trivial for calls or not. `compare/trivial_copy_use.py` does not separate results from parameters, so `trivially_copyable_lost` stays BREAKING on i386 for a class that library functions and callbacks only return. On x86-64 the two forms do differ. Closing it needs the slot of every use, callback signatures included, instead of the text of the type. Owner: `compare/`.
 
-`false-positive` — a snapshot has no way to state that an enum's enumerators were not observed. [Full write-up](known-gaps/declaration-only-debug-enum-reads-as-emptied.md)
-<!-- canary: tests/test_dwarf_opaque_enum.py::test_unobserved_enumerators_read_as_removed -->
+`false-positive` — the report overstates a source-only risk on i386.
+<!-- canary: tests/test_i386_value_parameters.py::test_an_i386_result_alone_reads_as_a_break -->
 
 #### `dumper.dump()` never runs the clang record-layout pass (2026-11-05)
 

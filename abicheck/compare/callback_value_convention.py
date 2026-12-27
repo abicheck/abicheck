@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""SysV AMD64 invisible-reference transitions inside typed callback parameters."""
+"""Invisible-reference transitions inside typed callback parameters."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
 from ..model.entities import RecordType
 from ..model.snapshot import AbiSnapshot
-from .call_axis_shadow import abi_of
+from .call_axis_shadow import abi_of, passes_nontrivial_by_reference
 from .export_names import default_export_names
 from .record_return_convention import return_convention
 
@@ -37,8 +37,12 @@ def callback_value_changes(
         and after.traits.get(name) is not None
         and trait != after.traits[name]
     }
-    if not transitions or abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+    if not transitions or not (
+        passes_nontrivial_by_reference(old) and passes_nontrivial_by_reference(new)
+    ):
         return []
+    # i386 returns every class through a hidden pointer, trivial or not.
+    result_registers = abi_of(old) == abi_of(new) == SYSV_AMD64
     exports = (default_export_names(old) or set()) & (
         default_export_names(new) or set()
     )
@@ -54,8 +58,11 @@ def callback_value_changes(
         for (slot, is_result), name in old_slots.items():
             if name not in transitions or new_slots.get((slot, is_result)) != name:
                 continue
-            if is_result and not _direct_result(
-                (before if before.traits[name] else after).records[name]
+            if is_result and not (
+                result_registers
+                and _direct_result(
+                    (before if before.traits[name] else after).records[name]
+                )
             ):
                 continue
             changes.append(

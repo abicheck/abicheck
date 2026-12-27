@@ -15,8 +15,18 @@ import shutil
 import pytest
 
 from abiforge.checkers.abicheck import PUBLIC_DUMP_ENV
-from abiforge.model.common_debug_info import SYMBOLS_KEPT, UNRECORDED, matching
+from abiforge.model.common_debug_info import (
+    CLANG_UNRECORDED,
+    INLINE_COPY,
+    MAY_BE_HARMLESS,
+    SYMBOLS_KEPT,
+    UNRECORDED,
+    excuse,
+    matching,
+)
 from abiforge.model.common_seeds import STEPS
+from abiforge.model.config import Toolchain, default_config
+from abiforge.model.expect import kind_observable
 from abiforge.operators.common import COMMON_OPERATORS
 from abiforge.run import common_lanes, common_oracle
 from abiforge.run.cells import CellContext
@@ -56,15 +66,62 @@ def test_debug_info_shows_the_break_unless_the_table_says_not(name, tmp_path) ->
 
 
 @pytest.mark.parametrize(
-    "name", tuple(n for n in STEPS if matching(SYMBOLS_KEPT, n)), ids=str
+    "name", tuple(n for n, (_, step) in STEPS.items() if not step.compatible)
+)
+def test_clang_records_the_break_unless_a_table_says_not(name, tmp_path) -> None:
+    seed, step = STEPS[name]
+    driver = DRIVERS["clang"][seed.lang == "c++"]
+    if shutil.which(driver) is None or shutil.which("readelf") is None:
+        pytest.skip("needs Clang and binutils")
+    if not common_oracle.applicable(step):
+        pytest.skip(f"{name} needs {step.host_arch}")
+    difference = recorded_difference(seed, step, driver, tmp_path)
+    if matching(MAY_BE_HARMLESS, name) or (matching(UNRECORDED, name) and difference):
+        return  # Excused already, or Clang tells more than GCC does.
+    stated = {**UNRECORDED, **CLANG_UNRECORDED}
+    assert (not difference) == bool(matching(stated, name)), difference
+
+
+def _symbols_can_show(name: str) -> bool:
+    """Whether a lane of symbols alone would owe a finding for *name*."""
+    seed, step = STEPS[name]
+    if step.compatible or excuse(step):
+        return False
+    toolchain = Toolchain("gcc", 13, *DRIVERS["gcc"])
+    config = default_config(seed.lang, toolchain).with_(evidence="binary")
+    kinds = {kind for group in step.kinds for kind in group.split()}
+    return any(kind_observable(kind, config) for kind in kinds)
+
+
+@pytest.mark.parametrize(
+    "name", tuple(n for n in STEPS if _symbols_can_show(n) or matching(SYMBOLS_KEPT, n))
 )
 def test_the_symbol_table_keeps_quiet_where_the_table_says_so(name, tmp_path) -> None:
     seed, step = STEPS[name]
     driver = DRIVERS["gcc"][seed.lang == "c++"]
     if shutil.which(driver) is None or shutil.which("nm") is None:
         pytest.skip("needs GCC and binutils")
+    if not common_oracle.applicable(step):
+        pytest.skip(f"{name} needs {step.host_arch}")
     seen = recorded_difference(seed, step, driver, tmp_path, symbols_only=True)
-    assert seen == ()
+    assert (not seen) == bool(matching(SYMBOLS_KEPT, name)), seen
+
+
+@pytest.mark.parametrize("family", tuple(DRIVERS))
+@pytest.mark.parametrize("name", tuple(n for n in STEPS if _symbols_can_show(n)))
+def test_only_the_stated_symbols_depend_on_inlining(name, family, tmp_path) -> None:
+    if matching(SYMBOLS_KEPT, name):
+        pytest.skip("the symbols never change")
+    seed, step = STEPS[name]
+    driver = DRIVERS[family][seed.lang == "c++"]
+    if shutil.which(driver) is None or shutil.which("nm") is None:
+        pytest.skip(f"needs {driver} and binutils")
+    if not common_oracle.applicable(step):
+        pytest.skip(f"{name} needs {step.host_arch}")
+    seen = recorded_difference(
+        seed, step, driver, tmp_path, symbols_only=True, flags=("-O2",)
+    )
+    assert (not seen) == bool(matching(INLINE_COPY, name)), seen
 
 
 @pytest.fixture(scope="module")

@@ -93,15 +93,24 @@ CLAIM_VERIFICATION_BUG_CLASSES = (
         invariant=(
             "A change from one state to another is reported only when the "
             "evidence establishes the state on both sides. A side whose "
-            "layout fits either state is declined, not read as the default."
+            "layout fits either state is declined, not read as the default. "
+            "An enum that debug information only declares has not lost its "
+            "enumerators, and an instantiation with one more argument does "
+            "not say that the new parameter has no default."
         ),
         fixed_by=(2409,),
-        seed_tests=("tests/test_record_packing_proof.py",),
-        public_surfaces=("python-api",),
+        seed_tests=(
+            "tests/test_record_packing_proof.py",
+            "tests/test_dwarf_opaque_enum.py",
+            "tests/test_mandatory_template_param_added.py",
+        ),
+        public_surfaces=("python-api", "cli"),
         axes={
             "member_order": ("char, short and int in all six orders",),
             "packing": ("none", "one side", "both sides"),
             "producer": ("gcc", "clang"),
+            "enumerators": ("listed", "listed by one unit", "declared", "none"),
+            "operands": ("live", "stored"),
         },
     ),
     BugClass(
