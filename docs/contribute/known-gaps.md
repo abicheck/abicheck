@@ -751,6 +751,12 @@ extraction profile, compared on both sides.
 `false-positive` — a compatible use of reserved bytes reads `BREAKING` from debug information alone.
 <!-- canary: tests/test_common_data_edit_clients.py::test_a_record_in_reserved_bytes_is_a_break_without_headers -->
 
+#### A field packed on its own looks unpacked without headers (2026-12-27)
+
+**Status (2026-12-27): OPEN, producer limit.** `struct { int n __attribute__((packed)); char reserved[4]; }` has alignment 1, and turning the reserved bytes into `int x` raises it to 4. GCC and Clang write the same DWARF for `n` with and without the attribute, since its offset and size do not change, and they state no alignment of the record. From debug information alone the edit is the ordinary use of reserved bytes, so it is `used_reserved_field`. To refuse it would refuse every such use in this lane. With headers the alignment is stated and the edit is `type_alignment_changed`. Owner: `compare/reserved_space.py`.
+`false-negative` — an alignment raised by filling reserved bytes behind a field packed on its own reads `COMPATIBLE` from debug information alone.
+<!-- canary: tests/test_common_data_edit_clients.py::test_a_field_packed_on_its_own_hides_an_alignment_change_without_headers -->
+
 #### CastXML does not say which inline namespace a type is in (2026-12-25)
 
 **Status (2026-12-25): OPEN, producer limit.** CastXML gives a type declared in an inline namespace the context of the enclosing namespace. When a result moves from `v1::T *` to `v2::T *` because `inline` moved from `v1` to `v2` and both stay declared, both sides read `T *` and the CastXML lane reports no change of the result. The mangled name shows it for parameters, and Clang and DWARF show it everywhere. Owner: `extract/headers/castxml/`.

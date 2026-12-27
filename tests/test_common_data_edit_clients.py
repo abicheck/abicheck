@@ -288,22 +288,17 @@ def test_the_verdict_is_what_the_client_sees(
         assert verdict in _ACCEPTED[case.compiles]
 
 
-@pytest.mark.known_gap_canary
-def test_a_record_in_reserved_bytes_is_a_break_without_headers(tmp_path: Path) -> None:
-    """Debug information does not say that the library is C, so the nested
-    record is not proven to need no construction. The headers prove it."""
+def _reserved_bytes_verdicts(tmp_path: Path, pair: str, members, source: str):
+    """The verdicts from debug information alone and with headers."""
     from click.testing import CliRunner
 
     tools = ("gcc", "castxml")
     if not all(map(shutil.which, tools)):
         pytest.skip("missing gcc or castxml")
-    pair = (
-        "struct pair { int x, y; }; struct s { int a; %s; int z; }; int f(struct s *);"
-    )
-    for side, member in (("old", "int reserved[2]"), ("new", "struct pair p")):
+    for side, member in zip(("old", "new"), members):
         (tmp_path / side).mkdir()
         (tmp_path / side / "api.h").write_text(pair % member + "\n")
-        (tmp_path / side / "api.c").write_text(f'#include "api.h"\n{_SUM}\n')
+        (tmp_path / side / "api.c").write_text(f'#include "api.h"\n{source}\n')
         library = ("-g", "-shared", "-fPIC", "api.c", "-o", "libapi.so")
         assert not _gcc(tmp_path / side, *library)
     verdicts = []
@@ -315,4 +310,28 @@ def test_a_record_in_reserved_bytes_is_a_break_without_headers(tmp_path: Path) -
         language = ["--set", "compile.lang=c"] if headers else []
         CliRunner().invoke(main, ["compare", *args, *language, "-o", f"json={report}"])
         verdicts.append(json.loads(report.read_text())["verdict"])
+    return verdicts
+
+
+@pytest.mark.known_gap_canary
+def test_a_field_packed_on_its_own_hides_an_alignment_change_without_headers(
+    tmp_path: Path,
+) -> None:
+    """DWARF is the same with and without the attribute on ``n``."""
+    pair = "struct s { int n __attribute__((packed)); %s; }; int f(struct s *);"
+    source = "int f(struct s *p) { return p->n; }"
+    members = ("char reserved[4]", "int x")
+    verdicts = _reserved_bytes_verdicts(tmp_path, pair, members, source)
+    assert verdicts == ["COMPATIBLE", "BREAKING"]
+
+
+@pytest.mark.known_gap_canary
+def test_a_record_in_reserved_bytes_is_a_break_without_headers(tmp_path: Path) -> None:
+    """Debug information does not say that the library is C, so the nested
+    record is not proven to need no construction. The headers prove it."""
+    pair = (
+        "struct pair { int x, y; }; struct s { int a; %s; int z; }; int f(struct s *);"
+    )
+    members = ("int reserved[2]", "struct pair p")
+    verdicts = _reserved_bytes_verdicts(tmp_path, pair, members, _SUM)
     assert verdicts == ["BREAKING", "COMPATIBLE"]
