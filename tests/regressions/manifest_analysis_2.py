@@ -296,7 +296,7 @@ ANALYSIS_2_BUG_CLASSES: tuple[BugClass, ...] = (
             "and one built after can bind to. A header that never declared a "
             "linkage, or was read as C, or a snapshot without the fact, is not."
         ),
-        fixed_by=(2446,),
+        fixed_by=(2447,),
         seed_tests=("tests/test_declared_language_linkage.py",),
         public_surfaces=("cli",),
         axes={
