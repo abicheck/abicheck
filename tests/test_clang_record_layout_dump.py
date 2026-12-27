@@ -84,8 +84,8 @@ def test_parse_bitfields_and_nested_by_value() -> None:
     (rec,) = parse_record_layout_dump(_BITFIELD_DUMP)
     assert rec["qualified_name"] == "ns::Flags<int>"
     assert rec["fields"] == [
-        {"name": "a", "offset_bits": 0, "type": "unsigned int"},
-        {"name": "b", "offset_bits": 3, "type": "unsigned int"},
+        {"name": "a", "offset_bits": 0, "type": "unsigned int", "bitfield_bits": 3},
+        {"name": "b", "offset_bits": 3, "type": "unsigned int", "bitfield_bits": 5},
         {"name": "c", "offset_bits": 8, "type": "char"},
         {"name": "inner", "offset_bits": 64, "type": "struct ns::Inner"},
     ]

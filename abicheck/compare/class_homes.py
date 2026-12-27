@@ -53,6 +53,9 @@ class ClassHomes:
     def one_class(self, before: str, after: str) -> bool:
         """Whether *before* and *after* name one class. Where a release has a
         class under each name, they are two."""
-        if any({before, after} <= side.classes for side in (self._old, self._new)):
-            return before == after
+        names = {before, after}
+        if len(names) == 2 and any(
+            names <= side.classes for side in (self._old, self._new)
+        ):
+            return False
         return self._old.full(before) == self._new.full(after)

@@ -70,6 +70,13 @@ def test_a_class_that_moved_is_another_class(
     assert not ClassHomes(_release(old), _release(new)).one_class(before, after)
 
 
+def test_one_spelling_can_name_two_classes() -> None:
+    """Each release declares ``n::Base``, in another inline namespace."""
+    old, new = (_release({space: ["Base"]}, "n::Base") for space in ("n::v1", "n::v2"))
+    assert not ClassHomes(old, new).one_class("n::Base", "n::Base")
+    assert ClassHomes(old, old).one_class("n::Base", "n::Base")
+
+
 def test_two_classes_of_one_short_name_are_two() -> None:
     held = {"n::v1": ["Base"]}
     both = _release(held, "n::v1::Base", "n::Base")

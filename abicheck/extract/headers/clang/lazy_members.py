@@ -84,16 +84,22 @@ class LazyMembers:
             return record
         scope = strip_template_args(name)
         measured = [f for f in facts.get("fields", ()) if isinstance(f, dict)]
-        for pattern in self._patterns.get(scope, ()):
-            if self._lies_there(scope, pattern.fields, measured):
-                members = [replace(f) for f in pattern.fields]
-                return replace_with_fact_sync(record, fields=members)
-        return record
+        fitting = [
+            pattern.fields
+            for pattern in self._patterns.get(scope, ())
+            if self._lies_there(scope, pattern.fields, measured)
+        ]
+        # Where two that fit differ, nothing says which one defines the record.
+        if not fitting or any(fields != fitting[0] for fields in fitting):
+            return record
+        members = [replace(f) for f in fitting[0]]
+        return replace_with_fact_sync(record, fields=members)
 
     def _lies_there(
         self, scope: str, members: list[TypeField], measured: list[dict[str, Any]]
     ) -> bool:
         return [f.name for f in members] == [m.get("name") for m in measured] and all(
             self._has_type(scope, f.type, m.get("type"))
+            and m.get("bitfield_bits") == (f.bitfield_bits if f.is_bitfield else None)
             for f, m in zip(members, measured, strict=True)
         )

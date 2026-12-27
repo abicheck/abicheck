@@ -18,7 +18,7 @@ import pytest
 from abicheck.compare.measured_patterns import pattern_needed
 from abicheck.extract.headers.clang.lazy_members import LazyMembers
 from abicheck.header_only_dump import build_header_only_snapshot
-from abicheck.model import AbiSnapshot, RecordType, TypeField
+from abicheck.model import AbiSnapshot, AccessLevel, RecordType, TypeField
 from abicheck.model.fact import replace_with_fact_sync
 from tests.test_source_names_integration import build, compare
 
@@ -244,6 +244,34 @@ def test_a_lazy_class_takes_the_members_its_layout_confirms(
     assert _filled(patterns, _laid_out("long", "char"), **change) is taken
 
 
+def _bits(width: int | None, **facts: object) -> RecordType:
+    a, b = TypeField(name="a", type="long"), TypeField(name="b", type="char")
+    if width is not None:
+        a = replace(a, is_bitfield=True, bitfield_bits=width)
+    return replace(_record("Host::Rec"), fields=[replace(a, **facts), b])
+
+
+@pytest.mark.parametrize(
+    ("patterns", "taken"),
+    [
+        ([_bits(7)], True),
+        ([_bits(1)], False),
+        ([_bits(None)], False),
+        # The width tells the primary from a partial specialization.
+        ([_bits(7), _bits(1)], True),
+        ([_bits(7), _bits(7)], True),
+        # The layout fits both, and they differ in what it does not show.
+        ([_bits(7), _bits(7, access=AccessLevel.PRIVATE)], False),
+    ],
+)
+def test_a_lazy_class_takes_no_member_the_layout_leaves_open(
+    patterns: list[RecordType], taken: bool
+) -> None:
+    facts = _laid_out("long", "char")
+    facts["fields"][0]["bitfield_bits"] = 7  # type: ignore[index]
+    assert _filled(patterns, facts) is taken
+
+
 def _filled(
     patterns: list[RecordType], facts: dict[str, object], **change: object
 ) -> bool:
@@ -279,7 +307,11 @@ def test_no_member_gets_the_type_of_a_parameter_or_another_specialization(
         "template <class T> struct Host { struct Rec { T a; char b; }; };\n"
         "template <class X> struct Box { struct Rec { long a; char b; }; };\n"
         "template <class X> struct Box<X *> { struct Rec { double a; char b; }; };\n"
+        "template <class X> struct Bit { struct Rec { unsigned a : 1; char b; }; };\n"
+        "template <class X> struct Bit<X *> "
+        "{ struct Rec { unsigned a : 7; char b; }; };\n"
         "Host<int>::Rec *one();\nBox<int *>::Rec *two();\nBox<int>::Rec *three();\n"
+        "Bit<int *>::Rec *four();\nBit<int>::Rec *five();\n"
     )
     snapshot = build_header_only_snapshot(
         library_hint=None,
@@ -303,4 +335,12 @@ def test_no_member_gets_the_type_of_a_parameter_or_another_specialization(
         "Host<int>::Rec": [],
         "Box<int>::Rec": ["long", "char"],
         "Box<int *>::Rec": ["double", "char"],
+        "Bit<int *>::Rec": ["unsigned int", "char"],
+        "Bit<int>::Rec": ["unsigned int", "char"],
     }
+    widths = {
+        t.qualified_name: t.fields[0].bitfield_bits
+        for t in snapshot.declarations.types
+        if t.qualified_name in ("Bit<int *>::Rec", "Bit<int>::Rec")
+    }
+    assert widths == {"Bit<int *>::Rec": 7, "Bit<int>::Rec": 1}
