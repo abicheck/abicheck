@@ -570,7 +570,8 @@ and `ai-readiness` 10, of 127.
 - `api_pairs.csv` took 109 of the 118 s that the exports need on four cores. It is
   printed by a compiled program now, in 16 s with the build.
 - In the SYCL lane the single tests take turns of three as the long lists do.
-  The lane records its durations for `rotating_tests.json`.
+  The lane records its durations, and the long lists are cut by them: the SDK
+  declarations and the declared edits were 20 of its 34 minutes of test time.
 - `test-quality`, `test-assertion-density` and `test-change-symbol-typed` judge
   each test file by itself, so a pull request asks them about the files it changes.
 - The scans for readers of fact fields and for compared facts ran twice in the same
@@ -585,4 +586,4 @@ The weekly SYCL run failed: its floor held `TEMPLATE_PARAM_TYPE_CHANGED`, which 
 SYCL edit expects since one edit gives one finding (#2435).
 
 **What this gives up.** A single SYCL test runs in one of three pull requests that
-touch SYCL, and every week.
+touch SYCL and a cell of the longest lists in one of 24; every one runs each week.

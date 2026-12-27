@@ -264,3 +264,14 @@ def pr_slice_changed_a(**options) -> set[str]:
     return set.intersection(
         *(_kept(n, changed=["tests/test_a.py"], **options) for n in range(3))
     )
+
+
+def test_only_the_sycl_step_gives_its_single_tests_a_turn() -> None:
+    """The Fortran step of that job has one test: a turn would leave it none."""
+    import _yaml_fast
+
+    doc = _yaml_fast.safe_load(read_repo_text(REPO_ROOT / ".github/workflows/sycl.yml"))
+    (job,) = doc["jobs"].values()
+    assert pr_slice.SHORT_TESTS not in {**doc["env"], **job.get("env", {})}
+    asking = [s for s in job["steps"] if pr_slice.SHORT_TESTS in s.get("env", {})]
+    assert ["--only sycl " in step["run"] for step in asking] == [True]

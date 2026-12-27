@@ -53,8 +53,6 @@ env:
   ABICHECK_WARM_CLI: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '1' || '' }}
   # One part of the long test lists per pull request (tests/pytest_pr_slice.py).
   ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || '' }}
-  # The single tests take turns too: together they are most of this lane.
-  ABICHECK_SLICE_SHORT_TESTS: '1'
 
 jobs:
   sycl-dpcpp:
@@ -110,6 +108,8 @@ jobs:
         env:
           ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
           ABICHECK_DURATIONS_JSON: sycl-durations.json
+          # The single tests take turns too. Not in the Fortran step: it has one test.
+          ABICHECK_SLICE_SHORT_TESTS: '1'
           # Tracing every compiler and CLI child doubles the step; the weekly run does it.
           PYTEST_ADDOPTS: -rs ${{ github.event_name != 'pull_request' && '--cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-sycl.xml' || '' }}
         run: python scripts/verify.py --profile full --only sycl --require-complete
