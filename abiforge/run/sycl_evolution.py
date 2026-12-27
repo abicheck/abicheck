@@ -340,7 +340,9 @@ def judge_shard(
         sides.append(
             snapshot(
                 library,
-                [directory / side / "api.h", DECLARATIONS / "evolution.h"],
+                # Not evolution.h too: for two headers abicheck parses each side
+                # in both orders, which doubles the cost of a pair.
+                [directory / side / "api.h"],
                 version=side,
                 is_cxx=True,
                 backend=backend,
@@ -356,6 +358,8 @@ def judge_shard(
     for finding in CHECKER.judge(sides[0], sides[1]).findings:
         if finding.symbol.startswith("evolution_"):
             continue  # the recorder, which no library exports
+        if (finding.new_value or "").startswith("evolution_"):
+            continue  # a body of the recorder's header, which is not the library's
         text = f"{finding.symbol} {finding.qualified_name or ''}"
         if finding.kind == "SYMBOL_RENAMED_BATCH":
             text += finding.old_value or ""

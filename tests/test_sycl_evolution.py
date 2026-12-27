@@ -23,6 +23,9 @@ from abiforge.run import sycl_evolution
 FLOORS = {"clients": 1099, "sdk": 1099, "castxml": 328, "clang": 328}
 #: The two shapes with the most and the least that a caller can write.
 QUICK = ("free", "c_linkage")
+#: Each library pair is one test. A namespace edit has one pair for all shapes.
+PAIRS = {name: (name, chosen) for name, chosen in sycl_evolution.shards(SHAPES)}
+OTHERS = [name for name in PAIRS if name not in QUICK]
 
 
 def test_the_model_enumerates_the_generated_space() -> None:
@@ -81,44 +84,49 @@ def test_an_expectation_has_a_floor_and_a_ceiling(shape: str) -> None:
 
 
 def _judge(
-    tmp_path: Path, shapes: tuple[str, ...], compiler: str, backend: str | None = None
+    tmp_path: Path, pair: str, compiler: str, backend: str | None = None
 ) -> None:
     for tool in (compiler, backend):
         if tool and shutil.which(tool) is None:
             pytest.skip(f"{tool} is not installed")
-    for shard in sycl_evolution.shards(shapes):
-        for report in sycl_evolution.judge_shard(
-            shard, tmp_path, compiler, backend
-        ).values():
-            assert not report.refuted
-            assert not report.problems
-            assert not report.strays
+    for report in sycl_evolution.judge_shard(
+        PAIRS[pair], tmp_path, compiler, backend
+    ).values():
+        assert not report.refuted
+        assert not report.problems
+        assert not report.strays
+
+
+def test_the_pairs_hold_every_cell_once() -> None:
+    held = [cell.name for _, chosen in PAIRS.values() for cell in chosen]
+    assert sorted(held) == sorted(cell.name for cell in cells(SHAPES))
 
 
 @pytest.mark.integration
-def test_real_clients_meet_what_the_model_predicts(tmp_path: Path) -> None:
-    _judge(tmp_path, QUICK, "g++")
+@pytest.mark.parametrize("pair", QUICK)
+def test_real_clients_meet_what_the_model_predicts(pair: str, tmp_path: Path) -> None:
+    _judge(tmp_path, pair, "g++")
 
 
 @pytest.mark.integration
 @pytest.mark.slow
-@pytest.mark.parametrize("shape", [s for s in SHAPES if s not in QUICK])
-def test_real_clients_of_the_other_shapes(shape: str, tmp_path: Path) -> None:
-    _judge(tmp_path, (shape,), "g++")
+@pytest.mark.parametrize("pair", OTHERS)
+def test_real_clients_of_the_other_pairs(pair: str, tmp_path: Path) -> None:
+    _judge(tmp_path, pair, "g++")
 
 
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
-@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("pair", PAIRS)
 def test_the_checker_reports_what_the_clients_meet(
-    shape: str, backend: str, tmp_path: Path
+    pair: str, backend: str, tmp_path: Path
 ) -> None:
-    _judge(tmp_path, (shape,), "g++", backend)
+    _judge(tmp_path, pair, "g++", backend)
 
 
 @pytest.mark.integration
 @pytest.mark.sycl
-@pytest.mark.parametrize("shape", SHAPES)
-def test_clients_of_the_sdk_meet_the_same(shape: str, tmp_path: Path) -> None:
-    _judge(tmp_path, (shape,), "icpx")
+@pytest.mark.parametrize("pair", PAIRS)
+def test_clients_of_the_sdk_meet_the_same(pair: str, tmp_path: Path) -> None:
+    _judge(tmp_path, pair, "icpx")

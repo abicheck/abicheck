@@ -533,3 +533,28 @@ wait for it in the queue that it is meant to shorten.
 **What this gives up.** The results that arrived after a merge. The push to
 `main` runs the unit tests again; an integration failure on a pull request that
 was merged early surfaces in the nightly run.
+
+## Phase 14 — a test takes its turn by what it costs
+
+**Measured.** Integration took 52 to 57 of a pull request's 159 to 199
+runner-minutes, 134 to 155 minutes of test time on four cores. Of the 524 minutes
+that a nightly run now holds, 310 are in tests of more than two minutes each,
+which a pull request ran a third of like any other.
+
+- `tests/rotating_tests.json` records the seconds of each test. A test over 30 s
+  is cut into as many parts as leave 10 s for one pull request, at most 24. This
+  replaces the fixed sixth of the edit corpora. Cheaper tests keep their third.
+- `tests/test_sycl_evolution.py` built the same three namespace pairs again for
+  each of eight shapes, and gave abicheck two headers where one includes the
+  other, so that it parsed each side in both orders. The 22 pairs that remain take
+  about 20 s each; one shape took 180 to 299 s.
+- A pull request's part now fits in two Linux shards, which saves the setup of a
+  third. The nightly and full runs keep three.
+- The shard weights count each test at the part that one pull request runs.
+
+By the recorded times a pull request runs about 72 minutes of integration test
+time.
+
+**What this gives up.** A cell of the most expensive lists runs in one pull request
+of 24, and every night on `main`. A failure there can come from any pull request of
+that day.
