@@ -229,6 +229,23 @@ def test_a_note_with_the_wrong_value_does_not_count(family: str, reverse: bool) 
         assert any("finding names it" in p for p in problems), value
 
 
+@pytest.mark.parametrize("family", ["isa", "openmp", "codegen", "link"])
+def test_a_value_that_only_contains_the_right_one_does_not_count(family: str) -> None:
+    for value in list(FAMILIES[family])[1:]:
+        build = Build(**{family: value})
+        for finding in _notes(build):
+            for suffix in ("0", "-v3"):
+                near = Finding(
+                    finding.kind,
+                    finding.symbol,
+                    impact=finding.impact,
+                    new_value=f"{finding.new_value}{suffix}",
+                )
+                result = _result("COMPATIBLE", near)
+                problems = runner.option_problems(build, result)
+                assert any("finding names it" in p for p in problems), value
+
+
 def test_a_checker_that_always_says_the_same_fails_every_row() -> None:
     """Such a checker names every option of three families, used or not."""
     always = [

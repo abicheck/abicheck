@@ -217,7 +217,8 @@ class Note:
 
     The finding must carry one of ``marks`` in its symbol or in the value of the
     build that has the option, and no value for the released build. So a note
-    about one family never pays for another, and a swapped note is wrong.
+    about one family never pays for another, and a swapped note is wrong. A mark
+    matches whole words: a width of 2560 is not 256.
     """
 
     kind: str
@@ -268,30 +269,30 @@ EXPECTED: dict[str, dict[str, Note | None]] = {
     },
     "feature": {"on": None},
     "openmp": {
-        "q": _build(NOTE, "openmp on"),
-        "f": _build(NOTE, "openmp on"),
+        "q": _build(NOTE, "-fopenmp on", "-qopenmp on"),
+        "f": _build(NOTE, "-fopenmp on", "-qopenmp on"),
         "q_cancelled": None,
-        "q_then_fno": _build(NOTE, "openmp on"),
+        "q_then_fno": _build(NOTE, "-fopenmp on", "-qopenmp on"),
     },
     "codegen": {
-        "tune": _build(NOTE, "mtune -mtune=haswell"),
+        "tune": _build(NOTE, "-mtune -mtune=haswell"),
         "frame": _build(NOTE, "-fno-omit-frame-pointer -fno-omit-frame-pointer"),
-        "fp_precise": _build(NOTE, "fp-model precise"),
-        "zmm": _build(NOTE, "zmm-usage high"),
-        "vector_width": _build(NOTE, "vector-width -mprefer-vector-width=256"),
-        "no_interpose": _build(NOTE, "semantic-interposition off"),
-        "no_plt": _build(NOTE, "plt off"),
-        "unroll": _build(NOTE, "unroll-loops on"),
+        "fp_precise": _build(NOTE, "-fp-model precise"),
+        "zmm": _build(NOTE, "-qopt-zmm-usage high"),
+        "vector_width": _build(NOTE, "-mprefer-vector-width -mprefer-vector-width=256"),
+        "no_interpose": _build(NOTE, "-fsemantic-interposition off"),
+        "no_plt": _build(NOTE, "-fplt off"),
+        "unroll": _build(NOTE, "-funroll-loops on"),
     },
     "link": {
-        "static_stdcxx": _link(NOTE, "libstdc++ on"),
-        "static_gcc": _link(NOTE, "libgcc on"),
-        "static_intel": _link(NOTE, "intel on"),
-        "exclude_libs": _link(NOTE, "exclude-libs all"),
-        "symbolic_functions": _link(RISK, "symbolic functions"),
-        "symbolic": _link(RISK, "symbolic all"),
-        "gc_sections": _link(NOTE, "gc-sections on"),
-        "now": _link(NOTE, "now on"),
+        "static_stdcxx": _link(NOTE, "-static-libstdc++ on"),
+        "static_gcc": _link(NOTE, "-static-libgcc on"),
+        "static_intel": _link(NOTE, "-static-intel on"),
+        "exclude_libs": _link(NOTE, "--exclude-libs all"),
+        "symbolic_functions": _link(RISK, "-bsymbolic functions"),
+        "symbolic": _link(RISK, "-bsymbolic all"),
+        "gc_sections": _link(NOTE, "--gc-sections on"),
+        "now": _link(NOTE, "-z now on"),
     },
 }
 

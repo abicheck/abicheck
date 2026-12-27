@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import re
 import shutil
 import tempfile
 from collections import Counter
@@ -94,7 +95,9 @@ def _names(finding: Finding, note: Note, family: str, *, reverse: bool) -> bool:
     if released or ("tune" in finding.symbol and family != "codegen"):
         return False
     text = f"{finding.symbol} {build or ''}".lower()
-    return text.startswith(note.symbol) and any(m in text for m in note.marks)
+    return text.startswith(note.symbol) and any(
+        re.search(rf"(?<![\w.+-]){re.escape(m)}(?![\w.+-])", text) for m in note.marks
+    )
 
 
 def option_problems(

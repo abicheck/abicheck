@@ -33,13 +33,13 @@ from abicheck.build_context import (
     _split_command_line,
     _split_windows_command_line,
     _std_sort_key,
-    _try_consume_define_undef,
     _try_consume_sysroot,
     build_context_for_header,
     build_context_union_fallback,
     load_compile_db,
 )
 from abicheck.errors import ValidationError
+from abicheck.model.macro_options import macro_option
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -1213,31 +1213,31 @@ class TestSplitDefineUndef:
         ctx = _extract_flags(["-U"], Path("/"))
         assert not ctx.undefines
 
-    def test_try_consume_define_undef_combined_define(self) -> None:
-        """_try_consume_define_undef returns i+1 for combined -DNAME."""
+    def test_macro_option_combined_define(self) -> None:
+        """macro_option returns i+1 for combined -DNAME."""
         ctx = BuildContext()
-        new_i = _try_consume_define_undef("-DFOO=1", ["-DFOO=1"], 0, ctx)
+        new_i = macro_option("-DFOO=1", ["-DFOO=1"], 0, ctx.defines, ctx.undefines)
         assert new_i == 1
         assert ctx.defines["FOO"] == "1"
 
-    def test_try_consume_define_undef_split_define(self) -> None:
-        """_try_consume_define_undef returns i+2 for split -D NAME."""
+    def test_macro_option_split_define(self) -> None:
+        """macro_option returns i+2 for split -D NAME."""
         ctx = BuildContext()
-        new_i = _try_consume_define_undef("-D", ["-D", "FOO=1"], 0, ctx)
+        new_i = macro_option("-D", ["-D", "FOO=1"], 0, ctx.defines, ctx.undefines)
         assert new_i == 2
         assert ctx.defines["FOO"] == "1"
 
-    def test_try_consume_define_undef_split_undef(self) -> None:
-        """_try_consume_define_undef returns i+2 for split -U NAME."""
+    def test_macro_option_split_undef(self) -> None:
+        """macro_option returns i+2 for split -U NAME."""
         ctx = BuildContext()
-        new_i = _try_consume_define_undef("-U", ["-U", "FOO"], 0, ctx)
+        new_i = macro_option("-U", ["-U", "FOO"], 0, ctx.defines, ctx.undefines)
         assert new_i == 2
         assert "FOO" in ctx.undefines
 
-    def test_try_consume_define_undef_no_match(self) -> None:
-        """_try_consume_define_undef returns i unchanged for non-define flags."""
+    def test_macro_option_no_match(self) -> None:
+        """macro_option returns i unchanged for non-define flags."""
         ctx = BuildContext()
-        new_i = _try_consume_define_undef("-std=c++17", ["-std=c++17"], 0, ctx)
+        new_i = macro_option("-g", ["-g"], 0, ctx.defines, ctx.undefines)
         assert new_i == 0
         assert not ctx.defines
 

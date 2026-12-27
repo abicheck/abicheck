@@ -165,7 +165,8 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
     ``-fast`` picks the build host's CPU unless an ``-x`` names one, and link-time
     optimization unless ``-no-ipo`` stands anywhere; both hold in any order.
     """
-    out: list[str] = []
+    # An option stays together with its operand, which may look like an option.
+    out: list[tuple[str, ...]] = []
     cpu: tuple[str, ...] = ()
     intel = fast = False
     i = 0
@@ -175,7 +176,7 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
             arg = "/" + arg[1:]
         # ``cl`` has no dependency options: its ``-MT`` is the static runtime.
         if arg in _OPERAND_OPTIONS and not (msvc and arg.startswith("-M")):
-            out += argv[i : i + 2]
+            out.append(tuple(argv[i : i + 2]))
             i += 2
             continue
         option = _isa_option(argv, i, msvc=msvc)
@@ -187,17 +188,19 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
         if arg.startswith(("-march=", "/arch:")):
             cpu = (arg,)
         fast = fast or arg == ("/fast" if msvc else "-fast")
-        out.append(_SPELLINGS.get(arg, arg))
+        out.append((_SPELLINGS.get(arg, arg),))
         i += 1
     fast = fast and "clang" not in _driver(argv)
-    if fast and not {"-flto", "-fno-lto"} & set(out):
-        out.append("-flto")
+    if fast and not {("-flto",), ("-fno-lto",)} & set(out):
+        out.append(("-flto",))
     if fast and not intel:
         cpu = _CODE_FLAGS["HOST"]
     if not (fast or intel):
-        return out
-    rest = [arg for arg in out if not arg.startswith(("-march=", "/arch:"))]
-    return before_features(rest, cpu)
+        return [arg for option in out for arg in option]
+    rest = [o for o in out if not o[0].startswith(("-march=", "/arch:"))]
+    first = next((i for i, o in enumerate(rest) if o[0].startswith("-m")), len(rest))
+    options = [*rest[:first], cpu, *rest[first:]]
+    return [arg for option in options for arg in option]
 
 
 #: OpenMP switches as ``(which switch, on)``. Intel's and the GNU one are separate.
