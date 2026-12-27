@@ -195,6 +195,29 @@ def _links_itself(unit: CompileUnit) -> bool:
     return bool(argv & _SHARED_FLAGS) and not argv & _COMPILE_ONLY
 
 
+def _linked_file(unit: CompileUnit) -> str:
+    """The library a command that compiles and links writes.
+
+    ``cl`` names it with ``/OUT:`` after ``/link``, else with ``/Fe``, else after
+    its first source. ``/Fo``, which the unit may record as its output, names the
+    object file. A GNU driver without ``-o`` writes ``a.out``.
+    """
+    argv = unit.argv
+    if not {"/LD", "/LDd"} & set(argv):
+        return unit.output or output_from_argv(argv) or "a.out"
+    split = argv.index("/link") if "/link" in argv else len(argv)
+    named = [a[5:] for a in argv[split:] if a[1:5].upper() == "OUT:"]
+    for i, arg in enumerate(argv[:split]):
+        if not named and arg[1:3] == "Fe" and arg[0] in "/-":
+            named = [arg[3:].removeprefix(":") or "".join(argv[i + 1 : i + 2])]
+    if named and named[-1]:
+        name = named[-1]
+        return (
+            name if PurePosixPath(normalize_source_path(name)).suffix else f"{name}.dll"
+        )
+    return f"{PurePosixPath(normalize_source_path(unit.source)).stem}.dll"
+
+
 def _library_links(ev: BuildEvidence) -> list[tuple[LinkUnit, bool]]:
     """Every command that writes a shared library, and whether it is the analyzed one."""
     members = Members(ev, set(ev.library_targets)) if ev.library_targets else None
@@ -218,7 +241,7 @@ def _library_links(ev: BuildEvidence) -> list[tuple[LinkUnit, bool]]:
         for source in units:
             if not _links_itself(source):
                 continue
-            output = source.output or output_from_argv(source.argv)
+            output = _linked_file(source)
             link = LinkUnit(
                 id=f"link://{output}", output=output, directory=source.directory
             )

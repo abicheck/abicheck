@@ -40,6 +40,7 @@ from abicheck.buildsource.adapters.adapter_shared import (
     extract_abi_relevant_flags,
     sources_from_argv,
 )
+from abicheck.buildsource.adapters.link_commands import output_from_argv
 from abicheck.buildsource.build_diff import (
     check_header_parse_drift,
     diff_build_evidence,
@@ -1010,3 +1011,49 @@ def test_many_libraries_are_paired_in_one_pass(monkeypatch):
         assert _findings(build("/a", n), build("/b", n)) == set()
         counts.append(calls)
     assert counts[1] <= 2 * counts[0]
+
+
+@pytest.mark.parametrize(
+    ("named", "after_link", "library"),
+    [
+        (["/Fex.dll"], [], "x.dll"),
+        (["/Fe:x.dll"], [], "x.dll"),
+        (["/Fe:", "x.dll"], [], "x.dll"),
+        (["-Fex"], [], "x.dll"),
+        (["/Fex.dll"], ["/OUT:bin\\y.dll"], "y.dll"),
+        (["/Foobj\\a.obj"], ["/out:y.dll"], "y.dll"),
+        (["/Foobj\\a.obj"], [], "a.dll"),
+        ([], [], "a.dll"),
+    ],
+)
+def test_msvc_command_that_compiles_and_links_names_its_library(
+    named, after_link, library
+):
+    """``cl /LD a.cpp /link …`` is the only record of the link step."""
+
+    def build(*flags: str) -> BuildEvidence:
+        argv = ["cl", "/LD", "a.cpp", *named, "/link", *after_link, *flags]
+        other = ["cl", "/LD", "b.cpp", "/Feother.dll", "/link"]
+        return BuildEvidence(
+            compile_units=[
+                CompileUnit(
+                    id=argv[2], source=argv[2], argv=argv, output=output_from_argv(argv)
+                )
+                for argv in (argv, other)
+            ]
+        )
+
+    found = _findings(build(), build("/GUARD:CF", "/CETCOMPAT", "/DYNAMICBASE:NO"))
+    assert found == {
+        (NOTE, f"link-option:{k}@{library}")
+        for k in ("/GUARD:CF", "/CETCOMPAT", "/DYNAMICBASE")
+    }
+
+
+def test_gnu_command_without_an_output_still_pairs_its_library():
+    def build(*flags: str) -> BuildEvidence:
+        return _evidence(["g++", "-shared", *flags, "a.cpp"])
+
+    assert _findings(build(), build("-static-libstdc++")) == {
+        (NOTE, "link-option:-static-libstdc++")
+    }
