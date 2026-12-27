@@ -80,3 +80,16 @@ class Findings:
         n_err, n_warn = len(self.errors), len(self.warnings)
         print(f"\n{self.SUMMARY_LABEL}: {n_err} error(s), {n_warn} warning(s)")
         return 1 if n_err else 0
+
+
+def stale_entries(known: set[str], exempt: set[str]) -> list[str]:
+    """One message per allowlist entry that names no read any more: its reader was
+    migrated, moved or deleted, and the entry would hide the next one."""
+    return [
+        f"{name}: {entry!r} names no read; remove it"
+        for name, entries in (
+            ("KNOWN_UNMIGRATED_READERS", known),
+            ("EXEMPT_FUNCTIONS", exempt),
+        )
+        for entry in sorted(entries)
+    ]

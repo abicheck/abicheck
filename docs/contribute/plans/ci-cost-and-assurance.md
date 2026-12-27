@@ -558,3 +558,31 @@ time.
 **What this gives up.** A cell of the most expensive lists runs in one pull request
 of 24, and every night on `main`. A failure there can come from any pull request of
 that day.
+
+## Phase 15 — SYCL, Lean and the repository scans
+
+**Measured.** On one pull request the `sycl` job took 12 minutes, the Lean job 10
+and `ai-readiness` 10, of 127.
+
+- The Lean job compiles and evaluates the models under `formal/`, and nothing of
+  abicheck. It runs when its inputs change; its turn on any other pull request
+  repeated the result of `main`. A change to a `formal/**/*.md` file starts no job.
+- `api_pairs.csv` took 109 of the 118 s that the exports need on four cores. It is
+  printed by a compiled program now, in 16 s with the build.
+- In the SYCL lane the single tests take turns of three as the long lists do.
+  The lane records its durations for `rotating_tests.json`.
+- `test-quality`, `test-assertion-density` and `test-change-symbol-typed` judge
+  each test file by itself, so a pull request asks them about the files it changes.
+- The scans for readers of fact fields and for compared facts ran twice in the same
+  job, as a gate and as a test. The gate stays, and reports a stale exemption.
+- Whether every module names the markers of its tests took a collection of the whole
+  suite, 69 s. Each collection checks it for the tests that it collects anyway.
+- The repository scans run in two processes. Each keeps the parsed tree, and four do
+  not have the memory for it: 97 s on two against 162 s on four, for 221 and 599
+  seconds of processor time.
+
+The weekly SYCL run failed: its floor held `TEMPLATE_PARAM_TYPE_CHANGED`, which no
+SYCL edit expects since one edit gives one finding (#2435).
+
+**What this gives up.** A single SYCL test runs in one of three pull requests that
+touch SYCL, and every week.
