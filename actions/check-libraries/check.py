@@ -20,6 +20,7 @@ from abicheck.frontends.action.library_selection import (
     SelectionError,
     resolve_library_set,
 )
+from abicheck.frontends.action.main_snapshot import select_base_commit
 from abicheck.frontends.action.report_publication import (
     PublicationIdentity,
     render_report,
@@ -65,16 +66,28 @@ def select_release(tags: str, history: str, requested: str) -> tuple[str, str]:
     )
 
 
+def pull_request_base() -> str:
+    """The base-branch commit under the PR merge commit; empty outside a PR.
+
+    The event's own ``base.sha`` is not used: GitHub builds the merge commit on
+    the current tip, while the event may still state an older one.
+    """
+    if not ENV.get("ABICHECK_CTX_PR_BASE_SHA"):
+        return ""
+    parents = git("rev-list", "--parents", "-n1", "HEAD").split()[1:]
+    selected = select_base_commit("merge-commit", head_parents=parents)
+    # The second parent tells this PR's merge from any other merge commit,
+    # such as the base tip that pull_request_target checks out.
+    if not selected.ok or parents[1] != ENV["ABICHECK_CTX_PR_HEAD_SHA"]:
+        raise ValueError(
+            "HEAD is not the merge commit of this pull request. Run on "
+            "pull_request and keep the default ref of actions/checkout."
+        )
+    return selected.sha
+
+
 def baseline(head: str, base: str) -> tuple[str, str]:
     choice = ENV["INPUT_BASELINE"]
-    if git("rev-parse", "--is-shallow-repository") != "false":
-        raise ValueError("Check out full history with fetch-depth: 0")
-    if base and (
-        not re.fullmatch("[0-9a-f]{40}", base) or git("rev-parse", "HEAD^1") != base
-    ):
-        raise ValueError(
-            "Expected the PR merge checkout with the event base as first parent"
-        )
     if choice == "pr-base":
         if not base:
             raise ValueError("pr-base requires a pull_request event")
@@ -241,7 +254,11 @@ def run() -> int:
     for key in ("INPUT_SUBMODULES", "INPUT_PR_DELTA"):
         if ENV[key] not in ("true", "false"):
             raise ValueError(f"{key} must be true or false")
-    base = ENV.get("ABICHECK_CTX_PR_BASE_SHA", "")
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("Check out full history with fetch-depth: 0")
+    base = pull_request_base()
+    # Reports record the base that was compared.
+    ENV["ABICHECK_CTX_PR_BASE_SHA"] = base
     label, sha = baseline(head, base)
     output("baseline-sha", sha)
     output("baseline-label", label)

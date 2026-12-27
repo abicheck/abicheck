@@ -100,19 +100,80 @@ def test_upstream_only_and_tag_push(
     assert resolve(head, parent) == (parent, parent)
     with pytest.raises(ValueError, match="requires"):
         resolve(head, "")
-    with pytest.raises(ValueError, match="first parent"):
-        resolve(head, git(fork, "rev-parse", "HEAD^^"))
+
+
+def merge_pull_request(
+    root: Path, monkeypatch: pytest.MonkeyPatch, event_base: str = "HEAD^"
+) -> tuple[str, str]:
+    """Check out what GitHub builds for a PR: HEAD merged onto its parent.
+
+    *event_base* is the base the event states. Returns the base-branch tip
+    under the merge and the PR head.
+    """
+    head = git(root, "rev-parse", "HEAD")
+    base = git(root, "rev-parse", "HEAD^")
+    stated = git(root, "rev-parse", event_base)
+    merge = git(
+        root, "commit-tree", "HEAD^{tree}", "-p", base, "-p", head, "-m", "merge"
+    )
+    git(root, "checkout", "-q", "--detach", merge)
+    monkeypatch.setenv("ABICHECK_CTX_TESTED_SHA", merge)
+    monkeypatch.setenv("ABICHECK_CTX_PR_HEAD_SHA", head)
+    monkeypatch.setenv("ABICHECK_CTX_PR_BASE_SHA", stated)
+    monkeypatch.setenv("ABICHECK_CTX_EVENT", "pull_request")
+    return base, head
+
+
+@pytest.mark.parametrize("event_base", ["HEAD^", "HEAD^^", "HEAD^^^"])
+def test_pr_base_is_what_was_merged_when_the_base_branch_moved_on(
+    fork: Path, monkeypatch: pytest.MonkeyPatch, event_base: str
+) -> None:
+    """The event may still state the base of the time the PR was opened."""
+    base, _ = merge_pull_request(fork, monkeypatch, event_base)
+    assert runpy.run_path(str(RUN))["pull_request_base"]() == base
+
+
+def test_no_pr_base_outside_a_pull_request(fork: Path) -> None:
+    assert runpy.run_path(str(RUN))["pull_request_base"]() == ""
+
+
+@pytest.mark.parametrize("checkout", ["pr-head", "base", "other-merge", "swapped"])
+def test_checkout_that_is_not_the_merge_of_this_pr_is_refused(
+    fork: Path, monkeypatch: pytest.MonkeyPatch, checkout: str
+) -> None:
+    """`pull_request_target` checks out the base tip, itself often a merge."""
+    base, head = merge_pull_request(fork, monkeypatch)
+    if checkout in ("pr-head", "base"):
+        target = head if checkout == "pr-head" else base
+    else:
+        other = git(fork, "rev-parse", f"{base}^")
+        parents = (base, other) if checkout == "other-merge" else (head, base)
+        args = [arg for parent in parents for arg in ("-p", parent)]
+        target = git(fork, "commit-tree", "HEAD^{tree}", *args, "-m", "other")
+    git(fork, "checkout", "-q", "--detach", target)
+    monkeypatch.setenv("ABICHECK_CTX_TESTED_SHA", target)
+    monkeypatch.setenv("INPUT_BUILD", "touch ../built")
+    monkeypatch.setenv("INPUT_SPEC", '[{"name":"core","artifact":"core.so"}]')
+    with pytest.raises(ValueError, match="merge commit"):
+        runpy.run_path(str(RUN))["run"]()
+    # The caller's build command must not run on a tree nobody asked to check.
+    assert not (fork.parent / "built").exists()
 
 
 @pytest.mark.integration
 @pytest.mark.skipif(
     sys.platform != "linux", reason="requires a native Linux ELF toolchain"
 )
-@pytest.mark.parametrize("missing", [0, 1, 2])
-def test_gate_and_pr_report(fork: Path, missing: int) -> None:
+@pytest.mark.parametrize(
+    ("missing", "event_base"),
+    [(0, "HEAD^"), (0, "HEAD^^"), (1, "HEAD^"), (2, "HEAD^")],
+)
+def test_gate_and_pr_report(
+    fork: Path, monkeypatch: pytest.MonkeyPatch, missing: int, event_base: str
+) -> None:
     if not shutil.which("gcc") or not shutil.which("abicheck"):
         pytest.skip("needs gcc and installed abicheck")
-    base = git(fork, "rev-parse", "HEAD^")
+    base, _ = merge_pull_request(fork, monkeypatch, event_base)
     spec = [
         {"name": name, "artifact": name + ".so", "require_headers": False}
         for name in ("core", "ioc")
@@ -126,9 +187,7 @@ def test_gate_and_pr_report(fork: Path, missing: int) -> None:
         INPUT_BUILD="gcc -g -fPIC -shared lib.c -o core.so\necho 'void constant(void) {}' | gcc -x c -g -shared -fPIC - -o ioc.so",
         INPUT_SPEC=json.dumps(spec),
         INPUT_PR_DELTA="true",
-        ABICHECK_CTX_PR_BASE_SHA=base,
         ABICHECK_CTX_PR_BASE_REF="master",
-        ABICHECK_CTX_EVENT="pull_request",
     )
     result = subprocess.run([sys.executable, "-I", str(RUN)], env=env)
     assert result.returncode == 1
@@ -140,6 +199,7 @@ def test_gate_and_pr_report(fork: Path, missing: int) -> None:
     release = json.loads((reports / "release/aggregate.json").read_text())
     delta = json.loads((reports / "aggregate.json").read_text())
     assert delta["analysis_context"]["delta_base_sha"] == base
+    assert delta["analysis_context"]["pr_base_sha"] == base
     assert delta["analysis_context"]["tested_sha"] == git(fork, "rev-parse", "HEAD")
     if missing < 2:
         assert (reports / "release/ioc.md").read_text().startswith("# ABI Report")
@@ -198,9 +258,7 @@ def test_delta_failure_keeps_clean_release(
 ) -> None:
     if not shutil.which("gcc") or not shutil.which("abicheck"):
         pytest.skip("needs gcc and installed abicheck")
-    base = git(fork, "rev-parse", "HEAD^")
-    monkeypatch.setenv("ABICHECK_CTX_PR_BASE_SHA", base)
-    monkeypatch.setenv("ABICHECK_CTX_EVENT", "pull_request")
+    base, _ = merge_pull_request(fork, monkeypatch)
     monkeypatch.setenv("ABICHECK_CTX_PR_BASE_REF", "main")
     monkeypatch.setenv("INPUT_PR_DELTA", "true")
     monkeypatch.setenv(
