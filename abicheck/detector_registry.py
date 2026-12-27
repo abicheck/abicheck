@@ -52,11 +52,13 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from .compare.abi_equivalent_retype import refine_abi_equivalent_retypes
+from .compare.canonical_slot_types import drop_canonical_respellings
 from .compare.conflicting_debug_records import (
     further_changes,
     merged_results,
     settle_conflicting_records,
 )
+from .compare.constant_forms import join_constant_forms
 from .compare.covariant_return import (
     refine_covariant_returns,
     refine_same_address_returns,
@@ -66,9 +68,14 @@ from .compare.detector_inputs import depth_gap_reason, unavailable_required_fact
 from .compare.inaccessible_overload import grade_inaccessible_overloads
 from .compare.preserved_signature import record_preserved_calls
 from .compare.result_const import grade_result_const
+from .compare.retained_names import refine_retained_names
+from .compare.retained_versions import grade_retained_versions
+from .compare.same_representation_retype import grade_same_representation_retypes
+from .compare.same_type_slots import drop_same_type_respellings
 from .compare.section_readers import not_comparable_reason, unreadable_sections_read
 from .compare.source_only_retarget import grade_source_only_retargets
 from .compare.template_pattern_rows import defer_to_pattern_rows
+from .compare.variable_removed_export_kept import grade_variable_removed_export_kept
 from .detectors import DetectorResult
 
 if TYPE_CHECKING:
@@ -127,13 +134,16 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.function_presence",
     "abicheck.compare.array_cookie",
     "abicheck.compare.castxml_source_contracts",
+    "abicheck.compare.header_files",
     "abicheck.compare.public_macro_constants",
     "abicheck.compare.concept_constraints",
     "abicheck.compare.type_identity_changes",
     "abicheck.compare.result_const_changes",
     "abicheck.compare.value_passing",
     "abicheck.compare.deduction_guides",
+    "abicheck.compare.linkage_names",
     "abicheck.compare.source_names",
+    "abicheck.compare.source_scopes",
     "abicheck.compare.module_reexports",
     "abicheck.compare.virtual_slot_removal",
     "abicheck.compare.type_visibility",
@@ -144,6 +154,7 @@ DETECTOR_MODULE_ORDER: tuple[str, ...] = (
     "abicheck.compare.layout_build_config",
     "abicheck.compare.fortran_module",
     "abicheck.compare.llvm_bitcode",
+    "abicheck.compare.debug_declarations",
 )
 
 _MODULE_RANK = {name: rank for rank, name in enumerate(DETECTOR_MODULE_ORDER)}
@@ -251,13 +262,17 @@ class DetectorRegistry:
         "abicheck.compare.glibcxx_dual_abi",
         "abicheck.compare.array_cookie",
         "abicheck.compare.castxml_source_contracts",
+        "abicheck.compare.header_files",
         "abicheck.compare.public_macro_constants",
         "abicheck.compare.type_identity_changes",
         "abicheck.compare.result_const_changes",
         "abicheck.compare.value_passing",
         "abicheck.compare.concept_constraints",
         "abicheck.compare.deduction_guides",
+        "abicheck.compare.linkage_names",
         "abicheck.compare.source_names",
+        "abicheck.compare.source_scopes",
+        "abicheck.compare.debug_declarations",
         "abicheck.compare.module_reexports",
         "abicheck.compare.virtual_slot_removal",
         "abicheck.compare.type_visibility",
@@ -400,11 +415,21 @@ class DetectorRegistry:
         # from the slot facts both sides carry, once every detector has emitted
         # (compare/abi_equivalent_retype.py). It reads both declarations, so it
         # runs here, after the detectors, and never inside one.
+        changes = drop_same_type_respellings(changes, old, new)
+        # Template arguments, bases and constructor sets have canonical rows only.
+        changes = drop_canonical_respellings(changes, old, new)
         changes = refine_abi_equivalent_retypes(changes, old, new)
+        # What is left may still keep every bit of the value and the call.
+        changes = grade_same_representation_retypes(changes, old, new)
+        changes = grade_variable_removed_export_kept(changes, old, new)
         changes = defer_to_pattern_rows(changes, old, new)
+        changes = join_constant_forms(changes, old, new)
         # An offset-0 covariant return narrowing keeps the returned address
         # (compare/covariant_return.py); it too reads both sides after detection.
         changes = refine_covariant_returns(changes, old, new)
+        # A header-only removal whose old name still reaches the same entity.
+        changes = refine_retained_names(changes, old, new)
+        changes = grade_retained_versions(changes, old, new)
         # A retype no call and no stored value can notice is a source break
         # (compare/source_only_retarget.py).
         changes = grade_source_only_retargets(changes, old, new)

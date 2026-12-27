@@ -191,6 +191,30 @@ def _compare_read_files(plugin_tus: list, wrapper_tus: list) -> list[str]:
     return errors
 
 
+#: The fixture's private/protected members. A friend function is not one.
+_REQUIRED_NON_PUBLIC_MEMBERS = frozenset(
+    {
+        "_ZN4demo6WidgetC1Ei",
+        "_ZN4demo6Widget6resizeEi",
+        "_ZN4demo6Widget7sHiddenE",
+        "_ZN4demo6Widget4Impl3runEv",
+        "_ZNK4demo6Widget7computeEv",
+    }
+)
+
+
+def _compare_non_public_members(plugin_tus: list, wrapper_tus: list) -> list[str]:
+    errors: list[str] = []
+    for label, tus in (("plugin", plugin_tus), ("clang backend", wrapper_tus)):
+        names = {name for tu in tus for name in tu.non_public_members}
+        if names != _REQUIRED_NON_PUBLIC_MEMBERS:
+            errors.append(
+                f"{label} non_public_members={sorted(names)}, expected "
+                f"{sorted(_REQUIRED_NON_PUBLIC_MEMBERS)}"
+            )
+    return errors
+
+
 #: The only compiler_family values either producer may legitimately emit
 #: (abicheck.buildsource.source_extractors.clang._clang_compiler_family and
 #: AbicheckFactsPlugin.cpp's kCompilerFamily agree on this same two-value
@@ -440,6 +464,7 @@ def main(argv: list[str] | None = None) -> int:
         errors.extend(edge_errors)
         warnings.extend(edge_warnings)
         errors.extend(_compare_read_files(plugin_tus, wrapper_tus))
+        errors.extend(_compare_non_public_members(plugin_tus, wrapper_tus))
         errors.extend(_compare_fact_set(plugin_tus, wrapper_tus))
         warnings.extend(_compare_coverage(plugin_tus, wrapper_tus))
 

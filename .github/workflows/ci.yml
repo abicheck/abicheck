@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
   workflow_dispatch:
   schedule:
@@ -32,7 +34,7 @@ permissions:
 
 jobs:
   ai-readiness:
-    if: github.event_name != 'schedule'
+    if: github.event.action != 'closed' && github.event_name != 'schedule'
     # Also runs the `repo_scan` test lane (formerly its own `repo-scan-tests`
     # job). Both need the identical setup -- Python 3.14, `pip install -e
     # ".[dev]"`, a checkout -- and neither is near the critical path (the
@@ -57,15 +59,7 @@ jobs:
         with:
           # Pinned to the canonical Python (repo_facts.json's
           # `canonical_python`, matching the coverage-floor lane in
-          # unit-tests below). This job's
-          # repo-facts step recomputes `fast_test_cases_collected` via
-          # `pytest --collect-only`, which has been observed to drift by a
-          # small, unexplained amount even between environments that match on
-          # Python version and every dependency version — this pin removes
-          # one plausible variable. `gen_repo_facts.py --check` treats that
-          # one field's drift as non-fatal (WARN, not ERROR) precisely
-          # because it isn't reliably reproducible; see that script's
-          # docstring for what was actually tried.
+          # unit-tests below).
           python-version: '3.14'
           cache: 'pip'
       # One install, not two. This job used to `pip install "mypy==1.19.1"`
@@ -74,9 +68,7 @@ jobs:
       # dependency set. `[dev]` already pins the *same* exact mypy
       # (pyproject.toml's "mypy==1.19.1", for the same reproducible-drift-gate
       # reason the standalone pin cited), so installing it up front satisfies
-      # both steps. `[dev]` (not the bare package) is also what repo-facts'
-      # fast_test_cases_collected needs, since it runs pytest --collect-only
-      # (see scripts/gen_repo_facts.py).
+      # both steps.
       - name: Keep this job's temporary files off the shared /tmp
         # Needed by the repo-scan tests below (same reason as `unit-tests`'
         # identical step: something prunes `/tmp` on these runners mid-job).
@@ -177,7 +169,7 @@ jobs:
         run: python scripts/check_tier_accuracy.py --markdown >> "$GITHUB_STEP_SUMMARY"
 
   fair-metadata:
-    if: github.event_name != 'schedule'
+    if: github.event.action != 'closed' && github.event_name != 'schedule'
     name: FAIR metadata and packaging
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -198,6 +190,7 @@ jobs:
         run: python scripts/verify.py --profile pr --only distribution-build
 
   lint-and-types:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -227,7 +220,7 @@ jobs:
         run: python scripts/verify.py --profile pr --only lint,fmt-check,typecheck,workflow-audit,docs-build,examples-docs
 
   unit-tests:
-    if: github.event_name != 'schedule'
+    if: github.event.action != 'closed' && github.event_name != 'schedule'
     # The canonical Linux/3.14 coverage lane, split into three concurrent
     # shards (whole test files balanced by recorded duration and partitioned
     # before collection). As one job it ran ~34 minutes on a 4-core
@@ -386,7 +379,7 @@ jobs:
     # fails the explicit count check rather than passing on partial data.
     name: unit-tests coverage floor (combined shards)
     needs: [unit-tests]
-    if: ${{ !cancelled() && needs.unit-tests.result != 'skipped' }}
+    if: ${{ github.event.action != 'closed' && !cancelled() && needs.unit-tests.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -436,9 +429,10 @@ jobs:
     # compare, MSVC) still run on every engine PR. A moved detection point,
     # stated: docs/contribute/plans/ci-cost-and-assurance.md, Phases 7 and 8.
     if: >-
-      github.event_name == 'schedule'
+      github.event.action != 'closed'
+      && (github.event_name == 'schedule'
       || github.event_name == 'workflow_dispatch'
-      || contains(github.event.pull_request.labels.*.name, 'ci:full')
+      || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ${{ matrix.os }}
     # 15 was too tight for the canonical (ubuntu, 3.14) leg: its own
     # coverage-collecting main-suite step alone measured 803s (13m23s) on
@@ -582,6 +576,7 @@ jobs:
           if-no-files-found: ignore
 
   slow-tests:
+    if: github.event.action != 'closed'
     # Split out of `unit-tests`' canonical (ubuntu, 3.14) leg, where it ran as
     # a step *after* the coverage-collecting main suite and so sat on that
     # job's critical path: on run 34787831201 the main test step took 22m58s
@@ -657,7 +652,7 @@ jobs:
           if-no-files-found: ignore
 
   packaging:
-    if: github.event_name != 'schedule'
+    if: github.event.action != 'closed' && github.event_name != 'schedule'
     # Windows only. The Linux leg ran `python -m build && twine check` --
     # exactly what `fair-metadata`'s `distribution-build` verify.py step
     # already does on ubuntu in the same run -- so it cost a runner slot

@@ -6,7 +6,10 @@
 collapses two classes' colliding member aliases (``Foo::value_type`` and
 ``Bar::value_type``) onto one key and keeps only the last target.
 ``typedefs_qualified`` (schema v25) keeps both, so resolution goes through it
-whenever the snapshot carries it.
+whenever the snapshot carries it. A DWARF-built snapshot has no
+``typedefs_qualified``: its plain map already holds scope-qualified keys, while
+its signatures spell the alias bare, so those keys get the same ``::``-tail
+lookup.
 
 :func:`typedef_spelling_index` builds the lookup once per snapshot. Every
 closure walk shares that one index (it rides on
@@ -37,6 +40,7 @@ class TypedefSpellingIndex(NamedTuple):
     #: Qualified keys whose target is non-empty.
     qualified: frozenset[str]
     #: Bare ``::``-tail -> every qualified key with that tail, in map order.
+    #: Taken from ``typedefs`` when the snapshot has no ``typedefs_qualified``.
     tails: dict[str, tuple[str, ...]]
     #: Bare keys of ``typedefs`` whose target is non-empty (legacy fallback).
     bare: frozenset[str]
@@ -46,9 +50,10 @@ class TypedefSpellingIndex(NamedTuple):
 
         With ``typedefs_qualified``: a qualified spelling matches its exact key,
         a bare one matches every qualified typedef whose ``::``-tail equals it.
-        A spelling with no qualified match, and every spelling of a pre-v25
-        snapshot, falls back to the bare ``typedefs`` dict unchanged. Callers
-        follow *all* returned keys and treat more than one as ambiguous.
+        A spelling with no qualified match falls back to the ``typedefs`` dict.
+        Without ``typedefs_qualified``, a bare spelling matches its own key in
+        that dict and every scoped key with that tail. Callers follow *all*
+        returned keys and treat more than one as ambiguous.
         """
         if self.has_qualified:
             keys: tuple[str, ...]
@@ -58,7 +63,8 @@ class TypedefSpellingIndex(NamedTuple):
                 keys = self.tails.get(spelling, ())
             if keys:
                 return keys
-        return (spelling,) if spelling in self.bare else ()
+        own = (spelling,) if spelling in self.bare else ()
+        return own if self.has_qualified else own + self.tails.get(spelling, ())
 
 
 def typedef_target(snap: AbiSnapshot, key: str) -> str:
@@ -77,16 +83,17 @@ def typedef_target(snap: AbiSnapshot, key: str) -> str:
 
 def typedef_spelling_index(snap: AbiSnapshot) -> TypedefSpellingIndex:
     """Build the spelling index for *snap* in one pass over its maps."""
-    qualified = snap.declarations.typedefs_qualified
+    declared = snap.declarations
+    qualified = declared.typedefs_qualified
     tails: dict[str, list[str]] = {}
-    for key, target in qualified.items():
-        if target:
+    for key, target in (qualified or declared.typedefs).items():
+        if target and (qualified or "::" in key):
             tails.setdefault(key.rsplit("::", 1)[-1], []).append(key)
     return TypedefSpellingIndex(
         has_qualified=bool(qualified),
         qualified=frozenset(k for k, t in qualified.items() if t),
         tails={tail: tuple(keys) for tail, keys in tails.items()},
-        bare=frozenset(k for k, t in snap.declarations.typedefs.items() if t),
+        bare=frozenset(k for k, t in declared.typedefs.items() if t),
     )
 
 

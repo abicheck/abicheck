@@ -46,16 +46,17 @@ def _artifact(path: Path, source: str) -> str:
         prefix = stream.read(32)
     if not prefix:
         return "empty"
-    if prefix.lstrip().startswith(b".file") and path.read_text().split() == [
+    if prefix.lstrip().startswith(b".file") and path.read_text(
+        encoding="utf-8"
+    ).split() == [
         ".file",
         '"probe.cc"',
     ]:
         return "incomplete-assembly"
     kind = stage_artifact(path)
-    if (
-        kind == "preprocessed"
-        and source.splitlines()[1].replace("RESULT", "43") not in path.read_text()
-    ):
+    if kind == "preprocessed" and source.splitlines()[1].replace(
+        "RESULT", "43"
+    ) not in path.read_text(encoding="utf-8"):
         raise ValueError(
             f"{path}: preprocessed output does not contain the fixture tokens"
         )
@@ -128,7 +129,7 @@ def _observe(
     (directory / "src").mkdir(parents=True)
     (directory / "out").mkdir()
     source = MALFORMED if malformed else SOURCE
-    (directory / _INPUT).write_text(source)
+    (directory / _INPUT).write_text(source, encoding="utf-8")
     result = run(
         [cc, "-std=c++17", *LINK_FLAGS, "-v", *profile.flags, _INPUT, "-o", _PRIMARY],
         directory,
@@ -225,7 +226,7 @@ def main() -> None:
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = replay(Path(tmp), args.cc, compact=args.compact)
-    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

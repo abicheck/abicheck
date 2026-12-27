@@ -59,6 +59,8 @@ FAMILIES: dict[str, Family] = {
             ),
             harness_tests=(
                 "tests/test_l2_pointer_layout.py",
+                # A stored default from before the reader observed the fact.
+                "tests/test_destructor_noexcept_migration.py",
                 "tests/test_unmeasured_template_and_anonymous_members.py",
                 "tests/test_l2_pointer_layout_integration.py",
                 "tests/test_layout_build_config_unverified.py",
@@ -85,6 +87,8 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_bundle_signature_dwarf_conventions.py",
                 "tests/test_source_replay_validation.py",
                 "tests/test_sycl_source_replay.py",
+                # The language of a header neither release declares.
+                "tests/test_common_header_language.py",
             ),
         ),
         Family(
@@ -126,6 +130,8 @@ FAMILIES: dict[str, Family] = {
                 # Live files and stored snapshots of deleted files agree on a
                 # C++ artifact export only one side describes.
                 "tests/test_cxx_artifact_export_pairing.py",
+                # Dump route x section x stored age for a Mach-O export's kind.
+                "tests/test_macho_data_exports_are_variables.py",
             ),
         ),
         Family(
@@ -280,6 +286,7 @@ FAMILIES: dict[str, Family] = {
                 "tests/test_header_backend_parity_regressions.py",
                 "tests/test_conditional_explicit_evidence.py",
                 "tests/test_public_macro_constants.py",
+                "tests/test_public_macro_values.py",
                 "tests/test_c_macro_over_enumerator.py",
                 "tests/test_clang_deleted_transport.py",
                 "tests/test_clang_stdlib_selection.py",
@@ -572,6 +579,7 @@ _F1 = (
     # DWARF-only libraries read as lacking the convention DWARF records.
     "evidence.sufficiency_ignores_a_second_source",
     "compare.unprovable_state_reported_as_transition",
+    "extraction.language_guessed_per_side",
     "report.unrecognized_status_shown_as_a_known_one",
     "lifecycle.repeated_narrowing_pass_intersects_instead_of_unions",
     "lifecycle.done_flag_set_before_the_work_it_guards",
@@ -599,6 +607,7 @@ _F1 = (
     "report.unestablished_result_reads_as_success",
     "storage.legacy_availability_collapse",
     "storage.cross_generation_spelling_drift",
+    "storage.stored_default_read_as_observed_after_reader_learned_it",
     "storage.short_decode_mistaken_for_complete_decode",
     "classification.two_agreeing_sources_read_as_unknown",
     "classification.default_branch_asserts_more_than_inputs",
@@ -615,6 +624,8 @@ _F1 = (
 _F2 = (
     # `bundle_provider_changed` paired the kinds a headerless diff emits only.
     "evidence.derived_finding_keyed_on_one_tiers_kinds",
+    # The header-free Mach-O route held vtables and typeinfo as functions.
+    "extract.export_kind_depends_on_dump_route",
     "compare.export_listed_on_both_sides_read_as_changed",
     "classification.recovered_fact_overrides_decided_one",
     "lifecycle.view_annotation_written_onto_a_shared_finding",
@@ -813,6 +824,7 @@ _F7 = (
     "abiforge.import_oracle_loader_diagnostic",
     "tests.producer_fact_expectation_assumed_one_producer",
     "tests.export_expectation_assumed_default_visibility",
+    "corpus.pair_that_never_worked_before_the_edit",
     "harness.drives_a_configuration_no_front_end_produces",
     "scanner.position_counter_skips_a_line_kind",
     # Masked by suite-wide shared interpreter state: passed in a full run,
@@ -829,7 +841,7 @@ _F7 = (
     # stalled could not show which test it was running.
     "test_harness.step_output_released_only_on_exit",
     # gen_repo_facts counted the suite in one pass under a fixed 120 s cap
-    # (107 s on main) and read the first summary-shaped text, not pytest's.
+    # (107 s on main).
     "test_harness.suite_wide_measurement_under_a_fixed_budget",
     "test_harness.nested_session_prunes_outer_temp_root",
     "test_infra.autouse_allocator_cannot_recover",
@@ -842,6 +854,7 @@ _F7 = (
     "tests.gate_rescores_a_finding_from_its_kind",
     "abiforge.coverage_floor_left_to_the_draw",
     "abiforge.verdict_vocabulary_lags_the_product",
+    "abiforge.absent_attribute_read_as_absent_entity",
     "tests.fixture_fabricates_a_state_the_types_forbid",
     "tests.locale_dependent_repo_text_read",
     "tests.host_dependent_expectation",
@@ -867,8 +880,11 @@ _F22 = ("abiforge.expectation.source_break_disclosed_at_binary_depth",)
 _F24 = ("policy.same_client_failure_scored_by_the_carrier",)
 _F23 = ("ci.action_install_outside_worker_environment",)
 _F21 = (
+    "extraction.declared_language_linkage",
+    "matching.symbol_join_drops_the_second_edit",
     "extraction.header_only_name_unobserved",
     "compare.implicit_member_semantics",
+    "scoping.dependency_usage_read_as_declaration",
     "extraction.unnamed_record_layout_dropped",
     "scoping.visible_template_treated_as_opaque",
     "classification.removed_virtual_slot_read_as_plain_removal",
@@ -880,6 +896,7 @@ _F21 = (
     "extraction.binary_only_const_initializer_not_read",
     # long -> unsigned long read as equivalent, int -> unsigned as a break.
     "classification.type_property_ignored_beyond_a_size",
+    "classification.slot_rule_stops_at_a_derivation",
     # Supplying sources raised an unchanged fact's verdict (2026-12-05).
     "evidence.richer_tier_raises_an_unchanged_fact",
     "classification.lane_missing_a_fact_another_lane_carries",
@@ -900,6 +917,15 @@ _F14 = (
     "extraction.dwarf_array_bound_erased",
     "extraction.dwarf_out_of_line_definition_dropped",
     "extraction.dwarf_lane_drops_a_recorded_fact",
+    "extraction.portable_fact_read_on_one_architecture",
+    "extraction.declared_entity_dropped_with_its_definition",
+    "extraction.known_build_option_not_told_to_debug_reader",
+    "compare.bare_alias_pairs_two_typedefs",
+    "extraction.fact_of_one_source_dropped_beside_another",
+    "extraction.one_of_two_spellings_read",
+    "extraction.compatibility_shim_adds_declarations",
+    "extraction.compiler_identity_includes_its_install_path",
+    "extraction.slot_spelling_differs_from_its_record",
     "compare.declaration_order_read_as_vtable_order",
     "extraction.variable_alignment_misread_as_declared",
 )
@@ -999,6 +1025,8 @@ for _key, _ids in (
             # Another commit's same-named build judged as an untrusted
             # producer of the base instead of as no build of the base.
             "action.other_commit_artifact_read_as_untrusted_base",
+            # The event's older base demanded in place of the merged one.
+            "action.event_base_read_as_the_merged_base",
         ),
     ),
     (

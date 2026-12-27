@@ -25,7 +25,12 @@ from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.entities import EnumMember, EnumType
 
-_SCOPE = {"@producer": "clang", "@header": "api.h", "@environment": "e"}
+_SCOPE = {
+    "@format": "2",
+    "@producer": "clang",
+    "@header": "api.h",
+    "@external": "",
+}
 _ENUM = "enum {{ OPT_A = {}, OPT_B = 2 }};"
 
 

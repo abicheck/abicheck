@@ -27,12 +27,20 @@ GENERATIVE_BUG_CLASSES = (
         invariant=(
             "The members of an unnamed record belong to the member that "
             "declares it. Any order of theirs that moves an offset is "
-            "reported, at any depth, in an array and from either producer."
+            "reported, at any depth, whatever declarator or typedef stands "
+            "around it and from every producer. Naming its tag, moving its "
+            "header or declaring another unnamed type before it is no change."
         ),
         fixed_by=(2411,),
-        seed_tests=("tests/test_unnamed_record_layout.py",),
+        seed_tests=(
+            "tests/test_unnamed_record_layout.py",
+            "tests/test_unnamed_declarations.py",
+            "tests/test_unnamed_shape_producers.py",
+        ),
         public_surfaces=("cli", "python-api"),
         axes={
+            "frontend": ("castxml", "clang"),
+            "edit": ("tag", "member", "constant", "declarator", "nothing"),
             "shape": ("named", "cv", "array", "in union", "in struct", "injected"),
             "order": ("all six orders of three members, by offsetof",),
             "evidence": ("debug", "stripped and headers", "stored baseline"),

@@ -50,6 +50,7 @@ from abiforge.model.config import (
     Toolchain,
     host_platform,
 )
+from abiforge.model.space import uses_containers
 
 if TYPE_CHECKING:
     from abiforge.model.seeds import Seed
@@ -557,6 +558,7 @@ def uses_libstdcxx(tc: Toolchain) -> bool:
 FEATURE_PROBES: dict[str, str] = {
     "concepts": "template <class T> concept C = sizeof(T) > 0;\n"
     "template <class T> requires C<T> int f(T) { return 0; }\n",
+    "explicit_object_parameter": "struct S { int f(this const S &s); };\n",
     "enum_underlying": "enum corpus_probe_e : unsigned char { CORPUS_PROBE_A };\n",
     # Accepting the attribute is not enough (gcc 8 accepts and ignores it):
     # the empty member must take no space (Itanium ABI; MSVC is not built).
@@ -565,12 +567,30 @@ FEATURE_PROBES: dict[str, str] = {
 }
 
 
-@functools.cache
+#: A compiler can name a standard and still not read the installed C++ library
+#: in it: clang 17 rejects libstdc++ 14's <tuple>, which <map> uses, from C++23.
+_CONTAINER_PROBE = (
+    "#include <map>\nint corpus(std::map<long, int> &m, long k) { return m[k]; }\n"
+)
+
+
+def containers_unreadable(seed: Seed, tc: Toolchain, std: Standard) -> str | None:
+    """Why *tc* cannot compile *seed*'s standard containers in *std*, or None."""
+    if not uses_containers(seed) or not _rejects(tc, std, _CONTAINER_PROBE):
+        return None
+    return f"{tc.id} does not compile the installed C++ library's <map> in {std.name}"
+
+
 def lacks_feature(tc: Toolchain, std: Standard, feature: str) -> bool:
     """Whether *tc* in *std* mode fails to compile *feature*'s probe."""
     snippet = FEATURE_PROBES.get(feature)
+    return snippet is not None and _rejects(tc, std, snippet)
+
+
+@functools.cache
+def _rejects(tc: Toolchain, std: Standard, snippet: str) -> bool:
     spelling = std_flag(tc, std)
-    if snippet is None or spelling is None:
+    if spelling is None:
         return False
     lang = "c++" if std.lang == "c++" else "c"
     try:
@@ -583,10 +603,10 @@ def lacks_feature(tc: Toolchain, std: Standard, feature: str) -> bool:
             timeout=_PROBE_TIMEOUT,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ToolchainBroken(f"{tc.id} feature probe {feature}: {exc}") from exc
+        raise ToolchainBroken(f"{tc.id} probe {snippet!r}: {exc}") from exc
     if compiler_crashed(proc):
         raise ToolchainBroken(
-            f"{tc.id} crashed on the {feature} probe: {proc.stderr[-400:]}"
+            f"{tc.id} crashed on the probe {snippet!r}: {proc.stderr[-400:]}"
         )
     return proc.returncode != 0
 
@@ -703,7 +723,7 @@ def capability_gap(op: object, config: Config) -> str | None:
                 f"{config.producer.id} {state} {macro} by default: the edit "
                 "leaves the binary as it was"
             )
-    for feature in getattr(op, "features", ()):
+    for feature in (*getattr(op, "features", ()), *getattr(op, "syntax", ())):
         if lacks_feature(config.producer, config.std, feature):
             return f"{config.producer.id} does not compile {feature} in -std={config.std.name}"
     rebuild = getattr(op, "rebuild", None)

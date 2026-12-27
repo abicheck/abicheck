@@ -58,6 +58,9 @@ _MANIFEST = "cell.json"
 
 def _digest(constructs: Sequence[Construct]) -> str:
     text = "\0".join(c.source(side) for c in constructs for side in ("old", "new"))
+    switches = [(c.name, c.switches) for c in constructs if any(c.switches)]
+    if switches:
+        text += repr(switches)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -68,7 +71,11 @@ def archive_name(cell: str) -> str:
 def record(cell: str, directory: Path) -> CellResult:
     """Build *cell*, judge it, and keep its libraries in *directory*."""
     producer, _, name = cell.partition("/")
-    every = [*toolchains.build_toolchains(), *dwarf_catalog.cross_toolchains()]
+    every = [
+        *toolchains.build_toolchains(),
+        *dwarf_catalog.cross_toolchains(),
+        *dwarf_catalog.intel_toolchains(),
+    ]
     tc = next((t for t in every if t.id == producer), None)
     if tc is None:
         raise dwarf_catalog.Unavailable(f"{producer} is not installed")
@@ -80,13 +87,21 @@ def record(cell: str, directory: Path) -> CellResult:
         names = [c.name for c in CONSTRUCTS if c.name not in result.unsupported]
         usable = [c for c in CONSTRUCTS if c.name in names]
         manifest = json.dumps(
-            {"cell": cell, "constructs": names, "sources": _digest(usable)}, indent=1
+            {
+                "cell": cell,
+                "constructs": names,
+                "left_out": result.unsupported,
+                "sources": _digest(usable),
+            },
+            indent=1,
         ).encode()
         with tarfile.open(directory / archive_name(cell), "w:xz") as archive:
             _add(archive, _MANIFEST, manifest)
-            for path in sorted(work.rglob("*")):
+            # Each attempt has a directory of its own; the last one was judged.
+            built = max(work.iterdir(), key=lambda attempt: int(attempt.name))
+            for path in sorted(built.rglob("*")):
                 if path.is_file() and path.suffix not in (".c", ".cpp", ".o"):
-                    _add(archive, path.relative_to(work).as_posix(), path.read_bytes())
+                    _add(archive, path.relative_to(built).as_posix(), path.read_bytes())
     return result
 
 
@@ -105,6 +120,7 @@ def judge(archive: Path, work: Path) -> CellResult:
     usable = [by_name[n] for n in manifest["constructs"] if n in by_name]
     producer, _, name = manifest["cell"].partition("/")
     result = CellResult(producer, name)
+    result.unsupported = list(manifest.get("left_out", ()))
     if len(usable) != len(manifest["constructs"]) or (
         _digest(usable) != manifest["sources"]
     ):

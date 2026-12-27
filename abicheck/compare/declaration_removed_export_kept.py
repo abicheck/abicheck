@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The grade of a function removed from the public headers whose export stays.
+"""The grade of a function or variable removed from the public headers whose export stays.
 
 A declaration that leaves the public headers is a contract removal, and it is
-still reported as ``func_removed`` (silencing it would hide a real contract
+still reported as ``func_removed`` or ``var_removed`` (silencing it would hide a real contract
 change). But when the new library provably still exports the same symbol,
 every already-built consumer keeps binding it and runs: only a consumer that
-names the function stops compiling. That is a source break, so the finding is
+names it stops compiling. That is a source break, so the finding is
 graded ``API_BREAK``, not the kind's ``BREAKING`` default.
 
 "Provably" means NEW's export table was read and lists the symbol; an unread
@@ -25,11 +25,13 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
-from ..elf_symbol_filter import FUNCTION_SYMBOL_TYPES, exported_symbol_names
+from ..elf_symbol_filter import (
+    FUNCTION_SYMBOL_TYPES,
+    exported_symbol_names,
+)
 from ..model import AbiSnapshot, Function, source_name_table as keys
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.change_catalog.registry import Verdict
 from ..model.execution_cache import memoized_property
 from ..model.name_decoration import itanium_structors
 from ..model.special_member_identity import resolve_special_member_linker_names
@@ -47,8 +49,12 @@ from .reexported_names import drop_moved_inline_removals
 from .short_names import drop_renamed_slots
 from .template_instance_absence import member_owner
 from .template_layouts import KeptLayouts
+from .variable_removed_export_kept import grade_export_kept
 
-__all__ = ["finish_function_changes", "grade_declaration_removed_export_kept"]
+__all__ = [
+    "finish_function_changes",
+    "grade_declaration_removed_export_kept",
+]
 
 
 class _LinkerNames:
@@ -129,9 +135,7 @@ def grade_declaration_removed_export_kept(
             and new_exports.issuperset(names)
             and not any(map(unproven.may_differ, names))
         ):
-            change.effective_verdict = Verdict.API_BREAK
-            change.modulation_reason = "declaration_removed_export_kept"
-            change.modulation_rule = EXPORT_KEPT_RULE
+            grade_export_kept(change, EXPORT_KEPT_RULE)
     return changes
 
 

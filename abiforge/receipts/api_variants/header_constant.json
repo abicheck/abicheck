@@ -96,7 +96,7 @@
   "open": {}
  },
  "header_constant/macro_value_changed": {
-  "digest": "0c8f89dfda194ef4",
+  "digest": "de16be043229dc29",
   "instances": 232,
   "measured": [
    "header_constant/macro_value_changed,-,macro_capacity_raised,-,global,-,c++26",
@@ -112,6 +112,14 @@
    "header_constant/macro_value_changed,llong,-,-,global,direct,c++17",
    "header_constant/macro_value_changed,ullong,-,-,global,direct,c++17",
    "header_constant/macro_value_changed,bool,-,-,global,direct,c++17",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c11",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c17",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c23",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++11",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++14",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++20",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++23",
+   "header_constant/macro_value_changed,bool,-,-,global,direct,c++26",
    "header_constant/macro_value_changed,wchar,-,-,global,direct,c++17",
    "header_constant/macro_value_changed,char8,-,-,global,direct,c++20",
    "header_constant/macro_value_changed,char16,-,-,global,direct,c++17",

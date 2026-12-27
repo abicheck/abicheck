@@ -74,6 +74,7 @@ from .ast_inner import ast_inner
 __all__ = [
     "encloses_class_scope",
     "fold_inline_across_redeclarations",
+    "has_body",
     "is_effectively_inline",
 ]
 
@@ -147,7 +148,7 @@ def encloses_class_scope(scope_path: ScopePath) -> bool:
 _NON_BODY_CHILD_SUFFIXES = ("Decl", "Attr", "Initializer", "Comment", "Argument")
 
 
-def _has_body(node: dict[str, Any]) -> bool:
+def has_body(node: dict[str, Any]) -> bool:
     """Whether *node* carries a real function body in its ``inner`` list."""
     inner = ast_inner(node)
     return any(
@@ -217,7 +218,7 @@ def is_effectively_inline(
     # defaulted definition resolves to deleted (e.g. a defaulted `operator==`
     # whose base class has none), and that declaration was still defaulted on
     # its first declaration.
-    return _has_body(node) or node.get("explicitlyDefaulted") is not None
+    return has_body(node) or node.get("explicitlyDefaulted") is not None
 
 
 #: A real (not display-name fallback) symbol: Itanium ``_Z``/Darwin ``__Z`` or

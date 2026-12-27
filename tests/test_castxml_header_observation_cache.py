@@ -85,7 +85,7 @@ def test_warm_castxml_observation_preserves_binding_and_repairs_invalid_cache(
     entry = next(fn for fn in bound.functions if fn.name == "c_entry")
     assert entry.binary_exported_fact.value is True
 
-    cache = backend_cache_dir("header-observation-v3")
+    cache = backend_cache_dir("header-observation-v4")
     (entry_path,) = cache.glob("*.json")
     store = TuParseStore(cache)
     payload = store.lookup(entry_path.stem)
@@ -127,7 +127,7 @@ def test_bound_castxml_members_keep_their_own_mutable_fields(
     context = ast_acquisition_scope() if shared else nullcontext()
     with context:
         first = member()
-        cache = backend_cache_dir("header-observation-v3")
+        cache = backend_cache_dir("header-observation-v4")
         assert bool(list(cache.glob("*.json"))) is shared
         exports = ExportTable.of({"api"}, ())
         surface = header_surface.observe(backend.parse(request), producer=backend.name)
@@ -174,7 +174,7 @@ def test_observation_rebuilds_invalid_field_shapes(
     key = "a" * 64
     acquire = partial(load_or_observe, key, cacheable=lambda: True)
     acquire(lambda: original)
-    store = TuParseStore(backend_cache_dir("header-observation-v3"))
+    store = TuParseStore(backend_cache_dir("header-observation-v4"))
     payload = store.lookup(key)
     assert payload is not None
     payload["fields"][field] = invalid

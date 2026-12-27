@@ -47,12 +47,11 @@ from .extract.build.compile_db_flags import (
     takes_operand,
 )
 from .extract.dpcpp_forwarding import unscoped_frontend_argv
+from .model.macro_options import macro_option
 
 _logger = logging.getLogger(__name__)
 
 # Regex for combined -Dfoo=bar or -Dfoo
-_DEFINE_RE = re.compile(r"^-D(.+?)(?:=(.*))?$")
-_UNDEF_RE = re.compile(r"^-U(.+)$")
 _INCLUDE_RE = re.compile(r"^-I(.+)$")
 _ISYSTEM_RE = re.compile(r"^-isystem(.+)$")
 _STD_RE = re.compile(r"^-std=(.+)$")
@@ -964,36 +963,6 @@ def _try_consume_sysroot(
     return i  # no match — caller must advance
 
 
-def _try_consume_define_undef(
-    arg: str, arguments: list[str], i: int, ctx: BuildContext
-) -> int:
-    """Handle -Dmacro[=value], -D macro[=value], -Umacro, -U macro.
-
-    Handles both combined forms (``-DNAME=V``, ``-UNAME``) and split forms
-    (``-D NAME=V``, ``-U NAME``).  Returns the new argument index after
-    consuming this flag (and its value token if applicable), or *i* unchanged
-    if the argument was not a define/undef flag.
-    """
-    m = _DEFINE_RE.match(arg)
-    if m:
-        ctx.defines[m.group(1)] = m.group(2)  # None if no =value
-        return i + 1
-    if arg == "-D" and i + 1 < len(arguments):
-        # Split form: -D NAME[=VALUE]
-        name, _, value = arguments[i + 1].partition("=")
-        ctx.defines[name] = value if value else None
-        return i + 2
-    m = _UNDEF_RE.match(arg)
-    if m:
-        ctx.undefines.add(m.group(1))
-        return i + 1
-    if arg == "-U" and i + 1 < len(arguments):
-        # Split form: -U NAME
-        ctx.undefines.add(arguments[i + 1])
-        return i + 2
-    return i  # no match — caller must advance
-
-
 def _consume_std_extra(arg: str, ctx: BuildContext) -> bool:
     """Handle -std=xxx and ABI-relevant extra flags. Returns True if consumed."""
     m = _STD_RE.match(arg)
@@ -1016,7 +985,7 @@ def _extract_flags(arguments: list[str], directory: Path) -> BuildContext:
         if arg == "--":
             break
 
-        new_i = _try_consume_define_undef(arg, arguments, i, ctx)
+        new_i = macro_option(arg, arguments, i, ctx.defines, ctx.undefines)
         if new_i != i:
             i = new_i
             continue

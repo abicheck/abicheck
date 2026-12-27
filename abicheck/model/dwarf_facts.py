@@ -26,6 +26,7 @@ from enum import StrEnum
 
 from .abi_fundamental import AbiFundamental
 from .fact import Fact
+from .producer_switches import producer_words
 
 
 @dataclass
@@ -104,6 +105,9 @@ class DwarfParameterSignature:
     type_abi_fact: Fact[AbiFundamental] | None = None
     # Qualified layout key reached directly by the parameter DIE.
     record_by_value: str | None = None
+    #: The type without its aliases (``AbiSnapshot.resolved_slot_types``), here
+    #: only beside header declarations, whose own table that one is.
+    resolved_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +121,7 @@ class DwarfFunctionSignature:
     is_variadic: bool | None
     is_virtual: bool
     return_type_abi_fact: Fact[AbiFundamental] | None = None
+    resolved_return_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +133,7 @@ class DwarfVariableSignature:
     is_const: bool
     alignment_bits_fact: Fact[int | None] | None
     type_abi_fact: Fact[AbiFundamental] | None
+    resolved_type: str | None = None
 
 
 @dataclass
@@ -192,7 +198,7 @@ class ToolchainInfo:
         ``-gno-record-gcc-switches``, records none, so an absent flag there
         says nothing about the build.
         """
-        return any(token.startswith("-") for token in self.producer_string.split())
+        return any(w.startswith("-") for w in producer_words(self.producer_string))
 
     @property
     def switches_known(self) -> bool:
@@ -249,6 +255,11 @@ class AdvancedDwarfMetadata:
     # Used as fallback signal when DW_AT_calling_convention is not emitted.
     # Example: "ret:v(trivial)" -> "ret:v(nontrivial)" can imply SysV ABI drift.
     value_abi_traits: dict[str, str] = field(default_factory=dict)
+    # linkage_name (mangled) → where each by-value wide vector travels, as
+    # "p0@vector:register|ret@vector:memory" (extract/dwarf_vector_passing.py).
+    # Apart from the traits, which a reader without this fact compares whole;
+    # stored as the debug section's ``abicheck.dwarf_vector_places`` extension.
+    vector_places: dict[str, str] = field(default_factory=dict, kw_only=True)
     # linkage_name (mangled) → byte size of a by-value aggregate *return* type.
     # Used only to label a return triviality flip: a SysV AMD64 aggregate is
     # returned in registers only when it is trivial AND <= 16 bytes; a larger
@@ -336,7 +347,8 @@ def advanced_facts_collected(meta: AdvancedDwarfMetadata | None) -> bool:
         return False
     # Every field `dwarf_advanced.diff_advanced_dwarf` reads, one per sub-diff:
     #   _diff_calling_conventions  -> calling_conventions
-    #   _diff_value_abi_traits     -> value_abi_traits, return_value_sizes,
+    #   _diff_value_abi_traits     -> value_abi_traits, vector_places,
+    #                                 return_value_sizes,
     #                                 return_memory_classified
     #   _diff_struct_packing       -> packed_structs, all_struct_names
     #   _diff_toolchain_flags      -> toolchain.abi_flags
@@ -368,6 +380,7 @@ def advanced_facts_collected(meta: AdvancedDwarfMetadata | None) -> bool:
     return bool(
         meta.calling_conventions
         or meta.value_abi_traits
+        or meta.vector_places
         or meta.plain_char_encodings
         or meta.return_value_sizes
         or meta.return_memory_classified

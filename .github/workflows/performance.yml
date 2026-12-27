@@ -48,7 +48,8 @@ on:
     # by up to 20 hours.
     - cron: "12 5 * * *"
   pull_request:
-    types: [opened, reopened, synchronize, labeled]
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, reopened, synchronize, labeled, closed]
     # No `paths:` filter here (deliberately removed — see the `classify` job
     # below). A trigger-level `paths:` filter means the workflow itself never
     # registers a check run on a non-matching PR, and the pattern list lived
@@ -90,6 +91,7 @@ jobs:
   #    against, and `paths:` never applied to these triggers either — this
   #    preserves that pre-existing behaviour).
   classify:
+    if: github.event.action != 'closed'
     name: Classify changed paths
     runs-on: ubuntu-latest
     timeout-minutes: 5

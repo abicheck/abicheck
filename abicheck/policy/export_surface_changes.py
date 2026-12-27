@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from ..compare.export_owner_resolution import unexported_private_placeholders
 from ..model import ScopeOrigin
 from ..model.change import Change
+from ..model.evidence_status import ReachabilityState
 from ..model.export_entity_name import entity_name_components
 from ..model.export_index import (
     all_export_names,
@@ -20,6 +21,7 @@ from ..model.inline_reach import FRIEND_CLASS, family_name
 from ..model.owner_recovery import itanium_class_metadata_owner, local_entity_prefix
 from ..model.vocabulary import AccessLevel
 from .public_surface_index import PublicSurface
+from .unused_private_members import unused_private_members
 
 #: The symbol is known but not in the public export set.
 REASON_NOT_EXPORTED = "not-exported"
@@ -128,6 +130,19 @@ def headerless_local_binding(
     return False
 
 
+def read_in_public_header(change: Change) -> bool:
+    """Whether the detector read this declaration in a public header.
+
+    A template pattern has no export and no record a public signature
+    reaches, so the closure cannot place it; the detector that compared the
+    header declarations already did (``public_reachability``).
+    """
+    return (
+        change.reachability_kind == "direct_public_symbol"
+        and change.reachability_state is ReachabilityState.PROVEN_REACHABLE
+    )
+
+
 def public_rtti_access_loss(change: Change, surface: PublicSurface) -> bool:
     """A header-declared exception can cross a boundary absent from its signature."""
     if (change.kind.value, change.old_value, change.new_value) != (
@@ -154,6 +169,7 @@ def index_method_removals(
     snap: AbiSnapshot, surface: PublicSurface, functions: list[Function]
 ) -> None:
     """Index old-side evidence needed to judge deletion and removal."""
+    surface.unused_private = unused_private_members(snap)
     complete_elf_exports = False
     exported: frozenset[str] = frozenset()
     if snap.elf is not None:

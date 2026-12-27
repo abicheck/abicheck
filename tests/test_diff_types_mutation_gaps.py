@@ -4,7 +4,7 @@ Grouped by the five helpers that carried surviving mutants:
 
 * ``_append_enum_scoped_changes`` (enum ``is_scoped`` transitions)
 * ``_append_type_abstract_changes`` (record ``is_abstract`` transitions)
-* ``_try_match_reserved_field`` (reserved-field-put-into-use matching)
+* ``reserved_field_rename`` (reserved-field-put-into-use matching)
 * ``new_field_change_kind`` (field addition kind for polymorphic types)
 * ``exported_elf_symbol_names`` (ELF dynamic-export name retention)
 * ``_diff_removed_field`` (removed-field classification: reserved use,
@@ -22,12 +22,12 @@ import pytest
 
 from abicheck.checker import ChangeKind
 from abicheck.compare.field_addition import new_field_change_kind
+from abicheck.compare.reserved_space import reserved_field_rename
 from abicheck.compare.stripped_sides import exported_elf_symbol_names
 from abicheck.diff_types import (
     _append_enum_scoped_changes,
     _append_type_abstract_changes,
     _diff_removed_field,
-    _try_match_reserved_field,
 )
 from abicheck.elf_metadata import ElfMetadata
 from abicheck.model import AbiSnapshot, EnumType, Fact, RecordType, TypeField
@@ -200,7 +200,7 @@ def test_type_lost_abstract_entity_id_is_old_or_new(old_id, new_id, expected):
     assert changes[0].entity_id == expected
 
 
-# ── _try_match_reserved_field ───────────────────────────────────────────────
+# ── reserved_field_rename ───────────────────────────────────────────────
 
 
 def _field(name: str, type_: str = "int", offset_bits: int | None = None) -> TypeField:
@@ -227,42 +227,40 @@ def _match(
     entity_id: EntityId | None = None,
 ):
     by_offset, by_type = _index(added)
-    return _try_match_reserved_field(
-        fname,
+    assert f_old.name == fname
+    found = reserved_field_rename(
         f_old,
         "S",
         by_offset,
         by_type,
-        reserved if reserved is not None else set(),
-        renamed if renamed is not None else set(),
+        (reserved or set()) | (renamed or set()),
         entity_id=entity_id,
     )
+    return None if found is None else found[1]
 
 
 def test_reserved_match_by_offset_and_type_emits_used_reserved_field():
     f_old = _field("reserved0", offset_bits=64)
     added = [_field("newf", offset_bits=64)]
-    reserved: set[str] = set()
     by_offset, by_type = _index(added)
-    ch = _try_match_reserved_field(
-        "reserved0",
+    found = reserved_field_rename(
         f_old,
         "S",
         by_offset,
         by_type,
-        reserved,
         set(),
         entity_id=_ID_A,
     )
-    assert ch is not None
+    assert found is not None
+    consumed, ch = found
     assert ch.kind == ChangeKind.USED_RESERVED_FIELD
     assert ch.symbol == "S"
     assert ch.description == "Reserved field put into use: S::reserved0 → newf"
     assert ch.old_value == "reserved0"
     assert ch.new_value == "newf"
     assert ch.entity_id == _ID_A
-    # The consumed candidate is recorded so a second removal cannot reuse it.
-    assert reserved == {"newf"}
+    # The consumed candidate is named so a second removal cannot reuse it.
+    assert consumed == "newf"
 
 
 def test_reserved_match_without_entity_id_leaves_it_none():
@@ -376,16 +374,14 @@ def test_reserved_dwarf_only_fallback_matches_by_type():
 def test_reserved_dwarf_only_fallback_skips_consumed_and_takes_next():
     """Fallback loop: a candidate already in the reserved set is skipped and
     the next same-type field is the match (not the first one)."""
-    reserved = {"first"}
     ch = _match(
         "reserved0",
         _field("reserved0"),
         [_field("first"), _field("second")],
-        reserved=reserved,
+        reserved={"first"},
     )
     assert ch is not None
     assert ch.new_value == "second"
-    assert reserved == {"first", "second"}
 
 
 def test_reserved_dwarf_only_fallback_skips_renamed_candidate():

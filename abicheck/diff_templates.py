@@ -79,6 +79,7 @@ from .diff_helpers import make_change
 from .model.castxml_spelling_artifacts import has_unresolved_component
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.change_catalog.registry import Verdict
 from .model.evidence_status import ReachabilityState
 from .model.execution_cache import memoized
 from .model.graph_identity import _normalize_graph_identity
@@ -87,7 +88,7 @@ from .model.source_contract_evidence import (
     has_observed_source_contract_evidence,
     public_reachability,
 )
-from .model.surface_facts import is_public_export
+from .model.surface_facts import is_export_confirmed_absent, is_public_export
 
 if TYPE_CHECKING:
     from .model import AbiSnapshot, Function, Variable
@@ -773,6 +774,11 @@ def detect_cpo_kind_changed(
     new_funcs = _func_names(new, new_fs)
     new_vars = _var_names(new, new_vs)
 
+    # A header-only function is compiled into every client that calls it, so only
+    # a rebuild meets the object that took its name.
+    exported = _func_names(
+        old, [f for f in old_fs if not is_export_confirmed_absent(f)]
+    )
     changes: list[Change] = []
 
     # ADR-044 D1 (Codex review): _func_names/_var_names above both filter to
@@ -796,6 +802,7 @@ def detect_cpo_kind_changed(
                 # Polymorphic: the *new* side is stated, since the finding's
                 # point is what a call site must bind against now.
                 entity_discriminator="variable",
+                effective_verdict=None if name in exported else Verdict.API_BREAK,
                 public_reachable=True,
                 reachability_state=ReachabilityState.PROVEN_REACHABLE,
                 reachability_kind="direct_public_symbol",

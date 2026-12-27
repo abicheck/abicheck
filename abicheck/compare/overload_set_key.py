@@ -158,7 +158,14 @@ def function_overload_set_key(func: Function, qualified: str) -> str:
     """The overload-set key of *func*, whose resolved name is *qualified*.
 
     CastXML spells a constructor without its class, which its synthesized key
-    names; ``Box<int>`` and ``Box<long>`` have separate constructor sets."""
-    if "::" not in qualified and (owner := synthetic_ctor_owner(func.mangled)):
-        qualified = f"{owner}::{qualified}"
+    names; ``Box<int>`` and ``Box<long>`` have separate constructor sets. A
+    member of a class template's pattern has no symbol: its scope is its
+    identity's, or the members of unrelated templates would be one set."""
+    if "::" not in qualified:
+        entity = func.entity_id
+        if owner := synthetic_ctor_owner(func.mangled):
+            qualified = f"{owner}::{qualified}"
+        elif entity is not None and func.mangled == func.name:
+            scope = [getattr(part, "name", None) for part in entity.scope]
+            qualified = "::".join([*filter(None, scope), qualified])
     return overload_set_key(qualified)

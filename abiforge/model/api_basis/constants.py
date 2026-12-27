@@ -305,7 +305,7 @@ C_EDITS: tuple[ApiEdit, ...] = (
         "risk ceiling",
         _ITEMS,
         "enum { CN_MAX_ITEMS = 16 };",
-        "PUBLIC_MACRO_EXPANSION_CHANGED",
+        "PUBLIC_CONSTANT_FORM_CHANGED",
         verdict_max="COMPATIBLE_WITH_RISK",
     ),
     _macro(

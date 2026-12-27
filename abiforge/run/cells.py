@@ -22,10 +22,11 @@ that reproduces the same class and problems, until no axis can move.
 from __future__ import annotations
 
 import tempfile
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from abiforge.checkers.abicheck import round_trip_snapshot
 from abiforge.checkers.protocol import SurfaceResidual
 from abiforge.checkers.record_assurance import recheck
 from abiforge.known import Known
@@ -46,12 +47,17 @@ from abiforge.model.expect import (
 )
 from abiforge.model.finding import Finding
 from abiforge.model.seeds import Seed
-from abiforge.model.space import seed_constructs, seed_flags_conflict
+from abiforge.model.space import (
+    consumer_conflict,
+    seed_constructs,
+    seed_flags_conflict,
+)
 from abiforge.operators import EditOp
 from abiforge.run.exec import Blocked, ExecutionOracle
 from abiforge.run.harness import (
     BaselineCache,
     BuildInputConflict,
+    Built,
     NewBuildCache,
     abicheck_judgement,
     bind_edit,
@@ -60,6 +66,7 @@ from abiforge.run.judge import judge_cell
 from abiforge.run.toolchains import (
     capability_gap,
     consumer_unavailable,
+    containers_unreadable,
     default_cxx11_abi,
     elf_link_unavailable,
     execution_unavailable,
@@ -77,6 +84,20 @@ class CellContext:
     execute: bool = True
     diagnose_surface: bool = False
     assurance_record: str | None = None
+    #: Judge the old side as a stored baseline and save the new one too, as a
+    #: release that keeps snapshots does. A checker that cannot write a snapshot,
+    #: or loses a fact in it, then fails the cell.
+    stored: bool = False
+    _reloaded: dict[Path, Built] = field(default_factory=dict)
+
+    def baseline(self, built: Built) -> Built:
+        """*built* with its snapshot written to disk and read back."""
+        if built.so not in self._reloaded:
+            self._reloaded[built.so] = replace(
+                built,
+                snapshot=round_trip_snapshot(built.snapshot, built.dir / "saved.json"),
+            )
+        return self._reloaded[built.so]
 
     @classmethod
     def at(
@@ -86,6 +107,7 @@ class CellContext:
         *,
         diagnose_surface: bool = False,
         assurance_record: str | None = None,
+        stored: bool = False,
     ) -> CellContext:
         """Keep each context's artifacts intact for the caller's work directory lifetime."""
         root.mkdir(parents=True, exist_ok=True)
@@ -98,6 +120,7 @@ class CellContext:
             execute=execute,
             diagnose_surface=diagnose_surface,
             assurance_record=assurance_record,
+            stored=stored,
         )
 
 
@@ -271,7 +294,11 @@ def pair_blocked(
     reason = _std_flag_conflict(seed, consumer.flags, op)
     if reason:
         return ("infeasible", f"consumer: {reason}")
-    reason = consumer_unavailable(config, consumer, op.features)
+    if why := consumer_conflict(seed, config, consumer, op):
+        return ("infeasible", why)
+    reason = consumer_unavailable(
+        config, consumer, (*op.features, *op.syntax)
+    ) or containers_unreadable(seed, consumer.toolchain, consumer.std)
     if reason:
         return ("unavailable", reason)
     reason = stdlib_mismatch(seed, config, consumer, op) or dual_abi_mismatch(
@@ -295,6 +322,7 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
     reason = (
         unavailable(config)
         or elf_link_unavailable(seed, config)
+        or containers_unreadable(seed, config.producer, config.std)
         or capability_gap(op, config)
     )
     if reason is None and op.rebuild is not None:
@@ -334,6 +362,9 @@ def run_cell(op: EditOp, seed: Seed, config: Config, ctx: CellContext) -> CellRe
         new = ctx.new_cache.get(op, seed, config)
     except BuildInputConflict as exc:
         return CellResult(op.name, seed.name, config, "invalid", str(exc))
+    if ctx.stored:
+        old = ctx.baseline(old)
+        ctx.baseline(new)
     # The verdict depends on the library pair alone, never on the consumers.
     judgement = (
         abicheck_judgement(old, new, op.contract, surface_diagnostic="edit")

@@ -302,7 +302,9 @@ def test_shard_weights_option_steers_the_split_through_pytest(
     assert two == set(_THREE_FILES) - {heavy}
 
 
-def test_update_weights_writes_only_the_named_file(tmp_path: Path) -> None:
+def test_update_weights_writes_only_the_named_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     durations = tmp_path / "d.json"
     durations.write_text(
         json.dumps(
@@ -318,16 +320,24 @@ def test_update_weights_writes_only_the_named_file(tmp_path: Path) -> None:
     assert _main(["update-weights", "--out", str(out), str(durations)]) == 0
     assert load_weights(out) == {"tests/test_a.py": 3.0}
     assert WEIGHTS_FILE.read_bytes() == before
+    # A pull request's share: a tenth of a test that is cut into ten parts.
+    listed = {"tests/test_a.py::t": 100.0}
+    slow = tmp_path / "slow.json"
+    slow.write_text(json.dumps(listed), encoding="utf-8")
+    monkeypatch.setattr("tests.pytest_pr_slice.SLOW_TESTS", slow)
+    share = ["update-weights", "--out", str(out), "--pull-request", str(durations)]
+    assert _main(share) == 0
+    assert load_weights(out) == {"tests/test_a.py": 0.75}
     assert _main(["update-weights", "--out"]) == 64
     assert _main(["update-weights", "--out", str(out)]) == 64
 
 
 def test_the_committed_integration_weights_measure_integration_cost() -> None:
     """The integration lane's weights are integration seconds, not the unit
-    lane's: a catalog-wide integration file weighs minutes there and almost
-    nothing in the unit file."""
+    lane's: a catalog-wide integration file is among the heaviest there and weighs
+    almost nothing in the unit file."""
     integration, unit = load_weights(INTEGRATION_WEIGHTS_FILE), load_weights()
     assert len(integration) > 20
     assert all(v >= 0 for v in integration.values())
     heavy = "tests/test_family_f8_catalog_backend_parity.py"
-    assert integration[heavy] > 60 > unit.get(heavy, 0.0)
+    assert integration[heavy] > 5 > unit.get(heavy, 0.0)

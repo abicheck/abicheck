@@ -6,6 +6,7 @@ from __future__ import annotations
 from ...model.entities import EnumMember, EnumType
 from ...model.identity import Anonymous, LocalToFunction, ScopePath, entity_id_for_enum
 from ...model.unnamed_enums import ENUMERATOR_PREFIX
+from .scope_segments import ANONYMOUS_NAMESPACE
 
 
 def unnamed_enumerators(
@@ -17,8 +18,15 @@ def unnamed_enumerators(
     underlying_type: str = "?",
 ) -> list[EnumType]:
     """Keep the constants independently of how the header groups them."""
-    if any(isinstance(segment, (Anonymous, LocalToFunction)) for segment in scope):
+    if any(
+        isinstance(segment, LocalToFunction)
+        or (isinstance(segment, Anonymous) and segment.kind == ANONYMOUS_NAMESPACE)
+        for segment in scope
+    ):
         return []
+    # An unnamed record adds no name: its constants belong to the nearest scope
+    # that has one, which in C is the file.
+    scope = tuple(s for s in scope if not isinstance(s, Anonymous))
     declarations = []
     for member in members:
         if not member.name or member.name.startswith("__"):

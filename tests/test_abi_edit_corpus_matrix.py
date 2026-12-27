@@ -75,6 +75,7 @@ from abiforge.run.tiers import (
     ATTRIBUTION_PR,
     BINARY_FACTS_PR,
     BUILD_DATA_PR,
+    COMMON_PR,
     CXX_L2_PR,
     DEPENDENCY_PR,
     DIALECT_PR,
@@ -733,6 +734,7 @@ def test_pr_tier_guards_every_axis() -> None:
         + len(DIALECT_PR)
         + len(TEMPLATES_PR)
         + len(API_NAMES_PR)
+        + len(COMMON_PR)
         + len(API_BASIS_PR)
         + len(BINARY_FACTS_PR)
     )

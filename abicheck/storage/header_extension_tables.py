@@ -21,6 +21,7 @@ from .module_reexports import MODULE_REEXPORTS
 from .public_macro_constants import PUBLIC_MACRO_CONSTANTS
 from .record_extension_values import CXX_WITNESSED_BASE_MEMBERS
 from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
+from .resolved_slot_types import RESOLVED_SLOT_TYPES
 
 __all__ = ["HEADER_TABLES"]
 
@@ -28,6 +29,7 @@ HEADER_TABLES: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("enum_using_bindings", ENUM_USING_BINDINGS),
     ("module_reexports", MODULE_REEXPORTS),
     ("public_record_reexports", PUBLIC_RECORD_REEXPORTS),
+    ("resolved_slot_types", RESOLVED_SLOT_TYPES),
     ("pack_index_constant_values", PACK_INDEX_CONSTANT_VALUES),
     ("lambda_call_static", LAMBDA_CALL_STATIC),
     ("lambda_call_kinds", LAMBDA_CALL_KINDS),

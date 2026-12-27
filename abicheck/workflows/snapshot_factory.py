@@ -85,6 +85,8 @@ class ProvenanceInputs:
     public_headers: Sequence[Path] | None = None
     public_header_dirs: Sequence[Path] | None = None
     include_search_dirs: Sequence[Path] | None = None
+    #: The files the header parse started at (``included_header_ownership``).
+    parsed_headers: Sequence[Path] | None = None
 
 
 @dataclass(frozen=True)
@@ -136,6 +138,7 @@ def finish_snapshot(snapshot: AbiSnapshot, finish: SnapshotFinish) -> AbiSnapsho
                 if p.include_search_dirs is not None
                 else None
             ),
+            parsed_headers=p.parsed_headers,
         )
     if finish.dependency_scope is not None:
         from .dump.dependency_scope import resolve_dependency_scope
@@ -158,6 +161,7 @@ def finish_provenance(
     public_header_dirs: Sequence[Path] | None,
     *,
     include_search_dirs: Sequence[Path] | None = None,
+    parsed_headers: Sequence[Path] | None = None,
 ) -> AbiSnapshot:
     """:func:`finish_snapshot` with only the provenance pass -- the common case
     for a binary dump, whose scoping and ownership are applied later by the
@@ -166,7 +170,10 @@ def finish_provenance(
         snapshot,
         SnapshotFinish(
             provenance=ProvenanceInputs(
-                public_headers, public_header_dirs, include_search_dirs
+                public_headers,
+                public_header_dirs,
+                include_search_dirs,
+                parsed_headers,
             )
         ),
     )
@@ -208,7 +215,9 @@ def finish_scoped_dump(
     compile include path, which also carries directories auto-derived only so an
     umbrella header's own relative #includes resolve (typically the umbrella's
     own directory). That directory can hold a genuinely private sibling header,
-    so folding it in would defeat private-header scoping. *include_search_dirs*
+    so folding it in would defeat private-header scoping. A sibling that the
+    umbrella does include is unplaced rather than private (ADR-024 D2,
+    ``extract.included_header_ownership``). *include_search_dirs*
     carries only the directories a caller can attest as an explicit dependency
     search declaration (a literal -I/--include).
 
@@ -268,6 +277,7 @@ def finish_binary_dump(
         public_headers,
         public_header_dirs,
         include_search_dirs=include_search_dirs,
+        parsed_headers=graph_inputs[0] if graph_inputs is not None else None,
     )
     if graph_inputs is None:
         return snapshot

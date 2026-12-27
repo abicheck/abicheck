@@ -38,21 +38,21 @@ no existing behaviour changes (decision D4 of the provenance design).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Sequence
 from functools import partial
 from itertools import chain
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 from ..model import AbiSnapshot, Fact, RecordType, ScopeOrigin
 from ..model.castxml_source_contract import PATTERN_INVENTORY
-from ..model.declaration_headers import declaring_header_set, has_attribution
 from ..model.surface_facts import (
     SurfaceFactBearing,
     is_export_table_only_record,
     public_header_contract_fact,
 )
-from ..model.vocabulary import NON_PUBLIC_ORIGINS
+from .included_header_ownership import names_itself_private, parsed_include_closure
+from .installed_beside_public import withhold_system
 from .module_private_types import mark_module_private_types
 from .path_aliases import (
     absolutize_header_root,
@@ -70,6 +70,7 @@ from .system_header_layout import (  # noqa: F401 -- _TARGET_TRIPLE_RE re-read b
     _cross_sysroot_includes,
     _looks_like_multiarch_component,
 )
+from .typedef_origins import origins_by_typedef
 from .vendored_include_roots import with_vendored_roots
 
 # Private spellings kept from before ``extract.path_aliases`` owned them, so
@@ -460,6 +461,7 @@ def classify_origin(
     have_public_set: bool,
     export_only: bool = False,
     compile_only_dir_segs: list[tuple[str, ...]] | None = None,
+    include_closure: bool = False,
 ) -> ScopeOrigin:
     """Classify a single declaration into a :class:`ScopeOrigin`.
 
@@ -478,6 +480,11 @@ def classify_origin(
     root was not *declared* public and no evidence it is *private*, and
     only the latter licenses dropping a finding. Omitted (the default)
     reproduces this function's pre-existing behaviour exactly.
+
+    ``include_closure`` says that a listed public header brought the
+    declaration in and that the run states no boundary (see
+    ``extract.included_header_ownership``): the header is then ``UNKNOWN``
+    unless its own path marks it private.
     """
     if not have_public_set:
         return ScopeOrigin.UNKNOWN
@@ -506,6 +513,8 @@ def classify_origin(
         # That is an absence of evidence, not evidence of privacy, so it
         # must not become the confident ``PRIVATE_HEADER`` that
         # public-surface scoping drops findings on.
+        return ScopeOrigin.UNKNOWN
+    if include_closure and not names_itself_private(header_segs, public_header_segs):
         return ScopeOrigin.UNKNOWN
     return ScopeOrigin.PRIVATE_HEADER
 
@@ -606,6 +615,7 @@ def apply_provenance(
     public_header_dirs: list[Path] | list[str] | None = None,
     *,
     include_search_dirs: list[Path] | list[str] | None = None,
+    parsed_headers: Sequence[Path | str] | None = None,
 ) -> AbiSnapshot:
     """Populate ``source_header`` and ``origin`` on every declaration in
     *snapshot*, in place, and return it.
@@ -626,6 +636,10 @@ def apply_provenance(
     dependency's declarations this library's export obligations, and not
     ``PRIVATE_HEADER``, which would let scoping drop a real finding about a
     library whose public headers are split across roots.
+
+    ``parsed_headers`` are the files the header parse started at. They tell
+    whether another header is there because a public one includes it
+    (``extract.included_header_ownership``).
     """
     header_segs, dir_segs, have_set = build_public_set(
         public_headers, public_header_dirs
@@ -634,6 +648,9 @@ def apply_provenance(
         header_segs,
         dir_segs,
         with_vendored_roots(include_search_dirs, public_headers, public_header_dirs),
+    )
+    closure = parsed_include_closure(
+        snapshot, public_headers, public_header_dirs, parsed_headers
     )
     # Reuse a header's classification across all its declarations.
     origin_cache: dict[tuple[str | None, bool], ScopeOrigin] = {}
@@ -645,6 +662,7 @@ def apply_provenance(
         have_set=have_set,
         origin_cache=origin_cache,
         compile_only_dir_segs=compile_only,
+        include_closure=closure,
     )
     decls = snapshot.declarations
     from_public_patterns = (snapshot.castxml_source_contracts or {}).get(
@@ -663,46 +681,15 @@ def apply_provenance(
             public_dir_segs=dir_segs,
             have_public_set=True,
             compile_only_dir_segs=compile_only,
+            include_closure=closure,
         )
-        typedef_origins = _typedef_origins(decls, classify)
+        place = withhold_system(snapshot, classify, header_segs, _is_bare_system_dir)
+        typedef_origins = origins_by_typedef(decls, place)
         if typedef_origins is not None:
             snapshot.typedef_origins = typedef_origins
     if have_set:  # ADR-063 2026-10-01: raw-text index, every #if branch
         stamp_public_header_identifiers(snapshot, public_headers, public_header_dirs)
     return snapshot
-
-
-def _typedef_origins(
-    decls: Any, classify: Callable[[str | None], ScopeOrigin]
-) -> dict[str, ScopeOrigin] | None:
-    """Each typedef key's origin from its producer-recorded declaring headers
-    (``model.declaration_headers``), or ``None`` when neither typedef map
-    carries attribution (a DWARF producer, a loaded snapshot): unknown, never
-    private. A key seen in several headers is public when any of them is,
-    unknown when any is unknown/unrecorded, and non-public only when all are."""
-    maps = (decls.typedefs, decls.typedefs_qualified)
-    if not any(has_attribution(m) for m in maps):
-        return None
-    # One observation set per key across *both* maps: a key's spelling in
-    # one map can be attributed while the other's is not, and the verdict
-    # must weigh every observation, not whichever map is read last.
-    seen: dict[str, set[ScopeOrigin]] = {}
-    for mapping in maps:
-        for key in mapping:
-            found = {classify(h) for h in declaring_header_set(mapping, key)}
-            # No recorded declaring header is an unknown observation.
-            seen.setdefault(key, set()).update(found or {ScopeOrigin.UNKNOWN})
-    out: dict[str, ScopeOrigin] = {}
-    for key, found in seen.items():
-        if ScopeOrigin.PUBLIC_HEADER in found:
-            out[key] = ScopeOrigin.PUBLIC_HEADER
-        elif found <= NON_PUBLIC_ORIGINS:
-            out[key] = (
-                ScopeOrigin.PRIVATE_HEADER
-                if ScopeOrigin.PRIVATE_HEADER in found
-                else min(found)
-            )
-    return out
 
 
 def tag_provenance(
@@ -713,6 +700,7 @@ def tag_provenance(
     *,
     origin_cache: dict[tuple[str | None, bool], ScopeOrigin] | None = None,
     compile_only_dir_segs: list[tuple[str, ...]] | None = None,
+    include_closure: bool = False,
 ) -> None:
     """Populate ``source_header`` and ``origin`` on a single declaration in place.
 
@@ -733,7 +721,7 @@ def tag_provenance(
 
     ``compile_only_dir_segs`` is forwarded to :func:`classify_origin` -- see
     there for why a declined ``-I`` root yields ``UNKNOWN`` and not
-    ``PRIVATE_HEADER``.
+    ``PRIVATE_HEADER``. ``include_closure`` is forwarded the same way.
     """
     loc = getattr(decl, "source_location", None)
     sh = header_from_location(loc)
@@ -773,6 +761,7 @@ def tag_provenance(
             have_public_set=have_set,
             export_only=export_only,
             compile_only_dir_segs=compile_only_dir_segs,
+            include_closure=include_closure,
         )
     else:
         cache_key = (sh, export_only)
@@ -785,6 +774,7 @@ def tag_provenance(
                 have_public_set=have_set,
                 export_only=export_only,
                 compile_only_dir_segs=compile_only_dir_segs,
+                include_closure=include_closure,
             )
             origin_cache[cache_key] = cached
         origin = cached

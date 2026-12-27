@@ -7,7 +7,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ....model.cc_attributes import CLANG_X86_CALLING_CONVENTIONS
+from ....model.cc_attributes import (
+    CLANG_X86_CALLING_CONVENTIONS,
+    UNAVAILABLE_ATTRIBUTE,
+)
 from .ast_inner import ast_inner
 
 
@@ -85,7 +88,54 @@ _CLANG_ATTR_TOKENS: dict[str, str] = {
     "MSABIAttr": "ms_abi",
     "SysVABIAttr": "sysv_abi",
     "RegparmAttr": "regparm",
+    "ConstAttr": "const",
+    "PureAttr": "pure",
+    "UnavailableAttr": UNAVAILABLE_ATTRIBUTE,
 }
+
+
+def _rejects_calls(node: dict[str, Any]) -> bool:
+    """Whether an ``ErrorAttr`` is ``error`` and not ``warning``.
+
+    The AST gives both GNU attributes one node kind and no spelling. The token
+    length at the written location tells them apart, underscored or not."""
+    begin = (node.get("range") or {}).get("begin") or {}
+    return (begin.get("spellingLoc") or begin).get("tokLen") in {5, 9}
+
+
+#: A function type that itself is ``noreturn``. Clang writes the attribute
+#: after the outer parameter list, also when a function pointer is returned.
+_NORETURN_SUFFIX = re.compile(r"\s*__attribute__\s*\(\(\s*noreturn\s*\)\)")
+_LAST_ATTRIBUTE = re.compile(r"\s*__attribute__\s*\(\([^()]*(?:\([^()]*\))?\)\)")
+
+
+def _noreturn_type(qualtype: str) -> bool:
+    """Whether the function type *qualtype* is ``noreturn`` itself.
+
+    In ``void (*(int) __attribute__((noreturn)))(char)`` the inner list is the
+    function's. An attribute after the outer one belongs to the function that
+    the returned pointer names."""
+    if "noreturn" not in qualtype:
+        return False
+    if suffix := _function_qualifiers(qualtype):
+        return _NORETURN_SUFFIX.search(suffix) is not None
+    start = qualtype.find("(")
+    while start >= 0:
+        depth, end = 0, start
+        for end in range(start, len(qualtype)):
+            depth += (qualtype[end] == "(") - (qualtype[end] == ")")
+            if depth == 0:
+                break
+        group = qualtype[start + 1 : end].lstrip()
+        if not group.startswith(("*", "&", "^")):
+            tail = qualtype[end + 1 :]
+            while attribute := _LAST_ATTRIBUTE.match(tail):
+                if _NORETURN_SUFFIX.fullmatch(attribute[0]):
+                    return True
+                tail = tail[attribute.end() :]
+            return False
+        start = qualtype.find("(", start + 1)
+    return False
 
 
 def _clang_attr_arg_tokens(child: dict[str, Any]) -> list[str]:
@@ -149,7 +199,10 @@ def clang_contract_attributes(
     for child in ast_inner(node):
         if not isinstance(child, dict):
             continue
-        token = _CLANG_ATTR_TOKENS.get(str(child.get("kind", "")))
+        kind = str(child.get("kind", ""))
+        token = _CLANG_ATTR_TOKENS.get(kind)
+        if kind == "ErrorAttr" and _rejects_calls(child):
+            tokens.add(UNAVAILABLE_ATTRIBUTE)
         if token:
             arg_tokens = _clang_attr_arg_tokens(child)
             if arg_tokens:
@@ -167,6 +220,8 @@ def clang_contract_attributes(
             effective_type = type_obj.get("qualType")
         if isinstance(effective_type, str):
             qualifiers = _function_qualifiers(effective_type)
+            if _noreturn_type(effective_type):
+                tokens.add("noreturn")
             for spelling in conventions:
                 if re.search(rf"__attribute__\s*\(\(\s*{spelling}\s*\)\)", qualifiers):
                     tokens.add(spelling)

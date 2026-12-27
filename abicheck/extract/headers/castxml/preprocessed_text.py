@@ -37,6 +37,7 @@ from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement
 
 from ..macro_constants import MACRO_TABLE, observe
+from .typedef_attributes import read_marks
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +59,20 @@ ALIGNMENT_FILE_TAG = "AbicheckAlignmentFile"
 #: (``castxml/dumper`` records that value as a lower bound only).
 ALIGNMENT_SPELLING = re.compile(
     r"\b(?:__aligned__|aligned|alignas|_Alignas)\b|__declspec\s*\(\s*align\b"
+)
+
+#: Tag of the element naming one file whose preprocessed code spells a linker
+#: label or a contract attribute (:data:`DECLARATION_FACT_SPELLING`).
+DECLARATION_FACT_FILE_TAG = "AbicheckDeclarationFactFile"
+
+#: An ``asm("...")`` label, ``_Noreturn``, or a contract attribute that the
+#: clang join reads (``castxml/declaration_links``).
+DECLARATION_FACT_SPELLING = re.compile(
+    r"\b(?:__)?asm(?:__)?\s*\(|\b_Noreturn\b"
+    r"|(?:__attribute(?:__)?\s*\(\(|\[\[)(?:[^;{}]*?[(,:\s\[])?_*"
+    r"(?:noreturn|Noreturn|pure|const|malloc|format|format_arg|alloc_size"
+    r"|alloc_align|warn_unused_result|nodiscard|sentinel|unavailable|error)_*"
+    r"\s*(?:\(|,|\)\s*\)|\]\s*\])"
 )
 
 #: How far above the reported line a declaration's specifiers may start.
@@ -160,6 +175,7 @@ class PreprocessedText:
         alignment_files: frozenset[str] | None = None,
         has_constexpr: bool | None = None,
         macro_table: str | None = None,
+        declaration_fact_files: frozenset[str] | None = None,
     ) -> None:
         # Every key goes through file_key here, once, so a lookup (which
         # keys its argument the same way) matches however the caller or a
@@ -180,6 +196,13 @@ class PreprocessedText:
             None
             if alignment_files is None
             else frozenset(file_key(f) for f in alignment_files)
+        )
+
+        #: The same for :data:`DECLARATION_FACT_SPELLING`.
+        self.declaration_fact_files = (
+            None
+            if declaration_fact_files is None
+            else frozenset(file_key(f) for f in declaration_fact_files)
         )
 
     def spells_alignment(self, file_name: str) -> bool:
@@ -246,16 +269,52 @@ def declaration_windows(
     return out
 
 
-def alignment_files(files: Mapping[str, Mapping[int, str]]) -> frozenset[str]:
-    """The files of a ``-E -dD`` run whose preprocessed code spells an
-    alignment specifier (macros already expanded, directives skipped)."""
+def files_spelling(
+    files: Mapping[str, Mapping[int, str]], spelling: re.Pattern[str]
+) -> frozenset[str]:
+    """The files of a ``-E -dD`` run whose preprocessed code has *spelling*
+    (macros already expanded, directives skipped)."""
     return frozenset(
         key
         for key, by_line in files.items()
-        if ALIGNMENT_SPELLING.search(
-            "\n".join(t for t in by_line.values() if _is_code(t))
-        )
+        if spelling.search("\n".join(t for t in by_line.values() if _is_code(t)))
     )
+
+
+def alignment_files(files: Mapping[str, Mapping[int, str]]) -> frozenset[str]:
+    """The files whose preprocessed code spells an alignment specifier."""
+    return files_spelling(files, ALIGNMENT_SPELLING)
+
+
+def spelled_locally(
+    root: Element,
+    files: tuple[str, ...],
+    dirs: tuple[str, ...],
+    spelling: frozenset[str] | None,
+) -> bool:
+    """Whether a CastXML file in *files* or under *dirs* is one of *spelling*.
+
+    A system header that a dependency pulls in is not the library's surface.
+    The table keys a path as the preprocessing run named it, while CastXML
+    reports the resolved path (macOS /var -> /private/var, any symlinked
+    directory), so an entry matches by either. ``None`` was not recorded: no
+    local file is known not to have the spelling.
+    """
+    resolved = (
+        None
+        if spelling is None
+        else {*spelling, *(file_key(os.path.realpath(f)) for f in spelling)}
+    )
+    for el in root.iter("File"):
+        name = el.get("name") or ""
+        if not name or name.startswith("<"):
+            continue
+        real = os.path.realpath(name)
+        if real not in files and not any(real.startswith(d) for d in dirs):
+            continue
+        if resolved is None or {file_key(name), file_key(real)} & resolved:
+            return True
+    return False
 
 
 def attach_preprocessed_text(root: Element, table: PreprocessedText) -> None:
@@ -272,6 +331,10 @@ def attach_preprocessed_text(root: Element, table: PreprocessedText) -> None:
         marker.set("has_constexpr", str(int(table.has_constexpr)))
     for key in sorted(table.alignment_files or ()):
         SubElement(root, ALIGNMENT_FILE_TAG, file=key)
+    if table.declaration_fact_files is not None:
+        marker.set("declaration_facts_recorded", "1")
+        for key in sorted(table.declaration_fact_files):
+            SubElement(root, DECLARATION_FACT_FILE_TAG, file=key)
     for key in sorted(table.lines):
         for line, text in sorted(table.lines[key].items()):
             SubElement(
@@ -305,6 +368,9 @@ def read_preprocessed_text(root: Element) -> PreprocessedText | None:
         aligned,
         {"0": False, "1": True}.get(marker.get("has_constexpr", "")),
         marker.get(MACRO_TABLE),
+        frozenset(el.get("file", "") for el in root.iter(DECLARATION_FACT_FILE_TAG))
+        if marker.get("declaration_facts_recorded") == "1"
+        else None,
     )
 
 
@@ -317,6 +383,7 @@ def resolve_preprocessed_text(
     files_out: dict[str, set[int]] | None = None,
     defined_out: set[str] | None = None,
     macro_headers: Sequence[Path] = (),
+    typedef_marks_out: dict[str, str] | None = None,
 ) -> PreprocessedText | None:
     """Run the ``-E -dD`` sibling of *castxml_cmd* and keep the declaration
     windows of *root* that matter; ``None`` on any failure.
@@ -324,7 +391,8 @@ def resolve_preprocessed_text(
     *files_out*, when given, receives every file's surviving line numbers
     (``{file_key: lines}``) and *defined_out* every macro the run defined --
     the evidence :mod:`abicheck.extract.headers.preprocessor_branches`
-    reads."""
+    reads. *typedef_marks_out* receives the attributes written on typedefs
+    (:mod:`.typedef_attributes`)."""
     out_path = work_dir / "preprocessed.txt"
     cmd = preprocess_command(castxml_cmd, out_path)
     if cmd is None:
@@ -342,10 +410,13 @@ def resolve_preprocessed_text(
         files_out.update({key: set(by_line) for key, by_line in files.items()})
     if defined_out is not None:
         defined_out.update(defined)
+    if typedef_marks_out is not None:
+        typedef_marks_out.update(read_marks(root, files, file_key))
     return PreprocessedText(
         declaration_windows(root, files, has_cc),
         target_default_convention(defined),
         alignment_files(files),
         bool(re.search(r"\b(?:constexpr|consteval)\b", text)),
         observe(text, *macro_headers),
+        files_spelling(files, DECLARATION_FACT_SPELLING),
     )

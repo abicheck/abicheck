@@ -56,7 +56,7 @@ def _artifact(path: Path) -> tuple[str, ...]:
 
 def read_dependency_rule(path: Path) -> tuple[str, ...]:
     """Read a simple compiler depfile with one unescaped target."""
-    lines = path.read_text().replace("\\\n", " ").splitlines()
+    lines = path.read_text(encoding="utf-8").replace("\\\n", " ").splitlines()
     if len(lines) != 1:
         raise ValueError(f"{path}: expected one dependency rule")
     # This fixture uses a single unescaped target and paths without spaces.
@@ -70,9 +70,11 @@ def _observe(
     directory: Path, cc: str, profile: tuple[str, ...], *, malformed: bool
 ) -> dict[str, Any]:
     (directory / "system").mkdir(parents=True)
-    (directory / "provider.cpp").write_text(_MALFORMED if malformed else _SOURCE)
-    (directory / "local.hpp").write_text("#define LOCAL 6\n")
-    (directory / _SYSTEM).write_text("#define SYSTEM 37\n")
+    (directory / "provider.cpp").write_text(
+        _MALFORMED if malformed else _SOURCE, encoding="utf-8"
+    )
+    (directory / "local.hpp").write_text("#define LOCAL 6\n", encoding="utf-8")
+    (directory / _SYSTEM).write_text("#define SYSTEM 37\n", encoding="utf-8")
     result = run(
         [
             cc,
@@ -224,7 +226,7 @@ def main() -> None:
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         report = replay(Path(tmp), args.cc, compact=args.compact)
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

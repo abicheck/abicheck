@@ -23,6 +23,7 @@ from typing import Any
 
 import _yaml_fast
 import pytest
+from _workflow_files import UNLESS_CLOSED
 
 _ROOT = Path(__file__).resolve().parents[1]
 _COMPAT = _yaml_fast.safe_load(
@@ -53,7 +54,7 @@ def test_runs_on_every_pull_request() -> None:
 
 def test_the_newest_interpreter_and_the_floor_run_on_every_pr() -> None:
     for name in ("free-threading", "smoke"):
-        assert "if" not in _COMPAT["jobs"][name], f"{name} must run on every PR"
+        assert _COMPAT["jobs"][name]["if"] == UNLESS_CLOSED, name
     # The same interpreter version with the GIL is the weekly lane.
     assert "ci:full" in _COMPAT["jobs"]["full-suite"]["if"]
     assert "schedule" in _triggers()

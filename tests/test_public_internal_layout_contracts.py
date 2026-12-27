@@ -333,7 +333,9 @@ def test_public_template_reaches_only_the_base_pattern_selected_by_clang(
     assert payload["verdict"] == "BREAKING"
     # The pattern, and the base of the specialization a client can name.
     pattern = expected.removeprefix("sample::detail::")
-    concrete = ["Base<int, 2, sample::detail::Mode<true>>"] if include_witness else []
+    # Its name leaves out an argument that equals the template's default.
+    name = "Base<int, 2>" if use_default else "Base<int, 2, sample::detail::Mode<true>>"
+    concrete = [name] if include_witness else []
     kept = {
         c["symbol"]: c["contract_relevance"]
         for c in payload["changes"]

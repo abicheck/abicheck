@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 import shutil
 import sys
 from collections import Counter
@@ -195,8 +196,12 @@ def test_sparse_corpus_retains_every_axis_value_and_known_cells() -> None:
     # Dropping a cell must not drop a result only that cell could show.
     assert {_outcome(*cell) for cell in selected} == {_outcome(*cell) for cell in full}
     compilers = {(c[0].name, c[2]) for c in selected}
+    full_compilers = {(c[0].name, c[2]) for c in full}
     for name in ("short_wchar", "cet_disabled", "gnu_unique_disabled"):
-        assert {(name, "gcc"), (name, "clang")} <= compilers
+        both = {(name, "gcc"), (name, "clang")}
+        # An ELF-only edit has no cell on another host.
+        assert both <= full_compilers or sys.platform != "linux"
+        assert both & full_compilers <= compilers
     assert {
         _cell_id(op, seed, compiler, backend)
         for op, seed, compiler, backend in selected
@@ -227,7 +232,7 @@ def test_operator_names_are_unique_and_nonempty() -> None:
 
 def test_seed_names_are_unique() -> None:
     names = [s.name for s in SEEDS]
-    assert len(names) == len(set(names)) == 32
+    assert len(names) == len(set(names)) == 41
 
 
 def test_every_template_placeholder_is_a_known_role() -> None:
@@ -275,6 +280,33 @@ def test_base_render_has_both_files_and_guards() -> None:
         assert source.startswith('#include "edit_seed.h"')
 
 
+# Standard headers a dump reads in about a second: under 5,000 preprocessed lines.
+_LIGHT_HEADERS = {
+    "cstdint", "cstdlib", "initializer_list", "stdarg.h", "stddef.h", "stdint.h",
+    "time.h",
+}  # fmt: skip
+# Seeds that exist to expose a type of an expensive standard header: ``<string>``,
+# ``<functional>``, and for ``<=>`` and coroutines ``<compare>``, ``<coroutine>``.
+_STANDARD_LIBRARY_SEEDS = {
+    "cxx_stdlib", "cxx_alt", "cxx_callback", "cxx_special", "cxx_language",
+    "cxx_common_std",
+}  # fmt: skip
+
+
+def test_only_dedicated_seeds_include_an_expensive_standard_header() -> None:
+    """One ``<functional>`` in a broad seed made each of its cells ten times slower."""
+    expensive = {}
+    for seed in SEEDS:
+        extra = [
+            text for path, text in seed.render_extra().items() if path.endswith(".h")
+        ]
+        text = "\n".join([seed.render()[0], *extra])
+        found = set(re.findall(r"#\s*include\s*<([^>]+)>", text)) - _LIGHT_HEADERS
+        if found:
+            expensive[seed.name] = found
+    assert expensive.keys() == _STANDARD_LIBRARY_SEEDS, expensive
+
+
 def test_every_operator_applies_to_at_least_one_seed() -> None:
     orphans = [op.name for op in OPERATORS if not any(op.applies_to(s) for s in SEEDS)]
     assert orphans == []
@@ -285,8 +317,8 @@ def test_every_operator_changes_the_rendered_text() -> None:
         if op.rebuild is not None or op.new_evidence is not None:
             continue  # a rebuild or an evidence change keeps the source
         edit = op.edit(seed.roles)
-        base = (seed.render(), seed.build_args())
-        edited = (seed.render(edit), seed.build_args(edit))
+        base = (seed.render(), seed.render_extra(), seed.build_args())
+        edited = (seed.render(edit), seed.render_extra(edit), seed.build_args(edit))
         assert edited != base, f"{op.name} on {seed.name} is an identity edit"
 
 

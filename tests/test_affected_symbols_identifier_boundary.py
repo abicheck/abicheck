@@ -28,8 +28,9 @@ import re
 
 import pytest
 
+from abicheck.compare.type_impact import TypeImpact
 from abicheck.compare.type_name_boundary import occurs_as_identifier
-from abicheck.diff_filtering import _build_type_embed_index, _build_type_to_funcs
+from abicheck.diff_filtering import _build_type_to_funcs
 from abicheck.model import AbiSnapshot, Function, Param, RecordType, TypeField
 
 
@@ -76,9 +77,12 @@ def test_sibling_spellings(spelling: str, hit: bool) -> None:
     assert _oracle("Widget", spelling) is hit
 
 
-def test_embedding_index_uses_the_same_boundary() -> None:
+def test_embedding_uses_the_same_boundary() -> None:
+    """A struct holding an ``s10`` is not affected by a change to ``s1``."""
     snap = AbiSnapshot(library="l", version="1")
     snap.declarations.types = [
+        RecordType(name="s1", kind="struct"),
+        RecordType(name="s10", kind="struct"),
         RecordType(
             name="outer", kind="struct", fields=[TypeField(name="a", type="s10")]
         ),
@@ -86,7 +90,10 @@ def test_embedding_index_uses_the_same_boundary() -> None:
             name="holder", kind="struct", fields=[TypeField(name="b", type="s1")]
         ),
     ]
-    assert _build_type_embed_index({"s1"}, snap) == {"s1": {"holder"}}
+    snap.declarations.functions = [_fn("outer", "outer *"), _fn("holder", "holder *")]
+    impact = TypeImpact(snap, snap.function_map)
+    assert impact.symbols_for("s1") == {("use_holder", "use_holder")}
+    assert impact.symbols_for("s10") == {("use_outer", "use_outer")}
 
 
 def test_matches_the_lookaround_oracle_on_generated_spellings() -> None:

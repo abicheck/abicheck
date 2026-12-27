@@ -18,7 +18,8 @@ API_CLASSES: dict[str, set[str]] = {
             return_cv_ref_change const_added const_removed ref_qualifier_change
             static_added static_removed access_narrowed access_widened noexcept_added
             noexcept_removed became_inline became_out_of_line became_template
-            lost_template deleted constexpr_change declaration_text_only
+            lost_template deleted undeleted constexpr_change declaration_text_only
+            object_parameter_explicit
         """,
         "special_member": """
             ctor_overload_added ctor_first_added ctor_removed ctor_param_added
@@ -29,12 +30,13 @@ API_CLASSES: dict[str, set[str]] = {
             move_removed copy_made_nontrivial assignment_added assignment_removed
             dtor_added dtor_removed dtor_access_narrowed dtor_exception_spec_change
             conversion_added conversion_removed conversion_retyped
-            conversion_explicit_added
+            conversion_explicit_added explicit_condition_changed copy_enabled
         """,
         "operator_function": """
             operator_added operator_removed member_operator_added
             member_operator_removed member_became_free free_became_member
             comparison_from_spaceship allocation_function_change
+            literal_operator_added literal_operator_removed
         """,
         "class": """
             final_added final_removed field_access_narrowed field_access_widened
@@ -52,7 +54,8 @@ API_CLASSES: dict[str, set[str]] = {
         "inline_function": """
             inline_added inline_removed inline_signature_changed inline_body_changed
             inline_body_refactored inline_calls_new_export constexpr_added
-            constexpr_removed
+            constexpr_removed consteval_added consteval_removed
+            became_function_object deduced_result_changed
         """,
         "header_constant": """
             macro_added macro_removed macro_value_changed macro_type_changed
@@ -84,6 +87,7 @@ API_CLASSES: dict[str, set[str]] = {
         """,
         "concept": """
             concept_added concept_removed concept_tightened concept_relaxed
+            constraint_added member_constraint_added member_constraint_removed
         """,
         "hidden_friend": """
             friend_function_added friend_function_removed friend_became_namespace_scope
@@ -91,7 +95,8 @@ API_CLASSES: dict[str, set[str]] = {
         "using_declaration": """
             using_added using_removed inheriting_ctor_removed using_directive_removed
             namespace_alias_added namespace_alias_removed namespace_alias_retargeted
-            entity_moved_with_using
+            entity_moved_with_using using_directive_added using_enum_added
+            using_enum_removed
         """,
         "inline_namespace": """
             inline_namespace_bumped inline_namespace_added inline_namespace_removed
@@ -103,6 +108,14 @@ API_CLASSES: dict[str, set[str]] = {
         "attribute": """
             nodiscard_added nodiscard_removed noreturn_added noreturn_removed
             format_added value_attribute_added allocation_attribute_change
+            abi_tag_change
+        """,
+        "coroutine": """
+            promise_layout_changed promise_interface_changed awaiter_changed
+        """,
+        "header_file": """
+            header_added header_removed include_added include_removed
+            declaration_became_conditional
         """,
     }.items()
 }
@@ -115,6 +128,6 @@ TEMPLATE_MORE: set[str] = set(
     partial_specialization_removed variable_template_changed member_template_added
     member_template_removed class_template_member_removed
     class_template_layout_changed extern_template_added extern_template_removed
-    deduction_guide_changed
+    deduction_guide_changed static_assert_added static_assert_removed
     """.split()
 )

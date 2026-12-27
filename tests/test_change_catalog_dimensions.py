@@ -652,6 +652,38 @@ class TestAClassTemplateFindingIsATypeFinding:
             assert not functions._check_element(c, c.kind.value)
 
 
+class TestATemplateHeadFindingTakesItsEntityFromTheTemplate:
+    """`template_parameter_list_changed` is emitted for every template family, so
+    its entity is a property of the finding. Run through the real comparison."""
+
+    @pytest.mark.parametrize(
+        ("family", "entity"),
+        [
+            ("function", ChangeEntity.FUNCTION),
+            ("variable", ChangeEntity.VARIABLE),
+            ("class", ChangeEntity.TYPE),
+            ("alias", ChangeEntity.TYPE),
+        ],
+    )
+    def test_each_family_is_shown_as_its_own_entity(self, family, entity):
+        import json
+
+        from abicheck.compare.template_head_losses import template_head_changes
+        from abicheck.model.source_name_table import TYPED_HEAD
+
+        def table(kind):
+            head = [kind]
+            row = [[["int", [], ""], head, None]] if family == "function" else head
+            return {f"{TYPED_HEAD}{family} ns::t": json.dumps(row)}
+
+        old = table({"kind": "type"})
+        new = table({"kind": "value", "type": "int"})
+        (change,) = template_head_changes(old, new, lambda a, b: a == b)
+
+        assert change.kind is ChangeKind.TEMPLATE_PARAMETER_LIST_CHANGED
+        assert entity_for_change(change, change.kind.value) == entity.value
+
+
 class TestABinaryEntityIsNotADeclarationFinding:
     """A kind declared `BINARY` whose own text names a function, variable or
     type is a review queue, not an error — but it must be a *reviewed* one.
@@ -755,6 +787,9 @@ class TestPolymorphicKindsRealDetectorCoverage:
             "experimental_graduated",
             "experimental_removed_without_replacement",
             "mandatory_template_param_added",
+            # `compare/template_head_losses` reads the heads of function, class,
+            # alias and variable templates from one table.
+            "template_parameter_list_changed",
             "cpo_kind_changed",
             "inline_namespace_version_bumped",
             "template_body_changed",

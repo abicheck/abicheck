@@ -58,8 +58,12 @@ from .headers.clang.module_exports import stamp_module_exports
 from .headers.clang.nested_callable_aliases import (
     clang_nested_callable_alias_signatures,
 )
+from .headers.clang.public_source_names import (
+    public_header_predicate,
+    public_source_names,
+)
 from .headers.clang.record_reexports import record_reexports
-from .headers.clang.source_names import public_source_names, source_name_entries
+from .headers.clang.source_names import source_name_entries
 from .headers.clang.template_default_entries import (
     public_class_template_arities,
     public_defined_class_templates,
@@ -68,6 +72,7 @@ from .headers.clang.template_default_entries import (
 )
 from .headers.clang.typedefs import resolved_record_alias_targets
 from .headers.macro_constants import public_macro_constants
+from .headers.resolved_slots import header_resolved_slots, state_enum_field_facts
 from .semantic_normalizer import normalize_header_ast
 
 __all__ = ["AST_SCOPE_ATTRIBUTES", "HeaderAstFields", "PrenormalizedHeaderAst"]
@@ -336,16 +341,23 @@ def _source_names(parser: object, producer: str) -> dict[str, str] | None:
     from xml.etree.ElementTree import Element
 
     root = getattr(parser, "_root", None)
+    headers = getattr(parser, "_pub_header_segs", [])
+    directories = getattr(parser, "_pub_dir_segs", [])
     if producer == "castxml" and isinstance(root, Element):
         entries = load_clang_semantics(root).source_names
     elif producer == "clang" and isinstance(root, dict):
-        entries = source_name_entries(root)
+        entries = source_name_entries(
+            root,
+            public_header_predicate(headers, directories)
+            if getattr(parser, "_is_cxx", False)
+            else None,
+        )
     else:
         return None
     return public_source_names(
         entries,
-        getattr(parser, "_pub_header_segs", []),
-        getattr(parser, "_pub_dir_segs", []),
+        headers,
+        directories,
         bool(getattr(parser, "_have_public_set", False)),
     )
 
@@ -439,6 +451,8 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
     constant_entity_ids = parser.parse_constant_entity_ids()
     defaults, arities, defined = _template_tables(parser, producer)
     lambda_calls = _lambda_call_kinds(parser, producer, typedefs_qualified)
+    slots = header_resolved_slots(parser, producer)
+    state_enum_field_facts(parser, producer, types, enums, slots)
     return HeaderAstFields(
         functions=functions,
         variables=variables,
@@ -453,6 +467,7 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         lambda_call_kinds=lambda_calls,
         enum_using_bindings=_enum_using_bindings(parser, producer),
         public_record_reexports=_record_reexports(parser, producer),
+        resolved_slot_types=slots,
         castxml_source_contracts=parser_castxml_source_contracts(parser),
         public_macro_constants=public_macro_constants(parser, producer),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),

@@ -10,6 +10,7 @@ compilers and both header backends.
 from __future__ import annotations
 
 import platform
+import re
 import shutil
 from collections import Counter
 from itertools import combinations, product
@@ -142,6 +143,17 @@ def test_the_receipts_are_of_the_instances_the_generator_writes() -> None:
     assert stale == [], "python -m abiforge.run.api_variants measure"
 
 
+def test_a_header_includes_only_what_its_release_installs() -> None:
+    included = 0
+    for inst in variant_goal.written():
+        pair = schedule.render(inst)
+        for side, text in enumerate(pair.header):
+            names = re.findall(r'^#include "([^"]+)"', text, re.M)
+            included += len(names)
+            assert set(names) <= dict(pair.files[side]).keys(), inst.key
+    assert included
+
+
 def test_a_receipt_holds_instances_of_the_schedule_only() -> None:
     for cls, found in variant_goal.receipt().items():
         written = {i.key for i in variant_goal.scheduled()[cls] if schedule.renderer(i)}
@@ -170,8 +182,9 @@ def test_a_listed_cause_still_has_an_open_instance() -> None:
 
 
 #: The weighted share of the scheduled instances each track covers. A share
-#: may only rise.
-FLOOR = {"generator": 0.884, "lean": 0.884, "checker": 0.093}
+#: may only rise. The checker's was 0.093 until the survey grew from 63 to 198
+#: libraries: that added 32 classes and 4,026 instances, none of them measured.
+FLOOR = {"generator": 0.903, "lean": 0.903, "checker": 0.087}
 
 
 @pytest.mark.parametrize("track", variant_goal.TRACKS)

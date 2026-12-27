@@ -133,6 +133,7 @@ def dump_static_archive_snapshot(
                 [*(public_headers or []), *resolved_headers],
                 list(public_header_dirs or []),
                 include_search_dirs=list(includes),
+                parsed_headers=resolved_headers,
             ),
             dependency_scope=DependencyScopeInputs(
                 include_dependencies, header_roots=resolved_headers

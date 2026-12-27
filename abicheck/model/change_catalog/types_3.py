@@ -163,7 +163,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "enum_deprecated_added",
@@ -210,7 +210,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "enum_member_added",
@@ -442,6 +442,32 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         description_template="Aggregate designator order changed: {name} ({old} → {new})",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "aggregate_initialization_lost",
+        _A,
+        impact="A class that was an aggregate gained a constructor. Source that "
+        "initializes its members with braces (`T t{1, 2}`) or by name "
+        "(`T t{.a = 1}`) no longer compiles, unless a constructor takes the same list.",
+        description_template="Class {name} is no longer an aggregate",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "template_parameter_list_changed",
+        _A,
+        impact="A template no longer accepts every template argument list it did: "
+        "a parameter was removed, changed its kind or type, or a condition such as "
+        "`enable_if` was added. Source that wrote or deduced such a list no longer "
+        "compiles.",
+        description_template="Template parameters changed: {name} ({old} → {new})",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        entity_from_field="entity_discriminator",
         operation=_OP.MODIFIED,
         observable_at=(_OBS_H,),
     ),

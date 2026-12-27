@@ -15,6 +15,7 @@ from .extension_fact_types import ExtensionFact, ReaderSemantics
 __all__ = [
     "ELF_RDI_LOAD32_OFFSETS",
     "ELF_RTTI_ACCESS",
+    "ELF_RTTI_BASE_OFFSETS",
     "apply_elf_access_facts",
     "sync_elf_access_facts",
 ]
@@ -46,6 +47,32 @@ ELF_RTTI_ACCESS: ExtensionFact[dict[str, Any]] = ExtensionFact(
 )
 
 
+def _rtti_offsets_codec(value: Any) -> Any:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str)
+        and name.startswith("_ZTI")
+        and isinstance(offsets, dict)
+        and all(
+            isinstance(base, str) and base.startswith("_ZTI") and type(offset) is int
+            for base, offset in offsets.items()
+        )
+        for name, offsets in value.items()
+    ):
+        raise ValueError("expected RTTI name to direct base byte offsets")
+    return value
+
+
+ELF_RTTI_BASE_OFFSETS: ExtensionFact[dict[str, Any]] = ExtensionFact(
+    name="abicheck.elf_rtti_base_offsets",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="direct-base offsets are unknown",
+    owner="ADR-062",
+    encode=_rtti_offsets_codec,
+    decode=_rtti_offsets_codec,
+)
+
+
 def _load_offsets(value: Any) -> dict[str, int]:
     if not isinstance(value, dict) or not all(
         isinstance(name, str)
@@ -71,6 +98,7 @@ ELF_RDI_LOAD32_OFFSETS: ExtensionFact[dict[str, int]] = ExtensionFact(
 
 _ACCESS_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("rtti_access", ELF_RTTI_ACCESS),
+    ("rtti_base_offsets", ELF_RTTI_BASE_OFFSETS),
     ("rdi_load32_offsets", ELF_RDI_LOAD32_OFFSETS),
 )
 

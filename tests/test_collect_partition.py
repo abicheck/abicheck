@@ -16,10 +16,8 @@
 """``--collect-partition`` (tests/pytest_collect_partition.py) splits the
 collection into disjoint slices that together are the full collection.
 
-``scripts/gen_repo_facts.py`` counts the fast lane by collecting N slices at
-once and summing them, because one full collection had grown to 107 s of its
-120 s budget on a GitHub runner. That count is only right if the slices are
-pairwise disjoint and cover every test. The weighted CI partition is checked
+Each unit-test shard collects one slice, so a test in two slices would run twice
+and one in none would never run. The weighted CI partition is checked
 over the real tree against pytest's own unpartitioned collection.
 """
 
@@ -39,10 +37,7 @@ from pytest_collect_partition import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-import gen_repo_facts  # noqa: E402
-
-_FAST = gen_repo_facts._FAST_MARKER
+_FAST = "not integration and not libabigail and not abicc and not slow and not golden"
 
 
 def _collect(*extra: str) -> subprocess.Popen[str]:
@@ -158,21 +153,3 @@ def test_only_test_modules_are_ever_filtered(tmp_path: Path) -> None:
 def test_a_malformed_slice_is_refused(spec: str) -> None:
     with pytest.raises(ValueError):
         parse_partition(spec)
-
-
-@pytest.mark.parametrize(
-    ("text", "count"),
-    [
-        ("21646/22923 tests collected (1277 deselected) in 9.1s", 21646),
-        ("12 tests collected in 0.4s", 12),
-        ("1 test collected in 0.1s", 1),
-        ("no tests collected (40 deselected) in 0.3s", 0),
-        ("ERROR collecting tests/test_x.py", None),
-        # A node id quoting a summary precedes the real one; the last wins.
-        ("t.py::c[5/9 tests collected]\n7/10 tests collected in 1s", 7),
-    ],
-)
-def test_the_collection_summary_is_read_as_a_count(
-    text: str, count: int | None
-) -> None:
-    assert gen_repo_facts._collected_in(text) == count

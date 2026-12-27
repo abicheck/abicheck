@@ -14,8 +14,13 @@ resolving debug info that isn't in the binary itself.
 
 ## Language mode
 
-By default castxml uses C++ mode. For pure C libraries, set `compile.lang`
-in `.abicheck.yml`. There is no `--lang` flag on any command:
+Without `compile.lang`, abicheck reads the headers as C++ when they or the
+library's exports show C++, and as C otherwise. `compare` reads both releases in
+one language: when only one shows C++ and the other library exports no declared
+function under its plain C name, the other is read as C++ too, if its headers
+compile as C++. A stored snapshot keeps the language it was dumped in.
+
+Set `compile.lang` in `.abicheck.yml` to state the language. There is no `--lang` flag on any command:
 
 ```yaml
 # .abicheck.yml

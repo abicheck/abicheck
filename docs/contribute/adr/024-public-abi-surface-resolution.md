@@ -191,7 +191,7 @@ public."
 | **A.** PE/Mach-O headers ignored | **Fixed (PR #259):** headers plumbed through, directories expanded, explicit warning + export-table fallback when castxml is unavailable or names don't match. |
 | **B.** Private *symbol* change/removal flagged | `header-scoped` mode: demoted to compatible/informational, recorded in the ledger as `private-header`/`not-exported`. Binary-only removal maps to `FUNC_REMOVED_ELF_ONLY`, which strict ABI policy treats as breaking without header evidence. |
 | **C.** Private *field* inside a public struct changes layout | **Still a real break** — reachability (D3) keeps it in surface. Documented as *not* a false positive: it is observable to consumers. |
-| **D.** Private declaration pulled in via transitive `#include` of a public header | Excluded by provenance (D2): its `source_header` is not in the provided public-header set — *unless* it is reachable from a public API, in which case the leak guard (D5.2) reports it. |
+| **D.** Private declaration pulled in via transitive `#include` of a public header | Excluded by provenance (D2, narrowed by the 2026-12-25 amendment): its `source_header` is not in the provided public-header set — *unless* it is reachable from a public API, in which case the leak guard (D5.2) reports it. |
 
 ---
 
@@ -363,3 +363,28 @@ The PImpl heuristic also requires a user-callable inline member on the
 specific public holder of the renamed implementation type. A sibling's
 inline method or an implicit special member supplies no such evidence.
 The rule remains structural. It cannot prove which field an inline body reads.
+
+## Amendment (2026-12-25, accepted): an included header is unplaced, not private
+
+D2 classified every project header outside the provided list as
+`PRIVATE_HEADER`, and D7 case D excluded its declarations. But a client of the
+umbrella header `lib.h` sees each header that `lib.h` includes. An ABI change
+of an export declared in `api/a.h` broke that client and read `NO_CHANGE`,
+while the same run with `-I` pointing at the same directory read `BREAKING`.
+
+- A header parse starts at the provided headers, so a declaration it records in
+  another project header is there because a provided header includes it. Its
+  origin is `UNKNOWN` ("cannot place"), which scoping never demotes and which
+  creates no export obligation.
+- It stays `PRIVATE_HEADER` when the run states a boundary: a header directory,
+  `scope.public_header_dirs`, or a parsed header left out of the public list.
+  It also does when its own path says so, relative to the provided headers
+  (`detail/`, `internal/`, `impl/`, `private/`, `*_impl.h`, `*_p.h`,
+  `*_internal.h`, `*_private.h`).
+- Debug information names headers that only a source file includes, so a
+  snapshot without a header parse keeps the old rule.
+- Naming one more search root can place a header. It never makes one private.
+
+Owner: `abicheck/extract/included_header_ownership.py`. The public macro
+inventory uses the same rule, limited to headers below a provided header's
+directory: a macro has no export to show which project it belongs to.

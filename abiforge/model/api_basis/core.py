@@ -42,6 +42,11 @@ class Fixture:
     client_decl: str = ""
     #: The first standard the fixture exists in (a ``__cplusplus`` value).
     since: int = 201103
+    #: A second public header, installed beside the seed's own, and its text
+    #: (``""``: this release does not have it). The checker is given the
+    #: directory as an include root, as for an installed header tree.
+    file: str = ""
+    file_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -61,6 +66,9 @@ class ApiEdit:
     header: str | None = None
     #: The fixture's new definition; ``None`` keeps the old one.
     source: str | None = None
+    #: The new text of the fixture's second header; ``""`` deletes the file and
+    #: ``None`` keeps it.
+    file_text: str | None = None
     #: ChangeKind names the report must hold, from the edit's meaning.
     kinds: tuple[str, ...] = ()
     #: Alternatives: at least one kind of each set.
@@ -72,11 +80,16 @@ class ApiEdit:
     verdict_max: str | None = None
     #: The first standard the *edit* needs, when later than the fixture's.
     since: int | None = None
+    #: Conditions of ``NEEDS`` the two outcomes rest on. A build without one of
+    #: them makes another edit of the same text, so no cell judges it there.
+    needs: tuple[str, ...] = ()
+    #: ``EditOp.syntax``: what a compiler of that standard may still lack.
+    syntax: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.old_client not in OLD_CLIENT or self.rebuilt not in REBUILT:
             raise ValueError(f"{self.name}: unknown outcome")
-        if self.header is None and self.source is None:
+        if self.header is None and self.source is None and self.file_text is None:
             raise ValueError(f"{self.name}: changes neither header nor source")
         if self.rebuilt == "differs" and not (self.kinds or self.any_of):
             raise ValueError(f"{self.name}: a changed result must be reported by kind")
@@ -131,6 +144,18 @@ class Family:
     def role(self, fixture: str) -> str:
         return f"{self.prefix}.{fixture}"
 
+    def file_role(self, fixture: str) -> str:
+        return f"{self.prefix}.{fixture}.file"
+
+    @property
+    def extra_files(self) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """The seed's further headers, each one role's text."""
+        return tuple(
+            (f.file, (f"@@{self.file_role(name)}@@",))
+            for name, f in self.fixtures.items()
+            if f.file
+        )
+
     @property
     def roles(self) -> dict[str, tuple[str, str]]:
         return {
@@ -142,6 +167,11 @@ class Family:
                 )
                 for name, f in self.fixtures.items()
             },
+            **{
+                self.file_role(name): (f.file_text, "")
+                for name, f in self.fixtures.items()
+                if f.file
+            },
         }
 
     def guard(self, text: str, since: int) -> str:
@@ -149,6 +179,19 @@ class Family:
         if self.lang != "c++" or since <= 201103 or not text:
             return text
         return f"#if __cplusplus >= {since}\n{text}\n#endif"
+
+    def client_guard(self, text: str, f: Fixture) -> str:
+        """Client *text* of *f*, withheld where the library has no definition.
+
+        A client newer than its library sees a declaration whose definition the
+        library's own standard left out.
+        """
+        if self.lang == "c++" and f.since > 201103 and f.source and text:
+            text = (
+                "#if !defined EDIT_LIBRARY_STD || "
+                f"EDIT_LIBRARY_STD >= {f.since // 100}\n{text}\n#endif"
+            )
+        return self.guard(text, f.since)
 
     @property
     def _slots(self) -> tuple[str, ...]:
@@ -187,8 +230,8 @@ class Family:
                 if f.client
                 else ""
             )
-            body.append(self.guard(block, f.since))
-        decls = [self.guard(f.client_decl, f.since) for f in self.fixtures.values()]
+            body.append(self.client_guard(block, f))
+        decls = [self.client_guard(f.client_decl, f) for f in self.fixtures.values()]
         lines: Iterable[str] = (
             '#include "edit_seed.h"',
             f"#include {stdio}",

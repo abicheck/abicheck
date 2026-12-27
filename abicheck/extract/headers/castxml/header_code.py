@@ -27,9 +27,6 @@ _BODY = re.compile(
 )
 _NAME = re.compile(r"[A-Za-z_]\w*")
 _CONSTANTS = frozenset({"true", "false", "nullptr", "NULL"})
-_NUMERIC_LITERAL_INIT = re.compile(
-    r"[+-]?(?:[0-9]|\.[0-9])\S*(?:_[A-Za-z_][A-Za-z_0-9]*|[.eEpP][0-9][0-9A-Za-z]*)"
-)
 #: The attribute that holds each element's initializer or default argument.
 _VALUES = {"Argument": "default", "Field": "init", "Variable": "init"}
 
@@ -58,17 +55,4 @@ def has_header_code(
         if element.get("file") in local_ids
         for part in (element, *element)
         for name in _NAME.findall(part.get(_VALUES.get(part.tag, ""), ""))
-    )
-
-
-def spells_literal_variable(root: Element, local_ids: set[str | None]) -> bool:
-    """Whether a library variable is initialized from a string, a user-defined
-    or a fractional literal, whose value CastXML does not resolve."""
-    return any(
-        el.get("file") in local_ids
-        and (
-            (init := el.get("init") or "").startswith('"')
-            or _NUMERIC_LITERAL_INIT.fullmatch(init)
-        )
-        for el in root.iter("Variable")
     )

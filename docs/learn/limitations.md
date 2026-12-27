@@ -298,7 +298,7 @@ fourth is abicheck's own **L4 source ABI replay** (`--sources`) — not a separa
 | Ref-qualifier change (`& → &&`) | ❌ (DWARF has no ref-qual) | ✅ `func_ref_qual_changed` | ✅ |
 | Default argument removed/changed ([`case123`](../reference/examples/case123_default_argument_removed.md), [`case32`](../reference/examples/case32_param_defaults.md)) | ❌ invisible | ✅ `param_default_value_removed` / `_changed` | ✅ `default_argument_changed` |
 | `const`/`constexpr` constant value changed ([`case124`](../reference/examples/case124_header_constant_value_changed.md)) | ❌ invisible (internal linkage, no symbol) | ✅ `constant_changed` | ✅ `constexpr_value_changed` |
-| `#define` macro constant changed ([`case156`](../reference/examples/case156_public_macro_removed.md)) | ❌ invisible | ✅ `public_macro_value_changed`/`_removed` | ✅ `public_macro_value_changed`/`_removed` |
+| `#define` macro constant changed ([`case156`](../reference/examples/case156_public_macro_removed.md)) | ❌ invisible | ✅ `public_macro_value_changed`/`_removed`; other changed replacements as `public_macro_expansion_changed` | ✅ `public_macro_value_changed`/`_removed` |
 | Inline/`constexpr`/template function *body* change (signature unchanged) | ❌ invisible | ❌ (declaration only; body not modelled) | ✅ `inline_body_changed`/`template_body_changed` |
 | Public header-only inline function *removed* entirely ([`case157`](../reference/examples/case157_inline_function_removed.md)) | ❌ invisible | ❌ (no exported symbol to compare) | ✅ `inline_function_removed` |
 | Uninstantiated template signature changed ([`case122`](../reference/examples/case122_template_signature_uninstantiated.md)) | ❌ invisible | ✅ `header_only_function_params_changed` | ✅ |
@@ -307,15 +307,20 @@ fourth is abicheck's own **L4 source ABI replay** (`--sources`) — not a separa
 The upper rows are recovered by **supplying public headers** (L2/`header_aware`)
 — note that several (default-argument values, `const`/`constexpr` constant
 values) leave *no symbol at all* in the binary, so only header analysis can reach
-them. For `#define`, L2 recognizes an active uppercase object-like name
-starting with a letter and a single unsuffixed integer from 0 through 32767
-in one declared public header. L2 requires comparable observations from the
-same frontend. It skips guards, included definitions and expression evaluation.
-`analysis_assurance.notes` names an uppercase macro that has no such value, a
-macro of this kind that hides an enumerator, and inventories that are missing or
-not comparable. Header guards and macros with a lowercase letter or a leading
-underscore in their name give no note.
-Other macro spellings and inline or template bodies require broader evidence.
+them. For `#define`, L2 records every macro that the
+public headers leave defined, including the headers that they include from
+their own directory tree. It evaluates integer constant expressions, such as
+`(-5)`, `(1 << 3)`, `4096UL` or `MAKE_VERSION(1, 2)`, for the target of the
+parse, and compares string and floating literals by value. It reports a removed
+macro, another value, and a parameter list that no longer accepts the old calls.
+When a replacement has no evaluated value, such as an attribute or a cast to a
+library type, only a different number inside the same text counts as another
+value. `analysis_assurance.notes` names a macro whose text changed in another
+way, one that depends on a different compiler or `-D` setting, one that a
+`push_macro` pragma saves, and inventories from different frontends. Include
+guards and names with a leading underscore are left out.
+A change of type alone, such as `1` to `1U`, gives no finding.
+Inline and template bodies require broader evidence.
 See [Source ABI replay findings (L4)](build-source-data.md#source-abi-replay-findings-l4)
 for the full list and its evidence limits.
 

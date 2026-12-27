@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Public direct-base paths in exported x86-64 Itanium SI and VMI type descriptors."""
+"""Direct-base access and offsets in exported x86-64 Itanium SI and VMI type descriptors."""
 
 from __future__ import annotations
 
@@ -15,22 +15,29 @@ _SI = "_ZTVN10__cxxabiv120__si_class_type_infoE"
 _VMI = "_ZTVN10__cxxabiv121__vmi_class_type_infoE"
 
 
-def read_rtti_access(elf: Any) -> dict[str, dict[str, bool]] | None:
+#: Descriptor -> direct base -> whether it is public.
+Access = dict[str, dict[str, bool]]
+#: Descriptor -> direct base -> its offset in bytes. A virtual base has none.
+Offsets = dict[str, dict[str, int]]
+
+
+def read_rtti_access(elf: Any) -> tuple[Access | None, Offsets | None]:
     if (
         elf["e_machine"] != "EM_X86_64"
         or elf.elfclass != 64
         or not elf.little_endian
         or export_read_failed()
     ):
-        return None
+        return None, None
     try:
-        return _edges(elf)
+        found = _edges(elf)
     except Exception as exc:  # noqa: BLE001 - optional malformed metadata is unknown
         log.debug("RTTI access flags unavailable: %s", exc)
-        return None
+        return None, None
+    return (None, None) if found is None else found
 
 
-def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
+def _edges(elf: Any) -> tuple[Access, Offsets] | None:
     syms = elf.get_section_by_name(".dynsym")
     rels = elf.get_section_by_name(".rela.dyn")
     if (
@@ -41,7 +48,7 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
         return None
     # Restrict the initial table scan to files that actually reference base-bearing RTTI.
     if not any(sym.name in (_VMI, _SI) for sym in symbols_of(syms)):
-        return {}
+        return {}, {}
     # A locally bound R_X86_64_RELATIVE addend is the link-time address.
     # Require an exact, unambiguous dynamic RTTI symbol at that address.
     by_address = {}
@@ -74,7 +81,8 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
             if address in refs or address in packed_slots:
                 return None
             packed_slots.add(address)
-    result: dict[str, dict[str, bool]] = {}
+    result: Access = {}
+    placed: Offsets = {}
     seen = set()
     for sym in symbols_of(syms):
         name = sym.name
@@ -87,6 +95,7 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
             continue
         if name in seen:
             result.pop(name, None)
+            placed.pop(name, None)
             continue
         seen.add(name)
         start, size = sym["st_value"], sym["st_size"]
@@ -124,7 +133,8 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
             if size != 24 + count * 16:
                 continue
             slots = range(24, size, 16)
-        edges = {}
+        edges: dict[str, bool] = {}
+        offsets: dict[str, int] = {}
         for slot in slots:
             target = refs.get(start + slot)
             if start + slot in packed_slots:
@@ -143,7 +153,11 @@ def _edges(elf: Any) -> dict[str, dict[str, bool]] | None:
             base = symbol_at(syms, target[0]).name
             if not base.startswith("_ZTI") or base in edges:
                 break
-            edges[base] = kind == _SI or bool(raw[slot + 8] & 2)
+            flags = 2 if kind == _SI else struct.unpack_from("<q", raw, slot + 8)[0]
+            edges[base] = bool(flags & 2)
+            if not flags & 1:
+                offsets[base] = flags >> 8
         else:
             result[name] = edges
-    return result
+            placed[name] = offsets
+    return result, placed

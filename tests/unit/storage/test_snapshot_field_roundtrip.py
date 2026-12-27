@@ -284,6 +284,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
         ):
             if f.name in {
                 "rtti_access",
+                "rtti_base_offsets",
                 "rdi_load32_offsets",
                 "version_imports",
                 "unversioned_imports",
@@ -295,6 +296,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "sycl_global_linkage",
                 "sycl_images",
                 "sycl_kernel_requirements",
+                "vector_places",
             }:
                 out[f.name] = _nondefault_value(cls, f.name)
                 continue
@@ -328,6 +330,8 @@ def _default_of(f: dataclasses.Field[Any]) -> Any:
 
 
 def _nondefault_value(cls: type, fname: str) -> Any:
+    if fname == "vector_places":
+        return {"synth-a": "p0@vector:memory"}
     f = next(x for x in dataclasses.fields(cls) if x.name == fname)
     avoid = _default_of(f)
     if fname == "versioned_object_alias_groups":
@@ -390,6 +394,8 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         return {"read_value": 4}
     if fname == "rtti_access":
         return {"_ZTI7Derived": {"_ZTI4Base": True}}
+    if fname == "rtti_base_offsets":
+        return {"_ZTI7Derived": {"_ZTI4Base": 8}}
     if cls is RecordType and fname == "cxx_designator_order":
         return ("first", "second")
     if cls is RecordType and fname == "cxx_direct_bases_fact":
@@ -558,7 +564,11 @@ def _build_case(
     leaf = _construct(cls, {fname: value})
     if cls is DwarfParameterSignature and fname == "record_by_value":
         leaf = dataclasses.replace(leaf, pointer_depth=0)
-    if cls is Function and fname in {"module_export", "resolved_pack_index_return"}:
+    if cls is Function and fname in {
+        "module_export",
+        "resolved_pack_index_return",
+        "declared_extern_c",
+    }:
         leaf.is_extern_c = True
     if cls.__name__ == "FieldInfo" and fname == "legacy_unit_bytes":
         # DWARF records a legacy storage unit only on a bit-field.

@@ -34,9 +34,11 @@ def declared_inline(source_location: str | None, name: str) -> bool:
     if not line_text.isdigit():
         return False
     try:
-        lines = Path(path_text).read_text(errors="replace").splitlines()
+        text = Path(path_text).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
+    # Not `splitlines`: a compiler does not count U+0085 or a form feed as a line.
+    lines = text.split("\n")
     line_no = int(line_text)
     if not 1 <= line_no <= len(lines):
         return False

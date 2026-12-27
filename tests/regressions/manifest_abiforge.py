@@ -88,6 +88,13 @@ ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_sycl_overload_mangled_evidence.py",
             "tests/test_gcc_projection_spelled_facts.py",
             "tests/test_versioned_symbol_scheme.py",
+            # Every lane against the same old-client run.
+            "tests/test_reach_layout_lanes.py",
+            "tests/test_pure_virtual_surface.py",
+            "tests/test_used_by_reaches_types.py",
+            "tests/test_asm_label_linkage.py",
+            "tests/test_c_declaration_facts_by_lane.py",
+            "tests/test_retained_symbol_versions.py",
         ),
         axes={
             "lane": ("binary", "dwarf", "gcc headers"),
@@ -113,6 +120,27 @@ ABIFORGE_BUG_CLASSES: tuple[BugClass, ...] = (
         axes={
             "mangled edit": ("retyped", "added", "removed", "const"),
             "other edit": ("result", "access", "noexcept", "inline", "deleted"),
+        },
+    ),
+    BugClass(
+        id="corpus.pair_that_never_worked_before_the_edit",
+        invariant=(
+            "A generated cell blames an edit only for what the edit did: the "
+            "consumer links and runs against the library it was built for, or "
+            "the pair is refused with the reason. A library built with hidden "
+            "visibility exports what its header declares, and an operator is "
+            "not run where a flag removes the ground of its stated outcome."
+        ),
+        # Found by the nightly edit corpus on main (2026-12-26).
+        fixed_by=(2446,),
+        seed_tests=(
+            "tests/test_edit_corpus_feasibility.py",
+            "tests/test_edit_corpus_coverage.py",
+        ),
+        public_surfaces=(),
+        axes={
+            "flags": ("hidden", "packed", "short enums", "32 bits"),
+            "consumer": ("same build", "other flags", "other compiler", "newer std"),
         },
     ),
 )

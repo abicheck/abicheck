@@ -317,6 +317,12 @@ def record_name(function: Function) -> str:
     return "::".join((*scope_names(entity.scope), entity.leaf_name))
 
 
+def pattern_friends(value: str) -> list[str]:
+    """The friend signatures in one row of class template facts."""
+    friends: list[str] = json.loads(value).get("friends", [])
+    return friends
+
+
 def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]:
     """Function and alias templates a backend holds no record of."""
     new_classes = set(new.types) - set(old.types) | (
@@ -330,6 +336,12 @@ def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]
         record_name(f)
         for symbol, f in new.functions.items()
         if entity_name_components(symbol) is None and not f.is_extern_c
+    }
+    # A friend that is a namespace member now could be called before.
+    befriended = {
+        "::".join((*name.split("::")[:-1], friend.partition("(")[0]))
+        for name, value in old.rows(keys.PATTERN_FACTS).items()
+        for friend in pattern_friends(value)
     }
     for family, kind, what in (
         (keys.TEMPLATE_FUNCTION, ChangeKind.FUNC_ADDED, "Template function"),
@@ -349,6 +361,8 @@ def template_additions(old: TemplateSide, new: TemplateSide) -> Iterator[Change]
                     None,
                     name,
                 )
+                continue
+            if family == keys.TEMPLATE_FUNCTION and name in befriended:
                 continue
             if name in recorded or any(side.declares(name) for side in (old, new)):
                 continue

@@ -65,6 +65,7 @@ class ClangAstTables:
     public_macro_constants: dict[str, str] | None = None
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
+    resolved_slot_types: dict[str, str] | None = None
 
     def clang_ast_tables(self) -> dict[str, Any]:
         """Project supplemental header evidence to snapshot constructor keywords."""
@@ -91,6 +92,7 @@ class ClangAstTables:
             "public_macro_constants": self.public_macro_constants,
             "module_reexports": self.module_reexports,
             "public_record_reexports": self.public_record_reexports,
+            "resolved_slot_types": self.resolved_slot_types,
         }
 
 

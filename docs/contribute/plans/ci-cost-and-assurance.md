@@ -142,7 +142,10 @@ that explicitly or it will move jobs around for no gain.
 
 **Measured.** The scheduled mutation job carries `timeout-minutes: 355`, after a
 recorded 240-minute overrun. The PR lane is already diff-scoped
-(`--scope-run-to-diff`) and is not the problem.
+(`--scope-run-to-diff`); its cost was mutmut's stats pass over the whole test
+selection (~50 minutes, even for a diff with no mutant), so it now tries the
+test files that import the changed module first
+(`scripts/mutation_quick_pass.py`, measured 54 min -> 1.4 min on one PR).
 
 **Target.** Bounded, disjoint mutant shards with complete receipts before any
 baseline is accepted or published. `--require-baseline` already refuses to let a
@@ -462,3 +465,96 @@ changed their workflows.
 measure is found by the next daily run, among the commits since the one before.
 Scheduled runs here start up to 20 hours late, so that can take two days. The
 call-count and complexity gates still run on every pull request.
+
+## Phase 13 — no expensive standard header in a broad test library
+
+**Goal.** Less time per cell. Integration was still the largest part of a pull
+request: about 100 minutes of test time over its three Linux shards.
+
+- One `#include <functional>`, added for one operator, made every edit-corpus cell
+  on `cxx_more`, the most used C++ library, read the standard library: 14 s to
+  build and dump one side, not 1.2 s. The two `std::function` operators now have
+  their own library, `cxx_callback`. The same slice of the corpora takes 61 s on
+  four cores, not 314.
+  `test_only_dedicated_seeds_include_an_expensive_standard_header` keeps it so.
+- The stored-checkout test uses `<utility>` in place of `<memory>`: 12 s, not 45.
+  Both versions fail in the same way on the commit before the fix they guard.
+- The `reference` cells of the callable-alias tests replay every row to certify the
+  `lean` selection. Pull requests and the nightly run keep `lean`, on both header
+  backends.
+
+The recorded test seconds of one pull request go from 5970 to about 4280.
+
+**What this gives up.** A `lean` selection that stops standing for the full one is
+found by the weekly run.
+
+## Phase 11 — run the Action's shell tests for changes they can see
+
+**Goal.** The same 130 minutes: pull request #2440, a product fix, used 142.
+
+In its unit shards the shell tests of the Action took 2507 of 5728
+worker-seconds, although it changed nothing they read. It had edited
+`mutation.yml`, which was missing from a hand-written list of this repository's
+own workflows. Of the last 60 merged pull requests 22 ran all of these tests,
+most for a change to the Action and the rest for reasons of this kind.
+
+- `tests/pr_unit_selection.py` keeps no such list. A workflow, a script or a
+  test helper triggers those tests when one of them, or the Action, names or
+  imports it. The one test that scans every workflow runs when any changes. Over
+  the same 60 pull requests, 16 run all of the shell tests, 8 a third and 36
+  none (before: 22, 14 and 24).
+- A change to the pull request comment (`abicheck/pr_comment*.py`) runs a third
+  of them, like any other report they read through the CLI.
+- `tests/rotating_tests.json` is refreshed from a push to `main` and a nightly
+  integration run. On `main`'s recorded durations, a pull request that the shell
+  tests cannot see keeps 2220-2356 worker-seconds of the unit suite, against
+  4220-4320 when they all ran.
+- `repo_facts.json` no longer counts the unit tests. Nothing read the number, a
+  difference was only a warning, and collecting the suite for it held the
+  `ai-readiness` job for 75 s with every core.
+
+**What this gives up.** An Action test that depends on a workflow or a script
+without naming it is left to the push on `main`. A test added to the rotating
+list runs in one pull request of three and on every push.
+
+## Phase 12 — a closed pull request stops using runners
+
+**Measured.** Over the last 40 merged pull requests, their own runs used 6422
+runner-minutes after the merge, 160 for each: about one more full run. Eight of
+the last 15 used none, because they were merged when their run was over; the
+waste is largest when many are merged while the queue is long.
+
+Every workflow that costs more than a minute or two now also starts on the
+`closed` event. Its concurrency group cancels the unfinished run, and each job
+has the condition `github.event.action != 'closed'`, so the new run starts none.
+A separate job that calls the cancel API would need a runner itself, and would
+wait for it in the queue that it is meant to shorten.
+
+**What this gives up.** The results that arrived after a merge. The push to
+`main` runs the unit tests again; an integration failure on a pull request that
+was merged early surfaces in the nightly run.
+
+## Phase 14 — a test takes its turn by what it costs
+
+**Measured.** Integration took 52 to 57 of a pull request's 159 to 199
+runner-minutes, 134 to 155 minutes of test time on four cores. Of the 524 minutes
+that a nightly run now holds, 310 are in tests of more than two minutes each,
+which a pull request ran a third of like any other.
+
+- `tests/rotating_tests.json` records the seconds of each test. A test over 30 s
+  is cut into as many parts as leave 10 s for one pull request, at most 24. This
+  replaces the fixed sixth of the edit corpora. Cheaper tests keep their third.
+- `tests/test_sycl_evolution.py` built the same three namespace pairs again for
+  each of eight shapes, and gave abicheck two headers where one includes the
+  other, so that it parsed each side in both orders. The 22 pairs that remain take
+  about 20 s each; one shape took 180 to 299 s.
+- A pull request's part now fits in two Linux shards, which saves the setup of a
+  third. The nightly and full runs keep three.
+- The shard weights count each test at the part that one pull request runs.
+
+By the recorded times a pull request runs about 72 minutes of integration test
+time.
+
+**What this gives up.** A cell of the most expensive lists runs in one pull request
+of 24, and every night on `main`. A failure there can come from any pull request of
+that day.

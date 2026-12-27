@@ -118,6 +118,7 @@ from .cxx_header_evidence import (
     cxx_only_files,
     is_itanium_global_variable_guess,
 )
+from .declaration_links import ASM_LABEL_ATTR
 from .function_type_cc import load_function_type_cc
 from .inline_variables import declared_inline
 from .names import (
@@ -135,6 +136,7 @@ from .typedef_parsing import (
     _deprecation_marker as _deprecation_marker,
     _extract_contract_attributes as _extract_contract_attributes,
 )
+from .unnamed_records import typedef_target
 from .variable_alignment import variable_alignment_fact
 from .vector_spellings import load_vector_spellings
 
@@ -351,6 +353,7 @@ class _CastxmlParser:
             if not mangled:
                 continue
             guessed = mangled
+            labelled = el.get(ASM_LABEL_ATTR) == "1"
             # Real ELF export evidence overrides castxml's language-mode guess
             # — the same "case141" fallback already applied to functions
             # above (parse_function_element): castxml ALWAYS emits a
@@ -387,7 +390,7 @@ class _CastxmlParser:
                 guessed=guessed,
                 bare_name=name,
                 file=el.get("file", ""),
-                candidate=self._is_global_scope(el),
+                candidate=self._is_global_scope(el) and not labelled,
                 exempt_from_cxx_files=is_itanium_global_variable_guess(guessed, name),
             )
             if bind_spelling(
@@ -415,7 +418,7 @@ class _CastxmlParser:
             # fallback is moot.
             lookup = ExportLookup(
                 candidates=(guessed,),
-                bare_name=name,
+                bare_name="" if labelled else name,
                 linker_spelling=mangled,
                 public_without_export=not (
                     el.get("static") == "1"
@@ -484,7 +487,7 @@ class _CastxmlParser:
         A spelling equal to the bare name is C linkage (ADR-063 Phase 2):
         castxml's pseudo-Itanium guess for a C variable, or the export
         override's bare name, is the symbol itself."""
-        bare = mangled == name
+        bare = mangled == name or el.get("language_linkage") == "C"
         return VariableSpelling(
             mangled,
             entity_id_for_variable(
@@ -629,7 +632,7 @@ class _CastxmlParser:
 
     def _underlying_type_name(self, id_: str, depth: int = 0) -> str:
         """Follow typedef chains to the concrete base type name."""
-        return _castxml_type_resolution.underlying_type_name(self._ctx, id_, depth)
+        return typedef_target(self._ctx, id_, depth)
 
     def parse_typedefs(self) -> dict[str, str]:
         return _typedefs_helpers.parse_typedefs(

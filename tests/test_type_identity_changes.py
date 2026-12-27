@@ -33,6 +33,8 @@ def _ids(*names: str) -> Fact[tuple[str, ...]]:
         ("alias_t", "alias_t", "one::T", "two::T", None),
         # One argument list in two notations.
         ("B<int> *", "B<int> *", "n::B<int>", "n::B<int >", None),
+        ("B<A<int>> *", "B<A<int>> *", "B<A<int> >", "B<A<int>>", None),
+        ("B<unsigned> *", "B<unsigned> *", "B<unsigned>", "B<unsigned int>", None),
     ],
 )
 def test_identity_change(

@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ..model.change import Change
-from ..model.macro_constants import evaluate
 from ..model.macro_definitions import MacroTable
 from ..model.surface_facts import is_header_declared
 from ..model.vocabulary import AccessLevel
@@ -168,10 +167,10 @@ def replaced_declaration(
     d = table.get(name)
     assert d is not None
     shown = d.spelling()
-    tokens = table.expansion(name)
     if d.params is None and not table.meaning(name).leaves:
         # `s.size` became `s.5`, `T x` became `5 x` and `f(1)` became `5(1)`.
-        no_name = not tokens or evaluate(tokens, cxx=cxx) is not None
+        tokens = table.expansion(name)
+        no_name = not tokens or table.constant(name, cxx=cxx) is not None
         plain = name in declared.calls or name in declared.constants
         called = bool(declared.calls.get(name)) and bool(tokens)
         if no_name and (called or name in declared.types or (member and not plain)):

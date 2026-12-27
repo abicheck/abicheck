@@ -36,8 +36,10 @@ from .abi_flags import (
 )
 from .adapters.adapter_shared import derive_build_options, extract_abi_relevant_flags
 from .build_diff_export_policy import diff_export_policy
+from .build_diff_link_options import diff_link_options
 from .build_evidence import OTHER_TARGETS_SCOPE, BuildEvidence, Toolchain
-from .codegen_options import codegen_build_options
+from .codegen_options import codegen_build_options, is_codegen_only_key
+from .recaptured_options import check_unread_processor, recaptured
 from .target_members import split_library_units
 
 #: Canonical option keys whose drift specifically indicates a toolchain change
@@ -144,6 +146,7 @@ def check_header_parse_drift(
     build_evidence: BuildEvidence,
     *,
     headers_parsed_with_context: bool,
+    old: BuildEvidence | None = None,
 ) -> list[Change]:
     """Flag when the header AST was parsed without the real build context.
 
@@ -155,15 +158,26 @@ def check_header_parse_drift(
     ``headers_parsed_with_context`` is True when the dump consumed the build's
     ``compile_commands.json`` (ADR-020a ``-p``/``--compile-db``); when False and
     ABI-relevant flags exist, the parse context drifted.
+
+    *old* is the other side's evidence when that side has a header AST too. With
+    both, a side parsed without the processor its build asked for is named.
     """
+    unread = check_unread_processor(old, side="old") if old is not None else []
+    if old is not None:
+        unread += check_unread_processor(build_evidence, side="new")
     if headers_parsed_with_context:
-        return []
+        return unread
     abi_flags = sorted(
-        {opt.key for opt in build_evidence.build_options if opt.affects_library}
+        {
+            opt.key
+            for opt in build_evidence.build_options
+            if opt.affects_library and not is_codegen_only_key(opt.key)
+        }
     )
     if not abi_flags:
-        return []
+        return unread
     return [
+        *unread,
         Change(
             kind=ChangeKind.HEADER_PARSE_CONTEXT_DRIFT,
             symbol="header-parse:context",
@@ -174,7 +188,7 @@ def check_header_parse_drift(
                 "compile_commands.json (--build-info) to restore confidence."
             ),
             new_value=", ".join(abi_flags),
-        )
+        ),
     ]
 
 
@@ -184,12 +198,14 @@ def diff_build_evidence(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
     The result is an ordinary list of :class:`Change` objects ready to fold
     into a ``DiffResult`` and run through the existing verdict/policy pipeline.
     """
+    old, new = recaptured(old), recaptured(new)
     changes: list[Change] = []
     changes.extend(_diff_options(old, new))
     changes.extend(_diff_codegen_options(old, new))
     changes.extend(_diff_toolchains(old, new))
     changes.extend(_diff_generators(old, new))
     changes.extend(diff_export_policy(old, new))
+    changes.extend(diff_link_options(old, new))
     changes.extend(_diff_generated_files(old, new))
     return changes
 
@@ -243,7 +259,9 @@ def _fmt_values(values: set[str]) -> str | None:
     return ", ".join(sorted(values))
 
 
-def _uncaptured_options(ev: BuildEvidence, keys: set[str]) -> dict[str, set[str]]:
+def _uncaptured_options(
+    ev: BuildEvidence, keys: set[str], *, library_only: bool
+) -> dict[str, set[str]]:
     """Values of *keys* that *ev*'s commands carry but its options do not.
 
     An abicheck release that learns a new flag compares against baselines an
@@ -257,7 +275,7 @@ def _uncaptured_options(ev: BuildEvidence, keys: set[str]) -> dict[str, set[str]
         return {}
     units = [
         replace(u, abi_relevant_flags=extract_abi_relevant_flags(u.argv))
-        for u in ev.compile_units
+        for u in (split_library_units(ev)[0] if library_only else ev.compile_units)
         if u.argv
     ]
     found: dict[str, set[str]] = {}
@@ -310,8 +328,12 @@ def _diff_options(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
     new_vals, new_abi = _option_index(new, library_only=scoped)
     changes: list[Change] = []
     one_sided = set(old_vals) ^ set(new_vals)
-    old_missed = _uncaptured_options(old, one_sided - set(old_vals))
-    new_missed = _uncaptured_options(new, one_sided - set(new_vals))
+    old_missed = _uncaptured_options(
+        old, one_sided - set(old_vals), library_only=scoped
+    )
+    new_missed = _uncaptured_options(
+        new, one_sided - set(new_vals), library_only=scoped
+    )
 
     for key in sorted(set(old_vals) | set(new_vals)):
         ov = old_vals.get(key, set()) or old_missed.get(key, set())
@@ -321,7 +343,7 @@ def _diff_options(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
 
         old_disp = _fmt_values(ov)
         new_disp = _fmt_values(nv)
-        abi_relevant = key in old_abi or key in new_abi
+        abi_relevant = key in old_abi | new_abi and not is_codegen_only_key(key)
 
         # Runtime-model flips (exceptions/rtti/tls/threadsafe-statics) route to
         # their dedicated finding. An absent option means the compiler default

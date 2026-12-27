@@ -368,12 +368,13 @@ def _build_callback(folder: Path, variant: str, cc: str) -> str:
         "convention": "__attribute__((ms_abi)) ",
     }.get(variant, "")
     decl = f"int ({attr}*hook)(int)"
-    (folder / "api.h").write_text(f"extern {decl};\n")
+    (folder / "api.h").write_text(f"extern {decl};\n", encoding="utf-8")
     body = "value + 0" if variant == "control" else "value"
     (folder / "api.c").write_text(
         '#include "api.h"\n'
         f"static {attr}int invoke(int value) {{ return {body}; }}\n"
-        f"{decl} = invoke;\n"
+        f"{decl} = invoke;\n",
+        encoding="utf-8",
     )
     subprocess.run(
         [cc, "-shared", "-fPIC", "-s", "api.c", "-o", "libbridge.so"],
@@ -387,13 +388,15 @@ def _build_bit_field(folder: Path, variant: str, cc: str) -> str:
     fields = ("right", "left") if variant == "field_order" else ("left", "right")
     members = " ".join(f"unsigned int {field} : 8;" for field in fields)
     (folder / "api.h").write_text(
-        f"struct Packet {{ {members} }};\nint read_left(const struct Packet *);\n"
+        f"struct Packet {{ {members} }};\nint read_left(const struct Packet *);\n",
+        encoding="utf-8",
     )
     body = "0 + packet->left" if variant == "control" else "packet->left"
     (folder / "api.c").write_text(
         '#include "api.h"\n'
         '_Static_assert(sizeof(struct Packet) == 4, "unchanged aggregate size");\n'
-        f"int read_left(const struct Packet *packet) {{ return {body}; }}\n"
+        f"int read_left(const struct Packet *packet) {{ return {body}; }}\n",
+        encoding="utf-8",
     )
     subprocess.run(
         [
@@ -418,16 +421,20 @@ def _build_dependency(folder: Path, variant: str, cxx: str) -> str:
         "int right; int left;" if variant == "field_order" else "int left; int right;"
     )
     (folder / "dependency" / "packet.h").write_text(
-        f"#pragma once\nstruct Packet {{ {fields} }};\n"
+        f"#pragma once\nstruct Packet {{ {fields} }};\n", encoding="utf-8"
     )
     (folder / "dependency" / "codec.h").write_text(
         '#include "packet.h"\n'
-        + _C_LINKAGE % "int codec_read(const struct Packet *packet);\n"
+        + _C_LINKAGE % "int codec_read(const struct Packet *packet);\n",
+        encoding="utf-8",
     )
-    (folder / "dependency" / "bias.h").write_text(_C_LINKAGE % "int bias(void);\n")
+    (folder / "dependency" / "bias.h").write_text(
+        _C_LINKAGE % "int bias(void);\n", encoding="utf-8"
+    )
     (folder / "api.h").write_text(
         '#include "dependency/packet.h"\n'
-        + _C_LINKAGE % "int read_left(const struct Packet *packet);"
+        + _C_LINKAGE % "int read_left(const struct Packet *packet);",
+        encoding="utf-8",
     )
     private_field = "long extra;" if variant == "private_layout" else ""
     (folder / "codec.cpp").write_text(
@@ -436,17 +443,20 @@ def _build_dependency(folder: Path, variant: str, cxx: str) -> str:
         f"namespace {{ struct State {{ int bias; {private_field} }}; }}\n"
         '__attribute__((visibility("default"))) '
         "int codec_read(const struct Packet *packet) {\n"
-        "    State state{bias()}; return packet->left + state.bias;\n}\n"
+        "    State state{bias()}; return packet->left + state.bias;\n}\n",
+        encoding="utf-8",
     )
     (folder / "bias.cpp").write_text(
         '#include "dependency/bias.h"\n'
-        '__attribute__((visibility("default"))) int bias(void) { return 0; }\n'
+        '__attribute__((visibility("default"))) int bias(void) { return 0; }\n',
+        encoding="utf-8",
     )
     (folder / "bridge.cpp").write_text(
         '#include "api.h"\n'
         '#include "dependency/codec.h"\n'
         '__attribute__((visibility("default"))) '
-        "int read_left(const struct Packet *packet) { return codec_read(packet); }\n"
+        "int read_left(const struct Packet *packet) { return codec_read(packet); }\n",
+        encoding="utf-8",
     )
     build = [cxx, "-shared", "-fPIC", "-fvisibility=hidden", "-s"]
     rpath = "-Wl,-rpath,$ORIGIN"
@@ -462,7 +472,9 @@ def _build_dependency(folder: Path, variant: str, cxx: str) -> str:
 def _build_go(folder: Path, variant: str, cc: str, go: str) -> str:
     c_type = "long long" if variant == "argument_width" else "int"
     go_type = "C.longlong" if variant == "argument_width" else "C.int"
-    (folder / "api.h").write_text(f"int bridge_value({c_type} value);\n")
+    (folder / "api.h").write_text(
+        f"int bridge_value({c_type} value);\n", encoding="utf-8"
+    )
     extra = "count uint64" if variant == "private_layout" else ""
     (folder / "bridge.go").write_text(
         "package main\n"
@@ -473,10 +485,11 @@ def _build_go(folder: Path, variant: str, cc: str, go: str) -> str:
         f"func bridge_value(value {go_type}) C.int {{\n"
         "    item := state{marker: 17}\n"
         "    if value != -1 { return 29 }; return item.marker\n}\n"
-        "func main() {}\n"
+        "func main() {}\n",
+        encoding="utf-8",
     )
     export_map = folder / "exports.map"
-    export_map.write_text("{ global: bridge_value; local: *; };\n")
+    export_map.write_text("{ global: bridge_value; local: *; };\n", encoding="utf-8")
     subprocess.run(
         [
             go,
@@ -498,7 +511,9 @@ def _build_go(folder: Path, variant: str, cc: str, go: str) -> str:
         check=True,
     )
     # The compiler rejects a facade declaration that disagrees with cgo's export.
-    (folder / "verify.c").write_text('#include "libbridge.h"\n#include "api.h"\n')
+    (folder / "verify.c").write_text(
+        '#include "libbridge.h"\n#include "api.h"\n', encoding="utf-8"
+    )
     subprocess.run([cc, "-fsyntax-only", "verify.c"], cwd=folder, check=True)
     return _GO_CLIENT
 
@@ -607,7 +622,7 @@ def _check_report(
         f"json={report}",
         expected={"BREAKING": 4, "API_BREAK": 2}.get(verdict, 0),
     )
-    data = json.loads(report.read_text())
+    data = json.loads(report.read_text(encoding="utf-8"))
     changes = {(row["kind"], row["symbol"]) for row in data["changes"]}
     if data["verdict"] != verdict or required - changes or (not required and changes):
         raise ValueError(f"{report}: {data['verdict']}, {sorted(changes)}")
@@ -1037,7 +1052,9 @@ def _run_family(
         folder.mkdir(parents=True, exist_ok=True)
         client, lowering = _build_case(folder, family, variant, cc, cxx, go)
         if variant == "old":
-            (folder / "client.c").write_text('#include "api.h"\n' + client)
+            (folder / "client.c").write_text(
+                '#include "api.h"\n' + client, encoding="utf-8"
+            )
             libraries = (
                 ["-pthread", "-ldl"] if family in _TLS_FAMILIES else ["-L.", "-lbridge"]
             )
@@ -1168,7 +1185,7 @@ def run(
         },
         "cases": rows,
     }
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     return receipt
 
 

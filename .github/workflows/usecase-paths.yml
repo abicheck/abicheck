@@ -20,6 +20,8 @@ name: Use-case paths
 
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     paths:
       - 'abicheck/**'
@@ -48,7 +50,7 @@ permissions:
 
 jobs:
   pr-diff:
-    if: github.event_name == 'pull_request'
+    if: github.event.action != 'closed' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

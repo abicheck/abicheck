@@ -1118,7 +1118,8 @@ class TestUnresolvedTypeEdges:
         # `ns::Alias` names the typedef by suffix while the walk reaches only
         # the unrelated global record `Alias`, so `Victim` -- what the
         # typedef actually targets -- was never walked yet exclusion stayed
-        # provable. Both sides are now bound to node identities.
+        # provable. Both sides are now bound to node identities. The walk also
+        # follows the alias by its leaf; the edge itself stays unresolved.
         snap = AbiSnapshot(
             library="l",
             version="1",
@@ -1128,7 +1129,7 @@ class TestUnresolvedTypeEdges:
             elf=ElfMetadata(symbols=[ElfSymbol(name="api")]),
         )
         surf = compute_export_surface(snap)
-        assert "Victim" not in surf.export_types
+        assert "Victim" in surf.export_types
         assert surf.unresolved_type_edges == frozenset({"ns::Alias"})
         assert not surf.exclusion_is_provable
 
@@ -1159,13 +1160,12 @@ class TestUnresolvedTypeEdges:
             {"ns::Missing"}
         )
 
-    def test_a_spelling_the_walk_cannot_follow_is_an_unresolved_edge(self) -> None:
-        # Naming a known node is not enough -- the closure has to have been
-        # able to *follow* the edge (Codex review). A typedef is looked up by
-        # exact key only, with no spelling tolerance, so a suffix spelling of
-        # a qualified alias key names something real that the walk never
-        # reaches: `Victim` stays outside `export_types`, and treating the
-        # edge as resolved let a change to it be proven out of contract.
+    def test_a_suffix_spelling_is_followed_but_stays_unresolved(self) -> None:
+        # A suffix spelling of a scoped alias key names something real. The
+        # walk follows it by leaf, so `Victim` enters the closure (DWARF spells
+        # every scoped alias by its leaf), but a leaf match is not proof of
+        # identity: the edge stays unresolved and nothing may be proven out of
+        # contract on the strength of it.
         snap = AbiSnapshot(
             library="l",
             version="1",
@@ -1175,7 +1175,7 @@ class TestUnresolvedTypeEdges:
             elf=ElfMetadata(symbols=[ElfSymbol(name="api")]),
         )
         surf = compute_export_surface(snap)
-        assert "Victim" not in surf.export_types
+        assert "Victim" in surf.export_types
         assert surf.unresolved_type_edges == frozenset({"ns::Alias"})
         assert not surf.exclusion_is_provable
 

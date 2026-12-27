@@ -286,7 +286,7 @@ SYMBOL_FACTS: list[FactDefinition] = [
         reportable=True,
         lifecycle=FactLifecycle.CONSUMED,
         consumed_by=("abicheck.compare.function_constexpr:constexpr_removals",),
-        notes="Explicit non-immediate function in the Clang AST, also available through the CastXML semantics join.",
+        notes="Whether a constant expression may call it: constexpr or consteval in the Clang AST, also available through the CastXML semantics join.",
     ),
     _E(
         owner="Function",

@@ -40,7 +40,7 @@ from .model.fact import Fact
 from .model.identity import EntityId
 from .model.inline_reach import InlineReach, merge_inline_reach
 from .model.semantic_ir import SemanticIR
-from .model.source_name_table import merge_disagreeing
+from .model.source_name_table import merge_disagreeing, merged_canonical_types
 from .model.template_default_table import TemplateDefaults
 
 
@@ -112,6 +112,8 @@ class TuFragment:
     public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
+    #: Declaration slot -> its type with every alias resolved.
+    resolved_slot_types: dict[str, str] | None = field(default=None, kw_only=True)
     std_reexports: dict[str, str] | None = None
     extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
 
@@ -174,6 +176,7 @@ class MergedTuFragments:
     public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
+    resolved_slot_types: dict[str, str] | None = field(default=None, kw_only=True)
     #: Union of the TUs' tables (:func:`merged_std_reexports`): None when any TU
     #: is unmodelled or two TUs bind one name to different targets.
     std_reexports: dict[str, str] | None = None
@@ -246,9 +249,38 @@ def merge_public_tables(
     return dict(sorted(merged.items())) if seen else None
 
 
+def merge_agreeing_rows(
+    tables: Iterable[dict[str, str] | None],
+) -> dict[str, str] | None:
+    """The rows on which every table naming them agrees; ``None`` when a table
+    was not collected. Each row stands alone, so one conflict costs one row."""
+    merged: dict[str, str] = {}
+    conflicts: set[str] = set()
+    for table in tables:
+        if table is None:
+            return None
+        for key, value in table.items():
+            if merged.setdefault(key, value) != value:
+                conflicts.add(key)
+    return {key: merged[key] for key in sorted(merged) if key not in conflicts}
+
+
+def carried_tables(source: object) -> dict[str, Any]:
+    """The tables a header result takes from *source* unchanged."""
+    return {
+        name: getattr(source, name)
+        for name in ("lambda_call_static", "lambda_call_kinds", "resolved_slot_types")
+    }
+
+
 def merged_header_tables(fragments: Sequence[TuFragment]) -> dict[str, Any]:
     """Merge per-TU public header evidence with each table's completeness rule."""
     return {
+        "resolved_slot_types": merge_agreeing_rows(
+            t.resolved_slot_types for t in fragments
+        )
+        if fragments
+        else None,
         "cxx_concept_constraints": merge_public_tables(
             t.cxx_concept_constraints for t in fragments
         ),
@@ -256,7 +288,8 @@ def merged_header_tables(fragments: Sequence[TuFragment]) -> dict[str, Any]:
             t.cxx_deduction_guides for t in fragments
         ),
         "cxx_source_names": merge_public_tables(
-            (t.cxx_source_names for t in fragments), merge_disagreeing
+            merged_canonical_types(t.cxx_source_names for t in fragments),
+            merge_disagreeing,
         ),
         "class_template_min_args": merge_public_tables(
             t.class_template_min_args for t in fragments

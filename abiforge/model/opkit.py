@@ -92,6 +92,9 @@ class EditOp:
     # (a non-x86 target, an older binutils); probed at run time the same way,
     # and a refusing host makes the cell unavailable, not a build failure.
     probe_flags: tuple[str, ...] = ()
+    # Syntax of the edited header that a compiler naming the right standard may
+    # still lack (``toolchains.FEATURE_PROBES``): the cell is a host gap there.
+    syntax: tuple[str, ...] = ()
     # (macro, predefined): the toolchain default the edit assumes, e.g.
     # ("__CET__", True) for an edit that turns CET off. Probed at run time; a
     # toolchain whose default differs leaves the binary unchanged, so the

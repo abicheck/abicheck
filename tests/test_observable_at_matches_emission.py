@@ -362,9 +362,11 @@ _HEADER_PAIRS = {
         "struct Impl { int x; };\nImpl* make(){ static Impl i{1}; return &i; }\nint use(Impl* p){ return p->x; }\n",
         "Impl* make(){ static Impl i{1}; return &i; }\nint use(Impl* p){ return p->x; }\n",
     ),
+    # Both types stay declared: a handle whose own tag is renamed is the same
+    # token to an old program, and only the lost tag is reported.
     "handle_type_changed": (
-        "struct HandleA;\ntypedef struct HandleA* Handle;\nHandle make();\nint use(Handle h);\n",
-        "struct HandleB;\ntypedef struct HandleB* Handle;\nHandle make();\nint use(Handle h);\n",
+        "struct HandleA;\nstruct HandleB;\ntypedef struct HandleA* Handle;\nHandle make();\nint use(Handle h);\n",
+        "struct HandleA;\nstruct HandleB;\ntypedef struct HandleB* Handle;\nHandle make();\nint use(Handle h);\n",
         "struct HandleA { int x; };\nHandle make(){ static HandleA a{1}; return &a; }\nint use(Handle h){ return h->x; }\n",
         "struct HandleB { int x; };\nHandle make(){ static HandleB a{1}; return &a; }\nint use(Handle h){ return h->x; }\n",
     ),

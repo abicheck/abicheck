@@ -108,12 +108,16 @@ from .export_accounting import (
 )
 from .export_obligation_linkage import (
     inline_declared_symbols as inline_declared_symbols,
+    is_class_data_member,
     is_internal_object,
     is_static_member_symbol,
     owner_in_internal_namespace,
 )
 from .export_obligation_ownership import obligation_standing
-from .exported_not_public_finding import exported_not_public_finding
+from .exported_not_public_finding import (
+    coalesced_export_names,
+    exported_not_public_finding,
+)
 from .template_linkage import names_a_template_specialization
 
 #: Cross-check fact-schema version. Independent of every other buildsource
@@ -337,14 +341,10 @@ def _check_exported_not_public(  # noqa: ARG001 -- runner-table signature (snaps
 
     ctx = accounting_context(snapshot, frozenset(exported), admitted_template_map(snapshot))  # fmt: skip
 
-    # Account for *every* export with a precise reason so the report can state
-    # "100 % accounted": documented API and compiler artifacts are legitimate;
-    # each undocumented reason yields a finding whose message names the reason
-    # (an external-dependency leak reads very differently from an internal-
-    # namespace escape). ``account`` sums to len(exported). `account_export` is
-    # shared with the `*_elf_only` existence wording: the two never disagree.
+    # Shared with the `*_elf_only` wording. ``account`` sums to len(exported).
     account: Counter[str] = Counter()
     findings: list[Change] = []
+    coalesced = coalesced_export_names(snapshot)
     for sym in sorted(exported):
         decision = account_export(sym, ctx)
         account[decision.category] += 1
@@ -357,6 +357,7 @@ def _check_exported_not_public(  # noqa: ARG001 -- runner-table signature (snaps
                 decision.origin_lib,
                 decision.decl,
                 decision.hint,
+                coalesced=sym in coalesced,
             )
         )
 
@@ -1325,12 +1326,11 @@ def _origin_resolvable(snapshot: AbiSnapshot) -> bool:
 
 
 def _bare_name_exports(decl: Function | Variable) -> bool:
-    """Whether *decl* legitimately exports under its bare (un-mangled) name.
+    """Whether *decl* exports under its bare name.
 
-    Data (variables) and ``extern "C"`` functions do; a C++ function must carry a
-    real mangled symbol.
-    """
-    return isinstance(decl, Variable) or getattr(decl, "is_extern_c", False)
+    Data and ``extern "C"`` functions do, a C++ function or class member not."""
+    data = isinstance(decl, Variable) and not is_class_data_member(decl)
+    return data or getattr(decl, "is_extern_c", False)
 
 
 def _looks_mangled(decl: Function | Variable) -> bool:

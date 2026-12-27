@@ -150,7 +150,7 @@ def test_callback_witness_requires_a_proven_standard_temporary(
 @pytest.mark.integration
 @pytest.mark.parametrize("std", ["c++11", "c++17"])
 def test_abi_forge_callback_mutation_against_compiler(tmp_path: Path, std: str) -> None:
-    from abiforge.model.seeds import XCXX_SEED
+    from abiforge.model.seeds import CALLBACK_SEED
     from abiforge.operators import OP_BY_NAME
 
     compiler = shutil.which("g++")
@@ -161,7 +161,9 @@ def test_abi_forge_callback_mutation_against_compiler(tmp_path: Path, std: str) 
     source = tmp_path / "probe.cpp"
     for mutated in (False, True):
         header.write_text(
-            XCXX_SEED.render(edit.edit(XCXX_SEED.roles) if mutated else None)[0],
+            CALLBACK_SEED.render(edit.edit(CALLBACK_SEED.roles) if mutated else None)[
+                0
+            ],
             encoding="utf-8",
         )
         for call, ambiguous in (("{}", mutated), ("[] { return 7; }", False)):
@@ -183,7 +185,7 @@ def test_abi_forge_callback_mutation_against_compiler(tmp_path: Path, std: str) 
 @pytest.mark.integration
 @pytest.mark.parametrize("std", ["c++11", "c++17"])
 def test_abi_forge_empty_callback_behavior(tmp_path: Path, std: str) -> None:
-    from abiforge.model.seeds import SRC_SEED
+    from abiforge.model.seeds import CALLBACK_SEED
     from abiforge.operators import OP_BY_NAME
     from abiforge.run.consumers import CONSUMERS
 
@@ -192,9 +194,11 @@ def test_abi_forge_empty_callback_behavior(tmp_path: Path, std: str) -> None:
         pytest.skip("g++ not available")
     edit = OP_BY_NAME["src_empty_callback_wrapped"]
     consumer = tmp_path / "consumer.cpp"
-    consumer.write_text(CONSUMERS[SRC_SEED.name]["call"], encoding="utf-8")
+    consumer.write_text(CONSUMERS[CALLBACK_SEED.name]["call"], encoding="utf-8")
     for mutated, outcome in ((False, "skipped"), (True, "throws")):
-        header, source = SRC_SEED.render(edit.edit(SRC_SEED.roles) if mutated else None)
+        header, source = CALLBACK_SEED.render(
+            edit.edit(CALLBACK_SEED.roles) if mutated else None
+        )
         (tmp_path / "edit_seed.h").write_text(header, encoding="utf-8")
         library = tmp_path / "implementation.cpp"
         library.write_text(source, encoding="utf-8")

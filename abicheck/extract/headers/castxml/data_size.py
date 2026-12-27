@@ -559,13 +559,18 @@ def _sizes(
     empty = _is_empty(ctx, el)
     if empty:
         return 0, 0
-    if pod is None:
-        return _UNKNOWN
     if pod:
         return size, size
+    laid_out = _UNKNOWN if empty is None else _end_of_data(ctx, el)
+    # Without tail padding the two rules give one answer, POD or not.
+    return laid_out if pod is False or laid_out == (size, size) else _UNKNOWN
+
+
+def _end_of_data(
+    ctx: CastxmlParserContext, el: Element
+) -> tuple[int | None, int | None]:
+    """``(dsize, nvsize)`` of the non-empty class *el* if it is not POD."""
     if el.tag == "Union" or _has_virtual_base(ctx, el) is not False:
-        return _UNKNOWN
-    if empty is None:
         return _UNKNOWN
     # (lowest, highest) possible end of each subobject; the data size is
     # known only when the largest lower bound reaches every upper bound.

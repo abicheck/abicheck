@@ -33,10 +33,9 @@ class Step(Protocol):
 
 RunStep = Callable[..., dict[str, object]]
 
-#: Steps that get the machine to themselves, after the others: ``repo-facts``
-#: already runs one collector per core under a per-collector time limit, and
-#: the other two assert on measured time.
-ALONE = frozenset({"repo-facts", "complexity-bench", "slow-perf"})
+#: Steps that get the machine to themselves, after the others:
+#: they assert on measured time.
+ALONE = frozenset({"complexity-bench", "slow-perf"})
 
 
 def _run_apart(name: str, argv: Sequence[str], folder: Path) -> dict[str, object]:

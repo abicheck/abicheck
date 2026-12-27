@@ -15,7 +15,7 @@ _ID = re.compile(r"[A-Z]+[0-9]+(?:×[A-Z]+[0-9]+)*")
 def obligations(path: Path = MAP_FILE) -> dict[str, tuple[str, str]]:
     rows = {}
     active = False
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line.startswith("|"):
             active = False
             continue

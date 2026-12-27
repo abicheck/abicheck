@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: "17 5 * * 1"
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "abicheck/extract/packages.py"
       - "abicheck/cli_compare_release.py"
@@ -71,6 +73,7 @@ permissions:
 
 jobs:
   ubuntu-package-smoke:
+    if: github.event.action != 'closed'
     name: Ubuntu package and bundle smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 20

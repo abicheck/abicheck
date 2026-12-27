@@ -419,7 +419,7 @@ def clang_header_dump(
         agg_ext = ".cpp" if force_cpp else ".c"
     else:
         agg_ext = ".hpp" if force_cpp else ".h"
-    with tempfile.NamedTemporaryFile(suffix=agg_ext, mode="w", delete=False) as agg:
+    with tempfile.NamedTemporaryFile(suffix=agg_ext, delete=False) as agg:
         agg_path = Path(agg.name)
     active_headers = list(headers)
     module_input = clang_module_input(headers)

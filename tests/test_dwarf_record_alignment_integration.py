@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,10 @@ _TAGS = {name: "union" if name == "Either" else "struct" for name in _NAMES}
 def _build(
     home: Path, compiler: str, *flags: str
 ) -> tuple[AbiSnapshot, dict[str, int]]:
+    if sys.platform == "darwin":
+        pytest.skip("a dylib keeps its DWARF in a dSYM, not in the image read here")
+    if sys.platform == "win32" and compiler == "clang":
+        pytest.skip("this clang targets MSVC, which writes a PDB, not DWARF")
     if shutil.which(compiler) is None:
         pytest.skip(f"{compiler} is not installed")
     parameters = ", ".join(f"{_TAGS[n]} {n} *p{n}" for n in _NAMES)
@@ -81,7 +86,34 @@ def test_a_unit_packed_by_an_option_states_no_natural_alignment(tmp_path: Path) 
     snap, truth = _build(tmp_path, "gcc", "-gdwarf-5", "-fpack-struct=1")
     assert truth["Int"] == truth["Bits"] == 1
     assert snap.declarations.debug_layout is not None
-    for record in snap.declarations.types:
+    records = {t.name: t for t in snap.declarations.types}
+    # A MinGW DLL also holds the records of the C runtime linked into it.
+    for record in map(records.__getitem__, _NAMES):
         assert record.alignment_bits in (None, truth[record.name] * 8), record.name
         layout = snap.declarations.debug_layout.structs[record.name]
         assert layout.alignment in (0, truth[record.name]), record.name
+
+
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+@pytest.mark.parametrize(
+    ("options", "packed"),
+    [
+        (("-fpack-struct=1",), True),
+        (("-fno-pack-struct", "-fpack-struct"), True),
+        (("-fpack-struct=1", "-fno-pack-struct"), True),
+        (("-fpack-struct", "-fno-pack-struct"), False),
+        ((), False),
+    ],
+)
+def test_no_alignment_is_guessed_for_a_build_that_packs_records(
+    tmp_path: Path, compiler: str, options: tuple[str, ...], packed: bool
+) -> None:
+    """``Short`` fits its natural layout, so only the option says it is packed;
+    Clang's debug information never does."""
+    _, truth = _build(tmp_path, compiler, *options)
+    snapshot = dump(tmp_path / "librec.so", [], [], "1", "c", gcc_option_tokens=options)
+    records = {t.name: t.alignment_bits for t in snapshot.declarations.types}
+    assert truth["Short"] == (1 if packed else 2)
+    for name in _NAMES:
+        assert records[name] in (None, truth[name] * 8), name
+    assert (records["Short"] is None) == packed

@@ -165,9 +165,12 @@ TEMPLATE_OPERATORS: tuple[EditOp, ...] = (
         "unreached_template_helper_retyped",
         ("tm.unreached", _GATE),
         _unreached_retyped,
+        # ``int (*p)(int, int) = &detail::UnusedProbe<int>::value;`` stops
+        # compiling, and a public header declares the helper: a source break is
+        # right, a binary one is not.
         "the corresponding unused helper has no consumer linkage dependency",
         verdict_min="NO_CHANGE",
-        verdict_max="COMPATIBLE_WITH_RISK",
+        verdict_max="API_BREAK",
         contract="public",
         precondition=_has_inline_reach,
         touches=("tm.unreached",),

@@ -59,7 +59,7 @@ These findings use this data:
 | `build_option_reaches_public_symbol` | A new ABI-relevant option applies to sources of the target that exports the symbols |
 | `target_dependency_added` | A target links another target it did not link before |
 | `generated_file_dependency_unstable` | An object newly reads a generated file without depending on it |
-| `build_context_changed` | The optimization level, a code generation option with no ABI effect, or the CMake version or generator changed. Compatible |
+| `build_context_changed` | The optimization level, a code generation or link option with no ABI effect, or the CMake version or generator changed. Compatible |
 
 A finding that depends on something being absent from the old build needs a
 reply on both sides. With a reply only on the new side, it is not reported.
@@ -67,6 +67,38 @@ reply on both sides. With a reply only on the new side, it is not reported.
 Warnings, debug information, include paths and plain `-D` macros are not
 reported as build context changes. A macro that changes a public declaration
 shows in the declaration itself.
+
+How common options are read:
+
+| Options | Reported as |
+|---|---|
+| Intel `-xCORE-AVX512`, `-xHost`, `/QxCORE-AVX512` | The `-march=` they stand for: a risk, and the headers are parsed with it. `-xCORE-AVX512` equals `-march=skylake-avx512` |
+| Intel `-axCORE-AVX512`, `-fp-model`, `-qopt-*`; `-mtune=`, frame pointer options | Compatible change |
+| `-fast` | `-march=native` and `-flto`, as `icpx` defines it |
+| `-fopenmp`, `-qopenmp`, `/openmp` | Compatible change. The headers are parsed with `_OPENMP` when every source that includes them uses it, so a type it changes is reported as such |
+| `-ipo`, `/GL` | The same as `-flto` |
+| `-static-libstdc++`, `-static-libgcc`, `-static-intel`, `--exclude-libs`, `--gc-sections`, `-z now` | Compatible change, `link-option:` in the report |
+| `-Bsymbolic`, `-Bsymbolic-functions` | A risk: a consumer can no longer replace the library's own calls |
+| `/guard:cf`, `/Qspectre`, `/fp:`, `/volatile:`, `/GS`; linker `/LTCG`, `/GUARD:CF`, `/DYNAMICBASE`, `/NXCOMPAT`, `/CETCOMPAT` | Compatible change |
+
+Link options come from a recorded link command (`link.txt`, `ninja -t compdb`,
+the File API) or from a command that compiles and links in one step.
+
+Sources that include one header can be built for different processors, as with
+a kernel per instruction set. The headers are then parsed without a processor
+option, and a warning says so. If a public header itself tests a macro such as
+`__AVX512F__`, no single parse is right and the dump stops: use
+`--compile-db-filter` to choose the sources.
+
+A processor newer than the compiler that reads the headers is replaced by the
+closest one it knows, with a warning.
+
+A snapshot made by an older release did not read Intel's `-x` options or OpenMP.
+Dump it again if your headers test `__AVX512F__` or `_OPENMP`. For the processor
+the report says so with `header_parse_context_drift`.
+
+A type that depends on `__AVX512F__` or a `-D` macro is compared correctly only
+with build data. Without it both sides are parsed with the same default macros.
 
 `header_parse_context_drift` means abicheck parsed the headers without the
 build's ABI-relevant flags. A compile database always supplies flags. A Bazel

@@ -17,11 +17,12 @@ from .c_typeof_probe import record_c_typeof_declarators
 from .c_union_transport_probe import record_c_union_arguments
 from .cxx_deleted_transport import record_deleted_arguments
 from .i386_transport import record_i386_calls
-from .literal_constant_probe import record_literal_values
+from .literal_constant_probe import VALUES_KEY, record_literal_values
 from .macro_probe import record_integer_macros
 from .module_import_targets import record_import_targets
 from .noexcept_observations import record_noexcept_values
 from .template_base_probe import record_template_base_witnesses
+from .template_default_values import bind_default_constants
 
 
 def record_header_probes(
@@ -40,18 +41,23 @@ def record_header_probes(
     if carries_superseded_ast(root):
         return
     if (
-        pruning_roots
-        and ordinary_driver
+        ordinary_driver
         and manifest is not None
         and clang_module_input(headers) is None
         and not is_adaptivecpp_driver(clang_bin)
     ):
-        record_integer_macros(root, headers, command, manifest)
+        record_integer_macros(
+            root, headers, command, manifest, integers=bool(pruning_roots)
+        )
     if not force_cpp:
         if ordinary_driver:
             record_c_typeof_declarators(root, headers, command, run_ast, manifest)
             record_c_target_vector_widths(root, headers, command, run_ast, manifest)
             record_c_union_arguments(root, headers, command, manifest)
+            if manifest is not None:
+                record_literal_values(
+                    root, headers, command, run_ast, manifest, cxx=False
+                )
             record_i386_calls(root, headers, command, manifest)
         return
     ordinary_manifest = manifest if ordinary_driver else None
@@ -59,6 +65,7 @@ def record_header_probes(
     if ordinary_manifest is None:
         return
     record_literal_values(root, headers, command, run_ast, ordinary_manifest)
+    bind_default_constants(root, root.get(VALUES_KEY) or {})
     record_import_targets(root, headers, command, run_ast, ordinary_manifest)
     if clang_module_input(headers) is None and not is_adaptivecpp_driver(clang_bin):
         record_deleted_arguments(root, headers, command, ordinary_manifest)

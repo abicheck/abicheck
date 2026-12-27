@@ -70,6 +70,11 @@ HEADER_QUALIFIER_BUG_CLASSES = (
             "tests/test_api_names_integration.py",
             "tests/test_public_macro_definitions.py",
             "tests/test_header_body_change.py",
+            "tests/test_template_contract_integration.py",
+            "tests/unit/compare/test_template_head_losses.py",
+            "tests/test_name_scopes_integration.py",
+            "tests/unit/compare/test_source_scopes.py",
+            "tests/unit/policy/test_unused_private_members.py",
         ),
         public_surfaces=("cli",),
         axes={
@@ -83,6 +88,10 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "template parameter list, specialization and body",
                 "explicit instantiation declaration",
                 "lambda call operator",
+                "entity moved to another scope with its old name kept or lost",
+                "nested type access",
+                "private member no consumer refers to",
+                "literal operator",
                 "attribute",
                 "friend",
                 "inline namespace",
@@ -91,6 +100,30 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "object-like and function-like macro",
                 "inline, constexpr, static and member function body",
             ),
+        },
+    ),
+    BugClass(
+        id="extraction.language_guessed_per_side",
+        invariant=(
+            "Without a declared language, two releases whose headers can be "
+            "read again are read in one: the "
+            "report equals the one with compile.lang: c++ declared, whichever "
+            "release's headers show C++. A library that exports a declared "
+            "function under its plain name stays C, and a stored snapshot read "
+            "as C proves neither a linkage nor the absence of implicit members; it "
+            "cannot be read again, so a change only C++ shows can stay unseen."
+        ),
+        fixed_by=(2441,),
+        seed_tests=(
+            "tests/test_common_header_language.py",
+            "tests/unit/workflows/test_common_language.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("castxml", "clang"),
+            "direction": ("gains", "loses"),
+            "edit": ("noexcept", "class", "constructor", "destructor", "parameter"),
+            "operands": ("live", "stored", "mixed"),
         },
     ),
     BugClass(
@@ -104,6 +137,7 @@ HEADER_QUALIFIER_BUG_CLASSES = (
         fixed_by=(2408,),
         seed_tests=(
             "tests/test_cxx_abi_rules_integration.py",
+            "tests/test_implicit_member_offers.py",
             "tests/test_trivial_copy_use.py",
             "tests/test_aggregate_initialization.py",
         ),
@@ -120,6 +154,29 @@ HEADER_QUALIFIER_BUG_CLASSES = (
                 "delete[]",
             ),
             "oracle": ("client compile", "allocation size", "old client run"),
+            "edit": ("spelling", "first use", "inline namespace", "other member"),
+        },
+    ),
+    BugClass(
+        id="scoping.dependency_usage_read_as_declaration",
+        invariant=(
+            "A snapshot keeps a dependency's type, typedef or instantiation "
+            "while the library uses it, so its presence and completeness are "
+            "usage facts. A dependency name one side does not use was not "
+            "removed or added, and one it only names was not measured. The "
+            "same edit on a name the library declares keeps its finding."
+        ),
+        # The issue the presence rule for a system class template began with.
+        fixed_by=(1661,),
+        seed_tests=(
+            "tests/test_dependency_presence.py",
+            "tests/test_dependency_presence_integration.py",
+        ),
+        public_surfaces=("cli",),
+        axes={
+            "frontend": ("castxml", "clang"),
+            "entity": ("record", "enum", "typedef", "specialization", "export"),
+            "origin": ("system", "public", "private", "generated", "unknown"),
         },
     ),
 )

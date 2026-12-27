@@ -473,3 +473,29 @@ calling convention and pointer-to-member options; `-fchar8_t`, `-faligned-new`,
 `-fsized-deallocation`, whose default follows the language standard. An older
 baseline lacks them in its options, so they are looked up in its recorded
 commands before a change is reported.
+
+**D9: one meaning, one option.** Intel's `-x<code>` and `/Qx<code>` are recorded as
+the `-march=` they equal, so a spelling change is no finding and the header parse,
+which knows no Intel option, sees the right macros. The last CPU option wins.
+`-fopenmp` and its Intel and MSVC spellings are a compatible change. The header
+parse gets the `_OPENMP` macro, because a public header can test it, and not the
+option, because Clang rejects some pragmas that GCC accepts. `-mtune=`,
+frame-pointer and other scheduling options are `BUILD_CONTEXT_CHANGED`; they were
+reported as ABI-relevant only because they share the `-m`/`-f` capture.
+
+**D9: options set per file.** Sources that include one header may disagree on
+link-time optimization, tuning, OpenMP and the processor without making the header
+ambiguous. The first two declare nothing. With different processors the header is
+parsed for none, with a warning, unless it tests a processor macro itself: then the
+disagreement is still refused. OpenMP counts only when every such source has it.
+
+**D9: an older capture.** Options are read again from the commands a stored side
+recorded, so a release that learns an option reports no change for an old baseline.
+A side whose headers were parsed without the processor its commands name gets
+`header_parse_context_drift`.
+
+**D9: link options.** Options of the command that links the library are compared
+per library. `-Bsymbolic*` is a risk, because it decides whether a consumer can
+interpose a symbol. The rest are `BUILD_CONTEXT_CHANGED`. An option equal to the
+linker's default compares equal to an omitted one, and a side without a recorded
+link command establishes nothing.

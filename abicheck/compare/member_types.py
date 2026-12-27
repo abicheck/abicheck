@@ -23,10 +23,12 @@ from typing import TYPE_CHECKING, Protocol
 
 from ..model import canonicalize_type_name
 from ..model.abi_fundamental import Indirection
+from ..model.aggregate_spelling import UNNAMED_ENUM, parse_aggregate
 from ..model.c_array_declarators import fixed_array
 from ..model.entities import TypeField
 from ..model.execution_cache import memoized_property
 from ..model.fundamental_type import CV_QUALIFIER_TOKENS, FUNDAMENTAL_KEYWORDS
+from .nameless_spelling import is_nameless
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -233,11 +235,7 @@ class _Owners:
     def _same_shape(
         self, old: EmbeddedAggregate, new: EmbeddedAggregate, starts: list[int | None]
     ) -> bool:
-        if old.kind != new.kind or [m.name for m in old.members] != [
-            m.name for m in new.members
-        ]:
-            return False
-        if not all(map(self.types.same, old.members, new.members)):
+        if not self.types.same_members(old, new):
             return False
         # Every member of a union starts at its first byte. One of a struct may
         # be aligned further than its type asks for.
@@ -254,6 +252,7 @@ class MemberTypes:
     """The proof for members of two snapshots, or of two records in them."""
 
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
+        self.snapshots = old, new
         self.old, self.new = _Side(old), _Side(new)
 
     def within(self, before: RecordType, after: RecordType) -> SameType:
@@ -264,6 +263,11 @@ class MemberTypes:
     def same(self, old: Member, new: Member) -> bool:
         if not same_spelling(old, new):
             return False
+        shapes = parse_aggregate(old.type), parse_aggregate(new.type)
+        if shapes[0] is not None and shapes[1] is not None:
+            # A nested unnamed record is written out by its members.
+            (was, outside), (now, still) = shapes[0], shapes[1]
+            return outside == still and self.same_members(was, now)
         facts = type_abi(old), type_abi(new)
         if None not in facts and facts[0] != facts[1]:
             return False
@@ -283,14 +287,21 @@ class MemberTypes:
         resolved = before if before and before == after else ()
         return self._names_agree(old.type, new.type, resolved, _DEPTH)
 
+    def same_members(self, old: EmbeddedAggregate, new: EmbeddedAggregate) -> bool:
+        """Whether two unnamed records declare the same members in order."""
+        return (
+            old.kind == new.kind
+            and [m.name for m in old.members] == [m.name for m in new.members]
+            and all(map(self.same, old.members, new.members))
+        )
+
     def _names_agree(
         self, old: str, new: str, resolved: Sequence[str], depth: int
     ) -> bool:
-        # An unnamed record or a type no producer spelled proves nothing.
-        if (
-            not depth
-            or "unnamed" in old + new
-            or not (old.partition("[")[0].strip() and new.partition("[")[0].strip())
+        # A type no producer had a name for proves nothing.
+        # The constants of an unnamed enum are compared on their own.
+        if not depth or any(
+            is_nameless(text.replace(UNNAMED_ENUM, "enum")) for text in (old, new)
         ):
             return False
         names = _type_names(old), _type_names(new)

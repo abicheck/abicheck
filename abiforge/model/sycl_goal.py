@@ -11,7 +11,7 @@ first. The goal: for every cell of ``model.sycl_space``,
   (``castxml``, ``clang``).
 
 ``run/sycl_host_slots.py --write`` records the lanes. A cell that a lane lists
-as ``known`` is a recorded false positive and does not count as covered.
+as ``known`` does not count as covered; no lane lists one.
 ``tests/test_sycl_surface_goal.py`` holds the numbers: they may only grow.
 """
 
@@ -90,5 +90,53 @@ def table() -> str:
     return "\n".join(lines)
 
 
+#: How each lane of the signature-edit space counts: whole clients, or cells.
+EVOLUTION_LANES = {
+    "clients": "clients",
+    "sdk": "clients",
+    "castxml": "cells",
+    "clang": "cells",
+}
+
+
+def evolution() -> dict[str, dict[str, Any]]:
+    """The recorded lanes of ``run/sycl_evolution.py``, by shape of function."""
+    rows: dict[str, dict[str, Any]] = json.loads(
+        (RECEIPTS / "evolution.json").read_text()
+    )
+    return rows
+
+
+def evolution_totals(lane: str) -> tuple[int, int]:
+    """``(covered, all)`` of a signature-edit lane."""
+    rows = [row[lane] for row in evolution().values()]
+    unit = EVOLUTION_LANES[lane]
+    return sum(row["agree"] for row in rows), sum(row[unit] for row in rows)
+
+
+def evolution_table() -> str:
+    """The signature edits: a part of its own, beside :func:`table`."""
+    rows = evolution()
+    lines = [
+        "| Function | Cells | Clients | " + " | ".join(EVOLUTION_LANES) + " |",
+        "|---|---:|---:|" + "---:|" * len(EVOLUTION_LANES),
+    ]
+    for shape, row in rows.items():
+        agree = " | ".join(str(row[lane]["agree"]) for lane in EVOLUTION_LANES)
+        lines.append(
+            f"| {shape} | {row['castxml']['cells']} | {row['clients']['clients']} "
+            f"| {agree} |"
+        )
+    counts = [evolution_totals(lane) for lane in EVOLUTION_LANES]
+    lines.append(
+        f"| **All** | {counts[2][1]} | {counts[0][1]} | "
+        + " | ".join(_percent(covered / whole) for covered, whole in counts)
+        + " |"
+    )
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     print(table())
+    print()
+    print(evolution_table())

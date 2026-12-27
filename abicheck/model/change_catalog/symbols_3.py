@@ -94,15 +94,6 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_H,),
     ),
     _E(
-        "template_parameter_list_changed",
-        _A,
-        impact="A class or alias template lost a parameter, or a parameter became another kind (type, constant or template). Source that writes the old argument list no longer compiles. An exported function that names a specialization also changes its symbol, which is reported on that symbol.",
-        entity=_ENT.TYPE,
-        contract_subject=_CS.DECLARATION,
-        operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
-    ),
-    _E(
         "variable_template_pattern_changed",
         _R,
         impact="A variable template specialization now selects a different partial specialization. Its initializer or type may behave differently for that template argument list.",
@@ -575,6 +566,18 @@ SYMBOLS_ENTRIES_3: list[ChangeKindMeta] = [
         operation=_OP.ADDED,
         observable_at=(_OBS_B,),
         relations=KindRelations(variant_of="var_added"),
+    ),
+    _E(
+        "symbol_rebound",
+        _B,
+        impact="A symbol that stays exported is the linker name of a different "
+        "declaration now (its `asm` label changed). A caller built against the "
+        "old header asks for one function or object and reaches the other.",
+        description_template="Symbol {symbol} was the linker name of {old} and is the linker name of {new} now",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "func_removed_elf_only",

@@ -481,7 +481,7 @@ def _finish_native_snapshot(
         else includes
     )
     snap = _apply_native_provenance(
-        snap, public_headers, public_header_dirs, _public_dirs
+        snap, public_headers, public_header_dirs, _public_dirs, headers
     )
     try_attach_python_ext_metadata(snap)
     try_attach_python_api_surface(snap)
@@ -527,6 +527,7 @@ def _apply_native_provenance(
     public_headers: list[Path] | None,
     public_header_dirs: list[Path] | None,
     include_search_dirs: list[Path] | None = None,
+    parsed_headers: list[Path] | None = None,
 ) -> AbiSnapshot:
     """Tag declaration provenance on a PE/Mach-O snapshot (ADR-024 Phase 1).
 
@@ -547,6 +548,7 @@ def _apply_native_provenance(
         public_headers,
         public_header_dirs,
         include_search_dirs=include_search_dirs,
+        parsed_headers=parsed_headers,
     )
 
 

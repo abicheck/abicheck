@@ -24,7 +24,6 @@ the live ``clang -ast-dump=json`` run live in the integration lane
 from __future__ import annotations
 
 import shutil
-import time
 from pathlib import Path
 from typing import Any
 from xml.etree.ElementTree import Element
@@ -4165,7 +4164,7 @@ def test_parse_clang_ast_result_swallows_cache_write_failure(
 
 
 def test_parse_clang_ast_result_rechecks_deadline_after_json_load(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, clock, tmp_path: Path
 ) -> None:
     # CodeRabbit review (PR #591): json.load() on a multi-GB AST can itself
     # consume the remaining budget; the existing pre-load deadline.check()
@@ -4180,7 +4179,7 @@ def test_parse_clang_ast_result_rechecks_deadline_after_json_load(
     real_json_load = dumper_clang_errors.json.load
 
     def _slow_load(fh):
-        time.sleep(0.05)
+        clock.advance(0.05)
         return real_json_load(fh)
 
     monkeypatch.setattr(dumper_clang_errors.json, "load", _slow_load)
@@ -4190,7 +4189,7 @@ def test_parse_clang_ast_result_rechecks_deadline_after_json_load(
 
 
 def test_parse_clang_ast_result_rechecks_deadline_after_cache_copy(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, clock, tmp_path: Path
 ) -> None:
     # CodeRabbit review (PR #591): the cache publish (CompactedAst.publish) can
     # also consume the remaining budget on a huge AST; re-check once more
@@ -4203,7 +4202,7 @@ def test_parse_clang_ast_result_rechecks_deadline_after_cache_copy(
     result = _fake_proc(stdout="", stderr="", returncode=0)
 
     def _slow_copy(_self, _cached):
-        time.sleep(0.05)
+        clock.advance(0.05)
 
     monkeypatch.setattr(dumper_clang_errors.CompactedAst, "publish", _slow_copy)
     with dumper_clang_errors.deadline.deadline_scope(0.03):
@@ -5044,14 +5043,14 @@ def test_node_helpers_on_non_dict_and_missing_loc() -> None:
 
 
 def test_canonical_expr_and_typedef_underlying_edges() -> None:
-    from abicheck.dumper_clang import _canonical_expr, _typedef_underlying
+    from abicheck.dumper_clang import _canonical_expr
+    from abicheck.extract.headers.clang.typedefs import typedef_underlying
 
     # A non-dict node is returned verbatim; a dict keeps type.qualType.
     assert _canonical_expr("leaf") == "leaf"
     out = _canonical_expr({"kind": "X", "type": {"qualType": "int"}, "inner": ["y"]})
     assert out == {"kind": "X", "type": "int", "inner": ["y"]}
-    # Typedef with a non-dict type → empty underlying.
-    assert _typedef_underlying({"type": None}) == ""
+    assert typedef_underlying({"type": None}) == ""  # a non-dict type
 
 
 def test_index_decl_id_qualified_names() -> None:

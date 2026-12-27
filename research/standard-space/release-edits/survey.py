@@ -19,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path
@@ -55,6 +56,8 @@ def headers(tree: Path, lib: dict) -> dict[str, Path]:
         for pattern in lib["globs"]:
             for p in sorted(root.glob(pattern)):
                 rel = str(p.relative_to(root))
+                if "*" in pattern.split("/")[0]:  # include/NAME-9.1/...: one name
+                    rel = re.sub(r"^([^/]*?)-\d+(\.\d+)*/", r"\1/", rel)
                 if p.is_file() and not re.search(
                     r"(^|/)(detail|details|impl|internal|private|test|tests)/", rel
                 ):
@@ -88,6 +91,7 @@ def scan(tree: Path, lib: dict, common: set[str], ci) -> dict:
     decls: dict[str, dict] = {}
     status = Counter()
     good = []
+    texts: dict[str, str] = {}
     for rel, path in headers(tree, lib).items():
         if rel not in common:
             continue
@@ -100,14 +104,54 @@ def scan(tree: Path, lib: dict, common: set[str], ci) -> dict:
         status["fatal" if fatal else "parsed"] += 1
         if not fatal:
             good.append(rel)
-            Walker(str(path), rel, ci, decls).run(unit.cursor)
-    return {"status": dict(status), "headers": good, "decls": decls}
+            walker = Walker(str(path), rel, ci, decls, tokens(unit, str(path), ci))
+            walker.run(unit.cursor)
+            texts[rel] = hashlib.sha256("\n".join(walker.spelled).encode()).hexdigest()[:16]
+    return {"status": dict(status), "headers": good, "decls": decls, "texts": texts,
+            "files": sorted(headers(tree, lib))}
+
+
+def tokens(unit, path: str, ci) -> list[tuple[int, str]]:
+    """The header's tokens without comments, each with its offset."""
+    file = unit.get_file(path)
+    whole = ci.SourceRange.from_locations(
+        ci.SourceLocation.from_offset(unit, file, 0),
+        ci.SourceLocation.from_offset(unit, file, Path(path).stat().st_size))
+    return [(t.extent.start.offset, t.spelling) for t in unit.get_tokens(extent=whole)
+            if t.kind != ci.TokenKind.COMMENT]
+
+
+def unplaced(fact):
+    """*fact* without the file and line clang names an unnamed type by."""
+    if isinstance(fact, str):
+        return re.sub(r"\((unnamed|anonymous)( \w+)? at [^)]*\)", r"(\1\2)", fact)
+    if isinstance(fact, dict):
+        return {k: unplaced(v) for k, v in fact.items()}
+    return [unplaced(v) for v in fact] if isinstance(fact, list) else fact
+
+
+#: What an attribute, or the macro a library gives one through, is about.
+ATTRIBUTES = {
+    "deprecat": "deprecated", "inline": "always_inline", "flatten": "always_inline",
+    "nonnull": "nonnull", "nodiscard": "warn_unused_result", "warn_unused": "warn_unused_result",
+    "must_use": "warn_unused_result", "unused": "unused", "sanitize": "no_sanitize",
+    "ubsan": "no_sanitize", "unavailable": "unavailable", "noreturn": "noreturn",
+    "printf": "format", "format": "format", "malloc": "malloc", "alloc_": "malloc",
+    "visib": "visibility", "export": "visibility", "_api": "visibility", "_dll": "visibility",
+    "packed": "packed", "align": "aligned", "abi_tag": "abi_tag", "asm": "asm",
+}
+
+
+def attribute_name(text: str) -> str:
+    low = text.lower()
+    return next((name for part, name in ATTRIBUTES.items() if part in low), "other")
 
 
 class Walker:
     """Collect the facts of every declaration written in one header."""
 
-    def __init__(self, path: str, rel: str, ci, out: dict) -> None:
+    def __init__(self, path: str, rel: str, ci, out: dict, toks: list[tuple[int, str]]) -> None:
+        self.offsets, self.spelled = [o for o, _ in toks], [t for _, t in toks]
         self.path, self.rel, self.k, self.ci, self.out = path, rel, ci.CursorKind, ci, out
         k = self.k
         self.records = {
@@ -128,23 +172,38 @@ class Walker:
 
     def run(self, root) -> None:
         for c in root.get_children():
-            loc = c.location.file
-            if loc is None or loc.name != self.path:
+            if not self.is_own(c):
                 continue
             if c.kind == self.k.MACRO_DEFINITION:
                 self.macro(c)
+            elif c.kind == self.k.INCLUSION_DIRECTIVE:
+                self.add("include", (), f"{self.rel}: {c.spelling}")
             else:
                 self.visit(c, (), "")
 
     def add(self, kind: str, scope: tuple, name: str, key: str = "", **facts) -> None:
         full = "::".join((*scope, name))
-        self.out.setdefault(f"{kind} {full}{key}", {"kind": kind, "name": full, "header": self.rel, **facts})
+        self.out.setdefault(f"{kind} {full}{key}", {"kind": kind, "name": full, "header": self.rel, **unplaced(facts)})
 
     def macro(self, c) -> None:
-        toks = [t.spelling for t in c.get_tokens()]
+        toks = self.words(c)
         if len(toks) > 1:  # a guard or an empty marker carries no value
             func = c.is_macro_function_like() if hasattr(c, "is_macro_function_like") else bool(self.ci.conf.lib.clang_Cursor_isMacroFunctionLike(c))
             self.add("macro", (), c.spelling, function_like=func, body=" ".join(toks[1:]))
+
+    def own_children(self, c):
+        """What a namespace or linkage block holds, but for what a header
+        included inside it declares."""
+        return (d for d in c.get_children() if self.is_own(d))
+
+    def is_own(self, c) -> bool:
+        """Written in this header, or by a macro it uses."""
+        lib, loc = self.ci.conf.lib, c.location
+        if lib.clang_Location_isFromMainFile(loc):
+            return True
+        if lib.clang_Location_isInSystemHeader(loc):
+            return False
+        return loc.file is not None and loc.file.name == self.path
 
     def visit(self, c, scope: tuple, access: str) -> None:
         k, kind = self.k, c.kind
@@ -153,10 +212,16 @@ class Walker:
             inner = scope if inline or not c.spelling else (*scope, c.spelling)
             if inline:
                 self.add("inline_namespace", scope, c.spelling)
-            for d in c.get_children():
+            for d in self.own_children(c):
                 self.visit(d, inner, "")
+        elif "deduction guide" in c.spelling:
+            self.add("deduction_guide", scope, self.text(c)[:200])
+        elif kind == k.USING_DIRECTIVE:
+            self.add("using_directive", scope, self.text(c))
+        elif kind == k.STATIC_ASSERT:
+            self.add("static_assert", scope, self.text(c)[:200])
         elif kind in (k.LINKAGE_SPEC, k.UNEXPOSED_DECL):
-            for d in c.get_children():
+            for d in self.own_children(c):
                 self.visit(d, scope, access)
         elif kind in self.records:
             self.record(c, scope, access)
@@ -180,9 +245,14 @@ class Walker:
         elif kind == k.FRIEND_DECL:
             self.add("friend", scope, self.text(c)[:120])
 
-    @staticmethod
-    def text(c) -> str:
-        return " ".join(t.spelling for t in c.get_tokens())
+    def words(self, c) -> list[str]:
+        """The tokens of one declaration, from the one reading of the file."""
+        extent = c.extent
+        return self.spelled[bisect_left(self.offsets, extent.start.offset)
+                            : bisect_left(self.offsets, extent.end.offset)]
+
+    def text(self, c) -> str:
+        return " ".join(self.words(c))
 
     def fnptr(self, t) -> bool:
         t = t.get_canonical()
@@ -194,7 +264,7 @@ class Walker:
         out = set()
         for d in c.get_children():
             if d.kind.is_attribute():
-                out.add(d.kind.name.lower() if d.kind != self.k.UNEXPOSED_ATTR else self.text(d)[:40] or "attribute")
+                out.add(d.kind.name.lower() if d.kind != self.k.UNEXPOSED_ATTR else attribute_name(self.text(d)))
         if c.availability == self.ci.AvailabilityKind.DEPRECATED:
             out.add("deprecated")
         return sorted(out)
@@ -208,17 +278,20 @@ class Walker:
                 text = self.text(d)
                 head, _, default = text.partition("=")
                 kind = d.kind.name.split("_")[1] + (" ..." if "..." in head else "")
-                out.append([kind, d.type.spelling if kind.startswith("NON") else "", default.strip()])
+                plain = {"typename", "class", "...", d.spelling, "template", "<", ">", ",", ""}
+                bound = "" if kind.startswith("NON") else " ".join(
+                    w for w in head.split() if w not in plain)
+                out.append([kind, d.type.spelling if kind.startswith("NON") else "", default.strip(), bound])
         return out
 
     def function(self, c, scope: tuple, access: str) -> None:
         k = self.k
         params = []
         head = []
-        for t in c.get_tokens():
-            if t.spelling == "{":
+        for t in self.words(c):
+            if t == "{":
                 break
-            head.append(t.spelling)
+            head.append(t)
         for p in (d for d in c.get_children() if d.kind == k.PARM_DECL):
             text = self.text(p)
             _, eq, default = text.partition("=")
@@ -242,7 +315,16 @@ class Walker:
             override="override" in head, final="final" in head,
             noexcept=" ".join(re.findall(r"noexcept(?: \( .*? \))?|throw \( \)", " ".join(head))),
             explicit="explicit" in head, constexpr="constexpr" in head or "consteval" in head,
-            inline="inline" in head, body="{" in [t.spelling for t in c.get_tokens()][len(head):len(head) + 1],
+            consteval="consteval" in head,
+            explicit_if=re.search(r"explicit \((.*?)\)", " ".join(head)) is not None,
+            deduced=c.result_type.spelling in ("auto", "decltype(auto)", "const auto", "auto &", "auto &&"),
+            object_parameter=re.search(r"\( this ", " ".join(head)) is not None,
+            asm_label=next((head[i + 2] for i, t in enumerate(head[:-2])
+                            if t in ("asm", "__asm__", "__asm")), ""),
+            constraint=self.constraint(head, c.spelling),
+            literal=c.spelling.startswith('operator""'),
+            specialization=head[:3] == ["template", "<", ">"],
+            inline="inline" in head, body="{" in self.words(c)[len(head):len(head) + 1],
             deleted=tail.endswith("= delete ;") or " ".join(head).endswith("= delete"),
             defaulted=" ".join(head).endswith("= default"),
             requires="requires" in head, access=access, attributes=self.attributes(c),
@@ -253,16 +335,32 @@ class Walker:
         key = f"({','.join(p[0] for p in params)}){cv}" + (f"<{len(facts['template'])}>" if template else "")
         self.add("function", scope, name, key, **facts)
 
+    @staticmethod
+    def constraint(head: list[str], name: str) -> str:
+        """The text of a requires-clause, before the name or after the parameters."""
+        if "requires" not in head:
+            return ""
+        rest = head[head.index("requires"):]
+        return " ".join(rest[:rest.index(name)] if name in rest else rest)
+
     def record(self, c, scope: tuple, access: str) -> None:
         k = self.k
         if not c.spelling or c.is_anonymous():
             return
         tag = self.records[c.kind]
+        # A specialization shares its primary template's name; its arguments tell them apart.
+        special = tag == "partial_specialization" or ("<" in c.displayname and tag != "class_template")
+        name = c.displayname if special else c.spelling
+        if special and tag != "partial_specialization":
+            words = self.text(c).split()[:4]
+            if words[:2] == ["extern", "template"] or (words[:1] == ["template"] and words[1:2] != ["<"]):
+                self.add("instantiation", scope, name, declared=words[0] == "extern")
+                return
         if not c.is_definition():
-            self.add("forward", scope, c.spelling, tag=tag)
+            self.add("forward", scope, name, tag=tag)
             return
         fields, bases, statics = [], [], []
-        inner = (*scope, c.spelling)
+        inner = (*scope, name)
         for d in c.get_children():
             acc = d.access_specifier.name.lower()
             if d.kind == k.FIELD_DECL:
@@ -284,11 +382,12 @@ class Walker:
             else:
                 self.visit(d, inner, acc)
         head = []
-        for t in c.get_tokens():
-            if t.spelling == "{":
+        for t in self.words(c):
+            if t == "{":
                 break
-            head.append(t.spelling)
-        self.add("record", scope, c.spelling, tag=tag, fields=fields, bases=bases, statics=statics,
+            head.append(t)
+        self.add("record", scope, name, tag="specialization" if special and tag != "partial_specialization" else tag,
+                 constraint=self.constraint(head, c.spelling), fields=fields, bases=bases, statics=statics,
                  final="final" in head, attributes=self.attributes(c), access=access,
                  template=self.template_parameters(c) if "template" in tag else None)
 
@@ -305,6 +404,7 @@ class Walker:
         head, _, init = text.partition("=")
         words = head.split()
         self.add("variable", scope, c.spelling, type=c.type.spelling, constexpr="constexpr" in words,
+                 constinit="constinit" in words,
                  inline="inline" in words, tls="thread_local" in words or "__thread" in words,
                  static="static" in words, extern="extern" in words, init=init.strip(),
                  member=bool(access), access=access, attributes=self.attributes(c),
@@ -369,6 +469,11 @@ def compare_function(o: dict, n: dict):
                  "variadic", "deleted", "defaulted", "requires"):
         if o[fact] != n[fact]:
             yield who, f"{fact}_{'added' if n[fact] else 'removed'}"
+    for fact in ("consteval", "explicit_if", "deduced", "object_parameter", "asm_label", "literal"):
+        if o[fact] != n[fact]:
+            yield who, f"{fact}_{'added' if not o[fact] else 'removed' if not n[fact] else 'changed'}"
+    if o["constraint"] != n["constraint"] and o["requires"] and n["requires"]:
+        yield who, "requires_changed"
     if o["ref"] != n["ref"]:
         yield who, "ref_qualifier_changed"
     if o["noexcept"] != n["noexcept"]:
@@ -402,6 +507,8 @@ def template_edits(o: list, n: list):
             yield "parameter_kind_changed"
         if a[2] != b[2]:
             yield "parameter_default_changed"
+        if a[3] != b[3]:
+            yield "parameter_constraint_" + ("added" if not a[3] else "removed" if not b[3] else "changed")
 
 
 def compare_record(o: dict, n: dict):
@@ -456,6 +563,9 @@ def compare_record(o: dict, n: dict):
                 yield who, "base_virtual_changed"
             if a[2] != b[2]:
                 yield who, "base_access_changed"
+    if o["constraint"] != n["constraint"]:
+        yield who, "requires_" + (
+            "added" if not o["constraint"] else "removed" if not n["constraint"] else "changed")
     if o["final"] != n["final"]:
         yield who, "final_added" if n["final"] else "final_removed"
     yield from ((who, e) for e in attribute_edits(o, n))
@@ -511,7 +621,7 @@ def compare_variable(o: dict, n: dict):
     who = "static_member" if o["member"] else "variable"
     if o["type"] != n["type"]:
         yield who, type_edit(o["type"], n["type"])
-    for fact in ("constexpr", "inline", "tls", "static", "extern"):
+    for fact in ("constexpr", "constinit", "inline", "tls", "static", "extern"):
         if o[fact] != n[fact]:
             yield who, f"{fact}_{'added' if n[fact] else 'removed'}"
     if o["init"] != n["init"]:
@@ -555,6 +665,10 @@ def subject(d: dict) -> str:
             who = "static_method"
         elif d["deleted"]:
             who = f"deleted_{who}"
+        if d["literal"]:
+            who = "literal_operator"
+        elif d["specialization"]:
+            who = f"{who}_specialization"
         if d["template"] is not None:
             who += "_template"
         elif d["body"] or d["defaulted"]:
@@ -571,6 +685,12 @@ def subject(d: dict) -> str:
     if d["kind"] == "enum":
         return "enum_class" if d["scoped"] else "enum"
     return d["kind"]
+
+
+def file_edits(old: list[str], new: list[str]):
+    """Public headers that came or went between two releases."""
+    for name in sorted(set(old) ^ set(new)):
+        yield "header_file", "added" if name in set(new) else "removed", name
 
 
 def edits(old: dict, new: dict):
@@ -616,7 +736,8 @@ def patterns(decls: dict):
     for d in decls.values():
         yield subject(d)
         if d["kind"] == "function":
-            for flag in ("noexcept", "variadic", "constexpr", "explicit", "requires", "ref"):
+            for flag in ("noexcept", "variadic", "constexpr", "explicit", "requires", "ref", "consteval",
+                         "explicit_if", "deduced", "object_parameter", "asm_label", "literal"):
                 if d[flag]:
                     yield f"function:{flag}"
             if any(p[2] is not None for p in d["params"]):
@@ -706,6 +827,13 @@ def main() -> int:
         import clang.cindex as ci
 
         ci.conf.lib.clang_Cursor_isInlineNamespace.restype = int
+        ci.conf.lib.clang_Location_isFromMainFile.restype = int
+        ci.conf.lib.clang_Location_isInSystemHeader.restype = int
+        for new in range(1, 800):  # kinds the 18 bindings do not name
+            try:
+                ci.CursorKind.from_id(new)
+            except ValueError:
+                setattr(ci.CursorKind, f"UNNAMED_{new}", ci.CursorKind(new))
         k, n = map(int, args.shard.split("/"))
         result = {}
         for i, lib in enumerate(libraries(args.packages)):
@@ -736,6 +864,10 @@ def main() -> int:
                 libs[who, what].add(name)
                 steps[name][who, what] += 1
                 places[name][where].add((who, what))
+                examples.setdefault((who, what), f"{name}: {where}")
+            for who, what, where in file_edits(sides["old"]["files"], sides["new"]["files"]):
+                counts[who, what] += 1
+                libs[who, what].add(name)
                 examples.setdefault((who, what), f"{name}: {where}")
             for p in patterns(new):
                 pcounts[p] += 1

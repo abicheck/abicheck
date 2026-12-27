@@ -383,13 +383,6 @@ _SAME: dict[str, _Edit] = {
         "",
         'printf("%ld\\n",(long)(INT64_MIN));',
     ),
-    "lost_system_header": (
-        "c++",
-        "#include <vector>\n#define CAP 16",
-        "#define CAP 16",
-        "",
-        'printf("%d\\n",(int)(CAP));',
-    ),
     "a_pushed_macro": (
         "c",
         "#define CAP 1",
@@ -572,6 +565,31 @@ def test_an_edit_no_client_sees_is_compatible(
     before, after, verdict = _measure_and_compare(tmp_path, backend, _SAME[name])
     assert before == after
     assert verdict in ("NO_CHANGE", "COMPATIBLE")
+
+
+@pytest.mark.parametrize("directory", [False, True])
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_a_lost_system_header_is_no_macro_edit(
+    tmp_path: Path, backend: str, directory: bool
+) -> None:
+    """A client of the macro sees nothing. One that took ``std::vector`` from the
+    header does, so the include is what the report names, as a risk."""
+    edit = (
+        "c++",
+        "#include <vector>\n#define CAP 16",
+        "#define CAP 16",
+        "",
+        'printf("%d\\n",(int)(CAP));',
+    )
+    before, after, verdict = _measure_and_compare(
+        tmp_path, backend, edit, directory=directory
+    )
+    assert before == after
+    assert verdict == "COMPATIBLE_WITH_RISK"
+    changes = json.loads((tmp_path / "report.json").read_text())["changes"]
+    kinds = {c["kind"] for c in changes}
+    assert "foreign_include_removed" in kinds
+    assert not any("macro" in kind for kind in kinds)
 
 
 @pytest.mark.parametrize("backend", ["castxml", "clang"])

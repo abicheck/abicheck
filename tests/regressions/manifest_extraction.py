@@ -876,6 +876,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_castxml_friend_templates.py",
             "tests/test_conditional_explicit_evidence.py",
             "tests/test_public_macro_constants.py",
+            "tests/test_public_macro_values.py",
             "tests/test_c_macro_over_enumerator.py",
             "tests/test_clang_deleted_transport.py",
             "tests/test_clang_stdlib_selection.py",
@@ -1003,7 +1004,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
         ),
         # Found by the generated edit corpus (#1958) while expanding its operators.
         # 2424: an -flto instance keeps its parameters on the DIE it points to.
-        fixed_by=(1958, 1980, 2424),
+        fixed_by=(1958, 1980, 2424, 2440),
         seed_tests=(
             "tests/test_dwarf_lane_extractor_parity.py",
             "tests/test_dwarf_member_functions_unit.py",
@@ -1042,13 +1043,13 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "records its type's default (DWARF states it), as a lower bound "
             "on a GCC declaration/definition split; DWARF 4 and records stay "
             "unknown. A declared alignment change is then reported at every "
-            "level whose evidence states declarations, and an unchanged one "
-            "never is."
+            "level whose evidence states declarations, an unchanged one never."
         ),
-        # Found by the generated edit corpus (#1958): a dropped aligned(64)
-        # read NO_CHANGE under castxml headers, a raised one under DWARF.
-        fixed_by=(1958,),
+        # Edit corpus: a dropped aligned(64) read NO_CHANGE under castxml.
+        fixed_by=(1958, 2437),
         seed_tests=(
+            "tests/test_dwarf_packing_options.py",
+            "tests/test_dwarf_record_alignment_integration.py",
             "tests/test_variable_declared_alignment.py",
             "tests/test_variable_declared_alignment_integration.py",
             "tests/test_address_alignment_bound.py",

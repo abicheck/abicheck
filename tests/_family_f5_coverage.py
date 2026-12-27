@@ -1,7 +1,8 @@
-# Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
+"""Which reference cell covers each cache, memo and pool under ``abicheck/``.
 
-"""Harness H5: every inventoried optimization site and the cell that bypasses it."""
+The data of ``tests/test_family_f5_optimization_reference.py``, which checks it.
+"""
 
 from __future__ import annotations
 
@@ -25,6 +26,9 @@ COVERAGE: dict[str, str] = {
             ],
             "test_member_moves.py": [
                 "layout_build_config::memoized_property::_KeptBytes._indexes"
+            ],
+            "test_public_header_files.py": [
+                "header_files::memoized_property::_Tree.files"
             ],
             "test_one_spelling_two_types.py": [
                 "alias_meaning::memoized_property::AliasMeanings._names_moved"
@@ -56,6 +60,20 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.constructor_replacement::memoized::_class_constructed_by": "UNCOVERED: a pure parse of one linker name; no cell replaces a constructor. Pinned by tests/test_constructor_pairing.py (compiled constructors of plain, nested and template classes)",
     "abicheck.storage.json_strings::memoized::parse_document.shared": "UNCOVERED: H5 CLI cells use balanced; low-memory string pooling has generated stdlib-JSON equivalence, mutable-ownership and reference-bypass guards in tests/test_performance_boundaries.py",
     # ---- memoized functions ----
+    "abicheck.compare.dependency_presence::memoized_property::DependencyPresence._exclude_stdlib": "UNCOVERED: a pure per-comparison read of two frozen snapshots; no cell reroutes a dependency's presence. Pinned by tests/test_dependency_presence_integration.py",
+    "abicheck.compare.nameless_spelling::memoized::is_nameless": "UNCOVERED: a pure predicate over one type spelling; no cell carries an unnamed type. Pinned by tests/test_unnamed_declarations.py (compiled edits in three lanes)",
+    "abicheck.compare.same_representation_retype::memoized::_slot_grade": "UNCOVERED: a pure grade of two type spellings; no cell retypes a slot within one representation. Pinned by tests/test_common_data_edit_clients.py (compiled clients)",
+    "abicheck.compare.same_representation_retype::memoized::qualifiers_differ_behind_pointer": "UNCOVERED: a pure predicate over two type spellings; no cell changes a qualifier behind a pointer. Pinned by tests/test_common_data_edit_clients.py (compiled clients)",
+    "abicheck.compare.same_type_slots::memoized_property::ResolvedSlots._inline_namespaces": "UNCOVERED: a pure per-comparison read of two frozen name tables; no cell declares an inline namespace. Pinned by tests/test_name_scopes_integration.py (compiled clients)",
+    "abicheck.compare.type_impact::memoized::_compact": "UNCOVERED: a pure removal of white space from one spelling. Pinned by tests/test_reach_layout_lanes.py",
+    "abicheck.compare.type_impact::memoized::_enclosing": "UNCOVERED: a pure split of one qualified name into its scopes. Pinned by tests/test_reach_layout_lanes.py",
+    "abicheck.compare.unnamed_constants::memoized::record_owner": "UNCOVERED: a pure split of one unnamed constant's name. Pinned by tests/test_unnamed_declarations.py",
+    "abicheck.diff_cxx_rules::memoized::owner_of_name": "UNCOVERED: a pure parse of one mangled or synthetic name. Pinned by tests/test_cxx_abi_rules_integration.py (compiled clients)",
+    "abicheck.diff_helpers::memoized::unplaced_unnamed": "UNCOVERED: a pure rewrite of one type spelling. Pinned by tests/test_unnamed_declarations.py (an unrelated declaration moves the position)",
+    "abicheck.model.call_interface::memoized::returns_scalar_register": "UNCOVERED: a pure predicate over one frozen call-interface fact. Pinned by tests/test_call_interface_struct_returns_integration.py",
+    "abicheck.model.resolved_type::memoized::parameter_slot": "UNCOVERED: a pure formatting of one small integer. Pinned by tests/test_resolved_slot_types.py",
+    "abicheck.name_classification::memoized::func_signature_cv_only_differ": "UNCOVERED: a pure predicate over two type spellings. Pinned by the cv tables in tests/test_name_classification.py",
+    "abicheck.name_classification::memoized::is_cxx_runtime_library": "UNCOVERED: a pure predicate over one library name. Pinned by tests/test_dependency_presence_integration.py",
     "abicheck.storage.code_identity::memoized::abicheck_code_fingerprint": B,
     "abicheck.storage.wire_record_extensions::memoized::_known_fields": "UNCOVERED: a pure per-class field-name set read from the dataclass definition, which never changes within one process; no cell varies a model class. Its output is pinned by tests/unit/storage/test_package_carriers_roundtrip.py (generated nested unknown keys round-trip exactly)",
     "abicheck.storage.wire_record_extensions::memoized::nested_record_classes": "UNCOVERED: a pure per-class map from field name to nested record class, read from the model type hints, fixed within one process; no cell varies a model class. Pinned by tests/unit/storage/test_package_carriers_roundtrip.py (unknown keys preserved at every nesting depth)",
@@ -63,6 +81,8 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.builtin_abi::memoized::_plain_char_probe": "UNCOVERED: DPC++ C-probe rejection itself is checked by test_dump_cache_single_tier.py against fresh extraction across host and device contexts, but the general CLI matrix does not run icpx",
     "abicheck.extract.builtin_abi::memoized::plain_char_is_unsigned": "UNCOVERED: a compiler predefined-macro probe memoized on (compiler binary, option tokens); no cell varies the compiler within one process. Its answer is pinned by the castxml fundamental-fact tests and by tests/test_abi_retype_lanes.py across the three lanes",
     "abicheck.extract.builtin_abi::memoized::probe_builtin_abi": "UNCOVERED: a compiler layout probe memoized on (compiler binary, option tokens); no cell varies the compiler within one process. Its answers are pinned by tests/test_abi_retype_lanes.py across the three header lanes and by tests/test_abi_fundamental.py",
+    "abicheck.extract.openmp_header::memoized::_omp_header_directory": "UNCOVERED: where a compiler finds omp.h, memoized on its name; no cell builds with OpenMP. Its answer is pinned by the _OPENMP cases of tests/test_build_option_spellings.py",
+    "abicheck.extract.target_cpu::memoized::_rejects": "UNCOVERED: whether a compiler knows a processor, memoized on (compiler, target, flags); no cell names a processor its compiler lacks. Its answer is pinned by the stand-in cases of tests/test_build_option_spellings.py",
     "abicheck.extract.headers.castxml.abi_fundamental::memoized::_builtin_encoding": "UNCOVERED: a pure builtin-spelling to encoding lookup; no cell varies a spelling outside the closed builtin table. Pinned by tests/test_abi_fundamental.py",
     "abicheck.extract.headers.castxml.clang_semantics_join::memoized::_file_mentions_exception_spec": "UNCOVERED: a per-file text scan memoized on (mtime, size); no cell edits a header between two dumps in one process. The gate it feeds is pinned by tests/test_castxml_clang_semantics_join.py::test_mention_gate_reads_only_local_headers",
     "abicheck.extract.headers.castxml.function_type_cc::memoized::_file_mentions_calling_convention": "UNCOVERED: a per-file text scan memoized on (mtime, size); no cell edits a header between two dumps in one process. The gate it feeds is pinned by tests/test_function_type_calling_convention.py::test_clang_pass_gate_reads_every_castxml_file",
@@ -136,6 +156,18 @@ COVERAGE: dict[str, str] = {
     "abicheck.schemas.documents::memoized::load_compare_summary_schema": "UNCOVERED: packaged summary schema for validation tooling only, exercised by tests/test_cli_compare_summary.py",
     "abicheck.storage.closure_identity::memoized::_anon_type_ordinal_matches_cached": "UNCOVERED: stored-closure identity for anonymous types; needs a ProjectSnapshot fixture",
     # ---- memoized properties ----
+    "abicheck.compare.dependency_presence::memoized_property::DependencyPresence.typedef_aliases": R,
+    "abicheck.compare.same_type_slots::memoized_property::ResolvedSlots.changed_aliases": "UNCOVERED: a pure read of two frozen slot tables; no cell's fixture carries resolved slot types. Its answers are pinned by tests/test_resolved_slot_types.py and tests/test_same_type_spelling.py",
+    "abicheck.compare.same_type_slots::memoized_property::ResolvedSlots.functions": "UNCOVERED: a pure per-comparison index of functions by symbol; no cell's fixture carries resolved slot types. Its answers are pinned by tests/test_resolved_slot_types.py and tests/test_same_type_spelling.py",
+    "abicheck.compare.member_replacement::memoized_property::MemberReplacement._sides": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/unit/compare/test_member_replacement.py",
+    "abicheck.compare.member_replacement::memoized_property::_Side._deleted": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/unit/compare/test_member_replacement.py",
+    "abicheck.compare.member_replacement::memoized_property::_Side._encoded_members": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/unit/compare/test_member_replacement.py",
+    "abicheck.compare.member_replacement::memoized_property::_Side._enumerators": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/unit/compare/test_member_replacement.py",
+    "abicheck.compare.member_replacement::memoized_property::_Side._instances": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/unit/compare/test_member_replacement.py",
+    "abicheck.compare.same_type_slots::memoized_property::ResolvedSlots._written_types": "UNCOVERED: a pure read of the types two frozen snapshots write; no cell carries resolved slot types. Its answers are pinned by tests/test_same_type_evidence.py",
+    "abicheck.compare.same_type_slots::memoized_property::ResolvedSlots._versioned": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/test_moved_use_integration.py",
+    "abicheck.compare.type_map_pair::memoized_property::TypeMap._by_source_scope": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/unit/compare/test_kept_uses.py",
+    "abicheck.policy.debug_only_members::memoized_property::_Side._by_word": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/test_debug_info_declarations.py",
     "abicheck.compare.qualified_field_transitions::memoized_property::_Side.headers": F,
     "abicheck.compare.qualified_field_transitions::memoized_property::_Side.resolver": F,
     "abicheck.buildsource.source_extractors.clang_lambda_scope::memoized_property::CaptureSource.data": L,
@@ -207,12 +239,12 @@ COVERAGE: dict[str, str] = {
     "abicheck.extract.unparseable_header_fallback::pool::_probe_remaining->BudgetedExecutor": "UNCOVERED: parallel half-probes of an unparseable-header run; reference parity (exclusions == one-header-per-round loop) is held by tests/test_unparseable_header_round_bounds.py with a mocked frontend",
     "abicheck.extract.unparseable_header_fallback::pool::_confirm_in_context->BudgetedExecutor": "UNCOVERED: in-context re-check of probe-blamed headers; reference parity is held by tests/test_unparseable_header_round_bounds.py with a mocked frontend",
     "abicheck.extract.headers.manifest::pool::_run_tu_fragments->BudgetedExecutor": "UNCOVERED: per-TU pool of a --dump-manifest dump; needs a manifest + castxml",
-    # The environment-matrix probe pool; since #1425 also every L5 clang graph pass.
     "abicheck.parallel_probe::pool::run_parallel_probes->BudgetedExecutor": "UNCOVERED: environment-matrix probes (--probe-matrix) and the shared L5 clang AST passes; needs a probe matrix or a compile database + clang",
     "abicheck.workflows.dump.header_graph_prefetch::pool::prefetch_header_graph_ast->BudgetedExecutor": _NEEDS_L5,
+    "abicheck.extract.dwarf_vector_passing::memoized::register_bytes": "UNCOVERED: a pure parse of one producer string; no cell varies its meaning within one process. Pinned by tests/test_dwarf_vector_passing_rules.py (hand-written switch table)",
     "abicheck.model.target_isa::memoized::parse_producer_target_isa": "UNCOVERED: pure parse of a producer string or note tokens; no reference-mode bypass cell applies. Equivalence is pinned by tests/unit/extract/test_target_isa_producer.py hand-written oracles",
     "abicheck.model.target_isa::memoized::parse_note_target_isa": "UNCOVERED: pure parse of a producer string or note tokens; no reference-mode bypass cell applies. Equivalence is pinned by tests/unit/extract/test_target_isa_producer.py hand-written oracles",
     "abicheck.model.target_isa::memoized::target_isa_from_sources": "UNCOVERED: pure parse of a producer string or note tokens; no reference-mode bypass cell applies. Equivalence is pinned by tests/unit/extract/test_target_isa_producer.py hand-written oracles",
     "abicheck.diff_helpers::memoized::_field_type_genuinely_changed": "UNCOVERED: pure function of two type spellings and a fixed keyword flag it ignores; no reference-mode bypass cell applies, since a bypass would only re-run the same string logic. Its verdicts are pinned by tests/test_anonymous_member_spelling.py (hand-written same-member and real-change tables) and by the field-type unit tests",
-    "abicheck.diff_helpers::memoized::_same_anonymous_member_type": "UNCOVERED: pure function of two type spellings (anonymous-placeholder match and normalized equality); no reference-mode bypass cell applies. Pinned by tests/test_anonymous_member_spelling.py (hand-written same-member and real-change tables)",
+    "abicheck.diff_helpers::memoized::same_unnamed_type": "UNCOVERED: pure function of two type spellings (anonymous-placeholder match and normalized equality); no reference-mode bypass cell applies. Pinned by tests/test_anonymous_member_spelling.py (hand-written same-member and real-change tables)",
 }

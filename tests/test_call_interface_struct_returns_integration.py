@@ -83,6 +83,7 @@ _C_HEADER = """
 struct in { int x; unsigned y; };
 struct nest { struct in a; long *p[1]; };
 typedef struct { unsigned a : 3; unsigned b : 5; long c; } bits;
+typedef struct same { long a; int b; } same;
 struct two { long a, b; };
 struct dd { double a, b; };
 struct big { long a, b, c; };
@@ -90,6 +91,7 @@ union u { long a; double b; };
 struct mixed { int a; double b; };
 struct nest f_nest(void);
 bits f_bits(void);
+same f_same(void);
 struct two f_two(void);
 struct dd f_dd(void);
 struct big f_big(void);
@@ -100,6 +102,7 @@ _C_SOURCE = (
     '#include "api.h"\n'
     "struct nest f_nest(void){struct nest r={{0}};return r;}\n"
     "bits f_bits(void){bits r={0};return r;}\n"
+    "same f_same(void){same r={0};return r;}\n"
     "struct two f_two(void){struct two r={0};return r;}\n"
     "struct dd f_dd(void){struct dd r={0};return r;}\n"
     "struct big f_big(void){struct big r={0};return r;}\n"
@@ -109,6 +112,7 @@ _C_SOURCE = (
 _C_EXPECTED = {
     "f_nest": RetShape.INT2,
     "f_bits": RetShape.INT2,
+    "f_same": RetShape.INT2,
     "f_two": RetShape.INT2,
     "f_dd": RetShape.SSE2,
     "f_big": RetShape.MEMORY,

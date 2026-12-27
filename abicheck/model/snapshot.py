@@ -151,8 +151,7 @@ class AbiSnapshot:
     ast_producer: str | None = field(default=None, kw_only=True)
 
     # Resolved L2 executable/compiler identity used to create the header AST.
-    # Extensible string metadata. Empty on snapshots predating
-    # schema v11 and on binary/debug-only snapshots.
+    # Empty on snapshots predating schema v11 and on binary/debug-only ones.
     ast_toolchain: dict[str, str] = field(default_factory=dict, kw_only=True)
     # Set only when the user explicitly opted into an auto CastXML→Clang
     # fallback.  The reason remains visible after snapshot serialization.
@@ -175,6 +174,7 @@ class AbiSnapshot:
     )
     public_record_reexports: dict[str, str] | None = field(default=None, kw_only=True)
     castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
+    resolved_slot_types: dict[str, str] | None = field(default=None, kw_only=True)
     public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = field(
         default=None, kw_only=True

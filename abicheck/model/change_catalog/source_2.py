@@ -47,6 +47,11 @@ _OBS_B_ELF = observable(
 _OBS_H = observable(
     ("B", "H"), rationale="declaration-only fact: visible in the public header"
 )
+_OBS_DH = observable(
+    ("B", "D"),
+    ("B", "H"),
+    rationale="layout or type fact: DWARF and the public header both carry it",
+)
 _OBS_BH_TLS = observable(
     ("B", "H"),
     condition=ObservabilityCondition(platform=frozenset({Platform.ELF})),
@@ -212,7 +217,8 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         "using_declaration_removed",
         _A,
         impact="A public header no longer makes a name reachable through a "
-        "using-declaration or using-directive: a base-class member (an "
+        "using-declaration, a using-directive, an inline namespace or, for a "
+        "C-linkage declaration, the namespace it stood in: a base-class member (an "
         "inherited constructor, a member of a non-public base, or an overload "
         "the derived class otherwise hides) or an entity of another "
         "namespace. The entity and its symbol still exist, so existing "
@@ -293,7 +299,7 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         entity=_ENT.ENUM,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_H,),
+        observable_at=(_OBS_DH,),
     ),
     _E(
         "tls_constant_initialization_lost",
@@ -308,5 +314,53 @@ SOURCE_ENTRIES_2: list[ChangeKindMeta] = [
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
         observable_at=(_OBS_BH_TLS,),
+    ),
+    _E(
+        "public_header_added",
+        _C,
+        is_addition=True,
+        impact="The release installs a public header the old one did not have. No "
+        "client of the old release names it.",
+        description_template="Public header added: {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.ADDED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "public_header_removed",
+        _A,
+        impact="A public header file is gone. Source that includes it no longer "
+        "compiles, even when another header now has its declarations. Built "
+        "consumers are unaffected by the file itself.",
+        description_template="Public header removed: {name}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "public_include_removed",
+        _A,
+        impact="A public header no longer brings another public header of the "
+        "library, directly or through a third one. Source that includes only the "
+        "first and uses names of the second no longer compiles.",
+        description_template="{name} no longer includes {old}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
+    ),
+    _E(
+        "foreign_include_removed",
+        _R,
+        impact="A public header no longer includes a header of another library or "
+        "of the language. Source that got those names through it, and does not "
+        "include their own header, no longer compiles.",
+        description_template="{name} no longer includes {old}",
+        entity=_ENT.SOURCE,
+        contract_subject=_CS.BUILD_FACT,
+        operation=_OP.REMOVED,
+        observable_at=(_OBS_H,),
     ),
 ]

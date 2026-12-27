@@ -31,6 +31,34 @@
   "backend": "castxml",
   "cell": "agree",
   "detail": "",
+  "digest": "617a413f1b990cdd",
+  "edit": "deleted_overload_defined",
+  "kinds": "FUNC_EXPORT_ADDED FUNC_LOST_INLINE",
+  "old_client": "keeps",
+  "rebuilt": "accepts",
+  "seed": "cxx_language",
+  "signals": "",
+  "std": "c++17",
+  "verdict": "COMPATIBLE"
+ },
+ {
+  "backend": "clang",
+  "cell": "agree",
+  "detail": "",
+  "digest": "617a413f1b990cdd",
+  "edit": "deleted_overload_defined",
+  "kinds": "FUNC_EXPORT_ADDED FUNC_LOST_INLINE",
+  "old_client": "keeps",
+  "rebuilt": "accepts",
+  "seed": "cxx_language",
+  "signals": "",
+  "std": "c++17",
+  "verdict": "COMPATIBLE"
+ },
+ {
+  "backend": "castxml",
+  "cell": "agree",
+  "detail": "",
   "digest": "353523cc0283d5d0",
   "edit": "member_noexcept_removed",
   "kinds": "EXPORTED_NOT_PUBLIC FUNC_NOEXCEPT_REMOVED",
@@ -177,7 +205,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [gcc14-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=-849562535,3,3,4,5,6; run classes [gcc14-c++17-O0+pic]: output calc=2,3,3,4,5,6 -> calc=1056675609,3,3,4,5,6",
+  "signals": "run classes [gcc14-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=1208375817,3,3,4,5,6; run classes [gcc14-c++17-O0+pic]: output calc=2,3,3,4,5,6 -> calc=799490297,3,3,4,5,6",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -191,7 +219,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_more",
-  "signals": "run classes [clang19-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=1391307809,3,3,4,5,6; run classes [clang19-c++17-O0+nopic]: output calc=2,3,3,4,5,6 -> calc=-1455016671,3,3,4,5,6",
+  "signals": "run classes [clang19-c++17-O0]: output calc=2,3,3,4,5,6 -> calc=-1302923631,3,3,4,5,6; run classes [clang19-c++17-O0+nopic]: output calc=2,3,3,4,5,6 -> calc=360267681,3,3,4,5,6",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -457,7 +485,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc14-c++17-O0]: output static=10 -> static=404768199; source uses [gcc14-c++17-O0]: error: cannot call member function \u2018int MeStatic::get(int)\u2019 without object; run uses [gcc14-c++17-O0+pic]: output static=10 -> static=1409304007; source uses [gcc14-c++17-O0+pic]: error: cannot call member",
+  "signals": "run uses [gcc14-c++17-O0]: output static=10 -> static=-759151161; source uses [gcc14-c++17-O0]: error: cannot call member function \u2018int MeStatic::get(int)\u2019 without object; run uses [gcc14-c++17-O0+pic]: output static=10 -> static=-979352121; source uses [gcc14-c++17-O0+pic]: error: cannot call membe",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -471,7 +499,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "cxx_methods",
-  "signals": "run uses [clang19-c++17-O0]: output static=10 -> static=-463452729; source uses [clang19-c++17-O0]: error: call to non-static member function without an object argument; run uses [clang19-c++17-O0+nopic]: output static=10 -> static=639649223; source uses [clang19-c++17-O0+nopic]: error: call to non-",
+  "signals": "run uses [clang19-c++17-O0]: output static=10 -> static=1866483143; source uses [clang19-c++17-O0]: error: call to non-static member function without an object argument; run uses [clang19-c++17-O0+nopic]: output static=10 -> static=-1369422393; source uses [clang19-c++17-O0+nopic]: error: call to no",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -558,6 +586,34 @@
   "signals": "",
   "std": "c++17",
   "verdict": "COMPATIBLE"
+ },
+ {
+  "backend": "castxml",
+  "cell": "agree",
+  "detail": "",
+  "digest": "254e293829c69c9c",
+  "edit": "method_object_parameter_explicit",
+  "kinds": "EXPORTED_NOT_PUBLIC FUNC_ADDED FUNC_REMOVED SONAME_BUMP_RECOMMENDED",
+  "old_client": "breaks",
+  "rebuilt": "accepts",
+  "seed": "cxx_language",
+  "signals": "run uses [gcc14-c++23-O0]: exit 0 -> 127 (undefined symbol: _ZNK8LaCursor4peekEi); run uses [gcc14-c++23-O0+pic]: exit 0 -> 127 (undefined symbol: _ZNK8LaCursor4peekEi)",
+  "std": "c++23",
+  "verdict": "BREAKING"
+ },
+ {
+  "backend": "clang",
+  "cell": "agree",
+  "detail": "",
+  "digest": "254e293829c69c9c",
+  "edit": "method_object_parameter_explicit",
+  "kinds": "EXPORTED_NOT_PUBLIC FUNC_ADDED FUNC_REMOVED SONAME_BUMP_RECOMMENDED",
+  "old_client": "breaks",
+  "rebuilt": "accepts",
+  "seed": "cxx_language",
+  "signals": "run uses [clang19-c++23-O0]: exit 0 -> 127 (undefined symbol: _ZNK8LaCursor4peekEi); run uses [clang19-c++23-O0+nopic]: exit 0 -> 127 (undefined symbol: _ZNK8LaCursor4peekEi)",
+  "std": "c++23",
+  "verdict": "BREAKING"
  },
  {
   "backend": "castxml",
@@ -1059,7 +1115,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang19-c++17-O0]: output get=4 -> get=1338142004; run uses [clang19-c++17-O0+nopic]: output get=4 -> get=-678351532",
+  "signals": "run uses [clang19-c++17-O0]: output get=4 -> get=603288900; run uses [clang19-c++17-O0+nopic]: output get=4 -> get=1423165572",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1073,7 +1129,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [gcc14-c++17-O0]: output get=4 -> get=-314810340; run uses [gcc14-c++17-O0+pic]: output get=4 -> get=2029072412",
+  "signals": "run uses [gcc14-c++17-O0]: output get=4 -> get=375853084; run uses [gcc14-c++17-O0+pic]: output get=4 -> get=84365340",
   "std": "c++17",
   "verdict": "BREAKING"
  },
@@ -1087,7 +1143,7 @@
   "old_client": "breaks",
   "rebuilt": "accepts",
   "seed": "cxx_methods",
-  "signals": "run uses [clang19-c++17-O0]: output get=4 -> get=-120389612; run uses [clang19-c++17-O0+nopic]: output get=4 -> get=-2240492",
+  "signals": "run uses [clang19-c++17-O0]: output get=4 -> get=1132982292; run uses [clang19-c++17-O0+nopic]: output get=4 -> get=1609867284",
   "std": "c++17",
   "verdict": "BREAKING"
  },

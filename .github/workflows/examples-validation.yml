@@ -2,6 +2,8 @@ name: Examples Validation
 
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
     paths:
       - "examples/**"
@@ -66,6 +68,7 @@ jobs:
   # failing check still fails the leg without skipping the checks after it --
   # the per-check isolation the separate jobs used to provide.
   examples-gcc:
+    if: github.event.action != 'closed'
     name: Examples (gcc; clang part on PRs; runtime smoke, build-source, owner lanes)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -228,7 +231,7 @@ jobs:
           retention-days: 14
 
   examples-clang:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     name: Examples (clang; debug-headers, header fallback)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -325,7 +328,7 @@ jobs:
   # BREAKING (check_stripped_fp.py). The two modes share one runner: they
   # have no data dependency, and with --jobs each takes a few minutes.
   examples-reduced-evidence:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     name: Examples (reduced evidence; release-headers, stripped-headers)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -401,7 +404,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [examples-gcc, examples-clang, examples-reduced-evidence]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:

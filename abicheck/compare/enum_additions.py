@@ -29,15 +29,21 @@ from ..diff_helpers import lookup_matched_type, make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.entities import EnumType
+from .dependency_presence import DependencyPresence
 from .type_map_pair import TypeMap
 
 __all__ = ["added_enum_changes"]
 
 
 def added_enum_changes(
-    old_map: TypeMap[EnumType], new_map: TypeMap[EnumType]
+    old_map: TypeMap[EnumType],
+    new_map: TypeMap[EnumType],
+    dependency: DependencyPresence | None = None,
 ) -> list[Change]:
-    """``TYPE_ADDED`` for each enum of *new_map* with no counterpart in *old_map*."""
+    """``TYPE_ADDED`` for each enum of *new_map* with no counterpart in *old_map*.
+
+    An enum *dependency* owns is not the library's to add.
+    """
     return [
         make_change(
             ChangeKind.TYPE_ADDED,
@@ -47,4 +53,5 @@ def added_enum_changes(
         )
         for e in new_map.values()
         if lookup_matched_type(new_map, old_map, e) is None
+        and not (dependency is not None and dependency.owns(e))
     ]

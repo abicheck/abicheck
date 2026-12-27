@@ -385,6 +385,7 @@ def acquire_release_surface(
                     list(public_headers),
                     list(public_header_dirs),
                     include_search_dirs=list(includes),
+                    parsed_headers=public_headers,
                 ),
                 ownership=OwnershipInputs(
                     None, [*public_headers, *public_header_dirs], public_header_dirs

@@ -38,6 +38,8 @@ merely assumed.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from ..detector_registry import registry
 from ..diff_helpers import make_change
 from ..model.change import Change
@@ -49,8 +51,10 @@ from ..model.knowledge import flag_spellings, load_pack
 from ..model.snapshot import AbiSnapshot
 from .member_moves import member_moves
 from .member_types import MemberTypes
+from .packed_absorption import grows_when_packed
 from .pointer_layout import pointer_layout_risks
 from .record_layout import RecordLayoutIndex, record_layout_index
+from .reserved_space import header_reserved_uses
 
 __all__ = [
     "LAYOUT_KINDS",
@@ -123,8 +127,8 @@ def short_enum_width(values: list[int]) -> int:
 
 class _KeptBytes:
     """The members of the new record that keep bytes the old one had:
-    :func:`~.member_moves.member_moves` over two snapshots, whose layout
-    indexes are built only when a record needs them."""
+    :func:`~.member_moves.member_moves` and reserved bytes put into use, over two
+    snapshots whose layout indexes are built only when a record needs them."""
 
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._sides = old, new
@@ -144,11 +148,16 @@ class _KeptBytes:
         return before, after
 
     def __call__(self, before: RecordType, after: RecordType) -> frozenset[str]:
-        return member_moves(before, after, *self._indexes, self._types).new
+        moved = member_moves(before, after, *self._indexes, self._types).new
+        uses = header_reserved_uses(before, after, self._sides)
+        return moved.union(*(use.filled for use in uses))
 
 
 def _record_change(
-    old_rec: RecordType, new_rec: RecordType, kept_bytes: _KeptBytes
+    old_rec: RecordType,
+    new_rec: RecordType,
+    slots: Mapping[str, str],
+    kept_bytes: _KeptBytes,
 ) -> str | None:
     if old_rec.is_opaque or new_rec.is_opaque or old_rec.kind == "union":
         return None
@@ -162,7 +171,10 @@ def _record_change(
     added = [
         f.name
         for f in new_rec.fields
-        if f.name and f.name not in old_names and f.offset_bits not in old_offsets
+        if f.name
+        and f.name not in old_names
+        and f.offset_bits not in old_offsets
+        and grows_when_packed(f, old_rec, new_rec, slots)
     ]
     if added:
         moved = kept_bytes(old_rec, new_rec)
@@ -215,7 +227,8 @@ def build_config_sensitive_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[C
         old_rec = old_recs.get(key)
         if old_rec is None:
             continue
-        why = _record_change(old_rec, new_rec, kept_bytes)
+        slots = old.resolved_slot_types or {}
+        why = _record_change(old_rec, new_rec, slots, kept_bytes)
         if why:
             changes.append(
                 make_change(

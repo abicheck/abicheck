@@ -78,6 +78,8 @@ def test_castxml_unimplemented_classes_recovered_by_the_clang_join() -> None:
         "TypeOfExpr",
         "VariableArray",
         "UnaryTransform",
+        # A function type whose calling convention a macro wrote.
+        "MacroQualified",
     } == UNEXPRESSIBLE_TYPE_CLASSES
 
 

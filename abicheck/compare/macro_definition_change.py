@@ -12,7 +12,7 @@ from collections.abc import Collection, Mapping
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.macro_constants import evaluate, lost_use
+from ..model.macro_constants import Constant, evaluate, lost_use
 from ..model.macro_decorations import (
     calling_conventions,
     client_effects,
@@ -96,6 +96,11 @@ class MacroComparison:
             if before.context(name) != after.context(name)
         )
 
+    def constant(self, meaning: Meaning) -> Constant | None:
+        """The constant *meaning* is. Both sides are read for the target of the
+        old one: another ``long`` is no edit of a header."""
+        return evaluate(meaning.tokens, cxx=self.cxx, widths=self.before.widths)
+
     def names(self) -> list[str]:
         """The macros a client gets on both sides, from the public header of one
         side at least: the other can define it in a header that one includes."""
@@ -178,7 +183,7 @@ def macro_change(macros: MacroComparison, name: str) -> Change | None:
     shown = a.spelling(), b.spelling()
     if shown[0] == shown[1]:
         shown = " ".join(old.tokens), " ".join(new.tokens)
-    change = _by_meaning(name, a, b, old, new, shown, macros.cxx)
+    change = _by_meaning(macros, name, a, b, old, new, shown)
     if change is not None and macros.only_the_release(name):
         return _version_changed(change)
     return change
@@ -208,18 +213,40 @@ def _needs_more(d: Definition) -> bool:
     )
 
 
+def _other_numbers(old: Meaning, new: Meaning) -> bool:
+    """Whether two replacements are the same tokens around different numbers.
+
+    ``((lib_err)1)`` and ``((lib_err)2)`` have an unknown type, but not the same
+    value. A quoted string takes part as text, not as a number."""
+    if len(old.tokens) != len(new.tokens) or old.leaves != new.leaves:
+        return False
+    pairs = [
+        (_number(a), _number(b))
+        for a, b in zip(old.tokens, new.tokens, strict=True)
+        if a != b
+    ]
+    if any(a is None or b is None for a, b in pairs):
+        return False
+    return any(a and b and not a.same_value(b) for a, b in pairs)
+
+
+def _number(token: str) -> Constant | None:
+    number = token.lstrip(".")[:1].isdigit()
+    return evaluate((token,), cxx=False) if number else None
+
+
 def _by_meaning(
+    macros: MacroComparison,
     name: str,
     a: Definition,
     b: Definition,
     old: Meaning,
     new: Meaning,
     shown: tuple[str, str],
-    cxx: bool,
 ) -> Change | None:
     settled = not (old.leaves or new.leaves)
     if settled and only_decorates(old.tokens) and only_decorates(new.tokens):
-        return _by_decoration(name, old.tokens, new.tokens, shown)
+        return _by_decoration(name, old, new, shown)
     if (kept := explicit_conditions_kept(old.tokens, new.tokens)) is not None:
         what = (
             f"Public macro {name!r} gives a constructor another explicit condition: "
@@ -230,7 +257,7 @@ def _by_meaning(
         what += " An implicit conversion that compiled can be rejected."
         return value_changed(name, *shown, what)
     if a.params is None and b.params is None:
-        x, y = evaluate(old.tokens, cxx=cxx), evaluate(new.tokens, cxx=cxx)
+        x, y = macros.constant(old), macros.constant(new)
         if x is not None and y is not None:
             if not x.same_value(y):
                 shown = x.spelling(), y.spelling()
@@ -248,6 +275,8 @@ def _by_meaning(
                 return None
             what = f"Public macro {name!r} keeps its value, but it {lost}."
             return expansion_changed(name, *shown, what)
+        if _other_numbers(old, new):
+            return _other_number(name, shown)
     what = (
         f"Public macro {name!r} expands to other text. Rebuilt code gets the new "
         "expansion; built code keeps the old one."
@@ -255,10 +284,19 @@ def _by_meaning(
     return expansion_changed(name, *shown, what)
 
 
+def _other_number(name: str, shown: tuple[str, str]) -> Change:
+    what = (
+        f"Public macro {name!r} changed value from {shown[0]} to {shown[1]}: "
+        "the same text around another number."
+    )
+    return value_changed(name, *shown, what)
+
+
 def _by_decoration(
-    name: str, old: tuple[str, ...], new: tuple[str, ...], shown: tuple[str, str]
+    name: str, before: Meaning, after: Meaning, shown: tuple[str, str]
 ) -> Change | None:
     """The declarations of the library show theirs; a client's own do not."""
+    old, new = before.tokens, after.tokens
     was, now = calling_conventions(old), calling_conventions(new)
     if was != now:
         what = (
@@ -270,6 +308,8 @@ def _by_decoration(
     gone, came = client_effects(old), client_effects(new)
     if gone == came:
         return None
+    if _other_numbers(before, after):
+        return _other_number(name, shown)
     what = (
         f"Public macro {name!r} gives a declaration other specifiers: "
         f"{', '.join(gone) or 'none'} became {', '.join(came) or 'none'}. One that a "

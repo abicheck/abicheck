@@ -132,6 +132,16 @@ _ON_ARGUMENT = {
 }
 
 
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.parametrize("shape", _ON_ARGUMENT)
+def test_a_specialization_neither_side_can_measure_is_no_finding(
+    shape: str, frontend: str, tmp_path: Path
+) -> None:
+    """The new headers still define the template: no definition was hidden."""
+    same = _argument(shape, complete=False)
+    assert not _kinds(_pair(same, same, frontend), tmp_path)
+
+
 @pytest.mark.parametrize("complete_side", ["old", "new"])
 @pytest.mark.parametrize("shape", _ON_ARGUMENT)
 def test_a_specialization_of_an_incomplete_argument_is_unmeasured_not_opaque(

@@ -30,7 +30,13 @@ from abicheck.compare.call_interface import (
     linkage_evidence_reliable,
 )
 from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
-from abicheck.model.call_interface import SYSV_AMD64, ArgSlot, Rep, RetShape
+from abicheck.model.call_interface import (
+    SYSV_AMD64,
+    ArgSlot,
+    Rep,
+    RetShape,
+    ret_shape_of,
+)
 from abicheck.model.declarations import Function, Param
 from abicheck.model.fact import Fact
 from abicheck.model.snapshot import AbiSnapshot
@@ -212,7 +218,7 @@ def _one(ty: str, fact: AbiFundamental | None, depth: int = 0) -> Function:
         ("unsigned int", AbiFundamental(FundamentalEncoding.UNSIGNED, 4, 4), 0),
         ("short", AbiFundamental(FundamentalEncoding.SIGNED, 2, 2), 0),
         ("_Bool", AbiFundamental(FundamentalEncoding.BOOLEAN, 1, 1), 0),
-        ("float", AbiFundamental(FundamentalEncoding.FLOAT, 4, 4), 0),
+        ("_Float16", AbiFundamental(FundamentalEncoding.FLOAT, 2, 2), 0),
         ("long double", AbiFundamental(FundamentalEncoding.FLOAT, 16, 16), 0),
         ("struct S", None, 0),  # by value: no fundamental fact
         ("int", None, 0),  # fact not collected
@@ -226,6 +232,17 @@ def test_a_slot_outside_the_domain_is_unknown(
     old = call_signature_of(_one(ty, fact, depth), linkage_reliable=True)
     new = call_signature_of(_fn(), linkage_reliable=True)
     assert assess_call_interface(old, new, SYSV_AMD64).status is AxisStatus.UNKNOWN
+
+
+def test_a_float_argument_is_modelled_and_a_float_result_is_not() -> None:
+    """``formal/lean/AbiLean/SyclEvolution.lean`` places ``float`` arguments, and
+    ``tests/test_signature_evolution.py`` runs them; nothing ran a ``float`` result."""
+    fact = AbiFundamental(FundamentalEncoding.FLOAT, 4, 4)
+    old = call_signature_of(_one("float", fact, 0), linkage_reliable=True)
+    new = call_signature_of(_fn(), linkage_reliable=True)
+    status = assess_call_interface(old, new, SYSV_AMD64).status
+    assert status is AxisStatus.PRESERVED
+    assert ret_shape_of(Fact.present(fact), 0, "float") is None
 
 
 def _fn(**kw) -> Function:  # type: ignore[no-untyped-def]
@@ -261,7 +278,59 @@ def test_variadic_or_unknown_variadic_is_unknown(variadic: bool | None) -> None:
 def test_unmatchable_parameter_names_are_unknown(names: list[str]) -> None:
     ps = [Param(name=n, type="int", type_abi_fact=Fact.present(_I)) for n in names]
     sig = call_signature_of(_fn(params=ps), linkage_reliable=True)
-    assert assess_call_interface(sig, sig, SYSV_AMD64).status is AxisStatus.UNKNOWN
+    ps[1] = Param(
+        name=ps[1].name, type="double", type_abi_fact=Fact.present(_FACT["double"])
+    )
+    other = call_signature_of(_fn(params=ps), linkage_reliable=True)
+    # A name never reaches the call: equal slots pair by position. Any other
+    # pair of lists needs names to say which slot moved.
+    assert assess_call_interface(sig, sig, SYSV_AMD64).status is AxisStatus.PRESERVED
+    assert assess_call_interface(sig, other, SYSV_AMD64).status is AxisStatus.UNKNOWN
+
+
+_E = FundamentalEncoding
+
+
+@pytest.mark.parametrize(
+    ("fact", "status"),
+    [
+        (AbiFundamental(_E.BOOLEAN, 1, 1), AxisStatus.PRESERVED),
+        (AbiFundamental(_E.SIGNED, 2, 2), AxisStatus.PRESERVED),
+        (AbiFundamental(_E.UNSIGNED, 8, 8), AxisStatus.PRESERVED),
+        (AbiFundamental(_E.FLOAT, 4, 4), AxisStatus.PRESERVED),
+        # The caller has to pop an x87 result it does not know of.
+        (AbiFundamental(_E.X87_EXTENDED, 16, 16), AxisStatus.UNKNOWN),
+        (AbiFundamental(_E.SIGNED, 16, 16), AxisStatus.UNKNOWN),
+        (AbiFundamental(_E.FLOAT, 8, 8, lanes=2), AxisStatus.UNKNOWN),
+        (None, AxisStatus.UNKNOWN),
+    ],
+)
+def test_a_void_caller_ignores_any_scalar_register_result(
+    fact: AbiFundamental | None, status: AxisStatus
+) -> None:
+    returned = Fact.present(fact) if fact else None
+    new = call_signature_of(
+        _fn(return_type="T", return_type_abi_fact=returned), linkage_reliable=True
+    )
+    void = call_signature_of(_fn(), linkage_reliable=True)
+    assert assess_call_interface(void, new, SYSV_AMD64).status is status
+    # A caller that reads such a result still needs its form.
+    integer = _fn(return_type="int", return_type_abi_fact=Fact.present(_I))
+    for old in (new, call_signature_of(integer, linkage_reliable=True)):
+        axis = assess_call_interface(old, new, SYSV_AMD64)
+        assert axis.status is AxisStatus.UNKNOWN
+
+
+def test_a_bool_result_needs_no_layout_fact() -> None:
+    """Clang states no size for ``bool``; the ABI fixes it."""
+    void = call_signature_of(_fn(), linkage_reliable=True)
+    for spelling, status in (
+        ("bool", AxisStatus.PRESERVED),
+        ("_Bool", AxisStatus.PRESERVED),
+        ("Status", AxisStatus.UNKNOWN),
+    ):
+        new = call_signature_of(_fn(return_type=spelling), linkage_reliable=True)
+        assert assess_call_interface(void, new, SYSV_AMD64).status is status
 
 
 def test_stack_passed_arguments_are_unknown() -> None:

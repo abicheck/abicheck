@@ -12,6 +12,8 @@ Two retypes leave every call and every stored value as it was:
   and hands it back, but code that spelled the old tag no longer compiles.
 
 Such a finding keeps its kind and its evidence, and is graded a source break.
+So does every type written with a handle whose target was renamed: a frontend
+that resolves the typedef spells ``void (*)(Dev *)`` with the tag.
 It is never graded lower, and never when a fact is missing. A handle stays a
 break while the new library still takes or returns the old type under its own
 name: an old client would then pass it an object of the new one.
@@ -19,6 +21,7 @@ name: an old client would then pass it an object of the new one.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping
 
 from ..model.change import Change
@@ -122,6 +125,30 @@ def _handle_change(change: Change, old: AbiSnapshot, new: AbiSnapshot) -> bool:
     )
 
 
+def _renamed_tags(old: AbiSnapshot, new: AbiSnapshot) -> dict[str, str]:
+    """Old tag -> new tag of each handle typedef that names another type."""
+    renamed: dict[str, str] = {}
+    now = new.declarations.typedefs
+    for alias, before in old.declarations.typedefs.items():
+        after = now.get(alias)
+        if after is None or after == before:
+            continue
+        if retargets_a_handle(alias, before, after, old, new):
+            was, is_ = named_target(before), named_target(after)
+            if was is not None and is_ is not None:
+                renamed[was[0]] = is_[0]
+    return renamed
+
+
+def _only_names_renamed(before: str, after: str, renamed: Mapping[str, str]) -> bool:
+    """Whether *before* is *after* once each renamed tag has its new name."""
+    if not renamed:
+        return False
+    tag = "|".join(map(re.escape, sorted(renamed, key=len, reverse=True)))
+    swapped = re.sub(rf"(?<![\w:])(?:{tag})(?![\w:])", lambda m: renamed[m[0]], before)
+    return swapped != before and swapped == after
+
+
 def grade_source_only_retargets(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
@@ -130,6 +157,7 @@ def grade_source_only_retargets(
         return changes
     out: list[Change] = []
     symbols = {f.mangled for f in new.declarations.functions}
+    renamed = _renamed_tags(old, new)
     for change in changes:
         before, after = change.old_value, change.new_value
         if (
@@ -143,7 +171,9 @@ def grade_source_only_retargets(
             if calls_alike(before, after):
                 rule = CALLABLE_RULE
                 reason = "The function type changed only in qualifiers behind a pointer or in noexcept."
-            elif _handle_change(change, old, new):
+            elif _handle_change(change, old, new) or _only_names_renamed(
+                before, after, renamed
+            ):
                 rule = HANDLE_RULE
                 reason = (
                     "Clients never saw a definition of either type behind the typedef."

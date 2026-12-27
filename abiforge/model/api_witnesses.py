@@ -28,6 +28,8 @@ class Witness:
     #: Statements of ``main`` that add to ``r``, which it prints.
     client: str
     client_decl: str = ""
+    #: The standard both sides and the client are compiled with.
+    std: str = "c++17"
     #: Linker version script of each release; empty: none.
     script: tuple[str, str] = ("", "")
 
@@ -676,6 +678,125 @@ _PARTS = (
     ),
 )
 
+# --- newer constructs: conditions that hold, members nobody reads -----------
+
+
+def _newer(name: str, old: str, new: str, client: str, **more: str) -> Witness:
+    source = more.get("source", "")
+    return Witness(
+        name,
+        (old, new),
+        (source, source),
+        client,
+        more.get("client_decl", ""),
+        std="c++20",
+    )
+
+
+_PROMISE = """#include <coroutine>
+struct Task {
+  struct promise_type {
+    int value; %s
+    Task get_return_object() {
+      return Task{std::coroutine_handle<promise_type>::from_promise(*this)}; }
+    std::suspend_always initial_suspend() noexcept { return {}; }
+    std::suspend_always final_suspend() noexcept { return {}; }
+    void return_value(int v) { value = v; }
+    void unhandled_exception() {}
+  };
+  std::coroutine_handle<promise_type> handle;
+};
+int finish(Task task);"""
+_LESS = "struct Less {};\n"
+_KEY = "int key(const Node &n) { return n.key; }"
+
+_NEWER = (
+    _newer(
+        "second_shared_empty_member",
+        _LESS + "struct Node { [[no_unique_address]] Less a; int key; };\n"
+        "int key(const Node &n);",
+        _LESS + "struct Node { [[no_unique_address]] Less a; "
+        "[[no_unique_address]] Less b; int key; };\nint key(const Node &n);",
+        "Node n{}; n.key = 5; r = key(n);",
+        source=_KEY,
+    ),
+    _newer(
+        "trailing_empty_member_shares",
+        _LESS + "struct Node { int key; Less a; };\nint key(const Node *n);",
+        _LESS + "struct Node { int key; [[no_unique_address]] Less a; };\n"
+        "int key(const Node *n);",
+        "Node n[2]{}; n[1].key = 5; r = key(n);",
+        source="int key(const Node *n) { return n[1].key; }",
+    ),
+    _newer(
+        "promise_member_appended",
+        _PROMISE % "",
+        _PROMISE % "void *owner = nullptr;",
+        "r = finish(work());",
+        source="int finish(Task t) { t.handle.resume(); "
+        "int v = t.handle.promise().value; t.handle.destroy(); return v; }",
+        client_decl="Task work() { co_return 6; }",
+    ),
+    _newer(
+        "consteval_with_constant_arguments",
+        "constexpr int twice(int v) { return 2 * v; }",
+        "consteval int twice(int v) { return 2 * v; }",
+        "r = twice(3);",
+    ),
+    _newer(
+        "consteval_address_taken",
+        "constexpr int twice(int v) { return 2 * v; }",
+        "consteval int twice(int v) { return 2 * v; }",
+        "int (*f)(int) = twice; r = f(3);",
+    ),
+    _newer(
+        "function_object_only_called",
+        "inline int same(int v) { return v; }",
+        "struct Same { int operator()(int v) const { return v; } };\n"
+        "inline constexpr Same same{};",
+        "r = same(3);",
+    ),
+    _newer(
+        "member_constraint_that_holds",
+        "template <class T> struct Lane { T v; int width() const { return 8; } };",
+        "template <class T> struct Lane { T v; "
+        "int width() const requires (sizeof(T) >= 4) { return 8; } };",
+        "Lane<int> x{1}; r = x.width();",
+    ),
+    _newer(
+        "failed_member_constraint_unused",
+        "template <class T> struct Lane { T v; int width() const { return 8; } };",
+        "template <class T> struct Lane { T v; "
+        "int width() const requires (sizeof(T) >= 4) { return 8; } };",
+        "Lane<char> x{1}; r = x.v;",
+    ),
+    _newer(
+        "assertion_that_holds",
+        "template <class T> struct Lane { T v; };",
+        "template <class T> struct Lane { static_assert(sizeof(T) >= 4); T v; };",
+        "Lane<int> x{1}; r = x.v;",
+    ),
+    _newer(
+        "explicit_condition_still_false",
+        "struct Span { template <class T> explicit(sizeof(T) > 8) Span(T v) "
+        ": n((int)v) {} int n; };\ninline int len(Span s) { return s.n; }",
+        "struct Span { template <class T> explicit(sizeof(T) > 4) Span(T v) "
+        ": n((int)v) {} int n; };\ninline int len(Span s) { return s.n; }",
+        "r = len(4);",
+    ),
+    _newer(
+        "copy_enabled_beside_a_move",
+        "struct Ticket { explicit Ticket(int v) : id(v) {} "
+        "Ticket(const Ticket &) = delete; Ticket(Ticket &&) = default; int id; };\n"
+        "Ticket issue(int v);",
+        "struct Ticket { explicit Ticket(int v) : id(v) {} "
+        "Ticket(const Ticket &) = default; Ticket(Ticket &&) = default; int id; };\n"
+        "Ticket issue(int v);",
+        "r = issue(4).id;",
+        source="Ticket issue(int v) { return Ticket(v); }",
+    ),
+)
+
 WITNESSES: tuple[Witness, ...] = (
     *_PADDING,
     *_TABLES,
@@ -687,4 +808,5 @@ WITNESSES: tuple[Witness, ...] = (
     *_CONVERSIONS,
     *_VERSIONS,
     *_TEMPLATES,
+    *_NEWER,
 )

@@ -314,7 +314,11 @@ def expected_findings(
     if old.reordered == new.reordered:
         return []
     before = ["Base", "Other"] if old.reordered else ["Other", "Base"]
-    users = EXPORTS[profile]
+    # The caller of these passes a member pointer of ``D`` a few levels deeper.
+    deeper = {"deep_field"}
+    if profile == Profile.REFERENCES:
+        deeper.add("chained_reference")
+    users = tuple(sorted({*EXPORTS[profile], *deeper}))
     return [
         ("base_class_offset_changed", "api::D", "0", "32", users),
         ("base_class_offset_changed", "api::D", "32", "0", users),

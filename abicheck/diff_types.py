@@ -18,7 +18,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from .compare.base_change_layout import grade_base_changes
 from .compare.base_class_diff import diff_bases as _diff_bases
+from .compare.dependency_presence import DependencyPresence
 from .compare.embedded_aggregates import embedded_aggregate_changes
 from .compare.embedded_growth_shift import stamp_embedded_growth_shifts
 from .compare.enum_additions import added_enum_changes
@@ -30,6 +32,7 @@ from .compare.enum_members import (
 from .compare.enum_underlying import enum_underlying_size_detector
 from .compare.fact_gate import both_facts_present
 from .compare.field_addition import new_field_change_kind, shown_member_changes
+from .compare.final_class_vtable import grade_final_class_appends
 from .compare.flexible_array import (
     diff_flexible_array_member,
     flexible_element_type,
@@ -45,6 +48,8 @@ from .compare.member_moves import (
 )
 from .compare.member_types import MemberTypes, SameType, same_spelling
 from .compare.method_qualifiers import diff_method_qualifiers
+from .compare.named_inline_members import without_named_inline_members
+from .compare.nameless_types import AliasOwnedTags, alias_changes
 from .compare.operator_operands import OperatorOperands
 from .compare.public_surface import (
     reconciled_function_surfaces,
@@ -60,6 +65,11 @@ from .compare.reexported_names import (
     reexported_names,
     type_removed,
 )
+from .compare.reserved_space import (
+    header_reserved_uses,
+    reserved_field_rename,
+    used_reserved_changes,
+)
 from .compare.short_names import drop_renamed_slots
 from .compare.stripped_sides import removals_are_unconfirmed
 from .compare.template_instance_absence import TemplateInstanceAbsence
@@ -70,7 +80,9 @@ from .compare.typedefs import (
     typedef_index_pair,
 )
 from .compare.uninstantiated_records import became_opaque, unmeasured_pair_changes
+from .compare.union_members import union_members_known
 from .compare.unions import union_member_changes
+from .compare.unnamed_constants import comparable_enums
 from .detector_registry import registry
 from .diff_cxx_rules import itanium_qualified_name
 from .diff_helpers import (
@@ -137,7 +149,6 @@ from .model.change_catalog.kinds import ChangeKind
 from .model.identity import EntityId
 from .model.lambda_call_kinds import observed_lambda_call_kinds
 from .model.snapshot_reliability import family_reliable
-from .model.unnamed_enums import comparable_enum_declarations
 
 #: Back-compat alias: the ADR-063 Phase 6 typedef cutover moved this
 #: predicate into ``diff_typedefs.py`` with the rest of its family, but
@@ -175,6 +186,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # No phantom TYPE_REMOVED: RD2-5 (stripped new side), and a specialization the new header only stopped instantiating (compare/template_instance_absence).
     unconfirmed = removal_unconfirmed(new, removals_are_unconfirmed(old, new))
     absence = TemplateInstanceAbsence(new, old)
+    tags = AliasOwnedTags(old, new)
+    dependency = DependencyPresence(old, new)
     old_funcs = old.function_map
     new_funcs = new.function_map
     # Keep private bases resolvable when _transitive_bases walks the hierarchy for
@@ -202,7 +215,12 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         # bridging a type's two spellings through ``qualified_name``.
         name = t_old.name
         if t_new is None:
-            if unconfirmed(t_old) or absence.specialization_vanished(t_old):
+            if (
+                dependency.owns(t_old)
+                or unconfirmed(t_old)
+                or absence.specialization_vanished(t_old)
+                or tags.renamed_under_alias(t_old)
+            ):
                 continue
             changes.append(type_removed(t_old))
             continue
@@ -222,14 +240,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 new_funcs,
                 old_types,
                 new_types,
-                # Per-type key: supports a hybrid snapshot (G28 Phase 3), where
-                # is_abstract's producer is recorded per declaration, not
-                # uniformly across the whole snapshot. both_known_backed_fact
-                # (not the narrower both_castxml_backed_fact): G31 Phase C's
-                # backend audit wired real is_abstract extraction into the
-                # direct-clang backend too (dumper_clang._clang_record_is_
-                # abstract, from clang's own definitionData.isAbstract), so
-                # this is now a cross-producer, directly-comparable bool.
+                # Per-type key: a hybrid snapshot records is_abstract's producer
+                # per declaration. Both header backends extract it.
                 castxml_backed=both_known_backed_fact(
                     old, new, type_fact_key(name, "is_abstract")
                 )
@@ -242,7 +254,7 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     phantom_added = removals_are_unconfirmed(old, new, additions=True)
     for t_new in () if phantom_added else new_map.values():
-        if id(t_new) not in matched_new_ids:
+        if id(t_new) not in matched_new_ids and not dependency.owns(t_new):
             changes.append(
                 make_change(
                     ChangeKind.TYPE_ADDED,
@@ -252,7 +264,8 @@ def _diff_types(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 )
             )
 
-    return stamp_embedded_growth_shifts(changes, old, new)
+    changes = stamp_embedded_growth_shifts(changes, old, new)
+    return grade_final_class_appends(grade_base_changes(changes, old, new), old, new)
 
 
 def _overload_group_key(f: Function) -> str:
@@ -353,12 +366,17 @@ def _diff_type_pair(
     if t_old.is_opaque and not t_new.is_opaque:
         return shown_member_changes(name, t_old, t_new)
     record_layout_changes(changes, name, t_old, t_new, *layout_indexes)
-    changes.extend(embedded_aggregate_changes(name, t_old, t_new, member_types))
+    members = embedded_aggregate_changes(name, t_old, t_new, member_types)
     if not t_old.is_union:
         moves = member_moves(t_old, t_new, *layout_indexes, member_types)
-        changes.extend(member_move_changes(name, t_old, t_new, moves))
+        members += member_move_changes(name, t_old, t_new, moves)
         same_type = member_types.within(t_old, t_new)
-        changes.extend(_diff_type_fields(name, t_old, t_new, moves, same_type))
+        members += _diff_type_fields(
+            name, t_old, t_new, member_types.snapshots, moves, same_type
+        )
+    changes += without_named_inline_members(
+        members, t_old, t_new, *member_types.snapshots
+    )
     changes.extend(_diff_type_bases(name, t_old, t_new))
     changes.extend(
         _diff_type_vtable(
@@ -468,67 +486,6 @@ def _append_type_finality_changes(
         )
 
 
-def _try_match_reserved_field(
-    fname: str,
-    f_old: TypeField,
-    name: str,
-    added_by_offset: dict[int, list[TypeField]],
-    added_by_type: dict[str, list[TypeField]],
-    reserved_matched_added: set[str],
-    renamed_type_changed_added: set[str],
-    *,
-    entity_id: EntityId | None = None,
-) -> Change | None:
-    """Check if a removed field is a reserved field put into use.
-
-    Returns a USED_RESERVED_FIELD Change if matched, or None.
-    """
-    if not RESERVED_FIELD.matches(fname):
-        return None
-
-    candidate: TypeField | None = None
-    # Primary: match by offset + type (when available). Excludes candidates
-    # already consumed by an earlier reserved-field or rename match at this
-    # offset (distinct added fields can share an offset_bits, e.g.
-    # overlapping anonymous-union members) — else two removed fields could
-    # claim the same added field, hiding a genuine drop (caught in review).
-    if f_old.offset_bits is not None:
-        candidate = next(
-            (
-                c
-                for c in added_by_offset.get(f_old.offset_bits, [])
-                if (
-                    c.name not in reserved_matched_added
-                    and c.name not in renamed_type_changed_added
-                    and f_old.type == c.type
-                )
-            ),
-            None,
-        )
-    # Fallback: match by type when offsets unavailable (DWARF-only)
-    if candidate is None and f_old.offset_bits is None:
-        candidates = added_by_type.get(f_old.type, [])
-        for c in candidates:
-            if (
-                c.name not in reserved_matched_added
-                and c.name not in renamed_type_changed_added
-            ):
-                candidate = c
-                break
-    if candidate is not None and not RESERVED_FIELD.matches(candidate.name):
-        # Reserved field -> real field at same offset/type -> COMPATIBLE
-        reserved_matched_added.add(candidate.name)
-        return make_change(
-            ChangeKind.USED_RESERVED_FIELD,
-            symbol=name,
-            name=name,
-            old=fname,
-            new=candidate.name,
-            entity_id=entity_id,
-        )
-    return None
-
-
 def _index_added_fields(
     old_fields: dict[str, TypeField],
     new_fields: dict[str, TypeField],
@@ -586,18 +543,17 @@ def _diff_removed_field(
     either way, since the post-processing dedup pass collapses a duplicate.
     """
     # Check if this is a reserved field put into use
-    matched = _try_match_reserved_field(
-        fname,
+    matched = reserved_field_rename(
         f_old,
         name,
         added_by_offset,
         added_by_type,
-        reserved_matched_added,
-        renamed_type_changed_added,
+        reserved_matched_added | renamed_type_changed_added,
         entity_id=entity_id,
     )
     if matched is not None:
-        return matched
+        reserved_matched_added.add(matched[0])
+        return matched[1]
     if f_old.offset_bits is not None:
         # Excludes candidates already consumed by an earlier reserved-field
         # or rename match at this offset — distinct added fields can share
@@ -611,7 +567,6 @@ def _diff_removed_field(
                 c.name not in reserved_matched_added
                 and c.name not in renamed_type_changed_added
                 and not RESERVED_FIELD.matches(fname)
-                and not RESERVED_FIELD.matches(c.name)
             )
         ]
         # Prefer an exact pure-rename match over an arbitrary first candidate:
@@ -640,7 +595,10 @@ def _diff_removed_field(
                 new=f_new.name,
                 entity_id=entity_id,
             )
-        f_new = candidates[0] if candidates else None
+        # A field retired to reserved space of another type is gone, not retyped.
+        f_new = next(
+            (c for c in candidates if not RESERVED_FIELD.matches(c.name)), None
+        )
         if f_new is not None and not (
             canonicalize_type_name(f_old.type) == canonicalize_type_name(f_new.type)
             or cv_qualifiers_only_differ(f_old.type, f_new.type)
@@ -705,14 +663,21 @@ def _diff_type_fields(
     name: str,
     t_old: RecordType,
     t_new: RecordType,
+    snapshots: tuple[AbiSnapshot, AbiSnapshot] | None = None,
     moves: MemberMoves = NO_MOVES,
     same_type: SameType = same_spelling,
 ) -> list[Change]:
     """Diff the field lists of two record types, emitting field-level changes
     for the members *moves* does not already account for."""
-    changes: list[Change] = []
-    old_fields = {f.name: f for f in t_old.fields if f.name not in moves.old}
-    new_fields = {f.name: f for f in t_new.fields if f.name not in moves.new}
+    uses = [
+        use
+        for use in header_reserved_uses(t_old, t_new, snapshots)
+        if moves.old.isdisjoint(use.retired) and moves.new.isdisjoint(use.filled)
+    ]
+    retired = moves.old.union(*(use.retired for use in uses))
+    filled = moves.new.union(*(use.filled for use in uses))
+    old_fields = {f.name: f for f in t_old.fields if f.name not in retired}
+    new_fields = {f.name: f for f in t_new.fields if f.name not in filled}
     # Same qualified-identity stamp as compare.record_layout.record_layout_changes
     # above, threaded down to the field-level emitters (Codex review).
     qualified = t_new.qualified_name or t_old.qualified_name
@@ -720,6 +685,9 @@ def _diff_type_fields(
     # carries no entity_id of its own (mirrors diff_types_field_facts.py's
     # identical threading for its own field-level detectors).
     entity_id = t_old.entity_id or t_new.entity_id
+    changes = used_reserved_changes(
+        name, uses, entity_id=entity_id, qualified_name=qualified
+    )
 
     added_by_offset, added_by_type = _index_added_fields(old_fields, new_fields)
     # Track which added fields were matched as reserved-field activations
@@ -856,10 +824,7 @@ def _diff_type_field_pair(
 
 
 def _diff_type_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
-    """Delegation-only facade — see :func:`abicheck.compare.base_class_diff.
-    diff_bases` (Codex review, PR #1033: identifying a raw ``bases``/
-    ``virtual_bases`` change is `compare/`-owned per this repo's own
-    task-routing table, not a `diff_types.py` growth)."""
+    """Delegation-only facade -- see :func:`~.compare.base_class_diff.diff_bases`."""
     return _diff_bases(name, t_old, t_new)
 
 
@@ -877,10 +842,12 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             ],
             names,
         )
-        for enums, names in zip(comparable_enum_declarations(old, new), (None, moved))
+        for enums, names in zip(comparable_enums(old, new), (None, moved))
     )
     suppress_removed = removals_are_unconfirmed(old, new)
+    dependency = DependencyPresence(old, new)
     argument_paths = None
+    tags = AliasOwnedTags(old, new)
 
     underlying_size_changes = enum_underlying_size_detector(old, new)
 
@@ -888,7 +855,11 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         name = e_old.name
         e_new = _lookup_matched_type(old_map, new_map, e_old)
         if e_new is None:
-            if not suppress_removed:
+            if not (
+                suppress_removed
+                or dependency.owns(e_old)
+                or tags.renamed_under_alias(e_old)
+            ):
                 changes.append(type_removed(e_old, "Enum"))
             continue
         if type_map_key(e_old) in moved and not enumerators_offered(
@@ -940,7 +911,7 @@ def _diff_enums(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
 
     if removals_are_unconfirmed(old, new, additions=True):
         return changes
-    return changes + added_enum_changes(old_map, new_map)
+    return changes + added_enum_changes(old_map, new_map, dependency)
 
 
 def _append_enum_scoped_changes(
@@ -1010,8 +981,7 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         )
         for snap in (old, new)
     )
-    # Same legacy-snapshot cv-fact concern as _diff_type_field_pair (Codex
-    # review, PR #582).
+    # Same legacy-snapshot cv-fact concern as _diff_type_field_pair.
     cv_facts_reliable = family_reliable(old, "header_cv") and family_reliable(
         new, "header_cv"
     )
@@ -1021,11 +991,12 @@ def _diff_unions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         t_new = _lookup_matched_type(old_unions, new_unions, t_old)
         if t_new is None or t_new.is_opaque:
             continue  # covered by TYPE_REMOVED or TYPE_BECAME_OPAQUE
-        changes.extend(
-            union_member_changes(
-                t_old, t_new, member_types, cv_facts_reliable=cv_facts_reliable
-            )
+        if not all(map(union_members_known, (t_old, t_new))):
+            continue
+        members = union_member_changes(
+            t_old, t_new, member_types, cv_facts_reliable=cv_facts_reliable
         )
+        changes += without_named_inline_members(members, t_old, t_new, old, new)
 
     return changes
 
@@ -1049,15 +1020,17 @@ def _diff_typedefs(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     old_index, new_index = typedef_index_pair(
         old, new, old_typedefs=old_typedefs, new_typedefs=new_typedefs
     )
-    return diff_typedefs(
+    changes = diff_typedefs(
         old_index,
         new_index,
         exclude_stdlib_namespaces=_exclude_stdlib_namespaces(old, new),
         suppress_removed=removals_are_unconfirmed(old, new),
         suppress_added=removals_are_unconfirmed(old, new, additions=True),
+        dependency_aliases=DependencyPresence(old, new).typedef_aliases,
         is_non_abi_surface_type=_is_non_abi_surface_type,
         lambda_call_kinds=(
             observed_lambda_call_kinds(old),
             observed_lambda_call_kinds(new),
         ),
     )
+    return alias_changes(changes, old, new)

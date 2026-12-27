@@ -62,7 +62,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING
 
-from ..diff_helpers import bool_transition, make_change
+from ..diff_helpers import bool_transition, make_change, unplaced_unnamed
 from ..model.arithmetic_type_spellings import is_arithmetic_spelling
 from ..model.castxml_spelling_artifacts import has_unresolved_component
 from ..model.cc_attributes import without_default_callback_abi
@@ -286,6 +286,7 @@ def variable_type_changes(
             + ("both sides" if canon_old is None and canon_new is None else "one side"),
         )
         return []
+    canon_old, canon_new = unplaced_unnamed(canon_old), unplaced_unnamed(canon_new)
     old_abi, new_abi = default_callback_abis
     if canon_old != canon_new and old_abi is not None and old_abi == new_abi:
         canon_old = without_default_callback_abi(canon_old, old_abi)

@@ -59,6 +59,7 @@ from .extract.dwarf_layout_backfill import (
     reconcile_packed_c_layout,
     resolve_snapshot_layout_coherence,
 )
+from .extract.dwarf_variable_alignment import build_packing_scoped
 from .extract.elf_symbol_classify import (
     # Re-exported for callers that patch the dump module during extraction.
     _ELF_VIS_MAP as _ELF_VIS_MAP,
@@ -156,10 +157,8 @@ from .workflows.snapshot_factory import finish_scoped_dump, new_snapshot
 log = logging.getLogger(__name__)
 
 
-# castxml parser + helpers moved to dumper_castxml (see top-of-file imports)
-
-
 @header_order_proof
+@build_packing_scoped
 @reference_scratch_scoped
 def dump(
     so_path: Path,
@@ -574,7 +573,6 @@ def _dump_elf(
             extra_hash_dirs=extra_hash_dirs,
             frontend_context=frontend_context,
         )
-        # Host DWARF cannot corroborate a device architecture.
         _is_device_context = ast_result.frontend_context_kind == "device"
         dwarf_layout_types = (
             []
@@ -588,6 +586,7 @@ def _dump_elf(
                 debug_presence_only=debug_presence_only,
                 debug_format=resolved_debug_format,
                 session=dwarf_session,
+                header_functions=ast_result.functions,
             )
         )
     finally:

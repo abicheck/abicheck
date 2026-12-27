@@ -158,10 +158,10 @@ union_first_member_changed       DH
 class_template_friend_removed H
 base_class_access_narrowed       DH
 default_template_arg_changed      H
-enum_became_scoped               H
+enum_became_scoped               DH  # extract/dwarf_enum_type.py: DWARF 4+ states DW_AT_enum_class
 enum_deprecated_added            H
 enum_deprecated_removed          H
-enum_lost_scoped                 H
+enum_lost_scoped                 DH  # extract/dwarf_enum_type.py: DWARF 4+ states DW_AT_enum_class
 enum_member_renamed              H
 experimental_graduated           H
 experimental_removed_without_replacement H
@@ -318,7 +318,6 @@ concept_added                   H
 class_template_specialization_changed H
 function_template_specialization_added H
 initializer_list_constructor_added H
-template_parameter_list_changed H
 concept_tightened               H
 deduction_guide_set_changed      H
 using_declaration_removed        H
@@ -326,9 +325,16 @@ module_export_removed            H
 namespace_alias_changed          H
 base_member_hidden               H
 deleted_overload_added           H
+type_access_changed              H  # compare/source_scopes.py: access rows of the header source-name table
+type_access_widened              H  # compare/source_scopes.py: access rows of the header source-name table
+func_became_consteval            H  # compare/function_evaluation.py: evaluation rows of the header source-name table
+aggregate_initialization_lost    H  # compare/aggregate_loss.py: constructors a header class declares
+template_parameter_list_changed      H  # compare/template_head_losses.py: template heads in the header
+symbol_rebound                   DH  # compare/linkage_names.py: declaration name (header or DWARF) against the symbol it binds to
+public_constant_form_changed     H  # compare/constant_forms.py: header macros, enumerators and constants
 tls_constant_initialization_lost BH:TLS
 array_cookie_changed BH:COOKIE
-enum_underlying_signedness_changed H
+enum_underlying_signedness_changed DH  # extract/dwarf_enum_type.py: DW_AT_type of the enumeration names the type
 constexpr_value_changed          H
 default_argument_changed         H    # plan A2.4
 exported_not_public              BH
@@ -341,6 +347,10 @@ private_header_leak              H
 public_macro_removed             H    # plan A5
 public_macro_value_changed       H
 public_macro_added               H
+public_header_added              H
+public_header_removed            H
+public_include_removed           H
+foreign_include_removed          H
 public_macro_expansion_changed   H
 public_macro_version_changed     H
 public_not_exported              BH

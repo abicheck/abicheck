@@ -32,6 +32,7 @@ from .model import Fact, Function, RecordType
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.evidence_merge import is_completed_read
+from .model.execution_cache import memoized
 
 # The Itanium/MSVC mangled-name scope-component parsers' real home is
 # model/mangled_name.py (ADR-061 D1): pure string decoding with no I/O,
@@ -674,57 +675,53 @@ def _step_clamped_angle_paren(depths: _ScopeDepths, text: str, i: int) -> None:
 
 
 def owner_class_of(f: Function) -> str | None:
-    """The enclosing class/struct of a method.
+    """The enclosing class/struct of a method (:func:`owner_of_name`)."""
+    return owner_of_name(f.name, f.mangled)
 
-    Prefer the (already scope-qualified) display name; fall back to the mangled
-    name when the dumper recorded an unqualified leaf (CastXML records the bare
-    ``bar`` rather than ``C::bar``). ``Foo::bar`` → ``Foo``;
-    ``ns::Foo::bar`` → ``ns::Foo``; a free function → ``None``.
+
+@memoized(maxsize=65536)
+def owner_of_name(name: str, mangled: str) -> str | None:
+    """The scope of a function so named, from its display name when that is
+    scope-qualified, else from its mangled name.
+
+    CastXML records the bare ``bar`` rather than ``C::bar``. ``Foo::bar`` →
+    ``Foo``; ``ns::Foo::bar`` → ``ns::Foo``; a free function → ``None``.
 
     A conversion operator's own target type can itself carry ``"::"`` (e.g.
-    ``"Foo::operator ns::Bar"`` for `operator ns::Bar()`, confirmed against a
-    real compiled+demangled symbol) — naively splitting at the *last* ``"::"``
-    would then wrongly treat that target's own qualification as the
+    ``"Foo::operator ns::Bar"`` for `operator ns::Bar()`) — splitting at the
+    *last* ``"::"`` would then treat that target's own qualification as the
     owner/member boundary, producing ``"Foo::operator ns"`` instead of
-    ``"Foo"`` (Codex review, fresh evidence). A real demangled conversion
-    operator always renders as ``"<owner>::operator <target>"`` with exactly
-    one space after the ``operator`` keyword (never present for a symbol
-    operator like ``operator+``/``operator[]``, which has no target type to
-    separate from the keyword), so the true boundary is the ``"::"``
+    ``"Foo"``. A demangled conversion operator always renders as
+    ``"<owner>::operator <target>"`` with exactly one space after the
+    ``operator`` keyword (never present for a symbol operator like
+    ``operator+``/``operator[]``), so the true boundary is the ``"::"``
     immediately before that literal ``"::operator "`` marker when present.
 
     A direct-clang MSVC (``clang-cl``) snapshot preserves ``mangledName`` in
     the Microsoft mangling scheme while still recording a bare AST name for a
-    member (the same "CastXML records the bare leaf" situation as above, just
-    with a different mangled-name dialect) — the Itanium-only mangled-name
-    fallback below left this owner unresolved (Codex review, fresh evidence).
-    Tried second, after Itanium: the two schemes are mutually exclusive by
+    member. That scheme is tried second: the two are mutually exclusive by
     their leading-byte convention (``_Z``/``__Z`` vs. ``?``), so trying both
     in sequence is unambiguous and costs nothing on the common Itanium path.
 
     A bare-recorded conversion operator (no owning-class prefix at all, the
-    shape CastXML/direct-clang actually produce — confirmed elsewhere in this
-    module) can still carry a qualified *target* type with its own ``"::"``
-    (e.g. ``"operator ns::Bar"``, no ``"Foo::"`` prefix) when the underlying
-    ``name`` attribute itself preserves that qualification (CodeRabbit
-    review): the ``"::operator "`` marker isn't present (there's no owner
-    before ``"operator"``), so the naive ``rsplit`` fallback would wrongly
-    treat the target's own ``"::"`` as the owner/member boundary, returning
-    junk like ``"operator ns"``. Detected the same way the bare, unqualified
-    ``"operator Bar"`` case already is — checking for the ``"operator "``
-    prefix — so both fall through to the mangled-name recovery below instead.
+    shape CastXML/direct-clang actually produce) can still carry a qualified
+    *target* type with its own ``"::"`` (``"operator ns::Bar"``). The
+    ``"::operator "`` marker isn't present, so the ``rsplit`` fallback would
+    return junk like ``"operator ns"``. It is detected the same way the
+    unqualified ``"operator Bar"`` case is — by the ``"operator "`` prefix —
+    so both fall through to the mangled-name recovery below instead.
     """
-    if "::" in f.name:
-        marker_idx = f.name.find("::operator ")
+    if "::" in name:
+        marker_idx = name.find("::operator ")
         if marker_idx != -1:
-            return f.name[:marker_idx]
-        if not f.name.startswith("operator "):
-            return f.name.rsplit("::", 1)[0]
+            return name[:marker_idx]
+        if not name.startswith("operator "):
+            return name.rsplit("::", 1)[0]
         # Bare-recorded conversion operator with a qualified target
         # ("operator ns::Bar") -- the only "::" belongs to the target type,
         # not an owner/member boundary; fall through to mangled-name
         # recovery for the real owner.
-    comps = itanium_scope_components(f.mangled) or msvc_scope_components(f.mangled)
+    comps = itanium_scope_components(mangled) or msvc_scope_components(mangled)
     if not comps or len(comps) < 2:
         return None
     return "::".join(comps[:-1])

@@ -47,9 +47,12 @@ but balances on its own file, ``shard_weights_integration.json``, passed as
 ``--shard-weights``: many files carry both unit and integration tests, and
 their unit-lane seconds (``test_example_autodiscovery.py``: 0.03 s) say
 nothing about what their integration tests cost (minutes). Refresh it from
-that leg's ``integration-durations-shard*`` artifacts with::
+the nightly run's ``integration-durations-shard*`` artifacts with::
 
-    python -m tests.pytest_shards update-weights --out tests/shard_weights_integration.json integration-durations-shard*.json
+    python -m tests.pytest_shards update-weights --out tests/shard_weights_integration.json --pull-request integration-durations-shard*.json
+
+``--pull-request`` counts each test at the part of its time that one pull request
+runs (``tests/pytest_pr_slice.py``), because pull requests are most of its runs.
 """
 
 from __future__ import annotations
@@ -160,8 +163,20 @@ def weights_from_durations(records: Iterable[Mapping[str, object]]) -> dict[str,
     return {path: round(seconds, 2) for path, seconds in sorted(totals.items())}
 
 
+def _pull_request_share(record: Mapping[str, object]) -> dict[str, object]:
+    """*record* at the part of its time that one pull request runs."""
+    from tests.pytest_pr_slice import PULL_REQUEST_PARTS, SLOW_TESTS, parts_of
+
+    seconds = json.loads(SLOW_TESTS.read_text(encoding="utf-8"))
+    test, duration = str(record["nodeid"]).split("[", 1)[0], record["duration"]
+    assert isinstance(duration, int | float)
+    if test in seconds:
+        duration /= parts_of(seconds[test], PULL_REQUEST_PARTS)
+    return {**record, "duration": duration}
+
+
 def _main(argv: list[str]) -> int:
-    usage = "usage: python -m tests.pytest_shards update-weights [--out WEIGHTS.json] DURATIONS.json..."
+    usage = "usage: python -m tests.pytest_shards update-weights [--out WEIGHTS.json] [--pull-request] DURATIONS.json..."
     if not argv or argv[0] != "update-weights":
         print(usage, file=sys.stderr)
         return 64
@@ -172,12 +187,16 @@ def _main(argv: list[str]) -> int:
             print(usage, file=sys.stderr)
             return 64
         out, args = Path(args[1]), args[2:]
+    shared = args[:1] == ["--pull-request"]
+    args = args[shared:]
     if not args:
         print(usage, file=sys.stderr)
         return 64
     records: list[Mapping[str, object]] = []
     for name in args:
         records.extend(json.loads(Path(name).read_text(encoding="utf-8")))
+    if shared:
+        records = [_pull_request_share(record) for record in records]
     document = {
         "comment": "Per-file seconds steering `pytest --shard` balance only; regenerate with `python -m tests.pytest_shards update-weights`.",
         "files": weights_from_durations(records),

@@ -1,0 +1,376 @@
+construct,edit,libraries,count,example
+macro,version_value_changed,79,257,libavif: AVIF_VERSION_MAJOR
+function,added,77,3653,libavif: avifDecoderDecodedRowCount
+macro,added,68,1230,libavif: AVIF_DEFAULT_IMAGE_DIMENSION_LIMIT
+include,added,57,539,cpp-httplib: httplib.h: net/if.h
+header_file,added,48,380,libpqxx: pqxx/blob.hxx
+typedef,added,47,1034,libavif: avifChannelIndex
+macro,value_changed,47,438,libpqxx: PQXX_ABI
+record,added,45,717,libavif: avifContentLightLevelInformationBox
+include,removed,37,333,libpqxx: pqxx/errorhandler.hxx: pqxx/compiler-internal-post.hxx
+function_macro,added,36,139,soci: SOCI_DUMMY_INIT
+forward,added,34,501,libpqxx: pqxx::PQXX_LIBEXPORT
+enum,added,33,243,libavif: avifChromaDownsampling
+function_macro,value_changed,32,143,tinyxml2: TIXMLASSERT
+method,added,31,495,tinyxml2: tinyxml2::XMLNode::ChildElementCount
+enum,enumerator_appended,31,174,libavif: avifChannelIndex
+function,removed,30,1799,cpp-httplib: httplib::detail::get_header_value
+variable,added,27,331,libpqxx: pqxx::PQXX_NOVTABLE
+macro,removed,27,193,cryptopp: CRYPTOPP_CXX98_UNCAUGHT_EXCEPTION
+forward,removed,22,376,libpqxx: pqxx::connection_base
+record,field_retyped,22,302,cryptopp: CryptoPP::ARIA::Base
+function,return_retyped,22,267,libavif: avifRWDataRealloc
+typedef,removed,21,233,libavif: avifCodecConfigurationBox
+function,param_retyped,20,751,libavif: avifFullToLimitedUV
+function_template,added,19,568,ceres: ceres::EulerAnglesToRotation
+record,removed,19,263,libavif: avifCodecConfigurationBox
+enum,enumerator_inserted,18,517,libavif: avifResult
+constructor,overload_added,18,166,cpprestsdk: web::json::details::_Number::_Number
+record,field_added_public_tail,18,141,qt6-declarative: QSGMaterialShader::GraphicsPipelineState
+method,param_retyped,18,112,cpp-httplib: httplib::Client::set_basic_auth
+function_template,removed,17,744,cpp-httplib: httplib::detail::get_header_value
+method,removed,17,418,cpp-httplib: httplib::Client::Delete
+header_file,removed,17,279,libpqxx: pqxx/basic_connection.hxx
+record,field_added_public_inside,17,149,libavif: avifImage
+enum,enumerator_alias_added,17,53,libavif: avifResult
+constructor,removed,16,172,cpprestsdk: web::json::details::_Number::_Number
+friend,added,15,109,"openvdb: openvdb::v10_0::math::Quat::friend std :: ostream & operator << ( std :: ostream & stream , const Quat & q )"
+enum,sentinel_value_changed,15,24,ceres: ceres::PreconditionerType
+callback_typedef,added,14,244,tesseract: tesseract::CANCEL_FUNC
+method,overload_added,14,196,cpp-httplib: httplib::Client::Delete
+record,field_removed_public,14,108,libavif: avifImage
+method,return_retyped,14,72,libcamera: libcamera::Camera::createRequest
+function,param_renamed,14,40,libwebp: WebPPictureRescale
+method_template,added,13,53,tl-expected: tl::expected::transform_error
+typedef,target_retyped,13,51,libpqxx: pqxx::result_size_type
+member_operator,added,13,49,soci: soci::connection_parameters::operator=
+method,param_renamed,12,418,cpp-httplib: httplib::Server::read_content_core
+class_template,added,12,220,openvdb: openvdb::v10_0::CanConvertType
+function_template,overload_added,12,165,soci: soci::details::do_into
+constructor,added,12,152,hunspell: guessword::guessword
+variable,removed,12,108,opencascade: myIdentityArray
+function_macro,removed,12,86,qt6-declarative: QML_ADDED_IN_MINOR_VERSION
+method,param_added,12,67,tinyxml2: tinyxml2::XMLDocument::Identify
+function,overload_added,12,49,cpp-httplib: httplib::detail::get_header_value
+method_nonpublic,added,12,44,cpp-httplib: httplib::ClientImpl::get_multipart_content_provider
+record,field_added_private_inside,12,42,cpp-httplib: httplib::Server
+partial_specialization,added,11,186,"ceres: common_type<T, ceres::Jet<U, N>>"
+record,field_removed_private,11,94,ceres: ceres::GradientChecker
+enum,removed,11,62,openvdb: openvdb::v8_1::<NUM_GRID_CLASSES>
+static_method,added,11,37,"ceres: Eigen::NumTraits<ceres::Jet<T, N>>::max_digits10"
+function,attribute_deprecated_added,11,29,ceres: ceres::IsFinite
+class_template,removed,10,193,openvdb: openvdb::v8_1::CanConvertType
+partial_specialization,removed,10,124,"openvdb: openvdb::v8_1::CanConvertType<T, ValueMask>"
+record,field_init_changed,10,95,cpp-httplib: httplib::Server
+using_declaration,added,10,79,ceres: ceres::using std :: copysign
+friend,removed,10,58,libpqxx: pqxx::errorhandler::friend class internal :: gate :: errorhandler_connection_base
+function,param_added,10,47,mbedtls: mbedtls_x509_write_sig
+record,field_added_private_tail,10,43,cpp-httplib: httplib::Server
+alias_template,added,10,42,libpqxx: pqxx::strip_t
+record,field_renamed,10,15,libavif: avifImageMirror
+operator,added,9,347,opencascade: operator*
+specialization,added,9,232,"openvdb: openvdb::v10_0::CanConvertType<PointDataIndex32, PointIndex32>"
+virtual_method,removed,9,84,ceres: ceres::AutoDiffFirstOrderFunction::~AutoDiffFirstOrderFunction
+function,param_pointee_cv,9,72,aom: aom_codec_error
+constructor,param_retyped,9,27,libpqxx: pqxx::quiet_errorhandler::quiet_errorhandler
+virtual_method,added,8,106,openvdb: openvdb::v10_0::clip
+static_method,removed,8,63,cpprestsdk: web::json::value::number
+enum_class,added,8,59,libpqxx: pqxx::format
+static_method,overload_added,8,42,cpprestsdk: web::json::value::number
+method,const_added,8,38,cpp-httplib: httplib::ClientImpl::read_response_line
+static_member,added,8,38,cpprestsdk: web::http::oauth2::details::oauth2_strings::client_credentials
+constructor,defaulted_added,8,36,ceres: ceres::CRSMatrix::CRSMatrix
+enum,enumerator_removed,8,18,libavif: avifChannelIndex
+method,attribute_cxx_override_attr_added,7,987,tinyxml2: tinyxml2::MemPoolT::ItemSize
+method,override_added,7,195,tinyxml2: tinyxml2::MemPoolT::ItemSize
+specialization,removed,7,125,"openvdb: openvdb::v8_1::CanConvertType<PointDataIndex32, PointIndex32>"
+virtual_override,added,7,88,cpp-httplib: httplib::detail::BufferStream::get_local_ip_and_port
+static_assert,added,7,76,"openvdb: openvdb::v10_0::PointIndex::static_assert ( std :: is_integral < IntType_ > :: value , ""PointIndex requires an integer value type"" )"
+record,attribute_visibility_attr_added,7,64,cpprestsdk: web::http::http_exception
+method_template,overload_added,7,61,tl-expected: tl::unexpected::unexpected<E>
+static_assert,removed,7,54,"openvdb: openvdb::v8_1::PointIndex::static_assert ( std :: is_integral < IntType_ > :: value , ""PointIndex requires an integer value type"" )"
+method,param_added_defaulted,7,29,opencascade: TCollection_AsciiString::IsRealValue
+alias_template,removed,7,24,openvdb: openvdb::v8_1::SharedPtr
+method_nonpublic,removed,7,20,cpp-httplib: httplib::ClientImpl::send_with_content_provider
+inline_constructor,overload_added,7,19,cpp-httplib: httplib::Result::Result
+function,param_added_defaulted,7,18,libcamera: libcamera::logSetFile
+callback_typedef,removed,7,15,tesseract: CANCEL_FUNC
+record,fields_reordered,7,11,libavif: avifEncoder
+destructor,added,7,10,soci: soci::connection_parameters::~connection_parameters
+record,anonymous_member_changed,7,7,dav1d: Dav1dFrameHeader
+operator,removed,6,301,openvdb: openvdb::v8_1::math::internal::operator*=
+function,attribute_visibility_attr_added,6,206,soci: soci_create_session
+operator_template,removed,6,76,ceres: ceres::operator!=
+member_operator,overload_added,6,65,qt6-declarative: QQmlProperty::operator=
+using_declaration,removed,6,49,openvdb: openvdb::v8_1::math::Stats::using Extrema :: mMax
+constructor,param_renamed,6,40,opencascade: gp_Elips::gp_Elips
+destructor,attribute_cxx_override_attr_added,6,31,cpp-httplib: httplib::detail::nocompressor::~nocompressor
+destructor,override_added,6,31,cpp-httplib: httplib::detail::nocompressor::~nocompressor
+static_method_nonpublic,added,6,22,cpp-httplib: httplib::Server::make_matcher
+pure_virtual,added,6,12,cpp-httplib: httplib::Stream::get_local_ip_and_port
+variable,initializer_changed,6,10,tinyxml2: TIXML2_MAJOR_VERSION
+pure_virtual,removed,6,8,googletest: testing::internal::UntypedFunctionMockerBase::UntypedPerformAction
+enum,enumerator_value_changed,5,43,ceres: ceres::PreconditionerType
+function_specialization,removed,5,25,cpp-httplib: httplib::detail::get_header_value
+method,param_pointee_cv,5,22,libcamera: libcamera::Request::findBuffer
+record,field_added_protected_inside,5,20,cpp-httplib: httplib::ClientImpl
+record,field_array_bound,5,18,dav1d: Dav1dSettings
+method,attribute_deprecated_added,5,17,sdbus-c++: sdbus::MethodCall::send
+method,return_respelled_qualifier,5,15,sdbus-c++: sdbus::PropertyGetter::onInterface
+method_template_nonpublic,added,5,13,sdbus-c++: sdbus::Message::deserializeArray
+method_nonpublic,overload_added,5,8,cpp-httplib: httplib::ClientImpl::send_
+class_template,base_added,5,6,uhd: uhd::property
+inline_function,added,4,222,openvdb: openvdb::v10_0::getLibraryAbiVersionString
+method,attribute_warn_unused_result_attr_added,4,173,opencascade: NCollection_Mat4::operator*
+method_template,removed,4,44,cpp-httplib: httplib::Request::get_header_value
+function_specialization,added,4,43,openvdb: openvdb::v10_0::typeNameAsString
+function,attribute_warn_unused_result_attr_added,4,40,libphonenumber: i18n::phonenumbers::release_pattern
+operator_template,overload_added,4,27,ceres: ceres::operator!=
+member_operator_template,overload_added,4,21,sdbus-c++: sdbus::Message::operator<<
+method,return_template_argument,4,21,uhd: uhd::property_tree::_pop
+constructor,param_added,4,19,google-benchmark: benchmark::State::State
+destructor,defaulted_added,4,14,matroska: libmatroska::DataBuffer::~DataBuffer
+member_operator,removed,4,14,opencascade: NCollection_Mat4::operator!=
+constructor_nonpublic,overload_added,4,12,cpprestsdk: web::json::number::number
+record,field_template_argument,4,11,libcamera: libcamera::Camera
+class_template,base_replaced,4,10,googletest: testing::internal::EqMatcher
+using_directive,removed,4,10,matroska: using namespace LIBEBML_NAMESPACE
+class_template,field_removed_private,4,9,ceres: ceres::TinySolver
+constructor,explicit_added,4,6,"ceres: ceres::TinySolverCostFunctionAdapter::TinySolverCostFunctionAdapter<kNumResiduals, kNumParameters>"
+class_template,field_added_private_inside,4,5,ceres: ceres::TinySolver
+destructor,removed,4,5,openvdb: openvdb::v8_1::tools::~tools
+method,param_reference_change,4,5,sdbus-c++: sdbus::PropertySetter::onInterface
+virtual_override,removed,3,53,googletest: testing::internal::FunctionMocker<R (Args...)>::UntypedPerformAction
+typedef,became_alias_declaration,3,36,ceres: ceres::ResidualBlockId
+constructor,deleted_added,3,27,hunspell: Hunspell::Hunspell
+method,deleted_added,3,27,hunspell: Hunspell::operator=
+record,final_added,3,22,ceres: ceres::ConditionedCostFunction
+record,field_removed_protected,3,17,tesseract: tesseract::TessBaseAPI
+operator,overload_added,3,15,libcamera: libcamera::operator!=
+record,base_added,3,13,libcamera: libcamera::CameraManager
+method,static_added,3,10,opencascade: NCollection_Mat4::Multiply
+callback_typedef,signature_changed,3,8,vulkan: PFN_vkGetPhysicalDeviceCalibrateableTimeDomainsEXT
+class_template,attribute_cxx_final_attr_added,3,8,ceres: ceres::AutoDiffFirstOrderFunction
+class_template,final_added,3,8,ceres: ceres::AutoDiffFirstOrderFunction
+function,became_inline,3,8,ceres: ceres::fmax
+member_operator_template,removed,3,8,range-v3: ranges::_empty_::fn::operator()
+constructor_nonpublic,removed,3,6,cpprestsdk: web::json::number::number
+conversion,added,3,6,hunspell: w_char::operator unsigned short
+record,became_opaque,3,6,libpqxx: pqxx::notification_receiver
+static_method_template,added,3,6,"asio: asio::async_result<executor_binder<T, Executor>, Signature>::initiate"
+typedef,target_template_argument,3,6,cpp-httplib: httplib::Server::ExceptionHandler
+class_template,base_removed,3,5,range-v3: ranges::iterator_range
+class_template,became_opaque,3,5,googletest: testing::Action
+class_template,field_added_private_tail,3,5,googletest: testing::internal::ReturnAction::Impl
+conversion,removed,3,5,opencascade: NCollection_Mat4::operator const type-parameter-0-0 *
+enum_class,enumerator_appended,3,5,cpp-httplib: httplib::Error
+method,default_argument_changed,3,5,cpp-httplib: httplib::Response::set_redirect
+record,field_pointee_cv,3,5,libcamera: libcamera::ControlList
+record,field_respelled_qualifier,3,5,uhd: uhd::log::logging_info
+function,param_removed,3,4,libbpf: btf__dedup
+method,access_private_to_public,3,4,hunspell: Hunspell::operator=
+method,param_respelled_qualifier,3,4,asio: asio::detached_t::executor_with_default::executor_with_default<InnerExecutor>
+record,function_pointer_field_retyped,3,4,krb5: _kdb_vftabl
+class_template,field_retyped,3,3,range-v3: ranges::detail::store_inner_
+deduction_guide,added,3,3,"ceres: ceres::template < typename CostFunctor > DynamicAutoDiffCostFunction ( CostFunctor * functor , Ownership ownership ) -> DynamicAutoDiffCostFunction < CostFunctor >"
+inline_constructor,removed,3,3,"openvdb: openvdb::v8_1::tree::ValueAccessor<TreeType, IsSafe, 3, tbb::null_mutex>::ValueAccessor<type-parameter-0-0, IsSafe, 3, tbb::detail::d1::null_mutex>"
+inline_method,overload_added,3,3,libcamera: libcamera::Camera::generateConfiguration
+typedef,target_respelled_qualifier,3,3,asio: asio::require_concept_result::type
+method,attribute_always_inline_removed,2,542,google-benchmark: benchmark::State::SetLabel
+inline_function,removed,2,205,openvdb: openvdb::v8_1::getLibraryAbiVersionString
+operator_template,added,2,47,openvdb: openvdb::v10_0::math::operator!=
+method,constexpr_added,2,46,range-v3: ranges::detail::is_heap_until_n_fn::operator()
+record,field_access_changed,2,21,gdal: CPLODBCSession
+function_template,parameter_kind_changed,2,18,xtensor: xt::amax
+method,attribute_visibility_attr_added,2,18,kf5-coreaddons: KAboutLicense::setLicenseFromPath
+method,became_inline,2,17,kf5-coreaddons: KPluginFactory::create
+record,attribute_cxx_final_attr_added,2,17,ceres: ceres::ConditionedCostFunction
+inline_member_operator,added,2,13,sdbus-c++: sdbus::AdaptorInterfaces::operator=
+record,field_added_protected_tail,2,12,cgal: CGAL::Arr_non_caching_segment_basic_traits_2::Approximate_2
+static_member,removed,2,11,opencascade: NCollection_Mat4::myIdentityArray
+deleted_constructor,overload_added,2,10,sdbus-c++: sdbus::AdaptorInterfaces::AdaptorInterfaces<_Interfaces...>
+enum_class,removed,2,10,openimageio: OpenImageIO_v2_2::ImageBufAlgo::TextAlignX
+constructor,param_added_defaulted,2,9,gdal: CPLODBCStatement::CPLODBCStatement
+function,return_respelled_qualifier,2,9,cxxopts: cxxopts::stringLength
+function,return_template_argument,2,9,libphonenumber: i18n::phonenumbers::_internal_possible_length
+inline_method,added,2,8,libcamera: libcamera::Size::alignedDownTo
+variable,respelled_qualifier,2,8,cxxopts: cxxopts::OPTION_LONGEST
+function,static_added,2,7,hiredis: hi_malloc
+method,return_reference_change,2,7,cgal: CGAL::Cartesian_converter::operator()
+record,base_replaced,2,7,googletest: testing::internal::Eq2Matcher
+method,default_argument_added,2,6,kf5-coreaddons: KPluginFactory::create
+alias_template,definition_changed,2,5,range-v3: ranges::cpp20::join_view
+function,noexcept_added,2,5,xsimd: xsimd::detail::array_from_scalar_impl
+inline_constructor,added,2,5,"openvdb: openvdb::v10_0::tree::ValueAccessor<TreeType, IsSafe, 3, tbb::null_mutex>::ValueAccessor<type-parameter-0-0, IsSafe, 3, tbb::detail::d1::null_mutex>"
+member_operator_template,added,2,5,googletest: testing::internal::ReturnAction::operator Action<type-parameter-1-0 (type-parameter-1-1...)>
+class_template,attribute_visibility_attr_added,2,4,uhd: uhd::property
+constructor,became_inline,2,4,libcamera: libcamera::Size::Size
+constructor,default_argument_changed,2,4,libcamera: libcamera::ControlInfo::ControlInfo
+constructor,default_argument_removed,2,4,qt6-declarative: QQmlListReference::QQmlListReference
+function_specialization,overload_added,2,4,capnproto: capnp::add
+method,virtual_removed,2,4,muparser: mu::ParserBase::change_dec_sep::do_decimal_point
+method_template,parameter_added_defaulted,2,4,googletest: testing::internal::InvokeArgumentAction::operator()
+method_template,parameter_kind_changed,2,4,libcamera: libcamera::ControlValue::ControlValue
+record,base_removed,2,4,libpqxx: pqxx::quiet_errorhandler
+constructor,explicit_removed,2,3,"ceres: ceres::AutoDiffCostFunction::AutoDiffCostFunction<CostFunctor, kNumResiduals, Ns...>"
+constructor,param_reference_change,2,3,ceres: ceres::NormalPrior::NormalPrior
+function_template,parameter_added,2,3,capnproto: kj::eraseRange
+inline_member_operator,overload_added,2,3,sdbus-c++: sdbus::ObjectPath::operator=
+literal_operator,added,2,3,"capnproto: operator""""_kjc"
+macro,function_likeness_changed,2,3,libbpf: DECLARE_LIBBPF_OPTS
+member_operator_nonpublic,overload_added,2,3,libcamera: libcamera::Control::operator=
+method,attribute_visibility_attr_removed,2,3,gdal: GDALRasterBand::SetValidPercent
+method,default_argument_removed,2,3,kf5-coreaddons: KPluginFactory::create
+static_method_template,overload_added,2,3,asio: asio::strand::create_implementation
+variable,retyped,2,3,capnproto: kj::READY_NOW
+class_template,field_init_changed,2,2,capnproto: kj::ArrayBuilder
+constructor,access_private_to_public,2,2,hunspell: Hunspell::Hunspell
+function,noexcept_removed,2,2,capnproto: kj::runCatchingExceptions
+function,return_pointee_cv,2,2,qt6-declarative: qobject_cast
+method,became_template,2,2,range-v3: ranges::detail::store_inner_::update_inner_
+method,param_template_argument,2,2,libcamera: libcamera::ControlList::set
+method_template,parameter_added,2,2,libcamera: libcamera::ControlList::set
+record,field_pointer_level,2,2,sdbus-c++: sdbus::PropertySetter
+record,kind_class_to_struct,2,2,gdal: VSIVirtualHandle
+union,added,2,2,vulkan: VkDescriptorDataEXT
+using_directive,added,2,2,matroska: using namespace libebml
+function,attribute_always_inline_removed,1,385,simdjson: simdjson::internal::operator=
+conversion,attribute_cxx_override_attr_added,1,264,matroska: libmatroska::KaxCues::operator const libebml::EbmlId &
+function,param_array_bound,1,226,suitesparse: amd_2
+constructor,attribute_always_inline_removed,1,199,simdjson: simdjson::internal::simdjson_result_base::simdjson_result_base<T>
+conversion,attribute_always_inline_removed,1,99,simdjson: simdjson::internal::simdjson_result_base::operator type-parameter-0-0 &&
+function,attribute_other_added,1,80,qt6-declarative: operator|
+method,requires_changed,1,43,range-v3: ranges::detail::is_heap_until_n_fn::operator()
+concept,added,1,29,range-v3: ranges::_data_::has_member_data
+function,attribute_const_attr_removed,1,29,gtk4: gdk_input_source_get_type
+enum,enumerator_renamed,1,23,libraw: LibRaw_processing_options
+concept,removed,1,19,range-v3: ranges::detail::has_member_arrow__requires_
+instantiation,added,1,18,openexr: Imf_3_1::TypedAttribute<FloatVector>
+record,requires_changed,1,18,range-v3: ranges::is_heap_until_fn
+function,attribute_always_inline_added,1,17,libphonenumber: i18n::phonenumbers::_internal_set_pattern
+method,attribute_always_inline_added,1,17,libphonenumber: i18n::phonenumbers::NumberFormat::_internal_set_pattern
+function,attribute_warn_unused_result_attr_removed,1,13,simdjson: simdjson::dom::capacity
+static_method_template_nonpublic,removed,1,11,range-v3: ranges::_data_::fn::impl_
+constructor,attribute_visibility_attr_added,1,9,kf5-coreaddons: KSignalHandler::KSignalHandler
+record,field_reference_change,1,9,sdbus-c++: sdbus::Peer_proxy
+destructor,attribute_always_inline_removed,1,7,simdjson: simdjson::dom::document_stream::~document_stream
+constructor,deleted_removed,1,6,libcamera: libcamera::CameraManager::CameraManager
+method,deleted_removed,1,6,libcamera: libcamera::CameraManager::operator=
+function,constexpr_added,1,5,range-v3: ranges::detail::search_sized_impl
+function,param_top_level_cv,1,5,libyuv: libyuv::ARGBToRGB565DitherRow_AVX2
+static_method_nonpublic,removed,1,5,libphonenumber: i18n::phonenumbers::NumberFormat::ArenaDtor
+virtual_override_nonpublic,added,1,5,capnproto: kj::_::ChainPromiseNode::traceEvent
+constructor,access_public_to_private,1,4,libcamera: libcamera::CameraManager::CameraManager
+inline_destructor,added,1,4,"openvdb: openvdb::v10_0::tree::ValueAccessor<TreeType, IsSafe, 0, tbb::null_mutex>::~ValueAccessor<TreeType, IsSafe, 0, tbb::null_mutex>"
+inline_destructor,removed,1,4,"openvdb: openvdb::v8_1::tree::ValueAccessor<TreeType, IsSafe, 0, tbb::null_mutex>::~ValueAccessor<TreeType, IsSafe, 0, tbb::null_mutex>"
+method,access_public_to_private,1,4,libcamera: libcamera::CameraManager::operator=
+method,attribute_pure_attr_removed,1,4,qt5: QVersionNumber::commonPrefix
+method,noexcept_changed,1,4,range-v3: ranges::_size_::fn::operator()
+method,requires_added,1,4,range-v3: ranges::_size_::fn::operator()
+method,return_pointee_cv,1,4,gdal: OGRGeomFieldDefn::GetSpatialRef
+record,field_mutable_changed,1,4,gdal: GDALProxyPoolOverviewRasterBand
+virtual_method_specialization,removed,1,4,openexr: Imf_2_5::copyValueFrom
+class_template,parameter_added_defaulted,1,3,asio: asio::detail::associated_executor_impl
+constructor,attribute_deprecated_added,1,3,qt6-declarative: QQmlListReference::QQmlListReference
+destructor,defaulted_removed,1,3,qt6-declarative: QQmlTypesExtensionInterface::~QQmlTypesExtensionInterface
+enum_class,opaque_changed,1,3,simdjson: simdjson::stage1_mode
+function,attribute_other_removed,1,3,googletest: testing::IsEmpty
+function,param_respelled_qualifier,1,3,cxxopts: cxxopts::format_description
+inline_static_method_nonpublic,added,1,3,capnproto: kj::_::Mutex::acquiredExclusive
+method,access_private_to_protected,1,3,gdal: OGRGeometryCollection::importFromWkbInternal
+pure_virtual,overload_added,1,3,sdbus-c++: sdbus::IConnection::addObjectManager
+class_template,parameter_added,1,2,capnproto: kj::Own
+constructor,constexpr_added,1,2,libcamera: libcamera::Size::Size
+constructor,param_respelled_qualifier,1,2,uhd: uhd::_log::log::log
+constructor_nonpublic,added,1,2,"capnproto: kj::Own::Own<T, StaticDisposer>"
+deleted_method,overload_added,1,2,simdjson: simdjson::fallback::ondemand::parser::iterate_many
+deleted_method,removed,1,2,simdjson: simdjson::fallback::ondemand::parser::iterate_many
+enum_class,enumerator_inserted,1,2,cli11: CLI::detail::object_category
+function,attribute_pure_attr_added,1,2,gtk4: gdk_rectangle_equal
+function,attribute_visibility_attr_removed,1,2,imath: Imath_3_1::bits
+function,const_added,1,2,capnproto: kj::as
+function,deduced_added,1,2,ceres: ceres::fmax
+function,lost_template,1,2,simdjson: simdjson::fallback::numberparsing::slow_float_parsing
+function_template,parameter_added_defaulted,1,2,ceres: ceres::fmax
+member_operator_nonpublic,added,1,2,qt6-declarative: QSGGeometry::operator=
+method,attribute_unavailable_added,1,2,capnproto: capnp::CallContext::allowCancellation
+method,const_removed,1,2,osmium: osmium::Timer::start
+method,deduced_added,1,2,range-v3: ranges::detail::pass_thru_inner_::update_inner_
+method,param_top_level_cv,1,2,cpp-httplib: httplib::Client::set_hostname_addr_map
+method,ref_qualifier_changed,1,2,capnproto: kj::OneOf::get
+record,attribute_unused_removed,1,2,googletest: testing::InSequence
+record,field_attribute_changed,1,2,capnproto: capnp::MessageReader
+record,kind_struct_to_class,1,2,libcamera: libcamera::Rectangle
+static_member,array_bound,1,2,libphonenumber: TableStruct_phonemetadata_2eproto::offsets
+static_member,initializer_changed,1,2,assimp: Assimp::Bitmap::Header::header_size
+static_method_template,removed,1,2,asio: asio::strand::create_implementation
+variable,template_argument,1,2,libcamera: libcamera::controls::ColourGains
+variable,top_level_cv,1,2,cxxopts: cxxopts::LQUOTE
+virtual_method,overload_added,1,2,glog: google::LogSink::send
+virtual_override_nonpublic,removed,1,2,capnproto: kj::_::ForkHubBase::getInnerForTrace
+class_template,field_array_bound,1,1,tinyxml2: tinyxml2::DynArray
+class_template,field_renamed,1,1,googletest: testing::internal::WithArgsAction
+class_template,field_template_argument,1,1,capnproto: kj::_::OwnOwn
+class_template,parameter_kind_changed,1,1,xtensor: xt::detail::view_temporary_type_impl
+class_template,parameter_removed,1,1,googletest: testing::internal::ReturnAction::Impl
+constructor,access_protected_to_private,1,1,google-benchmark: benchmark::internal::Benchmark::Benchmark
+constructor,access_public_to_protected,1,1,gdal: VRTGroup::VRTGroup
+constructor,became_out_of_line,1,1,"tl-expected: tl::detail::expected_storage_base<void, E, false, true>::expected_storage_base<void, type-parameter-0-0, false, true>"
+constructor,default_argument_added,1,1,qt6-declarative: QQuickRenderControl::QQuickRenderControl
+constructor,param_pointee_cv,1,1,libraw: LibRaw_buffer_datastream::LibRaw_buffer_datastream
+constructor,param_removed,1,1,flatbuffers: flatbuffers::grpc::Message::Message<T>
+constructor,param_template_argument,1,1,ceres: ceres::GradientChecker::GradientChecker
+constructor,param_top_level_cv,1,1,matroska: libebml::StdIOCallback::StdIOCallback
+conversion,override_added,1,1,matroska: libebml::EbmlDummy::operator const libebml::EbmlId &
+destructor,attribute_visibility_attr_added,1,1,kf5-coreaddons: KNetworkMounts::~KNetworkMounts
+destructor,virtual_added,1,1,libcamera: libcamera::Camera::~Camera
+enum,scoped_changed,1,1,libcamera: libcamera::StreamRole
+enum,underlying_type_changed,1,1,libcamera: libcamera::StreamRole
+function,became_out_of_line,1,1,xtensor: xt::strided_assign_detail::get_loop_sizes
+function,deduced_removed,1,1,xtensor: xt::strided_assign_detail::get_loop_sizes
+function,default_argument_changed,1,1,gdal: VSICreateCachedFile
+function,param_pointer_level,1,1,glog: InitVLOG3__
+function_template,parameter_default_changed,1,1,cli11: CLI::detail::lexical_assign
+inline_function,overload_added,1,1,capnproto: kj::joinPromises
+inline_function_specialization,added,1,1,capnproto: kj::isIntegral
+inline_namespace,added,1,1,openimageio: fmt::v9
+inline_namespace,removed,1,1,openimageio: fmt::v8
+inline_static_method,added,1,1,qt6-declarative: QJSNumberCoercion::isInteger
+member_operator_nonpublic,removed,1,1,googletest: testing::internal::ReturnAction::Impl::operator=
+method,access_protected_to_private,1,1,cpp-httplib: httplib::ClientImpl::send_
+method,access_protected_to_public,1,1,google-benchmark: benchmark::internal::Benchmark::ArgsCnt
+method,access_public_to_protected,1,1,muparser: mu::ParserBase::Error
+method,attribute_noreturn_added,1,1,capnproto: kj::ThrowOverflow::operator()
+method,defaulted_added,1,1,flatbuffers: flatbuffers::grpc::Message::operator=
+method,lost_template,1,1,simdjson: simdjson::fallback::ondemand::json_iterator::copy_to_buffer
+method,param_removed_defaulted,1,1,libraw: LibRaw::open_file
+method,pure_added,1,1,google-benchmark: benchmark::MemoryManager::Stop
+method,return_top_level_cv,1,1,openimageio: fmt::formatter<OIIO::TypeDesc>::format
+method,static_removed,1,1,gdal: GDALDriverManager::AutoLoadDrivers
+method,virtual_added,1,1,gdal: GDALMDArray::GetResampled
+method_template,parameter_removed,1,1,range-v3: ranges::_data_::fn::operator()
+method_template,parameter_removed_defaulted,1,1,googletest: testing::internal::internal_stream_operator_without_lexical_name_lookup::StreamPrinter::PrintValue
+namespace_alias,added,1,1,capnproto: kj::_::stdcoro
+namespace_alias,definition_changed,1,1,openimageio: OIIO
+partial_specialization,base_added,1,1,"asio: asio::async_result<executor_binder<T, Executor>, Signature>"
+partial_specialization,base_removed,1,1,capnproto: kj::Maybe<T &>
+partial_specialization,base_replaced,1,1,"cli11: CLI::detail::is_mutable_container<T, conditional_t<false, void_t<typename T::value_type, decltype(std::declval<T>().end()), decltype(std::declval<T>().clear()), decltype(std::declval<T>().insert(std::declval<decltype(std::declval<T>().end())>(), std::declval<const typename T::value_type &>()))>, void>>"
+partial_specialization,field_removed_private,1,1,"asio: asio::async_result<executor_binder<T, Executor>, Signature>"
+record,attribute_visibility_attr_removed,1,1,imath: Imath_3_1::Rand32
+record,bases_reordered,1,1,capnproto: kj::_::XThreadEvent
+record,bitfield_width_changed,1,1,fuse3: fuse_file_info
+record,field_added_invalid_inside,1,1,flac: FLAC__Subframe_Verbatim
+record,field_added_invalid_tail,1,1,libbpf: bpf_prog_attach_opts
+record,field_removed_invalid,1,1,libbpf: bpf_map_desc
+specialization,base_added,1,1,capnproto: kj::PromiseFulfiller<void>
+static_method_nonpublic,overload_added,1,1,kf5-coreaddons: KPluginFactory::logFailedInstantiationMessage
+static_method_template_nonpublic,added,1,1,draco: draco::GeometryAttribute::ConvertComponentValue
+typedef,target_respelled,1,1,capnproto: kj::_::Delimited::StringifiedItem
+union,anonymous_member_changed,1,1,libva: _VAConfigAttribValDecJPEG
+union,field_array_bound,1,1,tinyxml2: tinyxml2::MemPoolT::Item
+variable,array_bound,1,1,glog: LogSeverityNames
+variable,attribute_deprecated_added,1,1,sdbus-c++: sdbus::dont_request_slot
+variable,constexpr_added,1,1,assimp: ai_epsilon
+variable,extern_removed,1,1,libxslt: xsltExtMarker
+variable,static_removed,1,1,assimp: ai_epsilon
+virtual_override,overload_added,1,1,gdal: GDALProxyPoolRasterBand::RefUnderlyingRasterBand

@@ -90,10 +90,26 @@ _MINGW_ASM_LABEL_VA_LIST = [
 ]
 
 
+#: libstdc++ 16 passes the lambdas of each ``std::to_string`` to a member
+#: template. The instances have no symbol, so the bare name is their key.
+_LAMBDA_ARGUMENT = [
+    _fn("__f", "__f", "void", "size_type", f"{owner}::(unnamed class)")
+    for owner in ("to_string", "to_string", "__to_wstring_numeric")
+]
+
+
 @pytest.mark.parametrize(
     "group",
-    [_GLIBC, _STD_CTOR, _MINGW_VA_LIST, _MINGW_ASM_LABEL, _MINGW_ASM_LABEL_VA_LIST],
+    [
+        _LAMBDA_ARGUMENT,
+        _GLIBC,
+        _STD_CTOR,
+        _MINGW_VA_LIST,
+        _MINGW_ASM_LABEL,
+        _MINGW_ASM_LABEL_VA_LIST,
+    ],
     ids=[
+        "lambda_argument",
         "glibc_cv",
         "std_ctor",
         "mingw_va_list",
@@ -120,6 +136,11 @@ def test_benign_group_keeps_first_declaration_in_any_order(
     [
         (_GLIBC, [False, True]),  # one member from the library's own header
         (_STD_CTOR, [False, False]),
+        (_LAMBDA_ARGUMENT, [True, False, True]),
+        (  # a named type is an overload, whatever the other member takes
+            [_LAMBDA_ARGUMENT[0], _fn("__f", "__f", "void", "size_type", "int")],
+            [True, True],
+        ),
         (
             [  # conflicting signatures under one key, both system headers
                 _fn("g", "_Z1gi", "int", "int"),

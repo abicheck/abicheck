@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from ..model.cc_attributes import UNAVAILABLE_ATTRIBUTE
 from ..model.change_catalog.registry import Verdict
 
 if TYPE_CHECKING:
@@ -21,7 +22,10 @@ if TYPE_CHECKING:
 
 __all__ = ["grade_lost_attributes"]
 
-_DIAGNOSTIC_ONLY = frozenset({"warn_unused_result", "nodiscard", "format", "sentinel"})
+#: ``unavailable`` rejected every call, so no caller relied on it.
+_DIAGNOSTIC_ONLY = frozenset(
+    {"warn_unused_result", "nodiscard", "format", "sentinel", UNAVAILABLE_ATTRIBUTE}
+)
 
 
 def grade_lost_attributes(change: Change, lost: Iterable[str]) -> Change:

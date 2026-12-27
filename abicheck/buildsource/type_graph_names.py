@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..extract.headers.clang.macro_qualifier import strip_macro_qualifiers
 from ..model.execution_cache import memoized
 
 #: Fundamental/standard-library scalar spellings excluded from
@@ -92,6 +93,11 @@ def _top_level_paren_index(s: str) -> int:
     return -1
 
 
+#: ``CB(ms_abi) int (int)``: a function-like macro, unlike a parameter list,
+#: has no space before its parenthesis.
+_MACRO_CALL = re.compile(r"[A-Za-z_]\w*\(")
+
+
 @memoized(maxsize=1 << 16)
 def _base_type_name(qual_type: str) -> str:
     """Strip cv/pointer/reference/array decoration down to a base type spelling.
@@ -107,6 +113,8 @@ def _base_type_name(qual_type: str) -> str:
     s = (qual_type or "").strip()
     if not s:
         return ""
+    if _MACRO_CALL.match(s):
+        s = strip_macro_qualifiers(s, " ")
     # clang glues a top-level cv/restrict-qualified pointer directly to the
     # star with no separating space (``"detail::Impl *const"``, not
     # ``"* const"`` — Codex review; likewise ``"*restrict"`` for a C API's
@@ -158,7 +166,8 @@ def _base_type_name(qual_type: str) -> str:
             if s.startswith(pre):
                 s = s[len(pre) :]
                 changed = True
-    return s.strip()
+    # ``CB int (*)(int)``: Clang prints the macro that wrote a type attribute.
+    return strip_macro_qualifiers(s.strip(), " ")
 
 
 #: Keywords a fundamental type is spelled from. Producers spell the same
@@ -244,9 +253,11 @@ def _matching_close_paren(s: str, open_idx: int) -> int:
 #: list (Codex review).
 _DECLARATOR_ONLY_RE = re.compile(
     # Any number of operators, each with its qualifiers: ``"*const"`` and
-    # ``"**"`` wrap a callback as ``"*"`` does.
-    r"^(?:(?:(?P<owner>[\w:]+)::)?\*|&&?|\^|\s+"
-    r"|(?:const|volatile|restrict|__restrict(?:__)?)\b)*$"
+    # ``"**"`` wrap a callback as ``"*"`` does. No two alternatives take the
+    # same text, one character of space or one ``&`` at a time: the repetition
+    # has one way to read a spelling and cannot backtrack exponentially.
+    r"^(?:(?:(?P<owner>[\w:]+)::)?\*|&|\^|\s"
+    r"|(?:const|volatile|restrict|__restrict(?:__)?)\b(?!:))*$"
 )
 
 #: A pointer-to-*member-data* spelling (no parens at all — distinct from a

@@ -413,6 +413,7 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "class-template parameter default spelling changed (header-only, no exported instantiation) → API_BREAK",
     ),
     ("FIELD_RENAMED", "field_renamed", "same offset+type, different name"),
+    ("AGGREGATE_INITIALIZATION_LOST", "aggregate_initialization_lost", None),
     ("AGGREGATE_DESIGNATOR_ORDER_CHANGED", "aggregate_designator_order_changed", None),
     ("PARAM_RENAMED", "param_renamed", "parameter name changed"),
     ("FIELD_BECAME_CONST", "field_became_const", "Field qualifier changes"),
@@ -642,6 +643,11 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
     ("FORTRAN_MODULE_PROCEDURE_CHANGED", "fortran_module_procedure_changed", None),
     ("EXPORTED_OBJECT_ALIAS_CHANGED", "exported_object_alias_changed", None),
     (
+        "SYMBOL_REBOUND",
+        "symbol_rebound",
+        "a retained symbol is the linker name of another declaration now → BREAKING",
+    ),
+    (
         "FORTRAN_MODULE_GENERIC_MEMBERS_CHANGED",
         "fortran_module_generic_members_changed",
         None,
@@ -675,5 +681,30 @@ KIND_NAMES_1: tuple[tuple[str, str, str | None], ...] = (
         "INITIALIZER_LIST_CONSTRUCTOR_ADDED",
         "initializer_list_constructor_added",
         None,
+    ),
+    (
+        "PUBLIC_HEADER_ADDED",
+        "public_header_added",
+        "a public header file is new → COMPATIBLE",
+    ),
+    (
+        "PUBLIC_HEADER_REMOVED",
+        "public_header_removed",
+        "a public header file is gone, whatever became of its declarations → API_BREAK",
+    ),
+    (
+        "PUBLIC_INCLUDE_REMOVED",
+        "public_include_removed",
+        "a public header no longer brings another public header → API_BREAK",
+    ),
+    (
+        "FOREIGN_INCLUDE_REMOVED",
+        "foreign_include_removed",
+        "a public header no longer includes a header of another library → RISK",
+    ),
+    (
+        "FUNC_BECAME_CONSTEVAL",
+        "func_became_consteval",
+        "a public function takes constant arguments only → API_BREAK",
     ),
 )

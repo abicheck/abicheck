@@ -55,6 +55,8 @@ from ...declaration_provenance import build_public_set
 from .clang_semantics import CastxmlClangSemantics, load_clang_semantics
 from .hidden_declarations import read_hidden_declarations
 from .preprocessed_text import PreprocessedText, read_preprocessed_text
+from .typedef_attributes import typedef_attributes
+from .typedef_named_tags import name_typedef_owned_records
 
 PACK_CALLBACK_RETURNS_ATTR = "abicheck-pack-callback-returns"
 
@@ -149,6 +151,9 @@ class CastxmlParserContext:
         #: convention (``preprocessed_text``); ``None`` when the document
         #: carries none.
         self.preprocessed: PreprocessedText | None = read_preprocessed_text(root)
+        #: ``Typedef`` id -> what kind of attribute its statement spells;
+        #: ``None`` when no preprocess run recorded it.
+        self.typedef_attributes: dict[str, str] | None = typedef_attributes(root)
         #: ``{guard macro: names}`` the parse's preprocessing excluded
         #: (``hidden_declarations``); ``None`` when the document has no scan.
         self.preprocessor_hidden = read_hidden_declarations(root)
@@ -238,6 +243,7 @@ class CastxmlParserContext:
             if self._is_function_local(el, local):
                 continue
             self._group(el, groups)
+        name_typedef_owned_records(self.typedef_els, self.id_map)
 
     def _group(self, el: Element, groups: dict[str, list[Element]]) -> None:
         """Add *el* to the virtual-method index and its tag's grouped list."""

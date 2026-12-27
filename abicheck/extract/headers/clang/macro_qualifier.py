@@ -48,6 +48,8 @@ _TYPE_KEYWORDS = frozenset(
         "void", "float", "double", "bool", "_Bool", "_Complex", "struct",
         "union", "enum", "class", "typename", "wchar_t", "char8_t",
         "char16_t", "char32_t", "__int128", "auto", "decltype",
+        # "unnamed struct at lib.h:1:9": Clang's own words.
+        "unnamed", "anonymous", "lambda",
     }
 )  # fmt: skip
 

@@ -198,10 +198,13 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         _B,
         impact="A type stopped being trivially copyable (e.g. a user-declared "
         "copy/move constructor, destructor, or a non-trivial member was added). "
-        "Non-trivially-copyable types are passed and returned by value "
-        "differently (via a hidden reference / not in registers), so the calling "
-        "convention for any function taking or returning it by value changes.",
-        description_template="'{name}' is no longer trivially copyable. It is now passed and returned by value differently (via a hidden reference / not in registers), so the calling convention of any function taking or returning it by value changes.",
+        "A type with a non-trivial copy or move constructor or destructor is "
+        "passed and returned by value through a hidden reference instead of in "
+        "registers, so every function that takes or returns it by value changes. "
+        "When no signature uses the type by value, or only an assignment operator "
+        "made the difference, calls are unchanged and only source that requires "
+        "the trait (`std::atomic<T>`, `std::bit_cast`) stops compiling.",
+        description_template="'{name}' is no longer trivially copyable. A type whose copy, move or destruction is non-trivial is passed and returned by value differently (via a hidden reference / not in registers).",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -231,7 +234,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "type_base_changed",
         _B,
-        impact="Base class layout change shifts derived member offsets and vtable pointers; this-pointer arithmetic breaks.",
+        impact="The base list changed. A base that takes space moves the derived members and vtable pointers, so already-built consumers use wrong offsets. When every member and existing base is recorded at its old offset, as with an added empty base, already-built consumers are unaffected; losing an accessible base still breaks source that converts to it.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

@@ -13,12 +13,15 @@ import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
+from .macro_constants import Constant, evaluate, widths_of
 from .public_macro_values import (
     INCLUDED_MACRO_PREFIX,
     NON_INTEGER_VALUES,
     RESERVED_MACRO_PREFIX,
+    SHIPPED_MACRO_PREFIX,
     SYSTEM_MACRO_PREFIX,
     UNMODELLED_VALUE,
+    WIDTHS_KEY,
 )
 
 __all__ = ["Definition", "MacroTable", "Meaning", "decode", "encode", "tokens_of"]
@@ -174,6 +177,7 @@ class MacroTable:
                 "",
                 RESERVED_MACRO_PREFIX,
                 INCLUDED_MACRO_PREFIX,
+                SHIPPED_MACRO_PREFIX,
                 SYSTEM_MACRO_PREFIX,
             )
         }
@@ -184,10 +188,12 @@ class MacroTable:
                 if (d := decode(entry)) is not None:
                     self._macros[name] = d
                     owners[owner + space].add(name)
-        self._public = frozenset(owners[""])
+        self._public = frozenset(owners[""] | owners[SHIPPED_MACRO_PREFIX])
         self._included = frozenset(owners[INCLUDED_MACRO_PREFIX])
         self._system = frozenset(owners[SYSTEM_MACRO_PREFIX])
         self._meanings: dict[tuple[str, frozenset[str]], Meaning] = {}
+        #: What the target of the parse makes of ``long`` and of a pointer.
+        self.widths = widths_of(entries.get(WIDTHS_KEY, ""))
 
     def get(self, name: str) -> Definition | None:
         """The macro a client may name so; :meth:`context` has the others."""
@@ -218,6 +224,7 @@ class MacroTable:
         out._macros = self._macros | {name: other._macros[name] for name in lacking}
         out._public, out._included = self._public, self._included
         out._system = self._system | lacking
+        out.widths = self.widths
         return out
 
     def every_name(self) -> set[str]:
@@ -227,6 +234,10 @@ class MacroTable:
         """The tokens a use of *name* gives. A replacement this module cannot
         expand keeps its own tokens."""
         return self.meaning(name).tokens
+
+    def constant(self, name: str, *, cxx: bool) -> Constant | None:
+        """The constant a use of *name* is, for the target of the parse."""
+        return evaluate(self.expansion(name), cxx=cxx, widths=self.widths)
 
     def meaning(self, name: str, opaque: Collection[str] = ()) -> Meaning:
         """What a use of *name* stands for. A name in *opaque* stays as it is."""

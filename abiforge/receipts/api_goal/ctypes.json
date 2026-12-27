@@ -177,7 +177,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc14-c17-O0]: output order=1006 -> order=-585805996; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output order=1006 -> order=1815809876; source uses [gcc14-c17-O0+pic]: error: \u2018_Gen",
+  "signals": "run uses [gcc14-c17-O0]: output order=1006 -> order=-1212706988; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output order=1006 -> order=502320980; source uses [gcc14-c17-O0+pic]: error: \u2018_Gen",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -345,7 +345,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [gcc14-c17-O0]: output copy=408 -> copy=2086414623; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output copy=408 -> copy=1349421343; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019 ",
+  "signals": "run uses [gcc14-c17-O0]: output copy=408 -> copy=-911365857; source uses [gcc14-c17-O0]: error: \u2018_Generic\u2019 selector of type \u2018int (*)(int,  int)\u2019 is not compatible with any association; run uses [gcc14-c17-O0+pic]: output copy=408 -> copy=-1219159777; source uses [gcc14-c17-O0+pic]: error: \u2018_Generic\u2019",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -359,7 +359,7 @@
   "old_client": "breaks",
   "rebuilt": "rejects",
   "seed": "c_ctypes",
-  "signals": "run uses [clang19-c17-O0]: output copy=408 -> copy=-1600741440; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output copy=408 -> copy=4202544; source uses [clang19-c17-O0+nopic]:",
+  "signals": "run uses [clang19-c17-O0]: output copy=408 -> copy=-2042339392; source uses [clang19-c17-O0]: error: controlling expression type 'int (*)(int, int)' not compatible with any generic association type; run uses [clang19-c17-O0+nopic]: output copy=408 -> copy=4202544; source uses [clang19-c17-O0+nopic]:",
   "std": "c17",
   "verdict": "BREAKING"
  },
@@ -1005,6 +1005,34 @@
   "seed": "cxx_more",
   "signals": "run hier [clang19-c++17-O0]: exit 0 -> 127 (undefined symbol: _Z8td_unarys); run hier [clang19-c++17-O0+nopic]: exit 0 -> 127 (undefined symbol: _Z8td_unarys)",
   "std": "c++17",
+  "verdict": "BREAKING"
+ },
+ {
+  "backend": "castxml",
+  "cell": "agree",
+  "detail": "",
+  "digest": "f5aac3525c5e7863",
+  "edit": "typeof_operand_retyped",
+  "kinds": "EXPORTED_NOT_PUBLIC PUBLIC_NOT_EXPORTED SONAME_BUMP_RECOMMENDED SYMBOL_SIZE_CHANGED TYPEDEF_BASE_CHANGED VAR_ALIGNMENT_CHANGED VAR_TYPE_CHANGED",
+  "old_client": "breaks",
+  "rebuilt": "accepts",
+  "seed": "c_language",
+  "signals": "run uses [gcc14-c17-O0]: output unit=6 -> unit=3; run uses [gcc14-c17-O0+pic]: output unit=6 -> unit=3",
+  "std": "c17",
+  "verdict": "BREAKING"
+ },
+ {
+  "backend": "clang",
+  "cell": "agree",
+  "detail": "",
+  "digest": "f5aac3525c5e7863",
+  "edit": "typeof_operand_retyped",
+  "kinds": "SONAME_BUMP_RECOMMENDED SYMBOL_SIZE_CHANGED TYPEDEF_BASE_CHANGED VAR_ALIGNMENT_CHANGED VAR_TYPE_CHANGED",
+  "old_client": "breaks",
+  "rebuilt": "accepts",
+  "seed": "c_language",
+  "signals": "run uses [clang19-c17-O0]: output unit=6 -> unit=9; run uses [clang19-c17-O0+nopic]: output unit=6 -> unit=9",
+  "std": "c17",
   "verdict": "BREAKING"
  },
  {

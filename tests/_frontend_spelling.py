@@ -470,6 +470,14 @@ class _Renderer:
             return Fact.present(found)
         return None
 
+    def variable_identities(self, text: str) -> Fact[tuple[str, ...]] | None:
+        """clang confirms a variable's one record or enum, as it does a slot's,
+        and leaves any other variable without the fact."""
+        if self.fe is Frontend.CASTXML:
+            return self.identities(text)
+        found = self._found(text)
+        return Fact.present(found) if len(found) == 1 else None
+
     def identities(self, text: str) -> Fact[tuple[str, ...]] | None:
         if self.fe is not Frontend.CASTXML or not text:
             return None
@@ -648,7 +656,7 @@ def render(
             v,
             name=r.decl_name(v.name),
             type=r.ref(v.type, _scope_of(v.name)),
-            type_identities_fact=r.identities(v.type),
+            type_identities_fact=r.variable_identities(v.type),
         )
         for v in decls.variables
     ]

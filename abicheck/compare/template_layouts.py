@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 __all__ = [
     "KeptLayouts",
     "same_layout_templates",
-    "template_layout_changes",
+    "stated_layout_changes",
     "template_pattern",
 ]
 
@@ -120,87 +120,27 @@ def _instances(side: LayoutSide) -> dict[str, set[str]]:
     return out
 
 
-def template_layout_changes(old: LayoutSide, new: LayoutSide) -> Iterator[Change]:
+def stated_layout_changes(old: LayoutSide, new: LayoutSide) -> Iterator[Change]:
+    """What a definition states besides its bases and the types of its members,
+    which ``compare/template_class_patterns`` compares."""
     before, after = _instances(old), _instances(new)
     measured = {t for t in before.keys() & after.keys() if before[t] & after[t]}
-    patterns = {
-        name
-        for name, record in old.types.items()
-        if record.is_template_pattern
-        and (now := new.types.get(name)) is not None
-        and now.is_template_pattern
-    }
     skipped = measured | incomparable_classes(old.table, new.table)
     current = new.rows(keys.TEMPLATE_CLASS)
-    for name, value in sorted(old.rows(keys.TEMPLATE_CLASS).items()):
-        if name in skipped:
+    for name in sorted(old.rows(keys.TEMPLATE_CLASS)):
+        if name in skipped or name not in current:
             continue
-        if name not in current:
-            # A record of the pattern or of an instance reports its removal.
-            if name not in before.keys() | after.keys() and not any(
-                (record := side.types.get(name)) is not None
-                and record.is_template_pattern
-                for side in (old, new)
-            ):
-                yield finding(
-                    ChangeKind.TYPE_REMOVED,
-                    name,
-                    f"Class template {name} was removed",
-                    name,
-                    None,
-                )
-            continue
-        recorded = name in patterns
-        if value != current[name]:
-            yield from _member_changes(name, value, current[name], recorded)
-        yield from _stated_changes(name, old.table, new.table, recorded)
-
-
-def _member_changes(
-    name: str, before: str, after: str, recorded: bool
-) -> Iterator[Change]:
-    """Bases and data members. The record of a pattern (*recorded*) lists them
-    too, but not where one moved."""
-    (old_bases, old_fields), (new_bases, new_fields) = (
-        template_pattern(before),
-        template_pattern(after),
-    )
-    if old_bases != new_bases and not recorded:
-        yield finding(
-            ChangeKind.TYPE_BASE_CHANGED,
-            name,
-            f"Base classes of class template {name} changed",
-            ", ".join(old_bases) or None,
-            ", ".join(new_bases) or None,
+        # The records of a pattern list its bit-fields, too.
+        recorded = all(
+            (record := side.types.get(name)) is not None and record.is_template_pattern
+            for side in (old, new)
         )
-    if old_fields == new_fields:
-        return
-    before_types, after_types = dict(old_fields), dict(new_fields)
-    kind = (
-        ChangeKind.TYPE_FIELD_REMOVED
-        if before_types.keys() - after_types.keys()
-        else ChangeKind.TYPE_FIELD_ADDED
-        if after_types.keys() - before_types.keys()
-        else ChangeKind.TYPE_FIELD_TYPE_CHANGED
-        if before_types != after_types
-        else ChangeKind.TYPE_FIELD_OFFSET_CHANGED
-    )
-    if recorded and kind is not ChangeKind.TYPE_FIELD_OFFSET_CHANGED:
-        return
-    yield finding(
-        kind,
-        name,
-        f"Data members of class template {name} changed, so every "
-        "specialization a caller instantiates has a new layout",
-        "; ".join(f"{t} {f}" for f, t in old_fields),
-        "; ".join(f"{t} {f}" for f, t in new_fields),
-    )
+        yield from _stated_changes(name, old.table, new.table, recorded)
 
 
 def _stated_changes(
     name: str, old: Mapping[str, str], new: Mapping[str, str], recorded: bool
 ) -> Iterator[Change]:
-    """What a definition states besides the types of its members."""
     if any(keys.TEMPLATE_LAYOUT + name not in table for table in (old, new)):
         return  # not collected
     for family, kind, what in (
@@ -209,9 +149,7 @@ def _stated_changes(
         (keys.TEMPLATE_VIRTUAL, ChangeKind.TYPE_VTABLE_CHANGED, "Virtual interface"),
     ):
         before, after = old.get(family + name), new.get(family + name)
-        if before == after or (
-            recorded and kind is not ChangeKind.TYPE_ALIGNMENT_CHANGED
-        ):
+        if before == after or (recorded and kind is ChangeKind.FIELD_BITFIELD_CHANGED):
             continue
         was, now = (_listed(value) for value in (before, after))
         yield finding(

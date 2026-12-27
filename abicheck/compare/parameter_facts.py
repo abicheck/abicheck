@@ -41,7 +41,7 @@ snapshot metadata, which this migration does not move.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from string import whitespace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -213,6 +213,46 @@ def parameter_default_changes(
     return changes
 
 
+def swapped_positions(
+    old_types: Sequence[str] | None,
+    old_names: Sequence[str] | None,
+    new_types: Sequence[str] | None,
+    new_names: Sequence[str] | None,
+) -> frozenset[int]:
+    """The positions whose names trade places among parameters of one type.
+
+    Every name in the set is on both sides at another position of the same type,
+    so no parameter was renamed: the list was reordered. One name that only
+    moved, next to one that is new, stays a rename.
+    """
+    if not (old_types and new_types and old_names and new_names):
+        return frozenset()
+    if len(old_types) != len(new_types) or len(set(old_names)) != len(old_names):
+        return frozenset()
+    count = min(map(len, (old_types, old_names, new_names)))
+    before, after = {}, {}
+    for i in range(count):
+        if old_types[i] == new_types[i] and old_names[i] != new_names[i]:
+            before[old_types[i], old_names[i]] = i
+            after[new_types[i], new_names[i]] = i
+    moved = {at for name, at in before.items() if name[1] and name in after}
+    # Follow each cycle: a position belongs to it only if its new name moved too.
+    while True:
+        closed = {
+            i
+            for i in moved
+            if moved.issuperset(
+                (
+                    before.get((new_types[i], new_names[i])),
+                    after.get((old_types[i], old_names[i])),
+                )
+            )
+        }
+        if closed == moved:
+            return frozenset(moved)
+        moved = closed
+
+
 def parameter_rename_changes(
     mangled: str,
     name: str,
@@ -222,11 +262,38 @@ def parameter_rename_changes(
     entity_id: EntityId | None,
 ) -> list[Change]:
     """``PARAM_RENAMED``: same position, same spelling, a different
-    (non-empty) name on both sides."""
+    (non-empty) name on both sides.
+
+    Names that trade places among parameters of one type are a reordered list:
+    the linker name stays, and an old caller's values reach the wrong parameters.
+    That is ``FUNC_PARAMS_CHANGED``.
+    """
     changes: list[Change] = []
+    if old.names == new.names:
+        return changes
+    if swapped := swapped_positions(old.types, old.names, new.types, new.names):
+        assert old.types and old.names and new.names
+        lists = [
+            "(" + ", ".join(f"{t} {n}" for t, n in zip(old.types, names)) + ")"
+            for names in (old.names, new.names)
+        ]
+        changes.append(
+            make_change(
+                ChangeKind.FUNC_PARAMS_CHANGED,
+                symbol=mangled,
+                name=name,
+                old=lists[0],
+                new=lists[1],
+                description=f"Parameters of one type were reordered: {name} "
+                f"{lists[0]} -> {lists[1]}",
+                entity_id=entity_id,
+            )
+        )
     for i in range(_count(old.types, new.types, old.names, new.names)):
         assert old.types and new.types and old.names and new.names
         n_old, n_new = old.names[i], new.names[i]
+        if i in swapped:
+            continue
         if old.types[i] == new.types[i] and n_old and n_new and n_old != n_new:
             changes.append(
                 make_change(

@@ -453,10 +453,10 @@ def effective_category(
         return override
     kind = change.kind
     if kind in breaking:
-        # ADR-094 D8 replaces only the catalog prior. Explicit policy-file
+        # ADR-094 D3's proof replaces only the catalog prior. Explicit policy-file
         # overrides and selector rules still take precedence.
         category = Verdict.BREAKING
-        if getattr(change, "call_preserved", None) is True and not getattr(
+        if getattr(change, "binary_preserved", None) is True and not getattr(
             change, "frozen_namespace_violation", None
         ):
             category = Verdict.API_BREAK
@@ -493,7 +493,7 @@ def excluded_from_verdict_as_persistent_hygiene(
        -- the identical problem is present on OLD and on NEW, so this
        release changed nothing about it.
     2. It resolves, **under the active policy and including any per-finding
-       ``effective_verdict`` override**, to ``COMPATIBLE_WITH_RISK``.
+       ``effective_verdict`` override**, to ``COMPATIBLE_WITH_RISK`` or lower.
 
     Condition 2 is not a formality. Two of the eleven cross-source checks
     carry ``API_BREAK`` by default (``odr_type_variant``,
@@ -516,9 +516,9 @@ def excluded_from_verdict_as_persistent_hygiene(
     """
     if not is_cross_source_persistent(change):
         return False
-    return (
-        effective_category(change, breaking, api_break, compatible, risk)
-        == Verdict.COMPATIBLE_WITH_RISK
+    return effective_category(change, breaking, api_break, compatible, risk) in (
+        Verdict.COMPATIBLE_WITH_RISK,
+        Verdict.COMPATIBLE,
     )
 
 

@@ -38,6 +38,7 @@
 | Coverage gap | Detector 'sycl' disabled: missing SYCL runtime (PI plugin) metadata; SYCL header APIs are covered by header parsing, not this detector |
 | Coverage gap | Detector 'unnamed_types' disabled: missing binary export table on one side |
 | Coverage gap | Detector 'advanced_dwarf' disabled: missing DWARF advanced metadata |
+| Coverage gap | Detector 'public_header_files' disabled: requires the public header files of both sides |
 | Coverage gap | Detector 'runtime_needed_unresolved' disabled: requires SysV AMD64 ELF evidence |
 | Coverage gap | Detector 'imported_symbols_unprovided' disabled: missing ELF metadata |
 | Coverage gap | No binary metadata available; verdict is based on header analysis only |
@@ -90,7 +91,7 @@
 | … unresolved relevance | 0 |
 | … deduplicated | 0 |
 
-**Not evaluated:** 21 detector(s) — `elf_layout`, `fingerprint_renames`, `kabi`, `long_double`, `elf`, `pe`, … and 15 more
+**Not evaluated:** 22 detector(s) — `elf_layout`, `fingerprint_renames`, `kabi`, `long_double`, `elf`, `pe`, … and 16 more
 
 
 ## Related review groups

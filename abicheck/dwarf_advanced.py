@@ -53,8 +53,9 @@ from .dwarf_utils import (
     attr_str as _attr_str,
     resolve_die_ref as _resolve_die_ref,
     resolve_type_die as _resolve_type_die,
+    unit_producer,
 )
-from .extract import dwarf_subtree_index as _dsi
+from .extract import dwarf_subtree_index as _dsi, dwarf_vector_passing as _dvp
 from .extract.dwarf_records import is_static_data_member
 from .extract.dwarf_refs import absolute_ref, die_at
 from .extract.dwarf_type_alignment import (
@@ -64,11 +65,17 @@ from .extract.dwarf_type_alignment import (
     _unwrap_qualifiers,
 )
 from .extract.dwarf_value_abi_trait import (
+    VALUE_ABI_TRAIT_UNKNOWN,
+    aggregate_part,
     comparable_traits,
+    copies_only_deleted,
     declared_triviality,
+    has_undefined_part,
     is_copy_or_move_ctor,
+    is_user_provided,
     ret_component as _ret_component,
     returns_in_registers as _returns_in_registers,
+    stated_traits,
 )
 from .model.dwarf_calling_conventions import (
     CC_NAMES as _CC_NAMES,
@@ -149,7 +156,7 @@ def _process_cu(CU: Any, meta: AdvancedDwarfMetadata) -> None:
     # every CU, because a flag like -fshort-enums can be applied to only some
     # translation units and would otherwise be missed if it were absent from the
     # first CU (G23-C).
-    producer = _attr_str(top, "DW_AT_producer")
+    producer = unit_producer(top)
     if producer:
         parsed = _parse_producer(producer)
         if not meta.toolchain.producer_string:
@@ -228,6 +235,7 @@ def _walk_cu(root: Any, meta: AdvancedDwarfMetadata, CU: Any) -> None:
 
         if tag in ("DW_TAG_subprogram", "DW_TAG_subroutine_type"):
             _extract_calling_convention(die, meta, CU, cache=cache)
+            cache.places.completes(die, CU)
             continue
 
         if tag in ("DW_TAG_structure_type", "DW_TAG_class_type"):
@@ -247,13 +255,12 @@ def _walk_cu(root: Any, meta: AdvancedDwarfMetadata, CU: Any) -> None:
 
         # Push children in reverse order (DFS left-to-right)
         stack.extend(reversed(list(die.iter_children())))
+    cache.places.settle(meta)
 
 
 # ---------------------------------------------------------------------------
 # Calling convention extraction
 # ---------------------------------------------------------------------------
-
-# _resolve_type_die is imported from dwarf_utils at the top of this module.
 
 
 @dataclass
@@ -269,6 +276,7 @@ class _DwarfTypeCache:
     ret_facts: dict[int, tuple[str | None, int | None, bool]] = field(
         default_factory=dict
     )
+    places: _dvp.DefinedPlaces = field(default_factory=_dvp.DefinedPlaces)
 
 
 def _is_nontrivial_aggregate(
@@ -278,16 +286,12 @@ def _is_nontrivial_aggregate(
 ) -> bool:
     """Detect non-trivial-for-calls aggregate per Itanium C++ ABI §3.1.2.
 
-    Non-trivial if ANY of:
-    1. User-defined (non-defaulted, non-artificial) destructor present.
-    2. User-declared copy or move constructor (C1E/C2E in linkage name).
-    3. Any DW_TAG_inheritance child (base class) — conservative: base
-       triviality is not recursively resolved.
-    4. Any DW_TAG_member whose resolved type is itself non-trivial (e.g.
-       ``struct Outer { std::string s; }`` — no explicit dtor, but std::string
-       has one, making Outer non-trivial for calls too).
-       Member type resolution requires a CU reference; if CU is None, member
-       types are not checked (safe degradation — no false positives).
+    Non-trivial if ANY of: a user-provided destructor, copy or move
+    constructor; every copy and move constructor deleted; a virtual function
+    or virtual base; a base or data member of a non-trivial type. Bases and
+    members need *CU* to be resolved. Without one members are not checked and
+    a base counts as non-trivial. ``has_undefined_part`` says whether a
+    "trivial" answer rests on a base or member this unit only declares.
     """
     key = getattr(type_die, "offset", None)
     if cache is not None and key is not None and key in cache:
@@ -322,7 +326,7 @@ def _check_children_nontrivial(
     return any(
         _child_is_nontrivial(ch, type_die, class_name, cache, CU)
         for ch in type_die.iter_children()
-    )
+    ) or copies_only_deleted(type_die, class_name, CU)
 
 
 def _child_is_nontrivial(
@@ -334,28 +338,24 @@ def _child_is_nontrivial(
 ) -> bool:
     """Whether one child DIE of a struct/class makes that type non-trivial."""
     if ch.tag == "DW_TAG_inheritance":
-        # Any base class -> conservatively non-trivial
-        return True
+        return (
+            CU is None
+            or _attr_int(ch, "DW_AT_virtuality") != 0
+            or _member_type_is_nontrivial(ch, cache, CU)
+        )
     if ch.tag == "DW_TAG_member":
         return _member_type_is_nontrivial(ch, cache, CU)
     if ch.tag == "DW_TAG_subprogram":
-        return _is_user_defined_special_member(ch, type_die, class_name, CU)
+        return _attr_int(
+            ch, "DW_AT_virtuality"
+        ) != 0 or _is_user_defined_special_member(ch, type_die, class_name, CU)
     return False
 
 
 def _member_type_is_nontrivial(ch: Any, cache: dict[int, bool] | None, CU: Any) -> bool:
-    """Whether a data member's aggregate type is itself non-trivial."""
-    if CU is None:
-        return False
-    member_type_die = _resolve_type_die(ch, CU)
+    """Whether a data member's or base's aggregate type is itself non-trivial."""
+    member_type_die = aggregate_part(ch, CU)
     if member_type_die is None:
-        return False
-    member_tag = getattr(member_type_die, "tag", "")
-    if member_tag not in (
-        "DW_TAG_structure_type",
-        "DW_TAG_class_type",
-        "DW_TAG_union_type",
-    ):
         return False
     return _is_nontrivial_aggregate(member_type_die, cache=cache, CU=CU)
 
@@ -366,11 +366,7 @@ def _is_user_defined_special_member(
     """Whether a subprogram DIE is a user-declared destructor, copy or move ctor."""
     name = _attr_str(ch, "DW_AT_name") or ""
     linkage = _attr_str(ch, "DW_AT_linkage_name") or ""
-    defaulted = ch.attributes.get("DW_AT_defaulted")
-    artificial = ch.attributes.get("DW_AT_artificial")
-    if (defaulted is not None and int(defaulted.value) != 0) or (
-        artificial is not None and int(artificial.value) != 0
-    ):
+    if not is_user_provided(ch):
         return False
     if name.startswith("~") or any(p in linkage for p in ("D0Ev", "D1Ev", "D2Ev")):
         return True
@@ -406,21 +402,20 @@ def _value_abi_trait_for_type(
         return None
 
     t = _unwrap_qualifiers(t0, CU, cache=cache)
+    wide = _dvp.wide_vector(t, CU)
+    vector = f"{_dvp.VECTOR_SLOT}{wide}" if wide else ""
     if t.tag not in ("DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"):
-        return None
+        return vector or None
 
-    declared = declared_triviality(t)
-    if declared is not None:
-        return declared
-
-    nontrivial_cache = cache.nontrivial if cache is not None else None
-    # Pass CU so member-type non-triviality (e.g. struct Outer { std::string s; }) is detected
-    triviality = (
-        "nontrivial"
-        if _is_nontrivial_aggregate(t, cache=nontrivial_cache, CU=CU)
-        else "trivial"
-    )
-    return triviality  # "trivial" or "nontrivial"
+    trait = declared_triviality(t)
+    if trait is None:
+        # CU: a member type's non-triviality (struct Outer { std::string s; }) counts
+        seen = cache.nontrivial if cache is not None else None
+        nontrivial = _is_nontrivial_aggregate(t, cache=seen, CU=CU)
+        trait = "nontrivial" if nontrivial else "trivial"
+        if not nontrivial and has_undefined_part(t, CU):
+            trait = VALUE_ABI_TRAIT_UNKNOWN
+    return trait + vector if trait == "trivial" else trait
 
 
 def _aggregate_byte_size_for_typed_die(
@@ -446,9 +441,6 @@ def _aggregate_byte_size_for_typed_die(
         return None
     size = _attr_int(t, "DW_AT_byte_size")
     return size if size > 0 else None
-
-
-#: Scalar (leaf) type tags whose alignment is byte-size-derived (or DW_AT_alignment).
 
 
 def _type_ref_offset(die: Any, CU: Any) -> int | None:
@@ -565,9 +557,10 @@ def _extract_calling_convention(
 
     # Fallback value-ABI trait (for platforms where DW_AT_calling_convention is omitted)
     parts: list[str] = []
+    arch = meta.target_arch
     ret_trait, ret_size, ret_unaligned = _return_facts(die, CU, cache)
     if ret_trait is not None:
-        parts.append(f"ret:{ret_trait}")
+        parts.extend(_dvp.passing_parts("ret", ret_trait, die, CU, arch))
         if ret_size is not None:
             meta.return_value_sizes[key] = ret_size
         if ret_unaligned:
@@ -582,10 +575,11 @@ def _extract_calling_convention(
             else _param_trait_for_ref(ref, CU, cache)
         )
         if ptrait is not None:
-            parts.append(f"p{pidx}:{ptrait}")
+            parts.extend(_dvp.passing_parts(f"p{pidx}", ptrait, die, CU, arch))
         pidx += 1
     if parts:
-        meta.value_abi_traits[key] = "|".join(parts)
+        places = (cache or _DwarfTypeCache()).places
+        places.record(meta, key, parts, die)
 
 
 # ---------------------------------------------------------------------------
@@ -780,14 +774,11 @@ def _diff_value_abi_traits(
 ) -> list[tuple[str, str, str, str | None, str | None]]:
     """Diff DWARF value-ABI trait fingerprints. Returns results list."""
     results: list[tuple[str, str, str, str | None, str | None]] = []
-    old_trait_keys = set(old_meta.value_abi_traits)
-    new_trait_keys = set(new_meta.value_abi_traits)
+    old_traits, new_traits = stated_traits(old_meta), stated_traits(new_meta)
     # The sret-flip classification is only sound for the SysV AMD64 return model.
     sysv_return = _sysv_amd64_return_model(old_meta.target_arch, new_meta.target_arch)
-    for fname in sorted((old_trait_keys & new_trait_keys) - already_reported_cc):
-        old_trait, new_trait = comparable_traits(
-            old_meta.value_abi_traits[fname], new_meta.value_abi_traits[fname]
-        )
+    for fname in sorted((old_traits.keys() & new_traits.keys()) - already_reported_cc):
+        old_trait, new_trait = comparable_traits(old_traits[fname], new_traits[fname])
         old_rc = _ret_component(old_trait)
         new_rc = _ret_component(new_trait)
         old_reg = _returns_in_registers(

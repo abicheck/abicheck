@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from ..model import source_name_table as keys
+from ..model.unnamed_enums import is_unnamed_enumerator
 
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
@@ -64,6 +65,12 @@ class ScopeLookup:
         for enum in decls.enums:
             name = self._home(enum.qualified_name or enum.name, bindings)
             scope = name.rpartition("::")[0]
+            if is_unnamed_enumerator(enum) and enum.members:
+                # A namespace binds the enumerators of an enumeration without
+                # a name, and nothing for the enumeration.
+                bound = join_scope(scope, enum.members[0].name)
+                scope = self._home(bound, bindings).rpartition("::")[0]
+                name = join_scope(scope, enum.name.rpartition("::")[2])
             self._add(Entity("enumeration", name, "", enum))
             if not enum.is_scoped:
                 for member in enum.members:

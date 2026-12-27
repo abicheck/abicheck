@@ -170,3 +170,20 @@ def test_a_builtin_spelling_is_never_overridden() -> None:
     assert typedef_return_fact(_LONG, "handle_t", (), declared) == _LONG
     assert typedef_return_fact(None, "handle_t", (), None) is None
     assert typedef_return_fact(None, "handle_t", (), {}) is None
+
+
+@pytest.mark.parametrize("before", range(len(_TYPEDEFS._typedefs) + 1))
+def test_a_later_typedef_does_not_take_the_name_over(before: int) -> None:
+    """[basic.lookup.unqual]: only a declaration before the use is found."""
+    declared = declared_typedef_facts(_TYPEDEFS)  # type: ignore[arg-type]
+    seen = {_TYPEDEFS._qualified(e) for e in _TYPEDEFS._typedefs[:before]}
+    scopes = (("lib", "inner"), ("lib",), ())
+    for name in ("handle_t", "count_t"):
+        for start, scope in enumerate(scopes):
+            visible = (
+                declared[key]
+                for outer in scopes[start:]
+                if (key := "::".join((*outer, name))) in seen
+            )
+            found = typedef_return_fact(None, name, scope, declared, (), before)
+            assert found == next(visible, None), (name, scope)

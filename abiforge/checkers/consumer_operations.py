@@ -126,6 +126,8 @@ _ROWS: tuple[OperationRow, ...] = (
             "sycl_overload_set_removed",
             "sycl_pi_entrypoint_removed",
             "symbol_moved_version_node",
+            # The name resolves, but to another declaration.
+            "symbol_rebound",
             "symbol_renamed_batch",
             "symbol_version_defined_removed",
             "symbol_version_node_removed",
@@ -199,20 +201,30 @@ _ROWS: tuple[OperationRow, ...] = (
             "type_vtable_changed",
             "virtual_base_offset_changed",
             "vtable_slot_count_changed",
-            "vtable_thunk_offset_changed",
-            "vtable_thunk_set_changed",
             "vtt_entry_target_changed",
             "vtt_slot_count_changed",
         ),
     ),
-    # A moved base, or a new vtable pointer, also moves the data after it.
+    # A thunk's name spells the offset it adjusts by. A class the consumer derives
+    # has a table that names the library's thunks, so a moved base can already fail
+    # at the lookup.
     (
-        frozenset({_Op.ACCESS, _Op.DISPATCH}),
+        frozenset({_Op.BIND, _Op.DISPATCH}),
+        ("vtable_thunk_offset_changed", "vtable_thunk_set_changed"),
+    ),
+    (
+        frozenset({_Op.BIND, _Op.ACCESS, _Op.DISPATCH}),
         (
             "base_class_offset_changed",
             "base_class_position_changed",
             "base_class_virtual_changed",
             "type_base_changed",
+        ),
+    ),
+    # A new vtable pointer also moves the data after it.
+    (
+        frozenset({_Op.ACCESS, _Op.DISPATCH}),
+        (
             "virtual_method_added",
             "vptr_introduced",
         ),

@@ -90,6 +90,27 @@ def test_ordinary_names_are_not_sentinels(words):
         assert not is_sentinel_enum_member(name), name
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "AV_PKT_DATA_NB",
+        "RD_KAFKA_ADMIN_OP__CNT",
+        "CURLOPT_LASTENTRY",
+        "CURLINFO_LASTONE",
+        "LIBRAW_MOUNT_TheLastOne",
+        "CAIRO_STATUS_LAST_STATUS",
+        "GDK_MEMORY_N_FORMATS",
+    ],
+)
+def test_the_end_marks_of_released_headers(name):
+    assert is_sentinel_enum_member(name)
+
+
+@pytest.mark.parametrize("name", ["N_FORMATS_KEPT", "PLAN_N", "KIND_NTH", "LASTING"])
+def test_an_n_that_counts_nothing_is_no_end_mark(name):
+    assert not is_sentinel_enum_member(name)
+
+
 def test_reported_onednn_names():
     assert is_sentinel_enum_member("dnnl_graph_op_last_symbol")
     assert is_sentinel_enum_member("LastSymbol")

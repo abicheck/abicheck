@@ -39,6 +39,7 @@ from enum import StrEnum
 from pathlib import PurePosixPath
 
 from ...extract.dpcpp_forwarding import unscoped_frontend_argv
+from ...model.intel_options import intel_isa_flags
 
 
 class CompileAction(StrEnum):
@@ -179,13 +180,11 @@ def _scan(tail: list[str]) -> tuple[str | None, list[tuple[str, str]], set[str]]
             output = tail[i + 1]
             i += 2
             continue
-        if tok == "-x" and i + 1 < len(tail):
-            forced = _normalize_forced_language(tail[i + 1])
-            i += 2
-            continue
-        if tok.startswith("-x") and len(tok) > 2:
-            forced = _normalize_forced_language(tok[2:])
-            i += 1
+        if tok.startswith("-x") and (len(tok) > 2 or i + 1 < len(tail)):
+            value = tok[2:] or tail[i + 1]
+            if intel_isa_flags(value) is None:  # icpx: -xCORE-AVX512 is a CPU
+                forced = _normalize_forced_language(value)
+            i += 1 if tok[2:] else 2
             continue
         if tok in _SEPARATE_ARG_OPTIONS:
             i += 2

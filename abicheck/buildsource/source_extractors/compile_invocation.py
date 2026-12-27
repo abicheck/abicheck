@@ -40,6 +40,7 @@ from ...extract.dpcpp_forwarding import (
     unscoped_frontend_argv,
 )
 from ...header_utils import match_gnu_forced_include, match_msvc_forced_include
+from ...model.intel_options import openmp_parse_flags
 from ..abi_flags import is_split_operand_abi_flag_survivor, split_operand_survivor
 from ..build_evidence import CompileUnit
 from ._argv import (
@@ -654,6 +655,10 @@ def parse_compile_invocation(
             )
         ),
         *(CarriedFlag(token, deduplicated=False) for token in frontend.argv),
+        *(
+            CarriedFlag(token, deduplicated=False)
+            for token in openmp_parse_flags(compile_unit.argv, msvc=msvc)
+        ),
     )
     action, operands, link_inputs = _source_operands(compile_unit, msvc)
     return CompilerInvocation(

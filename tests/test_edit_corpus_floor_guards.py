@@ -8,6 +8,7 @@ the cells the tier really generates.
 
 from __future__ import annotations
 
+import sys
 from collections import Counter
 
 import pytest
@@ -16,6 +17,9 @@ from abiforge.model.config import Toolchain
 from abiforge.model.expect import Expectation
 from abiforge.operators import OP_BY_NAME, matrix
 from abiforge.run import floor_guards as guards, tiers, toolchains as tcs
+from tests._linux_host import linux_host as linux_host
+
+pytestmark = pytest.mark.usefixtures("linux_host")
 
 GCC13, GCC14 = (
     Toolchain("gcc", 13, "gcc-13", "g++-13"),
@@ -25,6 +29,12 @@ CLANG18, CLANG19 = (
     Toolchain("clang", 18, "clang-18", "clang++-18"),
     Toolchain("clang", 19, "clang-19", "clang++-19"),
 )
+
+
+@pytest.fixture(autouse=True)
+def _nightly_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The nightly tier runs on Linux; its cells follow the host's object format."""
+    monkeypatch.setattr(sys, "platform", "linux")
 
 
 def _shown(cell: tiers.Cell) -> set[str]:

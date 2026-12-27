@@ -1,9 +1,9 @@
 {
   "_comment": "Real-fixture backing per ChangeKind: catalog expected_kinds and the edit corpus verified_floor. A kind listed under `backed` may not lose every source (tests/test_changekind_real_coverage.py). Regenerate with `python scripts/changekind_real_coverage.py --write-fixture-ledger`.",
   "summary": {
-    "total_kinds": 496,
+    "total_kinds": 506,
     "backed": 361,
-    "unbacked": 135
+    "unbacked": 145
   },
   "backed": {
     "abi_equivalent_type_changed": [
@@ -1606,6 +1606,7 @@
   },
   "unbacked": [
     "aggregate_designator_order_changed",
+    "aggregate_initialization_lost",
     "anon_field_changed",
     "api_depends_on_consumer_env",
     "behavioural_default_changed",
@@ -1641,11 +1642,13 @@
     "elf_osabi_changed",
     "evidence_required_missing",
     "float_abi_changed",
+    "foreign_include_removed",
     "fortran_module_generic_members_changed",
     "fortran_module_name_added",
     "fortran_module_name_removed",
     "fortran_module_procedure_changed",
     "fortran_module_record_components_changed",
+    "func_became_consteval",
     "function_template_specialization_added",
     "generated_file_dependency_unstable",
     "generated_header_changed",
@@ -1690,8 +1693,12 @@
     "pe_ordinal_retargeted",
     "pie_disabled",
     "platform_baseline_floor_raised",
+    "public_constant_form_changed",
     "public_dependency_role_changed",
     "public_dependency_role_unknown",
+    "public_header_added",
+    "public_header_removed",
+    "public_include_removed",
     "public_macro_added",
     "public_macro_expansion_changed",
     "public_macro_version_changed",
@@ -1731,9 +1738,12 @@
     "suppression_reachability_unknown",
     "suppression_would_hide_public_break",
     "sycl_spirv_builtin_storage_class_unverified",
+    "symbol_rebound",
     "template_parameter_list_changed",
     "tls_constant_initialization_lost",
     "toolchain_version_changed",
+    "type_access_changed",
+    "type_access_widened",
     "unclassified_surface_change",
     "union_first_member_changed",
     "virtual_method_added",

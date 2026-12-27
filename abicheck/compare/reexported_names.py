@@ -14,6 +14,7 @@ default argument or with another result did not keep its callers.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,7 @@ from .declaration_equality import (
     same_function,
     same_record,
 )
+from .declared_scopes import function_name
 from .nominated_names import nominated_names
 from .scope_lookup import join_scope
 
@@ -81,7 +83,13 @@ def reexported_names(snap: AbiSnapshot) -> dict[str, str]:
             if name.startswith(prefix := f"{target}::")
             and (member := name[len(prefix) :])
         }
-    return {alias: target for alias, target in named.items() if alias not in declared}
+    # A class template is its pattern, which ``retained_names`` compares.
+    patterns = keys.family_rows(snap.cxx_source_names or {}, keys.TEMPLATE_CLASS)
+    return {
+        alias: target
+        for alias, target in named.items()
+        if alias not in declared and target not in patterns
+    }
 
 
 def type_removed(type_: RecordType | EnumType, what: str = "Type") -> Change:
@@ -182,6 +190,12 @@ def _moved(removed: Collection[str], old: AbiSnapshot, new: AbiSnapshot) -> set[
         # A key abicheck made for a constructor spells its class after a marker.
         return spelled.get(symbol, symbol).replace("__abicheck_ctor__", "::")
 
+    # Beside a deleted overload, a call may no longer reach the function; the
+    # removal stays for ``retained_names`` to judge.
+    refused = {
+        value.partition("\n")[0]
+        for value in keys.family_rows(tables[1] or {}, keys.DELETED).values()
+    }
     declared: dict[str, list[Function]] = {}
     for symbol, function in new.function_map.items():
         declared.setdefault(spell_new(written(symbol)), []).append(function)
@@ -190,7 +204,23 @@ def _moved(removed: Collection[str], old: AbiSnapshot, new: AbiSnapshot) -> set[
         for symbol, function in candidates.items()
         if len(found := declared.get(spell_old(written(symbol)), [])) == 1
         and same_function(function, found[0], tables, spell_old, spell_new)
+        and function_name(found[0]) not in refused
+        # A call without a scope found it beside the type of an argument. What
+        # that scope offers instead is for ``retained_names`` to say.
+        and not (
+            _beside_an_argument(spell_new(written(symbol)))
+            and not _beside_an_argument(spell_new(written(found[0].mangled)))
+        )
     }
+
+
+def _beside_an_argument(written: str) -> bool:
+    """Whether the function *written* takes a type of its own scope."""
+    head, _, parameters = written.partition("(")
+    scope = head.rpartition("::")[0]
+    return bool(scope) and bool(
+        re.search(rf"(?<![\w:]){re.escape(scope)}::", parameters)
+    )
 
 
 def drop_moved_inline_removals(

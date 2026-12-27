@@ -134,9 +134,12 @@ SOURCES_CONFIG: dict[str, object] = {"sources": True, "header_backend": "clang"}
 
 
 def _source_evidence_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
-    """One PR row per source-evidence operator (``cxx_src``) and per
+    """One PR row per source-evidence operator (on its own seed) and per
     source-tree operator (``cxx_tree``), alternating the producer family."""
-    ops = [(op, "cxx_src") for op in SOURCE_EVIDENCE_OPERATORS]
+    ops = [
+        (op, next(seed.name for seed in SEED_BY_NAME.values() if op.applies_to(seed)))
+        for op in SOURCE_EVIDENCE_OPERATORS
+    ]
     ops += [(op, "cxx_tree") for op in SOURCE_TREE_OPERATORS]
     return tuple(
         (op.name, seed, ("gcc", "clang")[i % 2], dict(SOURCES_CONFIG))
@@ -188,6 +191,32 @@ def _api_name_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
 #: (``abiforge.operators.api_names``).
 API_NAMES_PR = _api_name_rows()
 
+#: One guard per seed of the common library edits (``abiforge.operators.common``),
+#: each on another evidence level. The whole product runs over the three lanes
+#: in ``tests/test_abi_edit_corpus_common.py``.
+COMMON_PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
+    ("c_sized_tail_added", "c_common", "gcc", {"evidence": "dwarf"}),
+    (
+        "c_versions_signature_changed_old_dropped",
+        "c_versions",
+        "gcc",
+        {"evidence": "binary"},
+    ),
+    (
+        "cxx_aggregate_constructor_added",
+        "cxx_common",
+        "clang",
+        {"evidence": STRIPPED_HEADERS, "header_backend": "clang"},
+    ),
+    ("cxx_std_member_type_narrowed", "cxx_common_std", "gcc", {"evidence": "dwarf"}),
+    (
+        "cxx_implementation_swapped_containers",
+        "cxx_common_body",
+        "gcc",
+        {"evidence": "dwarf"},
+    ),
+)
+
 
 def _api_basis_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
     """One PR row per API basis edit at the primary {B,H} evidence, the two
@@ -196,14 +225,16 @@ def _api_basis_rows() -> tuple[tuple[str, str, str, dict[str, object]], ...]:
     rows: list[tuple[str, str, str, dict[str, object]]] = []
     for family in API_FAMILIES:
         for i, edit in enumerate(family.edits):
-            producer, backend = (("gcc", "castxml"), ("clang", "clang"))[i % 2]
+            since = max(family.fixtures[edit.fixture].since, edit.since or 0)
+            # GCC 13 has no C++23 explicit object parameter; clang 18 does.
+            lane = 1 if since > 202002 else i % 2
+            producer, backend = (("gcc", "castxml"), ("clang", "clang"))[lane]
             changes: dict[str, object] = {
                 "evidence": STRIPPED_HEADERS,
                 "header_backend": backend,
             }
-            since = max(family.fixtures[edit.fixture].since, edit.since or 0)
             if since > 201703:
-                changes["std"] = "c++20"
+                changes["std"] = "c++20" if since <= 202002 else "c++23"
             rows.append((edit.name, family.seed, producer, changes))
     return tuple(rows)
 
@@ -277,8 +308,6 @@ CXX_L2_PR = tuple(
         ("override_added", "clang"),
         ("constructor_defaulted_parameter_added", "gcc"),
         ("constructor_existing_parameter_defaulted", "clang"),
-        ("callback_overload_accepts_empty_initializer", "gcc"),
-        ("callback_overload_accepts_empty_initializer", "clang"),
         ("pure_virtual_appended_to_abstract_base", "gcc"),
         ("field_moved_to_new_polymorphic_base", "gcc"),
         ("callback_field_signature_changed", "gcc"),
@@ -286,6 +315,15 @@ CXX_L2_PR = tuple(
         ("partial_specialization_member_default_changed", "gcc"),
     )
 ) + (
+    *(
+        (
+            "callback_overload_accepts_empty_initializer",
+            "cxx_callback",
+            family,
+            {"evidence": STRIPPED_HEADERS},
+        )
+        for family in ("gcc", "clang")
+    ),
     (
         "typedef_unary_transform_retargeted",
         "cxx_more",
@@ -444,6 +482,7 @@ _PR: tuple[tuple[str, str, str, dict[str, object]], ...] = (
     *SOURCE_EVIDENCE_PR,
     *DEPENDENCY_PR,
     *API_NAMES_PR,
+    *COMMON_PR,
     *API_BASIS_PR,
     *BINARY_FACTS_PR,
     *KIND_REACH_PR,

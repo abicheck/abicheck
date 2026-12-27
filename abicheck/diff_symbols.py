@@ -37,7 +37,6 @@ from .compare.declaration_removed_export_kept import finish_function_changes
 from .compare.declared_renames import declared_prefix_renames
 from .compare.edge_query import export_table_covered
 from .compare.elf_only_demangle import (
-    elf_only_demangled_name,
     prewarm_elf_only_demangling,
 )
 from .compare.enum_using import enum_import_changes
@@ -56,19 +55,17 @@ from .compare.function_lifecycle import (
     deletion_kind,
     inline_changes,
     is_deleted,
+    paired_identity,
 )
 from .compare.function_pair import compare_function_pair as _check_function_signature
 from .compare.function_removal import check_removed_function
-from .compare.function_signature import (
-    function_signature_index,
-)
+from .compare.function_signature import function_signature_index
 from .compare.header_overloads import default_views, is_header_pattern
 from .compare.naming_conventions import PREFIX_RENAME
 from .compare.parameter_facts import (
     ParameterView,
     override_changes,
     parameter_default_changes,
-    parameter_rename_changes,
     pointee_qualifier_changes,
     restrict_changes,
     return_pointee_qualifier_changes,
@@ -80,6 +77,7 @@ from .compare.public_surface import (
     reconciled_variable_surfaces,
     should_filter_transitive_runtime_symbols,
 )
+from .compare.pure_virtual_peers import pure_virtual_pair_changes
 from .compare.reexported_names import removed_names
 from .compare.template_instance_absence import TemplateInstanceAbsence
 from .compare.type_map_pair import TypeMap, type_map_key
@@ -160,6 +158,7 @@ from .model import (
 )
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.header_only_definition import inline_exports_nothing
 from .model.snapshot_reliability import (
     both_header_aware,
     both_state_pointee_qualifiers,
@@ -188,7 +187,6 @@ _UNKNOWN_TYPE = "?"
 # on refactor/diff-platform-per-format switches them to compare.public_surface.
 _reconciled_function_surfaces = reconciled_function_surfaces
 _should_filter_transitive_runtime_symbols = should_filter_transitive_runtime_symbols
-_elf_only_demangled_name = elf_only_demangled_name
 _prewarm_elf_only_demangling = prewarm_elf_only_demangling
 
 
@@ -198,15 +196,11 @@ def _check_inline_transitions(
     old_snapshot: AbiSnapshot,
     new_snapshot: AbiSnapshot,
 ) -> list[Change]:
-    """Detect inline/non-inline transitions for functions present in both
-    snapshots -- including a ctor/dtor pair only visible via synthetic-key
-    format-drift reconciliation (``iter_matched_function_pairs``, PR #761
-    finding 2).
+    """Detect inline/non-inline transitions for functions present in both snapshots
+    -- including a ctor/dtor pair only visible via ``iter_matched_function_pairs``.
 
-    Declined, not reported, when either side's ``is_inline`` is a stale
-    header-backend value (``inline`` fact family): the wrong value is what
-    would otherwise surface as a spurious FUNC_BECAME_INLINE. The coverage
-    record names the family via ``analysis_assurance_degraded_facts``.
+    Declined when either side's ``is_inline`` is a stale header-backend value;
+    ``analysis_assurance_degraded_facts`` names the ``inline`` fact family.
     """
     if not (
         family_reliable(old_snapshot, "inline")
@@ -221,12 +215,14 @@ def _check_inline_transitions(
     for mangled, f_old, f_new in _matched_pairs(
         old_map, new_map, (old_snapshot, new_snapshot)
     ):
+        if inline_exports_nothing(f_old, f_new):
+            continue
         changes += inline_changes(
             mangled,
             f_old.name,
             old_index.entity_for(f_old),
             new_index.entity_for(f_new),
-            entity_id=f_old.entity_id or f_new.entity_id,
+            entity_id=paired_identity(f_old, f_new),
             still_exported=None if new_exported is None else mangled in new_exported,
         )
     return changes
@@ -323,11 +319,8 @@ def _detect_newly_deleted_functions(
     drift_old_by_new_key = ctor_dtor_drift_old_by_new_key(
         old_all, new_all, (old_snapshot, new_snapshot)
     )
-    new_elf = getattr(new_snapshot, "elf", None)
-    exported = exported_symbol_names(new_elf, FUNCTION_SYMBOL_TYPES)
-    old_exported = exported_symbol_names(
-        getattr(old_snapshot, "elf", None), FUNCTION_SYMBOL_TYPES
-    )
+    exported = exported_symbol_names(new_snapshot.elf, FUNCTION_SYMBOL_TYPES)
+    old_exported = exported_symbol_names(old_snapshot.elf, FUNCTION_SYMBOL_TYPES)
     # "Not exported now and not exported before" is a proven absence only
     # where each side's table was read (I4, ``export_table_covered``): a
     # read table's empty *function* export set is authoritative (a
@@ -469,6 +462,7 @@ def _diff_functions(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
 
+    changes.extend(pure_virtual_pair_changes(old, new, old_map, is_llp64))
     not_an_addition = _export_transition.not_an_addition(old)
     for mangled, f_new in new_map.items():
         if mangled in ctor_dtor_consumed_new or not_an_addition(f_new):
@@ -763,12 +757,8 @@ def _diff_param_renames(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     for mangled, f_old, f_new, v_old, v_new in _parameter_view_pairs(
         old, new, old_map, new_map
     ):
-        changes += parameter_rename_changes(
-            mangled,
-            f_old.name,
-            v_old,
-            v_new,
-            entity_id=f_old.entity_id or f_new.entity_id,
+        changes += _export_transition.unexported_aware_renames(
+            mangled, f_old, f_new, v_old, v_new
         )
 
     return changes
@@ -820,7 +810,6 @@ def _check_method_access_changes(
             old_index.entity_for(f_old),
             new_index.entity_for(f_new),
             entity_id=f_old.entity_id or f_new.entity_id,
-            is_variable=False,
         )
     return changes
 

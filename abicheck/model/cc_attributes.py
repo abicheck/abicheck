@@ -55,6 +55,10 @@ CC_ATTRIBUTE_BASES = CLANG_X86_CALLING_CONVENTIONS | frozenset(
     }
 )
 
+#: The contract token of a declaration that no longer accepts a call from
+#: source: ``unavailable``, or GNU ``error``. Built callers are unaffected.
+UNAVAILABLE_ATTRIBUTE = "unavailable"
+
 
 def is_cc_attribute(token: str) -> bool:
     return token.split("(", 1)[0] in CC_ATTRIBUTE_BASES

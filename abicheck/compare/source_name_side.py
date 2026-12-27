@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from ..model.source_name_table import family_rows
 from ..model.template_default_table import TemplateDefaults
-from .class_ancestry import derives
+from .class_ancestry import derives, left_base
 from .pattern_member_types import PatternAliases
 
 if TYPE_CHECKING:
@@ -52,3 +52,7 @@ class SourceNameSide:
     def derives(self, derived: str, base: str) -> bool:
         """Whether *derived* reaches *base* through its base-class records."""
         return derives(self.types, derived, base)
+
+    def left_base(self, derived: str, base: str) -> bool:
+        """Whether *derived* provably no longer has *base*."""
+        return left_base(self.types, derived, base)

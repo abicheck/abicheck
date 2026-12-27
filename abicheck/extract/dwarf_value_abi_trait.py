@@ -18,7 +18,9 @@ how two value-ABI trait fingerprints are compared.
 
 Moved out of ``dwarf_advanced.py`` (at its no-growth ratchet). A trait
 fingerprint is ``"ret:<t>|p0:<t>|..."`` with ``<t>`` one of ``trivial``,
-``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`.
+``nontrivial`` or :data:`VALUE_ABI_TRAIT_UNKNOWN`. ``stated_traits``
+adds a ``<slot>@vector`` part, ``register`` or ``memory``, for a slot holding a
+wide vector (``dwarf_vector_passing``).
 
 Unknown is the answer for an aggregate whose definition the unit does not
 carry: clang's type homing writes ``std::string`` as a declaration-only DIE
@@ -34,15 +36,22 @@ import re
 from typing import Any
 
 from ..dwarf_utils import attr_str, resolve_type_die
+from ..model.dwarf_facts import AdvancedDwarfMetadata
 
 __all__ = [
     "SYSV_MAX_REGISTER_RETURN_BYTES",
     "VALUE_ABI_TRAIT_UNKNOWN",
+    "aggregate_part",
     "comparable_traits",
+    "copies_only_deleted",
     "declared_triviality",
+    "has_undefined_part",
     "is_copy_or_move_ctor",
+    "is_user_provided",
     "ret_component",
     "returns_in_registers",
+    "slot_order",
+    "stated_traits",
 ]
 
 #: The trait of a by-value aggregate whose definition this unit does not carry.
@@ -81,10 +90,27 @@ def declared_triviality(type_die: Any) -> str | None:
     return None
 
 
+def slot_order(part: str) -> tuple[int, bool]:
+    """The result first, then each parameter with its own ``@`` part behind it."""
+    slot, extra, _ = part.partition(":")[0].partition("@")
+    return (int(slot[1:]) if slot[1:].isdecimal() else -1), bool(extra)
+
+
+def stated_traits(meta: AdvancedDwarfMetadata) -> dict[str, str]:
+    """Each function's traits with the places of its wide vectors among them."""
+    traits = dict(meta.value_abi_traits)
+    for key, places in meta.vector_places.items():
+        parts = [*filter(None, traits.get(key, "").split("|")), *places.split("|")]
+        traits[key] = "|".join(sorted(parts, key=slot_order))
+    return traits
+
+
 def comparable_traits(old_trait: str, new_trait: str) -> tuple[str, str]:
     """*old_trait* and *new_trait* without each slot either side reads as
     :data:`VALUE_ABI_TRAIT_UNKNOWN`: an unknown triviality is no evidence of a
-    change, in either direction (the other slots are still compared)."""
+    change, in either direction (the other slots are still compared). A
+    ``<slot>@vector`` only one side states is dropped too: the other side's
+    build recorded no switches, or another ``abicheck`` read it."""
 
     def slots(trait: str) -> dict[str, str]:
         return dict(part.split(":", 1) for part in trait.split("|") if ":" in part)
@@ -95,6 +121,7 @@ def comparable_traits(old_trait: str, new_trait: str) -> tuple[str, str]:
         for k, v in (*old_slots.items(), *new_slots.items())
         if v == VALUE_ABI_TRAIT_UNKNOWN
     }
+    unknown |= {k for k in old_slots.keys() ^ new_slots.keys() if "@" in k}
     if not unknown:
         return old_trait, new_trait
 
@@ -186,3 +213,78 @@ def is_copy_or_move_ctor(ch: Any, type_die: Any, class_name: str, CU: Any) -> bo
     return target.offset == type_die.offset or (
         target.tag == type_die.tag and attr_str(target, "DW_AT_name") == class_name
     )
+
+
+#: ``DW_AT_defaulted`` for a function defaulted where the class declares it.
+#: One defaulted after its first declaration is user-provided.
+_DW_DEFAULTED_IN_CLASS = 1
+
+_AGGREGATE_TAGS = ("DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type")
+
+
+def _flag(die: Any, attribute: str) -> int:
+    return int(getattr(die.attributes.get(attribute), "value", 0) or 0)
+
+
+def is_user_provided(member: Any) -> bool:
+    """Whether special member function *member* has a body the user wrote: not
+    deleted, not implicit, not defaulted inside the class."""
+    return not (
+        _flag(member, "DW_AT_deleted")
+        or _flag(member, "DW_AT_artificial")
+        or _flag(member, "DW_AT_defaulted") == _DW_DEFAULTED_IN_CLASS
+    )
+
+
+def copies_only_deleted(type_die: Any, class_name: str, CU: Any) -> bool:
+    """Whether every copy and move constructor of *type_die* is deleted, which
+    makes it non-trivial for calls (Itanium C++ ABI 3.1.2).
+
+    A class that declares one of the two gets the other implicitly deleted or
+    not at all, so only declared constructors have to be looked at.
+    """
+    deleted = [
+        _flag(ch, "DW_AT_deleted") != 0
+        for ch in type_die.iter_children()
+        if ch.tag == "DW_TAG_subprogram"
+        and class_name
+        and is_copy_or_move_ctor(ch, type_die, class_name, CU)
+    ]
+    return bool(deleted) and all(deleted)
+
+
+def aggregate_part(member: Any, CU: Any) -> Any | None:
+    """The struct/class/union DIE a base or by-value data member holds, looked
+    up through typedefs, cv-qualifiers and arrays; ``None`` for any other type
+    and for a static data member (DWARF 4 and older)."""
+    if CU is None or "DW_AT_external" in member.attributes:
+        return None
+    part = resolve_type_die(member, CU)
+    for _ in range(8):
+        if part is None or part.tag not in (*_CV_TAGS, "DW_TAG_array_type"):
+            break
+        part = resolve_type_die(part, CU)
+    return part if part is not None and part.tag in _AGGREGATE_TAGS else None
+
+
+def has_undefined_part(type_die: Any, CU: Any) -> bool:
+    """Whether *type_die* has a base or a by-value member, at any depth, whose
+    class this unit only declares, so that its triviality is not known."""
+    pending, seen = [type_die], set[int]()
+    while pending:
+        die = pending.pop()
+        if die.offset in seen:
+            continue
+        seen.add(die.offset)
+        for child in die.iter_children():
+            if child.tag not in ("DW_TAG_inheritance", "DW_TAG_member"):
+                continue
+            part = aggregate_part(child, CU)
+            if part is None:
+                if child.tag == "DW_TAG_inheritance":
+                    return True  # a base is always a class
+                continue
+            if declared_triviality(part) == VALUE_ABI_TRAIT_UNKNOWN:
+                return True
+            pending.append(part)
+    return False

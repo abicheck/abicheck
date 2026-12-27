@@ -77,16 +77,23 @@ def test_explicit_alignment_wins_over_the_natural_one() -> None:
         _var_node("const int *"),
         _var_node("int *const"),
         _var_node("const int &"),
-        _var_node("int[4]"),
         _var_node("std::vector<int>"),
         _var_node("struct Foo"),
         # an aligned typedef desugars to the plain builtin: never trusted
         _var_node("al16_t", desugared="int"),
     ],
-    ids=["ptr-to-const", "const-ptr", "ref", "array", "template", "record", "typedef"],
+    ids=["ptr-to-const", "const-ptr", "ref", "template", "record", "typedef"],
 )
 def test_natural_alignment_is_not_invented(node: dict[str, Any]) -> None:
     assert _clang_var_alignment_bits(node, _ABI) is None
+
+
+@pytest.mark.parametrize("bound", ["[4]", "[]", "[2][3]"])
+@pytest.mark.parametrize("builtin", ["char", "int", "long", "double"])
+def test_an_array_has_the_alignment_of_its_element(builtin: str, bound: str) -> None:
+    """C 6.2.8: an array is aligned as its element."""
+    node = _var_node(f"{builtin}{bound}")
+    assert _clang_var_alignment_bits(node, _ABI) == _LP64[builtin][1] * 8
 
 
 @pytest.mark.parametrize("builtin", ["char", "int", "long", "double"])

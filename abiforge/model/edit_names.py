@@ -24,7 +24,7 @@ _COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 _TOKEN = re.compile(r'"[^"]*"|[A-Za-z_]\w*|\d[\w.]*|&&|::|\S')
 _KEYWORDS = frozenset(
     """
-    alignas asm auto bool char class concept const consteval constexpr constinit
+    alignas asm auto bool char class co_await co_return co_yield concept const consteval constexpr constinit
     decltype default define delete double else endif enum explicit extern false
     final float friend if ifdef ifndef include inline int long mutable namespace
     noexcept nullptr operator override pragma private protected public requires

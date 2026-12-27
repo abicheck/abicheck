@@ -57,6 +57,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_export_owner_resolution.py",
             "tests/test_export_reconciliation_and_obligations.py",
             "tests/test_cross_compiler_fp.py",
+            "tests/test_header_only_definitions.py",
         ),
         public_surfaces=("compare -H", "compare --depth binary"),
         axes={
@@ -409,6 +410,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             # which called the shared fold and discarded the half carrying
             # the answer.
             "tests/test_dependency_include_root_ownership.py",
+            "tests/test_included_header_ownership.py",
             # Third instance, one layer up (ADR-078): `classify_effective_
             # change`'s final `return QUALITY_ISSUES` -- the residue of
             # COMPATIBLE minus additions -- claimed "a quality problem" for
@@ -593,13 +595,13 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "PROTECTED visibility) is a risk, not compatible; and a "
             "spelling-only difference the binary vouches for (a typedef "
             "respelled under an unchanged Itanium name) is no change -- "
-            "while a real pointer-level change under the same stale name "
-            "is still reported."
+            "while a pointer-level change under that name is still reported."
         ),
         fixed_by=(1519,),
         seed_tests=(
             "tests/test_deleted_function_bodies.py",
             "tests/test_source_contract_direction.py",
+            "tests/test_canonical_slot_types.py",
             "tests/test_family_f4_heuristics.py",
             "tests/test_definition_hidden_or_exposed.py",
         ),
@@ -983,6 +985,7 @@ CLASSIFICATION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_member_type_proof.py",
             "tests/test_c_typedef_type_identity.py",
             "tests/test_c_typedef_attribute_clients.py",
+            "tests/test_same_type_spelling.py",
             "tests/test_restrict_lanes.py",
             "tests/test_callable_aliases.py",
         ),

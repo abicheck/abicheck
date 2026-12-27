@@ -8,16 +8,25 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
+from ....model.aggregate_spelling import anonymous_member_name
 from ....model.entities import EmbeddedAggregate, EmbeddedAggregateMember
+from ...nested_aggregate import declarator, nested_member_type, unnamed_enum_type
 from .ast_inner import ast_inner
 
 if TYPE_CHECKING:
     from .context import _Decl
 
-_DIRECT_AGGREGATE = re.compile(
-    r"(?:(?:const|volatile) )*(?P<tag>struct|union) (?:[^()]+::)?"
-    r"\(unnamed(?: (?P=tag))? at .+:\d+:(\d+)\)"
+# The tag the declaration writes, then only what a declarator adds around it: a
+# function that returns the tag is a type of its own.
+_OWNED_AGGREGATE = re.compile(
+    r"(?:(?:const|volatile) )*(?P<tag>struct|union) (?:.+::)?"
+    r"\(unnamed(?: (?P=tag))? at .+:\d+:(?P<column>\d+)\)"
+    r"(?:\s|[*&]|\[\w*\]|\([*&]+\)|const|volatile|(?:__)?restrict)*"
 )
+
+
+_MAX_DEPTH = 16
+BitWidth = Callable[[dict[str, Any]], "int | None"]
 
 
 def _begin_offset(node: dict[str, Any]) -> int | None:
@@ -26,32 +35,56 @@ def _begin_offset(node: dict[str, Any]) -> int | None:
 
 
 def record_embedded_aggregates(
-    node: dict[str, Any],
-    bit_width: Callable[[dict[str, Any]], int | None],
-    *,
-    injected: set[str] | None = None,
+    node: dict[str, Any], bit_width: BitWidth, depth: int = 0
 ) -> dict[str, EmbeddedAggregate] | None:
-    """Join fields to unnamed tags with the same declarator start."""
+    """The unnamed records of *node*'s members, the injected ones included."""
     embedded: dict[str, EmbeddedAggregate] = {}
     for field, tag in _fields_and_unnamed_tags(node):
         if tag is None:
             continue
         name = field.get("name")
-        if injected is not None:
-            if not name and field.get("isImplicit"):
-                groups = _read_injected_groups(tag, bit_width)
-                if groups is not None:
-                    outer, nested = groups
-                    members = {member.name for member in outer.members}
-                    if members <= injected:
-                        embedded.update(_name_groups(outer, nested))
-            continue
-        spelling = (field.get("type") or {}).get("qualType") or ""
-        if name and (match := _DIRECT_AGGREGATE.fullmatch(spelling)):
-            shape = _read_members(tag, bit_width)
-            if shape is not None and match["tag"] == shape.kind:
+        if name:
+            if (shape := _owned(field, tag, bit_width, depth)) is not None:
                 embedded[name] = shape
+        elif field.get("isImplicit") and depth < _MAX_DEPTH:
+            inner = record_embedded_aggregates(tag, bit_width, depth + 1)
+            embedded.update(inner or {})
     return embedded or None
+
+
+def record_anonymous_aggregates(
+    node: dict[str, Any], bit_width: BitWidth, injected: set[str]
+) -> dict[str, EmbeddedAggregate] | None:
+    """The groups in which *node*'s anonymous members inject their own."""
+    found: dict[str, EmbeddedAggregate] = {}
+    for field, tag in _fields_and_unnamed_tags(node):
+        if tag is None or field.get("name") or not field.get("isImplicit"):
+            continue
+        groups = _read_injected_groups(tag, bit_width)
+        if groups is not None:
+            outer, nested = groups
+            if {member.name for member in outer.members} <= injected:
+                found.update(_name_groups(outer, nested))
+    return found or None
+
+
+def _owned(
+    field: dict[str, Any], tag: dict[str, Any], bit_width: BitWidth, depth: int
+) -> EmbeddedAggregate | None:
+    """The unnamed record *tag* when the type of *field* reaches it."""
+    match = _OWNED_AGGREGATE.fullmatch((field.get("type") or {}).get("qualType") or "")
+    if match is None:
+        return None
+    shape = _read_members(tag, bit_width, depth + 1)
+    return shape if shape is not None and match["tag"] == shape.kind else None
+
+
+def _is_unnamed_record(node: Any) -> bool:
+    return (
+        isinstance(node, dict)
+        and node.get("kind") in ("RecordDecl", "CXXRecordDecl")
+        and not node.get("name")
+    )
 
 
 def _fields_and_unnamed_tags(
@@ -62,12 +95,30 @@ def _fields_and_unnamed_tags(
         if not isinstance(child, dict):
             continue
         kind = child.get("kind")
-        if kind in ("RecordDecl", "CXXRecordDecl") and not child.get("name"):
+        if _is_unnamed_record(child):
             if (offset := _begin_offset(child)) is not None:
                 tags[offset] = None if offset in tags else child
         elif kind == "FieldDecl":
-            offset = _begin_offset(child)
-            yield child, tags.get(offset) if offset is not None else None
+            yield child, _tag_of(child, tags)
+
+
+def _tag_of(
+    field: dict[str, Any], tags: dict[int, dict[str, Any] | None]
+) -> dict[str, Any] | None:
+    """The tag written between the start of *field*'s declaration and its name.
+
+    Qualifiers may stand before the tag: ``const struct { int x; } s;``.
+    """
+    start = _begin_offset(field)
+    if start is None:
+        return None
+    if start in tags:
+        return tags[start]
+    end = (field.get("loc") or {}).get("offset")
+    if type(end) is not int:
+        return None
+    written = [tag for offset, tag in tags.items() if start < offset < end]
+    return written[0] if len(written) == 1 else None
 
 
 def _name_groups(
@@ -80,7 +131,7 @@ def _name_groups(
 
 
 def _read_injected_groups(
-    node: dict[str, Any], bit_width: Callable[[dict[str, Any]], int | None]
+    node: dict[str, Any], bit_width: BitWidth
 ) -> tuple[EmbeddedAggregate, dict[str, EmbeddedAggregate]] | None:
     kind = node.get("tagUsed")
     if kind not in ("struct", "union") or node.get("completeDefinition") is not True:
@@ -112,7 +163,7 @@ def _read_injected_groups(
 
 
 def _read_member(
-    field: dict[str, Any], bit_width: Callable[[dict[str, Any]], int | None]
+    field: dict[str, Any], bit_width: BitWidth
 ) -> EmbeddedAggregateMember | None:
     name = field.get("name")
     info = field.get("type") or {}
@@ -120,31 +171,46 @@ def _read_member(
     width = bit_width(field) if field.get("isBitfield") else None
     if not name or not spelling or (field.get("isBitfield") and width is None):
         return None
-    return EmbeddedAggregateMember(name, spelling, width)
+    return EmbeddedAggregateMember(name, unnamed_enum_type(spelling), width)
 
 
 def _read_members(
-    node: dict[str, Any], bit_width: Callable[[dict[str, Any]], int | None]
+    node: dict[str, Any], bit_width: BitWidth, depth: int = 0
 ) -> EmbeddedAggregate | None:
     kind = node.get("tagUsed")
-    if kind not in ("struct", "union") or node.get("completeDefinition") is not True:
+    if (
+        kind not in ("struct", "union")
+        or node.get("completeDefinition") is not True
+        or depth > _MAX_DEPTH
+    ):
         return None
     members: list[EmbeddedAggregateMember] = []
-    for child in ast_inner(node):
-        if (
-            not isinstance(child, dict)
-            or child.get("isImplicit")
-            or child.get("kind") == "FullComment"
-            # ``#pragma GCC visibility push`` gives every record a
-            # VisibilityAttr child, as ``__attribute__`` gives its own.
-            or (child.get("kind") or "").endswith("Attr")
-        ):
-            continue
-        if (
-            child.get("kind") != "FieldDecl"
-            or (member := _read_member(child, bit_width)) is None
-        ):
-            return None
+    anonymous = 0
+    fields = list(_fields_and_unnamed_tags(node))
+    held = {id(tag) for _, tag in fields}
+    if any(_is_unnamed_record(c) and id(c) not in held for c in ast_inner(node)):
+        return None  # A member that no field was read for.
+    for field, tag in fields:
+        if field.get("isImplicit") and not field.get("name"):
+            shape = _read_members(tag, bit_width, depth + 1) if tag else None
+            if shape is None:
+                return None
+            anonymous += 1
+            member = EmbeddedAggregateMember(
+                anonymous_member_name(anonymous), nested_member_type(shape), None
+            )
+        elif field.get("isBitfield") and not field.get("name"):
+            continue  # Padding. It is not a member, and DWARF omits it.
+        else:
+            read = _read_member(field, bit_width)
+            if read is None:
+                return None
+            member = read
+            if tag is not None:
+                shape = _owned(field, tag, bit_width, depth)
+                if shape is not None:
+                    written = declarator(field["type"]["qualType"])
+                    member = read._replace(type=nested_member_type(shape, written))
         members.append(member)
     return EmbeddedAggregate(kind, tuple(members)) if members else None
 
@@ -152,14 +218,14 @@ def _read_members(
 def variable_embedded_aggregates(
     records: list[_Decl],
     variables: list[_Decl],
-    bit_width: Callable[[dict[str, Any]], int | None],
+    bit_width: BitWidth,
 ) -> dict[int, EmbeddedAggregate]:
     """Match an inline record to its variable within the same declaration range."""
     candidates = [
-        (entry, match.groups())
+        (entry, (match["tag"], match["column"]))
         for entry in variables
         if (
-            match := _DIRECT_AGGREGATE.fullmatch(
+            match := _OWNED_AGGREGATE.fullmatch(
                 (entry.node.get("type") or {}).get("qualType", "")
             )
         )

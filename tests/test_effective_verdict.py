@@ -53,16 +53,18 @@ def test_call_proof_requires_true_and_respects_frozen_namespace() -> None:
     # without recording a namespace policy, or lack the proof altogether.
     assert effective_category(SimpleNamespace(kind=kind), *sets) is Verdict.BREAKING
     assert (
-        effective_category(SimpleNamespace(kind=kind, call_preserved=1), *sets)
+        effective_category(SimpleNamespace(kind=kind, binary_preserved=1), *sets)
         is Verdict.BREAKING
     )
     assert (
-        effective_category(SimpleNamespace(kind=kind, call_preserved=True), *sets)
+        effective_category(SimpleNamespace(kind=kind, binary_preserved=True), *sets)
         is Verdict.API_BREAK
     )
-    frozen = _change(kind, call_preserved=True, frozen_namespace_violation="abi_v1")
+    frozen = _change(kind, binary_preserved=True, frozen_namespace_violation="abi_v1")
     assert effective_category(frozen, *sets) is Verdict.BREAKING
-    overridden = _change(kind, call_preserved=True, effective_verdict=Verdict.BREAKING)
+    overridden = _change(
+        kind, binary_preserved=True, effective_verdict=Verdict.BREAKING
+    )
     assert effective_category(overridden, *sets) is Verdict.BREAKING
 
 

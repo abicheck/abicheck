@@ -231,8 +231,14 @@ class RenamedTypes:
         a rename, or a class that enters or leaves an inline namespace. Users
         write the same name for it, and a slot that is compared is in no
         symbol. CastXML also spells the namespace only for a class that has a
-        member function."""
-        return self.alike(before, after) or self.respelled(before, after)
+        member function. Where one release has both classes, the short name went
+        from one to the other."""
+        return self.alike(before, after) or (
+            self.respelled(before, after)
+            and not any(
+                {before, after} <= lookup.classes.keys() for lookup in self.lookups()
+            )
+        )
 
     def lookups(self) -> tuple[ScopeLookup, ScopeLookup]:
         names = self._lookup()

@@ -27,6 +27,8 @@ name: formal (Lean / TLA+)
 
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - 'abicheck/policy/finding_disposition/**'
       - 'abicheck/dwarf_metadata.py'
@@ -44,6 +46,7 @@ on:
       - 'tests/pr_job_turns.py'
       - 'tests/test_lean_field_offset_rule.py'
       - 'tests/test_formal_experiments.py'
+      - 'tests/test_formal_edit_rules.py'
       - 'tests/test_formal_layout_fragment.py'
       - 'tests/test_formal_enum_fragment.py'
       - 'tests/test_formal_func_fragment.py'
@@ -73,7 +76,7 @@ jobs:
   plan:
     # The jobs this pull request runs: tests/pr_job_turns.py.
     name: plan
-    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -93,7 +96,7 @@ jobs:
 
   lean-and-tla:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla'))) }}
     name: lean build, table drift, TLA+ disposition
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -183,6 +186,10 @@ jobs:
           diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ClangOptionsExport.lean > "$RUNNER_TEMP/clang_options.csv"
           diff -u ../fixtures/clang_options.csv "$RUNNER_TEMP/clang_options.csv"
+          lake env lean --run BuildOptionsExport.lean > "$RUNNER_TEMP/build_options.csv"
+          diff -u ../fixtures/build_options.csv "$RUNNER_TEMP/build_options.csv"
+          lake env lean --run BuildOptionsExport.lean -- --layouts > "$RUNNER_TEMP/build_option_layouts.csv"
+          diff -u ../fixtures/build_option_layouts.csv "$RUNNER_TEMP/build_option_layouts.csv"
           lake env lean --run ClangRoutesExport.lean > "$RUNNER_TEMP/clang_routes.csv"
           diff -u ../fixtures/clang_routes.csv "$RUNNER_TEMP/clang_routes.csv"
           lake env lean --run ClangI386Export.lean > "$RUNNER_TEMP/clang_i386.csv"
@@ -193,6 +200,10 @@ jobs:
           diff -u ../fixtures/sycl_host_slots.csv "$RUNNER_TEMP/sycl_host_slots.csv"
           lake env lean --run SyclLaunchExport.lean > "$RUNNER_TEMP/sycl_launch.csv"
           diff -u ../fixtures/sycl_launch.csv "$RUNNER_TEMP/sycl_launch.csv"
+          lake env lean --run SyclDeviceInterfaceExport.lean > "$RUNNER_TEMP/sycl_device_interface.csv"
+          diff -u ../fixtures/sycl_device_interface.csv "$RUNNER_TEMP/sycl_device_interface.csv"
+          lake env lean --run SyclEvolutionExport.lean > "$RUNNER_TEMP/sycl_evolution.csv"
+          diff -u ../fixtures/sycl_evolution.csv "$RUNNER_TEMP/sycl_evolution.csv"
           lake env lean --run ConfigurationBasisExport.lean > "$RUNNER_TEMP/configuration_basis.csv"
           diff -u ../fixtures/configuration_basis.csv "$RUNNER_TEMP/configuration_basis.csv"
           lake env lean --run RecursiveLayoutExport.lean > "$RUNNER_TEMP/recursive_layout.csv"
@@ -343,6 +354,11 @@ jobs:
           diff -u ../fixtures/global_module_fragment.csv "$RUNNER_TEMP/global-module-fragment.csv"
           lake env lean --run UsingEnumRetargetExport.lean > "$RUNNER_TEMP/using-enum-retarget.csv"
           diff -u ../fixtures/using_enum_retarget.csv "$RUNNER_TEMP/using-enum-retarget.csv"
+          for rule in reserved:reserved_space unnamed:unnamed_records alias:alias_alignment pointers:pointer_conversions binding:symbol_binding; do
+            table="${rule#*:}.csv"
+            lake env lean --run EditRulesExport.lean "${rule%:*}" > "$RUNNER_TEMP/$table"
+            diff -u "../fixtures/$table" "$RUNNER_TEMP/$table"
+          done
           lake env lean --run LanguageScenarioExport.lean > "$RUNNER_TEMP/language.csv"
           diff -u ../fixtures/language_scenarios.csv "$RUNNER_TEMP/language.csv"
           lake env lean --run ApiBasisExport.lean > "$RUNNER_TEMP/api_basis.csv"
@@ -475,7 +491,7 @@ jobs:
 
   language-scenarios:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'language-scenarios')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'language-scenarios'))) }}
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -754,7 +770,7 @@ jobs:
 
   cxx26-witnesses:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'cxx26-witnesses')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'cxx26-witnesses'))) }}
     name: C++26 language witnesses
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -1107,7 +1123,7 @@ jobs:
 
   linux-l2-checklist:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-l2-checklist')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-l2-checklist'))) }}
     name: Linux L2 diagnostic checklist (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -1172,7 +1188,7 @@ jobs:
 
   linux-coverage-map:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-coverage-map')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-coverage-map'))) }}
     name: Linux x86-64 ABI map (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -1285,7 +1301,7 @@ jobs:
     # The whole matrix: about 750 cells. A pull request runs the API basis
     # edits in the edit corpus (integration.yml) and the checked-in receipt in
     # tests/test_api_goal.py.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -1298,7 +1314,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ clang binutils
+          packages: gcc g++ g++-14 clang binutils
       - uses: ./.github/actions/setup-castxml
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
@@ -1332,7 +1348,7 @@ jobs:
     # About 13000 library pairs, each with gcc, clang and both header backends:
     # 90 minutes on four cores. A pull request checks the receipts and the
     # schedule (tests/test_api_variants.py) and a sample of the pairs.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:

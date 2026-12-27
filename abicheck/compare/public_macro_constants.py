@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare the macros of the public headers, taken under the same predefines.
+"""Compare the macros of the public headers.
 
 A macro has no symbol: a built client has its expansion compiled in, and only a
 rebuilt one meets the new definition. So no finding here is a binary break. What
@@ -19,7 +19,8 @@ A macro can expand through one of a system header. When one release includes tha
 header and the other does not, the definition is read for both. When both include
 it and it differs, the two were not read on the same system: a macro that differs
 only through it is no finding, and :func:`differing_through_system` names it for
-the report.
+the report. One that depends on another compiler or command line is left out in
+the same way (:mod:`.macro_environment`).
 """
 
 from __future__ import annotations
@@ -29,16 +30,16 @@ from typing import TYPE_CHECKING
 from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.macro_constants import evaluate
 from ..model.macro_definitions import MacroTable
 from ..model.public_macro_values import (
     ALL_NAMES,
-    CONTEXT_KEYS,
     GUARD_VALUE,
     NAMES_KEY,
     SELF_VALUE,
     UNMODELLED_VALUE,
-    UNRECORDED_KEY,
+    client_macros,
+    incomparable_context,
+    is_integer_value,
 )
 from .macro_definition_change import (
     MacroComparison,
@@ -48,6 +49,7 @@ from .macro_definition_change import (
     macro_removed,
     value_changed,
 )
+from .macro_environment import environment_names
 from .macro_hidden_names import (
     ClientNames,
     client_names,
@@ -62,12 +64,7 @@ if TYPE_CHECKING:
 
 def _comparable(old: AbiSnapshot, new: AbiSnapshot) -> tuple[bool, str | None]:
     left, right = old.public_macro_constants, new.public_macro_constants
-    if (
-        not left
-        or not right
-        or any(not left.get(key) or left[key] != right.get(key) for key in CONTEXT_KEYS)
-        or left.get(UNRECORDED_KEY) != right.get(UNRECORDED_KEY)
-    ):
+    if not left or not right or incomparable_context(left, right):
         return False, "requires comparable public macro inventories on both sides"
     return True, None
 
@@ -77,6 +74,15 @@ def has_all_names(old: AbiSnapshot, new: AbiSnapshot) -> bool:
     return all(
         (s.public_macro_constants or {}).get(NAMES_KEY) == ALL_NAMES for s in (old, new)
     )
+
+
+def _inventories(
+    old: AbiSnapshot, new: AbiSnapshot
+) -> tuple[dict[str, str], dict[str, str], frozenset[str]]:
+    """The entries of both sides by macro name, and the names that the headers
+    alone do not decide."""
+    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
+    return client_macros(left), client_macros(right), environment_names(left, right)
 
 
 def macro_tables(old: AbiSnapshot, new: AbiSnapshot) -> tuple[MacroTable, MacroTable]:
@@ -104,20 +110,16 @@ def selector_values(snapshot: AbiSnapshot) -> dict[str, str]:
     values = enumerators(snapshot)
     entries = snapshot.public_macro_constants or {}
     table = MacroTable(entries)
-    for name, value in entries.items():
-        if not name.isidentifier() or (value == SELF_VALUE and name in values):
+    for name, value in client_macros(entries).items():
+        if value == SELF_VALUE and name in values:
             continue
         d = table.get(name)
         if d is not None and d.params is None:
-            constant = evaluate(table.expansion(name), cxx=_is_cxx(snapshot))
+            constant = table.constant(name, cxx=_is_cxx(snapshot))
             if constant is not None and isinstance(constant.value, int):
                 value = str(constant.value)
         values[name] = value
     return values
-
-
-def _is_integer(value: str) -> bool:
-    return value.lstrip("-").isdecimal()
 
 
 @registry.detector(
@@ -131,31 +133,33 @@ def diff_public_macro_constants(old: AbiSnapshot, new: AbiSnapshot) -> list[Chan
     which needs that declaration."""
     if not _comparable(old, new)[0]:
         return []
-    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
+    left, right, outside = _inventories(old, new)
     if not has_all_names(old, new):
-        return _plain_integer_changes(left, right)
+        return _plain_integer_changes(left, right, outside)
     macros = MacroComparison(
         *macro_tables(old, new), cxx=_is_cxx(old), library=new.library
     )
     return [
         change
         for name in macros.names()
-        if not macros.needs_declaration(name)
+        if name not in outside
+        and not macros.needs_declaration(name)
         and (change := macro_change(macros, name)) is not None
     ]
 
 
-def _plain_integer_changes(left: dict[str, str], right: dict[str, str]) -> list[Change]:
+def _plain_integer_changes(
+    left: dict[str, str], right: dict[str, str], outside: frozenset[str]
+) -> list[Change]:
     """All an inventory of plain integers can show."""
     changes = []
     for name, before in sorted(left.items()):
-        # Only identifiers can name macros. Context keys never qualify.
-        if not name.isidentifier() or not before.isdecimal():
+        if name in outside or not is_integer_value(before):
             continue
         after = right.get(name)
         if after is None:
             changes.append(macro_removed(name, before))
-        elif after.isdecimal() and before != after:
+        elif is_integer_value(after) and before != after:
             what = f"Public macro {name!r} changed value from {before} to {after}."
             changes.append(value_changed(name, before, after, what))
     return changes
@@ -170,15 +174,19 @@ def diff_public_macro_enumerators(old: AbiSnapshot, new: AbiSnapshot) -> list[Ch
     use, so a rebuilt client gets the macro's value though the enum is equal."""
     if not _comparable(old, new)[0]:
         return []
-    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
+    left, right, outside = _inventories(old, new)
     before_values, after_values = selector_values(old), selector_values(new)
     changes = []
-    for name in sorted(before_values.keys() & right.keys()):
-        hides = not left.get(name, "").isdecimal()
+    for name in sorted((before_values.keys() & right.keys()) - outside):
+        hides = not is_integer_value(left.get(name, ""))
         if hides == (right[name] == SELF_VALUE) or _both_macros(left, right, name):
             continue  # Two enumerators, or two macros: compared elsewhere.
         before, after = before_values[name], after_values[name]
-        if not _is_integer(before) or not _is_integer(after) or before == after:
+        if (
+            not is_integer_value(before)
+            or not is_integer_value(after)
+            or before == after
+        ):
             continue
         what = (
             f"New public macro {name!r} replaces the enumerator "
@@ -204,7 +212,7 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
     Needs inventories that hold every name."""
     if not _comparable(old, new)[0] or not has_all_names(old, new):
         return []
-    left, right = old.public_macro_constants or {}, new.public_macro_constants or {}
+    left, right, outside = _inventories(old, new)
     before, after = macro_tables(old, new)
     old_values, new_values = selector_values(old), selector_values(new)
     known, declared, cxx = client_names(old), client_names(new), _is_cxx(old)
@@ -219,9 +227,11 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
     changes = [
         change
         for name in macros.names()
-        if macros.needs_declaration(name) and (change := macro_change(macros, name))
+        if name not in outside
+        and macros.needs_declaration(name)
+        and (change := macro_change(macros, name))
     ]
-    for name in sorted(before.public_names() - right.keys()):
+    for name in sorted(before.public_names() - right.keys() - outside):
         d = before.get(name)
         if d is None or after.context(name) is not None:
             continue  # It moved into a header this one includes.
@@ -230,13 +240,13 @@ def diff_public_macro_declarations(old: AbiSnapshot, new: AbiSnapshot) -> list[C
             or _became_other(name, before, declared, cxx)
             or macro_removed(name, d.spelling())
         )
-    added = sorted(after.public_names() - left.keys())
+    added = sorted(after.public_names() - left.keys() - outside)
     members = member_names(old) if added else frozenset()
     for name in added:
         d = after.get(name)
         if d is None or before.context(name) is not None:
             continue
-        if name in old_values and _is_integer(new_values[name]):
+        if name in old_values and is_integer_value(new_values[name]):
             if new_values[name] != old_values[name]:
                 continue  # An enumerator's value: the detector above.
             if not (cxx and name in members):
@@ -261,8 +271,8 @@ def _became_constant(
     d, after = table.get(name), declared.constants.get(name)
     if d is None or d.params is not None or after is None:
         return None
-    old = evaluate(table.expansion(name), cxx=cxx)
-    new = evaluate(MacroTable({name: f"={after}"}).expansion(name), cxx=cxx)
+    old = table.constant(name, cxx=cxx)
+    new = MacroTable({name: f"={after}"}).constant(name, cxx=cxx)
     if old is not None and new is not None and old.value != new.value:
         what = (
             f"Public macro {name!r} became a constant of value {after}, "
@@ -273,6 +283,12 @@ def _became_constant(
         what = (
             f"Public macro {name!r} became a const object. In C that is no constant "
             "expression: an array bound or a case label with it does not compile."
+        )
+        return value_changed(name, before, after, what)
+    if old is not None and old.joins:
+        what = (
+            f"Public macro {name!r} became a declared constant. A string literal next "
+            "to a use joined it; next to an object it does not compile."
         )
         return value_changed(name, before, after, what)
     what = (
@@ -292,9 +308,7 @@ def _became_other(
     if d is None or counts is None:
         return None
     if d.params is None:
-        if evaluate(table.expansion(name), cxx=cxx) is not None or (
-            counts and not d.names
-        ):
+        if table.constant(name, cxx=cxx) is not None or (counts and not d.names):
             return None  # Neither is a constant expression, nor read as one.
         return macro_became_declaration(name, d.spelling())
     if d.fixed not in counts:

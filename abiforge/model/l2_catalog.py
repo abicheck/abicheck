@@ -46,6 +46,33 @@ SURFACE = {
 # A target is a setup and subject, never the first observed finding for a kind.
 # Registry obligations additionally require the operator itself to demand the kind.
 REGISTRY = {
+    "AGGREGATE_INITIALIZATION_LOST": Target(
+        "cxx_common", "cxx_aggregate_constructor_added", "cm_cxx_aggregate"
+    ),
+    "PUBLIC_CONSTANT_FORM_CHANGED": Target(
+        "cxx_common",
+        "cxx_member_constant_enumerator_to_constexpr",
+        "cm_cxx_member_constant_enumerator_to_constexpr::kSize",
+    ),
+    "TYPE_ACCESS_CHANGED": Target(
+        "cxx_common",
+        "cxx_nested_struct_became_private",
+        "cm_cxx_nested_struct_became_private_c::In",
+    ),
+    "TYPE_ACCESS_WIDENED": Target(
+        "cxx_common",
+        "cxx_nested_typedef_became_public",
+        "cm_cxx_nested_typedef_became_public_c::In",
+    ),
+    "PUBLIC_HEADER_ADDED": Target(
+        "c_header_files", "header_added_beside", "lh_color.h"
+    ),
+    "PUBLIC_HEADER_REMOVED": Target(
+        "c_header_files", "header_merged_into_another", "lh_text.h"
+    ),
+    "PUBLIC_INCLUDE_REMOVED": Target(
+        "c_header_files", "own_include_dropped", "edit_seed.h"
+    ),
     "PUBLIC_MACRO_ADDED": Target("c_constants", "macro_added_beside", "CN_MIN_ITEMS"),
     "PUBLIC_MACRO_EXPANSION_CHANGED": Target(
         "c_constants", "function_macro_factor_changed", "CN_SCALE"

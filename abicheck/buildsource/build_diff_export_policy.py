@@ -37,7 +37,7 @@ def _policy(unit: LinkUnit) -> tuple[str, str]:
     return export_policy_from_argv(unit.linker_argv)
 
 
-def _output_name(unit: LinkUnit) -> str:
+def output_name(unit: LinkUnit) -> str:
     return PurePosixPath(normalize_source_path(unit.output)).name
 
 
@@ -48,7 +48,7 @@ def _pair(
     pairs: list[tuple[LinkUnit | None, LinkUnit | None]] = []
     left = list(new)
     unmatched = list(old)
-    for key in (lambda u: u.target_id, lambda u: u.id, _output_name):
+    for key in (lambda u: u.target_id, lambda u: u.id, output_name):
         still: list[LinkUnit] = []
         for unit in unmatched:
             wanted = key(unit)
@@ -73,12 +73,12 @@ def _same_map_path(old: str, new: str) -> bool:
     old, new = normalize_source_path(old), normalize_source_path(new)
     if old == new:
         return True
-    if _is_absolute(old) or _is_absolute(new):
+    if is_absolute(old) or is_absolute(new):
         return PurePosixPath(old).name == PurePosixPath(new).name
     return False
 
 
-def _is_absolute(path: str) -> bool:
+def is_absolute(path: str) -> bool:
     # A redacted home path (``~/...``) was absolute when it was recorded.
     return path.startswith(("/", "~")) or bool(PureWindowsPath(path).drive)
 

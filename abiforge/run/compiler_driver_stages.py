@@ -40,7 +40,7 @@ def stage_artifact(path: Path) -> str:
         if magic == b"\x7fELF":
             stream.seek(0)
             return str(ELFFile(stream)["e_type"])
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     if text.startswith("# ") and "return 43;" in text:
         return "preprocessed"
     if ".text" in text and "stage_probe:" in text:
@@ -76,10 +76,9 @@ def _observe_stage(
         raise ValueError(
             f"{_name(profile)}: expected {expected}, got {(observed, result.returncode)}: {result.stderr}"
         )
-    if (
-        observed == "preprocessed"
-        and source.splitlines()[1].replace("RESULT", "43") not in artifact.read_text()
-    ):
+    if observed == "preprocessed" and source.splitlines()[1].replace(
+        "RESULT", "43"
+    ) not in artifact.read_text(encoding="utf-8"):
         raise ValueError(
             f"{_name(profile)}: preprocessor output changed the C++ tokens"
         )
@@ -196,7 +195,7 @@ def main() -> None:
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = replay(Path(tmp), args.cc, compact=args.compact)
-    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

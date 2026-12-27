@@ -15,6 +15,7 @@
         "case100_experimental_removed_without_replacement",
         "case101_inline_namespace_version_bumped",
         "case102_frozen_runtime_signature_changed",
+        "case103_toolchain_flag_drift",
         "case104_glibcxx_dual_abi_flip",
         "case105_concept_tightening",
         "case106_ctor_became_explicit",
@@ -115,6 +116,9 @@
         "case228_nontype_template_param_default_changed",
         "case229_exported_template_default_changed",
         "case22_method_const_changed",
+        "case230_error_reporting_return_code_to_exception",
+        "case231_return_value_units_changed",
+        "case232_factory_ownership_convention_changed",
         "case23_pure_virtual_added",
         "case24_union_field_removed",
         "case25_enum_member_added",
@@ -207,6 +211,7 @@
         "case102_frozen_runtime_signature_changed",
         "case103_toolchain_flag_drift",
         "case104_glibcxx_dual_abi_flip",
+        "case105_concept_tightening",
         "case106_ctor_became_explicit",
         "case107_task_scheduler_init_removed",
         "case108_task_class_removed",
@@ -223,6 +228,7 @@
         "case119_internal_struct_field_removed_scoped",
         "case11_global_var_type",
         "case120_internal_struct_reordered_scoped",
+        "case122_template_signature_uninstantiated",
         "case123_default_argument_removed",
         "case124_header_constant_value_changed",
         "case125_class_became_final",
@@ -290,7 +296,6 @@
         "case211_return_pointee_gained_const",
         "case212_calling_convention_macro_undefined_after_use",
         "case213_calling_convention_function_like_macro_changed",
-        "case214_calling_convention_macro_redefined_after_use",
         "case215_return_double_pointer_lost_const",
         "case216_overload_added_beside_initializer_list",
         "case217_export_loss_weak_binding_demoted",
@@ -304,6 +309,9 @@
         "case228_nontype_template_param_default_changed",
         "case229_exported_template_default_changed",
         "case22_method_const_changed",
+        "case230_error_reporting_return_code_to_exception",
+        "case231_return_value_units_changed",
+        "case232_factory_ownership_convention_changed",
         "case23_pure_virtual_added",
         "case24_union_field_removed",
         "case25_enum_member_added",
@@ -378,8 +386,7 @@
         "case99_experimental_graduated"
       ],
       "XFAIL": [
-        "case105_concept_tightening",
-        "case122_template_signature_uninstantiated",
+        "case214_calling_convention_macro_redefined_after_use",
         "case98_cxx_standard_floor_raised"
       ]
     },
@@ -399,6 +406,7 @@
         "case102_frozen_runtime_signature_changed",
         "case103_toolchain_flag_drift",
         "case104_glibcxx_dual_abi_flip",
+        "case105_concept_tightening",
         "case106_ctor_became_explicit",
         "case107_task_scheduler_init_removed",
         "case108_task_class_removed",
@@ -415,6 +423,7 @@
         "case119_internal_struct_field_removed_scoped",
         "case11_global_var_type",
         "case120_internal_struct_reordered_scoped",
+        "case122_template_signature_uninstantiated",
         "case123_default_argument_removed",
         "case124_header_constant_value_changed",
         "case125_class_became_final",
@@ -482,7 +491,6 @@
         "case211_return_pointee_gained_const",
         "case212_calling_convention_macro_undefined_after_use",
         "case213_calling_convention_function_like_macro_changed",
-        "case214_calling_convention_macro_redefined_after_use",
         "case215_return_double_pointer_lost_const",
         "case216_overload_added_beside_initializer_list",
         "case217_export_loss_weak_binding_demoted",
@@ -496,6 +504,9 @@
         "case228_nontype_template_param_default_changed",
         "case229_exported_template_default_changed",
         "case22_method_const_changed",
+        "case230_error_reporting_return_code_to_exception",
+        "case231_return_value_units_changed",
+        "case232_factory_ownership_convention_changed",
         "case23_pure_virtual_added",
         "case24_union_field_removed",
         "case25_enum_member_added",
@@ -570,8 +581,7 @@
         "case99_experimental_graduated"
       ],
       "XFAIL": [
-        "case105_concept_tightening",
-        "case122_template_signature_uninstantiated",
+        "case214_calling_convention_macro_redefined_after_use",
         "case98_cxx_standard_floor_raised"
       ]
     },
@@ -590,6 +600,7 @@
         "case101_inline_namespace_version_bumped",
         "case102_frozen_runtime_signature_changed",
         "case104_glibcxx_dual_abi_flip",
+        "case105_concept_tightening",
         "case106_ctor_became_explicit",
         "case107_task_scheduler_init_removed",
         "case108_task_class_removed",
@@ -605,6 +616,7 @@
         "case119_internal_struct_field_removed_scoped",
         "case11_global_var_type",
         "case120_internal_struct_reordered_scoped",
+        "case122_template_signature_uninstantiated",
         "case123_default_argument_removed",
         "case124_header_constant_value_changed",
         "case125_class_became_final",
@@ -671,7 +683,6 @@
         "case211_return_pointee_gained_const",
         "case212_calling_convention_macro_undefined_after_use",
         "case213_calling_convention_function_like_macro_changed",
-        "case214_calling_convention_macro_redefined_after_use",
         "case215_return_double_pointer_lost_const",
         "case216_overload_added_beside_initializer_list",
         "case217_export_loss_weak_binding_demoted",
@@ -685,6 +696,9 @@
         "case228_nontype_template_param_default_changed",
         "case229_exported_template_default_changed",
         "case22_method_const_changed",
+        "case230_error_reporting_return_code_to_exception",
+        "case231_return_value_units_changed",
+        "case232_factory_ownership_convention_changed",
         "case23_pure_virtual_added",
         "case24_union_field_removed",
         "case25_enum_member_added",
@@ -758,8 +772,7 @@
         "case99_experimental_graduated"
       ],
       "XFAIL": [
-        "case105_concept_tightening",
-        "case122_template_signature_uninstantiated",
+        "case214_calling_convention_macro_redefined_after_use",
         "case98_cxx_standard_floor_raised"
       ]
     }

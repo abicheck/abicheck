@@ -97,6 +97,7 @@ RUNTIME_ONLY_SNAPSHOT_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
         "cxx_witnessed_base_members": "persisted in the declarations extension fact abicheck.cxx_witnessed_base_members",
         "cxx_inline_reach": "persisted in the declarations extension fact abicheck.cxx_inline_reach",
         "public_record_reexports": "persisted in the debug section extension fact abicheck.public_record_reexports",
+        "resolved_slot_types": "persisted in the debug section extension fact abicheck.resolved_slot_types",
         "castxml_source_contracts": "persisted in the debug section extension fact abicheck.castxml_source_contracts",
         "public_macro_constants": "persisted in the debug section extension fact abicheck.public_macro_constants",
         "module_reexports": "persisted in the debug section extension fact abicheck.module_reexports",

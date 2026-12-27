@@ -282,8 +282,9 @@ def _resolver(snapshot: AbiSnapshot) -> Resolve:
                 return snapshot.type_by_name(_TAG.sub("", name).strip())
             target = typedefs.get(name)
             # castxml maps a typedef of an anonymous record to "", clang to
-            # "struct <typedef name>" (followed above as a tag).
-            if not target:
+            # "struct <typedef name>" (followed above as a tag). A tag and the
+            # typedef of the same name may map to that name itself.
+            if not target or target.strip() == name:
                 return snapshot.type_by_name(name)
             name = target.strip()
         return None

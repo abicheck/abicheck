@@ -66,7 +66,9 @@ from ..model.glibcxx_dual_abi import (
     selection_from_producer_flags,
     spells_dual_abi_type,
 )
+from ..model.producer_switches import producer_words
 from ..model.vocabulary import NON_PUBLIC_ORIGINS
+from .abi_tag_cause import CXX11_TAG, declared_type_of, tag_follows_type_change
 from .exported_by_mangled import (
     INCOMPLETE_EXPORT_READS,
     dual_abi_function_names,
@@ -186,7 +188,7 @@ def dual_abi_selection_of(
     mode = snapshot.build_mode
     if mode is not None:
         producer = mode.provenance.raw_producer or ""
-        selected = selection_from_producer_flags(producer.split())
+        selected = selection_from_producer_flags(producer_words(producer))
         if selected is not None:
             return selected
     return _selection_from_names(snapshot, names or export_names(snapshot))
@@ -234,6 +236,31 @@ def pair_remangled_exports(o: ExportNames, n: ExportNames) -> list[tuple[str, st
         ) is not dual_abi_from_spellings([n.demangled[twins[0]]]):
             pairs.append((m, twins[0]))
     return pairs
+
+
+def _rebuilt_under_the_other_abi(
+    pair: tuple[str, str],
+    sides: tuple[tuple[AbiSnapshot, ExportNames], tuple[AbiSnapshot, ExportNames]],
+) -> bool:
+    """Whether *pair* is one declaration under two ABIs, not a changed type.
+
+    Only a pair that differs in nothing but the ``[abi:cxx11]`` tag is in
+    doubt: a parameter spells its own ABI. There the untagged side's declared
+    type decides (``compare.abi_tag_cause``); an unknown type keeps the flip.
+    """
+    names = [side[1].demangled[m] for side, m in zip(sides, pair, strict=True)]
+    tagged = [CXX11_TAG in name for name in names]
+    if tagged[0] == tagged[1] or names[0].replace(CXX11_TAG, "") != names[1].replace(
+        CXX11_TAG, ""
+    ):
+        return True
+    types = [
+        (side[0], declared_type_of(side[0], m))
+        for side, m in zip(sides, pair, strict=True)
+    ]
+    return not tag_follows_type_change(
+        types[tagged.index(True)], types[tagged.index(False)]
+    )
 
 
 def _is_library_record(t: RecordType) -> bool:
@@ -374,7 +401,11 @@ def _diff_glibcxx_dual_abi_selection(
     pairs = (
         []
         if old_names.incomplete or new_names.incomplete
-        else pair_remangled_exports(old_names, new_names)
+        else [
+            pair
+            for pair in pair_remangled_exports(old_names, new_names)
+            if _rebuilt_under_the_other_abi(pair, ((old, old_names), (new, new_names)))
+        ]
     )
     records = (
         _affected_records(old, new, layout_must_differ=not named_flip)

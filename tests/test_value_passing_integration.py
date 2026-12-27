@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import itertools
 import json
+import platform
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from abicheck.compare.value_passing import passing_side
+from abicheck.compare.value_passing import _as_argument, passing_side
 from abicheck.dwarf_unified import parse_dwarf
 from abicheck.elf_metadata import parse_elf_metadata
 from abicheck.model import AbiSnapshot
@@ -73,15 +75,32 @@ PAIRS = {
 }
 
 
+#: Which of a pair's two answers the host compilers have: System V x86-64's or
+#: AArch64's. Win64 has neither. It passes an aggregate of 1, 2, 4 or 8 bytes in
+#: a general register and any other by address, whatever the members are.
+WIN64 = sys.platform == "win32"
+HOST_IS_AARCH64 = platform.machine().lower() in ("arm64", "aarch64")
+#: A dylib must link libSystem.
+FREESTANDING = [] if sys.platform == "darwin" else ["-nostdlib"]
+
+
+def _moves(compiler: str, on_x86_64: bool, on_aarch64: bool) -> bool:
+    if "aarch64" in compiler or HOST_IS_AARCH64:
+        return on_aarch64
+    return on_x86_64 and not WIN64
+
+
 def _build(home: Path, compiler: str, record: str, body: str) -> tuple[Path, str]:
     command = COMPILERS[compiler]
+    if WIN64 and compiler == "clang":
+        pytest.skip("this clang targets MSVC, whose DLL exports nothing unasked")
     if shutil.which(command[0]) is None:
         pytest.skip(f"{command[0]} is not installed")
     home.mkdir()
     (home / "rec.c").write_text(f"{record}\n{body}\n")
     for extra in (["-shared", "-g", "-o", "librec.so"], ["-S", "-o", "rec.s"]):
         done = subprocess.run(
-            [*command, "-O1", "-fPIC", "-nostdlib", "rec.c", *extra],
+            [*command, "-O1", "-fPIC", *FREESTANDING, "rec.c", *extra],
             cwd=home,
             capture_output=True,
             text=True,
@@ -127,7 +146,7 @@ def test_a_moved_aggregate_is_breaking(
     body = f"{tag} R sink;\nvoid take({tag} R r) {{ sink = r; }}"
     old, old_code = _build(tmp_path / "old", compiler, old_record, body)
     new, new_code = _build(tmp_path / "new", compiler, new_record, body)
-    expected = moves["aarch64" in compiler]
+    expected = _moves(compiler, *moves)
     if "tail padding" not in pair:
         assert (_reads_vector(old_code) != _reads_vector(new_code)) == expected
     code, kinds = _compare(old, new)
@@ -144,7 +163,8 @@ def test_only_a_value_moves(tmp_path: Path, compiler: str, use: str) -> None:
     old, _ = _build(tmp_path / "old", compiler, old_record, use)
     new, _ = _build(tmp_path / "new", compiler, new_record, use)
     _, kinds = _compare(old, new)
-    assert ("value_abi_trait_changed" in kinds) == ("*" not in use)
+    moves = "*" not in use and _moves(compiler, True, True)
+    assert ("value_abi_trait_changed" in kinds) == moves
 
 
 def test_a_class_passed_by_reference_does_not_move(tmp_path: Path) -> None:
@@ -174,7 +194,8 @@ def test_a_header_shows_the_move_without_debug_info(
     tmp_path: Path, compiler: str, language: str
 ) -> None:
     """A stripped library and its header decide it too, in both languages."""
-    command = [*COMPILERS[compiler], "-x", language, "-shared", "-fPIC", "-nostdlib"]
+    command = [*COMPILERS[compiler], "-x", language, "-shared", "-fPIC"]
+    command += FREESTANDING
     if shutil.which(command[0]) is None:
         pytest.skip(f"{command[0]} is not installed")
     if language == "c++" and shutil.which(command[0].replace("gcc", "g++")) is None:
@@ -194,7 +215,8 @@ def test_a_header_shows_the_move_without_debug_info(
         )
         subprocess.run(dump, check=True, capture_output=True)
     code, kinds = _compare(*snapshots)
-    assert (code, "value_abi_trait_changed" in kinds) == (4, True)
+    moves = _moves(compiler, True, True)
+    assert (code, "value_abi_trait_changed" in kinds) == (4 if moves else 0, moves)
 
 
 TYPES = """
@@ -263,6 +285,8 @@ struct R{float f[4];} | struct R{float f[8];} | struct R{short s;double d;} | st
 struct R{double d;short s;short t;} | struct R{double d;int *p;} | struct R{int i; int j;}
 struct R{struct {float a;} s;} | struct R{struct {float a;} s; int i;}
 struct R{union {float a;} u;} | struct R{union {float a; int i;} u;}
+struct R{float f;long i[1];} | struct R{long i[2];} | struct R{double d;unsigned long i[1];}
+struct R{float f;union {long i;} u;} | struct R{float f[1];long long i[1];}
 """
 TARGETS = {
     "armv7-linux-gnueabihf": [],
@@ -270,6 +294,9 @@ TARGETS = {
     "riscv64-linux-gnu": ["-march=rv64gc", "-mabi=lp64d"],
     "riscv64-unknown-linux-gnu": ["-march=rv64gc", "-mabi=lp64f"],
     "loongarch64-linux-gnu": [],
+    "riscv32-linux-gnu": ["-march=rv32gc", "-mabi=ilp32d"],
+    "riscv32-unknown-linux-gnu": ["-march=rv32gc", "-mabi=ilp32f"],
+    "x86_64-linux-gnux32": [],
     "s390x-linux-gnu": [],
 }
 _IN_VECTOR = re.compile(r"float|double|fp128|<\d|%(?:struct|union)\.")
@@ -310,9 +337,11 @@ def test_each_target_rule_is_the_compilers(tmp_path: Path, target: str) -> None:
         if found is None:
             assert "s390x" in target and re.search(r"\bV[24]\b", shape), shape
             continue
+        found = _as_argument(found)
         judged += 1
-        given = signature[1]
-        in_vector = found[0] == "vector" or "FLOAT" in found
+        # The type named inside byval() is in memory, not in a register.
+        given = re.sub(r"byval\([^)]*\)", "", signature[1])
+        in_vector = found[0] == "vector" or not {"FLOAT", "SSE"}.isdisjoint(found)
         assert in_vector == bool(_IN_VECTOR.search(given)), (shape, found, given)
         assert (found == ("memory",)) == given.startswith("ptr"), (shape, found, given)
     assert judged > 25
@@ -327,6 +356,8 @@ struct R{double a,b,c,d;} | struct R{long a,b,c;double d;} | struct R{float f;} 
 #: Clang's target and the linker for it, LLD where it has one.
 PLACING = {
     "mips64el-linux-gnuabi64": ["-fuse-ld=lld"],
+    "mips64el-linux-gnuabin32": ["-fuse-ld=lld"],
+    "s390x-linux-gnu": ["-fuse-ld=lld"],
     "sparc64-linux-gnu": ["-fuse-ld=lld"],
     "powerpc64-linux-gnu": ["--ld-path=powerpc64-linux-gnu-ld"],
 }
@@ -436,6 +467,8 @@ def test_a_union_moves_in_a_dylib(tmp_path: Path, arch: str) -> None:
 
 def test_scalar_sizes_are_the_compilers() -> None:
     """Every order of every specifier list, against the C compiler's sizeof."""
+    if WIN64:
+        pytest.skip("the model is LP64, and this host's long has 4 bytes")
     if shutil.which("gcc") is None:
         pytest.skip("gcc is not installed")
     lists = ["float", "double", "char", "signed char", "unsigned", "signed", "int"]
@@ -484,11 +517,12 @@ WIDE = "typedef float V8 __attribute__((vector_size(32)));\n"
 def test_an_undecided_move_is_stated(
     tmp_path: Path, old_record: str, new_record: str, declined: bool
 ) -> None:
-    """A 32-byte vector's place depends on the caller's CPU flags."""
+    """A 32-byte vector's place depends on the caller's CPU flags on x86-64.
+    The AArch64 model reads no vector that wide either; Win64 has no model."""
     body = "void take(union R r) { (void)r; }"
     old, _ = _build(tmp_path / "old", "gcc", WIDE + old_record, body)
     new, _ = _build(tmp_path / "new", "gcc", WIDE + new_record, body)
     _, kinds = _compare(old, new)
     report = (new.parent / "report.json").read_text()
     assert "value_abi_trait_changed" not in kinds
-    assert ("not decided on this target" in report) == declined
+    assert ("not decided on this target" in report) == (declined and not WIN64)

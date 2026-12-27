@@ -84,7 +84,6 @@ from contract_platform_corpus import (  # noqa: E402
     lane_of,
 )
 
-from abicheck.model.change_catalog.assembled import API_BREAK_KINDS, BREAKING_KINDS
 from abicheck.checker import compare  # noqa: E402
 from abicheck.checker_types import DiffResult  # noqa: E402
 from abicheck.compare.finding_identity import report_finding_id as _finding_id
@@ -98,6 +97,7 @@ from abicheck.contract_relevance_types import (  # noqa: E402
 )
 from abicheck.export_surface import observed_exports_by_platform  # noqa: E402
 from abicheck.model.change import Change
+from abicheck.model.change_catalog.assembled import API_BREAK_KINDS, BREAKING_KINDS
 
 #: Every domain is measured, not only the one Phase 7 will default to: an
 #: ``exports`` run on a corpus whose snapshots carry no export table is

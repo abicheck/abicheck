@@ -36,9 +36,10 @@ def test_sources_is_part_of_the_build_identity() -> None:
     assert both.evidence_label == "headers.clang+build+src"
 
 
-_SOURCE_OPS = [(op, "cxx_src") for op in SOURCE_EVIDENCE_OPERATORS] + [
-    (op, "cxx_tree") for op in SOURCE_TREE_OPERATORS
-]
+_SOURCE_OPS = [
+    (op, "cxx_callback" if op.name == "src_empty_callback_wrapped" else "cxx_src")
+    for op in SOURCE_EVIDENCE_OPERATORS
+] + [(op, "cxx_tree") for op in SOURCE_TREE_OPERATORS]
 
 
 @pytest.mark.parametrize(
@@ -47,7 +48,7 @@ _SOURCE_OPS = [(op, "cxx_src") for op in SOURCE_EVIDENCE_OPERATORS] + [
 def test_every_source_operator_needs_sources(op, seed_name: str) -> None:
     assert op.applies_to(SEED_BY_NAME[seed_name])
     # Only its own gated seed takes the operator.
-    others = ("cxx_alt", "cxx_more", "cxx_src", "cxx_tree")
+    others = ("cxx_alt", "cxx_more", "cxx_src", "cxx_tree", "cxx_callback")
     assert [
         s for s in others if s != seed_name and op.applies_to(SEED_BY_NAME[s])
     ] == []

@@ -119,6 +119,10 @@ def finish_friend_changes(
     without an export cannot be called at all.
     """
     before, after = old.function_map, new.function_map
+    # CastXML leaves out a namespace while it is inline.
+    written = keys.without_inline_namespaces(
+        keys.family_rows(old.cxx_source_names or {}, keys.INLINE_NAMESPACE)
+    )
     for change in changes:
         if change.kind is ChangeKind.HIDDEN_FRIEND_ADDED and change.symbol in before:
             _grade_a_hidden_function(change, after[change.symbol], new)
@@ -158,7 +162,7 @@ def finish_friend_changes(
         and kept.is_hidden_friend
         and friend.hidden_friend_owner
         and kept.hidden_friend_owner
-        and friend.hidden_friend_owner != kept.hidden_friend_owner
+        and written(friend.hidden_friend_owner) != written(kept.hidden_friend_owner)
         # The friends of a base are found through its derived class.
         and not derives(
             {t.qualified_name or t.name: t for t in new.declarations.types},

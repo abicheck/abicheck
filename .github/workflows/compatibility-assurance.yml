@@ -1,6 +1,8 @@
 name: Compatibility assurance
 on:
   pull_request:
+    # closed: ends the run of a merged or closed pull request (tests/test_closed_pull_request.py).
+    types: [opened, synchronize, reopened, closed]
     paths:
       - '.github/workflows/compatibility-assurance.yml'
       - 'abicheck/**'
@@ -43,7 +45,7 @@ jobs:
   plan:
     # The jobs this pull request runs: tests/pr_job_turns.py.
     name: plan
-    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event.action != 'closed' && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -63,7 +65,7 @@ jobs:
 
   measured-claims:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'measured-claims')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'measured-claims'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -103,7 +105,7 @@ jobs:
           retention-days: 7
   generated-edits:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'generated-edits')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'generated-edits'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -147,7 +149,7 @@ jobs:
           retention-days: 14
   analysis-equivalence:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'analysis-equivalence')) }}
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'analysis-equivalence'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

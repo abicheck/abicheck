@@ -30,6 +30,7 @@ from typing import Any
 
 import _yaml_fast
 import pytest
+from _workflow_files import UNLESS_CLOSED
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -152,14 +153,14 @@ class TestBranchRulesetArtifact:
 
     def test_required_check_is_a_job_that_runs_on_every_pull_request(self) -> None:
         """The required context must name a job whose check-run name is the
-        job id (no `name:` override), that has no `if:`/`needs:` gate, and
+        job id (no `name:` override), that has no gate while the pull request is open, and
         whose workflow runs on every pull request to `main` with no path
         filter. Otherwise the check is missing on some PRs and the Ruleset
         would wait on it forever."""
         wf = _load_workflow("ci.yml")
         job = _jobs(wf)["lint-and-types"]
         assert "name" not in job, "check-run name must equal the job id"
-        assert "if" not in job and "needs" not in job
+        assert job["if"] == UNLESS_CLOSED and "needs" not in job
         triggers = wf.get("on", wf.get(True)) or {}
         assert "pull_request" in triggers
         pull_request = triggers.get("pull_request") or {}

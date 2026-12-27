@@ -33,6 +33,13 @@ from abiforge.model.binary_facts_seed import (
     SPIRV_ROLES,
     templates as _fact_templates,
 )
+from abiforge.model.callback_seed import (
+    GATE as CB_GATE,
+    HEADER as CB_HEADER,
+    ROLES as CB_ROLES,
+    SOURCE as CB_SOURCE,
+)
+from abiforge.model.common_seeds import COMMON_SEEDS
 from abiforge.model.linux_map_seed import ROLES as MAP_ROLES
 from abiforge.model.probes import PROBE_ROLES
 from abiforge.model.template_seed import (
@@ -88,11 +95,20 @@ class Seed:
     # ``.cpp``) compiled into the same library. A header takes each role's
     # header text, a translation unit its source text.
     extra_files: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # An extra header whose text is blank is one this release does not have.
     # The dump is given the library directory as a literal include root
     # (``abicheck dump -H edit_seed.h -I DIR``), so the headers the umbrella
     # reaches under it are public. Otherwise the directory is compile context
     # only (``--gcc-options -IDIR``), and a header beside the -H file is not.
     include_root: bool = False
+    # Every extra header is given to the dump beside the main one, as ``-H DIR``
+    # gives an installed tree.
+    installs_headers: bool = False
+
+    @property
+    def extra_headers(self) -> tuple[str, ...]:
+        """The extra files a public header tree installs beside the main one."""
+        return tuple(p for p, _ in self.extra_files if self.installs_headers)
 
     @property
     def extra_sources(self) -> tuple[str, ...]:
@@ -1000,10 +1016,6 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "reinterpret_cast<std::uintptr_t>(&v); }",
     ),
     "x.over": ("int pick(int a);", "int pick(int a) { return a; }"),
-    "x.callback": (
-        "int set_callback(std::function<int()>&& callback);",
-        "int set_callback(std::function<int()>&& callback) { return callback ? callback() : 0; }",
-    ),
     "x.callbackfield": (
         "namespace slot { template<class Signature> struct CallbackSlot { Signature* call; }; }\n"
         "namespace callbacks { struct Notice {};\n"
@@ -1046,12 +1058,12 @@ _XCXX_ROLES: dict[str, RoleText] = {
         "  [[deprecated]] int legacy;\nprivate:\n  static int total;\npublic:\n"
         "  int sum() const;\n};\n"
         "int tune(int a, int b = 3);\nint shrink(int a, int b = 5);\n"
-        "int fill(int* __restrict p, int n);\n"
+        "int fill(int* __restrict__ p, int n);\n"
         'extern "C" int cfun(int a);',
         "int Cfg::total = 0;\nint Cfg::sum() const { return depth + mode + total; }\n"
         "int tune(int a, int b) { return a + b; }\n"
         "int shrink(int a, int b) { return a - b; }\n"
-        "int fill(int* __restrict p, int n) { return p ? n : 0; }\n"
+        "int fill(int* __restrict__ p, int n) { return p ? n : 0; }\n"
         'extern "C" int cfun(int a) { return a * 3; }',
     ),
     # A virtual gaining noexcept, a second converting constructor, a VTT
@@ -1366,7 +1378,6 @@ XCXX_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_MORE_HPP",
         "#define EDIT_SEED_MORE_HPP",
-        "#include <functional>",
         _VIS_OPEN,
         "@@x.widget@@",
         "@@x.gadget@@",
@@ -1380,7 +1391,6 @@ XCXX_SEED = Seed(
         "@@x.plain@@",
         "@@x.config@@",
         "@@x.over@@",
-        "@@x.callback@@",
         "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
@@ -1417,7 +1427,6 @@ XCXX_SEED = Seed(
         "@@x.plain@@",
         "@@x.config@@",
         "@@x.over@@",
-        "@@x.callback@@",
         "@@x.callbackfield@@",
         "@@x.tone@@",
         "@@x.shade@@",
@@ -1561,10 +1570,6 @@ _SRC_ROLES: dict[str, RoleText] = {
         "int src_take(int a, int b) { return a + b; }",
     ),
     "src.inl": ("inline int src_twice(int v) { return v * 2; }", ""),
-    "src.callback": (
-        "inline std::function<int()> src_wrap(std::function<int()> cb) { return cb; }",
-        "",
-    ),
     "src.tmpl": ("template <class T> T src_scale(T v) { return v * 2; }", ""),
     "src.call": (
         "int src_entry(int v);",
@@ -1590,12 +1595,10 @@ SRC_SEED = Seed(
     header_template=(
         "#ifndef EDIT_SEED_SRC_HPP",
         "#define EDIT_SEED_SRC_HPP",
-        "#include <functional>",
         _VIS_OPEN,
         "@@src.macro@@",
         "@@src.dflt@@",
         "@@src.inl@@",
-        "@@src.callback@@",
         "@@src.tmpl@@",
         "@@src.call@@",
         "@@src.vd@@",
@@ -2015,6 +2018,18 @@ LIFETIME_SEED = Seed(
 )
 
 
+# A ``std::function`` interface (``abiforge.model.callback_seed``), apart from
+# the broad seeds because its standard header is expensive to parse.
+CALLBACK_SEED = Seed(
+    name="cxx_callback",
+    lang="c++",
+    header_template=CB_HEADER,
+    source_template=CB_SOURCE,
+    roles=CB_ROLES,
+    gate_role=CB_GATE,
+)
+
+
 # Names, overloads, templates and constant expressions a public header offers
 # (``abiforge.model.api_names_seed``; ``abiforge.operators.api_names``).
 NAMES_SEED = Seed(
@@ -2039,6 +2054,24 @@ BTF_SEED = _fact_seed("c_btf", BTF_GATE, BTF_ROLES)
 SPIRV_SEED = _fact_seed("c_sycl_mod", SPIRV_GATE, SPIRV_ROLES)
 
 
+# Common library edits crossed with their contexts (``abiforge.model.common_edits``;
+# ``abiforge.operators.common``).
+_COMMON: tuple[Seed, ...] = tuple(
+    Seed(
+        name=s.name,
+        lang=s.lang,
+        header_template=s.header(),
+        source_template=s.source(),
+        roles=s.roles(),
+        gate_role=s.gate,
+        extra_files=s.extra_files(),
+        # The inner header is one of the library's own.
+        include_root=bool(s.included),
+    )
+    for s in COMMON_SEEDS
+)
+
+
 # Declaration edits of a public header (``abiforge.model.api_basis``;
 # ``abiforge.operators.api_basis``), one gated seed per family.
 API_BASIS_SEEDS: tuple[Seed, ...] = tuple(
@@ -2049,6 +2082,8 @@ API_BASIS_SEEDS: tuple[Seed, ...] = tuple(
         f.source_template,
         f.roles,
         gate_role=f.gate,
+        extra_files=f.extra_files,
+        installs_headers=bool(f.extra_files),
     )
     for f in API_FAMILIES
 )
@@ -2073,10 +2108,12 @@ SEEDS: tuple[Seed, ...] = (
     SYCL_QUEUE_SEED,
     TMPL_SEED,
     LIFETIME_SEED,
+    CALLBACK_SEED,
     NAMES_SEED,
     FACTS_SEED,
     BTF_SEED,
     SPIRV_SEED,
+    *_COMMON,
     *API_BASIS_SEEDS,
 )
 SEED_BY_NAME: dict[str, Seed] = {s.name: s for s in SEEDS}

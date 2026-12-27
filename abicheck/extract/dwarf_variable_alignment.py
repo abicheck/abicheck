@@ -34,13 +34,15 @@ The default is recorded only where DWARF states it unambiguously:
   unit's address size: the i386 ABI aligns an 8-byte ``double``/``long long``
   to 4 while compilers place a global at 8, so beyond the address size the
   declared default is not a single number;
+* a pointer, a reference or a pointer to a member, aligned like an address;
 * an array, whose alignment is its element's.
 
 A record without ``DW_AT_alignment`` has the alignment of its most aligned
 member (:class:`RecordAlignments`), unless a member's offset or the
 record's size shows it is packed. A packed record whose layout looks natural is
-not told apart: producers write no word for ``packed``, only GCC names the
-``-fpack-struct`` option, which leaves its records undecided. A variable of such a
+not told apart: producers write no word for ``packed``. ``-fpack-struct`` leaves
+every record undecided; GCC names it, and for a Clang build it is known only when
+the dump was given the option too (:func:`build_packing_scoped`). A variable of such a
 record type, and any variable of a DWARF 4 unit, stays ``None`` (unknown).
 
 The default is *declared* (``Fact`` PRESENT) only on a standalone definition,
@@ -58,12 +60,20 @@ the address-placement veto never trusts the value
 
 from __future__ import annotations
 
+import functools
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
-from ..dwarf_utils import attr_int, decode_member_location, resolve_type_die
+from .._compiler_options import split_gcc_options
+from ..dwarf_utils import (
+    attr_int,
+    decode_member_location,
+    resolve_type_die,
+    unit_producer,
+)
 from ..model.fact import Fact
 from .dwarf_abi_fact import dwarf_fundamental, dwarf_type_abi_fact
 
@@ -72,9 +82,11 @@ if TYPE_CHECKING:
 
 __all__ = [
     "RecordAlignments",
+    "build_packing_scoped",
     "dwarf_variable_alignment_bits",
     "dwarf_variable_alignment_fact",
     "dwarf_variable_layout_facts",
+    "omits_union_members",
     "record_alignment",
 ]
 
@@ -117,20 +129,28 @@ def _unit_header(cu: Any, key: str) -> int:
         return 0
 
 
-def _type_default_bytes(die: Any, cu: Any, address_size: int, depth: int) -> int | None:
+def _type_default_bytes(
+    die: Any,
+    cu: Any,
+    address_size: int,
+    depth: int,
+    records: RecordAlignments | None = None,
+) -> int | None:
     if die is None or depth > _MAX_DEPTH:
         return None
     own = attr_int(die, "DW_AT_alignment")
     if own > 0:
         return own
-    if die.tag in _THROUGH:
+    if die.tag in _THROUGH or (
+        die.tag == "DW_TAG_array_type" and "DW_AT_GNU_vector" not in die.attributes
+    ):
         return _type_default_bytes(
-            resolve_type_die(die, cu), cu, address_size, depth + 1
+            resolve_type_die(die, cu), cu, address_size, depth + 1, records
         )
-    if die.tag == "DW_TAG_array_type" and "DW_AT_GNU_vector" not in die.attributes:
-        return _type_default_bytes(
-            resolve_type_die(die, cu), cu, address_size, depth + 1
-        )
+    if die.tag in _ADDRESSES:
+        return address_size or None
+    if die.tag in _RECORDS:
+        return (records.of(die) or None) if records is not None else None
     fundamental = dwarf_fundamental(die, cu)
     if fundamental is None:
         return None
@@ -163,15 +183,60 @@ def _states_alignments(cu: Any) -> bool:
     return known
 
 
-def _packs_records(cu: Any) -> bool:
-    """Whether GCC says it packed every record of *cu* (``-fpack-struct``): no
-    member then shows the alignment of its record."""
+_F = TypeVar("_F", bound=Callable[..., Any])
+_BUILD_PACKS: ContextVar[bool] = ContextVar("abicheck_build_packs", default=False)
+
+
+def _packs(gcc_options: str | None, tokens: Iterable[str]) -> bool:
+    """Whether a command line packs every record.
+
+    ``-fno-pack-struct`` takes back the bare option only: GCC and Clang keep
+    the limit an earlier ``-fpack-struct=N`` set.
+    """
     try:
-        producer = cu.get_top_DIE().attributes.get("DW_AT_producer")
+        written = split_gcc_options(gcc_options or "")
+    except ValueError:  # malformed --gcc-options must not abort the dump
+        written = []
+    spelled = [
+        option
+        for option in (*written, *tokens)
+        if option.startswith(("-fpack-struct", "-fno-pack-struct"))
+    ]
+    if any(option.startswith("-fpack-struct=") for option in spelled):
+        return True
+    return bool(spelled) and spelled[-1] == "-fpack-struct"
+
+
+def build_packing_scoped(reader: _F) -> _F:
+    """Tell the DWARF readers under *reader* whether its options pack records.
+
+    The options are *reader*'s own keywords, or those of its ``compile`` context.
+    """
+
+    @functools.wraps(reader)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        context = kwargs.get("compile")
+        own = kwargs if context is None else vars(context)
+        options = own.get("gcc_options"), own.get("gcc_option_tokens") or ()
+        token = _BUILD_PACKS.set(_packs(*options))
+        try:
+            return reader(*args, **kwargs)
+        finally:
+            _BUILD_PACKS.reset(token)
+
+    return cast("_F", wrapper)
+
+
+def _packs_records(cu: Any) -> bool:
+    """Whether every record of *cu* is packed (``-fpack-struct``), as the dump's
+    own options or GCC's producer say: no member then shows the alignment of its
+    record."""
+    if _BUILD_PACKS.get():
+        return True
+    try:
+        return "-fpack-struct" in unit_producer(cu.get_top_DIE())
     except Exception:  # noqa: BLE001 - the walk meets and reports the defect
         return False
-    raw = b"" if producer is None else producer.value
-    return (b"-fpack-struct" if isinstance(raw, bytes) else "-fpack-struct") in raw
 
 
 def record_alignment(die: Any) -> int:
@@ -186,22 +251,40 @@ def record_alignment(die: Any) -> int:
     return known.of(die)
 
 
+def alignment_beyond_members(die: Any) -> int:
+    """The alignment in bytes the record *die* states if the types of its
+    members do not already give it, ``0`` otherwise."""
+    own = attr_int(die, "DW_AT_alignment")
+    if own <= 0:
+        return 0
+    held = [
+        _member_type(child, getattr(die, "cu", None))
+        for child in die.iter_children()
+        if child.tag == "DW_TAG_member"
+    ]
+    given = [
+        record_alignment(target)
+        if target is not None and target.tag in _RECORDS
+        else _type_bytes(target)
+        for target in held
+    ]
+    return own if 0 in given or own > max(given, default=1) else 0
+
+
 def _extends_alignment(cu: Any) -> bool | None:
     """:func:`_states_alignments` for a unit before DWARF 5 that names its
     producer, ``None`` for one that does not."""
     attributes = cu.get_top_DIE().attributes
-    producer = attributes.get("DW_AT_producer")
-    if producer is None:
-        return None
-    raw = producer.value
-    name = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
-    if name.startswith(_ASSEMBLY):
-        return None  # declares nothing
+    name = unit_producer(cu.get_top_DIE())
+    if not name or name.startswith(_ASSEMBLY):
+        return None  # says nothing, or declares nothing
     gnu = _GNU.match(name)
     if gnu is not None:
         return (
-            int(gnu[1]) >= 8 and " -g" in name and "-gstrict-dwarf" not in name.split()
+            int(gnu[1]) >= 7 and " -g" in name and "-gstrict-dwarf" not in name.split()
         )
+    if "clang" in name and " -grecord-" in name:
+        return "-gstrict-dwarf" not in name.split()
     language = attributes.get("DW_AT_language")
     return "clang" in name and language is not None and language.value in _LANGUAGES_5
 
@@ -292,12 +375,27 @@ class RecordAlignments:
         return self._natural[key]
 
 
+def omits_union_members(die: Any, children: Iterable[Any]) -> bool:
+    """Whether *die* is a union that has a size and names no member.
+
+    GCC describes a variant of an unnamed union, such as the one
+    ``typedef union {...} T __attribute__((transparent_union))`` makes, by a
+    second DIE without its members. An empty union has size 0 in C and 1 in C++.
+    """
+    return (
+        getattr(die, "tag", None) == "DW_TAG_union_type"
+        and attr_int(die, "DW_AT_byte_size") > 1
+        and not any(child.tag == "DW_TAG_member" for child in children)
+    )
+
+
 def _shape(die: Any, children: Iterable[Any]) -> _Shape:
     shape = _Shape(attr_int(die, "DW_AT_byte_size"))
-    for child in children:
+    members = [c for c in children if c.tag in ("DW_TAG_member", "DW_TAG_inheritance")]
+    if omits_union_members(die, members):
+        shape.widest = 0
+    for child in members:
         own = child.attributes
-        if child.tag not in ("DW_TAG_member", "DW_TAG_inheritance"):
-            continue
         if "DW_AT_external" in own or "DW_AT_declaration" in own:
             continue  # a static member takes no room
         aligned = attr_int(child, "DW_AT_alignment")
@@ -344,13 +442,14 @@ def _type_bytes(die: Any) -> int:
     own = attr_int(die, "DW_AT_alignment")
     if own > 0:
         return own
-    size = _unit_header(die.cu, "address_size")
-    if die.tag in _ADDRESSES:
-        return max(size, 0)
-    return _type_default_bytes(die, die.cu, size, 0) or 0
+    return (
+        _type_default_bytes(die, die.cu, _unit_header(die.cu, "address_size"), 0) or 0
+    )
 
 
-def dwarf_variable_alignment_bits(die: Any, cu: Any) -> int | None:
+def dwarf_variable_alignment_bits(
+    die: Any, cu: Any, records: RecordAlignments | None = None
+) -> int | None:
     """The declared alignment, in bits, of the variable *die* declares.
 
     Its own ``DW_AT_alignment`` when present; in a DWARF 5 unit otherwise its
@@ -365,16 +464,20 @@ def dwarf_variable_alignment_bits(die: Any, cu: Any) -> int | None:
     address_size = _unit_header(cu, "address_size")
     if address_size <= 0:
         return None
-    default = _type_default_bytes(resolve_type_die(die, cu), cu, address_size, 0)
+    default = _type_default_bytes(
+        resolve_type_die(die, cu), cu, address_size, 0, records
+    )
     return default * 8 if default else None
 
 
-def dwarf_variable_alignment_fact(die: Any, cu: Any) -> Fact[int | None]:
+def dwarf_variable_alignment_fact(
+    die: Any, cu: Any, records: RecordAlignments | None = None
+) -> Fact[int | None]:
     """:func:`dwarf_variable_alignment_bits` as a fact: an explicit
     ``DW_AT_alignment``, or a default on a standalone definition, is PRESENT;
     a default read from a declaration or a definition completing one is
     PARTIAL (module docstring); unknown is PRESENT ``None``, as before."""
-    bits = dwarf_variable_alignment_bits(die, cu)
+    bits = dwarf_variable_alignment_bits(die, cu, records)
     if bits is None or attr_int(die, "DW_AT_alignment") > 0:
         return Fact.present(bits)
     attrs = die.attributes
@@ -383,10 +486,12 @@ def dwarf_variable_alignment_fact(die: Any, cu: Any) -> Fact[int | None]:
     return Fact.present(bits)
 
 
-def dwarf_variable_layout_facts(die: Any, cu: Any) -> dict[str, Any]:
+def dwarf_variable_layout_facts(
+    die: Any, cu: Any, records: RecordAlignments | None = None
+) -> dict[str, Any]:
     """The ``Variable`` layout fields a ``DW_TAG_variable`` states: its type's
     ABI fact (``dwarf_abi_fact``) and its declared alignment (above)."""
     return {
         "type_abi_fact": dwarf_type_abi_fact(die, cu),
-        "alignment_bits_fact": dwarf_variable_alignment_fact(die, cu),
+        "alignment_bits_fact": dwarf_variable_alignment_fact(die, cu, records),
     }

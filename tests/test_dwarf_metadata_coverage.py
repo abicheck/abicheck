@@ -307,7 +307,13 @@ class TestProcessStruct:
         assert meta.structs["S"].byte_size == 8
 
     def test_union_flag(self):
-        die = _Die("DW_TAG_union_type", {"DW_AT_name": "U", "DW_AT_byte_size": 4})
+        member = _Die("DW_TAG_member", {"DW_AT_name": "i"})
+        # Without a member it would be a union GCC left undescribed.
+        die = _Die(
+            "DW_TAG_union_type",
+            {"DW_AT_name": "U", "DW_AT_byte_size": 4},
+            children=[member],
+        )
         meta = DwarfMetadata(has_dwarf=True)
         _process_struct(die, meta, _CU(), {})
         assert meta.structs["U"].is_union is True

@@ -21,7 +21,9 @@ A one-axis matrix is therefore kept whole.
   sweep still sees 1/N of it. With ``axes=`` too, the cells that cover those
   axes are added;
 * ``full_only=True`` -- skip the test in a sparse run. For a test that replays
-  the full space to certify a reduced set the sparse run already checks.
+  the full space to certify a reduced set the sparse run already checks. On one
+  ``pytest.param`` it skips that parameter's cells, and the rule picks among the
+  others.
 
 Under the covering rule, a cell marked ``known_gap_canary`` or ``xfail`` always runs. Selection is a
 pure function of the collected items, so all xdist workers agree.
@@ -97,11 +99,19 @@ def _hashable(value: Any) -> Hashable:
     return (type(value), value)
 
 
+def _full_only(item: Any) -> bool:
+    marker = item.get_closest_marker(MARKER)
+    return marker is not None and marker.kwargs == {"full_only": True}
+
+
 def _keep(items: Sequence[Any]) -> set[int]:
+    sparse = [index for index, item in enumerate(items) if not _full_only(item)]
+    if not sparse:
+        return set()
+    if len(sparse) < len(items):
+        return {sparse[kept] for kept in _keep([items[i] for i in sparse])}
     marker = items[0].get_closest_marker(MARKER)
     options = dict(marker.kwargs) if marker else {}
-    if options == {"full_only": True}:
-        return set()
     if "sample" in options:
         sample, offset = options.pop("sample"), options.pop("offset", 0)
         if set(options) - {"axes"} or not 0 <= offset < sample:

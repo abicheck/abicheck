@@ -25,9 +25,10 @@ where the finding must not claim the declaration is absent.
 
 from __future__ import annotations
 
-from ..model import Function, Variable
+from ..model import AbiSnapshot, Function, Variable
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.elf_facts import SymbolBinding
 from ..model.evidence_status import Confidence
 from .cross_source_checks_base import _change
 from .export_accounting import (
@@ -39,6 +40,14 @@ from .export_accounting import (
 from .export_declaration_evidence import DeclarationHint
 
 
+def coalesced_export_names(snapshot: AbiSnapshot) -> frozenset[str]:
+    """The exports every ELF table entry of which is ``WEAK``/``GNU_UNIQUE``."""
+    symbols = snapshot.elf.symbols if snapshot.elf is not None else ()
+    coalesced = (SymbolBinding.WEAK, SymbolBinding.UNIQUE)
+    strong = {s.name for s in symbols if s.binding not in coalesced}
+    return frozenset(s.name for s in symbols) - strong
+
+
 #: Per-category message templates for an undocumented export. Each states the
 #: precise reason and the fix, so a maintainer can triage a leaked dependency
 #: symbol differently from an internal-namespace escape (ADR-035 D4 accounting).
@@ -48,19 +57,30 @@ def exported_not_public_finding(
     origin_lib: str | None,
     decl: Function | Variable | None,
     hint: DeclarationHint | None = None,
+    *,
+    coalesced: bool = False,
 ) -> Change:
     """Build the ``exported_not_public`` finding for one undocumented export.
 
     The message is category-specific — an external-dependency leak names the
     originating library and points at the linkage fix, an internal-namespace or
     template escape points at the visibility fix — so the *precise reason* rides
-    on the finding, not just the aggregate count.
+    on the finding, not just the aggregate count. *coalesced* says the export
+    is ``WEAK``/``GNU_UNIQUE``, so a dependency's entity was not linked in.
     """
     where = ""
     if decl is not None and category != ACCOUNT_EXTERNAL_DEP:
         kind = "function" if isinstance(decl, Function) else "variable"
         where = f" (declared as {kind} {decl.name!r} in a non-public header)"
-    if category == ACCOUNT_EXTERNAL_DEP:
+    if category == ACCOUNT_EXTERNAL_DEP and coalesced:
+        message = (
+            f"Symbol {sym!r} is exported by the binary as a WEAK/GNU_UNIQUE copy: "
+            f"this library's code used an inline function or template of {origin_lib} "
+            "and the compiler emitted it here. It is not part of this library's API, "
+            "and every consumer that uses the entity emits or resolves its own. Hide "
+            "it with -fvisibility-inlines-hidden or a version script."
+        )
+    elif category == ACCOUNT_EXTERNAL_DEP:
         message = (
             f"Symbol {sym!r} is exported by the binary but originates from an "
             f"external dependency ({origin_lib}) statically linked and re-exported "

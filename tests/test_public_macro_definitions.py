@@ -329,6 +329,67 @@ def test_a_release_number_is_no_contract(name: str, kind: ChangeKind) -> None:
         ) == {name: kind, "LIB_VERSION_PATCH": VERSION}
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "releases"),
+    [
+        # How released headers write it; the client asks for the number each time.
+        (
+            {"H_MAJOR": " 0", "H_MINOR": " 14", "H_PATCH": " 1", "H_SONAME": " 1"},
+            {"H_MAJOR": " 1", "H_MINOR": " 2", "H_PATCH": " 0", "H_SONAME": " 2"},
+            {"H_MAJOR", "H_MINOR", "H_PATCH"},
+        ),
+        (
+            {
+                "A_MAIN_VERSION": " 2",
+                "A_SUB_VERSION": " 4",
+                "A_SUBSUB_VERSION": " 6",
+                "A_DATE": ' "May 4, 2016"',
+            },
+            {
+                "A_MAIN_VERSION": " 3",
+                "A_SUB_VERSION": " 3",
+                "A_SUBSUB_VERSION": " 1",
+                "A_DATE": ' "Jan 10, 2024"',
+            },
+            {"A_MAIN_VERSION", "A_SUB_VERSION", "A_SUBSUB_VERSION", "A_DATE"},
+        ),
+        (
+            {"S_MAJOR_VERSION": " 1", "S_MINOR_VERSION": " 1", "S_PATCHLEVEL": " 8"},
+            {"S_MAJOR_VERSION": " 1", "S_MINOR_VERSION": " 1", "S_PATCHLEVEL": " 9"},
+            {"S_PATCHLEVEL"},
+        ),
+        ({"L_RELEASE": ' "L 5.4.4"'}, {"L_RELEASE": ' "L 5.4.6"'}, {"L_RELEASE"}),
+        (
+            {"X_DOTTED_VERSION": ' "1.1.34"', "X_VERSION": " 10134"},
+            {"X_DOTTED_VERSION": ' "1.1.39"', "X_VERSION": " 10139"},
+            {"X_DOTTED_VERSION", "X_VERSION"},
+        ),
+        # A key that was let go beside a release, and two parts of three.
+        (
+            {"G_VERSION_MAJOR": " 1", "G_VERSION_MINOR": " 1", "G_VERSION_PATCH": " 1"}
+            | {"G_RELEASE": " 0"},
+            {"G_VERSION_MAJOR": " 1", "G_VERSION_MINOR": " 1", "G_VERSION_PATCH": " 2"}
+            | {"G_RELEASE": " 1"},
+            {"G_VERSION_PATCH"},
+        ),
+        (
+            {"T_MAJOR_VERSION": " 1", "T_MINOR_VERSION": " 1"},
+            {"T_MAJOR_VERSION": " 1", "T_MINOR_VERSION": " 2"},
+            set(),
+        ),
+    ],
+)
+def test_the_parts_of_a_release_are_told_by_what_they_add_up_to(
+    before: dict[str, str], after: dict[str, str], releases: set[str]
+) -> None:
+    found = {n: k for k, n in _found(_snapshot(before), _snapshot(after))}
+    changed = {name for name in before if before[name] != after[name]}
+    assert found == {n: VERSION if n in releases else VALUE for n in changed}
+    # An earlier release is no release of the same library.
+    back = {n: k for k, n in _found(_snapshot(after), _snapshot(before))}
+    assert set(back.values()) <= {VALUE}
+
+
 def test_a_dotted_string_states_the_release_of_its_stem() -> None:
     old = {"ZLIB_VERSION": ' "1.2.13"', "ZLIB_VERNUM": " 0x12d0", "Z_BEST": " 9"}
     new = {"ZLIB_VERSION": ' "1.3.1"', "ZLIB_VERNUM": " 0x1310", "Z_BEST": " 8"}

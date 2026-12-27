@@ -93,9 +93,9 @@ def test_steps_run_at_the_same_time(run) -> None:
 
 
 def test_a_timed_step_runs_here_after_the_others(run, tmp_path) -> None:
-    results, here = run(["repo-facts", "good", "complexity-bench"], 4)
-    assert here == ["repo-facts", "complexity-bench"]
-    assert [r["name"] for r in results] == ["repo-facts", "good", "complexity-bench"]
+    results, here = run(["slow-perf", "good", "complexity-bench"], 4)
+    assert here == ["slow-perf", "complexity-bench"]
+    assert [r["name"] for r in results] == ["slow-perf", "good", "complexity-bench"]
 
 
 def test_one_job_starts_no_process(run, tmp_path) -> None:

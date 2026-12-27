@@ -69,7 +69,6 @@ from .dwarf_utils import (
     attr_int as _attr_int,
     attr_str as _attr_str,
     base_type_name as _base_type_name,
-    decode_member_location as _decode_member_location,
     has_real_dwarf_info,
     has_unevaluable_bound,
     resolve_die_ref as _resolve_ref,
@@ -84,18 +83,19 @@ from .extract.dwarf_abi_fact import dwarf_type_abi_fact
 # parses into them and re-exports them so the historical
 # ``from abicheck.dwarf_metadata import DwarfMetadata`` spelling keeps resolving.
 from .extract.dwarf_address_size import address_type_size
+from .extract.dwarf_atomic import atomic_name
 from .extract.dwarf_definition_view import definition_view
 from .extract.dwarf_records import (
     bitfield_offset_bits,
     is_static_data_member,
     legacy_bitfield_unit_override,
+    member_byte_offset,
 )
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
 from .extract.dwarf_template_names import declared_name
-from .extract.dwarf_variable_alignment import record_alignment
+from .extract.dwarf_variable_alignment import omits_union_members, record_alignment
 from .extract.parse_failures import note_debug_info_read_failure
 from .model.abi_fundamental import AbiFundamental
-from .model.atomic_spelling import atomic_spelling
 from .model.availability import FactStatus
 from .model.dwarf_facts import (
     DwarfMetadata as DwarfMetadata,
@@ -268,6 +268,8 @@ def _process_typedef(
     except Exception:  # noqa: BLE001
         return
 
+    if _member_pointer.is_member_pointer(target):
+        return
     tag = target.tag
     target_name = _attr_str(target, "DW_AT_name")
 
@@ -314,6 +316,8 @@ def _process_struct_named(
     byte_size = _attr_int(die, "DW_AT_byte_size")
     if byte_size == 0:
         return  # declaration-only (DW_AT_declaration) — no layout info
+    if omits_union_members(die, die.iter_children()):
+        return  # its members are unknown, so its layout is
 
     is_union = die.tag == "DW_TAG_union_type"
     layout = StructLayout(
@@ -329,12 +333,9 @@ def _process_struct_named(
         child_name = _attr_str(child, "DW_AT_name")
         if not child_name:
             # Anonymous member — may be an anonymous struct/union; inline its fields
-            anon_offset: int | None = 0
-            if "DW_AT_data_member_location" in child.attributes:
-                anon_offset = _decode_member_location(
-                    child.attributes["DW_AT_data_member_location"].value
-                )
-            expanded = _expand_anonymous_member(child, CU, type_cache, anon_offset)
+            expanded = _expand_anonymous_member(
+                child, CU, type_cache, member_byte_offset(child)
+            )
             if expanded.status is not FactStatus.PRESENT:
                 # The member's fields are unknown, so the layout is: record no
                 # layout for this name rather than one missing those fields
@@ -396,7 +397,8 @@ def _expand_anonymous_member(
 
     DWARF uses unnamed DW_TAG_member to embed anonymous aggregates.
     Rather than discarding them, we inline their nested members so that
-    layout changes inside anonymous structs/unions are still detected.
+    layout changes inside anonymous structs/unions are still detected, at any
+    depth: a name in a nested one belongs to the enclosing record as well.
 
     ``FAILED`` when the member's type cannot be read (no ``DW_AT_type``, or a
     reference that does not resolve): its fields are unknown, not absent.
@@ -422,6 +424,14 @@ def _expand_anonymous_member(
     fields: list[FieldInfo] = []
     for child in target.iter_children():
         if child.tag != "DW_TAG_member" or is_static_data_member(child):
+            continue
+        if not _attr_str(child, "DW_AT_name"):
+            inner = member_byte_offset(child)
+            offset = None if inner is None else byte_offset + inner
+            nested = _expand_anonymous_member(child, CU, type_cache, offset)
+            if nested.status is not FactStatus.PRESENT:
+                return nested
+            fields.extend(nested.value or [])
             continue
         try:
             fi = _process_member(child, CU, type_cache)
@@ -459,14 +469,9 @@ def _process_member(
         return None  # padding — anonymous aggregates handled by caller
 
     # Byte offset — DW_AT_data_member_location can be a simple int or a DW_OP block
-    byte_offset = 0
-    if "DW_AT_data_member_location" in die.attributes:
-        decoded = _decode_member_location(
-            die.attributes["DW_AT_data_member_location"].value
-        )
-        if decoded is None:
-            raise _UnevaluableMemberLocation(name)
-        byte_offset = decoded
+    byte_offset = member_byte_offset(die)
+    if byte_offset is None:
+        raise _UnevaluableMemberLocation(name)
 
     type_name, field_byte_size = _resolve_type(die, CU, type_cache)
     bit_size = _attr_int(die, "DW_AT_bit_size")
@@ -620,18 +625,18 @@ def _compute_type_info(
             _attr_size(die),
         )
 
+    if _member_pointer.is_indirect(die):
+        spelled = _member_pointer.indirect_type_name(
+            die, CU, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
+        )
+        return (spelled, address_type_size(die, CU))
+
     if tag in ("DW_TAG_structure_type", "DW_TAG_class_type", "DW_TAG_union_type"):
         return _compute_record_type_info(die)
 
     if tag == "DW_TAG_enumeration_type":
         name = _attr_str(die, "DW_AT_name") or "<enum>"
         return (f"enum {name}", _attr_size(die))
-
-    if tag in _member_pointer.INDIRECT_TYPE_TAGS:
-        spelled = _member_pointer.indirect_type_name(
-            die, CU, lambda d: _resolve_inner_type_name(d, CU, depth, cache)
-        )
-        return (spelled, address_type_size(die, CU))
 
     if tag in ("DW_TAG_reference_type", "DW_TAG_rvalue_reference_type"):
         suffix = " &&" if tag == "DW_TAG_rvalue_reference_type" else " &"
@@ -696,7 +701,7 @@ def _compute_qualified_type_info(
     ):
         return (member, size)
     if qualifier == "_Atomic":
-        return (atomic_spelling(inner_name), size)
+        return (atomic_name(die, CU, inner_name), size)
     return (f"{qualifier} {inner_name}", size)
 
 

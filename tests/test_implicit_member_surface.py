@@ -302,7 +302,7 @@ def test_an_implicit_member_another_declaration_serves_is_not_removed(
     gone: Function, offered: list[Function], served: bool
 ) -> None:
     old = {gone.mangled: gone, "f": _user_fn("f")}
-    kept = drop_replaced_implicit_members(old, {f.mangled: f for f in offered})
+    kept = drop_replaced_implicit_members(old, {f.mangled: f for f in offered}, {})
     assert (gone.mangled not in kept) is served
     assert "f" in kept
 
@@ -316,8 +316,8 @@ def test_a_specialization_has_one_owner_under_both_spellings() -> None:
         "V", "_ZN1VIlEC1ERKS0_", "const V<long>&", is_compiler_generated=False
     )
     old = {gone.mangled: gone}
-    assert drop_replaced_implicit_members(old, {declared.mangled: declared}) == {}
-    assert drop_replaced_implicit_members(old, {other.mangled: other}) == old
+    assert drop_replaced_implicit_members(old, {declared.mangled: declared}, {}) == {}
+    assert drop_replaced_implicit_members(old, {other.mangled: other}, {}) == old
 
 
 def test_a_record_without_a_scope_may_be_its_namespaced_homonym() -> None:
@@ -326,3 +326,14 @@ def test_a_record_without_a_scope_may_be_its_namespaced_homonym() -> None:
         _snap("1", [("_a_t", "")], ["f"]), _snap("2", [("_a_t", "ns")], ["f"])
     )
     assert {c.symbol for c in result.changes} & _implicit_keys([("_a_t", "ns")])
+
+
+@pytest.mark.parametrize("scopes", [("a", "b"), ("a", "a::d"), ("a::v1", "a::v2")])
+def test_a_record_moved_between_two_scopes_leaves_no_implicit_members(
+    scopes: tuple[str, str],
+) -> None:
+    """Two recorded scopes are two records, though the leaf is the same."""
+    old, new = ([("_a_t", scope)] for scope in scopes)
+    result = compare(_snap("1", old, ["f"]), _snap("2", new, ["f"]))
+    symbols = {c.symbol for c in result.changes}
+    assert not symbols & (_implicit_keys(old) | _implicit_keys(new))

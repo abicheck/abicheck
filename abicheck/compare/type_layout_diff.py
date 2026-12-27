@@ -27,18 +27,27 @@ from typing import TYPE_CHECKING
 from ..diff_helpers import _normalize_type_name, make_change
 from ..diff_types_surface import RESERVED_FIELD
 from ..model import cv_qualifiers_only_differ
+from ..model.c_array_declarators import with_incomplete_bound
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .enum_members import enum_renames
 from .enum_sentinel import is_confirmed_enum_sentinel
+from .reserved_space import debug_reserved_uses, used_reserved_changes
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
-    from collections.abc import Set as AbstractSet
+    from collections.abc import Callable, Set as AbstractSet
 
     from ..model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
+    from ..model.snapshot import AbiSnapshot
 
 
-def diff_struct_layouts(o: DwarfMetadata, n: DwarfMetadata) -> list[Change]:
+def diff_struct_layouts(
+    o: DwarfMetadata,
+    n: DwarfMetadata,
+    respelled: Callable[[str, str], bool] = lambda _record, _member: False,
+    snapshots: tuple[AbiSnapshot, AbiSnapshot] | None = None,
+) -> list[Change]:
+    """*respelled* says a member's unnamed record type only got or lost a name."""
     old_structs: dict[str, StructLayout] = getattr(o, "structs", {})
     new_structs: dict[str, StructLayout] = getattr(n, "structs", {})
     changes: list[Change] = []
@@ -47,11 +56,15 @@ def diff_struct_layouts(o: DwarfMetadata, n: DwarfMetadata) -> list[Change]:
         if name not in new_structs:
             continue  # struct removed — caught by header-layer (castxml)
         new_s = new_structs[name]
-        old_fields = {f.name: f for f in old_s.fields}
-        new_fields = {f.name: f for f in new_s.fields}
+        uses = debug_reserved_uses(old_s, new_s, snapshots)
+        retired = {gone for use in uses for gone in use.retired}
+        filled = {taken for use in uses for taken in use.filled}
+        old_fields = {f.name: f for f in old_s.fields if f.name not in retired}
+        new_fields = {f.name: f for f in new_s.fields if f.name not in filled}
+        changes += used_reserved_changes(name, uses)
         changes += _struct_size_and_alignment_changes(name, old_s, new_s)
         changes += _removed_field_changes(name, old_fields, new_fields)
-        changes += _existing_field_changes(name, old_fields, new_fields)
+        changes += _existing_field_changes(name, old_fields, new_fields, respelled)
     return changes
 
 
@@ -88,7 +101,7 @@ def _struct_size_and_alignment_changes(
 def _added_fields_by_offset(
     added_names: AbstractSet[str], new_fields: dict[str, FieldInfo]
 ) -> dict[int, list[FieldInfo]]:
-    """Added, non-reserved fields indexed by ``byte_offset``, each group sorted
+    """Added fields indexed by ``byte_offset``, each group sorted
     by name.
 
     A list per offset, not a single value: two renamed bit-fields can
@@ -100,8 +113,6 @@ def _added_fields_by_offset(
     """
     by_offset: dict[int, list[FieldInfo]] = {}
     for fn in sorted(added_names):
-        if RESERVED_FIELD.matches(fn):
-            continue
         offset = new_fields[fn].byte_offset
         if offset is None:  # unknown offset: cannot be paired by offset
             continue
@@ -240,6 +251,7 @@ def _removed_field_changes(
                 c
                 for c in _candidates_at(added_by_offset, old_f.byte_offset)
                 if c.name not in reserved_matched.values()
+                and not RESERVED_FIELD.matches(c.name)
                 and old_f.type_name == c.type_name
             ),
             None,
@@ -311,7 +323,10 @@ def _start_byte(field: FieldInfo) -> int | None:
 
 
 def _existing_field_changes(
-    name: str, old_fields: dict[str, FieldInfo], new_fields: dict[str, FieldInfo]
+    name: str,
+    old_fields: dict[str, FieldInfo],
+    new_fields: dict[str, FieldInfo],
+    respelled: Callable[[str, str], bool] = lambda _record, _member: False,
 ) -> list[Change]:
     """Offset and type drift for fields present on both sides."""
     changes: list[Change] = []
@@ -350,11 +365,11 @@ def _existing_field_changes(
         # it is not a binary layout break (ISSUE-30/35/65: libuv
         # ``uv_cpu_info_s::model`` const-pointer churn). A genuine size
         # change is still reported via ``type_size_changed`` below.
-        type_name_changed = _normalize_type_name(
-            old_f.type_name
-        ) != _normalize_type_name(new_f.type_name) and not cv_qualifiers_only_differ(
-            old_f.type_name, new_f.type_name
-        )
+        old_type = with_incomplete_bound(old_f.type_name)
+        new_type = with_incomplete_bound(new_f.type_name)
+        type_name_changed = _normalize_type_name(old_type) != _normalize_type_name(
+            new_type
+        ) and not cv_qualifiers_only_differ(old_type, new_type)
         # Fires only when both sizes are known and differ: an unknown size
         # (None) is never a change, and a real 0 -> N is one.
         type_size_changed = (
@@ -362,7 +377,7 @@ def _existing_field_changes(
             and new_f.byte_size is not None
             and old_f.byte_size != new_f.byte_size
         )
-        if type_name_changed or type_size_changed:
+        if type_size_changed or (type_name_changed and not respelled(name, fname)):
             changes.append(
                 make_change(
                     ChangeKind.STRUCT_FIELD_TYPE_CHANGED,

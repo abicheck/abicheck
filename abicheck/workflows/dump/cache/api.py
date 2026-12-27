@@ -27,6 +27,7 @@ from ....buildsource.source_inputs import extraction_read_source_inputs
 from ....extract import cache_dep_manifest
 from ....extract.binary_identity import stamp_binary_identity
 from ....extract.extraction_limitations import EXTRACTION_LIMITATIONS_KEY
+from ....extract.headers.undecided_language import undecided_header_is_cxx
 from ....extract.macho_debug import ADJACENT_DSYM_UNREADABLE_LIMITATION
 from ....extract.metadata_attach import refresh_python_metadata
 from ....storage.cross_process_lock import single_flight
@@ -294,6 +295,8 @@ def _cache_key_for(req: DumpCacheRequest) -> str:
     # an up-front "will this dump have headers" check isn't worth its cost here.
     scope_extra = "filtered" if not req.include_dependencies else "full"
     extra = f"{base}\x00{manifest_extra}\x00{scope_extra}"
+    if undecided_header_is_cxx():
+        extra += "\x00undecided-header-is-cxx"
     if req.symbols_only:
         # Appended only when set, so every key a full dump already had stays
         # valid; a symbols-only entry's extra is a strict extension of it.

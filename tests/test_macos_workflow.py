@@ -21,7 +21,7 @@ import _yaml_fast
 import pytest
 import verify
 import verify_module_lane
-from _workflow_files import REPO_ROOT, read_repo_text, workflow_paths
+from _workflow_files import REPO_ROOT, UNLESS_CLOSED, read_repo_text, workflow_paths
 from test_workflow_path_filter_closure import _covers
 
 MACOS = _yaml_fast.safe_load(read_repo_text(REPO_ROOT / ".github/workflows/macos.yml"))
@@ -85,8 +85,11 @@ def test_the_whole_lane_still_runs_nightly_and_the_action_weekly() -> None:
     crons = {entry["cron"] for entry in TRIGGERS["schedule"]}
     assert crons == {"37 2 * * 1-6", "37 2 * * 0"}
     jobs = MACOS["jobs"]
-    assert "if" not in jobs["integration"]
-    assert jobs["action"]["if"] == "github.event.schedule != '37 2 * * 1-6'"
+    assert jobs["integration"]["if"] == UNLESS_CLOSED
+    assert (
+        jobs["action"]["if"]
+        == f"{UNLESS_CLOSED} && github.event.schedule != '37 2 * * 1-6'"
+    )
     assert jobs["action"]["strategy"]["matrix"]["dependency-source"] == [
         "conda-forge",
         "conda-forge-clang20",

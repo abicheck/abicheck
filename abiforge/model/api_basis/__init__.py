@@ -11,6 +11,7 @@ from __future__ import annotations
 from abiforge.model.api_basis import (
     constants,
     ctypes,
+    language,
     layout,
     methods,
     names,
@@ -27,6 +28,7 @@ FAMILIES: tuple[Family, ...] = (
     *templates.FAMILIES,
     *names.FAMILIES,
     *layout.FAMILIES,
+    *language.FAMILIES,
 )
 
 __all__ = ["FAMILIES", "ApiEdit", "Family", "Fixture"]

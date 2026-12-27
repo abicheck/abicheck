@@ -38,13 +38,16 @@ from pathlib import Path
 
 from abiforge.model.finding import _RANK, Finding
 from abiforge.model.sycl_predictions import State, predictions
-from abiforge.model.sycl_space import FAMILIES, Cell, cells, header, source
+from abiforge.model.sycl_space import FAMILIES, INCLUDES, Cell, cells, header, source
 
 DECLARATIONS = Path(__file__).resolve().parents[1] / "fixtures" / "sycl_decls"
 RECEIPT = Path(__file__).resolve().parents[1] / "receipts/sycl_surface/coverage.json"
 _STANDARD = "-std=c++17"
 #: Cells in one library pair. A header parse grows faster than its cell count.
 _SHARD = 250
+#: The same for a family that includes standard headers. They are larger than its
+#: cells, so fewer and larger pairs cost less.
+_SHARD_WITH_STANDARD_HEADERS = 750
 _CELL = re.compile(r"[a-z_]+_\d+to\d+_cell")
 
 
@@ -113,27 +116,53 @@ _RECORD = frozenset(
 )
 
 
+_RESULT = frozenset(
+    {
+        "ABI_EQUIVALENT_TYPE_CHANGED",
+        "FUNC_RETURN_CHANGED",
+        "FUNC_RETURN_POINTEE_QUALIFIER_REMOVED",
+        "FUNC_RETURN_POINTEE_QUALIFIER_ADDED",
+        "FUNC_RETURN_POINTEE_QUALIFIER_CHANGED",
+    }
+)
+_FIELD = _RECORD | {"ABI_EQUIVALENT_TYPE_CHANGED", "FIELD_POINTEE_QUALIFIER_CHANGED"}
+_VARIABLE = frozenset({"VAR_TYPE_CHANGED"})
+
 #: A finding that names the cell, by position. Any other position's slot is part
 #: of a mangled name.
 _KINDS = {
-    "result": frozenset(
-        {
-            "ABI_EQUIVALENT_TYPE_CHANGED",
-            "FUNC_RETURN_CHANGED",
-            "FUNC_RETURN_POINTEE_QUALIFIER_REMOVED",
-            "FUNC_RETURN_POINTEE_QUALIFIER_ADDED",
-        }
-    ),
+    "result": _RESULT,
+    "reference_result": _RESULT,
+    "pointer_result": _RESULT,
     "constructor": _CONSTRUCTOR,
-    "field": _RECORD
-    | {"ABI_EQUIVALENT_TYPE_CHANGED", "FIELD_POINTEE_QUALIFIER_CHANGED"},
+    "field": _FIELD,
+    "array_field": _FIELD,
+    "bitfield_neighbour": _FIELD,
+    "pointer_field": _FIELD,
     "base": _RECORD,
-    "variable": frozenset({"VAR_TYPE_CHANGED"}),
+    "variable": _VARIABLE,
+    "static_member": _VARIABLE,
+    # The primary template stays declared, and only its export is lost.
+    "template_instance": _SIGNATURE | {"INSTANTIATION_MISSING_FROM_BINARY"},
     "alias": frozenset({"TYPEDEF_BASE_CHANGED"}),
     "inline_function": frozenset(
         {"HEADER_ONLY_FUNCTION_PARAMS_CHANGED", "INLINE_FUNCTION_REMOVED"}
     ),
 }
+#: The positions among them whose slot is part of a mangled name all the same.
+_ENCODED = frozenset({"constructor", "template_instance"})
+
+
+#: The other positions with an exported name. It takes the type's ABI tag.
+_NAMED = frozenset(
+    {"result", "reference_result", "pointer_result", "variable", "static_member"}
+)
+
+
+def name_kept(cell: Cell) -> bool:
+    """The model keeps the exported name of a slot that no name encodes."""
+    old, new = predictions().pair(cell)
+    return cell.position not in _NAMED or old.tag == new.tag
 
 
 def expected(cell: Cell) -> Expectation:
@@ -149,14 +178,11 @@ def expected(cell: Cell) -> Expectation:
     floor = predictions().impact(cell)
     if floor == "NO_CHANGE":
         return Expectation(floor, floor, frozenset())
+    if not name_kept(cell):
+        # An ABI tag comes or goes: the old name is gone, whatever it named.
+        return Expectation(floor, floor, _SIGNATURE | {"VAR_REMOVED"})
     ceiling = floor if cell.position == "inline_function" else "BREAKING"
     return Expectation(floor, ceiling, _KINDS.get(cell.position, _SIGNATURE))
-
-
-#: Positions whose type no mangled name encodes. Their respelling through an
-#: alias is a recorded false positive: docs/contribute/known-gaps.md, "A C++
-#: result or member respelled through a scoped typedef".
-_UNENCODED = frozenset({"result", "field", "base", "variable", "constructor", "alias"})
 
 
 #: True statements about the SDK's types that a cell brings into the interface or
@@ -169,10 +195,6 @@ _ADVISORIES = frozenset(
         "PUBLIC_REACHABILITY_CHANGED",
     }
 )
-
-
-def is_known(cell: Cell) -> bool:
-    return predictions().same_type(cell) and cell.position in _UNENCODED
 
 
 def _run(command: list[str], env: dict[str, str] | None = None) -> str:
@@ -269,7 +291,7 @@ def model_problem(cell: Cell, seen: Observation) -> str | None:
     """Where the compiler contradicts the Lean model."""
     model = predictions()
     old, new = model.pair(cell)
-    kept = cell.position in _KINDS and cell.position != "constructor"
+    kept = cell.position in _KINDS and cell.position not in _ENCODED and name_kept(cell)
     claims = Observation(
         old.canonical == new.canonical,
         _shape(old),
@@ -318,8 +340,6 @@ class Report:
     #: that a client meets.
     stricter: int = 0
     problems: dict[str, str] = field(default_factory=dict)
-    #: Problems :func:`is_known` names.
-    known: list[str] = field(default_factory=list)
     #: Findings above COMPATIBLE about anything but a cell: the pair changed
     #: nothing else.
     strays: list[str] = field(default_factory=list)
@@ -332,8 +352,19 @@ def shards(families: Iterable[str]) -> list[tuple[str, int]]:
     return [
         (name, part)
         for name in families
-        for part in range(math.ceil(len(list(cells((name,)))) / _SHARD))
+        for part in range(math.ceil(len(list(cells((name,)))) / _shard_size(name)))
     ]
+
+
+def _shard_size(family: str) -> int:
+    standard = any(not name.startswith("sycl/") for name in INCLUDES.get(family, ()))
+    return _SHARD_WITH_STANDARD_HEADERS if standard else _SHARD
+
+
+def shard_cells(shard: tuple[str, int]) -> list[Cell]:
+    family, part = shard
+    size = _shard_size(family)
+    return list(cells((family,)))[part * size : (part + 1) * size]
 
 
 def judge_shard(
@@ -342,7 +373,7 @@ def judge_shard(
     from abiforge.checkers.abicheck import CHECKER, snapshot
 
     family, part = shard
-    chosen = list(cells((family,)))[part * _SHARD : (part + 1) * _SHARD]
+    chosen = shard_cells(shard)
     directory = out / f"{family}.{part}"
     command = [compiler, "-w", _STANDARD, "-I", str(DECLARATIONS)]
     build(chosen, directory, command)
@@ -380,9 +411,7 @@ def judge_shard(
         if refuted := model_problem(cell, facts[cell.name]):
             report.refuted[cell.name] = refuted
         problem = expected(cell).problem(found.get(cell.name, []))
-        if problem and is_known(cell):
-            report.known.append(cell.name)
-        elif problem:
+        if problem:
             report.problems[cell.name] = f"{cell.slot(0)} -> {cell.slot(1)}: {problem}"
         elif _worst(found.get(cell.name, [])) != expected(cell).minimum:
             report.stricter += 1
@@ -393,7 +422,7 @@ def compare_declarations(shard: tuple[str, int], out: Path, sdk: str) -> Report:
     """Where *sdk* gives a cell another symbol or type fact than the declarations
     or than the Lean model."""
     family, part = shard
-    chosen = list(cells((family,)))[part * _SHARD : (part + 1) * _SHARD]
+    chosen = shard_cells(shard)
     answers = []
     for lane, compiler in (
         ("declarations", ["g++", "-w", _STANDARD, "-I", str(DECLARATIONS)]),
@@ -423,9 +452,8 @@ def record(lane: str, reports: Iterable[Report]) -> None:
     for report in reports:
         receipt.setdefault(report.family, {})[lane] = {
             "cells": report.cells,
-            "agree": report.cells
-            - len({*report.refuted, *report.problems, *report.known}),
-            "known": sorted(report.known),
+            "agree": report.cells - len({*report.refuted, *report.problems}),
+            "known": [],
             **(
                 {}
                 if lane == "sdk"
@@ -467,7 +495,6 @@ def main(argv: list[str] | None = None) -> int:
             report.cells += part.cells
             report.refuted |= part.refuted
             report.problems |= part.problems
-            report.known += part.known
             report.stricter += part.stricter
             report.strays += part.strays
             for kind, number in part.advisories.items():
@@ -481,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{report.family}: {report.cells} cells, "
             f"{len(report.refuted)} refuted, {len(report.problems)} problems, "
-            f"{len(report.known)} known, {len(report.strays)} strays"
+            f"{len(report.strays)} strays"
         )
     if args.write and not failed:
         record("sdk" if args.sdk else args.backend, merged.values())

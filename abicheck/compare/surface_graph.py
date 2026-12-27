@@ -61,6 +61,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, NamedTuple
 
+from ..model.aggregate_spelling import member_type_spellings
 from ..model.graph_entity_identity import (
     IDENTITY_STATE_ATTR,
     GraphEntityIdentity,
@@ -307,7 +308,7 @@ def referenced_identifiers_by_node(snap: AbiSnapshot) -> ReferencedIdentifiers:
         _add(
             rec,
             ident.node_id,
-            *(f.type for f in rec.fields),
+            *member_type_spellings(rec),
             *fact_list(rec.bases_fact),
             *fact_list(rec.virtual_bases_fact),
         )
@@ -556,7 +557,7 @@ def build_public_surface_facts(snap: AbiSnapshot, graph: SurfaceGraphLike) -> No
             graph,
             node_id,
             type_index,
-            *(f.type for f in rec.fields),
+            *member_type_spellings(rec),
             *fact_list(rec.bases_fact),
             *fact_list(rec.virtual_bases_fact),
         )

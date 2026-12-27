@@ -768,18 +768,18 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         "Variable",
         "type_identities_fact",
         _FULL,
-        _NONE,
+        _PARTIAL,
         note=(
-            "Schema v54: the qualified names of the records/enums this type slot resolves to, walked through castxml's own id-referenced type graph (`extract/headers/castxml/type_resolution.type_identities`). clang resolves only function parameter/return slots (`extract/headers/clang/type_identity.py`, extractor generation 52); this slot stays NOT_COLLECTED on clang and the exact public-surface walk falls back to the spelling-only answer (docs/contribute/known-gaps.md)."
+            "Schema v54: the qualified names of the records/enums this type slot resolves to, walked through castxml's own id-referenced type graph (`extract/headers/castxml/type_resolution.type_identities`). clang is `PARTIAL`: `-ast-dump=json` gives a slot only as a `qualType` string, so `extract/headers/clang/type_identity.py` resolves it by scoped lookup over the parse's own declarations and records `PRESENT` only for a slot naming exactly one record/enum unambiguously. Any other slot stays NOT_COLLECTED, and the public-surface walk falls back to the spelling-only answer for it (docs/contribute/known-gaps.md)."
         ),
     ),
     FactRow(
         "TypeField",
         "type_identities_fact",
         _FULL,
-        _NONE,
+        _PARTIAL,
         note=(
-            "Schema v54: the qualified names of the records/enums this type slot resolves to, walked through castxml's own id-referenced type graph (`extract/headers/castxml/type_resolution.type_identities`). clang resolves only function parameter/return slots (`extract/headers/clang/type_identity.py`, extractor generation 52); this slot stays NOT_COLLECTED on clang and the exact public-surface walk falls back to the spelling-only answer (docs/contribute/known-gaps.md)."
+            "Schema v54: the qualified names of the records/enums this type slot resolves to, walked through castxml's own id-referenced type graph (`extract/headers/castxml/type_resolution.type_identities`). clang is `PARTIAL`: `-ast-dump=json` gives a slot only as a `qualType` string, so `extract/headers/clang/type_identity.py` resolves it by scoped lookup over the parse's own declarations and records `PRESENT` only for a slot naming exactly one record/enum unambiguously, and for a field only one that holds a record by value. Any other slot stays NOT_COLLECTED, and the public-surface walk falls back to the spelling-only answer for it (docs/contribute/known-gaps.md)."
         ),
     ),
 )

@@ -161,7 +161,7 @@ def access_changes(
     new: CanonicalEntity | None,
     *,
     entity_id: EntityId | None,
-    is_variable: bool,
+    is_variable: bool = False,
 ) -> list[Change]:
     """``VAR_ACCESS_CHANGED``/``VAR_ACCESS_WIDENED`` for a variable, or
     ``METHOD_ACCESS_CHANGED``/``METHOD_ACCESS_WIDENED`` for a method."""

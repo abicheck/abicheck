@@ -23,7 +23,7 @@ from ..model.source_contract_evidence import public_reachability
 if TYPE_CHECKING:
     from ..model.change import Change
 
-__all__ = ["lost_template_aggregates"]
+__all__ = ["lost_template_aggregates", "takes_no_values"]
 
 #: The name and the type of a member.
 _Field = tuple[str, str]
@@ -61,9 +61,9 @@ def _elements(table: Mapping[str, str], owner: str, *, cxx17: bool) -> list[str]
 def _takes(parameters: list[str], values: list[str]) -> bool:
     """Whether a constructor with *parameters* takes *values* and no more."""
     marks = [keys.parameter_marks(p) for p in parameters]
-    if any(pack for _, pack, _ in marks):
-        return True  # it takes whatever its parameters deduce
-    if len(values) > len(marks):
+    if any(pack for _, pack, _ in marks):  # it takes whatever its types deduce
+        marks = [mark for mark in marks if not mark[1]]
+    elif len(values) > len(marks):
         return False
     if not all(defaulted for _, _, defaulted in marks[len(values) :]):
         return False
@@ -75,6 +75,12 @@ def _takes(parameters: list[str], values: list[str]) -> bool:
         bare(spelled) == bare(value)
         for (spelled, _, _), value in zip(marks, values, strict=False)
     )
+
+
+def takes_no_values(table: Mapping[str, str], owner: str) -> bool:
+    """Whether a constructor template or a constructor of a class template, as
+    *table* records them, serves ``owner x;``."""
+    return any(_takes(c, []) for c in _constructors(table, owner))
 
 
 def _lost_default(

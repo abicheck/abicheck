@@ -56,6 +56,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from .. import deadline, process_resources
 from ..extract.env_flags import env_flag
+from ..extract.included_header_ownership import PRIVATE_SEGMENTS, PRIVATE_SUFFIXES
 from ..parallel_probe import OrderedDiagnostics, run_parallel_probes
 from .model import CoverageStatus, LayerConfidence, LayerCoverage
 from .preprocessor_probe_families import (
@@ -267,12 +268,6 @@ class IncludeClass(StrEnum):
     UNKNOWN = "unknown"  # could not be classified
 
 
-#: Path *segments* that mark a project-private header tree.
-_PRIVATE_SEGMENTS: frozenset[str] = frozenset(
-    {"detail", "details", "internal", "private", "impl", "_impl"}
-)
-#: Basename suffixes that mark a private header (``foo_p.h``, ``foo_impl.h`` …).
-_PRIVATE_SUFFIXES: tuple[str, ...] = ("_p.h", "_impl.h", "_internal.h", "_priv.h")
 #: Path segments that mark a build-generated tree.
 _GENERATED_SEGMENTS: frozenset[str] = frozenset({"generated", "gen", "build", "_build"})
 #: Basenames that are conventionally generated config headers.
@@ -310,7 +305,7 @@ def classify_include(
         or (segments & _GENERATED_SEGMENTS)
     ):
         return IncludeClass.GENERATED
-    if segments & _PRIVATE_SEGMENTS or base.endswith(_PRIVATE_SUFFIXES):
+    if segments & PRIVATE_SEGMENTS or base.endswith(PRIVATE_SUFFIXES):
         return IncludeClass.PRIVATE
     return IncludeClass.UNKNOWN
 

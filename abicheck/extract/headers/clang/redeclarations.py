@@ -39,7 +39,10 @@ from __future__ import annotations
 
 from typing import Any, TypeVar
 
-__all__ = ["RedeclarationIdentity"]
+from ....model.declarations import Function
+from ....model.fact import Fact
+
+__all__ = ["RedeclarationIdentity", "fold_contract_attributes"]
 
 _Id = TypeVar("_Id")
 
@@ -68,3 +71,28 @@ class RedeclarationIdentity:
         if isinstance(decl_id, str):
             self._by_decl_id[decl_id] = resolved
         return resolved
+
+
+def fold_contract_attributes(funcs: list[Function]) -> list[Function]:
+    """Give every declaration of one function the attributes of all of them.
+
+    A header can declare a function first and state ``noreturn`` or ``const``
+    on a later declaration. A caller below both sees the attribute, while clang
+    writes it only on the later node, and a comparison reads the first one.
+    Mutates *funcs* in place and returns it. A template pattern has no symbol
+    of its own, so its declarations are left alone.
+    """
+    stated: dict[str, set[str]] = {}
+    for f in funcs:
+        if f.contract_attributes and _has_own_symbol(f):
+            stated.setdefault(f.mangled, set()).update(f.contract_attributes)
+    for f in funcs:
+        found = stated.get(f.mangled)
+        if found and _has_own_symbol(f) and found != set(f.contract_attributes or ()):
+            f.contract_attributes = sorted(found)
+            f.contract_attributes_fact = Fact.present(f.contract_attributes)
+    return funcs
+
+
+def _has_own_symbol(f: Function) -> bool:
+    return f.is_extern_c or f.mangled.startswith(("_Z", "?"))

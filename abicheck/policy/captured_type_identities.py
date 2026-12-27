@@ -28,9 +28,9 @@ nothing but this one question.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
-from ..model import AbiSnapshot, RecordType
+from ..model import AbiSnapshot, Function, RecordType, Variable
 from ..model.surface_facts import (
     in_public_surface,
     present_identities as present_identities,
@@ -52,9 +52,10 @@ def captured_identity_seeds(snap: AbiSnapshot) -> set[str]:
     :func:`present_identities`); anything else leaves the walk exactly where
     it was.
 
-    Fed to the exact walk only: the ordinary closure's ambiguity-tolerant
-    fan-out already reaches every same-leaf candidate, so it has nothing to
-    learn from a narrower answer.
+    Fed to both walks. The ordinary closure reaches every same-leaf candidate
+    of a spelling it can resolve, but a spelling can also resolve to nothing (an
+    alias the producer did not key under it), so every exact identity is seeded
+    there too: ``exact_type_identities`` is always a subset of ``public_types``.
 
     A compiler-generated member is skipped. castxml synthesizes every
     implicit constructor/assignment/destructor of every record it parses --
@@ -85,4 +86,24 @@ def field_identities(rec: RecordType) -> Iterator[str]:
     fork the exact walk, its resolved identity continues the chain. A field
     without a ``PRESENT`` fact yields nothing, leaving the walk as before."""
     for fld in rec.fields:
-        yield from present_identities(fld.type_identities_fact)
+        if fld.type_identities_fact is not None:
+            yield from present_identities(fld.type_identities_fact)
+
+
+def declared_slot_identities(
+    functions: Iterable[Function],
+    variables: Iterable[Variable],
+    types: Iterable[RecordType],
+) -> set[str]:
+    """Every identity the slots of these declarations were resolved to:
+    returns, parameters, variables and fields."""
+    found: set[str] = set()
+    for fn in functions:
+        found.update(present_identities(fn.return_type_identities_fact))
+        for p in fn.params:
+            found.update(present_identities(p.type_identities_fact))
+    for var in variables:
+        found.update(present_identities(var.type_identities_fact))
+    for rec in types:
+        found.update(field_identities(rec))
+    return found

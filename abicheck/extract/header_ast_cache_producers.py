@@ -58,6 +58,16 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     # declarations are kept.
     "abicheck.extract.headers.castxml.preprocessed_text",
     "abicheck.extract.headers.macro_constants",
+    "abicheck.extract.headers.macro_environment",
+    # The typedef attributes and missing enum tags read from that text.
+    "abicheck.extract.headers.castxml.typedef_attributes",
+    # Writes the public header files and their includes into the same table.
+    "abicheck.extract.headers.header_files",
+    # Decide which of the files the parse reached belong in it.
+    "abicheck.extract.declaration_provenance",
+    "abicheck.extract.path_aliases",
+    "abicheck.extract.path_segments",
+    "abicheck.extract.system_header_layout",
     # The keys and markers of the macro table that document carries.
     "abicheck.model.public_macro_values",
     # How a macro definition is written into it.
@@ -135,6 +145,8 @@ NON_SHAPING_MODULES: dict[str, str] = {
     "abicheck.extract.headers.clang.c_typeof_probe": "replays C typeof evidence after raw AST cache IO",
     "abicheck.extract.headers.clang.explicit_instantiation": "records facts after AST acquisition; its gap constant is only re-exported by the backend",
     "abicheck.extract.headers.clang_header_argv": "the body of that keyed builder, rendering the same argv",
+    "abicheck.extract.openmp_header": "adds the omp.h directory in that keyed builder, so the key holds the result",
+    "abicheck.extract.target_cpu": "substitutes a processor in that keyed builder, so the key holds the result",
     "abicheck.dumper_clang": "command-line helpers of that keyed builder",
     "abicheck._compiler_options": "command-line helpers of that keyed builder",
     "abicheck.header_utils": "command-line helpers of that keyed builder",
@@ -143,6 +155,10 @@ NON_SHAPING_MODULES: dict[str, str] = {
     "abicheck.extract.headers.castxml.source_contracts": "native option selection is encoded in the invocation key",
     "abicheck.extract.headers.castxml.template_evidence": "marks native evidence on the in-memory tree after cache IO",
     "abicheck.extract.headers.toolchain": "reads the tool identities the key already folds, to detect a toolchain change mid-run",
+    # Constants of the provenance module's other half, which annotates a
+    # finished snapshot; the file classification above reads neither.
+    "abicheck.model.castxml_source_contract": "names the snapshot table of template patterns",
+    "abicheck.model.vocabulary": "names the origins a snapshot's declarations get",
     "abicheck.storage.atomic_file": "byte-faithful atomic publish of the text the backend already shaped",
 }
 

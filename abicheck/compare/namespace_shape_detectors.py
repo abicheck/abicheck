@@ -20,7 +20,10 @@ from ..model.evidence_status import ReachabilityState
 from ..model.source_contract_evidence import (
     public_reachability,
 )
-from ..model.surface_facts import in_source_declaration_index
+from ..model.surface_facts import (
+    in_source_declaration_index,
+    is_export_confirmed_absent,
+)
 from .qualified_name_normalization import (
     segments as _segments,
     version_strip_segments as _version_strip_segments,
@@ -199,8 +202,16 @@ def detect_inline_namespace_version_bump(
     The detector matches old and new declarations by the *version-
     stripped* qualified name. If both sides have versioned segments AND
     the integer suffix changed, emit one finding per moved declaration.
+
+    Nothing moved for an old consumer when the new side still declares every
+    old name: the library added a version beside the one in use. A lost export
+    of such a name is ``FUNC_VISIBILITY_CHANGED``'s finding. A function that the
+    old library confirmed it never exported is not reported either: each consumer
+    compiled its own copy, and its source break is ``INLINE_FUNCTION_REMOVED``.
     """
-    old_idx = _index_versioned(_collect_versioned_entries(old))
+    if not _index_versioned(_collect_versioned_entries(old)):
+        return []  # no versioned name, so no export to look up
+    old_idx = _index_versioned(_collect_versioned_entries(old, exported=True))
     new_idx = _index_versioned(_collect_versioned_entries(new))
     return _emit_version_bumps(old_idx, new_idx)
 
@@ -224,7 +235,9 @@ def _index_versioned(
     return out
 
 
-def _collect_versioned_entries(snap: AbiSnapshot) -> list[tuple[str, bool, str]]:
+def _collect_versioned_entries(
+    snap: AbiSnapshot, *, exported: bool = False
+) -> list[tuple[str, bool, str]]:
     """Return ``[(qualified_name, is_reliably_public), …]`` for *snap*.
 
     A function entry is reliably public because it was filtered to the
@@ -241,7 +254,11 @@ def _collect_versioned_entries(snap: AbiSnapshot) -> list[tuple[str, bool, str]]
     demangled = _batch_demangle_public(snap)
     items: list[tuple[str, bool, str]] = []
     for f in snap.declarations.functions:
-        if not in_source_declaration_index(f):
+        # A C function's symbol holds no namespace, so the version is no part
+        # of what an old client binds to.
+        if f.is_extern_c or not in_source_declaration_index(f):
+            continue
+        if exported and is_export_confirmed_absent(f):
             continue
         qname = _qualified_function_name(f.name, f.mangled, demangled)
         if qname:
@@ -263,14 +280,14 @@ def _emit_version_bumps(
             continue
         old_versions = {v for _, v, _, _ in old_list}
         new_versions = {v for _, v, _, _ in new_list}
-        if old_versions == new_versions:
+        # A version kept beside its successor still serves its old clients;
+        # only a version that is gone was replaced.
+        gone = [entry for entry in old_list if entry[1] not in new_versions]
+        if not gone or max(new_versions) <= max(old_versions):
             continue
-        if max(new_versions) <= max(old_versions):
-            continue
-        if {q for q, *_ in old_list} <= {q for q, *_ in new_list}:
-            continue  # added beside the old version, which callers still have
-        old_q = old_list[0][0]
-        new_q = new_list[0][0]
+        old_entry = max(gone, key=lambda entry: entry[1])
+        new_entry = max(new_list, key=lambda entry: entry[1])
+        old_q, new_q = old_entry[0], new_entry[0]
         # `_collect_versioned_entries` marks a function entry reliably
         # public (source-declaration filter) and a type entry reliably
         # public only when its origin is ScopeOrigin.PUBLIC_HEADER (Codex
@@ -283,10 +300,10 @@ def _emit_version_bumps(
         # snapshots (a type moved out of the scoped header set, or the flag
         # only covers one side), so requiring both sides publicly-tagged
         # let a genuine old-consumer break stay untagged and suppressible.
-        subject_is_public = old_list[0][2] or new_list[0][2]
+        subject_is_public = old_entry[2] or new_entry[2]
         # Polymorphic: the pooled index holds functions and record types
         # alike; unstated when the two sides disagree.
-        entities = {old_list[0][3], new_list[0][3]}
+        entities = {old_entry[3], new_entry[3]}
         changes.append(
             make_change(
                 ChangeKind.INLINE_NAMESPACE_VERSION_BUMPED,

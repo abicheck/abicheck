@@ -65,6 +65,7 @@ _STD = {
     "concept_constraint_added": "c++20",
     "concept_constraint_relaxed": "c++20",
     "constinit_lost_for_dynamic_initializer": "c++20",
+    "cxx_constexpr_became_consteval": "c++20",
     "func_exception_spec_widened": "c++11",
 }
 

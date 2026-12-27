@@ -1,8 +1,9 @@
 {
  "static_member/static_member_access_narrowed": {
-  "digest": "69d3f27ca6d3e269",
+  "digest": "65a2981cc5260a09",
   "instances": 49,
   "measured": [
+   "static_member/static_member_access_narrowed,bool,-,template_argument,namespace,macro,c++26",
    "static_member/static_member_access_narrowed,ref,-,callback_parameter,class_template,typedef,c++26",
    "static_member/static_member_access_narrowed,rref,-,callback_parameter,namespace,direct,c++11",
    "static_member/static_member_access_narrowed,array,-,pointee,namespace,direct,c++17"
@@ -10,10 +11,11 @@
   "open": {}
  },
  "static_member/static_member_added": {
-  "digest": "b1efa2c69591e1e6",
+  "digest": "aff021a629b3629c",
   "instances": 49,
   "measured": [
-   "static_member/static_member_added,ullong,-,plain,global,using,c++23"
+   "static_member/static_member_added,ullong,-,plain,global,using,c++23",
+   "static_member/static_member_added,bool,-,template_argument,namespace,macro,c++26"
   ],
   "open": {}
  },
@@ -26,11 +28,12 @@
   "open": {}
  },
  "static_member/static_member_cv_change": {
-  "digest": "370fed377d689b4c",
+  "digest": "fa4616a6721bd941",
   "instances": 46,
   "measured": [
    "static_member/static_member_cv_change,-,static_member_became_const,-,inline_namespace,-,c++17",
    "static_member/static_member_cv_change,uchar,-,template_argument,inline_namespace,using,c++14",
+   "static_member/static_member_cv_change,bool,-,plain,namespace,macro,c++26",
    "static_member/static_member_cv_change,enum,-,template_argument,inline_namespace,elaborated,c++23",
    "static_member/static_member_cv_change,fnptr,-,pointee,class_template,typedef,c++26"
   ],
@@ -45,10 +48,11 @@
   "open": {}
  },
  "static_member/static_member_removed": {
-  "digest": "4dab4e6bd8c6eaa3",
+  "digest": "9e181d79c12a4bb2",
   "instances": 49,
   "measured": [
    "static_member/static_member_removed,-,static_member_dropped,-,global,-,c++11",
+   "static_member/static_member_removed,bool,-,template_argument,namespace,macro,c++26",
    "static_member/static_member_removed,char16,-,callback_parameter,class_template,using,c++11",
    "static_member/static_member_removed,vector,-,pointee,namespace,typedef,c++20",
    "static_member/static_member_removed,ptr_void,-,pointee,inline_namespace,direct,c++20",
@@ -59,9 +63,10 @@
   "open": {}
  },
  "static_member/static_member_retyped": {
-  "digest": "c78bc0ee9af81028",
+  "digest": "c8efbf6658bc9a1c",
   "instances": 49,
   "measured": [
+   "static_member/static_member_retyped,bool,int,template_argument,namespace,macro,c++26",
    "static_member/static_member_retyped,ptr_void,ptr,pointee,inline_namespace,direct,c++20"
   ],
   "open": {}

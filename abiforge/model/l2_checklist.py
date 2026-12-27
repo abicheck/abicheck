@@ -28,7 +28,7 @@ class Target:
 # One witness per obligation. A witness may discharge several obligations.
 REGISTRY = {
     "ARRAY_COOKIE_CHANGED": Target("cxx_names", "array_delete_takes_size", "NmCk"),
-    "ABI_TAG_CHANGED": Target("cxx_more", "abi_tag_added", "tagf"),
+    "ABI_TAG_CHANGED": Target("cxx_more", "abi_tag_added", "_Z4tagfi"),
     "ATOMIC_QUALIFIER_CHANGED": Target("c_elf", "field_became_atomic", "flags"),
     "BASE_CLASS_OFFSET_CHANGED": Target("cxx_more", "bases_reordered", "MI"),
     "BASE_CLASS_POSITION_CHANGED": Target("cxx_more", "bases_reordered", "MI"),
@@ -122,6 +122,7 @@ REGISTRY = {
         "c_elf_alt", "returned_struct_grew_past_registers", "pair2"
     ),
     "SYMBOL_MOVED_VERSION_NODE": Target("c_elf", "symbol_moved_version_node", "wget"),
+    "SYMBOL_REBOUND": Target("c_common", "c_asm_labels_swapped", "cm_c_asm_labels_one"),
     "SYMBOL_RENAMED_BATCH": Target(
         "c_elf", "symbols_prefixed_batch", "batch_rename:mylib_*"
     ),

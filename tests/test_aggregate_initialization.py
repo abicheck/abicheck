@@ -662,3 +662,78 @@ def test_only_a_class_that_was_an_aggregate_lost_it(
     added = Function(name="S", mangled="_ZN1SC1Ev", return_type="void")
     found = [c.symbol for c in lost_aggregate_initialization(side(), side(added))]
     assert bool(found) is reported
+
+
+#: What a private member keeps the class from being: only ``C x;`` is at stake.
+_CONSTRUCTOR_TEMPLATES = (
+    "template <class... A> {0}(A...) {{}}",
+    "template <class U, class... A> {0}(U, A...) {{}}",
+    "template <class U = int> {0}(U = U()) {{}}",
+    "template <class U> {0}(U) {{}}",
+)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_a_constructor_template_can_serve_a_caller_without_values(
+    tmp_path: Path, backend: str
+) -> None:
+    """Oracle: g++ on ``C x;`` for a class, a class template and an instance."""
+    from abicheck.dumper import dump
+
+    if not shutil.which(backend):
+        pytest.skip(f"{backend} not found")
+    shapes = (
+        "struct {0} {{ {1} private: int a; }};",
+        "template <class T> struct {0} {{ {1} private: T a; }};",
+        "template <class T> struct {0} {{ {1} private: T a; }};"
+        " extern template struct {0}<int>;",
+    )
+    cases = [
+        (f"C{i}{j}", shape, constructor, "<int>" if i else "")
+        for i, shape in enumerate(shapes)
+        for j, constructor in enumerate(_CONSTRUCTOR_TEMPLATES)
+    ]
+    sides, accepted = [], []
+    for side in (0, 1):
+        root = tmp_path / str(side)
+        root.mkdir()
+        header = root / "api.h"
+        text = [
+            shape.format(name, constructor.format(name) if side else "")
+            for name, shape, constructor, _ in cases
+        ]
+        header.write_text("\n".join(["#pragma once", *text, "int f();"]))
+        (root / "api.cpp").write_text('#include "api.h"\nint f() { return 0; }\n')
+        library = ["g++", "-std=c++17", "-shared", "-fPIC", "-o", "liba.so", "api.cpp"]
+        subprocess.run(library, cwd=root, check=True)
+        ok = set()
+        for name, _, _, arguments in cases:
+            code = f'#include "api.h"\n{name}{arguments} x;\n'
+            command = ["g++", "-std=c++17", "-fsyntax-only", "-I", str(root)]
+            done = subprocess.run(
+                [*command, "-xc++", "-"], input=code.encode(), capture_output=True
+            )
+            if done.returncode == 0:
+                ok.add(name)
+        accepted.append(ok)
+        sides.append(
+            dump(
+                root / "liba.so",
+                headers=[header],
+                public_headers=[header],
+                version=str(side),
+                header_backend=backend,
+                gcc_options="-std=c++17",
+            )
+        )
+    lost = accepted[0] - accepted[1]
+    assert lost == {f"C{i}{j}" for i in range(3) for j in (1, 3)}
+    changes = compare(*sides).changes
+    reported = {
+        name
+        for name, *_ in cases
+        for change in changes
+        if change.kind is ChangeKind.INLINE_FUNCTION_REMOVED and name in change.symbol
+    }
+    assert reported == lost

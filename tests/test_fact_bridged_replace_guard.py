@@ -64,8 +64,13 @@ _BRIDGED_FIELDS: frozenset[str] = frozenset(
 #: call is safe -- a reviewed claim, not a mute button, and the stale-entry
 #: test below deletes it the moment the call site goes away.
 _NAMED_CALL_ALLOWLIST: dict[tuple[str, str, str], str] = {
-    ("abicheck/dwarf_snapshot.py", "_flatten_anonymous_member", "access"): (
-        "Receiver is a TypeField; only Variable.access is bridged."
+    (
+        "abicheck/buildsource/type_graph_template_params.py",
+        "without_parameters",
+        "kind",
+    ): "Receiver is a TypeEdge; only Param.kind is bridged.",
+    ("abicheck/extract/headers/clang/source_scopes.py", "body", "access"): (
+        "Receiver is a _Place; only Variable.access is bridged."
     ),
     ("abicheck/tu_merge.py", "_merge_functions", "default"): (
         "Receiver is a Param; only TypeField.default is bridged."

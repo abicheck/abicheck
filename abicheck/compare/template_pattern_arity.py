@@ -23,12 +23,15 @@ ADR-085 D1) are the only witness of how many arguments a use must spell.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from abicheck.compare.qualified_name_normalization import strip_inline_abi_namespaces
+from abicheck.compare.template_default_evidence import heads_modelled
 from abicheck.compare.template_surface import (
     qualified_name_lookup,
     reconciled_public_functions,
@@ -50,7 +53,9 @@ from abicheck.model.source_name_table import (
     family_rows,
     mandatory_parameters,
 )
+from abicheck.model.stdlib_surface import stdlib_namespaces_excluded
 from abicheck.model.vocabulary import ScopeOrigin
+from abicheck.name_classification import STDLIB_TYPE_NAMESPACE_PREFIXES
 
 if TYPE_CHECKING:
     from abicheck.model import AbiSnapshot, Function, RecordType
@@ -124,6 +129,9 @@ class ArityObservations:
     )
     # Which declaration kinds ("function"/"type") contributed each identity.
     sources: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
+    # Whether the public headers' template heads were recorded: then a stem's
+    # own declaration answers, and what one use spells is no evidence.
+    heads_known: bool = False
     is_public: ContractEvidenceByName = field(default_factory=ContractEvidenceByName)
 
     def add(self, stem: str, kind: ArityEvidence, arity: int, source: str) -> None:
@@ -150,7 +158,8 @@ def collect_arity_observations(
     snap: AbiSnapshot, funcs: list[Function]
 ) -> ArityObservations:
     """Every template arity *snap* witnesses, keyed by qualified template stem."""
-    obs = ArityObservations()
+    obs = ArityObservations(heads_known=heads_modelled(snap))
+    exclude_stdlib = stdlib_namespaces_excluded(snap, snap)
     required = _required_parameters(snap)
     name_of, hdr = qualified_name_lookup(snap), bool(snap.from_headers)
     for f in funcs:
@@ -159,6 +168,8 @@ def collect_arity_observations(
         if arity is None:
             continue
         stem = strip_template_args(qname)
+        if exclude_stdlib and stem.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES):
+            continue
         owner = qname.partition("<")[0]
         if owner != stem and owner in required:
             continue  # the arguments are its class's, whose list is known
@@ -182,6 +193,10 @@ def collect_arity_observations(
         if arity is None:
             continue
         stem = strip_template_args(ident)
+        if t.origin is ScopeOrigin.SYSTEM_HEADER or (
+            exclude_stdlib and stem.startswith(STDLIB_TYPE_NAMESPACE_PREFIXES)
+        ):
+            continue  # a dependency's template is not this library's to change
         obs.add(stem, kind, arity, "type")
         if t.origin == ScopeOrigin.PUBLIC_HEADER:
             obs.is_public.confirm(stem)
@@ -208,7 +223,11 @@ def comparable_min_arities(
     sides recorded, or ``None`` when the sides share none (unknown, not a break).
 
     A pattern's mandatory count is preferred: a growing instantiation minimum
-    can also mean only that the library stopped exporting its smallest use.
+    can also mean only that the library stopped exporting its smallest use. When
+    the old side already had an instantiation with the new minimum's arity,
+    that is what happened (a variadic ``tuple<int>`` beside ``tuple<int, int>``),
+    so the counts show no added parameter. It is not read at all when both
+    sides recorded their template heads (*heads_known*).
     """
     old_kinds, new_kinds = old.arities.get(stem, {}), new.arities.get(stem, {})
     for kind in (
@@ -216,9 +235,22 @@ def comparable_min_arities(
         ArityEvidence.PATTERN,
         ArityEvidence.INSTANTIATION,
     ):
+        if old.heads_known and new.heads_known and kind is ArityEvidence.INSTANTIATION:
+            break
         if old_kinds.get(kind) and new_kinds.get(kind):
-            return kind, min(old_kinds[kind]), min(new_kinds[kind])
+            new_min = min(new_kinds[kind])
+            if kind is ArityEvidence.INSTANTIATION and new_min in old_kinds[kind]:
+                return None
+            return kind, min(old_kinds[kind]), new_min
     return None
+
+
+def _takes_a_pack(stem: str, sides: Iterable[Iterable[Function]]) -> bool:
+    """Whether a symbol shows that *stem* takes a parameter pack (``J...E``), so
+    the arguments one use writes count no parameters."""
+    leaf = stem.rpartition("::")[2]
+    pack = re.compile(rf"(?<!\d){len(leaf)}{re.escape(leaf)}I[a-z]*J")
+    return any(pack.search(f.mangled or "") for side in sides for f in side)
 
 
 def detect_mandatory_template_param_added(
@@ -252,6 +284,10 @@ def detect_mandatory_template_param_added(
         if new_min <= old_min or (
             kind is ArityEvidence.INSTANTIATION
             and strip_inline_abi_namespaces(stem) in elided
+        ):
+            continue
+        if kind is ArityEvidence.INSTANTIATION and _takes_a_pack(
+            stem, (reconciled_old, reconciled_new)
         ):
             continue
         # ADR-044 D1 / ADR-084: public only with header/source evidence.

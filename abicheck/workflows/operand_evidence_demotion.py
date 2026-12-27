@@ -32,6 +32,10 @@ the operands' own evidence cannot establish:
   (``policy.stack_canary_provenance``);
 * an address-derived object alignment drop that no declared requirement on
   the old side supports (``policy.address_alignment_bound``);
+* a changed private member that, by debug info alone, only the library's code
+  can use (``policy.debug_only_members``);
+* a changed signature that debug info states for another name of the same code
+  (``policy.alias_signatures``);
 * a changed export policy whose resulting export tables were both read and
   compared (``policy.export_policy_evidence``).
 """
@@ -41,7 +45,9 @@ from __future__ import annotations
 from ..model.change import Change
 from ..model.snapshot import AbiSnapshot
 from ..policy.address_alignment_bound import bound_address_alignment_reductions
+from ..policy.alias_signatures import qualify_alias_signatures
 from ..policy.castxml_return_evidence import qualify_castxml_return_spelling
+from ..policy.debug_only_members import qualify_private_members
 from ..policy.export_policy_evidence import settle_export_policy_changes
 from ..policy.header_function_changes import qualify_header_function_changes
 from ..policy.partial_export_read import demote_unestablished_export_removals
@@ -63,6 +69,8 @@ def demote_operand_evidence_gaps(
     demote_unestablished_export_removals(changes, new)
     qualify_stack_canary_removal(changes, old, new)
     bound_address_alignment_reductions(changes, old)
+    qualify_private_members(changes, old, new)
+    qualify_alias_signatures(changes, old, new)
     settle_export_policy_changes(changes, old, new)
     from ..buildsource.export_accounting import toolchain_runtime_name_predicate
 

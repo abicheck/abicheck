@@ -11,8 +11,8 @@ import struct
 import subprocess
 import tempfile
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from collections.abc import Callable, Container, Iterator
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -21,6 +21,12 @@ from ... import cache_dep_manifest
 from ..ast_config import clang_aggregate_text
 from .ast_inner import ast_inner
 from .integer_literal_value import initialized_int_value
+from .integral_constant_probe import (
+    NOT_CONSTANT,
+    integral_probe_declaration,
+    integral_value,
+    probed_constants,
+)
 from .string_literal_bytes import initialized_string_bytes
 
 VALUES_KEY = "_abicheck_resolved_literal_values"
@@ -47,6 +53,8 @@ class _Probe:
     path: tuple[str, ...]
     floating: bool = False
     indices: range | None = None
+    #: The companion enumerator of an integral constant's probe.
+    state: str | None = None
 
 
 def _declarations(
@@ -67,27 +75,6 @@ def _declarations(
 
 def _type(node: Node) -> str:
     return str(node.get("type", {}).get("qualType", ""))
-
-
-def _is_cooked_floating(node: Node) -> bool:
-    if node.get("constexpr") is not True or _type(node) != "const int":
-        return False
-    parts = ast_inner(node)
-    expr = parts[0] if len(parts) == 1 else None
-    if isinstance(expr, dict) and expr.get("kind") == "ConstantExpr":
-        parts = ast_inner(expr)
-        expr = parts[0] if len(parts) == 1 else None
-    if not isinstance(expr, dict) or expr.get("kind") != "UserDefinedLiteral":
-        return False
-    parts = ast_inner(expr)
-    if len(parts) != 2 or not all(isinstance(part, dict) for part in parts):
-        return False
-    callee, argument = parts
-    return (
-        _type(callee) == "int (*)(long double)"
-        and argument.get("kind") == "FloatingLiteral"
-        and _type(argument) == "long double"
-    )
 
 
 def _is_builtin_floating(node: Node) -> bool:
@@ -126,7 +113,9 @@ def _byte_array_extent(node: Node) -> int | None:
     return extent if extent <= _MAX_BYTE_ARRAY_EXTENT else None
 
 
-def _probe_declaration(name: str, probe: _Probe) -> str:
+def _probe_declaration(name: str, probe: _Probe, *, cxx: bool) -> str:
+    if probe.state is not None:
+        return integral_probe_declaration(name, probe.state, probe.path, cxx=cxx)
     guard = " && ".join(f"!defined({part})" for part in probe.path)
     underlying = "int"
     expr = "::" + "::".join(probe.path)
@@ -142,16 +131,21 @@ def _probe_declaration(name: str, probe: _Probe) -> str:
     elif probe.floating:
         guard += " && " + _BINARY64_GUARD
         underlying = "unsigned long long"
-        # A quiet NaN marks a target with a nonstandard bit ordering.
+        if not cxx:
+            expr = "::".join(probe.path)
+        # A quiet NaN marks a target with a nonstandard bit ordering, a
+        # run-time initializer, and a value that no double holds.
         expr = (
-            f"__builtin_bit_cast({underlying}, 1.0) == 0x3ff0000000000000ULL"
-            f" ? __builtin_bit_cast({underlying}, static_cast<double>({expr}))"
-            " : 0x7ff8000000000000ULL"
+            f"__builtin_constant_p({expr}) ? "
+            f"(__builtin_bit_cast({underlying}, 1.0) == 0x3ff0000000000000ULL"
+            f" && (long double)(double)({expr}) == (long double)({expr})"
+            f" ? __builtin_bit_cast({underlying}, (double)({expr}))"
+            " : 0x7ff8000000000000ULL) : 0x7ff8000000000000ULL"
         )
     return f"#if {guard}\nenum : {underlying} {{ {name} = {expr} }};\n#endif\n"
 
 
-def _read_values(text: str, probes: dict[str, _Probe]) -> dict[str, int]:
+def _read_values(text: str, probes: Container[str]) -> dict[str, int]:
     observed: dict[str, int] = {}
     decoder = json.JSONDecoder()
     offset = 0
@@ -162,7 +156,8 @@ def _read_values(text: str, probes: dict[str, _Probe]) -> dict[str, int]:
         name = node.get("name")
         children = ast_inner(node)
         if (
-            name not in probes
+            not isinstance(name, str)
+            or name not in probes
             or len(children) != 1
             or not isinstance(children[0], dict)
         ):
@@ -179,14 +174,19 @@ def _read_values(text: str, probes: dict[str, _Probe]) -> dict[str, int]:
 
 
 def _resolve_values(text: str, probes: dict[str, _Probe]) -> dict[str, LiteralValue]:
-    words = _read_values(text, probes)
+    states = {probe.state for probe in probes.values() if probe.state is not None}
+    words = _read_values(text, probes.keys() | states)
     observed: dict[str, LiteralValue] = {}
     arrays: dict[str, bytearray] = defaultdict(bytearray)
     incomplete: set[str] = set()
     for name, probe in probes.items():
         value = words.get(name)
         path = "::".join(probe.path)
-        if probe.indices is not None:
+        if probe.state is not None:
+            integer = integral_value(value, words.get(probe.state, NOT_CONSTANT))
+            if integer is not None:
+                observed[path] = integer
+        elif probe.indices is not None:
             size = len(probe.indices)
             if value is None or not 0 <= value < 1 << (size * 8):
                 incomplete.add(path)
@@ -211,19 +211,52 @@ def record_literal_values(
     command: Callable[[Path], list[str]],
     run_ast: Callable[..., subprocess.CompletedProcess[str]],
     manifest: cache_dep_manifest.DepManifest,
+    *,
+    cxx: bool = True,
 ) -> None:
     """Collect values in one unchanged-target JSON pass over the same headers.
 
-    The compiler returns integer, exact promoted floating-point bits or packed
+    The compiler returns integers, exact promoted floating-point bits or packed
     array elements as JSON ConstantExprs. Names must identify exactly one
     original VarDecl. A byte array is published only when all its words resolve.
+    A C header gets the integral and floating values only.
     """
     if not isinstance(root, dict):
         return  # The graph-only acquisition can return a derived-cache sentinel.
-    declarations = list(_declarations(root))
-    seen = Counter(path for path, _ in declarations)
     probes: list[_Probe] = []
     observed: dict[str, LiteralValue] = {}
+    if cxx:
+        _literal_probes(root, probes, observed)
+    literals = len(probes)
+    known = {probe.path for probe in probes}
+    integral, floating = probed_constants(root)
+    probes.extend(
+        _Probe(path, state="") for path in integral if "::".join(path) not in observed
+    )
+    probes.extend(_Probe(path, floating=True) for path in floating if path not in known)
+    if observed:
+        root[VALUES_KEY] = observed
+    while probes:
+        try:
+            observed.update(
+                _run_probes(probes, headers, command, run_ast, manifest, cxx=cxx)
+            )
+            root[VALUES_KEY] = observed
+            return
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            cache_dep_manifest.note_uncacheable()
+            log.debug("Literal constant probe unavailable: %s", exc)
+            if len(probes) == literals:
+                return
+            # One constant the probe cannot spell must not cost the others.
+            del probes[literals:]
+
+
+def _literal_probes(
+    root: Node, probes: list[_Probe], observed: dict[str, LiteralValue]
+) -> None:
+    declarations = list(_declarations(root))
+    seen = Counter(path for path, _ in declarations)
     for path, node in declarations:
         if seen[path] == 1:
             if (content := initialized_string_bytes(node)) is not None:
@@ -239,42 +272,46 @@ def record_literal_values(
                 )
             elif _is_builtin_floating(node):
                 probes.append(_Probe(path, floating=True))
-            elif _is_cooked_floating(node):
-                probes.append(_Probe(path))
-    if observed:
-        root[VALUES_KEY] = observed
-    if not probes:
-        return
+
+
+def _run_probes(
+    probes: list[_Probe],
+    headers: list[Path],
+    command: Callable[[Path], list[str]],
+    run_ast: Callable[..., subprocess.CompletedProcess[str]],
+    manifest: cache_dep_manifest.DepManifest,
+    *,
+    cxx: bool,
+) -> dict[str, LiteralValue]:
     prefix = f"__abicheck_literal_{uuid4().hex}_"
-    names = {f"{prefix}{index}": probe for index, probe in enumerate(probes)}
-    try:
-        with tempfile.TemporaryDirectory(prefix="abicheck-literal-") as work:
-            source = Path(work) / "probe.hpp"
-            source.write_text(
-                clang_aggregate_text(headers)
-                + "".join(
-                    _probe_declaration(name, probe) for name, probe in names.items()
-                ),
-                encoding="utf-8",
-            )
-            cmd = command(source)
-            cmd[-1:-1] = ["-Xclang", "-ast-dump-filter", "-Xclang", prefix]
-            outputs: list[Path] = []
-            try:
-                result = run_ast(cmd, timeout=120, on_created=outputs.append)
-                if result.returncode != 0 or not outputs:
-                    raise ValueError("Clang did not produce the literal constant AST")
-                if not cache_dep_manifest.verify(manifest):
-                    raise ValueError(
-                        "header inputs changed during the literal constant probe"
-                    )
-                observed.update(
-                    _resolve_values(outputs[-1].read_text(encoding="utf-8"), names)
+    names = {
+        f"{prefix}{index}": probe
+        if probe.state is None
+        else replace(probe, state=f"{prefix}{index}_state")
+        for index, probe in enumerate(probes)
+    }
+    with tempfile.TemporaryDirectory(prefix="abicheck-literal-") as work:
+        source = Path(work) / ("probe.hpp" if cxx else "probe.h")
+        source.write_text(
+            clang_aggregate_text(headers)
+            + "".join(
+                _probe_declaration(name, probe, cxx=cxx)
+                for name, probe in names.items()
+            ),
+            encoding="utf-8",
+        )
+        cmd = command(source)
+        cmd[-1:-1] = ["-Xclang", "-ast-dump-filter", "-Xclang", prefix]
+        outputs: list[Path] = []
+        try:
+            result = run_ast(cmd, timeout=120, on_created=outputs.append)
+            if result.returncode != 0 or not outputs:
+                raise ValueError("Clang did not produce the literal constant AST")
+            if not cache_dep_manifest.verify(manifest):
+                raise ValueError(
+                    "header inputs changed during the literal constant probe"
                 )
-                root[VALUES_KEY] = observed
-            finally:
-                for output in outputs:
-                    output.unlink(missing_ok=True)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        cache_dep_manifest.note_uncacheable()
-        log.debug("Literal constant probe unavailable: %s", exc)
+            return _resolve_values(outputs[-1].read_text(encoding="utf-8"), names)
+        finally:
+            for output in outputs:
+                output.unlink(missing_ok=True)

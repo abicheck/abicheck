@@ -240,7 +240,8 @@ def test_lost_opaqueness_is_reported_not_silently_demoted() -> None:
     # The layout change itself must NOT have been silently demoted.
     layout = next(c for c in changes if c.kind == ChangeKind.TYPE_SIZE_CHANGED)
     assert layout.effective_verdict is None
-    assert any(m["rule_id"] == "lost-opaque-invariant" for m in ledger)
+    entry = next(m for m in ledger if m["rule_id"] == "lost-opaque-invariant")
+    assert entry["new_category"] == "compatible_with_risk"
 
 
 def test_lost_opaqueness_survives_a_broad_unreachable_only_rule() -> None:
@@ -346,7 +347,16 @@ def test_lost_opaqueness_by_value_use() -> None:
     new = _opaque_snapshot(opaque=True, size=None, by_value=True)
     changes: list[Change] = []
     apply_pattern_verdicts(changes, old, new, evidence_tier=EvidenceTier.HEADER_AWARE)
-    assert any(c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN for c in changes)
+    broken = [c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN]
+    assert [c.effective_verdict for c in broken] == [None]  # the kind's BREAKING
+    # A visible definition does not excuse the value crossing.
+    visible = _opaque_snapshot(opaque=False, size=128, by_value=True)
+    changes = []
+    apply_pattern_verdicts(
+        changes, old, visible, evidence_tier=EvidenceTier.HEADER_AWARE
+    )
+    broken = [c for c in changes if c.kind == ChangeKind.OPAQUE_INVARIANT_BROKEN]
+    assert [c.effective_verdict for c in broken] == [None]
 
 
 def test_still_hidden_opaque_not_flagged() -> None:
@@ -642,6 +652,34 @@ def test_handle_token_change_emits_break() -> None:
     assert handle.reachability_kind is None
 
 
+@pytest.mark.parametrize(
+    ("old_rows", "new_rows", "reported"),
+    [
+        # The bare name stands for another class's member on each side.
+        ({"A": "Foo", "B": "Bar"}, {"A": "Foo", "B": "Bar"}, False),
+        ({"A": "Foo", "B": "Bar"}, {"A": "Foo", "C": "Bar"}, False),
+        # One of the declarations really names another type now.
+        ({"A": "Foo", "B": "Foo"}, {"A": "Foo", "B": "Bar"}, True),
+        # No qualified names: the bare names are all there is.
+        ({}, {}, True),
+    ],
+)
+def test_a_handle_is_compared_with_its_own_declaration(
+    old_rows: dict[str, str], new_rows: dict[str, str], reported: bool
+) -> None:
+    sides = []
+    for target, rows in (("Foo", old_rows), ("Bar", new_rows)):
+        side = _handle_snapshot(f"struct {target} *")
+        side.declarations.typedefs_qualified.update(
+            {f"{owner}::my_handle_t": f"struct {t} *" for owner, t in rows.items()}
+        )
+        sides.append(side)
+    changes: list[Change] = []
+    apply_pattern_verdicts(changes, *sides, evidence_tier=EvidenceTier.HEADER_AWARE)
+    found = any(c.kind == ChangeKind.HANDLE_TYPE_CHANGED for c in changes)
+    assert found is reported
+
+
 def test_builtin_pointer_typedef_is_not_a_handle() -> None:
     # Codex P2: typedef int *ptr_t is a pointer to a builtin, NOT an opaque
     # handle token. A width change int* -> long* must not emit handle_type_changed.
@@ -896,3 +934,34 @@ def test_cross_output_completeness_for_demoted_finding() -> None:
         "type_size_changed" not in xml
         or "<failure" not in xml.split("type_size_changed")[1][:200]
     )
+
+
+@pytest.mark.parametrize(
+    ("old_names", "new_names", "expected"),
+    [
+        # Another class's typedef took the bare name; no typedef changed.
+        ({"A::H": "_A *"}, {"A::H": "_A *", "B::H": "_B *"}, False),
+        ({"A::H": "_A *"}, {"B::H": "_B *"}, False),
+        ({"A::H": "_A *"}, {"A::H": "_B *"}, True),
+        ({"A::H": "_A *", "C::H": "_B *"}, {"A::H": "_B *", "C::H": "_B *"}, True),
+        # A side with no qualified names keeps the bare comparison.
+        ({}, {"A::H": "_B *"}, True),
+        ({"A::H": "_A *"}, {}, True),
+    ],
+)
+def test_a_handle_changes_only_when_one_typedef_does(
+    old_names: dict[str, str], new_names: dict[str, str], expected: bool
+) -> None:
+    sides = []
+    for target, names in (("_A *", old_names), ("_B *", new_names)):
+        side = _handle_snapshot(target)
+        (alias,) = side.declarations.typedefs
+        side.declarations.typedefs_qualified.clear()
+        side.declarations.typedefs_qualified.update(
+            {k.replace("H", alias): v for k, v in names.items()}
+        )
+        sides.append(side)
+    changes: list[Change] = []
+    apply_pattern_verdicts(changes, *sides, evidence_tier=EvidenceTier.HEADER_AWARE)
+    found = any(c.kind == ChangeKind.HANDLE_TYPE_CHANGED for c in changes)
+    assert found is expected

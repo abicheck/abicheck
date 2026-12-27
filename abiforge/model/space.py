@@ -44,6 +44,7 @@ order) is not in the denominator at all.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass
@@ -55,9 +56,14 @@ from abiforge.model import edit_model as _model
 from abiforge.model.api_basis import FAMILIES as API_FAMILIES
 from abiforge.model.api_names_seed import CONSTRUCTS as API_NAME_CONSTRUCTS
 from abiforge.model.binary_facts_seed import CONSTRUCTS as BINARY_FACT_CONSTRUCTS
+from abiforge.model.common_seeds import (
+    CONSTRUCTS as COMMON_CONSTRUCTS,
+    GATES as COMMON_GATES,
+)
 from abiforge.model.config import (
     EVIDENCE,
     FAMILIES,
+    FEATURES,
     HEADER_BACKENDS,
     STANDARDS,
     Config,
@@ -150,6 +156,7 @@ FEATURE_STANDARDS: dict[str, tuple[StdRange, ...]] = {
         ),
     ),
     "concepts": (StdRange("c++", "c++20", "P0734R0 (concepts), [temp.concept]"),),
+    "coroutines": (StdRange("c++", "c++20", "P0912R5, [dcl.fct.def.coroutine]"),),
     "no_unique_address": (
         StdRange(
             "c++", "c++20", "P0840R2 ([[no_unique_address]]), [dcl.attr.nouniqueaddr]"
@@ -232,6 +239,10 @@ CONSTRUCTS: tuple[Construct, ...] = (
     Construct("anonymous_member", _BOTH),
     Construct("forward_declaration", _BOTH),
     Construct("attribute", _BOTH),
+    # A type whose promise makes a function a coroutine, and an awaitable.
+    Construct("coroutine", _CXX, "coroutines"),
+    # What a header file offers beside its own declarations.
+    Construct("header_file", _BOTH),
 )
 CONSTRUCT_BY_NAME: dict[str, Construct] = {c.name: c for c in CONSTRUCTS}
 
@@ -239,7 +250,6 @@ CONSTRUCT_BY_NAME: dict[str, Construct] = {c.name: c for c in CONSTRUCTS}
 # map cannot place fails ``test_edit_corpus_space`` (a new seed role must say
 # what it is).
 ROLE_CONSTRUCT: dict[str, str] = {
-    "x.callback": "function",
     "struct": "struct",
     "enum.color": "enum",
     "enum.mode": "enum_class",
@@ -382,6 +392,9 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "life.base_dtor": "function",
     "life.complete_dtor": "function",
     "tm": "template",
+    # cxx_callback (abiforge.model.callback_seed)
+    "cb.overload": "function",
+    "cb.wrap": "inline_function",
     # cxx_names (abiforge.operators.api_names)
     "nm": "function",
     **API_NAME_CONSTRUCTS,
@@ -390,16 +403,24 @@ ROLE_CONSTRUCT: dict[str, str] = {
     "bt": "struct",
     "sm": "function",
     **BINARY_FACT_CONSTRUCTS,
+    # c_common, c_versions, cxx_common, cxx_common_std,
+    # cxx_common_body (abiforge.operators.common)
+    **COMMON_CONSTRUCTS,
     # The API basis seeds (abiforge.model.api_basis)
     **{
         family.role(name): fixture.construct
         for family in API_FAMILIES
         for name, fixture in family.fixtures.items()
     },
+    **{
+        family.file_role(name): fixture.construct
+        for family in API_FAMILIES
+        for name, fixture in family.fixtures.items()
+        if fixture.file
+    },
     # cxx_src (abiforge.operators.source_evidence)
     "src.macro": "header_constant",
     "src.inl": "inline_function",
-    "src.callback": "inline_function",
     "src.tmpl": "template",
     "src.vd": "class_virtual",
     "src": "function",
@@ -420,6 +441,7 @@ GATE_ROLES = frozenset(
         "alt.gate",
         "xa.gate",
         "src.gate",
+        "cb.gate",
         "tree.gate",
         "opq.gate",
         "bv.gate",
@@ -434,6 +456,7 @@ GATE_ROLES = frozenset(
         "bf.gate",
         "bt.gate",
         "sm.gate",
+        *COMMON_GATES,
     }
 )
 
@@ -747,6 +770,21 @@ def seed_constructs(seed: Seed, op: EditOp | None = None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(names))
 
 
+#: Containers whose node handling libstdc++ keeps in its own binary.
+_NODE_CONTAINER = re.compile(r"\bstd::(?:multi)?(?:map|set)\b|\bstd::list\b")
+
+
+def uses_containers(seed: Seed) -> bool:
+    """Whether *seed*'s own code uses a node-based standard container."""
+    return _spells(seed, _NODE_CONTAINER)
+
+
+def _spells(seed: Seed, pattern: re.Pattern[str]) -> bool:
+    texts = [*seed.header_template, *seed.source_template]
+    texts += [text for pair in seed.roles.values() for text in pair]
+    return any(pattern.search(text) for text in texts)
+
+
 def seed_flags_conflict(
     seed: Seed, flags: Flags, op: EditOp | None = None
 ) -> str | None:
@@ -764,6 +802,38 @@ def seed_flags_conflict(
             why = CONSTRUCT_CONFIG_CONFLICTS.get((con, cfg))
             if why is not None:
                 return why
+    if flags.pack is not None and uses_containers(seed):
+        return (
+            "-fpack-struct moves the members of a standard container's nodes, "
+            "which the installed libstdc++ links at their own offsets"
+        )
+    return None
+
+
+def consumer_conflict(
+    seed: Seed, config: Config, consumer: ResolvedConsumer, op: EditOp | None = None
+) -> str | None:
+    """Why *consumer* cannot use the library of *config* whatever the edit."""
+    ours, theirs = config.flags, consumer.flags
+    packed = ours.pack is not None or theirs.pack is not None
+    enums = _spells(seed, re.compile(r"\benum\b")) or any(
+        c.startswith("enum") for c in seed_constructs(seed, op)
+    )
+    if packed and enums and ours.short_enums != theirs.short_enums:
+        return (
+            "the library and the consumer give an enum different sizes, and "
+            "-fpack-struct leaves no padding to absorb the difference"
+        )
+    if (
+        theirs.bits == 32
+        and "coroutine" in seed_constructs(seed, op)
+        and min(config.std.year, consumer.std.year) >= FEATURES["coroutines"]["c++"]
+        and (config.producer.family == "gcc") != (consumer.toolchain.family == "gcc")
+    ):
+        return (
+            "gcc and clang place a coroutine's promise at different offsets of "
+            "its frame on i386"
+        )
     return None
 
 
@@ -873,6 +943,8 @@ __all__ = [
     "cell_points",
     "config_features",
     "seed_flags_conflict",
+    "consumer_conflict",
+    "uses_containers",
     "seed_constructs",
     "coverage",
     "feasible_points",

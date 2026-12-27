@@ -74,10 +74,10 @@ _RULE_ROWS: tuple[tuple[str, str], ...] = (
     ("R2 C1 C2", "TRIVIALLY_COPYABLE_LOST VALUE_ABI_TRAIT_CHANGED"),
     # Inheritance and virtual dispatch
     (
-        "H1 H2 H4",
+        "H1 H2 H4 S1",
         "BASE_CLASS_OFFSET_CHANGED BASE_CLASS_POSITION_CHANGED TYPE_BASE_CHANGED",
     ),
-    ("H1 H3 H4", "BASE_CLASS_VIRTUAL_CHANGED"),
+    ("H1 H3 H4 S1", "BASE_CLASS_VIRTUAL_CHANGED"),
     ("H2", "TAIL_PADDING_REUSE_CHANGED"),
     ("H3 H4", "VIRTUAL_BASE_OFFSET_CHANGED"),
     ("L2 V1", "VIRTUAL_METHOD_ADDED VPTR_INTRODUCED"),
@@ -88,7 +88,7 @@ _RULE_ROWS: tuple[tuple[str, str], ...] = (
     ),
     ("V1", "FUNC_VIRTUAL_BECAME_PURE"),
     ("V2", "SECONDARY_VTABLE_GROUP_CHANGED"),
-    ("V2 V3", "VTABLE_THUNK_OFFSET_CHANGED VTABLE_THUNK_SET_CHANGED"),
+    ("V2 V3 S1", "VTABLE_THUNK_OFFSET_CHANGED VTABLE_THUNK_SET_CHANGED"),
     ("V3", "FUNC_RETURN_COVARIANT_NARROWED"),
     ("V4", "VTT_ENTRY_TARGET_CHANGED VTT_SLOT_COUNT_CHANGED"),
     # Names and binding
@@ -109,7 +109,7 @@ _RULE_ROWS: tuple[tuple[str, str], ...] = (
         " CONSUMER_REQUIRED_SYMBOL_REMOVED FUNC_DELETED FUNC_DELETED_DWARF"
         " FUNC_DELETED_ELF_FALLBACK FUNC_LIKELY_RENAMED FUNC_REMOVED"
         " FUNC_REMOVED_ELF_ONLY FUNC_VISIBILITY_CHANGED"
-        " INTERNAL_SYMBOL_REQUIRED_BY_PUBLIC_API SYMBOL_RENAMED_BATCH VAR_REMOVED"
+        " INTERNAL_SYMBOL_REQUIRED_BY_PUBLIC_API SYMBOL_REBOUND SYMBOL_RENAMED_BATCH VAR_REMOVED"
         " VAR_REMOVED_ELF_ONLY VAR_VISIBILITY_CHANGED",
     ),
     ("S1 D2", "SYMBOL_TYPE_CHANGED"),
@@ -219,6 +219,9 @@ _LOADER = re.compile(
     r"|error while loading shared libraries|runtime does not come first"
 )
 _LOADER_STEPS = frozenset({"load-image", "bind-symbol"})
+# Kinds whose symbol stays: the loader binds it without a word, to another
+# definition, so the failed step shows only in what the client computes.
+_BINDS_ANOTHER = frozenset({"SYMBOL_REBOUND"})
 
 
 def unexplained_failures(kinds: Iterable[str], signals: Iterable[str]) -> list[str]:
@@ -231,17 +234,17 @@ def unexplained_failures(kinds: Iterable[str], signals: Iterable[str]) -> list[s
     failed step. A report without breaking kinds declares nothing and is
     the verdict's business.
     """
+    kinds = frozenset(kinds)
     steps = {step for kind in kinds for step in consumer_operations(kind)}
     if not steps:
         return []
+    past_loader = steps if kinds & _BINDS_ANOTHER else steps - _LOADER_STEPS
     return [
         signal
         for signal in signals
         if signal.startswith("run ")
         and ": loader diagnostics" not in signal
-        and not (
-            steps & _LOADER_STEPS if _LOADER.search(signal) else steps - _LOADER_STEPS
-        )
+        and not (steps & _LOADER_STEPS if _LOADER.search(signal) else past_loader)
     ]
 
 

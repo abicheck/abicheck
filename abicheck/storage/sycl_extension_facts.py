@@ -130,7 +130,10 @@ def _kernel_arguments_codec(value: Any) -> list[dict[str, Any] | None]:
             return False
         if "format" in row and not isinstance(row["format"], str):
             return False
-        if "registered" in row and type(row["registered"]) is not bool:
+        if any(
+            key in row and type(row[key]) is not bool
+            for key in ("registered", "positions_observed")
+        ):
             return False
         arguments = row.get("arguments")
         return "arguments" in row and (

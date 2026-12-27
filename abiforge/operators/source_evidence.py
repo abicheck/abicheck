@@ -1,7 +1,7 @@
 """Edit operators only L4 source replay or the L5 source graph sees.
 
-Every edit here is made to the ``cxx_src`` seed and needs a ``sources``
-config (``Config.sources``): the checker is given each side's source tree,
+Every edit here is made to the ``cxx_src`` seed, or to ``cxx_callback`` for the
+``std::function`` wrapper, and needs a ``sources`` config (``Config.sources``): the checker is given each side's source tree,
 the way ``abicheck dump --sources`` takes it, and the harness's tree is
 exactly the one it compiled. The replay facts the edits rely on (macros,
 inline and template body fingerprints, call edges) come from a clang AST,
@@ -71,7 +71,7 @@ def _op(
     kw.setdefault("precondition", needs_clang_replay)
     return EditOp(
         name,
-        (role, "src.gate"),
+        (role, "cb.gate" if role.startswith("cb.") else "src.gate"),
         edit,
         why,
         expected=kinds,
@@ -145,7 +145,7 @@ SOURCE_EVIDENCE_OPERATORS: tuple[EditOp, ...] = (
     ),
     _op(
         "src_empty_callback_wrapped",
-        "src.callback",
+        "cb.wrap",
         "inline std::function<int()> src_wrap(std::function<int()> cb) "
         "{ return [cb] { return cb(); }; }",
         None,

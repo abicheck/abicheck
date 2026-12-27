@@ -49,6 +49,7 @@ about a typedef.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from functools import partial
 from typing import TYPE_CHECKING, Protocol
 
@@ -237,6 +238,7 @@ def diff_typedefs(
     exclude_stdlib_namespaces: bool,
     suppress_removed: bool,
     suppress_added: bool = False,
+    dependency_aliases: Collection[str] = frozenset(),
     is_non_abi_surface_type: _SurfacePredicate,
     lambda_call_kinds: tuple[dict[str, str] | None, dict[str, str] | None] = (
         None,
@@ -272,6 +274,7 @@ def diff_typedefs(
     hash-seed-dependent pairing) are closed by the occurrence-level
     bookkeeping ``compare.constants.diff_constants`` documents in full.
     A wholly new alias is ``TYPEDEF_ADDED`` (``compare.typedef_additions``).
+    *dependency_aliases* skip presence (``compare.dependency_presence``).
     """
     changes: list[Change] = []
     old_aliases = _aliases(old_index)
@@ -293,9 +296,8 @@ def diff_typedefs(
         bare_alias = alias.rsplit("::", 1)[-1]
         qualified_suffix = f" ({alias})" if alias != bare_alias else ""
         new_ids = new_aliases.get(alias)
-        if new_ids is None and suppress_removed:
-            # RD2-5: don't manufacture a phantom removal when the new side
-            # is stripped of type evidence entirely.
+        if new_ids is None and (suppress_removed or alias in dependency_aliases):
+            # Not a removal: a stripped side, or a dependency's alias unused now.
             continue
         if new_ids is None:
             if TYPEDEF_VERSION_STAMP.confirmed(alias, (alias, new_alias_keys)):
@@ -535,7 +537,7 @@ def diff_typedefs(
         changes.extend(
             added_typedef_changes(
                 old_aliases,
-                new_aliases,
+                {a: i for a, i in new_aliases.items() if a not in dependency_aliases},
                 underlying=partial(_underlying, new_index),
                 is_excluded=partial(
                     is_non_abi_surface_type,

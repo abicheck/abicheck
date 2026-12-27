@@ -8,7 +8,10 @@ import pytest
 
 from abiforge.run.callable_deduced_types import replay
 from abiforge.run.nested_callable_aliases import check_alias_replay
-from tests._callable_alias_reports import assert_callable_alias_reports
+from tests._callable_alias_reports import (
+    REFERENCE_AND_LEAN,
+    assert_callable_alias_reports,
+)
 
 
 def _require_toolchain(cc, backend, *, regcall=False):
@@ -23,7 +26,7 @@ def _require_toolchain(cc, backend, *, regcall=False):
 @pytest.mark.integration
 @pytest.mark.parametrize("backend", ["clang", "castxml"])
 @pytest.mark.parametrize("regcall", [False, True], ids=["decltype", "regcall"])
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_deduced_types_and_regcall_follow_the_compiler(
     tmp_path, backend, regcall, reduced
 ):

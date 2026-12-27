@@ -33,13 +33,11 @@ meets the fact without knowing it (:class:`ReaderSemantics`):
   wrong, so the name goes on the document-level ``must_understand`` list
   and the older reader refuses the document.
 
-``must_understand_when`` narrows a must-understand fact to the values that
-need it (ADR-079's ``complete`` export read needs no understanding; a
-``partial`` one does), so the common case costs an older reader nothing.
+``must_understand_when`` narrows a must-understand fact to the values that need
+it (ADR-079: a ``partial`` export read), so the rest cost an older reader nothing.
 
 This build *understands* exactly the names in :data:`EXTENSION_FACTS`
-(`wire_extensions.UNDERSTOOD_EXTENSIONS` is derived from it). The catalog
-is static, so what a reader understands is independent of import order.
+(`wire_extensions.UNDERSTOOD_EXTENSIONS` derives from it), in any import order.
 
 Writing and reading a fact on a snapshot is `extension_facts.py`. The
 global schema bump gate uses `snapshot_schema_versions.SCHEMA_BUMP_REASONS`.
@@ -57,10 +55,16 @@ from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPE
 from .castxml_source_contracts import CASTXML_SOURCE_CONTRACTS
 from .debug_extension_values import (
     DWARF_QUALIFIED_MEMBER_TYPES,
+    DWARF_VECTOR_PLACES,
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
 )
-from .elf_access_facts import ELF_RDI_LOAD32_OFFSETS, ELF_RTTI_ACCESS
+from .declared_language_linkage import DECLARED_LANGUAGE_LINKAGE
+from .elf_access_facts import (
+    ELF_RDI_LOAD32_OFFSETS,
+    ELF_RTTI_ACCESS,
+    ELF_RTTI_BASE_OFFSETS,
+)
 from .elf_object_alias_fact import (
     ELF_OBJECT_ALIAS_GROUPS,
     ELF_TLS_ALIAS_GROUPS,
@@ -69,6 +73,7 @@ from .elf_object_alias_fact import (
 )
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
 from .fact_payload_validation import validated_str_map
+from .function_specifier_facts import FINAL_MEMBER_FUNCTIONS, NOEXCEPT_UNOBSERVED
 from .lambda_extension_facts import LAMBDA_CALL_KINDS, LAMBDA_CALL_STATIC
 from .module_function_exports import MODULE_FUNCTION_EXPORTS
 from .module_reexports import MODULE_REEXPORTS
@@ -83,6 +88,7 @@ from .record_extension_values import (
     VARIABLE_EMBEDDED_AGGREGATES,
 )
 from .record_reexports import ENUM_USING_BINDINGS, PUBLIC_RECORD_REEXPORTS
+from .resolved_slot_types import RESOLVED_SLOT_TYPES
 from .standalone_module_facts import STANDALONE_MODULE_FACTS
 from .sycl_extension_facts import ELF_SYCL_FACTS
 
@@ -345,56 +351,6 @@ PACK_INDEX_CONSTANT_VALUES: ExtensionFact[dict[str, str]] = ExtensionFact(
     owner="ADR-062",
     encode=validated_str_map,
     decode=validated_str_map,
-)
-
-
-def _str_list(value: Any) -> list[str]:
-    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-        raise TypeError("expected a list of str")
-    return sorted(set(value))
-
-
-#: The functions whose ``noexcept`` exception specification the producer did
-#: not observe (``Function.is_noexcept_fact`` ``NOT_COLLECTED``, extractor
-#: generation 46): a castxml run whose clang join could not read a header that
-#: spells one. Their mangled names, written on the ``declarations`` section
-#: when there is at least one. Absent, every stored ``is_noexcept`` was
-#: observed. An older reader that ignores it reads those functions as not
-#: ``noexcept`` -- what a castxml snapshot always stored -- so it is optional.
-NOEXCEPT_UNOBSERVED: ExtensionFact[list[str]] = ExtensionFact(
-    name="abicheck.noexcept_unobserved",
-    section="declarations",
-    semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="every stored noexcept specification was observed",
-    owner="ADR-062",
-    encode=_str_list,
-    decode=_str_list,
-)
-
-
-def _final_member_functions(value: Any) -> dict[str, list[str]]:
-    """``{"final": [...], "unobserved": [...]}``: mangled names of
-    member functions declared ``final``, and of virtual ones whose specifier
-    was not read."""
-    if not isinstance(value, dict) or set(value) != {"final", "unobserved"}:
-        raise TypeError("expected a {'final', 'unobserved'} map")
-    return {k: _str_list(value[k]) for k in ("final", "unobserved")}
-
-
-#: The ``final`` virt-specifier of virtual member functions
-#: (``Function.is_final``). Written on the ``declarations`` section when a
-#: header backend read it for some virtual function: the ``final`` list is
-#: True, ``unobserved`` is not known, every other virtual function is False.
-#: Absent, no virtual function's specifier is known -- what an older reader
-#: concludes too, so it is optional.
-FINAL_MEMBER_FUNCTIONS: ExtensionFact[dict[str, list[str]]] = ExtensionFact(
-    name="abicheck.final_member_functions",
-    section="declarations",
-    semantics=ReaderSemantics.OPTIONAL,
-    absent_reads_as="no virtual member function's final specifier is known",
-    owner="ADR-062",
-    encode=_final_member_functions,
-    decode=_final_member_functions,
 )
 
 
@@ -702,9 +658,8 @@ def _std_reexport_map(value: Any) -> dict[str, str]:
 #: library name and the ``std::`` entity it names. Written on the
 #: ``declarations`` section whenever a header backend modelled them -- an
 #: empty map included, which says "none declared", unlike an absent fact.
-#: Absent (DWARF, no public-header set, an older snapshot) the re-exports are
-#: not modelled, so no re-export can be reported removed; an older reader
-#: that ignores it gives that same answer, so it is optional.
+#: Absent (DWARF, no public-header set, an older snapshot): not modelled, so none
+#: can be reported removed. An older reader answers the same, so it is optional.
 STD_REEXPORTS: ExtensionFact[dict[str, str]] = ExtensionFact(
     name="abicheck.std_reexports",
     section="declarations",
@@ -751,6 +706,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         ENUM_USING_BINDINGS,
         MODULE_REEXPORTS,
         PUBLIC_RECORD_REEXPORTS,
+        RESOLVED_SLOT_TYPES,
         CXX_CONCEPT_HEADER_SCAN,
         CASTXML_SOURCE_CONTRACTS,
         PUBLIC_MACRO_CONSTANTS,
@@ -764,6 +720,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         CLASS_TEMPLATE_DEFINED,
         ELF_RDI_LOAD32_OFFSETS,
         ELF_RTTI_ACCESS,
+        ELF_RTTI_BASE_OFFSETS,
         ELF_OBJECT_ALIAS_GROUPS,
         ELF_WEAK_OBJECT_ALIAS_GROUPS,
         ELF_VERSIONED_OBJECT_ALIAS_GROUPS,
@@ -777,6 +734,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         VARIABLE_EMBEDDED_AGGREGATES,
         LEGACY_BITFIELD_UNITS,
         DWARF_QUALIFIED_MEMBER_TYPES,
+        DWARF_VECTOR_PLACES,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         CALLBACK_NOEXCEPT_SPECS,
@@ -788,6 +746,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         RESOLVED_PACK_INDEX_PARAMETERS,
         RESOLVED_PACK_INDEX_RETURNS,
         MODULE_FUNCTION_EXPORTS,
+        DECLARED_LANGUAGE_LINKAGE,
         STD_REEXPORTS,
         TYPEDEF_ORIGINS,
     )

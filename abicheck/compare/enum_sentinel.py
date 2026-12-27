@@ -30,7 +30,20 @@ from ..model.name_heuristics import (
 # way. A member is a sentinel when its trailing tokens spell an end-of-list
 # marker. Matching whole tokens (never raw substrings) is what keeps ordinary
 # names like ``backend``, ``blast`` or ``maximum_size`` out.
-_SENTINEL_TAIL_TOKENS = frozenset({"last", "max", "count", "end", "sentinel", "num"})
+_SENTINEL_TAIL_TOKENS = frozenset(
+    {
+        "last",
+        "max",
+        "count",
+        "end",
+        "sentinel",
+        "num",
+        "nb",
+        "cnt",
+        "lastentry",
+        "lastone",
+    }
+)
 #: Two-token end markers whose second token alone is not a sentinel word
 #: (``dnnl_graph_op_last_symbol``, ``kind::LastSymbol``, ``FOO_MAX_VALUE``).
 _SENTINEL_TAIL_PAIRS = frozenset(
@@ -40,6 +53,8 @@ _SENTINEL_TAIL_PAIRS = frozenset(
         ("last", "value"),
         ("last", "item"),
         ("last", "enum"),
+        ("last", "one"),
+        ("last", "status"),
         ("max", "value"),
         ("max", "enum"),
         ("max", "entry"),
@@ -77,7 +92,7 @@ def is_sentinel_enum_member(member_name: str) -> bool:
     Recognises ``*_LAST``/``*_MAX``/``*_COUNT``/``*_END``/``*_NUM``/
     ``*_SENTINEL`` in any case convention (snake, UPPER, CamelCase, ``k``
     prefix), two-token tails such as ``*_last_symbol``/``LastSymbol``/
-    ``*_MAX_VALUE``, and a leading count marker (``NUM_FOOS``, ``kNumFoos``).
+    ``*_MAX_VALUE``, and a count marker (``NUM_FOOS``, ``kNumFoos``, ``FOO_N_BARS``).
     Only the *leaf* of a qualified name is considered.
 
     Shared by the enum-member detectors in ``diff_types`` (header/DWARF enums)
@@ -91,6 +106,9 @@ def is_sentinel_enum_member(member_name: str) -> bool:
     if tokens[-1] in _SENTINEL_TAIL_TOKENS:
         return True
     if len(tokens) >= 2 and (tokens[-2], tokens[-1]) in _SENTINEL_TAIL_PAIRS:
+        return True
+    # ``GDK_MEMORY_N_FORMATS``: how many formats there are.
+    if len(tokens) >= 3 and tokens[-2] == "n":
         return True
     # A leading count marker needs something after it (``num`` alone is
     # already covered above).

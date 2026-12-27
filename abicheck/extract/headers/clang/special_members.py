@@ -17,6 +17,7 @@ from typing import Any
 from .ast_inner import ast_inner
 
 DECLARED, IMPLICIT, UNKNOWN = "declared", "implicit", "unknown"
+DEFAULTED = "defaulted"
 
 #: ``definitionData`` key -> the operation's name in a row.
 _IMPLICIT = {
@@ -57,6 +58,24 @@ def _transfer_form(parameter: Mapping[str, Any], record: str) -> str | None:
     if not named or named[-1].rsplit("::", 1)[-1] != record:
         return None
     return "move" if spelled.endswith("&&") else "copy"
+
+
+def _materialized_default(record: Mapping[str, Any]) -> str | None:
+    """Clang's own word on the implicit default constructor, where it wrote one.
+
+    Overload resolution declares an implicit constructor the first time the
+    translation unit default-constructs the class and clears ``needsImplicit``.
+    The class did not change, so the declaration answers the same question.
+    """
+    for member in ast_inner(record):
+        if (
+            isinstance(member, dict)
+            and member.get("isImplicit")
+            and member.get("kind") == "CXXConstructorDecl"
+            and _operation(member, str(record.get("name"))) == "default"
+        ):
+            return str(member.get("explicitlyDefaulted") or "default")
+    return None
 
 
 def _implicit_default(
@@ -188,7 +207,8 @@ def special_members(
 ) -> dict[str, str]:
     """``{operation: how}`` of the operations a client may use on *record*.
 
-    ``how`` is ``declared``, ``implicit`` or ``unknown``; an operation that is
+    ``how`` is ``declared``, ``defaulted`` (declared ``= default`` and not
+    deleted), ``implicit`` or ``unknown``; an operation that is
     deleted, not public or not there is left out. *known* holds the answers of
     the classes before it, by qualified name.
     """
@@ -199,17 +219,10 @@ def special_members(
         if (data.get(key) or {}).get("simple")
     }
     default = data.get("defaultCtor") or {}
-    # Clang writes the implicit one down, and no longer needs it, once the header
-    # calls it (``void f(S s = S())``).
-    written = any(
-        isinstance(m, dict)
-        and m.get("kind") == "CXXConstructorDecl"
-        and m.get("isImplicit")
-        and not m.get("explicitlyDeleted")
-        and _operation(m, str(record.get("name"))) == "default"
-        for m in ast_inner(record)
-    )
-    if default.get("exists") and (default.get("needsImplicit") or written):
+    written = _materialized_default(record)
+    if written == "default":
+        offered["default"] = IMPLICIT
+    elif written is None and default.get("exists") and default.get("needsImplicit"):
         if (how := _implicit_default(record, known)) is not None:
             offered["default"] = how
     access = "private" if record.get("tagUsed") == "class" else "public"
@@ -222,10 +235,12 @@ def special_members(
             access != "public"
             or member.get("isImplicit")
             or member.get("explicitlyDeleted")
+            or member.get("explicitlyDefaulted") == "deleted"
         ):
             continue
         if (operation := _operation(member, str(record.get("name")))) is not None:
-            offered[operation] = DECLARED
+            defaulted = member.get("explicitlyDefaulted") == "default"
+            offered[operation] = DEFAULTED if defaulted else DECLARED
     # Overload resolution falls back to the copy where no move is declared.
     for move, copy, key in (
         ("move", "copy", "moveCtor"),

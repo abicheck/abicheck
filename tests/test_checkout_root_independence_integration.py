@@ -346,14 +346,14 @@ def test_exclude_header_scopes_out_what_only_the_excluded_header_provides(
 # read as `declaration_renamed` and inline bodies as `inline_body_changed`.
 _L5_HEADER = """\
 #pragma once
-#include <memory>
+#include <utility>
 #include <svs/detail/impl.hpp>
 namespace svs {
 inline auto lam = [](int x) { return x + 1; };
 struct Anon { struct { int a; } inner; };
-inline auto share_lam() { return std::make_shared<decltype(lam)>(lam); }
+inline auto share_lam() { return std::make_pair(lam, 1); }
 inline int anon_sum(Anon const& a) { decltype(a.inner) c = a.inner; return c.a; }
-template <class F> auto wrap(F f) { return std::make_shared<F>(f); }
+template <class F> auto wrap(F f) { return std::make_pair(f, 1); }
 inline auto wrapped() { return wrap([](int y) { return y * 2; }); }
 int run(Anon const& a);
 }

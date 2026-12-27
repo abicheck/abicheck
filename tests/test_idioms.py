@@ -97,6 +97,32 @@ def test_complete_public_type_is_not_opaque() -> None:
     assert not any(t.idiom == Idiom.OPAQUE_POINTER for t in _tags(snap).get("Vec", []))
 
 
+@pytest.mark.parametrize("name", ["id<2>", "ns::Box<int>", "Box<Box<int> >", "id<>"])
+def test_an_uninstantiated_specialization_is_not_opaque(name: str) -> None:
+    """The headers define ``id``; nothing in them needed ``id<2>`` complete."""
+
+    def tags(spelling: str) -> object:
+        snap = AbiSnapshot(
+            library="l",
+            version="1",
+            from_headers=True,
+            functions=[
+                Function(
+                    name="use",
+                    mangled="use",
+                    return_type="void",
+                    params=[Param(name="c", type=f"{spelling} *", pointer_depth=1)],
+                    visibility=Visibility.PUBLIC,
+                )
+            ],
+            types=[RecordType(name=spelling, kind="struct", is_opaque=True)],
+        )
+        return [t for t in _tags(snap).get(spelling, ()) if t.definition_hidden]
+
+    assert tags("Ctx")
+    assert not tags(name)
+
+
 def test_by_value_use_blocks_opaque() -> None:
     # Even an incomplete-looking type used by value somewhere is observable.
     snap = AbiSnapshot(
@@ -557,6 +583,26 @@ def test_detect_stl_by_value_parameter() -> None:
         a.kind == ChangeKind.PUBLIC_API_EXPOSES_STL_BY_VALUE and a.symbol == "sink"
         for a in aps
     )
+
+
+@pytest.mark.parametrize(
+    "mangled",
+    [
+        "_ZNSt3mapIi1TE4swapESt4pairIiiE",
+        "_ZSt4swapSt4pairIiiE",
+        "__abicheck_ctor__std::map<int, T>(initializer_list<int>)",
+    ],
+)
+def test_a_standard_function_is_no_boundary_of_the_library(mangled: str) -> None:
+    fn = Function(
+        name="m",
+        mangled=mangled,
+        return_type="void",
+        params=[Param(name="s", type="std::string", pointer_depth=0)],
+        visibility=Visibility.PUBLIC,
+    )
+    snap = AbiSnapshot(library="l", version="1", from_headers=True, functions=[fn])
+    assert not _antipatterns(snap)
 
 
 def test_stl_by_pointer_is_not_flagged() -> None:

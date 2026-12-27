@@ -106,14 +106,14 @@ def ingest_query_output(
         from .adapters.bazel import BazelAdapter
 
         with tempfile.NamedTemporaryFile(
-            "w", suffix=".aquery.json", delete=False
+            "w", encoding="utf-8", suffix=".aquery.json", delete=False
         ) as tf:
             tf.write(stdout)
             aq = Path(tf.name)
         cq: Path | None = None
         if cquery_stdout:
             with tempfile.NamedTemporaryFile(
-                "w", suffix=".cquery.json", delete=False
+                "w", encoding="utf-8", suffix=".cquery.json", delete=False
             ) as tf2:
                 tf2.write(cquery_stdout)
                 cq = Path(tf2.name)

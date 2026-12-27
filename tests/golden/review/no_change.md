@@ -33,6 +33,6 @@
 | … unresolved relevance | 0 |
 | … deduplicated | 0 |
 
-**Not evaluated:** 22 detector(s) — `elf_layout`, `fingerprint_renames`, `kabi`, `long_double`, `elf`, `pe`, … and 16 more
+**Not evaluated:** 23 detector(s) — `elf_layout`, `fingerprint_renames`, `kabi`, `long_double`, `elf`, `pe`, … and 17 more
 
 **Details:** export the same completed comparison with `-o markdown=abi-report.md -o json=abi-report.json`.

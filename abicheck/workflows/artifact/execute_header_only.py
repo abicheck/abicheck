@@ -200,6 +200,7 @@ def execute_header_only_dump_request(
                 [*resolved.public_headers, *manifest_files],
                 [*resolved.public_header_dirs, *manifest_dirs],
                 include_search_dirs=list(side.includes),
+                parsed_headers=headers,
             ),
             ownership=OwnershipInputs(
                 None, headers, [*resolved.public_header_dirs, *manifest_dirs]

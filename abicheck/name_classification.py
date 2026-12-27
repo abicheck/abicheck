@@ -516,9 +516,9 @@ def is_abi_surface_type_name(name: str, *, exclude_stdlib: bool) -> bool:
     return not is_non_abi_surface_type(name, exclude_stdlib_namespaces=exclude_stdlib)
 
 
+@memoized(maxsize=4096)
 def is_cxx_runtime_library(library: str | None) -> bool:
-    """Return True if *library* names a C++ runtime / standard-library DSO that
-    owns the ``std::`` namespace.
+    """Whether *library* is a C++ runtime DSO, which owns the ``std::`` namespace.
 
     Accepts both SONAMEs (``libstdc++.so.6``, ``/usr/lib/libc++.so.1``) and
     short names (``stdc++``, ``c++``): the optional ``lib`` prefix is stripped
@@ -1202,12 +1202,12 @@ def cv_qualifiers_only_differ(old_type: str, new_type: str) -> bool:
     return _strip_cv_qualifiers(co) == _strip_cv_qualifiers(cn)
 
 
+@memoized(maxsize=65536)
 def func_signature_cv_only_differ(old_type: str, new_type: str) -> bool:
     """Return True when two *function-parameter or return-type* spellings
         differ only by ``const``/``volatile`` tokens, including a top-level
         BY-VALUE difference (``int`` -> ``volatile int``) that
         :func:`cv_qualifiers_only_differ` deliberately excludes.
-
     DO NOT use this for an ordinary field/variable comparison — a top-level
         by-value cv change on THOSE is intentionally treated as a source-level
         contract change (see :func:`cv_qualifiers_only_differ`'s own docstring

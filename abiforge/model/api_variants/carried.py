@@ -15,7 +15,13 @@ from abiforge.model.api_variants.core import Instance, Pair
 from abiforge.model.api_variants.older import older
 from abiforge.model.api_variants.types import lang
 
-_YEAR = {201103: "c++11", 201402: "c++14", 201703: "c++17", 202002: "c++20"}
+_YEAR = {
+    201103: "c++11",
+    201402: "c++14",
+    201703: "c++17",
+    202002: "c++20",
+    202100: "c++23",
+}
 
 
 @cache
@@ -64,6 +70,12 @@ def carried_pair(inst: Instance) -> Pair:
     source = fixture.source if edit.source is None else edit.source
     using = f"using namespace {inst.scope.path[:-2]};\n" if inst.scope.path else ""
     top, decls = _split(fixture.client_decl)
+
+    def beside(text: str | None) -> tuple[tuple[str, str], ...]:
+        """The fixture's second header; ``""``: this release has none."""
+        text = fixture.file_text if text is None else text
+        return ((fixture.file, text),) if fixture.file and text else ()
+
     return Pair(
         (
             f"#include <stddef.h>\n{wrap(fixture.header)}",
@@ -72,4 +84,5 @@ def carried_pair(inst: Instance) -> Pair:
         (wrap(fixture.source), wrap(source)),
         fixture.client,
         f"{top}\n{using}{decls}",
+        (beside(None), beside(edit.file_text)),
     )

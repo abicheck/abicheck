@@ -14,10 +14,9 @@
 
 """Whether a type name occurs in a type spelling as a whole identifier.
 
-The affected-symbol enrichment (``diff_filtering._build_type_to_funcs`` and
-``_build_type_embed_index``) relates a changed type to every function or
-field whose type spelling mentions it. Its Aho-Corasick prefilter finds
-substrings, so on its own a change to ``struct s1`` was attributed to
+The affected-symbol enrichment (``diff_filtering._build_type_to_funcs``)
+relates a changed type to every function whose type spelling mentions it. Its
+Aho-Corasick prefilter finds substrings, so on its own a change to ``struct s1`` was attributed to
 functions taking ``struct s10 *`` (formal/FRAGMENT.md, formal/
 RECORD_EDIT_FRAGMENT.md). A hit counts only when the characters around one
 of its occurrences are not identifier characters. ``::`` is a boundary on

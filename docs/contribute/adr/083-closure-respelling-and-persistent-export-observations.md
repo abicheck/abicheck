@@ -25,7 +25,7 @@ Consequence: a run whose only break is such a respelling exits `2` (source break
 
 ### D2. A cross-source observation identical on both sides is not emitted as a change
 
-`exported_not_public` findings that are `PERSISTENT` (flagged identically on both sides) are not emitted as compare changes. Their count is recorded in the disposition ledger (ADR-067) under a named rule, so the observation is not silently lost. A finding that is `INTRODUCED`, `RESOLVED` or `NOT_EVALUATED` is unchanged.
+`exported_not_public` findings that are `PERSISTENT` (flagged identically on both sides) are not emitted as compare changes. Their count is recorded in the disposition ledger (ADR-067) under a named rule, so the observation is not silently lost. A finding that is `INTRODUCED`, `RESOLVED` or `NOT_EVALUATED` is unchanged by this decision (ADR-089 A7 lowers one that names a coalesced dependency copy).
 
 Consequence: ADR-068 §D3's `PERSISTENT` state is no longer emitted for this one check. That is a narrowing of a documented state, so ADR-068 needs its own amendment naming it. The alternative considered and not chosen is ADR-078's informational category: it stops the finding from gating but still emits it on every identical run.
 

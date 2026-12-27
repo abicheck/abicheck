@@ -55,6 +55,7 @@ from __future__ import annotations
 import argparse
 import ast
 import sys
+import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
@@ -65,6 +66,8 @@ OUTPUT = ROOT / "abicheck" / "policy" / "detector_kind_map.py"
 #: read this list, so it lives beside them.
 NON_DETECTOR_OUTPUT = ROOT / "tests" / "_non_detector_kinds.py"
 _PACKAGE_ROOT = ROOT / "abicheck"
+#: The largest set written with one kind on each line.
+_ONE_PER_LINE = 20
 
 
 @dataclass
@@ -264,8 +267,16 @@ def render_detectors(producers: dict[str, frozenset[str]]) -> str:
         "    {",
     ]
     for name, kinds in producers.items():
-        body = ", ".join(f'"{k}"' for k in sorted(kinds))
-        lines.append(f'        "{name}": frozenset({{{body}}}),')
+        if len(kinds) <= _ONE_PER_LINE:
+            body = ", ".join(f'"{k}"' for k in sorted(kinds))
+            lines.append(f'        "{name}": frozenset({{{body}}}),')
+            continue
+        # A long set is one wrapped string, so the module stays under the size cap.
+        wrapped = textwrap.fill(
+            " ".join(sorted(kinds)), 80, break_on_hyphens=False, break_long_words=False
+        )
+        lines += [f'        "{name}": frozenset(', '            """', wrapped]
+        lines += ['            """.split()', "        ),"]
     return "\n".join([*lines, "    }", ")", ""])
 
 

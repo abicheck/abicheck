@@ -186,6 +186,10 @@ PAIRS |= {
     "same enum, with a negative member": _enum("enum E { A, B, C = -1 };"),
 }
 
+#: The type may now hold a negative value, which an old client reads as a large
+#: one. The client below sees the enumerators only, and those agree.
+_OTHER_SIGN = {"same enum, fixed to int"}
+
 
 def _run(root: Path, pair: Pair) -> tuple[str, str]:
     """The old client's answer with the old and the new library."""
@@ -256,7 +260,7 @@ def test_a_break_that_the_spelling_hides(name: str, tmp_path: Path) -> None:
     verdicts = _verdicts(tmp_path)
     if not verdicts:
         pytest.skip("needs a header backend and its compiler")
-    if breaks:
+    if breaks or name in _OTHER_SIGN:
         assert set(verdicts.values()) == {Verdict.BREAKING}, verdicts
     else:
         assert Verdict.BREAKING not in verdicts.values(), verdicts
@@ -295,8 +299,7 @@ _POINTER = Pair(
 )
 
 
-@pytest.mark.known_gap_canary
-def test_canary_a_pointer_to_an_alias_that_castxml_prints_without_its_scope(
+def test_a_pointer_to_an_alias_that_castxml_prints_without_its_scope(
     tmp_path: Path,
 ) -> None:
     before, after = _run(tmp_path, _POINTER)
@@ -304,5 +307,4 @@ def test_canary_a_pointer_to_an_alias_that_castxml_prints_without_its_scope(
     verdicts = _verdicts(tmp_path)
     if "castxml" not in verdicts:
         pytest.skip("needs castxml and its compiler")
-    assert verdicts.pop("castxml") is not Verdict.BREAKING
-    assert set(verdicts.values()) <= {Verdict.BREAKING}
+    assert set(verdicts.values()) == {Verdict.BREAKING}

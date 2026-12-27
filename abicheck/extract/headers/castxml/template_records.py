@@ -8,6 +8,7 @@ from collections.abc import Callable
 from xml.etree.ElementTree import Element
 
 from ....model import Fact, RecordType, TypeField
+from ....model.aggregate_spelling import anonymous_member_name
 from ....model.entities import EmbeddedAggregate, EmbeddedAggregateMember
 from ....model.identity import (
     Namespace,
@@ -15,6 +16,7 @@ from ....model.identity import (
     entity_id_for_type,
 )
 from ....model.specialization_spelling import specialized_template, split_top_level
+from ...nested_aggregate import declarator, nested_member_type, unnamed_enum_type
 from ..scope_segments import flat_names
 from .context import CastxmlParserContext
 from .location import access_level, decl_is_public, qualified_name, source_location
@@ -69,30 +71,47 @@ def _partial_argument(spelling: str) -> str:
 
 def _fields(
     definition: Element, spelling: Callable[[str], str]
-) -> tuple[list[TypeField], dict[str, EmbeddedAggregate], dict[str, EmbeddedAggregate]]:
+) -> tuple[
+    list[TypeField],
+    dict[str, EmbeddedAggregate],
+    dict[str, EmbeddedAggregate],
+    EmbeddedAggregate | None,
+]:
+    """The flat fields, the injected groups, the unnamed records of the members
+    and *definition* itself as an unnamed record."""
     fields: list[TypeField] = []
     anonymous: dict[str, EmbeddedAggregate] = {}
     embedded: dict[str, EmbeddedAggregate] = {}
+    own: list[EmbeddedAggregateMember] = []
+    unnamed = 0
     for node in definition.iterfind("PatternField"):
         name = node.get("name", "")
         nested = node.find("Definition")
+        shape = None
+        written = node.get("type_spelling", "")
         if nested is not None:
-            members, groups, _ = _fields(nested, spelling)
-            if not members:
+            members, groups, inner, shape = _fields(nested, spelling)
+            if shape is None:
                 continue
-            shape = EmbeddedAggregate(
-                nested.get("kind", "struct"),
-                tuple(
-                    EmbeddedAggregateMember(f.name, f.type, f.bitfield_bits)
-                    for f in members
-                ),
-            )
             if name:
                 embedded[name] = shape
             else:
                 fields.extend(members)
+                embedded.update(inner)
+                unnamed += 1
+                own.append(
+                    EmbeddedAggregateMember(
+                        anonymous_member_name(unnamed), nested_member_type(shape), None
+                    )
+                )
                 anchor = min(f.name for f in members)
-                anonymous[anchor] = shape
+                anonymous[anchor] = EmbeddedAggregate(
+                    shape.kind,
+                    tuple(
+                        EmbeddedAggregateMember(f.name, f.type, f.bitfield_bits)
+                        for f in members
+                    ),
+                )
                 anonymous.update(
                     {f"{anchor}/{key}": value for key, value in groups.items()}
                 )
@@ -102,16 +121,28 @@ def _fields(
             bits = (
                 int(width) if width and len(width) <= 10 and width.isdecimal() else None
             )
+            written = spelling(written) or "<unnamed>"
             fields.append(
                 TypeField(
                     name=name,
-                    type=spelling(node.get("type_spelling", "")),
+                    type=written,
                     access=access_level(node),
                     bitfield_bits=bits,
                     is_bitfield=width is not None,
                 )
             )
-    return fields, anonymous, embedded
+            own.append(
+                EmbeddedAggregateMember(
+                    name,
+                    nested_member_type(shape, declarator(written))
+                    if shape
+                    else unnamed_enum_type(written),
+                    bits,
+                )
+            )
+    kind = definition.get("kind", "struct")
+    whole = EmbeddedAggregate(kind, tuple(own)) if own else None
+    return fields, anonymous, embedded, whole
 
 
 def _pattern(
@@ -154,7 +185,7 @@ def _pattern(
             leaf += " requires (" + " && ".join(constraints) + ")"
     scope = scope_path(ctx, node)
     qualified = "::".join((*flat_names(scope), leaf)) if scope else None
-    fields, anonymous, embedded = _fields(definition, spelling)
+    fields, anonymous, embedded, _ = _fields(definition, spelling)
     bases: list[str] = []
     virtual_bases: list[str] = []
     for base in definition.iterfind("PatternBase"):

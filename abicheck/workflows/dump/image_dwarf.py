@@ -23,6 +23,7 @@ from ...extract.dwarf_declaration_signatures import (
 )
 from ...extract.dwarf_export_gaps import undescribed_export_records
 from ...extract.dwarf_reduced_units import disclose_undescribed_code
+from ...extract.dwarf_variable_alignment import build_packing_scoped
 from ...extract.macho_debug import named_dsym
 from ...extract.parse_failures import debug_info_read_required
 from ...model import AbiSnapshot, Function, Variable, Visibility
@@ -50,7 +51,7 @@ def with_image_dwarf(builder: Callable[..., AbiSnapshot]) -> Callable[..., AbiSn
             _describe(snap, path, kwargs.get("debug_info_path"))
         return snap
 
-    return with_extraction_limitations(build)
+    return build_packing_scoped(with_extraction_limitations(build))
 
 
 def _describe(snap: AbiSnapshot, path: Path, dsym: Path | None) -> None:
@@ -144,6 +145,7 @@ def _adopt(
     store.typedef_entity_ids = found.typedef_entity_ids
     snap.elf_only_mode = False
     snap.typedef_abi_facts = found.typedef_abi_facts
+    snap.resolved_slot_types = found.resolved_slot_types
     if store.debug_layout is not None:
         store.debug_layout.function_signatures = capture_dwarf_function_signatures(
             found.functions

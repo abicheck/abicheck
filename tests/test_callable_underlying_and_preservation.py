@@ -8,7 +8,10 @@ import pytest
 
 from abiforge.run.callable_underlying_and_preservation import replay
 from abiforge.run.nested_callable_aliases import check_alias_replay
-from tests._callable_alias_reports import assert_callable_alias_reports
+from tests._callable_alias_reports import (
+    REFERENCE_AND_LEAN,
+    assert_callable_alias_reports,
+)
 
 
 @pytest.mark.integration
@@ -16,7 +19,7 @@ from tests._callable_alias_reports import assert_callable_alias_reports
 @pytest.mark.parametrize(
     "preservation", [False, True], ids=["underlying", "preservation"]
 )
-@pytest.mark.parametrize("reduced", [False, True], ids=["reference", "lean"])
+@pytest.mark.parametrize("reduced", REFERENCE_AND_LEAN)
 def test_underlying_and_preservation_follow_the_compiler(
     tmp_path, backend, preservation, reduced
 ):
