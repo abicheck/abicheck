@@ -361,7 +361,9 @@ SHOWS: dict[str, tuple[str, ...]] = {
         f"{_REPLACED} @ fresh_box",
     ),
     "template_member_removed": (f"{_INLINE_GONE} @ first",),
-    "template_default_changed": ("DEFAULT_TEMPLATE_ARG_CHANGED @ PcBox*",),
+    "template_default_changed": (
+        "TEMPLATE_PARAM_DEFAULT_CHANGED DEFAULT_TEMPLATE_ARG_CHANGED @ PcBox*",
+    ),
     "template_param_added": (
         "TEMPLATE_PARAMETERS_CHANGED CLASS_TEMPLATE_SPECIALIZATION_CHANGED"
         " TEMPLATE_BODY_CHANGED INLINE_FUNCTION_REMOVED @ PcBox*",

@@ -272,7 +272,16 @@ def test_behavioural_cases_are_binary_gated() -> None:
     assert ChangeKind.UNSPECIFIED_RETURN_NOW_NAMED not in BINARY_GATED
 
 
-@pytest.mark.parametrize("kind", list(_DETECTORS), ids=lambda k: k.value)
+def test_instantiations_alone_name_no_mandatory_parameter() -> None:
+    # Only a header says that the parameter has no default.
+    assert _mandatory_template_param(False) == []
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [k for k in _DETECTORS if k is not ChangeKind.MANDATORY_TEMPLATE_PARAM_ADDED],
+    ids=lambda k: k.value,
+)
 def test_binary_only_run_claims_no_proven_reachability(kind: ChangeKind) -> None:
     findings = [c for c in _DETECTORS[kind](False) if c.kind is kind]
     assert findings, "fixture did not produce the finding (vacuous)"

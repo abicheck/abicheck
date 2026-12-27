@@ -8,7 +8,7 @@
       "abicheck/dwarf_advanced.py": "15366b78cb1da0d4142ab438e1be85f4703e678632fa606970541be501cc0ace",
       "abicheck/dwarf_metadata.py": "161cc3adda32eeaf2d0f1ed36f6771a9f90a64b5708e400e4226cfe4f9b4d810",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "3973808b8ed02996549bb32df062e823af22c779a93924223736b737710dc0b1",
+      "abicheck/dwarf_snapshot.py": "9165dc42b675bc9fb7aa14d5a99f578a5e2a885fcb5a5ec3ae2ca17b70e18fe8",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
       "abicheck/dwarf_utils.py": "19d9f818f043bd32b0b8ac1e2c3591f9d6f91b9efda539355d22d08a59f4a8ae",
@@ -339,11 +339,11 @@
       "abicheck/extract/headers/gcc/acquisition.py": "1cc45b441b64d21fb82a08cb6047fe806626c1525dc4fc681b5cd82fd6803e9f",
       "abicheck/extract/headers/gcc/backend.py": "8e5bde80058dc4c65432697b383038e57e3fc217f035c0a37f76a035e3676041",
       "abicheck/extract/headers/gcc/build.py": "10e4bcbe5b0e9233775773d847213fffb40fd5a3597dcb4aa16161efb82663a1",
-      "abicheck/extract/headers/gcc/contracts.py": "419ad694249c1477e89a60d8432bfeed202bf818c4bd4aa62361834ff452a2cf",
+      "abicheck/extract/headers/gcc/contracts.py": "d38627ff264df5de175bf0e3dbb01590d624e74b07ca3ffac8c328424b62e633",
       "abicheck/extract/headers/gcc/discovery.py": "f07fdd43ec1e594e95a75a5447e54e3dcbfe5c944c66a305de4e9d7463ee731b",
-      "abicheck/extract/headers/gcc/gcc_facts.cc": "a669dd41237d8c56559ff6a616396da18bf217ccb834e8a2bfb2c21df5ea7e95",
+      "abicheck/extract/headers/gcc/gcc_facts.cc": "2390c11ef47823aaa484c76b91d92294dd8e8bfaab1d694b05fb46836e5ae4a8",
       "abicheck/extract/headers/gcc/named_specializations.py": "680795668ce7da01a54ab5a4c2ed8f4578bcda5a0ddd4ad91572788f7d0793b1",
-      "abicheck/extract/headers/gcc/projection.py": "fdadba5b3661dd7187ee0704bcc9f65f7e670be7201df2745214f27b8066dc76",
+      "abicheck/extract/headers/gcc/projection.py": "1a05901411f7dc67298aeb6ce9abdfe4c73737a34c53454134796aad1bcc1576",
       "abicheck/extract/headers/guarded_layouts.py": "f6dc076fc9337816e9d826043476ef50db48c05c0caf5719f015248ffdf50bcb",
       "abicheck/extract/headers/header_files.py": "fd89536c331ca2296c21d75fcbde717743d41cc7fb118e19606ef0bac1ac8288",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
@@ -456,10 +456,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "05ae85d16356699773464ab1f6002fce64a69feffa57213414426820138b2255",
+    "fingerprint": "b0b3b646795642cc82044450ed572d42f9c24a810737450b24f95724a8da7eca",
     "generation": 150,
     "pending_release": true,
-    "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it.; functions record the language linkage their header declares (declared_extern_c); Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted; the scan records which macros a layout depends on, and option macros reach the parse."
+    "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it.; functions record the language linkage their header declares (declared_extern_c); Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted.; opaque DWARF enums, GCC va_list parameters and designator orders; the scan records which macros a layout depends on, and option macros reach the parse."
   },
   "resolver": {
     "files": {

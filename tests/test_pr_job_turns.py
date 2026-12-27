@@ -46,7 +46,31 @@ def test_consecutive_pull_requests_take_every_job(name: str) -> None:
         pr_job_turns.chosen(name, _text(name), 2430 + n, ["abicheck/checker.py"])
         for n in range(len(jobs))
     ]
-    assert sorted(sum(turns, [])) == sorted(jobs)
+    assert sorted(sum(turns, [])) == sorted(jobs - set(pr_job_turns._CLOSED))
+
+
+def test_a_closed_job_runs_for_its_own_inputs_only() -> None:
+    """The Lean job reads the models and what its steps name, nothing else: no
+    installed abicheck and no compiler, or its turn would find something new."""
+    name = "formal-lean.yml"
+    (job,) = pr_job_turns._CLOSED
+    for number in range(5):
+        for path, runs in {
+            "abicheck/checker.py": False,
+            "abiforge/run/api_pairs.py": False,
+            "formal/README.md": False,
+            "formal/lean/AbiLean.lean": True,
+            "formal/lean/lean-toolchain": True,
+            "formal/fixtures/api_pairs.csv": True,
+            "formal/tla/check_scope.py": True,
+            "abiforge/model/c_protocols.py": True,
+        }.items():
+            assert (REPO_ROOT / path).exists(), path
+            chosen = pr_job_turns.chosen(name, _text(name), number, [path])
+            assert (job in chosen) is runs, path
+    steps = str(_document(name)["jobs"][job]["steps"])
+    assert "pip install -e" not in steps
+    assert "g++" not in steps and "install-system-deps" not in steps
 
 
 @pytest.mark.parametrize("name", WORKFLOWS)

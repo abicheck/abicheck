@@ -59,6 +59,9 @@ import sys
 from collections.abc import Callable, Iterable, Iterator
 from typing import NamedTuple
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import changed_tests  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 
@@ -585,14 +588,11 @@ def _display_path(path: pathlib.Path) -> str:
 
 
 def audit_tree(tests_dir: pathlib.Path) -> tuple[list[TestAudit], int, int]:
-    """Audit ``test_*.py`` under *tests_dir*.
-
-    Returns ``(flagged records, total test functions, files scanned)``.
-    """
+    """``(flagged records, total test functions, files scanned)`` of *tests_dir*."""
     flagged: list[TestAudit] = []
     total = 0
     files = 0
-    for path in sorted(tests_dir.rglob("test_*.py")):
+    for path in changed_tests.to_read(tests_dir.rglob("test_*.py"), ROOT):
         try:
             source = path.read_text(encoding="utf-8", errors="replace")
             results = audit_source(source, _display_path(path))
@@ -707,6 +707,7 @@ def _check(flagged: list[TestAudit], args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"test quality: {exc}", file=sys.stderr)
         return 2
+    baseline = changed_tests.baseline_to_check(baseline, ROOT)
     errors = evaluate(found, baseline, base)
     for line in errors:
         print(line)

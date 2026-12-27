@@ -45,104 +45,10 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scripts.check_ai_readiness import Findings  # noqa: E402
 from scripts.fact_field_readers import (  # noqa: E402
-    EXEMPT_FUNCTIONS,
     FACT_BRIDGED_ATTRS,
-    KNOWN_UNMIGRATED_READERS,
     check_fact_field_readers,
     unmigrated_fact_reader_sites,
 )
-
-
-@pytest.fixture(scope="module")
-def _repo_reader_scan() -> list[tuple[str, str, int, str, str]]:
-    """One full-repo AST parse-and-scan, shared by the three real-repository
-    invariant tests below (Codex review, fresh evidence): each previously
-    ran its own independent `PKG.rglob("*.py")` walk, parsing and scanning
-    every `abicheck/**/*.py` file from scratch -- three redundant full
-    scans of the identical tree, ~14s apiece on a real measurement,
-    consuming close to this whole file's share of the documented
-    43-second fast-suite budget by itself. All three assertions are pure
-    derivations of the identical underlying data (`unmigrated_fact_reader_
-    sites()` over every file, un-filtered), so one scan correctly serves
-    all three -- including `test_no_unlisted_violation_in_real_repo`'s own
-    check, which is provably equivalent to `check_fact_field_readers()`'s
-    real filtering logic (`EXEMPT_FUNCTIONS`, then `KNOWN_UNMIGRATED_
-    READERS` membership) applied to this same scan, confirmed by reading
-    that function's own source rather than assumed.
-
-    Returns one `(rel, key, lineno, attr, qualname)` five-tuple per found
-    site, `rel` carried explicitly rather than re-split out of `key`.
-    """
-    import scripts.fact_field_readers as gate
-
-    scan: list[tuple[str, str, int, str, str]] = []
-    for path in sorted(gate.PKG.rglob("*.py")):
-        rel = gate._rel(path)
-        source = gate._read(path)
-        try:
-            tree = ast.parse(source, filename=rel)
-        except SyntaxError:
-            continue
-        for key, lineno, attr, qualname in unmigrated_fact_reader_sites(
-            tree, rel, source
-        ):
-            scan.append((rel, key, lineno, attr, qualname))
-    return scan
-
-
-@pytest.mark.repo_scan
-def test_no_unlisted_violation_in_real_repo(
-    _repo_reader_scan: list[tuple[str, str, int, str, str]],
-) -> None:
-    """The real repository has zero *unlisted* unmigrated readers.
-
-    A pre-existing one must be named in ``KNOWN_UNMIGRATED_READERS``
-    (reviewed, not silently accumulating) — this pins that the check itself
-    is clean against the actual tree, not just against a synthetic fixture.
-    """
-    errors = [
-        f"{rel}:{lineno}: reads `{attr}` -- key {key!r} not in KNOWN_UNMIGRATED_READERS"
-        for rel, key, lineno, attr, qualname in _repo_reader_scan
-        if f"{rel}::{qualname}" not in EXEMPT_FUNCTIONS
-        and key not in KNOWN_UNMIGRATED_READERS
-    ]
-    assert errors == [], "Unlisted Fact-bridged-field readers:\n" + "\n".join(errors)
-
-
-@pytest.mark.repo_scan
-def test_baseline_entries_are_real_sites(
-    _repo_reader_scan: list[tuple[str, str, int, str, str]],
-) -> None:
-    """Every ``KNOWN_UNMIGRATED_READERS`` entry must still name a real,
-    currently-existing read — an entry that no longer matches anything is
-    dead weight the baseline should have shrunk (the reader was migrated,
-    or the code moved/was deleted), not a permanent grandfather clause."""
-    seen = {
-        key
-        for rel, key, _lineno, _attr, qualname in _repo_reader_scan
-        if f"{rel}::{qualname}" not in EXEMPT_FUNCTIONS
-    }
-    stale = KNOWN_UNMIGRATED_READERS - seen
-    assert stale == set(), f"Stale baseline entries (no longer a real read): {stale}"
-
-
-@pytest.mark.repo_scan
-def test_exempt_functions_are_real_sites(
-    _repo_reader_scan: list[tuple[str, str, int, str, str]],
-) -> None:
-    """Every ``EXEMPT_FUNCTIONS`` entry must still name a function that
-    actually contains a `Fact`-bridged read today — a stale entry (the
-    function was deleted, renamed, or no longer touches these fields at
-    all) is silently exempting nothing, which reads as coverage that isn't
-    there."""
-    covering = {
-        f"{rel}::{qualname}"
-        for rel, _key, _lineno, _attr, qualname in _repo_reader_scan
-    }
-    stale = EXEMPT_FUNCTIONS - covering
-    assert stale == set(), (
-        f"Stale EXEMPT_FUNCTIONS entries (cover no real read): {stale}"
-    )
 
 
 class TestUnmigratedFactReaderSites:
@@ -1111,6 +1017,7 @@ def test_check_reports_a_new_unlisted_violation(
 
     monkeypatch.setattr(gate, "ROOT", tmp_path)
     monkeypatch.setattr(gate, "PKG", pkg)
+    monkeypatch.setattr(gate, "KNOWN_UNMIGRATED_READERS", frozenset())
 
     findings = Findings()
     check_fact_field_readers(findings)
@@ -1177,3 +1084,25 @@ def test_check_respects_exempt_functions(
     errors = [m for c, m in findings.errors if c == "fact-field-readers"]
     assert len(errors) == 1
     assert "producer.py:4" in errors[0]
+
+
+@pytest.mark.parametrize("name", ["KNOWN_UNMIGRATED_READERS", "EXEMPT_FUNCTIONS"])
+def test_check_reports_an_entry_that_names_no_read(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import scripts.fact_field_readers as gate
+
+    pkg = tmp_path / "abicheck"
+    pkg.mkdir()
+    (pkg / "migrated.py").write_text("def f(rec):\n    return rec.name\n")
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    monkeypatch.setattr(gate, "PKG", pkg)
+    monkeypatch.setattr(gate, "KNOWN_UNMIGRATED_READERS", frozenset())
+    monkeypatch.setattr(gate, "EXEMPT_FUNCTIONS", frozenset())
+    monkeypatch.setattr(gate, name, frozenset({"abicheck/migrated.py::f"}))
+
+    findings = Findings()
+    check_fact_field_readers(findings)
+    assert [m for _, m in findings.errors] == [
+        f"{name}: 'abicheck/migrated.py::f' names no read; remove it"
+    ]

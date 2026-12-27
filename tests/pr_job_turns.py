@@ -8,7 +8,9 @@ turn by its number. Their schedules run them all, and so does ``ci:full``.
 
 A job takes part when its ``if:`` reads ``needs.plan.outputs.jobs``. Its own
 files are the modules, scripts and tests its steps name. A change to a path of
-``_SHARED`` runs every job.
+``_SHARED`` runs every job. A job of ``_CLOSED`` reads nothing but its own files
+and the shared ones, so without a change to them it repeats the result of ``main``
+and its turn runs nothing.
 
 Run with the changed paths on stdin; prints ``jobs=[...]``::
 
@@ -30,8 +32,11 @@ _MODULE = re.compile(r"-m ((?:abiforge|formal)(?:\.\w+)+)")
 _FILE = re.compile(
     r"(?<![\w/$}])((?:tests|scripts|research|formal)/[\w/.-]+\.(?:py|sh))"
 )
+#: Compiles and evaluates the models under ``formal/``; it neither installs
+#: abicheck nor runs a compiler. With what the module that its step names imports.
+_CLOSED = {"lean-and-tla": {"abiforge/model/c_protocols.py"}}
 _SHARED = re.compile(
-    r"formal/|research/standard-space/|\.github/actions/|action/install-castxml\.sh$"
+    r"formal/(?!.*\.md$)|research/standard-space/|\.github/actions/|action/install-castxml\.sh$"
     r"|pyproject\.toml$|tests/pr_job_turns\.py$"
 )
 
@@ -40,7 +45,8 @@ def jobs_with_turns(text: str) -> dict[str, set[str]]:
     """The own files of each job of the workflow *text* that takes turns."""
     _, _, jobs = text.partition("\njobs:\n")
     return {
-        name: {module.replace(".", "/") + ".py" for module in _MODULE.findall(body)}
+        name: _CLOSED.get(name, set())
+        | {module.replace(".", "/") + ".py" for module in _MODULE.findall(body)}
         | set(_FILE.findall(body))
         for name, body in _JOB.findall(jobs + "\n")
         if "needs.plan.outputs.jobs" in body
@@ -58,7 +64,11 @@ def chosen(workflow: str, text: str, number: int, changed: Iterable[str]) -> lis
     ):
         return list(jobs)
     turn = list(jobs)[number % len(jobs)]
-    return [name for name, own in jobs.items() if name == turn or own & paths]
+    return [
+        name
+        for name, own in jobs.items()
+        if own & paths or (name == turn and name not in _CLOSED)
+    ]
 
 
 if __name__ == "__main__":

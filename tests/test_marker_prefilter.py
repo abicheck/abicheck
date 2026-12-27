@@ -16,13 +16,12 @@
 """``--collect-mentioning`` (tests/pytest_marker_prefilter.py) drops no test.
 
 Marker-scoped lanes avoid importing modules that never mention the
-requested marker. A whole-tree collection checks that indirect marker
-assignments still leave every marked module visible to the prefilter.
+requested marker. Every collection of the repository's tests checks that each
+module names the markers of its tests, so an indirect one cannot hide it.
 """
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -35,8 +34,8 @@ from pytest_marker_prefilter import should_ignore
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _collected(args: list[str], *, cwd: Path) -> set[str]:
-    proc = subprocess.run(
+def _collect(args: list[str], *, cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         [
             sys.executable,
             "-m",
@@ -54,77 +53,25 @@ def _collected(args: list[str], *, cwd: Path) -> set[str]:
         text=True,
         check=False,
     )
+
+
+def _collected(args: list[str], *, cwd: Path) -> set[str]:
+    proc = _collect(args, cwd=cwd)
     # 0: collected; anything else (collection error, usage error) is a
     # failed measurement, never an empty selection.
     assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
     return {line for line in proc.stdout.splitlines() if "::" in line}
 
 
-@pytest.mark.repo_scan
-def test_collection_prefilters_keep_every_marked_module() -> None:
+def test_every_prefiltered_marker_is_checked() -> None:
     from scripts.verify import STEPS
 
-    markers = {
+    assert pytest_marker_prefilter.MARKERS == {
         arg.partition("=")[2]
         for step in STEPS
         for arg in step.cmd
         if arg.startswith("--collect-mentioning=")
     }
-    collector = """
-import json
-import sys
-import pytest
-
-markers = json.loads(sys.argv[1])
-
-class MarkerFiles:
-    def pytest_collection_finish(self, session):
-        files = {
-            (mark.name, str(item.path))
-            for item in session.items
-            for mark in item.iter_markers()
-            if mark.name in markers
-        }
-        print("marked-files=" + json.dumps(sorted(files)))
-
-raise SystemExit(pytest.main(sys.argv[2:], plugins=[MarkerFiles()]))
-"""
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            collector,
-            json.dumps(sorted(markers)),
-            "tests/",
-            "--collect-only",
-            "-q",
-            "-p",
-            "no:randomly",
-            "-p",
-            "no:cacheprovider",
-            "-m",
-            " or ".join(sorted(markers)),
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
-    marker_files = json.loads(
-        next(
-            line.removeprefix("marked-files=")
-            for line in proc.stdout.splitlines()
-            if line.startswith("marked-files=")
-        )
-    )
-    assert {marker for marker, _ in marker_files} == markers
-    omitted = [
-        (marker, Path(path).relative_to(ROOT))
-        for marker, path in marker_files
-        if should_ignore(Path(path), marker)
-    ]
-    assert not omitted, omitted
 
 
 def test_only_test_modules_that_never_mention_the_text_are_skipped(
@@ -177,8 +124,8 @@ def test_the_comparison_catches_a_marker_alias_that_hides_the_word(
 ) -> None:
     """Negative control: a mark reaching a test through an alias whose name
     never says ``slow`` is the prefilter's one hole. The full and prefiltered
-    collections must then differ, which is what the real-tree test asserts
-    never happens."""
+    collections then differ, and the repository's ``conftest.py`` refuses to
+    collect such a test, in the lane that skips its marker as well."""
     tests = tmp_path / "tests"
     tests.mkdir()
     (tmp_path / "conftest.py").write_text(
@@ -207,3 +154,15 @@ def test_the_comparison_catches_a_marker_alias_that_hides_the_word(
         "tests/test_visible.py::test_visible",
     }
     assert pre == {"tests/test_visible.py::test_visible"}
+    guard = tmp_path / "conftest.py"
+    guard.write_text(
+        guard.read_text()
+        + "\ndef pytest_configure(config):\n"
+        + "    from pytest_marker_prefilter import NamesItsMarkers\n"
+        + "    config.pluginmanager.register(NamesItsMarkers())\n"
+    )
+    for expression in ("slow", "not slow"):
+        refused = _collect(["-p", "no:xdist", "tests/", "-m", expression], cwd=tmp_path)
+        assert refused.returncode == pytest.ExitCode.USAGE_ERROR
+        assert "test_hidden.py: slow" in refused.stdout + refused.stderr
+        assert "test_visible.py" not in refused.stderr

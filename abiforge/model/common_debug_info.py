@@ -7,7 +7,11 @@ clients. The symbol table says less still. The tables state the consequences:
 * ``UNRECORDED``: a breaking edit after which debug info and symbols are the same
   as before. Checked against ``readelf`` for every breaking edit, both ways.
 * ``SYMBOLS_KEPT``: a breaking edit that debug info shows and the symbol table does
-  not: every name, binding and object size stays. Checked against ``nm``.
+  not: every name, binding and object size stays. Checked against ``nm``, both
+  ways, for every edit with an expected kind that symbols alone can show.
+* ``INLINE_COPY``: the same, once the compiler inlines or hides the emitted copy.
+* ``CLANG_UNRECORDED``: the same as ``UNRECORDED``, for Clang alone.
+* ``GCC_UNDECIDED``: what only GCC leaves open.
 * ``MAY_BE_HARMLESS``: a breaking edit whose debug info a harmless edit gives too.
 * ``MAY_BE_IMPORTED``: a source break whose debug info a binary break gives too.
 * ``MAY_BREAK``: a harmless edit whose debug info a breaking edit gives too.
@@ -18,7 +22,7 @@ without headers, whether clients saw the old declaration is unknown.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from fnmatch import fnmatchcase
 
 from abiforge.model.common_edits import Step
@@ -27,6 +31,9 @@ from abiforge.model.expect import Rule
 from abiforge.model.finding import EntityClaim
 
 __all__ = [
+    "CLANG_UNRECORDED",
+    "GCC_UNDECIDED",
+    "INLINE_COPY",
     "MAY_BE_HARMLESS",
     "MAY_BE_IMPORTED",
     "MAY_BREAK",
@@ -70,6 +77,29 @@ SYMBOLS_KEPT: Mapping[str, str] = {
     "cxx_spell_field_other_scope": "no symbol names a field's type",
     "cxx_c_function_left_namespace": "the name of an extern C function omits its scope",
     "cxx_default_argument_*_changed": "an Itanium name omits a function's result",
+    "c_alias_of_*_retargeted": "C names omit the parameter types",
+    "cxx_member_alias_of_*_result_other_type": "an Itanium name omits a function's "
+    "result",
+    "cxx_member_alias_of_*_field_other_type": "no symbol names a field's type",
+    "cxx_member_alias_of_*_variable_other_type": "an Itanium name omits a "
+    "variable's type, and both types have one size",
+}
+
+INLINE_COPY: Mapping[str, str] = {
+    "cxx_functor_call_removed": "no copy of an inlined or hidden member function "
+    "is exported",
+}
+
+CLANG_UNRECORDED: Mapping[str, str] = {
+    "c_array_bound_dropped": "Clang folds the header's declaration into the "
+    "definition, which keeps the bound",
+    "c_definition_withdrawn": "Clang leaves out a declaration no code uses",
+    "cxx_copies_deleted": "Clang records no deleted copy of a class it only declares",
+    "cxx_copies_deleted_behind_reference": "Clang records no deleted copy of a class it only declares",
+    "cxx_data_base*": "Clang only declares a class whose definition no code needs",
+    "cxx_c_function_left_namespace": "Clang omits the scope of an extern C function",
+    "cxx_reach_base_*grown": "Clang only declares a class whose definition no code "
+    "needs, and leaves out its bases",
 }
 
 _OPAQUE = "a header that defines the type for clients gives the same debug info"
@@ -91,13 +121,16 @@ MAY_BE_HARMLESS: Mapping[str, str] = {
     "cxx_constant_retyped": _LOCAL,
     "cxx_member_constant_*_other_value": "an enum no code uses is left out",
     "cxx_public_static_constant_retyped": "GCC records no access on a constexpr member",
-    "c_variable_alignment_record_raised": "the address of the old object allows 64 "
-    "bytes, and GCC records no alignment that only a definition states",
     "cxx_version_namespace_left_a_name_behind": "the new version may declare the "
     "name as an uncalled inline function, which is left out",
     "c_variable_became_accessor_*": "the variable may have been private already",
     "cxx_reach_template_argument_grown": "GCC 14 only declares an instance that no "
     "code completes, and leaves out its argument; GCC 13 records both",
+}
+
+GCC_UNDECIDED: Mapping[str, str] = {
+    "c_variable_alignment_*_raised": "the address of the old object may allow 64 "
+    "bytes by chance, and GCC records no alignment that only a definition states",
 }
 
 MAY_BE_IMPORTED: Mapping[str, str] = {
@@ -133,6 +166,15 @@ def _symbols_only(config: Config) -> bool:
     return not {"H", "D"} & config.evidence_set.atoms
 
 
+def _headerless_by(family: str) -> Callable[[Config], bool]:
+    return lambda config: _headerless(config) and config.producer.family == family
+
+
+def _inlined(config: Config) -> bool:
+    flags = config.flags
+    return _symbols_only(config) and (flags.opt != "O0" or flags.visibility == "hidden")
+
+
 def headerless_rules(
     step: Step, forbidden: tuple[EntityClaim, ...] = ()
 ) -> tuple[Rule, ...]:
@@ -159,6 +201,11 @@ def headerless_rules(
     rules: tuple[Rule, ...] = ()
     if why := matching(SYMBOLS_KEPT, step.name):
         rules = (Rule(_symbols_only, unseen, why),)
+    if why := matching(INLINE_COPY, step.name):
+        rules += (Rule(_inlined, unseen, why),)
+    for family, table in (("clang", CLANG_UNRECORDED), ("gcc", GCC_UNDECIDED)):
+        if why := matching(table, step.name):
+            rules += (Rule(_headerless_by(family), unseen, why),)
     if step.bounds[0] == "API_BREAK":
         risk: dict[str, object] = {"verdict_min": "COMPATIBLE_WITH_RISK"}
         if matching(MAY_BE_IMPORTED, step.name):

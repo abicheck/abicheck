@@ -37,6 +37,20 @@ def clean(value: Any) -> Any:
     return _ATOMIC.sub(r"\1_Atomic(\2)", value)
 
 
+def designator_order(row: Any) -> tuple[str, ...] | None:
+    """The direct member order that C++20 designators of an aggregate follow.
+
+    ``None`` where the clang reader gives none either: a union, a base class,
+    an unnamed member or a bit-field.
+    """
+    if row["kind"] != "record_type" or not row.get("aggregate") or row.get("bases"):
+        return None
+    fields = [f for f in row.get("fields", []) if not f.get("artificial")]
+    if any(not f["name"] or f["bitfield"] for f in fields) or len(fields) < 2:
+        return None
+    return tuple(f["name"] for f in fields)
+
+
 def scope_names(row: Any) -> Any:
     result: list[Any] = []
     for segment in row.get("scope", []):

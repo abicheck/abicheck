@@ -115,6 +115,7 @@ def alias_definition_steps(lang: str) -> list[Step]:
                             else "typedef/retarget_size_change",
                         ),
                         fixture=name,
+                        needs=("size_t_is_long",) if "size_t" in spellings[how] else (),
                         point={"target": kind, "place": place, "definition": how},
                     )
                 )

@@ -29,8 +29,9 @@ those that can hold a ``slow`` test, and the ``-m`` expression still decides
 which tests in them run.
 
 An alias can hide the marker name (``heavy = pytest.mark.slow`` imported
-elsewhere as ``heavy``). ``tests/test_marker_prefilter.py`` checks from a
-whole-tree collection that each marker-scoped lane keeps its marked modules.
+elsewhere as ``heavy``), and its lane would then never see the module. Every
+collection therefore fails on such a test (:func:`hidden`): the unit tests of a
+pull request collect the module it adds, whichever lane it is for.
 
 Filtering happens in ``pytest_ignore_collect`` during ordinary ``tests/``
 collection rather than by passing a file list on the command line: an
@@ -43,9 +44,17 @@ from __future__ import annotations
 import ast
 import os
 import sys
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 OPTION = "--collect-mentioning"
+#: The markers that ``scripts/verify.py`` passes to it.
+MARKERS = frozenset(
+    {"repo_scan", "integration", "abiforge_full", "libabigail", "abicc", "slow"}
+)
 
 
 def add_option(parser) -> None:
@@ -93,6 +102,34 @@ def should_ignore(path: Path, text: str | None) -> bool:
         and not sys.platform.startswith("linux")
         and _module_marks_linux_only(source)
     )
+
+
+def hidden(items: Iterable[Any]) -> list[str]:
+    """``file: marker`` for each marked test whose file does not name the marker."""
+    marked = {
+        (Path(item.path), mark.name)
+        for item in items
+        for mark in item.iter_markers()
+        if mark.name in MARKERS
+    }
+    sources = {path: path.read_text("utf-8", "replace") for path, _ in marked}
+    return sorted(
+        f"{path}: {name}"
+        for path, name in marked
+        if path.name.startswith("test_") and name not in sources[path]
+    )
+
+
+class NamesItsMarkers:
+    """Fails the collection of a test that the lane of its marker cannot see."""
+
+    @pytest.hookimpl(tryfirst=True)  # before ``-m`` drops the tests of other lanes
+    def pytest_collection_modifyitems(self, items: list[Any]) -> None:
+        if found := hidden(items):
+            raise pytest.UsageError(
+                "a file must name each marker of its tests, or --collect-mentioning "
+                "skips it: " + "; ".join(found)
+            )
 
 
 def _module_marks_linux_only(source: str) -> bool:

@@ -139,6 +139,10 @@ jobs:
       - name: Structural gates (ai-readiness, architecture, usage ratchet, FP-rate, tier-accuracy, docs contract, agent skills, repo facts, skill-eval, harbor tasks, complexity exponents)
         # `--jobs 4`: a gate is one single-threaded scan, and the runner has
         # four cores. The timing-sensitive ones still run alone, afterwards.
+        env:
+          # The gates that judge each test file by itself read the changed ones
+          # (scripts/changed_tests.py); the push to main reads them all.
+          ABICHECK_CHANGED_TESTS_ONLY: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '1' || '' }}
         run: python scripts/verify.py --profile pr --only ai-readiness,architecture,usage-ratchet,test-quality,fp-rate,tier-accuracy,usecase-docs-sync,adr-surfaces,docs-contract,learning-ladder,agent-skills-generated,repo-facts,action-cli-surface,skill-eval-pack,skill-eval-freshness,harbor-tasks,complexity-bench --jobs 4
       # Tests marked `repo_scan`: structural gates that read or parse the
       # whole repository tree. Their result depends on the committed tree

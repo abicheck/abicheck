@@ -17,6 +17,9 @@ import pytest
 from abicheck.model import AbiSnapshot
 from abiforge.model import common_patterns as inventory
 from abiforge.model.common_debug_info import (
+    CLANG_UNRECORDED,
+    GCC_UNDECIDED,
+    INLINE_COPY,
     MAY_BE_HARMLESS,
     MAY_BREAK,
     SYMBOLS_KEPT,
@@ -27,7 +30,7 @@ from abiforge.model.common_debug_info import (
 )
 from abiforge.model.common_edits import Form, Seed, Step, check_siblings, covering
 from abiforge.model.common_seeds import COMMON_SEEDS, STEPS
-from abiforge.model.config import Toolchain, default_config
+from abiforge.model.config import Flags, Toolchain, default_config
 from abiforge.model.finding import ANY_ENTITY, EntityClaim, EntityRef, Finding
 from abiforge.model.space import edit_classes_without_operator
 from abiforge.operators import OP_BY_NAME
@@ -133,10 +136,21 @@ def test_the_edits_cover_the_classes_added_with_them() -> None:
     [
         (UNRECORDED, False),
         (SYMBOLS_KEPT, False),
+        (INLINE_COPY, False),
+        (CLANG_UNRECORDED, False),
+        (GCC_UNDECIDED, False),
         (MAY_BE_HARMLESS, False),
         (MAY_BREAK, True),
     ],
-    ids=["unrecorded", "symbols-kept", "may-be-harmless", "may-break"],
+    ids=[
+        "unrecorded",
+        "symbols-kept",
+        "inline-copy",
+        "clang",
+        "gcc",
+        "may-be-harmless",
+        "may-break",
+    ],
 )
 def test_every_excuse_of_the_debug_info_lane_is_used(table, compatible) -> None:
     for glob in table:
@@ -153,7 +167,13 @@ def test_an_excuse_reaches_no_lane_with_headers(name) -> None:
     config = default_config("c", Toolchain("gcc", 13, "gcc", "g++"))
     for rule in headerless_rules(STEPS[name][1]):
         assert not rule.when(config)
-        assert rule.when(config.with_(evidence="binary"))
+        clang = config.with_(producer=Toolchain("clang", 18, "clang", "clang++"))
+        lanes = [
+            c.with_(evidence="binary", flags=Flags(opt=opt))
+            for c in (config, clang)
+            for opt in ("O0", "O2")
+        ]
+        assert any(rule.when(lane) for lane in lanes)
 
 
 @pytest.mark.parametrize(

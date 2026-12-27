@@ -103,11 +103,17 @@ def _symbols(library: Path) -> list[str]:
 
 
 def recorded_difference(
-    seed: Seed, step: Step, compiler: str, work: Path, *, symbols_only: bool = False
+    seed: Seed,
+    step: Step,
+    compiler: str,
+    work: Path,
+    *,
+    symbols_only: bool = False,
+    flags: tuple[str, ...] = (),
 ) -> tuple[str, ...]:
     """The records only one side has; empty when the edit leaves no trace."""
     built = [
-        build_library(seed, step, compiler, work, side, debug=True)
+        build_library(seed, step, compiler, work, side, debug=True, flags=flags)
         for side in ("old", "new")
     ]
     sides = [

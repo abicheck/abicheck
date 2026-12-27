@@ -371,7 +371,8 @@ jobs:
           diff -u ../fixtures/api_witnesses.csv "$RUNNER_TEMP/api_witnesses.csv"
           lake env lean --run ApiVariantsExport.lean > "$RUNNER_TEMP/api_variants.csv"
           diff -u ../fixtures/api_variants.csv "$RUNNER_TEMP/api_variants.csv"
-          lake env lean --run ApiPairsExport.lean > "$RUNNER_TEMP/api_pairs.csv"
+          # Compiled: the interpreter takes seven times as long for this table.
+          lake exe api_pairs > "$RUNNER_TEMP/api_pairs.csv"
           diff -u ../fixtures/api_pairs.csv "$RUNNER_TEMP/api_pairs.csv"
 
       - name: No sorry, admit or axiom in the Lean sources

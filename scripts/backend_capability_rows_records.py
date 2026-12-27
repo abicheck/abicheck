@@ -546,6 +546,17 @@ RECORD_AND_LATER_ROWS: tuple[FactRow, ...] = (
         _NONE,
         note=("Same shape as Function.deprecated_fact -- see that row's own note."),
     ),
+    FactRow(
+        "EnumType",
+        "enumerators_unseen",
+        Capability.OTHER_LAYER,
+        Capability.OTHER_LAYER,
+        note=(
+            "Set by the DWARF reader (`dwarf_snapshot.py`) for an enum that the "
+            "debug information only declares. Persisted as the extension fact "
+            "`abicheck.unlisted_enums`."
+        ),
+    ),
     FactRow("EnumType", "qualified_name", _FULL, _FULL),
     FactRow(
         "EnumType",

@@ -45,6 +45,7 @@ __all__ = [
     "CallAxisRecord",
     "abi_of",
     "call_axis_shadow",
+    "passes_nontrivial_by_reference",
 ]
 
 #: The findings whose function's call axis is computed.
@@ -79,6 +80,23 @@ def abi_of(snapshot: AbiSnapshot) -> str:
     ):
         return SYSV_AMD64
     return ""
+
+
+def passes_nontrivial_by_reference(snapshot: AbiSnapshot) -> bool:
+    """Whether the snapshot's platform is one where a by-value C++ argument is
+    copied when its type is trivial for calls and passed by address otherwise.
+
+    SysV AMD64, and i386 ELF: there the copy is on the stack at any size, so
+    the two forms never coincide.
+    """
+    elf = snapshot.elf
+    i386 = (
+        snapshot.platform in (None, "elf")
+        and elf is not None
+        and elf.machine == "EM_386"
+        and elf.elf_class == 32
+    )
+    return i386 or abi_of(snapshot) == SYSV_AMD64
 
 
 def call_axis_shadow(

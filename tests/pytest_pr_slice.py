@@ -9,7 +9,9 @@ every axis, so a test over 200 examples runs 200 times on each push. With
   ``SHORT`` of them left after the sparse selection, and of any other test
   recorded in ``tests/rotating_tests.json`` (at least ``SLOW_SECONDS`` seconds
   over all its cells);
-* the tests of that file with ``SHORT`` cells or fewer, whole, in turn; and
+* the tests of that file with ``SHORT`` cells or fewer, whole, in turn;
+* with ``ABICHECK_SLICE_SHORT_TESTS=1``, every other ``integration`` or ``slow``
+  test, whole, in turn: the SYCL lane, whose tests are not in that file; and
 * with ``ABICHECK_SLICE_ACTION_TESTS=1``, the unit tests of the Action's shell
   (``tests/pr_unit_selection.py`` says when).
 
@@ -52,6 +54,7 @@ from tests.pr_unit_selection import ACTION_TESTS
 ENV = "ABICHECK_TEST_SLICE"
 CHANGED = "ABICHECK_TEST_CHANGED"
 ACTION = "ABICHECK_SLICE_ACTION_TESTS"
+SHORT_TESTS = "ABICHECK_SLICE_SHORT_TESTS"
 #: A test with at most this many cells keeps all of them.
 SHORT = 3
 #: Seconds above which a test joins ``rotating_tests.json``.
@@ -109,6 +112,7 @@ def leave_out(
     slow: Mapping[str, float],
     changed: Iterable[str] = (),
     action: bool = False,
+    short: bool = False,
 ) -> set[str]:
     """Node ids among *items* that another pull request's part runs."""
     changed = set(changed)
@@ -134,7 +138,7 @@ def leave_out(
         share = parts_of(slow.get(test, 0.0), parts)
         if len(names) > SHORT:
             dropped |= _others(names, number + _first(test), share)
-        elif test in slow:
+        elif short or test in slow:
             turns.setdefault(share, []).append(test)
     for share, tests in turns.items():
         for test in _others(sorted(tests), number, share):
@@ -159,6 +163,7 @@ def deselect(items: Sequence[Any], environ: Mapping[str, str] = os.environ) -> s
         slow=json.loads(SLOW_TESTS.read_text(encoding="utf-8")),
         changed=environ.get(CHANGED, "").split(),
         action=environ.get(ACTION) == "1",
+        short=environ.get(SHORT_TESTS) == "1",
     )
 
 

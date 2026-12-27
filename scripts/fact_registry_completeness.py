@@ -624,13 +624,14 @@ _SIDE_TABLE_CODECS: tuple[tuple[Path, str, tuple[str, ...]], ...] = (
 def _side_table_wired(prefix: str) -> set[tuple[str, str]]:
     """``(owner, fact_attr)`` pairs a side-table codec wires on the *prefix*
     (``encode_``/``decode_``) side, verified against the file's own AST."""
-    from abicheck.storage.extension_facts import _RECORD_FACTS, EXTENSION_FACTS
+    from abicheck.storage import extension_facts as facts
 
-    # The record capture and restore loops share this extension binding table.
+    # The capture and restore loops share this extension binding table.
+    owner_of = {"types": "RecordType", "enums": "EnumType"}
     wired = {
-        ("RecordType", attr)
-        for attr, codec in _RECORD_FACTS
-        if attr.endswith("_fact") and codec in EXTENSION_FACTS
+        (owner_of[entities], attr)
+        for entities, attr, codec in facts.DECLARATION_EXTENSION_FIELDS
+        if attr.endswith("_fact") and codec in facts.EXTENSION_FACTS
     }
     for path, attr, owners in _SIDE_TABLE_CODECS:
         if not path.is_file():

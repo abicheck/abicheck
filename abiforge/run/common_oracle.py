@@ -103,7 +103,14 @@ def _extension(seed: Seed) -> str:
 
 
 def build_library(
-    seed: Seed, step: Step, compiler: str, work: Path, side: str, *, debug: bool = False
+    seed: Seed,
+    step: Step,
+    compiler: str,
+    work: Path,
+    side: str,
+    *,
+    debug: bool = False,
+    flags: tuple[str, ...] = (),
 ) -> Path:
     """The ``old`` or ``new`` library of one step alone, under ``work/side``."""
     link: list[str] = []
@@ -115,6 +122,7 @@ def build_library(
     library = work / side / "libcm.so"
     built = _cc(
         [compiler, f"-std={standard(step, seed.lang)}", "-g" if debug else "-g0"]
+        + list(flags)
         + ["-shared", "-fPIC", f"-I{work / side}", *link]
         + ["-Wl,-soname,libcm.so", "-o", str(library)]
         + [str(work / side / f"lib.{_extension(seed)}")]

@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Function-level changes to C++ record parameter passing under SysV AMD64."""
+"""Function-level changes to C++ record parameter passing under the Itanium C++ ABI."""
 
 from __future__ import annotations
 
 from ..diff_helpers import make_change
-from ..model.call_interface import SYSV_AMD64
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declaration_store import Declarations
@@ -13,7 +12,7 @@ from ..model.dwarf_calling_conventions import named_convention
 from ..model.snapshot import AbiSnapshot
 from ..model.special_member_identity import resolve_special_member_linker_names
 from ..model.synthetic_key import is_synthetic_ctor_key
-from .call_axis_shadow import abi_of
+from .call_axis_shadow import passes_nontrivial_by_reference
 from .callback_value_convention import callback_value_changes
 from .deleted_argument import deleted_argument_change
 from .export_names import default_export_names
@@ -67,7 +66,10 @@ def value_parameter_changes(
             before.append(f"p{i}:" + ("trivial" if x.value else "nontrivial"))
             after.append(f"p{i}:" + ("trivial" if y.value else "nontrivial"))
         if before:
-            if abi_of(old) != SYSV_AMD64 or abi_of(new) != SYSV_AMD64:
+            if not (
+                passes_nontrivial_by_reference(old)
+                and passes_nontrivial_by_reference(new)
+            ):
                 return []
             # DWARF often knows only the return or an unrelated argument.
             # Defer only when it independently records the same transition.

@@ -244,3 +244,34 @@ def test_a_changed_experiment_or_unknown_change_runs_every_witness(
     tmp_path: Path, changed: str
 ) -> None:
     assert _witnesses(tmp_path, "2418/3", changed) == _ALL_WITNESSES
+
+
+def test_the_single_tests_of_a_lane_take_turns_when_asked() -> None:
+    lane = {
+        i.nodeid for i in ITEMS if i.nodeid.startswith("tests/test_a.py::test_short")
+    }
+    parity = {i.nodeid for i in ITEMS if "test_parity" in i.nodeid}
+    parts = [_kept(n, short=True) for n in range(12)]
+    assert set.union(*parts) == ALL
+    assert all(lane <= _kept(n) for n in range(3))
+    # Whole, in one part of three.
+    assert sorted(len(lane & part) for part in parts[:3]) == [0, 0, 3]
+    assert all(parity <= part for part in parts)
+    assert lane <= pr_slice_changed_a(short=True)
+
+
+def pr_slice_changed_a(**options) -> set[str]:
+    return set.intersection(
+        *(_kept(n, changed=["tests/test_a.py"], **options) for n in range(3))
+    )
+
+
+def test_only_the_sycl_step_gives_its_single_tests_a_turn() -> None:
+    """The Fortran step of that job has one test: a turn would leave it none."""
+    import _yaml_fast
+
+    doc = _yaml_fast.safe_load(read_repo_text(REPO_ROOT / ".github/workflows/sycl.yml"))
+    (job,) = doc["jobs"].values()
+    assert pr_slice.SHORT_TESTS not in {**doc["env"], **job.get("env", {})}
+    asking = [s for s in job["steps"] if pr_slice.SHORT_TESTS in s.get("env", {})]
+    assert ["--only sycl " in step["run"] for step in asking] == [True]
