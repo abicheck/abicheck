@@ -170,12 +170,13 @@ def _build(
         *("provider.cpp", "-o", LIBRARY),
     ]
     if run(command, folder, check=False).returncode:
-        # Some installations of the Intel compiler have no libiomp5. Nothing in
-        # the library calls it, so an empty one takes its place. It is not an
-        # option under test and stays off the recorded command.
+        # Some installations of the Intel compiler have no libiomp5, and Clang
+        # comes without libomp. Nothing in the library calls it, so an empty one
+        # takes its place. It is not an option under test and stays off the
+        # recorded command.
         (folder / "empty.cpp").touch()
-        stand_in = [driver, "-shared", "-fPIC", "empty.cpp", "-o", "libiomp5.so"]
-        run(stand_in, folder)
+        for name in ("libiomp5.so", "libomp.so"):
+            run([driver, "-shared", "-fPIC", "empty.cpp", "-o", name], folder)
         run(["env", f"LIBRARY_PATH={folder}", *command], folder)
     release_sections(run(["readelf", "-SW", LIBRARY], folder).stdout)
     return _database(folder, command)
