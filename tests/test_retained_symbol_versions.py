@@ -19,6 +19,7 @@ from abicheck.model import AbiSnapshot
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.change_catalog.registry import Verdict
 from tests import _lane_compare as lanes
+from tests._integration_platform import LINUX_ONLY
 
 V1 = "V1 { global: f; local: *; };\n"
 V1_V2 = V1 + "V2 { global: f; } V1;\n"
@@ -64,6 +65,7 @@ CASES = {
 }
 
 
+@LINUX_ONLY
 @pytest.mark.parametrize("name", CASES)
 @pytest.mark.integration
 def test_old_client_decides_the_grade(name: str, tmp_path: Path) -> None:

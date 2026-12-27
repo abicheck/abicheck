@@ -27,6 +27,7 @@ from abiforge.model.api_variants.types import (
     SHRINKS,
     TYPES,
 )
+from tests._integration_platform import LINUX_ONLY
 
 TYPED = [c for c in goal.classes() if rules.is_typed(c)]
 
@@ -271,6 +272,7 @@ def test_an_instance_is_what_lean_and_the_checker_say(key: str) -> None:
     assert variant_goal.why_not(inst, variant_goal.computed()[key], row) == ""
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("g++") is None, reason="Requires g++")
 def test_the_sizes_the_edits_rely_on_are_the_compilers(tmp_path) -> None:

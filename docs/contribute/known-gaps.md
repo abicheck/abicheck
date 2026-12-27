@@ -223,6 +223,13 @@ dependency walk and debug roots to every member. No open gap remains.
 `false-positive` — the report overstates a source-only risk on i386.
 <!-- canary: tests/test_i386_value_parameters.py::test_an_i386_result_alone_reads_as_a_break -->
 
+#### A retype between types of one representation is a risk although a client stops compiling (2026-12-27)
+
+**Status (2026-12-27): OPEN.** `long` to `long long` on LP64 and `int` to `long` under `-m32` become `abi_equivalent_type_changed`, `COMPATIBLE_WITH_RISK`. No built client can tell the types apart, so the change is no ABI break. A source that names the type does not compile again: `const long *p = &k;` for a public constant, or `long (C::*f)() = &C::f;`. The finding covers fields and parameters too, where most sources convert silently. Closing it means a source-break grade for the slots whose type a client must match, which changes a default verdict. Owner: `policy/`.
+
+`false-clean` — the report states the retype as a risk, not as a source break. The edit corpus leaves the two `int` to `long` edits of this kind out of its 32-bit cells (`int_and_long_differ` in `abiforge/model/config.py`).
+<!-- canary: tests/test_same_representation_retype_gap.py::test_a_source_that_names_the_type_breaks_and_the_report_says_risk -->
+
 #### `dumper.dump()` never runs the clang record-layout pass (2026-11-05)
 
 **Status (2026-11-05): OPEN.** `attach_clang_layout` is called from `workflows/dump/native.py`, which the CLI and `abicheck.service.run_dump` reach; the legacy in-process `abicheck.dumper.dump()` does not call it, so a clang-frontend dump through it carries no record size or offset unless DWARF supplies one (observed on catalog case07/case09 with debug info stripped). The catalog harness dumps through `run_dump`. The in-tree callers of `dumper.dump()` are tests (`test_example_autodiscovery.py`, `test_depth_metamorphic_examples.py`), so a clang-frontend run of those reads less layout than the CLI would. Owner: `dumper.py` (route through the workflow, or retire it).

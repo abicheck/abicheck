@@ -64,7 +64,7 @@ from .record_extension_values import (
     DECLARATION_EXTENSION_FIELDS,
     VARIABLE_EMBEDDED_AGGREGATES,
     apply_inline_reach,
-    capture_record_values,
+    capture_declaration_values,
     capture_variable_aggregates,
     sync_inline_reach,
 )
@@ -426,7 +426,7 @@ def sync_model_extension_facts(snap: Any) -> None:
     for entities, attr, descriptor in DECLARATION_EXTENSION_FIELDS:
         if _blocked_reason(snap, descriptor.section) is not None:
             continue
-        traits = capture_record_values(getattr(snap.declarations, entities), attr)
+        traits = capture_declaration_values(snap.declarations, entities, attr)
         if traits:
             write_extension_fact(snap, descriptor, traits)
         else:
