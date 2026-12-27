@@ -21,7 +21,7 @@ thirteen builds are necessary and enough.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 __all__ = [
     "BASE",
@@ -105,6 +105,13 @@ IMPACT = {
 }
 
 
+#: Which compilers know an option.
+ANY = frozenset({"gcc", "clang", "intel"})
+LLVM = frozenset({"clang", "intel"})
+INTEL = frozenset({"intel"})
+NOT_CLANG = frozenset({"gcc", "intel"})
+
+
 @dataclass(frozen=True)
 class Option:
     """One switch, the row that shows it, and what it does."""
@@ -114,14 +121,18 @@ class Option:
     note: str = "note"
     #: Fields it adds. GCC leaves out ``fma`` and ``f16c`` for AVX-512.
     gates: tuple[str, ...] = ()
-    #: Options in one slot replace each other.
+    #: Options with a slot in common replace or exclude each other.
     slot: str = ""
-    #: GCC does not know it.
-    llvm_only: bool = False
+    #: The compilers that know it.
+    known: frozenset[str] = ANY
     #: The setting a finding names, when :func:`_setting` cannot tell.
     setting: tuple[str, str] | None = None
     #: An option of the same row that this one cannot stand without.
     needs: str = ""
+
+    @property
+    def slots(self) -> frozenset[str]:
+        return frozenset(self.slot.split())
 
     @property
     def named(self) -> tuple[str, str]:
@@ -163,15 +174,18 @@ def _standard(text: str, row: int, *gates: str) -> Option:
     return Option(text, row, "risk", gates, "standard", setting=setting)
 
 
-def _sanitizer(value: str, row: int, *gates: str, llvm_only: bool = False) -> Option:
+def _sanitizer(
+    value: str, row: int, slot: str, *gates: str, known: frozenset[str] = ANY
+) -> Option:
+    """Sanitizers add up, unless both want the shadow memory or the leak check."""
     return Option(
-        *(f"-fsanitize={value}", row, "sanitizer", gates, "sanitizer", llvm_only),
+        *(f"-fsanitize={value}", row, "sanitizer", gates, slot, known),
         setting=("sanitizer", value),
     )
 
 
-def _lto(text: str, row: int, *, llvm_only: bool = False) -> Option:
-    return Option(text, row, "lto", (), "lto", llvm_only, setting=("lto", "on"))
+def _lto(text: str, row: int, *, known: frozenset[str] = ANY) -> Option:
+    return Option(text, row, "lto", (), "lto", known, setting=("lto", "on"))
 
 
 OPTIONS: tuple[Option, ...] = (
@@ -215,33 +229,33 @@ OPTIONS: tuple[Option, ...] = (
     _standard("-std=c++14", 2, "before17"),
     _standard("-std=c++20", 3, "cxx20"),
     _standard("-std=c++0x", 4, "before14", "before17"),
-    _sanitizer("address", 7, "asan"),
-    _sanitizer("thread", 8, "tsan"),
-    _sanitizer("undefined", 9),
-    _sanitizer("leak", 10),
-    _sanitizer("memory", 11, llvm_only=True),
-    _sanitizer("address,undefined", 12, "asan"),
-    _sanitizer("fuzzer-no-link", 6, llvm_only=True),
-    Option("-fsanitize-memory-track-origins", 11, llvm_only=True),
+    _sanitizer("address", 7, "shadow", "asan"),
+    _sanitizer("thread", 8, "shadow leaks", "tsan"),
+    _sanitizer("undefined", 9, "ubsan"),
+    _sanitizer("leak", 10, "leaks"),
+    _sanitizer("memory", 11, "shadow leaks", known=LLVM),
+    _sanitizer("address,undefined", 12, "shadow ubsan", "asan"),
+    _sanitizer("fuzzer-no-link", 6, "", known=LLVM),
+    Option("-fsanitize-memory-track-origins", 11, known=LLVM),
     Option("-fno-sanitize-recover=all", 9),
-    Option("-static-libasan", 7, setting=("-static-libasan", "on")),
+    Option("-static-libasan", 7, known=NOT_CLANG, setting=("-static-libasan", "on")),
     Option(
-        *("-static-libsan", 9, "note", (), "libsan", True),
+        *("-static-libsan", 9, "note", (), "libsan", LLVM),
         setting=("-static-libsan", "on"),
     ),
     Option(
-        *("-shared-libasan", 12, "note", (), "libsan", True),
+        *("-shared-libasan", 12, "note", (), "libsan", LLVM),
         setting=("-static-libsan", "off"),
     ),
     _lto("-flto", 0),
-    _lto("-flto=thin", 1, llvm_only=True),
-    _lto("-flto=full", 2, llvm_only=True),
+    _lto("-flto=thin", 1, known=LLVM),
+    _lto("-flto=full", 2, known=LLVM),
     _lto("-flto=auto", 3),
     Option("-ffat-lto-objects", 0),
     Option("-fprofile-arcs", 4),
     Option("-ftest-coverage", 4),
-    Option("-fprofile-instr-generate", 5, llvm_only=True),
-    Option("-fcoverage-mapping", 5, llvm_only=True, needs="-fprofile-instr-generate"),
+    Option("-fprofile-instr-generate", 5, known=LLVM),
+    Option("-fcoverage-mapping", 5, known=LLVM, needs="-fprofile-instr-generate"),
     Option("-fwrapv", 0, slot="overflow"),
     Option("-ftrapv", 1, slot="overflow"),
     Option("-fno-strict-overflow", 2, slot="overflow"),
@@ -252,12 +266,12 @@ OPTIONS: tuple[Option, ...] = (
     Option("-fcf-protection=full", 4, slot="cet"),
     Option("-fopenmp", 7, "note", ("openmp", "reentrant"), "openmp"),
     Option(
-        *("-fiopenmp", 8, "note", ("openmp",), "openmp", True),
+        *("-fiopenmp", 8, "note", ("openmp",), "openmp", INTEL),
         setting=("-fopenmp", "on"),
     ),
     Option("-fopenmp-simd", 9),
-    Option("-qopenmp-simd", 10, llvm_only=True, setting=("-fopenmp-simd", "on")),
-    Option("-fopenmp-version=51", 7, llvm_only=True),
+    Option("-qopenmp-simd", 10, known=INTEL, setting=("-fopenmp-simd", "on")),
+    Option("-fopenmp-version=51", 7, known=LLVM),
     Option("-fvisibility=hidden", 11, "risk", setting=("-fvisibility", "hidden")),
     Option(
         *("-fvisibility-inlines-hidden", 12, "risk"),
@@ -284,11 +298,11 @@ OPTIONS: tuple[Option, ...] = (
     Option("-fno-omit-frame-pointer", 1, slot="frame",
            setting=("-fno-omit-frame-pointer", "-fno-omit-frame-pointer")),
     Option("-mno-omit-leaf-frame-pointer", 2),
-    Option("-mindirect-branch-register", 3),
+    Option("-mindirect-branch-register", 3, known=NOT_CLANG),
     Option("-mtune=generic", 0),
     Option("-mprefer-vector-width=512", 12),
-    Option("-falign-stack=maintain-16-byte", 3, llvm_only=True),
-    Option("-ffp-model=precise", 4, llvm_only=True),
+    Option("-falign-stack=maintain-16-byte", 3, known=INTEL),
+    Option("-ffp-model=precise", 4, known=LLVM),
     Option("-ffp-contract=off", 5),
     Option("-fno-builtin", 6),
     Option("-fno-unwind-tables", 7),
@@ -327,15 +341,41 @@ LEFT_OUT = {
 }
 
 
-def row(index: int, *, llvm: bool = True) -> tuple[Option, ...]:
-    """The options of build *index* that the compiler knows."""
-    return tuple(o for o in OPTIONS if o.row == index and (llvm or not o.llvm_only))
+#: Clang 18 answers ``__has_feature(address_sanitizer)`` and defines no macro.
+_NO_MACRO = {"clang": {"asan", "tsan"}}
+
+
+#: Clang before 19 leaves sized deallocation off in every standard, and the name
+#: ``clang++`` does not say which version it is.
+_NO_DEFAULT = {
+    "clang": {"-fsized-deallocation": ("sized_deallocation", "on")},
+}
+
+
+def known_by(compiler: str, options: Iterable[Option]) -> tuple[Option, ...]:
+    """Those of *options* that the compiler knows, with the fields it gives them."""
+    absent = _NO_MACRO.get(compiler, set())
+    stated = _NO_DEFAULT.get(compiler, {})
+    known = []
+    for o in options:
+        if compiler not in o.known:
+            continue
+        o = replace(o, gates=tuple(g for g in o.gates if g not in absent))
+        if o.text in stated:
+            o = replace(o, note="risk", setting=stated[o.text])
+        known.append(o)
+    return tuple(known)
+
+
+def row(index: int, compiler: str = "intel") -> tuple[Option, ...]:
+    """The options of build *index*. Intel's compiler knows them all."""
+    return known_by(compiler, (o for o in OPTIONS if o.row == index))
 
 
 def shows(build: Iterable[Option], option: Option) -> bool:
     """Whether *build* shows what *option* does, in both places."""
     others = [o for o in build if o != option]
-    if option not in build or (option.slot and option.slot in {o.slot for o in others}):
+    if option not in build or any(option.slots & o.slots for o in others):
         return False
     hidden = {gate for o in others for gate in o.gates}
     return not option.gates or not set(option.gates) <= hidden

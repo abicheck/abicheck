@@ -155,7 +155,8 @@ python -m abiforge.run.fragment_campaign OUT   # receipt.json + cells.csv
 
 The [build option campaigns](BUILD_OPTIONS.md) cover instruction sets, OpenMP,
 code generation and link options with 12 builds out of 9720, and 116 other
-popular Linux switches with 13 builds.
+popular Linux switches with 13 builds, or 93 for every pair. A third campaign
+reads the options of AArch64, ARM, MIPS, RISC-V, POWER and SYCL.
 
 The [Clang 19 campaign](CLANG_ABI.md) compares stripped Linux providers with
 and without exact header flags. It includes 16 pairs, their compiler and

@@ -39,13 +39,13 @@ row,option,slot,fields
 2,"-std=c++14",standard,before17
 3,"-std=c++20",standard,cxx20
 4,"-std=c++0x",standard,before14 before17
-7,"-fsanitize=address",sanitizer,asan
-8,"-fsanitize=thread",sanitizer,tsan
-9,"-fsanitize=undefined",sanitizer,
-10,"-fsanitize=leak",sanitizer,
-11,"-fsanitize=memory",sanitizer,
-12,"-fsanitize=address,undefined",sanitizer,asan
-6,"-fsanitize=fuzzer-no-link",sanitizer,
+7,"-fsanitize=address",shadow,asan
+8,"-fsanitize=thread",shadow leaks,tsan
+9,"-fsanitize=undefined",ubsan,
+10,"-fsanitize=leak",leaks,
+11,"-fsanitize=memory",shadow leaks,
+12,"-fsanitize=address,undefined",shadow ubsan,asan
+6,"-fsanitize=fuzzer-no-link",,
 11,"-fsanitize-memory-track-origins",,
 9,"-fno-sanitize-recover=all",,
 7,"-static-libasan",,

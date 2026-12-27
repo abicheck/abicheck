@@ -585,3 +585,37 @@ jobs:
         env:
           PYTEST_ADDOPTS: -n 2 -rs
         run: python scripts/verify.py --profile full --only bazel --require-complete
+  targets:
+    # Options of AArch64, ARM, MIPS, RISC-V and POWER (abiforge/BUILD_OPTIONS.md).
+    # Its own job: the AArch64 GCC package conflicts with gcc-multilib, which the
+    # integration shards need.
+    if: github.event.action != 'closed'
+    name: other processors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ABICHECK_TEST_MATRIX: full
+      ABICHECK_TEST_SLICE: ''
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.14'
+          cache: 'pip'
+      - name: Install the cross compiler
+        uses: ./.github/actions/install-system-deps
+        with:
+          packages: g++ g++-aarch64-linux-gnu clang lld
+      - name: Install package
+        run: pip install -e ".[dev]"
+      - name: Show the compilers
+        # Fails here, not as a skipped test, when one is missing.
+        run: |
+          set -euo pipefail
+          aarch64-linux-gnu-g++ --version
+          clang++ --version
+          ld.lld --version
+      - name: Option campaign
+        run: python -m pytest tests/test_abiforge_target_options.py -n 4 -rs -q

@@ -18,6 +18,7 @@ import shlex
 import shutil
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -33,6 +34,7 @@ from abiforge.model.switch_options import (
     Option,
     row,
 )
+from abiforge.model.switch_pairs import BUILDS, pair_build
 from abiforge.run.linux_calibration import release_sections
 from abiforge.run.single_factors import run
 
@@ -44,6 +46,9 @@ if TYPE_CHECKING:
 LIBRARY = "libswitch.so"
 _COMMON = ("-g0", "-fPIC", "-shared", "-s")
 _OPTION = ("build-option:", "link-option:")
+#: Listed fields that a compiler's own option may not add: GCC's AVX-512 leaves
+#: FMA and F16C out, and only GCC's OpenMP asks for the thread-safe library.
+_SPARE = {"gcc": {"fma", "f16c"}}
 _BREAK = {"BREAKING", "API_BREAK"}
 #: What :data:`BASE` means for a setting that always has a value. A checker may
 #: also leave out a value that no option of the released build states.
@@ -54,23 +59,38 @@ _RELEASED = {
     "rtti:CXX": ("on",),
     "sanitizer": ("none",),
     "lto": ("off",),
+    "sized_deallocation": ("standard-default",),
 }
-HEADER = "\n".join(
-    [
-        "#pragma once",
-        "struct Packet {",
-        "  unsigned char lead;",
-        *(
-            f"#if {condition}\n  unsigned char {name};\n#endif"
-            for name, condition in GATES.items()
-        ),
-        "  unsigned char tail;",
-        "};",
-        '#define API __attribute__((visibility("default")))',
-        'extern "C" API unsigned packet_tail(const Packet *packet);',
-        "",
+
+
+def header(gates: dict[str, str]) -> str:
+    """A record with one more byte for each condition of *gates* that holds."""
+    fields = [
+        f"#if {condition}\n  unsigned char {name};\n#endif"
+        for name, condition in gates.items()
     ]
-)
+    return "\n".join(
+        [
+            *("#pragma once", "struct Packet {", "  unsigned char lead;"),
+            *(*fields, "  unsigned char tail;", "};"),
+            '#define API __attribute__((visibility("default")))',
+            'extern "C" API unsigned packet_tail(const Packet *packet);',
+            "",
+        ]
+    )
+
+
+@dataclass(frozen=True)
+class Recipe:
+    """What every build of a campaign has in common."""
+
+    header: str = header(GATES)
+    base: tuple[str, ...] = BASE
+    #: Not under test, on every command line that links.
+    link: tuple[str, ...] = _COMMON
+
+
+SWITCHES = Recipe()
 _PROVIDER = """\
 #include "api.hpp"
 unsigned packet_tail(const Packet *packet) { return packet->tail; }
@@ -87,16 +107,18 @@ def fixture() -> str:
     return out.getvalue()
 
 
-def _fields(driver: str, folder: Path, options: tuple[Option, ...]) -> frozenset[str]:
+def _fields(
+    driver: str, folder: Path, options: tuple[Option, ...], recipe: Recipe = SWITCHES
+) -> frozenset[str]:
     """The fields the compiler's preprocessor leaves in the header."""
-    flags = [*BASE, *(o.text for o in options)]
+    flags = [*recipe.base, *(o.text for o in options)]
     command = [driver, *flags, "-E", "-P", "-x", "c++", "api.hpp"]
     text = run(command, folder).stdout
     return frozenset(re.findall(r"unsigned char (\w+);", text)) - {"lead", "tail"}
 
 
 def witness(
-    driver: str, folder: Path, options: tuple[Option, ...], *, gcc: bool
+    driver: str, folder: Path, options: tuple[Option, ...], compiler: str
 ) -> frozenset[str]:
     """Measure a build and check what the proof takes from the table.
 
@@ -108,9 +130,7 @@ def witness(
         partner = tuple(o for o in options if o.text == option.needs)
         alone = _fields(driver, folder, (*partner, option))
         listed = set(option.gates)
-        # GCC's AVX-512 leaves FMA and F16C out, and only GCC's OpenMP asks for
-        # the thread-safe library.
-        spare = {"fma", "f16c"} if gcc else {"reentrant"}
+        spare = _SPARE.get(compiler, {"reentrant"})
         if not alone <= listed or not listed - alone <= spare:
             raise ValueError(f"{option.text}: adds {sorted(alone)}, not {listed}")
         rest = tuple(o for o in options if o != option)
@@ -119,13 +139,34 @@ def witness(
     return measured
 
 
-def _build(folder: Path, driver: str, options: tuple[Option, ...]) -> Path:
+def together(
+    driver: str, folder: Path, options: tuple[Option, ...], compiler: str
+) -> frozenset[str]:
+    """Measure a build of many options, each of which :func:`witness` has seen."""
+    measured = _fields(driver, folder, options)
+    listed = {gate for option in options for gate in option.gates}
+    if not measured <= listed or not listed - measured <= _SPARE.get(
+        compiler, {"reentrant"}
+    ):
+        raise ValueError(f"has {sorted(measured)}, not {sorted(listed)}")
+    return measured
+
+
+def pair_fixture() -> str:
+    """The builds as ``formal/lean/SwitchOptionsExport.lean`` prints them."""
+    lines = [f"{index},{build}" for index, build in enumerate(BUILDS)]
+    return "\n".join(["build,options", *lines, ""])
+
+
+def _build(
+    folder: Path, driver: str, options: tuple[Option, ...], recipe: Recipe = SWITCHES
+) -> Path:
     """Build one release. An OpenMP run time that is not there is left out."""
     folder.mkdir(parents=True)
-    (folder / "api.hpp").write_text(HEADER, encoding="utf-8")
+    (folder / "api.hpp").write_text(recipe.header, encoding="utf-8")
     (folder / "provider.cpp").write_text(_PROVIDER, encoding="utf-8")
     command = [
-        *(driver, *_COMMON, *BASE, *(o.text for o in options)),
+        *(driver, *recipe.link, *recipe.base, *(o.text for o in options)),
         *("provider.cpp", "-o", LIBRARY),
     ]
     if run(command, folder, check=False).returncode:
@@ -153,18 +194,23 @@ def _database(folder: Path, command: list[str]) -> Path:
 
 
 def _scan(
-    library: Path, driver: str, side: str, database: Path, backend: str | None
+    library: Path,
+    driver: str,
+    side: str,
+    database: Path,
+    backend: str | None,
+    recipe: Recipe = SWITCHES,
 ) -> AbiSnapshot:
     # The checker gets a release directory without the source, so only the
     # database can tell it how the library was built.
     with tempfile.TemporaryDirectory() as release:
         copy = Path(release) / LIBRARY
         shutil.copyfile(library, copy)
-        header = Path(release) / "api.hpp"
-        header.write_text(HEADER, encoding="utf-8")
+        api = Path(release) / "api.hpp"
+        api.write_text(recipe.header, encoding="utf-8")
         snap = snapshot(
             copy,
-            [header] if backend else [],
+            [api] if backend else [],
             version=side,
             is_cxx=True,
             backend=backend or "clang",
@@ -195,6 +241,16 @@ def _names(finding: Finding, option: Option, *, reverse: bool) -> bool:
     )
 
 
+def _in_effect(options: tuple[Option, ...]) -> tuple[Option, ...]:
+    """*options* with all sanitizers as the one setting they add up to."""
+    parts = [o for o in options if o.note == "sanitizer"]
+    if len(parts) < 2:
+        return options
+    names = {name for o in parts for name in o.named[1].split(",")}
+    total = replace(parts[0], setting=("sanitizer", ",".join(sorted(names))))
+    return (*(o for o in options if o not in parts), total)
+
+
 def option_problems(
     options: tuple[Option, ...], result: Judgement, *, reverse: bool = False
 ) -> list[str]:
@@ -202,7 +258,7 @@ def option_problems(
     found = [f for f in result.findings if f.symbol.startswith(_OPTION)]
     problems = []
     due: list[Finding] = []
-    for option in options:
+    for option in _in_effect(options):
         if not option.note:
             continue
         named = [f for f in found if _names(f, option, reverse=reverse)]
@@ -255,19 +311,21 @@ def _crash(exc: Exception) -> dict[str, Any]:
     return {"verdict": "ERROR", "problems": [text]}
 
 
-def measure(
-    root: Path, driver: str, gcc: bool, backend: str, index: int
-) -> dict[str, Any]:
-    """Build one row and ask the checker about it, both ways round."""
-    options = row(index, llvm=not gcc)
-    released, folder = root / "released", root / f"row-{index}"
-    database = _build(folder, driver, options)
-    truth = witness(driver, folder, options, gcc=gcc)
-    base = released / "compile_commands.json"
+def ask(
+    released: Path,
+    folder: Path,
+    driver: str,
+    options: tuple[Option, ...],
+    truth: frozenset[str],
+    backend: str,
+    recipe: Recipe = SWITCHES,
+) -> dict[str, dict[str, Any]]:
+    """Ask the checker about the build in *folder*, both ways round."""
+    base, database = (d / "compile_commands.json" for d in (released, folder))
     answers: dict[str, dict[str, Any]] = {}
     try:
-        old = _scan(released / LIBRARY, driver, "old", base, backend)
-        new = _scan(folder / LIBRARY, driver, "new", database, backend)
+        old = _scan(released / LIBRARY, driver, "old", base, backend, recipe)
+        new = _scan(folder / LIBRARY, driver, "new", database, backend, recipe)
         parsed = _field_problems(frozenset(), _seen(old))
         parsed += _field_problems(truth, _seen(new))
         none = frozenset[str]()
@@ -287,8 +345,8 @@ def measure(
     # The same command for the released library, without the header: options
     # alone never break anything.
     try:
-        old = _scan(released / LIBRARY, driver, "old", base, None)
-        new = _scan(released / LIBRARY, driver, "new", database, None)
+        old = _scan(released / LIBRARY, driver, "old", base, None, recipe)
+        new = _scan(released / LIBRARY, driver, "new", database, None, recipe)
         result = CHECKER.judge(old, new)
         problems = option_problems(options, result)
         if result.verdict in _BREAK | {"REFUSED"}:
@@ -296,6 +354,18 @@ def measure(
         answers["options"] = {"verdict": result.verdict, "problems": problems}
     except Exception as exc:
         answers["options"] = _crash(exc)
+    return answers
+
+
+def measure(
+    root: Path, driver: str, compiler: str, backend: str, pairs: bool, index: int
+) -> dict[str, Any]:
+    """Build one row and ask the checker about it."""
+    options = (pair_build if pairs else row)(index, compiler)
+    released, folder = root / "released", root / f"row-{index}"
+    _build(folder, driver, options)
+    truth = (together if pairs else witness)(driver, folder, options, compiler)
+    answers = ask(released, folder, driver, options, truth, backend)
     return {
         "row": index,
         "options": [o.text for o in options],
@@ -304,24 +374,34 @@ def measure(
     }
 
 
-def audit(work: Path, cc: str, *, backend: str, jobs: int) -> dict[str, Any]:
+def audit(
+    work: Path,
+    cc: str,
+    *,
+    backend: str,
+    jobs: int,
+    pairs: bool = False,
+    part: slice = slice(None),
+) -> dict[str, Any]:
     driver = shutil.which(cc)
     if not driver or (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         raise ValueError(f"requires native Linux x86-64 and {cc}")
     version = run([driver, "--version"], work).stdout.splitlines()[0]
     macros = run([driver, "-dM", "-E", "-x", "c++", "/dev/null"], work).stdout
-    gcc = "__clang__" not in macros
+    compiler = "clang" if "__clang__" in macros else "gcc"
+    if "__INTEL_LLVM_COMPILER" in macros:
+        compiler = "intel"
     released = work / "released"
     _build(released, driver, ())
     if extra := _fields(driver, released, ()):
         raise ValueError(f"the base command line has {sorted(extra)}")
     with ProcessPoolExecutor(jobs) as pool:
-        task = partial(measure, work, driver, gcc, backend)
-        rows = list(pool.map(task, range(ROWS)))
+        task = partial(measure, work, driver, compiler, backend, pairs)
+        rows = list(pool.map(task, range(len(BUILDS) if pairs else ROWS)[part]))
     return {
         "compiler": version,
         "header_backend": backend,
-        "options": sum(len(r["options"]) for r in rows),
+        "options": len({option for r in rows for option in r["options"]}),
         "rows": rows,
         "problems": sum(
             len(answer["problems"]) for r in rows for answer in r["answers"].values()
@@ -334,10 +414,19 @@ def main() -> int:
     parser.add_argument("output", type=Path)
     parser.add_argument("--cc", default="icpx")
     parser.add_argument("--backend", default="clang", choices=("clang", "castxml"))
+    parser.add_argument(
+        "--pairs", action="store_true", help="93 builds for every two options"
+    )
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
-        report = audit(Path(folder), args.cc, backend=args.backend, jobs=args.jobs)
+        report = audit(
+            Path(folder),
+            args.cc,
+            backend=args.backend,
+            jobs=args.jobs,
+            pairs=args.pairs,
+        )
     args.output.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -345,7 +434,9 @@ def main() -> int:
         for name, answer in entry["answers"].items():
             for problem in answer["problems"]:
                 print(f"row {entry['row']} [{name}]", problem)
-    print(f"{report['options']} options, {ROWS} builds, {report['problems']} problems")
+    print(
+        f"{report['options']} options, {len(report['rows'])} builds, {report['problems']} problems"
+    )
     return int(report["problems"] > 0)
 
 

@@ -4,7 +4,7 @@ import AbiLean.PackIndexing
 
    A switch acts in up to two places. It defines or removes macros, and the
    public record has one field for each macro below, so the header shows it. It may also
-   fill a slot that holds one value, as `-O1` and `-Os` do. Every other
+   fill slots that hold one value, as `-O1` and `-Os` do. Every other
    switch only has to be on the command line.
 
    Many switches fit into one build. Two need separate builds only when one
@@ -26,146 +26,150 @@ inductive Gate where
   reentrant | freestanding | noexcept | nortti | ndebug | fortify | assertions
   deriving DecidableEq, Repr
 
-/-- One switch: its text, the build that shows it, the slot it fills (empty
-    for none) and the fields it adds. -/
+/-- One switch: its text, the build that shows it, the slots it fills and the fields it adds. -/
 structure Switch where
   text : String
   row : Nat
-  slot : String
+  slots : List String
   gates : List Gate
   deriving DecidableEq, Repr
 
 def table : List Switch :=
   [
-   ⟨"-msse", 0, "", []⟩,
-   ⟨"-msse2", 1, "", []⟩,
-   ⟨"-msse3", 0, "", [.sse3]⟩,
-   ⟨"-mssse3", 1, "", [.sse3, .ssse3]⟩,
-   ⟨"-msse4.1", 2, "", [.sse3, .ssse3, .sse41]⟩,
-   ⟨"-msse4.2", 3, "", [.sse3, .ssse3, .sse41, .sse42]⟩,
-   ⟨"-msse4", 4, "", [.sse3, .ssse3, .sse41, .sse42]⟩,
-   ⟨"-march=nehalem", 5, "march", [.sse3, .ssse3, .sse41, .sse42]⟩,
-   ⟨"-march=corei7", 6, "march", [.sse3, .ssse3, .sse41, .sse42]⟩,
-   ⟨"-mavx", 7, "", [.sse3, .ssse3, .sse41, .sse42, .avx]⟩,
-   ⟨"-mavx2", 8, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2]⟩,
-   ⟨"-mavx512f", 9, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f]⟩,
-   ⟨"-mavx512bw", 10, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512bw]⟩,
-   ⟨"-mavx512vbmi", 11, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512bw, .avx512vbmi]⟩,
-   ⟨"-march=icelake-server", 12, "march", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512cd, .avx512bw, .avx512dq, .avx512vl, .aes, .pclmul, .clwb, .clflushopt, .avx512vbmi]⟩,
-   ⟨"-march=haswell", 9, "march", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .pclmul]⟩,
-   ⟨"-march=skylake-avx512", 11, "march", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512cd, .avx512bw, .avx512dq, .avx512vl, .aes, .pclmul, .clwb, .clflushopt]⟩,
-   ⟨"-mavx512cd", 10, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512cd]⟩,
-   ⟨"-mavx512dq", 10, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512dq]⟩,
-   ⟨"-mavx512vl", 10, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512vl]⟩,
-   ⟨"-mavx512bf16", 11, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512bw, .avx512bf16]⟩,
-   ⟨"-mfma", 8, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .fma]⟩,
-   ⟨"-mf16c", 8, "", [.sse3, .ssse3, .sse41, .sse42, .avx, .f16c]⟩,
-   ⟨"-maes", 0, "", [.aes]⟩,
-   ⟨"-mpclmul", 1, "", [.pclmul]⟩,
-   ⟨"-mrtm", 2, "", [.rtm]⟩,
-   ⟨"-mwaitpkg", 3, "", [.waitpkg]⟩,
-   ⟨"-mclwb", 4, "", [.clwb]⟩,
-   ⟨"-mclflushopt", 5, "", [.clflushopt]⟩,
-   ⟨"-O0", 0, "level", [.unoptimized]⟩,
-   ⟨"-O", 1, "level", []⟩,
-   ⟨"-O1", 2, "level", []⟩,
-   ⟨"-O3", 3, "level", []⟩,
-   ⟨"-Os", 4, "level", [.size]⟩,
-   ⟨"-Og", 5, "level", []⟩,
-   ⟨"-Oz", 6, "level", [.size]⟩,
-   ⟨"-std=c++11", 1, "standard", [.before14, .before17]⟩,
-   ⟨"-std=c++14", 2, "standard", [.before17]⟩,
-   ⟨"-std=c++20", 3, "standard", [.cxx20]⟩,
-   ⟨"-std=c++0x", 4, "standard", [.before14, .before17]⟩,
-   ⟨"-fsanitize=address", 7, "sanitizer", [.asan]⟩,
-   ⟨"-fsanitize=thread", 8, "sanitizer", [.tsan]⟩,
-   ⟨"-fsanitize=undefined", 9, "sanitizer", []⟩,
-   ⟨"-fsanitize=leak", 10, "sanitizer", []⟩,
-   ⟨"-fsanitize=memory", 11, "sanitizer", []⟩,
-   ⟨"-fsanitize=address,undefined", 12, "sanitizer", [.asan]⟩,
-   ⟨"-fsanitize=fuzzer-no-link", 6, "sanitizer", []⟩,
-   ⟨"-fsanitize-memory-track-origins", 11, "", []⟩,
-   ⟨"-fno-sanitize-recover=all", 9, "", []⟩,
-   ⟨"-static-libasan", 7, "", []⟩,
-   ⟨"-static-libsan", 9, "libsan", []⟩,
-   ⟨"-shared-libasan", 12, "libsan", []⟩,
-   ⟨"-flto", 0, "lto", []⟩,
-   ⟨"-flto=thin", 1, "lto", []⟩,
-   ⟨"-flto=full", 2, "lto", []⟩,
-   ⟨"-flto=auto", 3, "lto", []⟩,
-   ⟨"-ffat-lto-objects", 0, "", []⟩,
-   ⟨"-fprofile-arcs", 4, "", []⟩,
-   ⟨"-ftest-coverage", 4, "", []⟩,
-   ⟨"-fprofile-instr-generate", 5, "", []⟩,
-   ⟨"-fcoverage-mapping", 5, "", []⟩,
-   ⟨"-fwrapv", 0, "overflow", []⟩,
-   ⟨"-ftrapv", 1, "overflow", []⟩,
-   ⟨"-fno-strict-overflow", 2, "overflow", []⟩,
-   ⟨"-fstack-protector", 0, "canary", []⟩,
-   ⟨"-fstack-protector-strong", 1, "canary", []⟩,
-   ⟨"-fstack-protector-all", 2, "canary", []⟩,
-   ⟨"-fcf-protection", 3, "cet", []⟩,
-   ⟨"-fcf-protection=full", 4, "cet", []⟩,
-   ⟨"-fopenmp", 7, "openmp", [.openmp, .reentrant]⟩,
-   ⟨"-fiopenmp", 8, "openmp", [.openmp]⟩,
-   ⟨"-fopenmp-simd", 9, "", []⟩,
-   ⟨"-qopenmp-simd", 10, "", []⟩,
-   ⟨"-fopenmp-version=51", 7, "", []⟩,
-   ⟨"-fvisibility=hidden", 11, "", []⟩,
-   ⟨"-fvisibility-inlines-hidden", 12, "", []⟩,
-   ⟨"-fno-exceptions", 5, "exceptions", [.noexcept]⟩,
-   ⟨"-fexceptions", 6, "exceptions", []⟩,
-   ⟨"-fno-rtti", 6, "rtti", [.nortti]⟩,
-   ⟨"-frtti", 5, "rtti", []⟩,
-   ⟨"-D_GLIBCXX_ASSERTIONS", 7, "", [.assertions]⟩,
-   ⟨"-D_GLIBCXX_USE_CXX11_ABI=0", 8, "", []⟩,
-   ⟨"-DNDEBUG", 9, "", [.ndebug]⟩,
-   ⟨"-D_FORTIFY_SOURCE=2", 1, "fortify", [.fortify]⟩,
-   ⟨"-D_FORTIFY_SOURCE=3", 2, "fortify", [.fortify]⟩,
-   ⟨"-pthread", 10, "", [.reentrant]⟩,
-   ⟨"-ffreestanding", 5, "", [.freestanding]⟩,
-   ⟨"-fsized-deallocation", 7, "", []⟩,
-   ⟨"-fno-short-enums", 8, "", []⟩,
-   ⟨"-fomit-frame-pointer", 0, "frame", []⟩,
-   ⟨"-fno-omit-frame-pointer", 1, "frame", []⟩,
-   ⟨"-mno-omit-leaf-frame-pointer", 2, "", []⟩,
-   ⟨"-mindirect-branch-register", 3, "", []⟩,
-   ⟨"-mtune=generic", 0, "", []⟩,
-   ⟨"-mprefer-vector-width=512", 12, "", []⟩,
-   ⟨"-falign-stack=maintain-16-byte", 3, "", []⟩,
-   ⟨"-ffp-model=precise", 4, "", []⟩,
-   ⟨"-ffp-contract=off", 5, "", []⟩,
-   ⟨"-fno-builtin", 6, "", []⟩,
-   ⟨"-fno-unwind-tables", 7, "", []⟩,
-   ⟨"-fno-asynchronous-unwind-tables", 7, "", []⟩,
-   ⟨"-fstack-clash-protection", 8, "", []⟩,
-   ⟨"-fno-strict-aliasing", 8, "", []⟩,
-   ⟨"-ffunction-sections", 9, "", []⟩,
-   ⟨"-fdata-sections", 9, "", []⟩,
-   ⟨"-fno-delete-null-pointer-checks", 10, "", []⟩,
-   ⟨"-funswitch-loops", 10, "", []⟩,
-   ⟨"-finline-functions", 11, "", []⟩,
-   ⟨"-finline-limit=100", 11, "", []⟩,
-   ⟨"-fno-optimize-sibling-calls", 11, "", []⟩,
-   ⟨"-fcheck-new", 12, "", []⟩,
-   ⟨"-fno-common", 12, "", []⟩,
-   ⟨"-fno-plt", 6, "", []⟩,
-   ⟨"-fno-zero-initialized-in-bss", 10, "", []⟩,
-   ⟨"-fno-use-cxa-atexit", 6, "", []⟩,
-   ⟨"-funroll-loops", 12, "", []⟩]
+   ⟨"-msse", 0, [], []⟩,
+   ⟨"-msse2", 1, [], []⟩,
+   ⟨"-msse3", 0, [], [.sse3]⟩,
+   ⟨"-mssse3", 1, [], [.sse3, .ssse3]⟩,
+   ⟨"-msse4.1", 2, [], [.sse3, .ssse3, .sse41]⟩,
+   ⟨"-msse4.2", 3, [], [.sse3, .ssse3, .sse41, .sse42]⟩,
+   ⟨"-msse4", 4, [], [.sse3, .ssse3, .sse41, .sse42]⟩,
+   ⟨"-march=nehalem", 5, ["march"], [.sse3, .ssse3, .sse41, .sse42]⟩,
+   ⟨"-march=corei7", 6, ["march"], [.sse3, .ssse3, .sse41, .sse42]⟩,
+   ⟨"-mavx", 7, [], [.sse3, .ssse3, .sse41, .sse42, .avx]⟩,
+   ⟨"-mavx2", 8, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2]⟩,
+   ⟨"-mavx512f", 9, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f]⟩,
+   ⟨"-mavx512bw", 10, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512bw]⟩,
+   ⟨"-mavx512vbmi", 11, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512bw, .avx512vbmi]⟩,
+   ⟨"-march=icelake-server", 12, ["march"], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512cd, .avx512bw, .avx512dq, .avx512vl, .aes, .pclmul, .clwb, .clflushopt, .avx512vbmi]⟩,
+   ⟨"-march=haswell", 9, ["march"], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .pclmul]⟩,
+   ⟨"-march=skylake-avx512", 11, ["march"], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512cd, .avx512bw, .avx512dq, .avx512vl, .aes, .pclmul, .clwb, .clflushopt]⟩,
+   ⟨"-mavx512cd", 10, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512cd]⟩,
+   ⟨"-mavx512dq", 10, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512dq]⟩,
+   ⟨"-mavx512vl", 10, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512vl]⟩,
+   ⟨"-mavx512bf16", 11, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .avx2, .fma, .f16c, .avx512f, .avx512bw, .avx512bf16]⟩,
+   ⟨"-mfma", 8, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .fma]⟩,
+   ⟨"-mf16c", 8, [], [.sse3, .ssse3, .sse41, .sse42, .avx, .f16c]⟩,
+   ⟨"-maes", 0, [], [.aes]⟩,
+   ⟨"-mpclmul", 1, [], [.pclmul]⟩,
+   ⟨"-mrtm", 2, [], [.rtm]⟩,
+   ⟨"-mwaitpkg", 3, [], [.waitpkg]⟩,
+   ⟨"-mclwb", 4, [], [.clwb]⟩,
+   ⟨"-mclflushopt", 5, [], [.clflushopt]⟩,
+   ⟨"-O0", 0, ["level"], [.unoptimized]⟩,
+   ⟨"-O", 1, ["level"], []⟩,
+   ⟨"-O1", 2, ["level"], []⟩,
+   ⟨"-O3", 3, ["level"], []⟩,
+   ⟨"-Os", 4, ["level"], [.size]⟩,
+   ⟨"-Og", 5, ["level"], []⟩,
+   ⟨"-Oz", 6, ["level"], [.size]⟩,
+   ⟨"-std=c++11", 1, ["standard"], [.before14, .before17]⟩,
+   ⟨"-std=c++14", 2, ["standard"], [.before17]⟩,
+   ⟨"-std=c++20", 3, ["standard"], [.cxx20]⟩,
+   ⟨"-std=c++0x", 4, ["standard"], [.before14, .before17]⟩,
+   ⟨"-fsanitize=address", 7, ["shadow"], [.asan]⟩,
+   ⟨"-fsanitize=thread", 8, ["shadow", "leaks"], [.tsan]⟩,
+   ⟨"-fsanitize=undefined", 9, ["ubsan"], []⟩,
+   ⟨"-fsanitize=leak", 10, ["leaks"], []⟩,
+   ⟨"-fsanitize=memory", 11, ["shadow", "leaks"], []⟩,
+   ⟨"-fsanitize=address,undefined", 12, ["shadow", "ubsan"], [.asan]⟩,
+   ⟨"-fsanitize=fuzzer-no-link", 6, [], []⟩,
+   ⟨"-fsanitize-memory-track-origins", 11, [], []⟩,
+   ⟨"-fno-sanitize-recover=all", 9, [], []⟩,
+   ⟨"-static-libasan", 7, [], []⟩,
+   ⟨"-static-libsan", 9, ["libsan"], []⟩,
+   ⟨"-shared-libasan", 12, ["libsan"], []⟩,
+   ⟨"-flto", 0, ["lto"], []⟩,
+   ⟨"-flto=thin", 1, ["lto"], []⟩,
+   ⟨"-flto=full", 2, ["lto"], []⟩,
+   ⟨"-flto=auto", 3, ["lto"], []⟩,
+   ⟨"-ffat-lto-objects", 0, [], []⟩,
+   ⟨"-fprofile-arcs", 4, [], []⟩,
+   ⟨"-ftest-coverage", 4, [], []⟩,
+   ⟨"-fprofile-instr-generate", 5, [], []⟩,
+   ⟨"-fcoverage-mapping", 5, [], []⟩,
+   ⟨"-fwrapv", 0, ["overflow"], []⟩,
+   ⟨"-ftrapv", 1, ["overflow"], []⟩,
+   ⟨"-fno-strict-overflow", 2, ["overflow"], []⟩,
+   ⟨"-fstack-protector", 0, ["canary"], []⟩,
+   ⟨"-fstack-protector-strong", 1, ["canary"], []⟩,
+   ⟨"-fstack-protector-all", 2, ["canary"], []⟩,
+   ⟨"-fcf-protection", 3, ["cet"], []⟩,
+   ⟨"-fcf-protection=full", 4, ["cet"], []⟩,
+   ⟨"-fopenmp", 7, ["openmp"], [.openmp, .reentrant]⟩,
+   ⟨"-fiopenmp", 8, ["openmp"], [.openmp]⟩,
+   ⟨"-fopenmp-simd", 9, [], []⟩,
+   ⟨"-qopenmp-simd", 10, [], []⟩,
+   ⟨"-fopenmp-version=51", 7, [], []⟩,
+   ⟨"-fvisibility=hidden", 11, [], []⟩,
+   ⟨"-fvisibility-inlines-hidden", 12, [], []⟩,
+   ⟨"-fno-exceptions", 5, ["exceptions"], [.noexcept]⟩,
+   ⟨"-fexceptions", 6, ["exceptions"], []⟩,
+   ⟨"-fno-rtti", 6, ["rtti"], [.nortti]⟩,
+   ⟨"-frtti", 5, ["rtti"], []⟩,
+   ⟨"-D_GLIBCXX_ASSERTIONS", 7, [], [.assertions]⟩,
+   ⟨"-D_GLIBCXX_USE_CXX11_ABI=0", 8, [], []⟩,
+   ⟨"-DNDEBUG", 9, [], [.ndebug]⟩,
+   ⟨"-D_FORTIFY_SOURCE=2", 1, ["fortify"], [.fortify]⟩,
+   ⟨"-D_FORTIFY_SOURCE=3", 2, ["fortify"], [.fortify]⟩,
+   ⟨"-pthread", 10, [], [.reentrant]⟩,
+   ⟨"-ffreestanding", 5, [], [.freestanding]⟩,
+   ⟨"-fsized-deallocation", 7, [], []⟩,
+   ⟨"-fno-short-enums", 8, [], []⟩,
+   ⟨"-fomit-frame-pointer", 0, ["frame"], []⟩,
+   ⟨"-fno-omit-frame-pointer", 1, ["frame"], []⟩,
+   ⟨"-mno-omit-leaf-frame-pointer", 2, [], []⟩,
+   ⟨"-mindirect-branch-register", 3, [], []⟩,
+   ⟨"-mtune=generic", 0, [], []⟩,
+   ⟨"-mprefer-vector-width=512", 12, [], []⟩,
+   ⟨"-falign-stack=maintain-16-byte", 3, [], []⟩,
+   ⟨"-ffp-model=precise", 4, [], []⟩,
+   ⟨"-ffp-contract=off", 5, [], []⟩,
+   ⟨"-fno-builtin", 6, [], []⟩,
+   ⟨"-fno-unwind-tables", 7, [], []⟩,
+   ⟨"-fno-asynchronous-unwind-tables", 7, [], []⟩,
+   ⟨"-fstack-clash-protection", 8, [], []⟩,
+   ⟨"-fno-strict-aliasing", 8, [], []⟩,
+   ⟨"-ffunction-sections", 9, [], []⟩,
+   ⟨"-fdata-sections", 9, [], []⟩,
+   ⟨"-fno-delete-null-pointer-checks", 10, [], []⟩,
+   ⟨"-funswitch-loops", 10, [], []⟩,
+   ⟨"-finline-functions", 11, [], []⟩,
+   ⟨"-finline-limit=100", 11, [], []⟩,
+   ⟨"-fno-optimize-sibling-calls", 11, [], []⟩,
+   ⟨"-fcheck-new", 12, [], []⟩,
+   ⟨"-fno-common", 12, [], []⟩,
+   ⟨"-fno-plt", 6, [], []⟩,
+   ⟨"-fno-zero-initialized-in-bss", 10, [], []⟩,
+   ⟨"-fno-use-cxa-atexit", 6, [], []⟩,
+   ⟨"-funroll-loops", 12, [], []⟩]
 
 abbrev Build := List Switch
 
 /-- The gates of a build are those of all its switches. -/
 def fields (b : Build) : List Gate := b.flatMap Switch.gates
 
-/-- Another switch in the build takes the slot. -/
-def replaced (b : Build) (s : Switch) : Prop := ∃ o ∈ b, o ≠ s ∧ o.slot = s.slot ∧ s.slot ≠ ""
+def SameSlot (a b : Switch) : Prop := ∃ x ∈ a.slots, x ∈ b.slots
+
+instance (a b : Switch) : Decidable (SameSlot a b) :=
+  inferInstanceAs (Decidable (∃ x ∈ a.slots, _))
+
+/-- Another switch in the build takes a slot that this one fills. -/
+def replaced (b : Build) (s : Switch) : Prop := ∃ o ∈ b, o ≠ s ∧ SameSlot o s
 
 instance (b : Build) (s : Switch) : Decidable (replaced b s) :=
   inferInstanceAs (Decidable (∃ o ∈ b, _))
 
-/-- The build shows the switch: it is there, its slot is its own, and if it
+/-- The build shows the switch: it is there, its slots are its own, and if it
     has gates, at least one of them comes from no other switch. -/
 def Shows (b : Build) (s : Switch) : Prop :=
   s ∈ b ∧ ¬ replaced b s ∧
@@ -195,7 +199,7 @@ theorem schedule_shows : schedule.length = 13 ∧ ShowsAll schedule := by
 
 /-- One of the two hides the other in any build that has both. -/
 def Hides (a b : Switch) : Prop :=
-  (a.slot = b.slot ∧ a.slot ≠ "") ∨ (a.gates ≠ [] ∧ ∀ g ∈ a.gates, g ∈ b.gates) ∨
+  SameSlot a b ∨ (a.gates ≠ [] ∧ ∀ g ∈ a.gates, g ∈ b.gates) ∨
     (b.gates ≠ [] ∧ ∀ g ∈ b.gates, g ∈ a.gates)
 
 instance (a b : Switch) : Decidable (Hides a b) :=
@@ -205,8 +209,8 @@ theorem not_both {a c : Switch} (ne : a ≠ c) (hides : Hides a c) (b : Build)
     (ha : Shows b a) (hc : Shows b c) : False := by
   obtain ⟨ina, slota, gatea⟩ := ha
   obtain ⟨inc, _, gatec⟩ := hc
-  rcases hides with ⟨same, filled⟩ | ⟨some_, sub⟩ | ⟨some_, sub⟩
-  · exact slota ⟨c, inc, ne.symm, same.symm, filled⟩
+  rcases hides with ⟨x, xa, xc⟩ | ⟨some_, sub⟩ | ⟨some_, sub⟩
+  · exact slota ⟨c, inc, ne.symm, x, xc, xa⟩
   · rcases gatea with none_ | ⟨g, hg, own⟩
     · exact some_ none_
     · exact own c inc ne.symm (sub g hg)
@@ -314,6 +318,6 @@ def Gate.name : Gate → String := fun g => ((reprStr g).splitOn ".").getLast!
 
 def csv : List String :=
   "row,option,slot,fields" :: table.map fun s =>
-    s!"{s.row},\"{s.text}\",{s.slot},{" ".intercalate (s.gates.map Gate.name)}"
+    s!"{s.row},\"{s.text}\",{" ".intercalate s.slots},{" ".intercalate (s.gates.map Gate.name)}"
 
 end AbiLean.SwitchOptions
