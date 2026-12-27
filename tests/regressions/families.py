@@ -1023,6 +1023,8 @@ for _key, _ids in (
             # Another commit's same-named build judged as an untrusted
             # producer of the base instead of as no build of the base.
             "action.other_commit_artifact_read_as_untrusted_base",
+            # The event's older base demanded in place of the merged one.
+            "action.event_base_read_as_the_merged_base",
         ),
     ),
     (

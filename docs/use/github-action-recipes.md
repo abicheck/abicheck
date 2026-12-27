@@ -62,7 +62,8 @@ By default the Action reads tags from origin. Specify `baseline-repository`
 to read only that repository's tags, including on fork pushes. The default
 `baseline: previous-release` selects the closest stable X.Y.Z or vX.Y.Z
 tag on the first-parent history before HEAD. For pull requests it starts
-at the event base, including that commit. A missing or ambiguous selection
+at the base-branch commit that GitHub merged the pull request onto, including
+that commit. A missing or ambiguous selection
 fails before the build. Pin a specific reachable stable tag with `baseline`,
 or use `baseline: pr-base` in a pull-request-only workflow. The summary and
 `baseline-label` and `baseline-sha` outputs identify the actual gate.
