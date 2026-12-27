@@ -1301,7 +1301,10 @@ def _data_steps() -> list[Step]:
             "c_variable_left_header_export_kept",
             "variable_declaration_removed",
             var,
-            Form("", "extern int $;\nint $ = 3;"),
+            Form(
+                "",
+                'extern __attribute__((visibility("default"))) int $;\nint $ = 3;',
+            ),
             "source",
             "old programs still find the object; a rebuild does not",
             kinds=("VAR_REMOVED",),
@@ -1480,14 +1483,16 @@ C_COMMON = Seed(
 #: script governs every symbol of the library.
 _V1 = (
     "int $(int v);",
-    'int $_v1(int v) {{ return v + 1; }}\n__asm__(".symver $_v1,$@{D}V1");',
+    '__attribute__((visibility("default"))) int $_v1(int v) {{ return v + 1; }}\n'
+    '__asm__(".symver $_v1,$@{D}V1");',
 )
 
 
 def _versions() -> tuple[Step, ...]:
     old = Form(_V1[0], _V1[1].format(D="@"), "r = $(2);")
     new_impl = (
-        '\ndouble $_v2(double v) {{ return v * 3; }}\n__asm__(".symver $_v2,$@@V2");'
+        '\n__attribute__((visibility("default"))) '
+        'double $_v2(double v) {{ return v * 3; }}\n__asm__(".symver $_v2,$@@V2");'
     ).format()
     return (
         Step(

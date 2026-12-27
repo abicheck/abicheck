@@ -70,6 +70,12 @@ def carried_pair(inst: Instance) -> Pair:
     source = fixture.source if edit.source is None else edit.source
     using = f"using namespace {inst.scope.path[:-2]};\n" if inst.scope.path else ""
     top, decls = _split(fixture.client_decl)
+
+    def beside(text: str | None) -> tuple[tuple[str, str], ...]:
+        """The fixture's second header; ``""``: this release has none."""
+        text = fixture.file_text if text is None else text
+        return ((fixture.file, text),) if fixture.file and text else ()
+
     return Pair(
         (
             f"#include <stddef.h>\n{wrap(fixture.header)}",
@@ -78,4 +84,5 @@ def carried_pair(inst: Instance) -> Pair:
         (wrap(fixture.source), wrap(source)),
         fixture.client,
         f"{top}\n{using}{decls}",
+        (beside(None), beside(edit.file_text)),
     )

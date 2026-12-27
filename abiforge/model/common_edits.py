@@ -88,6 +88,8 @@ class Step:
     fixture: str = ""
     #: The composition this step is a point of, as ``axis=value`` pairs.
     point: Mapping[str, str] = field(default_factory=dict, hash=False)
+    #: Conditions of ``config.NEEDS`` the outcome rests on.
+    needs: tuple[str, ...] = ()
 
     @property
     def prefix(self) -> str:

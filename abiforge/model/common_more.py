@@ -99,6 +99,7 @@ def enum_representation_steps() -> list[Step]:
                 "none",
                 "C 6.7.2.2: an enum is compatible with the integer type that represents "
                 "it, here unsigned int",
+                needs=("int_enum",),
                 sibling=f"c_field_{name}_widened",
                 verdict=("NO_CHANGE", "COMPATIBLE_WITH_RISK"),
                 edit_classes=("struct/retype_same_layout",),
@@ -113,6 +114,7 @@ def enum_representation_steps() -> list[Step]:
                 "binary",
                 "the member is wider and the next one moves",
                 kinds=("TYPE_FIELD_TYPE_CHANGED TYPE_FIELD_OFFSET_CHANGED",),
+                needs=("wide_long",),
                 sibling=f"c_field_{name}",
                 edit_classes=("struct/retype_grows",),
                 fixture=f"c_field_{name}",
@@ -125,7 +127,10 @@ def enum_representation_steps() -> list[Step]:
 def accessor_steps() -> list[Step]:
     """An ``errno``-style move: the name becomes a macro over a function."""
     old = Form("extern int $;", "int $ = 3;", "r = $; $ = 4; r += $;")
-    source = "#undef $\nint $ = 3;\nint *$_location(void) { return &$; }"
+    source = (
+        '#undef $\n__attribute__((visibility("default"))) int $ = 3;\n'
+        "int *$_location(void) { return &$; }"
+    )
     return [
         Step(
             "c_variable_became_macro_accessor",

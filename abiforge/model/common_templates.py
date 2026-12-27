@@ -10,6 +10,10 @@ from __future__ import annotations
 
 from abiforge.model.common_edits import ENUMERATOR_VALUE_VERDICT, Form, Step
 
+#: The definition is an instantiation in the library alone, so the template says
+#: itself that a build with -fvisibility=hidden exports it.
+_EXPORTED = '__attribute__((visibility("default")))'
+
 #: What a report may not say when only the arguments of a use change.
 TEMPLATE_KEPT = (
     "MANDATORY_TEMPLATE_PARAM_ADDED",
@@ -659,7 +663,7 @@ def _use_steps() -> list[Step]:
 
     def instantiated(head: str) -> Form:
         return Form(
-            f"{head} T $(T v);\nextern template int $<int>(int);",
+            f"{head} {_EXPORTED} T $(T v);\nextern template int $<int>(int);",
             f"{head.replace(' = int', '')} T $(T v) {{ return v + 1; }}\n"
             "template int $<int>(int);",
             "r = $(2);",
@@ -688,7 +692,8 @@ def _use_steps() -> list[Step]:
             "template_use",
             instantiated("template <class T>"),
             Form(
-                "template <class V> V $(V v);\nextern template int $<int>(int);",
+                f"template <class V> {_EXPORTED} V $(V v);\n"
+                "extern template int $<int>(int);",
                 instantiated("template <class T>").source,
             ),
             "none",

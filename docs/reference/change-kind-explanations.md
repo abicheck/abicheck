@@ -301,7 +301,7 @@ The exported symbol vanished from the dynamic symbol table with no explicit `= d
 
 ### func_language_linkage_changed
 
-Language linkage changed (extern "C" ↔ C++); the mangled symbol name changes, so old binaries reference a symbol that no longer exists under that name.
+Language linkage changed (extern "C" ↔ C++), so callers built with the new header reference another symbol. Old binaries fail once the library no longer exports the old name; while it still does, only new builds can fail to link.
 
 - **Maintainer:** Restore the qualifier or linkage, or add the new form as an overload while the old symbol stays exported.
 - **Consumer:** Consumers must rebuild against the new version.

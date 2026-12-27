@@ -323,9 +323,10 @@ SYMBOLS_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "func_language_linkage_changed",
         _B,
-        impact='Language linkage changed (extern "C" ↔ C++); the mangled symbol name '
-        "changes, so old binaries reference a symbol that no longer exists under "
-        "that name.",
+        impact='Language linkage changed (extern "C" ↔ C++), so callers built with '
+        "the new header reference another symbol. Old binaries fail once the "
+        "library no longer exports the old name; while it still does, only new "
+        "builds can fail to link.",
         description_template="Language linkage changed: {name} ({old} → {new})",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,

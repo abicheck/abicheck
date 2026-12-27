@@ -186,7 +186,9 @@ blockers for distributions and a genuine security exposure.
 during a C++ modernization: the source still compiles, but the `.dynsym` symbol
 flips from unmangled `parse_config` to mangled `_Z12parse_configPKc`, and every
 pre-linked consumer fails at load. **Treat `extern "C"` blocks as part of the
-public ABI.**
+public ABI.** A header can also lose `extern "C"` while the library keeps exporting
+the C name. Programs already built still load, but new C++ callers ask for the
+mangled name and fail to link, so abicheck reports the same change as `API_BREAK`.
 
 **Thread-Local Storage.** TLS has four access models:
 

@@ -23,7 +23,9 @@ every plain declaration, the implicit members of every struct. A real change,
 such as a struct that stops being trivially copyable, goes unseen.
 
 So when one side is C++ and nothing shows that the other is C, the other is
-read again as C++.
+read again as C++. A library that exports the plain name of a function shows
+it, unless the other side declares that function ``extern "C"``: then C++
+programs call it, and they read both headers as C++.
 """
 
 from __future__ import annotations
@@ -50,6 +52,15 @@ def _exports_a_c_function(snapshot: AbiSnapshot) -> bool:
     """Whether the library exports a declared function under its plain name."""
     return any(
         f.is_extern_c and is_binary_exported(f) for f in snapshot.declarations.functions
+    )
+
+
+def _shares_a_c_function(own: AbiSnapshot, peer: AbiSnapshot) -> bool:
+    """Whether *peer* declares for C++ callers a function *own* exports as C."""
+    offered = {f.name for f in peer.declarations.functions if f.declared_extern_c}
+    return any(
+        f.name in offered and f.is_extern_c and is_binary_exported(f)
+        for f in own.declarations.functions
     )
 
 
@@ -95,7 +106,10 @@ def _in_the_peers_language(
         or not read_as_c_beside_cxx(
             own.snapshot.ast_toolchain, peer.snapshot.ast_toolchain
         )
-        or _exports_a_c_function(own.snapshot)
+        or (
+            _exports_a_c_function(own.snapshot)
+            and not _shares_a_c_function(own.snapshot, peer.snapshot)
+        )
     ):
         return own
     try:

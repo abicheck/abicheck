@@ -87,6 +87,17 @@ def test_a_library_that_exports_the_c_name_is_c() -> None:
     assert resolve_in_common_language(*sides, _never, _never) == sides
 
 
+@pytest.mark.parametrize("shared", [True, False])
+def test_an_exported_c_name_is_read_again_beside_its_extern_c(shared: bool) -> None:
+    """The other release offers the same C function to C++ callers."""
+    c, cxx, again = _side("c", "f", exported=True), _side("c++", "f"), _side("c++", "f")
+    offered = cxx.snapshot.declarations.functions[0]
+    offered.name = "f" if shared else "g"
+    offered.declared_extern_c = True
+    expected = (again, cxx) if shared else (c, cxx)
+    assert resolve_in_common_language(c, cxx, lambda: again, _never) == expected
+
+
 @pytest.mark.parametrize(
     "again",
     [None, _fails, lambda: _side("c++"), lambda: _side("c", "f")],

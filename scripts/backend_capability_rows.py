@@ -138,6 +138,13 @@ LEADING_ROWS: tuple[FactRow, ...] = (
     ),
     FactRow(
         "Function",
+        "declared_extern_c",
+        _FULL,
+        _FULL,
+        note="CastXML records False where only the library shows the C name; Clang records the C++ name there.",
+    ),
+    FactRow(
+        "Function",
         "module_export",
         _NONE,
         _PARTIAL,

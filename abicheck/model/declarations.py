@@ -428,6 +428,14 @@ class Function:
     # storage carries it as the abicheck.final_member_functions extension
     # fact (storage/extension_facts.py, ADR-062 D19).
     is_final: bool | None = field(default=None, kw_only=True, metadata={"wire": False})
+    # What the header itself says of a function that ``is_extern_c``, when it
+    # was read as C++: True for C linkage, False for C++ linkage (the C name is
+    # then the library's, and a new C++ caller asks for another one). None when
+    # read as C or not known. Not a record key: storage carries it as the
+    # abicheck.declared_language_linkage extension fact.
+    declared_extern_c: bool | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
     # Named primary module and direct import visibility, independent of ELF
     # export. None means the producer did not establish module evidence.
     module_export: tuple[str, bool] | None = field(

@@ -108,6 +108,8 @@ def _command(compiler: str, std: str) -> list[str]:
 def build(pair: Pair, side: int, where: Path, compiler: str, std: str) -> Side:
     where.mkdir(parents=True)
     ext = "cpp" if std.startswith("c++") else "c"
+    for name, text in pair.files[side]:
+        (where / name).write_text(f"{text}\n", encoding="utf-8")
     header = where / "lib.h"
     header.write_text(f"#pragma once\n{pair.header[side]}\n", encoding="utf-8")
     source = where / f"lib.{ext}"
@@ -166,8 +168,14 @@ def outcomes(
     return "keeps" if kept else "breaks", "accepts" if again == before else "differs"
 
 
-def judge(sides: Sequence[Side], backend: str, std: str) -> tuple[str, frozenset[str]]:
-    """The checker's verdict and finding kinds for the stripped pair."""
+def judge(
+    sides: Sequence[Side], backend: str, std: str, installs_more: bool = False
+) -> tuple[str, frozenset[str]]:
+    """The checker's verdict and finding kinds for the stripped pair.
+
+    *installs_more*: a release has further public headers beside ``lib.h``, so
+    the checker is given the directory as an include root too.
+    """
     snaps = [
         checker.snapshot(
             side.so,
@@ -175,6 +183,7 @@ def judge(sides: Sequence[Side], backend: str, std: str) -> tuple[str, frozenset
             version=side.dir.name,
             is_cxx=std.startswith("c++"),
             backend=backend,
+            include_roots=[side.dir] if installs_more else [],
             gcc_options=f"-std={_SPELLED.get(std, std)} -I{side.dir}",
             compiler=driver(BACKENDS[backend], std) if std in _NEWER else None,
         )
@@ -204,7 +213,7 @@ def measure(inst: Instance) -> dict[str, str]:
             except BuildProblem as exc:
                 row[family] = "build problem: " + str(exc)[:600]
                 continue
-            verdict, kinds = judge(sides, backend, inst.std)
+            verdict, kinds = judge(sides, backend, inst.std, any(pair.files))
             row[f"{backend} said"] = f"{verdict} {' '.join(sorted(kinds))}".strip()
     return row
 

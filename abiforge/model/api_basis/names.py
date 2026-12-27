@@ -140,6 +140,7 @@ FIXTURES: dict[str, Fixture] = {
         "hidden_friend",
         "struct NaShape { int w; friend int na_perim(const NaShape &s); };",
         "NaShape s = {2}; r += na_perim(s);",
+        '__attribute__((visibility("default"))) '
         "int na_perim(const NaShape &s) { return s.w * 4; }",
     ),
     "money": Fixture(
@@ -469,6 +470,7 @@ _CLASS_EDITS = (
         "NaFrame puts flag into its tail padding: offset 5, not 8",
         ("char kind;", "private: char kind;"),
         kinds="STANDARD_LAYOUT_LOST TYPE_FIELD_OFFSET_CHANGED",
+        needs=("natural_layout",),
     ),
     _edit(
         "class_gained_pure_virtual",

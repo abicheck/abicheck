@@ -8,8 +8,10 @@ evidence floor is the primary ``{B,H}`` configuration.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from abiforge.model.api_basis import FAMILIES, ApiEdit, Family
-from abiforge.model.config import Config, StdRange
+from abiforge.model.config import Config, StdRange, unmet
 from abiforge.model.opkit import EditOp, Roles, _set
 from abiforge.model.seeds import RoleText
 
@@ -29,6 +31,10 @@ def _headers(config: Config) -> str | None:
     if config.header_backend == "gcc":
         return "the experimental native GCC backend is not judged on the API basis"
     return None
+
+
+def _precondition(edit: ApiEdit) -> Callable[[Config], str | None]:
+    return lambda config: _headers(config) or unmet(edit.needs, config.flags)
 
 
 def _operator(family: Family, edit: ApiEdit) -> EditOp:
@@ -64,7 +70,8 @@ def _operator(family: Family, edit: ApiEdit) -> EditOp:
             *(() if edit.file_text is None else (family.file_role(edit.fixture),)),
         ),
         standards=(_SINCE[since],) if since in _SINCE else (),
-        precondition=_headers,
+        precondition=_precondition(edit),
+        syntax=edit.syntax,
         constructs=tuple(dict.fromkeys(c.split("/")[0] for c in edit.classes)),
         edit_classes=edit.classes,
     )

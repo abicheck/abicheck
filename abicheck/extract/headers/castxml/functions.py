@@ -460,11 +460,8 @@ def parse_function_element(
     )
 
     # Real ELF export evidence overrides castxml's language-mode guess:
-    # castxml ALWAYS emits a pseudo-Itanium `mangled` attribute, even for
-    # a plain C function parsed in ambiguous/C++ mode (confirmed
-    # empirically — the "C functions: use plain name" fallback in
-    # function_mangled_name is otherwise dead code, since raw_mangled is
-    # never actually empty). When that guessed mangling matches no real
+    # castxml emits a C++ `mangled` attribute for a plain C function parsed
+    # in ambiguous/C++ mode. When that guessed mangling matches no real
     # exported symbol at all while the function's bare declared name
     # *is* a real export, that's strong, low-false-positive-risk
     # evidence the function actually has C linkage — a genuine C++
@@ -591,11 +588,13 @@ def parse_function_element(
             )
             if is_extern_c and ctx.has_pack_index_types
             else None,
-            # ADR-063 Phase 2. castxml ALWAYS emits a pseudo-Itanium `mangled`
-            # attribute, even for a plain C function, so a genuine mangling
-            # is only offered when this element's own linkage says it is
-            # one -- otherwise the C-linkage case routes through
-            # `is_extern_c`, the same order
+            declared_extern_c=(base_extern_c or raw_mangled == name)
+            if is_extern_c and ctx.is_cxx
+            else None,
+            # ADR-063 Phase 2. castxml guesses a C++ `mangled` attribute for a
+            # C function its header does not mark, so a genuine mangling is
+            # only offered when this element's own linkage says it is one;
+            # the C-linkage case routes through `is_extern_c`, the order
             # `finding_identity.resolve_function_identity` applies.
             entity_id=entity_id_for_function(
                 scope_path(ctx, el),
@@ -674,6 +673,7 @@ def parse_function_element(
             else Fact.present(chosen.is_noexcept)
         ),
         is_extern_c=chosen.is_extern_c,
+        declared_extern_c=chosen.declared_extern_c,
         explicit_instantiation_fact=castxml_explicit_instantiation_fact(ctx, el),
         vtable_index=vtable_index,
         source_location=source_loc,

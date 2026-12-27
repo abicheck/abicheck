@@ -25,4 +25,20 @@ ACTION_LOOKUP_BUG_CLASSES: tuple[BugClass, ...] = (
             "base-runs": ("none", "trusted-published"),
         },
     ),
+    BugClass(
+        id="action.event_base_read_as_the_merged_base",
+        invariant=(
+            "On a pull request the base is the first parent of the merge "
+            "commit that was checked out, whatever older base the event "
+            "still states, and a checkout whose second parent is not the "
+            "pull request head is refused."
+        ),
+        fixed_by=(2449,),
+        seed_tests=("tests/test_action_check_libraries.py",),
+        public_surfaces=("github-action",),
+        axes={
+            "event-base": ("current", "one-behind", "two-behind"),
+            "checkout": ("merge", "pr-head", "base", "other-merge", "swapped"),
+        },
+    ),
 )

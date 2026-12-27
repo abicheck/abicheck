@@ -374,6 +374,7 @@ def _edit(
     kinds: str = "",
     any_of: str = "",
     verdict_max: str | None = None,
+    needs: tuple[str, ...] = (),
 ) -> ApiEdit:
     return ApiEdit(
         name,
@@ -387,6 +388,7 @@ def _edit(
         kinds=tuple(kinds.split()),
         any_of=(tuple(any_of.split()),) if any_of else (),
         verdict_max=verdict_max,
+        needs=needs,
     )
 
 
@@ -483,6 +485,7 @@ _CALLBACK_EDITS = (
             "order", "int (*ct_order_fn)", "int (__attribute__((ms_abi)) *ct_order_fn)"
         ),
         any_of="TYPEDEF_BASE_CHANGED CALLING_CONVENTION_CHANGED",
+        needs=("x86_64_calls",),
     ),
     _edit(
         "callback_typedef_added_beside",
@@ -685,6 +688,7 @@ _UNION_EDITS = (
         f"{_BAKED}: 8 -> 5 bytes",
         _header("pack", "union ct_pack {", "union __attribute__((packed)) ct_pack {"),
         any_of="STRUCT_PACKING_CHANGED TYPE_SIZE_CHANGED",
+        needs=("natural_layout",),
     ),
     _edit(
         "union_added_beside",
@@ -840,6 +844,7 @@ _TYPEDEF_EDITS = (
         "The old client passes 32 bits of a register the library reads as 64",
         _header("len", "typedef int", "typedef long"),
         kinds="TYPEDEF_BASE_CHANGED",
+        needs=("wide_long",),
     ),
     _edit(
         "typedef_out_pointee_widened",

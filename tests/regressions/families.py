@@ -824,6 +824,7 @@ _F7 = (
     "abiforge.import_oracle_loader_diagnostic",
     "tests.producer_fact_expectation_assumed_one_producer",
     "tests.export_expectation_assumed_default_visibility",
+    "corpus.pair_that_never_worked_before_the_edit",
     "harness.drives_a_configuration_no_front_end_produces",
     "scanner.position_counter_skips_a_line_kind",
     # Masked by suite-wide shared interpreter state: passed in a full run,
@@ -879,6 +880,7 @@ _F22 = ("abiforge.expectation.source_break_disclosed_at_binary_depth",)
 _F24 = ("policy.same_client_failure_scored_by_the_carrier",)
 _F23 = ("ci.action_install_outside_worker_environment",)
 _F21 = (
+    "extraction.declared_language_linkage",
     "matching.symbol_join_drops_the_second_edit",
     "extraction.header_only_name_unobserved",
     "compare.implicit_member_semantics",
@@ -1023,6 +1025,8 @@ for _key, _ids in (
             # Another commit's same-named build judged as an untrusted
             # producer of the base instead of as no build of the base.
             "action.other_commit_artifact_read_as_untrusted_base",
+            # The event's older base demanded in place of the merged one.
+            "action.event_base_read_as_the_merged_base",
         ),
     ),
     (

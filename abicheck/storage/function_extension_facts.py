@@ -27,6 +27,11 @@ from .callback_noexcept_specs import (
     restore_callback_specs,
     restore_member_pointer_specs,
 )
+from .declared_language_linkage import (
+    DECLARED_LANGUAGE_LINKAGE,
+    capture_declared_linkage,
+    restore_declared_linkage,
+)
 from .extension_fact_catalog import (
     RESOLVED_PACK_INDEX_PARAMETERS,
     RESOLVED_PACK_INDEX_RETURNS,
@@ -54,6 +59,12 @@ _FunctionFact = tuple[
 ]
 
 FUNCTION_FACTS: tuple[_FunctionFact, ...] = (
+    (
+        DECLARED_LANGUAGE_LINKAGE,
+        capture_declared_linkage,
+        restore_declared_linkage,
+        "declared language linkage",
+    ),
     (
         MODULE_FUNCTION_EXPORTS,
         capture_module_exports,

@@ -609,6 +609,7 @@ def parse_functions(
                 is_noexcept=bool(noexcept),
                 is_noexcept_fact=Fact.not_collected() if noexcept is None else None,
                 is_extern_c=is_extern_c,
+                declared_extern_c=True if is_extern_c and is_cxx else None,
                 vtable_index=None,
                 source_location=_source_location(entry),
                 is_static=node.get("storageClass") == "static",
