@@ -124,7 +124,7 @@
       "abicheck/extract/fortran_module.py": "80e2d08e8a287f242ee1cc04dd233a3657585d00cdfc86b8a8e3d502a248123a",
       "abicheck/extract/fortran_record_layout.py": "12994b2f536ef405020565559c887b00061c21fd2c96a1ea52d8c3e53c132b1a",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
-      "abicheck/extract/header_ast_cache_producers.py": "813f8be4c2f5b87950112a871fcadcf78e0ad84f3de61bb72f4740147660353d",
+      "abicheck/extract/header_ast_cache_producers.py": "ae2efbaff960bcb8f35b0877fb5d1472275ed017a749be574073befd32e24b47",
       "abicheck/extract/header_ast_fields.py": "0d30c54329b41a4f1094d0ebc770a1b6f69a7522ab609d576a11fc1cc1214bf6",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
@@ -454,7 +454,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "bbcaa546c0ec2d848a75d80f2aa60de7e7abed9f8b7e0d55eb0f14d803d866a6",
+    "fingerprint": "00300f58b99715d53a919c84da704a39320de589919b00448da2015ad57c153a",
     "generation": 150,
     "pending_release": true,
     "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it. Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted."
