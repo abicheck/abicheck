@@ -78,8 +78,8 @@ def measure(name: str, old_path: Path, new_path: Path) -> PairResult:
     coverage = classify_surface_residual(
         old,
         new,
-        json.loads(old_path.read_text()),
-        json.loads(new_path.read_text()),
+        json.loads(old_path.read_text(encoding="utf-8")),
+        json.loads(new_path.read_text(encoding="utf-8")),
         diff.changes,
     )
     result.differences = len(coverage)
@@ -221,7 +221,9 @@ def main(argv: list[str] | None = None) -> int:
         results += cat
     summary = _summary(results, skipped)
     if args.json:
-        args.json.write_text(json.dumps(summary, indent=2, default=str) + "\n")
+        args.json.write_text(
+            json.dumps(summary, indent=2, default=str) + "\n", encoding="utf-8"
+        )
     print(
         f"pairs measured {summary['pairs_measured']}, failed {len(summary['pairs_failed'])}, "
         f"skipped (layout) {len(skipped)}"

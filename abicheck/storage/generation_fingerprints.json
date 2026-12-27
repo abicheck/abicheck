@@ -167,7 +167,7 @@
       "abicheck/extract/headers/castxml/functions.py": "0023bfbc262ba632b817f9e83ef230469754418d2891ea701998ed6b328d6c56",
       "abicheck/extract/headers/castxml/header_code.py": "57ab8ead8b2a0d21a3374862be90d388ecc0cfee50636a4874f465998bcacb70",
       "abicheck/extract/headers/castxml/hidden_declarations.py": "500abf62faa042e1c33a3ef3897557e263f0c7b1060b60c323d8d34895f5b057",
-      "abicheck/extract/headers/castxml/inline_variables.py": "521a45871bdf6b75b527d97fb6cb21cbf4b685748bf59fd630d65a87d3ab4359",
+      "abicheck/extract/headers/castxml/inline_variables.py": "4477dba1b6e986f4832d831b32e1c3a4b525da56824093f0f0afe7a528ea8624",
       "abicheck/extract/headers/castxml/internal_linkage_keys.py": "1b9c288e79146035dd81a09574843bc13702cb6b2d4997ac2bfdfc5c7cdaee70",
       "abicheck/extract/headers/castxml/location.py": "8a95dd5863e3b11a693d2c5580b312e5e55bc0e3b285837ead1ef793bb748172",
       "abicheck/extract/headers/castxml/macro_function_types.py": "596ff62e19c4aa790e429cfea071f15a764d8eb3d35f8a75515892913e8f7131",
@@ -437,7 +437,7 @@
       "abicheck/model/callback_noexcept.py": "fd249bcded6bf8ffa72a7bb029ddfad182f0e3ce2b5be25963980b2b5190f1a3",
       "abicheck/model/member_pointer_reference.py": "75e397b1ed266f6061bc8a4e2f554be50205bb0bd717b976332462e4b13de3e9",
       "abicheck/model/sycl_aspect_layout.py": "2abbdc2596713cec29809f34e8cc4f055837cefd4911e6299d9915985f349ee9",
-      "abicheck/model/type_trait_shorthands.py": "fcfd30fba8ec0bacc5baf7d9622c2d8fa973ac365678155dc82619cd1a14d887",
+      "abicheck/model/type_trait_shorthands.py": "8551e5849edd1d6c6ef0f3df96afbb68296747bea2af60a3f567848561cc63d2",
       "abicheck/pdb_metadata.py": "d9e3674206483d001ebfd2853748b657a33d1f36cf9c99d63ed4c7a9669cf353",
       "abicheck/pdb_model.py": "c42cf25e4e3bd4d098575989cec9de94ab9795e171dde08e7b9a93d155a7ebe8",
       "abicheck/pdb_parser.py": "d063bcee1cb4449499130363eacb5219df1c5bf3aa75af866aa2c0554fec2167",
@@ -452,10 +452,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "04ec986a9e308e2b38f117e929ada565392937c1f9a4cd5870666c421cd44f55",
+    "fingerprint": "d7401fcebd56b799a5facd5bcdfc61456d1e63f7e9fa84adada0dd20344308d9",
     "generation": 150,
     "pending_release": true,
-    "reason": "functions record the language linkage their header declares (declared_extern_c)"
+    "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it.; functions record the language linkage their header declares (declared_extern_c)"
   },
   "resolver": {
     "files": {

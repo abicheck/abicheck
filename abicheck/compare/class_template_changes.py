@@ -15,7 +15,10 @@ from typing import TYPE_CHECKING
 
 from ..model import source_name_table as keys
 from ..model.change_catalog.kinds import ChangeKind
-from ..model.type_trait_shorthands import expand_trait_aliases
+from ..model.type_trait_shorthands import (
+    expand_trait_aliases,
+    without_trait_namespace,
+)
 from .pattern_types import PatternTypes
 from .template_class_patterns import PatternSide, class_pattern_changes
 from .template_declarations import (
@@ -83,7 +86,7 @@ def _specialization(symbol: str) -> str:
     spelling: a pattern can keep ``std::is_same_v<T, U>`` where the list of
     written specializations has ``is_same<T, U>::value``."""
     name = expand_trait_aliases(symbol[: symbol.rfind(">") + 1])
-    return keys.positional_parameters(name).replace("std::", "")
+    return keys.positional_parameters(without_trait_namespace(name))
 
 
 def class_template_changes(

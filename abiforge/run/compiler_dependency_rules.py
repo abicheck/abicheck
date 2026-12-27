@@ -144,11 +144,11 @@ def _observe(
     directory: Path, cc: str, make: str, profile: Profile, *, missing: bool
 ) -> dict[str, Any]:
     (directory / "system").mkdir(parents=True)
-    (directory / "provider.cpp").write_text(_SOURCE)
-    (directory / "local.hpp").write_text("#define LOCAL 6\n")
-    (directory / _SYSTEM).write_text("#define SYSTEM 30\n")
+    (directory / "provider.cpp").write_text(_SOURCE, encoding="utf-8")
+    (directory / "local.hpp").write_text("#define LOCAL 6\n", encoding="utf-8")
+    (directory / _SYSTEM).write_text("#define SYSTEM 30\n", encoding="utf-8")
     if not missing:
-        (directory / _GENERATED).write_text("#define GENERATED 7\n")
+        (directory / _GENERATED).write_text("#define GENERATED 7\n", encoding="utf-8")
     proc = run(
         [
             cc,
@@ -255,7 +255,7 @@ def main() -> None:
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         receipt = replay(Path(tmp), args.cc, compact=args.compact)
-    args.output.write_text(json.dumps(receipt, indent=2) + "\n")
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

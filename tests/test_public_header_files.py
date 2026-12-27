@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from _line_markers import in_marker
 
 from abicheck.checker import ChangeKind, Verdict, compare
 from abicheck.compare.header_files import diff_public_header_files
@@ -182,7 +183,9 @@ def _stream(tmp_path: Path, headers: dict[str, str], outside: str = "") -> list[
 def _preprocessed(paths: list[Path], extra: str = "") -> str:
     parts = ['# 1 "agg.h"\n', extra]
     for at, path in enumerate(paths, 1):
-        parts.append(f'# 1 "{path}" 1\n{path.read_text()}# {at + 1} "agg.h" 2\n')
+        parts.append(
+            f'# 1 "{in_marker(path)}" 1\n{path.read_text()}# {at + 1} "agg.h" 2\n'
+        )
     return "".join(parts)
 
 
