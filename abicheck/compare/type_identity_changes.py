@@ -29,7 +29,7 @@ from ..model import (
     Variable,
     source_name_table as keys,
 )
-from ..model.aggregate_spelling import parse_aggregate
+from ..model.aggregate_spelling import UNNAMED_ENUM, parse_aggregate
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
@@ -262,10 +262,15 @@ class _SlotChanges:
 
 
 def _enum_leaves(snap: AbiSnapshot) -> set[str]:
-    """The names that only an enum has in *snap*."""
+    """The names that only an enum has in *snap*. ``typedef enum {...} E;`` gives
+    the enum its one name, so it is no other meaning of ``E``."""
     declared = snap.declarations
-    aliases = {name.rpartition("::")[2] for name in declared.typedefs_qualified}
-    aliases |= {name.rpartition("::")[2] for name in declared.typedefs}
+    aliases = {
+        name.rpartition("::")[2]
+        for table in (declared.typedefs_qualified, declared.typedefs)
+        for name, target in table.items()
+        if target not in {UNNAMED_ENUM, f"enum {name}"}
+    }
     return {e.name.rpartition("::")[2] for e in declared.enums if e.name} - aliases
 
 

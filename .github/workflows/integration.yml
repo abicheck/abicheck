@@ -73,7 +73,7 @@ permissions:
   contents: read
 
 env:
-  LINUX_INTEGRATION_SHARDS: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '2' || '3' }}
+  LINUX_INTEGRATION_SHARDS: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '2' || '4' }}
   ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
   # One part of the long and slow test lists per pull request; the nightly run on
   # main takes all of them (tests/pytest_pr_slice.py).
@@ -95,10 +95,11 @@ jobs:
       # Assign files before collection so each worker only imports its own
       # shard. The first shard also runs the independent parity and demo
       # steps. Codecov merges every shard under its integration flag.
-      # A pull request's part of the tests fits in two shards.
+      # A pull request's part of the tests fits in two shards. Every other run
+      # takes four: the weekly full matrix needs about 143 minutes of a third.
       matrix:
         os: [ubuntu-24.04]
-        shard: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[1, 2, 3]' || '[1, 2]') }}
+        shard: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[1, 2, 3, 4]' || '[1, 2]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
