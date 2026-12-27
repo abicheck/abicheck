@@ -18,76 +18,34 @@ A stripped library does not tell which processor or feature macros it was built
 with. When a public record has a field, or an alignment, that depends on one, a
 comparison of headers alone reads the same layout on both sides whatever the
 builds did. That is less assurance, not a finding: nothing was observed to change.
+
+The headers do say what the layout is under each macro. When that changes and the
+layout under the parser's own setting does not, it is a finding (ADR-095 D7).
 """
 
 from __future__ import annotations
 
-import re
-from collections.abc import Sequence
+from collections.abc import Iterator
 
+from ..diff_helpers import make_change
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
 from ..model.debug_evidence import debug_info_evidence
-from ..model.macro_options import own_macros
-from ..model.option_macros import option_macros
+from ..model.entities import RecordType
+from ..model.guarded_layout import (
+    MeasuredLayout,
+    layout_change,
+    layout_keys,
+    layout_scan,
+    measured_layouts,
+    open_macros,
+    unit_layouts,
+)
 from ..model.snapshot import AbiSnapshot
 
-__all__ = ["guarded_layout_warnings"]
+__all__ = ["guarded_layout_changes", "guarded_layout_warnings"]
 
-#: Macros that the target, the language or the compiler answers. The header
-#: parse is told those, so they are not in doubt.
-_KNOWN_TO_THE_PARSE = re.compile(
-    r"__cplusplus|__STDC\w*|__OBJC__|__GNUC\w*|__clang\w*|_MSC\w*|__INTEL\w*|"
-    r"_?_?WIN(?:32|64|NT)\w*|_WIN\w+|__MINGW\w+|__CYGWIN__|__APPLE\w*|__MACH__|"
-    r"_?_?_?linux_?_?|__gnu_linux__|__unix\w*|unix|__\w*BSD\w*__|__ANDROID\w*|"
-    r"__ELF__|__x86_64\w*|__amd64\w*|_M_\w+|__i[3-6]86\w*|i386|__aarch64\w*|"
-    r"__arm__|__powerpc\w*|__ppc\w*|__s390\w*|__riscv\w*|__mips\w*|__ILP32__|"
-    r"_?_LP64_?_?|__SIZEOF_\w+|_*BYTE_ORDER_*|__ORDER_\w+|_*(?:BIG|LITTLE)_ENDIAN\w*|__has_\w+|SWIG\w*|"
-    r"DOXYGEN\w*|MS_WINDOWS|__EMSCRIPTEN__|__SEH__|__WORDSIZE|__STRICT_ANSI__|"
-    r"__cpp_\w+|__GXX_\w+|__ia64\w*|__sparc\w*|__loongarch\w*|__PPC\w*|_ARCH_\w+|"
-    r"__AARCH\w+|__ARME[LB]__|__ARM_(?!FEATURE)\w+"
-)
-#: Macros of an instruction set: ``-march=`` and ``-m<feature>`` answer for them.
-_PROCESSOR = re.compile(
-    r"__(?:AVX|SSE|SSSE|MMX|3dNOW|FMA|F16C|AES|VAES|PCLMUL|VPCLMUL|SHA|GFNI|BMI|LZCNT|"
-    r"POPCNT|AMX|ADX|RTM|RD|CLWB|CLFLUSH|WAITPKG|XSAVE|PRFCHW|MOVBE|MOVDIR|"
-    r"ARM_FEATURE|ARM_NEON|GCC_HAVE_SYNC|tune_|CRC32)"
-)
 _SHOWN = 5
-
-
-def _is_stated(macro: str, args: Sequence[str]) -> bool:
-    """Whether the options *args* of the parse decide *macro*.
-
-    ``-DWIDE_ID`` names it. ``-mavx2`` or ``-fno-openmp`` answers for the macros
-    that belong to the option, whether it defines them or not.
-    """
-    if macro in own_macros(args) or macro in option_macros(args):
-        return True
-    if macro == "_OPENMP":
-        return any("openmp" in arg for arg in args)
-    return _PROCESSOR.match(macro) is not None and any(
-        arg.startswith(("-m", "/arch:")) for arg in args
-    )
-
-
-def _open_macros(snap: AbiSnapshot) -> dict[str, list[str]]:
-    """Macro to the records whose layout depends on it, when nothing states it."""
-    if (
-        not snap.conditional_fields
-        or not snap.from_headers
-        or snap.parsed_with_build_context
-        or snap.build_context_defines
-        or debug_info_evidence(snap).any
-    ):
-        return {}
-    args = snap.ast_compile_args
-    records = {record.name for record in snap.declarations.types}
-    found: dict[str, list[str]] = {}
-    for record in sorted(records & snap.conditional_fields.keys()):
-        entries = snap.conditional_fields[record].values()
-        for macro in {m for e in entries for m in str(e.get("guard", "")).split()}:
-            if not _is_stated(macro, args) and not _KNOWN_TO_THE_PARSE.fullmatch(macro):
-                found.setdefault(macro, []).append(record)
-    return found
 
 
 def _listed(names: list[str]) -> str:
@@ -96,19 +54,180 @@ def _listed(names: list[str]) -> str:
     return f"{shown} and {more} more" if more > 0 else shown
 
 
+def _sizes(snap: AbiSnapshot, record: str) -> str:
+    """`` (32 bytes, 64 with __AVX512F__)``, empty when nothing was measured."""
+    known = layout_keys(snap).get(record)
+    if known is None or known.size_bits is None:
+        return ""
+    others = [
+        f"{layout['size'] // 8} with the other setting of {macro}"
+        for macro, layout in sorted(measured_layouts(snap, record).items())
+        if layout["size"] != known.size_bits
+    ][:_SHOWN]
+    if not others:
+        return ""
+    return f" ({', '.join([f'{known.size_bits // 8} bytes', *others])})"
+
+
+def _split_records(side: str, snap: AbiSnapshot) -> list[str]:
+    split = [
+        f"{record} ({_by_options(layouts)})"
+        for record in sorted(layout_keys(snap))
+        if (layouts := unit_layouts(snap, record))
+    ]
+    if not split:
+        return []
+    return [
+        f"{side} side: sources that include the headers lay out {_listed(split)}. "
+        "A source, or a consumer, reads such a type wrongly when the code it calls "
+        "was built with other options"
+    ]
+
+
+def _by_options(layouts: dict[str, MeasuredLayout]) -> str:
+    """The size under each source's options, and what differs besides it."""
+    sizes = ", ".join(
+        f"{layout['size'] // 8} bytes with {options}"
+        for options, layout in sorted(layouts.items())
+    )
+    if len({layout["size"] for layout in layouts.values()}) > 1:
+        return sizes
+    first, *others = (layouts[options] for options in sorted(layouts))
+    what = next((w for other in others if (w := layout_change(first, other))), [])
+    return f"{sizes}, {', '.join(what[:_SHOWN])}"
+
+
 def guarded_layout_warnings(old: AbiSnapshot | None, new: AbiSnapshot) -> list[str]:
     """One line per side whose record layouts rest on an unstated macro."""
     lines = []
     for side, snap in (("old", old), ("new", new)):
-        macros = _open_macros(snap) if snap is not None else {}
-        if not macros:
+        lines += _split_records(side, snap) if snap is not None else []
+        macros = open_macros(snap) if snap is not None else {}
+        if snap is None or not macros:
             continue
         records = sorted({record for names in macros.values() for record in names})
+        shown = [record + _sizes(snap, record) for record in records[:_SHOWN]]
         lines.append(
-            f"{side} side: the layout of {_listed(records)} depends on "
-            f"{_listed(sorted(macros))}, and no build data says whether the library "
-            "was built with it. The headers were read with the parser's own "
-            "setting, so a layout change behind it is not seen. Pass --build-info "
-            "with compile_commands.json, or the macro as a compiler option."
+            f"{side} side: the layout of {_listed([*shown, *records[_SHOWN:]])} "
+            f"depends on {_listed(sorted(macros))}, and no build data says whether "
+            "the library was built with it. The headers were read with the parser's "
+            "own setting, so a build that chose the other one is not seen. Pass "
+            "--build-info with compile_commands.json, or the macro as a compiler "
+            "option."
         )
     return lines
+
+
+def _parsed(record: RecordType) -> MeasuredLayout | None:
+    if record.size_bits is None or record.alignment_bits is None:
+        return None
+    return {
+        "size": record.size_bits,
+        "align": record.alignment_bits,
+        "fields": {
+            f.name: [f.offset_bits]
+            for f in record.fields
+            if f.offset_bits is not None and not f.is_bitfield
+        },
+    }
+
+
+def _under(
+    snap: AbiSnapshot, record: str, macro: str, plain: MeasuredLayout
+) -> MeasuredLayout | None:
+    """The layout of *record* with *macro* the other way round, if it is known."""
+    found = measured_layouts(snap, record).get(macro)
+    if found is not None:
+        return found
+    scan = layout_scan(snap)
+    if scan is None:
+        return None
+    if record in scan["same"].get(macro, ()):
+        return plain
+    if record in scan["depends"].get(macro, ()) or not scan["complete"]:
+        return None
+    return plain  # The headers do not test it for this record.
+
+
+def _assumed(snap: AbiSnapshot) -> bool:
+    return (
+        snap.from_headers
+        and not snap.parsed_with_build_context
+        and not snap.build_context_defines
+        and not debug_info_evidence(snap).any
+    )
+
+
+def _in_both(
+    old: AbiSnapshot, new: AbiSnapshot
+) -> Iterator[tuple[str, RecordType, str, RecordType]]:
+    """Each record of both sides whose parsed layout is the same, by its key there."""
+    old_records = {
+        r.qualified_name or r.name: (key, r) for key, r in layout_keys(old).items()
+    }
+    for new_key, after in layout_keys(new).items():
+        found = old_records.get(after.qualified_name or after.name)
+        if found is None:
+            continue
+        one, two = _parsed(found[1]), _parsed(after)
+        if one is not None and two is not None and not layout_change(one, two):
+            yield *found, new_key, after
+
+
+def _finding(before: RecordType, after: RecordType, what: str, why: str) -> Change:
+    return make_change(
+        ChangeKind.LAYOUT_BUILD_CONFIG_UNVERIFIED,
+        symbol=after.name,
+        name=after.name,
+        new=what,
+        description=f"{after.name!r}: {what}. {why}" if why else None,
+        qualified_name=after.qualified_name or after.name,
+        entity_id=before.entity_id or after.entity_id,
+    )
+
+
+def guarded_layout_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Records whose layout changes only under other options than the parse had."""
+    changes = _split_changes(old, new)
+    if not _assumed(old) or not _assumed(new):
+        return changes
+    for old_key, before, new_key, after in _in_both(old, new):
+        plain = _parsed(before), _parsed(after)
+        macros = measured_layouts(old, old_key).keys() | measured_layouts(new, new_key)
+        for macro in sorted(macros):
+            one = plain[0] and _under(old, old_key, macro, plain[0])
+            two = plain[1] and _under(new, new_key, macro, plain[1])
+            if what := layout_change(one, two) if one and two else []:
+                text = (
+                    f"with the other setting of {macro}, {', '.join(what)}, while the "
+                    "layout under the parser's setting is unchanged"
+                )
+                changes.append(_finding(before, after, text, ""))
+    return changes
+
+
+def _split_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """Records that the sources of the new library alone lay out differently, and
+    those whose layout changed under the options of some sources."""
+    changes = []
+    for old_key, before, new_key, after in _in_both(old, new):
+        one, two = unit_layouts(old, old_key), unit_layouts(new, new_key)
+        if not two:
+            continue
+        if one:
+            what = [
+                f"with {options}, {', '.join(change)}"
+                for options in sorted(one.keys() & two.keys())
+                if (change := layout_change(one[options], two[options]))
+            ]
+            text = "; ".join(what)
+        else:
+            text = f"its layout now depends on the source: {_by_options(two)}"
+        if text:
+            why = (
+                "The headers are read with one set of options, and the build data "
+                "names sources with others. It does not say which of them belong to "
+                "the library, so this is a risk and not a proven break."
+            )
+            changes.append(_finding(before, after, text, why))
+    return changes

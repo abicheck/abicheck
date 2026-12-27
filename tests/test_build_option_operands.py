@@ -138,7 +138,7 @@ def test_two_openmp_versions_give_the_older_one_in_any_order(tmp_path, order):
     ]
     header.write_text("#if _OPENMP >= 202011\n#endif\n")
     with pytest.warns(UserWarning, match="different OpenMP versions"):
-        _, macro = settle_per_file_options(units, [header])
+        _, macro, _ = settle_per_file_options(units, [header])
     assert macro == ["-D_OPENMP=201511"]
     header.write_text("int f();\n")
     with warnings.catch_warnings():
@@ -166,9 +166,17 @@ def test_only_harmless_orders_of_features_are_one_processor(tmp_path, one, other
         CompileUnit(id=f, source="x.cpp", abi_relevant_flags=f.split())
         for f in (one, other)
     ]
-    settled, _ = settle_per_file_options(units, [header])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        settled, _, options = settle_per_file_options(units, [header])
     flags = [u.abi_relevant_flags for u in settled]
-    assert flags == ([one.split()] * 2 if same else [one.split(), other.split()])
+    assert flags[0] == flags[1]
+    if same:
+        assert flags[0] == one.split()
+        assert options is None
+    else:
+        assert options is not None
+        assert set(options[1]) == {tuple(one.split()), tuple(other.split())}
 
 
 def test_omp_h_of_the_library_compiler_is_used_when_no_other_is_found(monkeypatch):
@@ -249,5 +257,5 @@ def test_a_header_that_includes_itself_by_a_longer_path_is_read_once(tmp_path):
         for argv in argvs
     ]
     with pytest.warns(UserWarning, match="different OpenMP versions"):
-        _, flags = settle_per_file_options(units, [header])
+        _, flags, _ = settle_per_file_options(units, [header])
     assert len(flags) == 1

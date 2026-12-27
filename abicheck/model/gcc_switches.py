@@ -16,14 +16,19 @@
 
 from __future__ import annotations
 
-__all__ = ["GCC_CODEGEN_SWITCHES", "GCC_SHARED_SWITCHES", "machine_switch"]
+__all__ = [
+    "AARCH64_CODEGEN_SWITCHES",
+    "GCC_CODEGEN_SWITCHES",
+    "GCC_SHARED_SWITCHES",
+    "machine_switch",
+]
 
 #: x86 ``-m`` switches that only GCC knows, without ``no-`` or a value. Every one
 #: was tried with GCC 13 and Clang 18: Clang rejects it, and it leaves GCC's
 #: predefined macros alone. Rejected ones that change how a value is passed or
 #: laid out (``-mrtd``, ``-m128bit-long-double``) are not here: a parse without
 #: them would be wrong, not just less detailed.
-GCC_CODEGEN_SWITCHES: frozenset[str] = frozenset(
+_X86_CODEGEN_SWITCHES: frozenset[str] = frozenset(
     "-m8bit-idiv -maccumulate-outgoing-args -malign-data -malign-functions "
     "-malign-jumps -malign-loops -malign-stringops -mavx256-split-unaligned-load "
     "-mavx256-split-unaligned-store -mbranch-cost -mcall-ms2sysv-xlogues "
@@ -36,10 +41,17 @@ GCC_CODEGEN_SWITCHES: frozenset[str] = frozenset(
     "-mrelax-cmpxchg-loop -mscatter -msse2avx -mstore-max -mstringop-strategy -mstv "
     "-mtune-ctrl -munroll-only-small-loops".split()
 )
+#: The same for AArch64, tried with the cross compiler.
+AARCH64_CODEGEN_SWITCHES: frozenset[str] = frozenset(
+    "-mfix-cortex-a53-843419 -mlow-precision-div -mlow-precision-recip-sqrt "
+    "-mlow-precision-sqrt -moverride -mpc-relative-literal-loads "
+    "-mtrack-speculation -mverbose-cost-dump".split()
+)
 #: Rejected by Clang as well, but callers and callees must agree on them.
 GCC_SHARED_SWITCHES: frozenset[str] = frozenset(
     {"-mincoming-stack-boundary", "-mpreferred-stack-boundary", "-mtls-dialect"}
 )
+GCC_CODEGEN_SWITCHES = _X86_CODEGEN_SWITCHES | AARCH64_CODEGEN_SWITCHES
 
 
 def machine_switch(flag: str) -> str:

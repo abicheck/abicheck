@@ -111,14 +111,14 @@ CASES = [
 @pytest.mark.parametrize(("cc", "flag", "macro", "value"), CASES)
 def test_a_tested_macro_reaches_the_header_parse(tmp_path, cc, flag, macro, value):
     api = _header(tmp_path, macro)
-    _units, extra = settle_per_file_options([_unit(tmp_path, cc, flag)], [api])
+    _units, extra, _ = settle_per_file_options([_unit(tmp_path, cc, flag)], [api])
     assert macro_flag(macro, value) in extra
 
 
 @pytest.mark.parametrize(("cc", "flag", "macro", "value"), CASES)
 def test_a_macro_no_header_tests_is_left_out(tmp_path, cc, flag, macro, value):
     api = _header(tmp_path, "OTHER")
-    _units, extra = settle_per_file_options([_unit(tmp_path, cc, flag)], [api])
+    _units, extra, _ = settle_per_file_options([_unit(tmp_path, cc, flag)], [api])
     assert not [f for f in extra if macro in f]
 
 
@@ -138,7 +138,7 @@ def test_files_that_disagree_on_a_tested_macro_are_reported(
     units = [_unit(tmp_path, "g++", f) for f in (first, second)]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        _units, extra = settle_per_file_options(units, [api])
+        _units, extra, _ = settle_per_file_options(units, [api])
     assert bool([f for f in extra if macro in f]) is agree
     assert bool([w for w in caught if macro in str(w.message)]) is not agree
 

@@ -58,7 +58,10 @@ from typing import TYPE_CHECKING
 
 from ...errors import ValidationError
 from ...extract.compiler_driver import is_adaptivecpp_driver
-from ...extract.headers.guarded_layouts import attach_guarded_layouts
+from ...extract.headers.guarded_layouts import (
+    attach_guarded_layouts,
+    attach_unit_layouts,
+)
 from ...header_conditionals import attach_build_context_for_parsed_headers
 from ...header_utils import include_operand_dirs
 from ..static_archive_snapshot import StaticArchiveMode
@@ -494,7 +497,13 @@ def _resolve_side_snapshot_impl(
             source_filter=side.compile_db_filter,
         )
         if live_elf_parse and not collected:
-            attach_guarded_layouts(snap, evidence.headers)
+            attach_guarded_layouts(
+                snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
+            )
+        if live_elf_parse:
+            attach_unit_layouts(
+                snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
+            )
         if side.sources or side.build_info:
             # Known, accepted limitation (Codex review, fresh evidence, not
             # fixed here): when a trusted build_query was authorized and

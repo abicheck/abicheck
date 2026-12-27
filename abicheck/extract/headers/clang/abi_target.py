@@ -31,16 +31,30 @@ matches. An ``@response-file`` or ``--config=`` may name a target this module
 cannot see, and a token appended after it would override it, so either also
 leaves the parse untouched. Only the environment (``-gnu``/``-msvc``) changes; the architecture
 stays the default's.
+
+On Linux there is one more case, and it needs no exports: the library's compiler
+is a GNU cross compiler, which has its target in its name and in no option.
 """
 
 from __future__ import annotations
 
+import logging
+import os
+import re
+import subprocess
 from collections.abc import Iterable
 from typing import Any
 
 from ...._compiler_options import explicit_target_triple, forwards_response_file
+from ....deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ....model.execution_cache import memoized
-from ..toolchain import _configured_target_triple, _resolved_tool, _tool_target_triple
+from ..toolchain import (
+    _configured_target_triple,
+    _resolved_tool,
+    _tool_target_triple,
+)
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "binary_abi_target_token",
@@ -96,6 +110,47 @@ def _probe_gnu_triple(probe_cc: str | None) -> str | None:
     return _tool_target_triple(selected, digest)
 
 
+@memoized(maxsize=32)
+def _supports(selected: str, digest: str, triple: str) -> bool:
+    """Whether this Clang has a backend for *triple*; it has none for ``sh4``."""
+    del digest
+    command = [selected, f"--target={triple}", "-E", "-x", "c", os.devnull]
+    try:
+        result = run_bounded(
+            command, capture_output=True, text=True, timeout=PROBE_HANG_TIMEOUT_S
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if result.returncode:
+        log.warning(
+            "Clang cannot read headers for %s, it reads them for this machine: %s",
+            triple,
+            result.stderr.strip(),
+        )
+    return result.returncode == 0
+
+
+def _cross_triple(
+    default: str | None, probe_cc: str | None, selected: str, digest: str
+) -> str | None:
+    """The Linux target of a GNU cross compiler, ``None`` for the host's own.
+
+    ``aarch64-linux-gnu-g++`` takes no ``--target``, so its command line says
+    nothing about the processor, and clang would read the headers for the host.
+    """
+    probed = _probe_gnu_triple(probe_cc) or ""
+    if default is None or "-linux" not in default or "-linux" not in probed:
+        return None
+    if _processor(probed) == _processor(default):
+        return None
+    return probed if _supports(selected, digest, probed) else None
+
+
+def _processor(triple: str) -> str:
+    name = triple.partition("-")[0]
+    return "i686" if re.fullmatch(r"i[3-7]86", name) else name
+
+
 def binary_abi_target_token(
     *,
     clang_bin: str,
@@ -108,20 +163,23 @@ def binary_abi_target_token(
 
     For an Itanium-ABI binary the triple is *probe_cc*'s own ``-dumpmachine``
     when that GNU driver targets the same architecture's MinGW (its system
-    headers are then the right ones), else ``<arch>-w64-windows-gnu``.
+    headers are then the right ones), else ``<arch>-w64-windows-gnu``. A cross
+    compiler for another Linux processor needs no export to say so.
     """
     if explicit_target_triple(gcc_options, gcc_option_tokens) or forwards_response_file(
         gcc_options, gcc_option_tokens
     ):
-        return None
-    abi = exported_cxx_abi(exported)
-    if abi is None:
         return None
     try:
         selected, _real, _stat, digest = _resolved_tool(clang_bin)
     except OSError:
         return None
     default = _default_triple(selected, digest)
+    if cross := _cross_triple(default, probe_cc, selected, digest):
+        return f"--target={cross}"
+    abi = exported_cxx_abi(exported)
+    if abi is None:
+        return None
     if default is None or _windows_abi(default) in (None, abi):
         return None
     arch = default.split("-", 1)[0]
@@ -219,23 +277,20 @@ def compile_binary_abi_tokens(
     passes): without it, a Windows clang parses a MinGW binary's headers --
     and MinGW's libstdc++ -- for its MSVC default, which fails outright, so
     the facts only that pass reads (``noexcept``, constraints, template
-    defaults, vector spellings) all read unknown. No exports, or no clang,
-    returns *tokens* unchanged.
+    defaults, vector spellings) all read unknown. Without a clang, *tokens*
+    are returned unchanged.
     """
     from ....errors import SnapshotError
     from ...compiler_driver import resolve_clang_bin
     from ..sysinc import _resolve_probe_compiler
 
-    exported = frozenset(exported)
-    if not exported:
-        return tokens
     try:
         return with_binary_abi_target(
             clang_bin=resolve_clang_bin(compiler, gcc_path, gcc_prefix),
             probe_cc=_resolve_probe_compiler(compiler, gcc_path, gcc_prefix),
             gcc_options=gcc_options,
             gcc_option_tokens=tokens,
-            exported=exported,
+            exported=frozenset(exported),
         )
     except (SnapshotError, OSError):
         return tokens
@@ -256,13 +311,15 @@ def lacks_binary_abi_target(
 
 def binary_abi_target_may_apply(cc: Any, is_c: bool) -> bool:
     """Whether some binary could make :func:`with_binary_abi_target` add a
-    ``--target`` for this compile context: only when clang's own default is a
-    Windows triple, whose ABI a binary's exports can contradict.
+    ``--target`` for this compile context: when clang's own default is a Windows
+    triple, whose ABI a binary's exports can contradict, or when the configured
+    compiler builds for another processor.
 
     ``False`` when no clang resolves, since then there is no parse to target.
     """
     from ....errors import SnapshotError
     from ...compiler_driver import resolve_clang_bin
+    from ..sysinc import _resolve_probe_compiler
 
     compiler = "cc" if is_c else "c++"
     try:
@@ -273,4 +330,7 @@ def binary_abi_target_may_apply(cc: Any, is_c: bool) -> bool:
     if explicit_target_triple(cc.gcc_options, cc.gcc_option_tokens):
         return False
     default = _default_triple(selected, digest)
-    return default is not None and _windows_abi(default) is not None
+    if default is not None and _windows_abi(default) is not None:
+        return True
+    probe_cc = _resolve_probe_compiler(compiler, cc.gcc_path, cc.gcc_prefix)
+    return _cross_triple(default, probe_cc, selected, digest) is not None

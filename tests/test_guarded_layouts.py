@@ -26,6 +26,7 @@ import pytest
 from abicheck.compare.guarded_layouts import guarded_layout_warnings
 from abicheck.extract.headers.guarded_layouts import (
     LAYOUT,
+    SCAN,
     attach_guarded_layouts,
     guarded_layouts,
 )
@@ -188,6 +189,8 @@ def test_the_scan_fills_the_registry_for_parsed_records(tmp_path):
     snap = _snapshot("v1::Packet")
     attach_guarded_layouts(snap, [tmp_path])
     entry = {"guard": "WIDE __AVX2__ __AVX512F__", "ambiguous": True}
+    scan = snap.conditional_fields.pop(SCAN)[LAYOUT]["scan"]
+    assert scan["complete"] and scan["depends"]["WIDE"] == ["v1::Packet"]
     assert snap.conditional_fields == {"v1::Packet": {LAYOUT: entry}}
 
     binary = _snapshot("v1::Packet", from_headers=False)
@@ -251,6 +254,7 @@ def test_records_of_a_template_are_found_by_their_arguments(tmp_path):
     )
     snap = _snapshot("n::Tr<int>", "n::Tr<m::X>")
     attach_guarded_layouts(snap, [header])
+    del snap.conditional_fields[SCAN]
     guards = {k: v[LAYOUT]["guard"] for k, v in snap.conditional_fields.items()}
     assert guards == {"n::Tr<int>": "B", "n::Tr<m::X>": "A"}
 

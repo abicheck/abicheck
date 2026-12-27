@@ -26,25 +26,53 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_right
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from itertools import combinations
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ...header_conditionals import expand_collector_headers
+from ...model.guarded_layout import (
+    LAYOUT,
+    SCAN,
+    LayoutScan,
+    is_processor_macro,
+    layout_change,
+    layout_keys,
+    open_macros,
+    other_way_round,
+)
+from ..extraction_limitations import add_snapshot_limitation
+from .layout_prober import Containers, Prober
 from .record_heads import PARENS
 
 if TYPE_CHECKING:
+    from ...compile_context import CompileContext
     from ...model import AbiSnapshot
 
-__all__ = ["LAYOUT", "attach_guarded_layouts", "guarded_layouts"]
+__all__ = [
+    "LAYOUT",
+    "attach_guarded_layouts",
+    "attach_unit_layouts",
+    "guarded_layouts",
+]
 
-#: The registry key for a record's layout as a whole. No field can have this name.
-LAYOUT = "<layout>"
+#: Each costs one more run of the header compiler.
+_MOST_MACROS = 8
+#: Headers to read when following ``#include``, those given aside.
+_MOST_HEADERS = 400
+_UNMEASURED = (
+    "the sources of this library disagree on options its headers test, and the "
+    "layouts under some of them could not be measured"
+)
 
 _COMMENT = re.compile(
     r"/\*.*?\*/|//[^\n]*|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])'", re.DOTALL
 )
 _DIRECTIVE = re.compile(r"[ \t]*#[ \t]*(\w+)(.*)")
+_INCLUDE = re.compile(
+    r"^[ \t]*#[ \t]*include[ \t]*([<\"])([^>\"\n]+)[>\"]", re.MULTILINE
+)
 _DEFINED_NAME = re.compile(r"[ \t]*(\w+)(?!\()(.*)")
 _WORD = re.compile(r"[A-Za-z_]\w*")
 _TESTED = re.compile(r"(?<!\w)[A-Za-z_]\w*")
@@ -163,6 +191,7 @@ class _Header:
         self.tests: list[tuple[frozenset[str], ...]] = []
         self.directive: list[bool] = []
         self.defines: list[tuple[str, str, frozenset[str]]] = []
+        self.included = _INCLUDE.findall(source)
         groups: list[frozenset[str]] = []
         position = 0
         for line in lines:
@@ -285,7 +314,10 @@ def guarded_layouts(sources: Iterable[str]) -> dict[str, list[str]]:
     another one uses. A macro that the headers define from other macros is
     replaced by those. A macro they only give a default stays, a build can set it.
     """
-    headers = [_Header(source) for source in sources]
+    return _guarded([_Header(source) for source in sources])
+
+
+def _guarded(headers: Sequence[_Header]) -> dict[str, list[str]]:
     tests: dict[str, set[str]] = {}
     definitions: dict[str, int] = {}
     aligns: set[str] = set()
@@ -326,26 +358,192 @@ def guarded_layouts(sources: Iterable[str]) -> dict[str, list[str]]:
     return {name: sorted(macros) for name, macros in found.items() if macros}
 
 
-def attach_guarded_layouts(snap: AbiSnapshot, headers: Iterable[Path]) -> None:
-    """Record what the layouts of the records in *snap* depend on.
+def _defaults(headers: Iterable[_Header]) -> dict[str, str]:
+    """Macros that ``#ifndef N`` / ``#define N 0`` gives a value, and the value.
 
-    For a header parse without a compile database. An entry never settles a
-    finding: it is marked ambiguous, which the reconciler leaves alone.
+    Empty when the headers have more than one.
     """
-    if not snap.from_headers or snap.conditional_fields:
-        return
-    sources = []
-    for header in expand_collector_headers(headers):
-        try:
-            sources.append(header.read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            continue
-    found = guarded_layouts(sources)
-    for record in snap.declarations.types:
+    found: dict[str, str] = {}
+    for name, body, tested in (d for header in headers for d in header.defines):
+        if name in tested:
+            found[name] = "" if found.get(name, body) != body else body
+    return {name: body.strip() for name, body in found.items()}
+
+
+class _Project:
+    """The given headers and those of the same project that they include."""
+
+    def __init__(self, headers: Iterable[Path], includes: Sequence[Path]) -> None:
+        #: The given ones that could be read.
+        self.given: list[Path] = []
+        self.headers: list[_Header] = []
+        #: Whether all of it was read.
+        self.complete = True
+        left = list(expand_collector_headers(headers))
+        given, seen = len(left), {path.resolve() for path in left}
+        for index, path in enumerate(left):  # Grows in the loop.
+            if index >= max(given, _MOST_HEADERS):
+                self.complete = False
+                break
+            try:
+                source = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                self.complete = False
+                continue
+            if index < given:
+                self.given.append(path)
+            self.headers.append(_Header(source))
+            for quote, name in self.headers[-1].included:
+                found = _find(name, path, includes)
+                if found is None:
+                    # ``<vector>`` belongs to the system, ``"config.h"`` does not.
+                    self.complete = self.complete and quote == "<"
+                elif found not in seen:
+                    seen.add(found)
+                    left.append(found)
+
+
+def _find(name: str, header: Path, includes: Sequence[Path]) -> Path | None:
+    """Where *header* gets *name* from: beside it, above it or from *includes*.
+
+    ``include/lib/a.h`` says ``<lib/b.h>``, and nobody has to pass ``include``.
+    """
+    for folder in (header.parent, *includes, *list(header.parents)[1:4]):
+        path = folder / name
+        if path.is_file():
+            return path.resolve()
+    return None
+
+
+def _guarded_records(
+    snap: AbiSnapshot, headers: Sequence[_Header]
+) -> dict[str, list[str]]:
+    """Registry name of a record to the macros in the way of its layout."""
+    found = _guarded(headers)
+    guarded: dict[str, list[str]] = {}
+    for key, record in layout_keys(snap).items():
         # ``ns::Tr<a::T>``: the scope before the arguments goes.
         head, opened, arguments = record.name.replace(" ", "").partition("<")
         template = head.rpartition("::")[2]
         macros = found.get(template + opened + arguments) or found.get(template)
         if macros:
-            entry: dict[str, object] = {"guard": " ".join(macros), "ambiguous": True}
-            snap.conditional_fields[record.name] = {LAYOUT: entry}
+            guarded[key] = macros
+    return guarded
+
+
+def attach_guarded_layouts(
+    snap: AbiSnapshot,
+    headers: Iterable[Path],
+    *,
+    includes: Sequence[Path] = (),
+    compile_ctx: CompileContext | None = None,
+) -> None:
+    """Record what the layouts of the records in *snap* depend on.
+
+    For a header parse without a compile database. Each layout is also measured
+    with the macro the other way round, so that a comparison sees both. An entry
+    never settles a finding: it is marked ambiguous, which the reconciler leaves
+    alone.
+    """
+    if not snap.from_headers or snap.conditional_fields:
+        return
+    project = _Project(headers, includes)
+    guarded = _guarded_records(snap, project.headers)
+    for record, macros in guarded.items():
+        entry: dict[str, object] = {"guard": " ".join(macros), "ambiguous": True}
+        snap.conditional_fields[record] = {LAYOUT: entry}
+    # A later release can test a macro that this one does not. That this one was
+    # read, and does not, is what makes the two comparable.
+    scan: LayoutScan = {"complete": project.complete, "depends": {}, "same": {}}
+    looked: dict[str, object] = {"guard": "", "ambiguous": True, "scan": scan}
+    macros = sorted(open_macros(snap))[:_MOST_MACROS]
+    snap.conditional_fields[SCAN] = {LAYOUT: looked}
+    containers = Containers(layout_keys(snap))
+    # Those that an option of this parse states too: the other side may not.
+    for macro in sorted(set().union(*guarded.values())):
+        around = containers.around(r for r, found in guarded.items() if macro in found)
+        scan["depends"][macro] = sorted(around)
+    if not macros:
+        return
+    names = set().union(*(scan["depends"][macro] for macro in macros))
+    prober = Prober(snap, project.given, includes, compile_ctx, names, macros)
+    (plain,) = prober.measure([()])
+    if not plain:
+        return
+    defaults = _defaults(project.headers)
+    turned = {
+        macro: other_way_round(
+            macro, defined=macro in prober.defined, default=defaults.get(macro)
+        )
+        for macro in macros
+        # A processor macro that is on belongs to the baseline of the target.
+        if macro not in prober.defined or not is_processor_macro(macro)
+    }
+    left = [macro for macro, options in turned.items() if options]
+    for macro, layouts in zip(left, prober.measure([turned[m] for m in left])):
+        for record in sorted(plain.keys() & layouts.keys()):
+            if not layout_change(plain[record], layouts[record]):
+                scan["same"].setdefault(macro, []).append(record)
+                continue
+            _entry(snap, record, macro).setdefault("layouts", {})[macro] = layouts[
+                record
+            ]
+
+
+def _entry(snap: AbiSnapshot, record: str, macro: str = "") -> dict[str, Any]:
+    """The entry of *record*, new for one that only holds a guarded record."""
+    fields = snap.conditional_fields.setdefault(record, {})
+    entry = fields.setdefault(LAYOUT, {"guard": macro, "ambiguous": True})
+    guards = str(entry["guard"]).split()
+    if macro and macro not in guards:
+        entry["guard"] = " ".join(sorted([*guards, macro]))
+    return entry
+
+
+def attach_unit_layouts(
+    snap: AbiSnapshot,
+    headers: Iterable[Path],
+    *,
+    includes: Sequence[Path] = (),
+    compile_ctx: CompileContext | None = None,
+) -> None:
+    """Record each type that the sources behind these headers lay out differently.
+
+    They were built with options that the headers test, and a parse has room for
+    one set of them.
+    """
+    if compile_ctx is None or compile_ctx.unit_options is None or not snap.from_headers:
+        return
+    parsed, units = compile_ctx.unit_options
+    project = _Project(headers, includes)
+    # Every record: ``alignas(__BIGGEST_ALIGNMENT__)`` has no condition around it.
+    records = layout_keys(snap)
+    first = Containers(records).around(_guarded_records(snap, project.headers))
+    # An include guard is the same for every source, and costs a line.
+    tested = sorted(
+        {m for h in project.headers for at in h.tests for g in at for m in g}
+    )
+    prober = Prober(
+        *(snap, project.given, includes, compile_ctx, set(records), tested),
+        first=first,
+    )
+    measured = dict(zip(units, prober.measure(units, without=parsed)))
+    if prober.left_out or (prober.asks and not all(measured.values())):
+        add_snapshot_limitation(snap, _UNMEASURED)
+    defined = list(prober.defined_with.values())
+    if apart := set().union(*defined) - set(tested).intersection(*defined):
+        shown = ", ".join(sorted(apart)[:_MOST_MACROS])
+        add_snapshot_limitation(
+            snap,
+            f"the headers test {shown}, which only some of the sources define: across "
+            "the sources, sizes, alignments and member offsets are compared, and "
+            "other declarations are not",
+        )
+    for record in sorted(set().union(*measured.values())):
+        layouts = {
+            " ".join(options) or "none of these options": found[record]
+            for options, found in measured.items()
+            if record in found
+        }
+        if any(layout_change(a, b) for a, b in combinations(layouts.values(), 2)):
+            _entry(snap, record)["units"] = layouts

@@ -66,6 +66,16 @@ _CODEGEN_ONLY_KEYS = frozenset(
         "-mno-vzeroupper",
         "-mrecip",
         "-mno-recip",
+        # AArch64: atomic helpers of libgcc, signed return addresses and landing
+        # pads, and how unaligned data is read; barriers and workarounds for one processor.
+        "-moutline-atomics",
+        "-mno-outline-atomics",
+        "-mbranch-protection",
+        "-mfix-cortex-a53-835769",
+        "-mno-fix-cortex-a53-835769",
+        "-mharden-sls",
+        "-mstrict-align",
+        "-mno-strict-align",
     }
 )
 
@@ -143,6 +153,22 @@ _INTEL_SWITCHES = {
 }
 
 
+_CANARY = frozenset(
+    f"-fstack-protector{s}" for s in ("", "-strong", "-all", "-explicit")
+)
+#: What to do on signed overflow: the setting of each switch that decides it.
+_OVERFLOW = {"-fwrapv": "on", "-ftrapv": "on", "-fstrict-overflow": "off"}
+
+
+def _replaced_by(key: str, value: str) -> frozenset[str]:
+    """Other switches that this one, later on a command line, takes out of effect."""
+    if key in _CANARY:
+        return _CANARY - {key}
+    if _OVERFLOW.get(key) == value:
+        return frozenset(_OVERFLOW) - {key}
+    return frozenset()
+
+
 def codegen_build_options(compile_units: Iterable[CompileUnit]) -> list[BuildOption]:
     """One option per distinct ``(key, value)`` across *compile_units*."""
     seen: dict[tuple[str, str], str] = {}
@@ -159,6 +185,8 @@ def codegen_build_options(compile_units: Iterable[CompileUnit]) -> list[BuildOpt
                 ) or _codegen_option(flag)
             option = read[msvc, flag]
             if option is not None:
+                for other in _replaced_by(*option):
+                    effective.pop(other, None)
                 effective[option[0]] = (option[1], flag)
         openmp = openmp_option(unit.argv, msvc=msvc)
         if openmp is not None:

@@ -322,10 +322,6 @@ def test_attach_appends_the_target_after_the_deferred_roots(
         "/inc/root",
         "--target=x86_64-w64-windows-gnu",
     )
-    # No exports: nothing to read an ABI from, tokens untouched.
-    assert abi_target.binary_abi_tokens(cc, False, ("-DFOO",), frozenset()) == (
-        "-DFOO",
-    )
 
 
 def test_attach_without_a_clang_keeps_its_tokens(
@@ -501,3 +497,40 @@ def test_castxml_clang_side_pass_parses_for_the_binarys_abi(
         )
         assert seen[-1] == expected, default
     assert len(seen) == len(cases)
+
+
+@pytest.mark.parametrize(
+    ("clang", "gnu", "cross"),
+    [
+        ("x86_64-pc-linux-gnu", "aarch64-linux-gnu", True),
+        ("x86_64-pc-linux-gnu", "i686-linux-gnu", True),
+        ("x86_64-pc-linux-gnu", "riscv64-unknown-linux-musl", True),
+        ("aarch64-unknown-linux-gnu", "x86_64-linux-gnu", True),
+        ("x86_64-pc-linux-gnu", "x86_64-conda-linux-gnu", False),
+        ("i386-pc-linux-gnu", "i686-linux-gnu", False),
+        ("x86_64-pc-linux-gnu", None, False),
+        ("x86_64-pc-linux-gnu", "arm-none-eabi", False),
+        ("arm64-apple-macosx14.0.0", "x86_64-linux-gnu", False),
+    ],
+)
+@pytest.mark.parametrize("exported", [frozenset(), frozenset({"_Z1fv"})])
+def test_a_cross_compiler_names_the_target(monkeypatch, clang, gnu, cross, exported):
+    """It has no ``--target`` on its command line, and nothing need be exported."""
+    monkeypatch.setattr(
+        abi_target, "_resolved_tool", lambda tool: (tool, tool, None, "digest")
+    )
+    monkeypatch.setattr(abi_target, "_default_triple", lambda *_: clang)
+    monkeypatch.setattr(abi_target, "_probe_gnu_triple", lambda _: gnu)
+    monkeypatch.setattr(abi_target, "_supports", lambda *_: True)
+
+    def token(*given: str) -> str | None:
+        return abi_target.binary_abi_target_token(
+            clang_bin="clang++",
+            exported=exported,
+            gcc_options=None,
+            gcc_option_tokens=given,
+            probe_cc="g++",
+        )
+
+    assert token() == (f"--target={gnu}" if cross else None)
+    assert token("--target=mips-linux-gnu") is None

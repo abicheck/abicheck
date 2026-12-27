@@ -28,6 +28,7 @@ import warnings
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 
 from .._compiler_options import replays_into_parse
 from ..header_utils import build_context_include_dirs_ordered
@@ -43,7 +44,7 @@ from .adapters.adapter_shared import _is_msvc_command
 from .build_evidence import CompileUnit
 from .codegen_options import is_codegen_only_key
 
-__all__ = ["settle_per_file_options"]
+__all__ = ["Settled", "settle_per_file_options"]
 
 #: Options that choose the processor or one of its features. ``-m32`` and the
 #: ``-mabi=`` family choose an ABI and are not here.
@@ -72,6 +73,7 @@ _ARM_OPTION = re.compile(r"-mcpu=|-march=arm|/arch:(?:arm|vfp|sve)", re.IGNORECA
 _TESTED_MACRO = re.compile(rf"\b(?:_OPENMP|{'|'.join(OPTION_MACROS)})\b")
 #: A unit whose options do not decide the macro.
 _UNDECIDED = "?"
+_MAIN = re.compile(r"\bint\s+main\s*\(")
 _COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 _INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[">]', re.MULTILINE)
 
@@ -113,44 +115,118 @@ def _processor(flags: Sequence[str]) -> tuple[str, ...]:
     return (*sorted(cpu.values()), *features, *without)
 
 
+#: x86 options of which each has everything that those before it have. The rest of
+#: ``-march=`` names a processor, and is compared by name only.
+_LEVELS = {
+    name: level
+    for level, names in enumerate(
+        (
+            "-march=x86-64 -msse -msse2",
+            "-msse3",
+            "-mssse3",
+            "-msse4.1",
+            "-msse4.2 -msse4 -march=nehalem -march=corei7 -march=x86-64-v2",
+            "-mavx",
+            "-mavx2",
+            "-mavx512f",
+            "-march=skylake-avx512 -march=x86-64-v4",
+        )
+    )
+    for name in names.split()
+}
+
+
+def _least(choices: list[list[str]]) -> list[str]:
+    """The options of the least capable processor, none when that is not clear.
+
+    A library built for one processor that gets a kernel for a better one keeps
+    the context of its headers.
+    """
+
+    def below(one: list[str], two: list[str]) -> bool:
+        if set(one) <= set(two):
+            return not any(f.startswith("-mno-") for f in two)
+        levels = [_LEVELS.get(f, -1) for f in one]
+        return -1 not in levels and max(levels) < max(
+            (_LEVELS.get(f, -1) for f in two), default=-1
+        )
+
+    for one in choices:
+        if all(one is two or below(one, two) for two in choices):
+            return one
+    return []
+
+
+def _is_program(unit: CompileUnit) -> bool:
+    """Whether the source has a ``main``: a test or a tool, not the library."""
+    source = Path(unit.directory).expanduser() / Path(unit.source).expanduser()
+    return _MAIN.search(_code(source)) is not None
+
+
 def _with_flags(unit: CompileUnit, flags: list[str]) -> CompileUnit:
     return replace(unit, abi_relevant_flags=flags)
 
 
+class Settled(NamedTuple):
+    """What :func:`settle_per_file_options` decided."""
+
+    units: list[CompileUnit]
+    #: Options of the header parse for the macros that the units' options imply.
+    flags: list[str]
+    #: For ``CompileContext.unit_options``.
+    unit_options: tuple[tuple[str, ...], tuple[tuple[str, ...], ...]] | None
+
+
 def _settle_processor(
     units: list[CompileUnit], headers: Sequence[Path]
-) -> list[CompileUnit]:
+) -> tuple[list[CompileUnit], list[str], list[list[str]]]:
+    """The units with one processor, its options, and the options of each unit.
+
+    The last two are empty when there is nothing to tell apart.
+    """
+    none: tuple[list[str], list[list[str]]] = ([], [[] for _ in units])
     spelled = [[f for f in u.abi_relevant_flags if _is_processor(f)] for u in units]
     if all(flags == spelled[0] for flags in spelled):
-        return units
-    chosen = {_processor(flags) for flags in spelled}
+        return units, *none
+    chosen = {_processor(flags): flags for flags in reversed(spelled)}
     rest = [[f for f in u.abi_relevant_flags if not _is_processor(f)] for u in units]
     if len(chosen) == 1:
         # One processor in several spellings.
-        return [_with_flags(u, [*r, *spelled[0]]) for u, r in zip(units, rest)]
+        return [_with_flags(u, [*r, *spelled[0]]) for u, r in zip(units, rest)], *none
     arm = any(_ARM_OPTION.match(f) for flags in spelled for f in flags)
     macro = _ARM_MACRO if arm else _X86_MACRO
-    if any(macro.search(_code(h)) for h in headers):
-        return units
     named = ", ".join(sorted(" ".join(v) or "(none)" for v in chosen))
+    if any(macro.search(_code(h)) for h in headers):
+        parsed = _least(list(chosen.values()))
+        _warn(
+            f"are compiled for different processors: {named}. The headers test the "
+            f"processor and are read with {' '.join(parsed) or 'none of these options'}. "
+            "A type that has another layout in some sources is reported"
+        )
+        return (
+            [_with_flags(u, [*r, *parsed]) for u, r in zip(units, rest)],
+            parsed,
+            spelled,
+        )
     _warn(
         f"are compiled for different processors: {named}. The headers are read "
-        "without these options, so a type that depends on a processor macro "
-        "through another header is compared in its default layout"
+        "without these options. A type that another header makes depend on one is "
+        "compared in its default layout, and reported if the sources differ on it"
     )
-    return [_with_flags(u, r) for u, r in zip(units, rest)]
+    return [_with_flags(u, r) for u, r in zip(units, rest)], [], spelled
 
 
 def settle_per_file_options(
     units: Sequence[CompileUnit], headers: Sequence[Path]
-) -> tuple[list[CompileUnit], list[str]]:
+) -> Settled:
     """*units* less the per-file options they disagree on, and the macros they imply.
 
     With processors that differ, the headers are read for none of them: that is
     what a consumer compiled without such an option sees, and it does not depend
     on how many kernels there are. A header that tests a processor macro itself
-    has several layouts and keeps the disagreement, which the caller refuses to
-    guess at. OpenMP is on only when it is on everywhere, in its oldest version.
+    has several layouts. It is read the way one of the sources reads it, and the
+    options of all of them are returned, so that the layouts can be compared.
+    OpenMP is on only when it is on everywhere, in its oldest version.
     """
     settled = list(units)
     silent = {
@@ -163,13 +239,25 @@ def settle_per_file_options(
             )
             for u in settled
         ]
-    if settled:
-        settled = _settle_processor(settled, headers)
-    return settled, _implied_macros(units, headers)
+    if not settled:
+        return Settled(settled, [], None)
+    settled, parsed, processors = _settle_processor(settled, headers)
+    flags, macros = _implied_macros(units, headers)
+    every = [(*p, *m) for p, m in zip(processors, macros)]
+    if len(set(every)) > 1:
+        every = [own for own, u in zip(every, units) if not _is_program(u)] or every
+    own = dict.fromkeys(every)
+    return Settled(
+        settled, flags, (tuple(parsed), tuple(own)) if len(own) > 1 else None
+    )
 
 
-def _implied_macros(units: Sequence[CompileUnit], headers: Sequence[Path]) -> list[str]:
+def _implied_macros(
+    units: Sequence[CompileUnit], headers: Sequence[Path]
+) -> tuple[list[str], list[list[str]]]:
     """Parse options for the macros the units' options define without saying so.
+
+    The second list has, for each unit, the options where the units disagree.
 
     A macro counts when every unit agrees on it. Those of :data:`OPTION_MACROS`
     are passed only when a header tests them, since nearly every build has one.
@@ -194,6 +282,9 @@ def _implied_macros(units: Sequence[CompileUnit], headers: Sequence[Path]) -> li
     split = len({tuple(flags) for flags in openmp}) > 1
     tested = _tested_macros(headers, units) if names or split else frozenset()
     flags: list[str] = []
+    apart: list[list[str]] = [[] for _ in units]
+    if split and "_OPENMP" in tested:
+        apart = [list(flags_of_unit) for flags_of_unit in openmp]
     if all(openmp):
         flags = versions[:1]
         if split and "_OPENMP" in tested:
@@ -215,7 +306,10 @@ def _implied_macros(units: Sequence[CompileUnit], headers: Sequence[Path]) -> li
                 f"have options that disagree on {name}, and a header they read "
                 "tests it. The headers are read with the parser's default"
             )
-    return flags
+            for differing, macros in zip(apart, implied):
+                if macros[name] != _UNDECIDED:
+                    differing.append(macro_flag(name, macros[name]))
+    return flags, apart
 
 
 def _quoted_paths(unit: CompileUnit) -> list[str]:

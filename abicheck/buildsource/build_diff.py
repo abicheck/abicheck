@@ -33,12 +33,14 @@ from .abi_flags import (
     SYCL_ALLOW_UNNAMED_LAMBDA,
     SYCL_REQUIRE_NAMED_LAMBDA,
     explicit_sycl_kernel_naming,
+    standard_default_values,
 )
 from .adapters.adapter_shared import derive_build_options, extract_abi_relevant_flags
 from .build_diff_export_policy import diff_export_policy
 from .build_diff_link_options import diff_link_options
 from .build_evidence import OTHER_TARGETS_SCOPE, BuildEvidence, Toolchain
 from .codegen_options import codegen_build_options, is_codegen_only_key
+from .effective_flags import default_sized_delete
 from .recaptured_options import check_unread_processor, recaptured
 from .target_members import split_library_units
 
@@ -378,7 +380,15 @@ def _diff_options(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
             else:
                 old_eff = ov or {default}
                 new_eff = nv or {default}
-                if old_eff == new_eff:
+                if old_eff == new_eff or (
+                    default == STANDARD_DEFAULT
+                    and standard_default_values(
+                        mode_base, old_eff, old_vals, sized=default_sized_delete(old)
+                    )
+                    == standard_default_values(
+                        mode_base, new_eff, new_vals, sized=default_sized_delete(new)
+                    )
+                ):
                     continue
             changes.append(
                 Change(

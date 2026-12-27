@@ -40,6 +40,7 @@ from ..abi_flags import (
     standard_relative_mode,
 )
 from ..build_evidence import BuildEvidence, BuildOption, CompileUnit
+from ..effective_flags import clang_major, effective_sanitizers, without_overridden
 from ..msvc_flags import canonical_msvc_flag, msvc_mode_option
 from ..source_extractors.compile_invocation import strip_launchers
 from ..source_extractors.launcher_env import expand_env_split_prefixes
@@ -865,7 +866,8 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
     )
     if mode is not None:
         base_key, value = mode
-        value = standard_relative_mode(base_key, value, cu.standard)
+        if base_key != "sized_deallocation" or clang_major(cu) is None:
+            value = standard_relative_mode(base_key, value, cu.standard)
         # exceptions/rtti/threadsafe-statics have language-dependent
         # compiler defaults (on for C++, off / N-A for C), so qualify the
         # key per language (mirrors the ``std:<lang>`` option) — the
@@ -900,18 +902,6 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
         # (-flto-partition=, -flto-jobs=) fall through to the generic
         # option path instead of falsely reporting lto off->on (Codex).
         return "lto", "on"
-    if flag.startswith("-fsanitize="):
-        # -fsanitize=<list>: sanitizers change object layout (asan
-        # redzones), instrumentation and the runtime contract. Canonical
-        # key so a flip diffs as one option; default is "none" (known).
-        return "sanitizer", flag.split("=", 1)[1]
-    if flag.startswith("-fno-sanitize="):
-        # -fno-sanitize=<list> disables sanitizers. On its own it just
-        # spells the default (no sanitizer), so normalize to "none" rather
-        # than let it fall through to the generic ABI-flag finding — with
-        # last-one-wins it also correctly cancels an earlier -fsanitize=
-        # for the same set (Codex review).
-        return "sanitizer", "none"
     if flag.startswith("-mfloat-abi="):
         # -mfloat-abi=<soft|softfp|hard>: the float calling convention on
         # ARM. Its default is target-dependent, so build_diff requires
@@ -1029,7 +1019,10 @@ def derive_build_options(compile_units: list[CompileUnit]) -> list[BuildOption]:
         # survives cancellation of the independent bare packing switch.
         mode_values: dict[str, tuple[str, str]] = {}  # key -> (value, raw)
         cap = None
-        for flag in cu.abi_relevant_flags:
+        sanitizers = effective_sanitizers(cu.abi_relevant_flags)
+        if sanitizers is not None:
+            mode_values["sanitizer"] = sanitizers
+        for flag in without_overridden(cu.abi_relevant_flags):
             if flag.startswith("-fpack-struct="):
                 cap = flag
             if flag == "-fno-pack-struct" and cap:

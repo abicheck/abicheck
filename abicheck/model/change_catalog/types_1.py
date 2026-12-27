@@ -205,11 +205,12 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
         ),
         impact="A change reads as layout-compatible only because the header-derived "
         "layout has padding (or an int-sized enum) that a config-level layout flag "
-        "the header cannot carry (-fpack-struct, -fshort-enums) would remove. Neither "
+        "the header cannot carry (-fpack-struct, -fshort-enums) would remove, or because "
+        "the headers were read without a macro they test, such as __AVX512F__. Neither "
         "side has DWARF or build data saying which flags the library was built with, so "
         "compatibility is not established. Supply DWARF, build data (compile_commands.json) "
         "or the layout flags (-fpack-struct=N, -fshort-enums) used by the build to confirm.",
-        description_template="'{name}': {new}. The layout was read from headers only (no DWARF, no build data); a build-time layout flag such as -fpack-struct or -fshort-enums would make this a break. Compatibility is not established.",
+        description_template="'{name}': {new}. The layout was read from headers only (no DWARF, no build data); a build with such a macro, or with a layout flag such as -fpack-struct or -fshort-enums, would make this a break. Compatibility is not established.",
         entity=_ENT.ANALYSIS,
         contract_subject=_CS.ANALYSIS,
         operation=_OP.MODIFIED,

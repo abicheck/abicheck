@@ -171,15 +171,12 @@ def test_compile_db_isa_reaches_the_resolved_header_context(
         assert machine == [flag]
 
 
-def test_two_isas_in_one_database_are_ambiguous_for_a_shared_header(
+def test_two_isas_in_one_database_are_both_kept_for_a_shared_header(
     tmp_path: Path,
 ) -> None:
-    # Two units of one library built for different ISAs disagree on a flag
-    # that changes the header's layout. That must surface as the ambiguity the
-    # resolver already reports for any other ABI-relevant disagreement, not be
-    # silently collapsed onto whichever unit came first.
-    from abicheck.errors import HeaderCompileContextAmbiguousError
-
+    # Two units of one library built for different ISAs disagree on a flag that
+    # changes the header's layout. One is parsed, and neither is lost: the layouts
+    # under both are compared afterwards.
     root = tmp_path
     root.mkdir(parents=True, exist_ok=True)
     (root / "api.h").write_text(_HEADER, encoding="utf-8")
@@ -197,8 +194,12 @@ def test_two_isas_in_one_database_are_ambiguous_for_a_shared_header(
     db.write_text(json.dumps(entries), encoding="utf-8")
     evidence = CompileDbAdapter(db).collect()
 
-    with pytest.raises(HeaderCompileContextAmbiguousError):
-        resolve_header_compile_context(evidence, [root / "api.h"])
+    with pytest.warns(UserWarning, match="different processors"):
+        context = resolve_header_compile_context(evidence, [root / "api.h"]).context
+    assert context is not None
+    assert context.unit_options == (("-mavx2",), (("-mavx2",), ("-mavx512f",)))
+    assert "-mavx2" in context.gcc_option_tokens
+    assert "-mavx512f" not in context.gcc_option_tokens
 
 
 # ---------------------------------------------------------------------------

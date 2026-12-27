@@ -2452,7 +2452,7 @@ The base snapshot was analyzed with evidence layers the target lacks (e.g. debug
 
 ### layout_build_config_unverified
 
-A change reads as layout-compatible only because the header-derived layout has padding (or an int-sized enum) that a config-level layout flag the header cannot carry (-fpack-struct, -fshort-enums) would remove. Neither side has DWARF or build data saying which flags the library was built with, so compatibility is not established. Supply DWARF, build data (compile_commands.json) or the layout flags (-fpack-struct=N, -fshort-enums) used by the build to confirm.
+A change reads as layout-compatible only because the header-derived layout has padding (or an int-sized enum) that a config-level layout flag the header cannot carry (-fpack-struct, -fshort-enums) would remove, or because the headers were read without a macro they test, such as __AVX512F__. Neither side has DWARF or build data saying which flags the library was built with, so compatibility is not established. Supply DWARF, build data (compile_commands.json) or the layout flags (-fpack-struct=N, -fshort-enums) used by the build to confirm.
 
 - **Maintainer:** Provide debug info or build data that records the packing and enum-size flags, then compare again.
 - **Consumer:** Consumers should check their target systems.

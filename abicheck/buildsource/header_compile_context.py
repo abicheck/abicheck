@@ -93,6 +93,7 @@ from .build_query import PRUNED_HEADER_DIR_SEGMENTS
 from .forced_include_keys import path_keys
 from .header_compiler import (
     installed_adaptivecpp_driver,
+    installed_cross_driver,
     resolve_driver_token as _resolve_driver_token,
 )
 from .per_file_options import settle_per_file_options
@@ -1426,15 +1427,14 @@ def resolve_header_compile_context(
 
     pin = _ExplicitPin.of(explicit)
     by_signature: dict[_EffectiveContextSignature, list[CompileUnit]] = {}
-    comparable, openmp = settle_per_file_options(matched, resolved_headers)
-    for cu in comparable:
+    settled = settle_per_file_options(matched, resolved_headers)
+    for cu in settled.units:
         by_signature.setdefault(_EffectiveContextSignature.of(cu, pin), []).append(cu)
 
     if len(by_signature) > 1:
         raise HeaderCompileContextAmbiguousError(
             _ambiguity_message(headers, by_signature)
         )
-
     ((_sig, units),) = by_signature.items()
     sample = units[0]
     flags = _context_flags(
@@ -1444,10 +1444,11 @@ def resolve_header_compile_context(
         explicit_forced_includes=explicit_forced_include_keys(explicit)
         | path_keys(resolved_headers),
     )
-    flags += openmp
+    flags += settled.flags
     context = CompileContext(
         gcc_option_tokens=tuple(flags),
         gcc_path=_derived_gcc_path(sample),
+        unit_options=settled.unit_options,
     )
     return HeaderCompileContextResolution(context=context, matched_units=tuple(matched))
 
@@ -1468,9 +1469,8 @@ def _derived_gcc_path(cu: CompileUnit) -> str | None:
     otherwise-working header parse into a hard failure for evidence that
     was, until this point, resolved and applied correctly.
 
-    MSVC/clang-cl units carry their recorded driver token.
-    AdaptiveCpp units with supported targets select a matching installed driver.
-    Other units leave the compiler unset.
+    MSVC/clang-cl units carry their recorded driver token. AdaptiveCpp units and
+    GNU cross compilers select an installed driver, others leave it unset.
 
     **Not unconditionally ``cu.argv[0]`` (P2 review,
     ``discussion_r3788073756``, fresh evidence): a compiler-cache/launcher
@@ -1539,7 +1539,7 @@ def _derived_gcc_path(cu: CompileUnit) -> str | None:
     needs.
     """
     if not cu.argv or not _is_msvc_command(cu.argv, directory=cu.directory):
-        return installed_adaptivecpp_driver(cu)
+        return installed_adaptivecpp_driver(cu) or installed_cross_driver(cu)
     driver = msvc_driver_token(cu.argv, directory=cu.directory)
     if driver is None:
         # No CL-style-basename token was found anywhere in the leading
