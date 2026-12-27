@@ -251,9 +251,12 @@ def test_missing_evidence_keeps_the_field_findings():
     old = (("n", "int", 0), (R, "int", 4))
     new = (("n", "int", 0), ("t", "int", 0), (R, "int", 3))
     assert _header(old, new) == [USED]
-    for drop in ("size_bits", "alignment_bits"):
+    for drop, sides in itertools.product(("size_bits", "alignment_bits"), (1, 2)):
         a, b = _record(old), _record(new)
-        setattr(a, drop, None)
+        for record in (a, b)[:sides]:
+            setattr(record, drop, None)
+        if (drop, sides) == ("alignment_bits", 2):
+            continue  # bounded by the old members, see below
         kinds = {c.kind for c in _diff_type_fields("S", a, b, C_SNAPSHOTS)}
         assert ChangeKind.TYPE_FIELD_TYPE_CHANGED in kinds
     # Without the language nobody knows whether a derived class owns the tail.
@@ -262,6 +265,29 @@ def test_missing_evidence_keeps_the_field_findings():
     # The same with a data size on both sides is known again.
     sized = [_record(f, data_size_bits=160) for f in (old, new)]
     assert [c.kind for c in _diff_type_fields("S", *sized)] == [USED]
+
+
+def _packed_header(old, new):
+    """What a dump of ``-fpack-struct`` records holds: no alignment."""
+    records = [_record(old), _record(new)]
+    for record in records:
+        record.alignment_bits = None
+    return [c.kind for c in _diff_type_fields("S", *records, C_SNAPSHOTS)]
+
+
+@pytest.mark.parametrize("element", ["char", "short", "int"])
+@pytest.mark.parametrize("added", ["char", "short", "int"])
+def test_an_unstated_header_alignment_is_bounded_by_the_old_members(element, added):
+    size = {"char": 1, "short": 2, "int": 4}
+    old = (("n", element, 0), (R, "char", 16), ("t", element, 0))
+    kept = 16 - size[added]
+    new = (("n", element, 0), ("x", added, 0), (R, "char", kept), ("t", element, 0))
+    if _at(_layout(new), "x") != _at(_layout(old), R):
+        pytest.skip("the new field does not start where the reserved bytes did")
+    if size[added] <= size[element]:
+        assert _packed_header(old, new) == [USED]
+    else:
+        assert not set(_packed_header(old, new)) <= HARMLESS
 
 
 def test_an_unstated_debug_alignment_is_bounded_by_the_old_members():

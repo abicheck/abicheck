@@ -255,8 +255,25 @@ class BackendException:
         return (case, d.record, d.fact) == (self.case, self.record, self.fact)
 
 
-#: Empty since the clang backend records the specializations the headers use.
-BACKEND_EXCEPTIONS: tuple[BackendException, ...] = ()
+#: ``extern template struct knn_descriptor<>`` whose default names a class: clang
+#: spells the record, and every base that names it, without the default. castxml
+#: writes the argument out, as DWARF does. Each side then has a name the other
+#: lacks for one record; both report the layout change of it.
+BACKEND_EXCEPTIONS: tuple[BackendException, ...] = tuple(
+    BackendException(
+        "clang",
+        "case77_detail_templated_base_changed",
+        record,
+        "presence",
+        "clang omits a template argument equal to a default that names a class",
+        "docs/contribute/known-gaps.md#castxml-and-clang-report-different-change-kind-"
+        "sets-for-the-same-case-2026-11-06",
+    )
+    for record in (
+        "mylib::knn_descriptor<>",
+        "mylib::knn_descriptor<mylib::task::classification>",
+    )
+)
 
 
 def unexplained(

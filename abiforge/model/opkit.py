@@ -29,6 +29,7 @@ from abiforge.model.expect import (
     binary_depth_cap,
     flag_invisible_layout,
     observability_floor,
+    width_invisible_names,
 )
 from abiforge.model.finding import EntityClaim
 from abiforge.model.seeds import RoleText, Seed
@@ -226,11 +227,12 @@ class EditOp:
         kinds the configuration observes (``observability_floor``, plan B1), then
         the licences *facts* (the binary oracle's, ``run.binfacts``) confirm,
         then ADR-095's stripped-headers layout-flag rule."""
-        return flag_invisible_layout(
+        exp = flag_invisible_layout(
             self._expect_at(config, facts),
             config,
             lambda other: self._expect_at(other, facts),
         )
+        return width_invisible_names(exp, config)
 
     def _expect_at(
         self, config: Config, facts: Mapping[str, bool] | None

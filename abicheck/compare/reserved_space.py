@@ -27,7 +27,8 @@ Both record tiers (the header tier in ``diff_types``, the debug-layout tier in
 :func:`reserved_space_uses`. A *region* runs from a reserved field to the next
 field that is not reserved (or the end of the record). It is accepted only when
 
-* the record is no union and has the same known size and the same alignment;
+* the record is no union and has the same known size and the same alignment (or
+  none stated, as in a packed record, and no new field larger than the old ones);
 * no other field of either side overlaps the region, and those in it do not
   overlap each other. Members of an anonymous union elsewhere may;
 * the field that ends the region starts at the same offset on both sides, and
@@ -324,7 +325,6 @@ def header_reserved_uses(
         or new.is_union
         or not old.size_bits
         or old.size_bits != new.size_bits
-        or old.alignment_bits is None
         or old.alignment_bits != new.alignment_bits
         or not any(RESERVED_FIELD.matches(f.name) for f in old.fields)
         or old.fields == new.fields
@@ -332,12 +332,48 @@ def header_reserved_uses(
         return []
     old_snap, new_snap = snapshots or (None, None)
     pointer = _pointer_bits((*old.fields, *new.fields))
-    return reserved_space_uses(
-        _header_slots(old, old_snap, pointer),
-        _header_slots(new, new_snap, pointer),
+    old_slots = _header_slots(old, old_snap, pointer)
+    new_slots = _header_slots(new, new_snap, pointer)
+    uses = reserved_space_uses(
+        old_slots,
+        new_slots,
         old.size_bits,
         tail_is_private=_tail_is_private(old, new, snapshots),
     )
+    if old.alignment_bits is not None:
+        return uses
+    before, after = (
+        [_scalar_bits(f, slot, pointer) for f, slot in zip(fields, slots, strict=True)]
+        for fields, slots in ((old.fields, old_slots), (new.fields, new_slots))
+    )
+    return _within_alignment(
+        uses,
+        dict(zip(((f.name, f.type) for f in old.fields), before, strict=True)),
+        dict(zip((f.name for f in new.fields), after, strict=True)),
+    )
+
+
+def _within_alignment(
+    uses: list[ReservedUse],
+    old: dict[tuple[str, str], int | None],
+    new: dict[str, int | None],
+) -> list[ReservedUse]:
+    """The uses that cannot raise an alignment neither side states, as in a
+    packed record.
+
+    No alignment of a scalar decreases as its size grows, so a new field no
+    larger than the largest old scalar cannot raise it.
+    """
+    widest = max((size or 1 for size in old.values()), default=1)
+    return [
+        use
+        for use in uses
+        if all(
+            (slot.name, slot.type) in old
+            or (new.get(slot.name) or widest + 1) <= widest
+            for slot in use.new
+        )
+    ]
 
 
 def _pointer_bits(members: Iterable[TypeField]) -> int | None:
@@ -349,6 +385,18 @@ def _pointer_bits(members: Iterable[TypeField]) -> int | None:
         and fact.indirection is Indirection.POINTER
     }
     return widths.pop() if len(widths) == 1 else None
+
+
+def _scalar_bits(member: TypeField, slot: Slot, pointer: int | None) -> int | None:
+    """The size of the scalar *member* (or one element of an array) holds."""
+    if (array := fixed_array(member.type)) is not None and array[1]:
+        bits = _member_bits(member, pointer)
+        return None if bits is None else bits // array[1]
+    if (fact := type_abi(member)) is not None:
+        return fact.size * 8
+    if "*" in member.type and "[" not in member.type:
+        return slot.size
+    return INTEGER_BITS.get(canonicalize_type_name(member.type))
 
 
 def _member_bits(member: TypeField, pointer: int | None) -> int | None:
@@ -417,8 +465,7 @@ def debug_reserved_uses(
     """The accepted regions of one matched debug-layout record pair.
 
     DWARF states a record's alignment only when the source did. Otherwise it is
-    bounded: no alignment of a scalar decreases as its size grows, so a new
-    field no larger than the largest old scalar cannot raise it.
+    bounded (:func:`_within_alignment`).
     """
     if (
         old.is_union
@@ -438,18 +485,11 @@ def debug_reserved_uses(
     )
     if old.alignment:
         return uses
-    widest = max((_scalar_bytes(f, old_snap) or 1 for f in old.fields), default=1)
-    fields = {f.name: f for f in new.fields}
-    known = {(f.name, f.type_name) for f in old.fields}
-    return [
-        use
-        for use in uses
-        if all(
-            (slot.name, slot.type) in known
-            or (_scalar_bytes(fields[slot.name], new_snap) or widest + 1) <= widest
-            for slot in use.new
-        )
-    ]
+    return _within_alignment(
+        uses,
+        {(f.name, f.type_name): _scalar_bytes(f, old_snap) for f in old.fields},
+        {f.name: _scalar_bytes(f, new_snap) for f in new.fields},
+    )
 
 
 def _debug_slot(field: FieldInfo, snapshot: AbiSnapshot | None) -> Slot:

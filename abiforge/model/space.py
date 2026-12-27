@@ -779,6 +779,22 @@ def uses_containers(seed: Seed) -> bool:
     return _spells(seed, _NODE_CONTAINER)
 
 
+#: A class whose only declared copy or move is ``C(const C &) = delete;``, with
+#: a function that takes or returns it by value.
+_ONLY_DELETED_COPIES = re.compile(
+    r"\b(\w+)\(const \1 &\) = delete;(?!.*\b\1\(\1 &&)"
+    r"(?=.*(?:^\1 \w+\(|[(,]\s*\1(?: \w+)?[,)]))",
+    re.S | re.M,
+)
+
+
+def _older_class_rule(config: Config, flags: Flags) -> bool:
+    """Whether *flags* select the rule gcc had before -fabi-version=12. No
+    standard before C++17 returns a class that has only deleted copies."""
+    version = flags.abi_version
+    return config.std.year >= 2017 and version is not None and version < 12
+
+
 def _spells(seed: Seed, pattern: re.Pattern[str]) -> bool:
     texts = [*seed.header_template, *seed.source_template]
     texts += [text for pair in seed.roles.values() for text in pair]
@@ -823,6 +839,13 @@ def consumer_conflict(
         return (
             "the library and the consumer give an enum different sizes, and "
             "-fpack-struct leaves no padding to absorb the difference"
+        )
+    if _older_class_rule(config, ours) != _older_class_rule(config, theirs) and _spells(
+        seed, _ONLY_DELETED_COPIES
+    ):
+        return (
+            "gcc passes a class whose copies are all deleted in registers up to "
+            "-fabi-version=11, and by address from version 12 on, as clang does"
         )
     if (
         theirs.bits == 32

@@ -19,6 +19,7 @@ from abiforge.model.config import Config, StdRange, unmet
 from abiforge.model.finding import ANY_ENTITY, EntityClaim, EntityRef
 from abiforge.model.opkit import EditOp, Roles
 from abiforge.model.seeds import RoleText
+from abiforge.model.space import CONSTRUCT_BY_NAME
 
 __all__ = ["COMMON_OPERATORS", "CORPUS_OPERATORS"]
 
@@ -78,6 +79,11 @@ def _operator(seed: Seed, step: Step) -> EditOp:
         verdict_max=high,
         touches=(step.role,),
         constructs=step_constructs(step),
+        features=tuple(
+            feature
+            for name in step.constructs
+            if (feature := CONSTRUCT_BY_NAME[name].feature)
+        ),
         edit_classes=step.edit_classes,
         precondition=_precondition(step),
         host_arch=step.host_arch,

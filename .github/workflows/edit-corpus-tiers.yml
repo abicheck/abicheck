@@ -87,6 +87,7 @@ jobs:
       toolchains: ${{ steps.plan.outputs.toolchains }}
       consumer_toolchains: ${{ steps.plan.outputs.consumer_toolchains }}
       packages: ${{ steps.plan.outputs.packages }}
+      shards: ${{ steps.plan.outputs.shards }}
     env:
       EVENT_NAME: ${{ github.event_name }}
       EVENT_SCHEDULE: ${{ github.event.schedule }}
@@ -106,6 +107,10 @@ jobs:
           else
             tier=nightly
           fi
+          # A nightly shard takes 27-46 minutes of its 120. Of four weekly shards
+          # none had finished half of its cells when its runner was lost.
+          shards='[1, 2, 3, 4]'
+          if [ "$tier" = weekly ]; then shards='[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]'; fi
           case "$tier" in nightly|weekly) ;; *) echo "::error::unknown tier '$tier'"; exit 1 ;; esac
           seed="${INPUT_SEED:-}"
           if [ -z "$seed" ]; then seed="$((10#$(date -u +%j)))"; fi
@@ -150,24 +155,25 @@ jobs:
             echo "toolchains=$toolchains"
             echo "consumer_toolchains=$consumers"
             echo "packages=$packages"
+            echo "shards=$shards"
           } >> "$GITHUB_OUTPUT"
           echo "tier=$tier seed=$seed toolchains='$toolchains' consumers='$consumers'"
 
   corpus:
-    name: corpus (shard ${{ matrix.shard }}/4)
+    name: corpus (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: plan
     runs-on: ubuntu-24.04
-    # Weekly is ~4x the nightly cell count; four shards keep each well inside.
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ strategy.job-total }}
       ABICHECK_EDIT_CORPUS_TIER: ${{ needs.plan.outputs.tier }}
       ABICHECK_EDIT_CORPUS_SEED: ${{ needs.plan.outputs.seed }}
-      ABICHECK_EDIT_CORPUS_SHARD: ${{ matrix.shard }}/4
+      ABICHECK_EDIT_CORPUS_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
       ABICHECK_EDIT_CORPUS_TOOLCHAIN: ${{ needs.plan.outputs.toolchains }}
       ABICHECK_EDIT_CORPUS_CONSUMER_TOOLCHAIN: ${{ needs.plan.outputs.consumer_toolchains }}
     steps:
@@ -233,7 +239,7 @@ jobs:
         run: |
           n=$(find results/cells -name '*.txt' | wc -l)
           {
-            echo "### Edit corpus ${ABICHECK_EDIT_CORPUS_TIER:-?} shard ${SHARD}/4 (seed ${ABICHECK_EDIT_CORPUS_SEED:-?})"
+            echo "### Edit corpus ${ABICHECK_EDIT_CORPUS_TIER:-?} shard ${SHARD}/${SHARDS} (seed ${ABICHECK_EDIT_CORPUS_SEED:-?})"
             echo "Unrecorded mismatches: $n (minimized cells in the artifact)."
             echo
             python -m abiforge.run.report results || echo "(no pair report)"
@@ -241,7 +247,7 @@ jobs:
           if [ -d results/coverage ]; then
             # Reported only: the floor is checked on the merged run (report job).
             python -m abiforge.coverage report results/coverage \
-              --title "Coverage, shard ${SHARD}/4" \
+              --title "Coverage, shard ${SHARD}/${SHARDS}" \
               --summary "$GITHUB_STEP_SUMMARY"
           fi
 

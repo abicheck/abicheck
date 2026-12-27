@@ -701,6 +701,22 @@ def flag_invisible_layout(
     return exp
 
 
+def width_invisible_names(exp: Expectation, config: Config) -> Expectation:
+    """A stripped 32-bit side gives abicheck no ``-m32``, so the header is read
+    for the host. ``size_t`` is another type there, and an added function that
+    takes one has a name the library does not export. ``PUBLIC_NOT_EXPORTED``
+    then raises the ceiling of an addition by one step, never to a break."""
+    if (
+        config.flags.bits == 32
+        and _layout_debug_unreadable(config)
+        and not (config.build_data or config.sources)
+        and "FUNC_ADDED" in exp.expected.union(*exp.any_of)
+        and exp.verdict_max == "COMPATIBLE"
+    ):
+        return replace(exp, verdict_max="COMPATIBLE_WITH_RISK")
+    return exp
+
+
 def _clean_benign(exp: Expectation) -> bool:
     return (
         exp.observable
