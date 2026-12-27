@@ -121,6 +121,8 @@ _INTERNAL_MODULES = (
     "abicheck.storage.lambda_extension_facts",
     "abicheck.storage.sycl_extension_facts",
     "abicheck.storage.module_function_exports",
+    "abicheck.storage.declared_language_linkage",
+    "abicheck.storage.function_specifier_facts",
     "abicheck.storage.module_reexports",
     "abicheck.storage.castxml_source_contracts",
     "abicheck.storage.public_macro_constants",

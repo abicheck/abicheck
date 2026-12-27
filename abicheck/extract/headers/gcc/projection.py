@@ -474,6 +474,9 @@ def project(
                 is_static=protocol_flag(r, "static_member", language),
                 is_variadic=r.get("variadic"),
                 is_extern_c=language == "c" or protocol_flag(r, "extern_c", language),
+                declared_extern_c=True
+                if language != "c" and protocol_flag(r, "extern_c", language)
+                else None,
                 vtable_index=r.get("vindex"),
                 source_location=src,
                 source_header=r["source"],

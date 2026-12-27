@@ -33,6 +33,7 @@ from .function_signature import (
 )
 from .i386_transport import i386_transport_change
 from .implicit_member_surface import is_same_implicit_transfer
+from .language_linkage import declared_linkage_changes, grade_linkage_changes
 from .vector_calling_convention import vector_calling_convention_change
 
 if TYPE_CHECKING:
@@ -245,6 +246,7 @@ def compare_function_pair(
                 change = i386_transport_change(mangled, f_old, f_new, *snapshots)
         if change is not None:
             changes.append(change)
+        changes.extend(declared_linkage_changes(mangled, f_old, f_new))
     if any(c.kind == ChangeKind.FUNC_LANGUAGE_LINKAGE_CHANGED for c in changes) and (
         is_internal_free_function(f_old) or is_internal_free_function(f_new)
     ):
@@ -253,4 +255,6 @@ def compare_function_pair(
             c for c in changes if c.kind != ChangeKind.FUNC_LANGUAGE_LINKAGE_CHANGED
         ]
     changes.extend(_export_transition.check_function(mangled, f_old, f_new))
+    if snapshots is not None:
+        changes = grade_linkage_changes(changes, f_old, f_new, snapshots)
     return _export_transition.regrade_unexported_params(changes, f_old, f_new)

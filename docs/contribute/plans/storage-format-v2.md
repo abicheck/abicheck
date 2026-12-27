@@ -1419,6 +1419,8 @@ satisfies for the one domain type it actually sections today
 | `abicheck/storage/debug_extension_values.py` | `char_encodings`, `stack_protector_census` — internal debug extension payload validators. |
 | `abicheck/storage/extension_fact_types.py` | `ExtensionFact`, `ExtensionFactRegistry`, `ReaderSemantics` define and validate section extension declarations. |
 | `abicheck/storage/lambda_extension_facts.py` | `LAMBDA_CALL_KINDS`, `LAMBDA_CALL_STATIC` — Optional debug-section facts for the call form and staticness of direct lambda aliases. |
+| `abicheck/storage/declared_language_linkage.py` | `DECLARED_LANGUAGE_LINKAGE`, `capture_declared_linkage`, `restore_declared_linkage` — Optional declarations-section fact for the language linkage a C++ reading of the header gives each C-named function. |
+| `abicheck/storage/function_specifier_facts.py` | `FINAL_MEMBER_FUNCTIONS`, `NOEXCEPT_UNOBSERVED` — Optional declarations-section facts for the final and noexcept specifiers. |
 | `abicheck/storage/module_function_exports.py` | `MODULE_FUNCTION_EXPORTS`, `ModuleExports`, `capture_module_exports`, `restore_module_exports` — Optional declarations-section fact for direct C-linkage module export visibility. |
 | `abicheck/storage/public_macro_constants.py` | `PUBLIC_MACRO_CONSTANTS` — optional debug-section inventory for one public header and its preprocessing context. |
 | `abicheck/storage/castxml_source_contracts.py` | `CASTXML_SOURCE_CONTRACTS` — optional debug-section fact for native CastXML source observations. |
