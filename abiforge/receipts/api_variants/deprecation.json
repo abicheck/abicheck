@@ -1,24 +1,12 @@
 {
  "deprecation/deprecated_added": {
-  "digest": "5c28e177f1d71956",
+  "digest": "5daac6dcafca2810",
   "instances": 6,
-  "measured": [
-   "deprecation/deprecated_added,-,function_deprecated,-,inline_namespace,-,c++17",
-   "deprecation/deprecated_added,-,function_deprecated,-,global,-,c++20",
-   "deprecation/deprecated_added,-,function_deprecated,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "deprecation/deprecated_removed": {
-  "digest": "c4e83d04cf7c8e41",
+  "digest": "d5f82459a32d8429",
   "instances": 6,
-  "measured": [
-   "deprecation/deprecated_removed,-,class_undeprecated,-,namespace,-,c++14",
-   "deprecation/deprecated_removed,-,class_undeprecated,-,inline_namespace,-,c++17",
-   "deprecation/deprecated_removed,-,class_undeprecated,-,global,-,c++20",
-   "deprecation/deprecated_removed,-,class_undeprecated,-,namespace,-,c++23",
-   "deprecation/deprecated_removed,-,class_undeprecated,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  }
 }

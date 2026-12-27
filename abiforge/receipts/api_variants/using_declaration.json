@@ -1,34 +1,17 @@
 {
  "using_declaration/entity_moved_with_using": {
-  "digest": "d272ed4fa8b7f399",
+  "digest": "42008d844b919f5c",
   "instances": 6,
-  "measured": [
-   "using_declaration/entity_moved_with_using,-,class_moved_with_using,-,global,-,c++11",
-   "using_declaration/entity_moved_with_using,-,class_moved_with_using,-,namespace,-,c++14",
-   "using_declaration/entity_moved_with_using,-,class_moved_with_using,-,inline_namespace,-,c++17",
-   "using_declaration/entity_moved_with_using,-,class_moved_with_using,-,global,-,c++20",
-   "using_declaration/entity_moved_with_using,-,class_moved_with_using,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "using_declaration/inheriting_ctor_removed": {
-  "digest": "0755574104959fc6",
+  "digest": "6eefa63e83b50ced",
   "instances": 6,
-  "measured": [
-   "using_declaration/inheriting_ctor_removed,-,inheriting_constructor_dropped,-,global,-,c++11",
-   "using_declaration/inheriting_ctor_removed,-,inheriting_constructor_dropped,-,global,-,c++20",
-   "using_declaration/inheriting_ctor_removed,-,inheriting_constructor_dropped,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "using_declaration/namespace_alias_added": {
-  "digest": "ce00481e8ba4bb30",
+  "digest": "a34b16f8a1df2fa5",
   "instances": 6,
-  "measured": [
-   "using_declaration/namespace_alias_added,-,namespace_alias_gained,-,namespace,-,c++14",
-   "using_declaration/namespace_alias_added,-,namespace_alias_gained,-,inline_namespace,-,c++17",
-   "using_declaration/namespace_alias_added,-,namespace_alias_gained,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "using_declaration/namespace_alias_removed": {
@@ -37,57 +20,28 @@
   "open": {}
  },
  "using_declaration/namespace_alias_retargeted": {
-  "digest": "40d545ec171669a8",
+  "digest": "413ecefbd5262ed9",
   "instances": 6,
-  "measured": [
-   "using_declaration/namespace_alias_retargeted,-,namespace_alias_retargeted,-,namespace,-,c++14",
-   "using_declaration/namespace_alias_retargeted,-,namespace_alias_retargeted,-,inline_namespace,-,c++17",
-   "using_declaration/namespace_alias_retargeted,-,namespace_alias_retargeted,-,global,-,c++20",
-   "using_declaration/namespace_alias_retargeted,-,namespace_alias_retargeted,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "using_declaration/using_added": {
-  "digest": "77c15b16a4828cc8",
+  "digest": "c237fd0afe691489",
   "instances": 6,
-  "measured": [
-   "using_declaration/using_added,-,namespace_using_gained,-,global,-,c++11",
-   "using_declaration/using_added,-,namespace_using_gained,-,namespace,-,c++14",
-   "using_declaration/using_added,-,namespace_using_gained,-,inline_namespace,-,c++17",
-   "using_declaration/using_added,-,namespace_using_gained,-,namespace,-,c++23",
-   "using_declaration/using_added,-,namespace_using_gained,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "using_declaration/using_directive_added": {
-  "digest": "3a58def020075415",
+  "digest": "964c7aa12c7298c0",
   "instances": 6,
-  "measured": [
-   "using_declaration/using_directive_added,-,using_directive_brought_in,-,namespace,-,c++14",
-   "using_declaration/using_directive_added,-,using_directive_brought_in,-,inline_namespace,-,c++17",
-   "using_declaration/using_directive_added,-,using_directive_brought_in,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "using_declaration/using_directive_removed": {
-  "digest": "0b69870a090dfa91",
+  "digest": "0ff7e8a5d784b323",
   "instances": 6,
-  "measured": [
-   "using_declaration/using_directive_removed,-,using_directive_dropped,-,global,-,c++11",
-   "using_declaration/using_directive_removed,-,using_directive_dropped,-,namespace,-,c++14",
-   "using_declaration/using_directive_removed,-,using_directive_dropped,-,inline_namespace,-,c++17",
-   "using_declaration/using_directive_removed,-,using_directive_dropped,-,global,-,c++20",
-   "using_declaration/using_directive_removed,-,using_directive_dropped,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "using_declaration/using_enum_added": {
-  "digest": "8aba695ce5d9796b",
+  "digest": "797f5690723640cd",
   "instances": 3,
-  "measured": [
-   "using_declaration/using_enum_added,-,using_enum_added,-,namespace,-,c++23",
-   "using_declaration/using_enum_added,-,using_enum_added,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "using_declaration/using_enum_removed": {

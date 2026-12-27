@@ -1,10 +1,7 @@
 {
  "concept/concept_added": {
-  "digest": "427a87ea9e1ed9cb",
+  "digest": "5c3ea401b7bc34a4",
   "instances": 3,
-  "measured": [
-   "concept/concept_added,-,concept_declared,-,global,-,c++20"
-  ],
   "open": {}
  },
  "concept/concept_relaxed": {
@@ -13,38 +10,23 @@
   "open": {}
  },
  "concept/concept_removed": {
-  "digest": "6c4c0ed60b91a5f8",
+  "digest": "2c1317fd5f610e91",
   "instances": 3,
-  "measured": [
-   "concept/concept_removed,-,concept_withdrawn,-,global,-,c++20",
-   "concept/concept_removed,-,concept_withdrawn,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "concept/concept_tightened": {
-  "digest": "5380a4572bfd2679",
+  "digest": "da627e698d3173e6",
   "instances": 3,
-  "measured": [
-   "concept/concept_tightened,-,concept_excludes_client_type,-,namespace,-,c++23",
-   "concept/concept_tightened,-,concept_excludes_client_type,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "concept/constraint_added": {
-  "digest": "d407b1ae334594d2",
+  "digest": "e19a0cbb3cd365be",
   "instances": 3,
-  "measured": [
-   "concept/constraint_added,-,class_constraint_added,-,global,-,c++20",
-   "concept/constraint_added,-,class_constraint_added,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "concept/member_constraint_added": {
-  "digest": "e4500e57a4c67507",
+  "digest": "7b60b95970f716be",
   "instances": 3,
-  "measured": [
-   "concept/member_constraint_added,-,member_constraint_added,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "concept/member_constraint_removed": {

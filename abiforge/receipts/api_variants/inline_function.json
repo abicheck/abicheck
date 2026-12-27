@@ -1,227 +1,62 @@
 {
  "inline_function/became_function_object": {
-  "digest": "1dcbe811bd7d8a2f",
+  "digest": "1080636e7ddd6a2f",
   "instances": 4,
-  "measured": [
-   "inline_function/became_function_object,-,function_became_object,-,namespace,-,c++20",
-   "inline_function/became_function_object,-,function_became_object,-,global,-,c++26"
-  ],
   "open": {}
  },
  "inline_function/consteval_added": {
-  "digest": "d83272865bb79d7c",
+  "digest": "21f7cde309b6eeeb",
   "instances": 3,
-  "measured": [
-   "inline_function/consteval_added,-,function_became_consteval,-,global,-,c++20"
-  ],
   "open": {}
  },
  "inline_function/consteval_removed": {
-  "digest": "cc74df33b16279ee",
+  "digest": "937a3d8a2ca6c891",
   "instances": 3,
-  "measured": [
-   "inline_function/consteval_removed,-,function_lost_consteval,-,global,-,c++20",
-   "inline_function/consteval_removed,-,function_lost_consteval,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "inline_function/constexpr_added": {
-  "digest": "4f0552eedce63ad7",
+  "digest": "78d27b1960c3233f",
   "instances": 6,
-  "measured": [
-   "inline_function/constexpr_added,-,inline_became_constexpr,-,global,-,c++11",
-   "inline_function/constexpr_added,-,inline_became_constexpr,-,namespace,-,c++14",
-   "inline_function/constexpr_added,-,inline_became_constexpr,-,namespace,-,c++23",
-   "inline_function/constexpr_added,-,inline_became_constexpr,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "inline_function/constexpr_removed": {
-  "digest": "c0d95d2147f8d17a",
+  "digest": "eb2f206b28174e1e",
   "instances": 6,
-  "measured": [
-   "inline_function/constexpr_removed,-,constexpr_dropped,-,global,-,c++11",
-   "inline_function/constexpr_removed,-,constexpr_dropped,-,namespace,-,c++14",
-   "inline_function/constexpr_removed,-,constexpr_dropped,-,inline_namespace,-,c++17",
-   "inline_function/constexpr_removed,-,constexpr_dropped,-,namespace,-,c++23",
-   "inline_function/constexpr_removed,-,constexpr_dropped,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "inline_function/deduced_result_changed": {
-  "digest": "5326cb68da0056cc",
+  "digest": "d87a8c612512b511",
   "instances": 5,
-  "measured": [
-   "inline_function/deduced_result_changed,-,function_deduces_another_type,-,namespace,-,c++17",
-   "inline_function/deduced_result_changed,-,function_deduces_another_type,-,inline_namespace,-,c++20",
-   "inline_function/deduced_result_changed,-,function_deduces_another_type,-,global,-,c++23",
-   "inline_function/deduced_result_changed,-,function_deduces_another_type,-,namespace,-,c++26"
-  ],
   "open": {}
  },
  "inline_function/inline_added": {
-  "digest": "2840ad19d273986a",
+  "digest": "93099413a351cec9",
   "instances": 49,
-  "measured": [
-   "inline_function/inline_added,-,static_inline_helper_added,-,global,-,c++11",
-   "inline_function/inline_added,-,static_inline_helper_added,-,namespace,-,c++14",
-   "inline_function/inline_added,-,static_inline_helper_added,-,inline_namespace,-,c++17",
-   "inline_function/inline_added,-,static_inline_helper_added,-,global,-,c++20",
-   "inline_function/inline_added,-,static_inline_helper_added,-,namespace,-,c++23",
-   "inline_function/inline_added,-,static_inline_helper_added,-,inline_namespace,-,c++26",
-   "inline_function/inline_added,char,-,pointee,global,typedef,c11",
-   "inline_function/inline_added,uchar,-,plain,global,macro,c17",
-   "inline_function/inline_added,short,-,callback_parameter,global,direct,c23",
-   "inline_function/inline_added,ushort,-,referent,namespace,using,c++11",
-   "inline_function/inline_added,int,-,template_argument,inline_namespace,typedef,c++14",
-   "inline_function/inline_added,uint,-,pointee,extern_c,using,c++20",
-   "inline_function/inline_added,ullong,-,plain,global,macro,c11",
-   "inline_function/inline_added,bool,-,pointee,global,direct,c17",
-   "inline_function/inline_added,wchar,-,callback_parameter,global,typedef,c23",
-   "inline_function/inline_added,char8,-,referent,namespace,using,c++20",
-   "inline_function/inline_added,char16,-,template_argument,inline_namespace,using,c++11",
-   "inline_function/inline_added,char32,-,plain,extern_c,macro,c++14",
-   "inline_function/inline_added,float,-,pointee,namespace,direct,c++23",
-   "inline_function/inline_added,double,-,referent,inline_namespace,typedef,c++26",
-   "inline_function/inline_added,int128,-,plain,global,macro,c11",
-   "inline_function/inline_added,uint128,-,callback_parameter,global,direct,c17",
-   "inline_function/inline_added,vector,-,pointee,global,typedef,c23",
-   "inline_function/inline_added,enum,-,referent,namespace,elaborated,c++11",
-   "inline_function/inline_added,enum_fixed,-,template_argument,inline_namespace,elaborated,c++14",
-   "inline_function/inline_added,enum_class,-,callback_parameter,extern_c,elaborated,c++20",
-   "inline_function/inline_added,ptr,-,plain,namespace,using,c++23",
-   "inline_function/inline_added,ptr_void,-,pointee,extern_c,direct,c++17",
-   "inline_function/inline_added,handle,-,callback_parameter,global,typedef,c11",
-   "inline_function/inline_added,ref,-,plain,namespace,using,c++11",
-   "inline_function/inline_added,rref,-,callback_parameter,extern_c,direct,c++20",
-   "inline_function/inline_added,memobj,-,referent,namespace,using,c++23",
-   "inline_function/inline_added,nullptr,-,referent,extern_c,direct,c++17",
-   "inline_function/inline_added,array,-,plain,global,typedef,c23",
-   "inline_function/inline_added,small,-,plain,global,macro,c11",
-   "inline_function/inline_added,point,-,pointee,global,direct,c17",
-   "inline_function/inline_added,big,-,callback_parameter,global,typedef,c23",
-   "inline_function/inline_added,union,-,referent,namespace,elaborated,c++11",
-   "inline_function/inline_added,nontrivial,-,pointee,inline_namespace,elaborated,c++14",
-   "inline_function/inline_added,instance,-,referent,extern_c,elaborated,c++20"
-  ],
   "open": {}
  },
  "inline_function/inline_body_changed": {
-  "digest": "cdbca9465521ba9a",
+  "digest": "99e0cf0d1b1b97d8",
   "instances": 6,
-  "measured": [
-   "inline_function/inline_body_changed,-,inline_body_rescaled,-,namespace,-,c++14",
-   "inline_function/inline_body_changed,-,inline_body_rescaled,-,inline_namespace,-,c++17",
-   "inline_function/inline_body_changed,-,inline_body_rescaled,-,global,-,c++20",
-   "inline_function/inline_body_changed,-,inline_body_rescaled,-,namespace,-,c++23",
-   "inline_function/inline_body_changed,-,inline_body_rescaled,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "inline_function/inline_body_refactored": {
-  "digest": "662a2d4df7b1a2d4",
+  "digest": "050cea53841c97f5",
   "instances": 6,
-  "measured": [
-   "inline_function/inline_body_refactored,-,inline_local_renamed,-,namespace,-,c++14",
-   "inline_function/inline_body_refactored,-,inline_local_renamed,-,inline_namespace,-,c++17"
-  ],
   "open": {}
  },
  "inline_function/inline_calls_new_export": {
-  "digest": "e026220417a2e233",
+  "digest": "6b109b93bf090668",
   "instances": 6,
-  "measured": [
-   "inline_function/inline_calls_new_export,-,inline_started_new_call,-,inline_namespace,-,c++17",
-   "inline_function/inline_calls_new_export,-,inline_started_new_call,-,global,-,c++20",
-   "inline_function/inline_calls_new_export,-,inline_started_new_call,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "inline_function/inline_removed": {
-  "digest": "6632853579192047",
+  "digest": "2b00ee0da81dd4ae",
   "instances": 49,
-  "measured": [
-   "inline_function/inline_removed,-,header_inline_removed,-,global,-,c++11",
-   "inline_function/inline_removed,-,header_inline_removed,-,namespace,-,c++14",
-   "inline_function/inline_removed,-,header_inline_removed,-,inline_namespace,-,c++17",
-   "inline_function/inline_removed,-,header_inline_removed,-,global,-,c++20",
-   "inline_function/inline_removed,-,header_inline_removed,-,namespace,-,c++23",
-   "inline_function/inline_removed,-,header_inline_removed,-,inline_namespace,-,c++26",
-   "inline_function/inline_removed,char,-,pointee,global,typedef,c11",
-   "inline_function/inline_removed,uchar,-,plain,global,macro,c17",
-   "inline_function/inline_removed,short,-,callback_parameter,global,direct,c23",
-   "inline_function/inline_removed,ushort,-,referent,namespace,using,c++11",
-   "inline_function/inline_removed,ulong,-,referent,inline_namespace,direct,c++26",
-   "inline_function/inline_removed,ullong,-,plain,global,macro,c11",
-   "inline_function/inline_removed,char8,-,referent,namespace,using,c++20",
-   "inline_function/inline_removed,char16,-,template_argument,inline_namespace,using,c++11",
-   "inline_function/inline_removed,char32,-,plain,extern_c,macro,c++14",
-   "inline_function/inline_removed,float,-,pointee,namespace,direct,c++23",
-   "inline_function/inline_removed,double,-,referent,inline_namespace,typedef,c++26",
-   "inline_function/inline_removed,int128,-,plain,global,macro,c11",
-   "inline_function/inline_removed,uint128,-,callback_parameter,global,direct,c17",
-   "inline_function/inline_removed,vector,-,pointee,global,typedef,c23",
-   "inline_function/inline_removed,enum_class,-,callback_parameter,extern_c,elaborated,c++20",
-   "inline_function/inline_removed,ptr,-,plain,namespace,using,c++23",
-   "inline_function/inline_removed,ptr_const,-,template_argument,inline_namespace,macro,c++26",
-   "inline_function/inline_removed,ptr_void,-,pointee,extern_c,direct,c++17",
-   "inline_function/inline_removed,handle,-,callback_parameter,global,typedef,c11",
-   "inline_function/inline_removed,ref,-,plain,namespace,using,c++11",
-   "inline_function/inline_removed,ref_const,-,template_argument,inline_namespace,macro,c++14",
-   "inline_function/inline_removed,rref,-,callback_parameter,extern_c,direct,c++20",
-   "inline_function/inline_removed,fnptr,-,pointee,global,typedef,c17",
-   "inline_function/inline_removed,memobj,-,referent,namespace,using,c++23",
-   "inline_function/inline_removed,memfn,-,template_argument,inline_namespace,macro,c++26",
-   "inline_function/inline_removed,nullptr,-,referent,extern_c,direct,c++17",
-   "inline_function/inline_removed,array,-,plain,global,typedef,c23",
-   "inline_function/inline_removed,small,-,plain,global,macro,c11",
-   "inline_function/inline_removed,point,-,pointee,global,direct,c17",
-   "inline_function/inline_removed,big,-,callback_parameter,global,typedef,c23",
-   "inline_function/inline_removed,union,-,referent,namespace,elaborated,c++11",
-   "inline_function/inline_removed,nontrivial,-,pointee,inline_namespace,elaborated,c++14",
-   "inline_function/inline_removed,instance,-,referent,extern_c,elaborated,c++20"
-  ],
   "open": {}
  },
  "inline_function/inline_signature_changed": {
-  "digest": "cef2723449abdd50",
+  "digest": "3021ce5f5bf3f0c1",
   "instances": 49,
-  "measured": [
-   "inline_function/inline_signature_changed,-,inline_param_added,-,global,-,c++20",
-   "inline_function/inline_signature_changed,-,inline_param_added,-,namespace,-,c++23",
-   "inline_function/inline_signature_changed,-,inline_param_added,-,inline_namespace,-,c++26",
-   "inline_function/inline_signature_changed,schar,short,plain,global,direct,c++17",
-   "inline_function/inline_signature_changed,char,int,pointee,global,typedef,c11",
-   "inline_function/inline_signature_changed,short,int,callback_parameter,global,direct,c23",
-   "inline_function/inline_signature_changed,ushort,uint,referent,namespace,using,c++11",
-   "inline_function/inline_signature_changed,int,long,template_argument,inline_namespace,typedef,c++14",
-   "inline_function/inline_signature_changed,long,int128,template_argument,namespace,macro,c++23",
-   "inline_function/inline_signature_changed,ulong,uint128,referent,inline_namespace,direct,c++26",
-   "inline_function/inline_signature_changed,llong,int128,callback_parameter,extern_c,typedef,c++17",
-   "inline_function/inline_signature_changed,bool,int,pointee,global,direct,c17",
-   "inline_function/inline_signature_changed,char8,char32,referent,namespace,using,c++20",
-   "inline_function/inline_signature_changed,char32,ulong,plain,extern_c,macro,c++14",
-   "inline_function/inline_signature_changed,float,double,pointee,namespace,direct,c++23",
-   "inline_function/inline_signature_changed,ldouble,double,template_argument,extern_c,using,c++17",
-   "inline_function/inline_signature_changed,uint128,ulong,callback_parameter,global,direct,c17",
-   "inline_function/inline_signature_changed,enum_fixed,enum,template_argument,inline_namespace,elaborated,c++14",
-   "inline_function/inline_signature_changed,ptr,ptr_long,plain,namespace,using,c++23",
-   "inline_function/inline_signature_changed,ptr_const,ptr_const_long,template_argument,inline_namespace,macro,c++26",
-   "inline_function/inline_signature_changed,ptr_void,ptr,pointee,extern_c,direct,c++17",
-   "inline_function/inline_signature_changed,handle,handle_other,callback_parameter,global,typedef,c11",
-   "inline_function/inline_signature_changed,ref,ref_long,plain,namespace,using,c++11",
-   "inline_function/inline_signature_changed,ref_const,ref_const_long,template_argument,inline_namespace,macro,c++14",
-   "inline_function/inline_signature_changed,rref,rref_long,callback_parameter,extern_c,direct,c++20",
-   "inline_function/inline_signature_changed,fnptr,fnptr_double,pointee,global,typedef,c17",
-   "inline_function/inline_signature_changed,memobj,memobj_long,referent,namespace,using,c++23",
-   "inline_function/inline_signature_changed,memfn,memobj,template_argument,inline_namespace,macro,c++26",
-   "inline_function/inline_signature_changed,array,array_long,plain,global,typedef,c23",
-   "inline_function/inline_signature_changed,small,big,plain,global,macro,c11",
-   "inline_function/inline_signature_changed,point,big,pointee,global,direct,c17",
-   "inline_function/inline_signature_changed,big,small,callback_parameter,global,typedef,c23",
-   "inline_function/inline_signature_changed,union,small,referent,namespace,elaborated,c++11",
-   "inline_function/inline_signature_changed,nontrivial,small,pointee,inline_namespace,elaborated,c++14"
-  ],
   "open": {}
  }
 }

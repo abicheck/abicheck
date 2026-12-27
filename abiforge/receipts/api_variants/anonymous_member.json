@@ -5,57 +5,23 @@
   "open": {}
  },
  "anonymous_member/anonymous_member_added": {
-  "digest": "efb27c710a362670",
+  "digest": "ecea410f2d95d617",
   "instances": 9,
-  "measured": [
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c++11",
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c++14",
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c++17",
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c++20",
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c++23",
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c11",
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c17",
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c23"
-  ],
   "open": {}
  },
  "anonymous_member/anonymous_member_removed": {
-  "digest": "db9ad9a6a5fa1a78",
+  "digest": "11127ef5426c9cff",
   "instances": 9,
-  "measured": [
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c++11",
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c++14",
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c++17",
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c++20",
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c++23",
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c11",
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c17",
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c23"
-  ],
   "open": {}
  },
  "anonymous_member/anonymous_union_grew": {
-  "digest": "59e217e5bb5f3c3d",
+  "digest": "a3af45b1cde951ac",
   "instances": 9,
-  "measured": [
-   "anonymous_member/anonymous_union_grew,-,anonymous_union_widened,-,global,-,c++14",
-   "anonymous_member/anonymous_union_grew,-,anonymous_union_widened,-,global,-,c++17",
-   "anonymous_member/anonymous_union_grew,-,anonymous_union_widened,-,global,-,c++20",
-   "anonymous_member/anonymous_union_grew,-,anonymous_union_widened,-,global,-,c++23",
-   "anonymous_member/anonymous_union_grew,-,anonymous_union_widened,-,global,-,c17",
-   "anonymous_member/anonymous_union_grew,-,anonymous_union_widened,-,global,-,c23"
-  ],
   "open": {}
  },
  "anonymous_member/fields_grouped_in_anonymous": {
-  "digest": "640404527c7a123e",
+  "digest": "569f9567424d2280",
   "instances": 9,
-  "measured": [
-   "anonymous_member/fields_grouped_in_anonymous,-,point_fields_overlaid_with_array,-,global,-,c++14",
-   "anonymous_member/fields_grouped_in_anonymous,-,point_fields_overlaid_with_array,-,global,-,c++17",
-   "anonymous_member/fields_grouped_in_anonymous,-,point_fields_overlaid_with_array,-,global,-,c++23",
-   "anonymous_member/fields_grouped_in_anonymous,-,point_fields_overlaid_with_array,-,global,-,c23"
-  ],
   "open": {}
  }
 }

@@ -5,118 +5,53 @@
   "open": {}
  },
  "class/base_member_hidden": {
-  "digest": "15dba0e64aad9bd0",
+  "digest": "d097978649fe78fd",
   "instances": 6,
-  "measured": [
-   "class/base_member_hidden,-,base_member_redeclared,-,namespace,-,c++14",
-   "class/base_member_hidden,-,base_member_redeclared,-,inline_namespace,-,c++17",
-   "class/base_member_hidden,-,base_member_redeclared,-,global,-,c++20",
-   "class/base_member_hidden,-,base_member_redeclared,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/became_abstract": {
-  "digest": "ebd831eb86460b6a",
+  "digest": "6ea8e8cf197ac7ce",
   "instances": 6,
-  "measured": [
-   "class/became_abstract,-,class_gained_pure_virtual,-,global,-,c++11",
-   "class/became_abstract,-,class_gained_pure_virtual,-,namespace,-,c++14",
-   "class/became_abstract,-,class_gained_pure_virtual,-,global,-,c++20",
-   "class/became_abstract,-,class_gained_pure_virtual,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "class/class_key_change": {
-  "digest": "930620323ef38e2e",
+  "digest": "f46bcf87e498a876",
   "instances": 6,
-  "measured": [
-   "class/class_key_change,-,class_key_respelled,-,namespace,-,c++14",
-   "class/class_key_change,-,class_key_respelled,-,inline_namespace,-,c++17",
-   "class/class_key_change,-,class_key_respelled,-,global,-,c++20",
-   "class/class_key_change,-,class_key_respelled,-,namespace,-,c++23",
-   "class/class_key_change,-,class_key_respelled,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/field_access_narrowed": {
-  "digest": "3d6039f6e09d7610",
+  "digest": "f5d71418f5de91d4",
   "instances": 6,
-  "measured": [
-   "class/field_access_narrowed,-,field_access_narrowed,-,global,-,c++11",
-   "class/field_access_narrowed,-,field_access_narrowed,-,namespace,-,c++14",
-   "class/field_access_narrowed,-,field_access_narrowed,-,inline_namespace,-,c++17",
-   "class/field_access_narrowed,-,field_access_narrowed,-,namespace,-,c++23",
-   "class/field_access_narrowed,-,field_access_narrowed,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/field_access_widened": {
-  "digest": "f2f04479f5bce63b",
+  "digest": "811f3c26eda9cbb6",
   "instances": 6,
-  "measured": [
-   "class/field_access_widened,-,field_access_opened,-,global,-,c++11",
-   "class/field_access_widened,-,field_access_opened,-,namespace,-,c++14",
-   "class/field_access_widened,-,field_access_opened,-,global,-,c++20",
-   "class/field_access_widened,-,field_access_opened,-,namespace,-,c++23",
-   "class/field_access_widened,-,field_access_opened,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/field_cv_change": {
-  "digest": "ce58ec9f66bc3a04",
+  "digest": "c599f85772deb3d8",
   "instances": 6,
-  "measured": [
-   "class/field_cv_change,-,field_const_gained,-,global,-,c++11",
-   "class/field_cv_change,-,field_const_gained,-,inline_namespace,-,c++17",
-   "class/field_cv_change,-,field_const_gained,-,global,-,c++20",
-   "class/field_cv_change,-,field_const_gained,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "class/field_mutable_change": {
-  "digest": "df35bdae6b083e1b",
+  "digest": "7566b0eb948e2b09",
   "instances": 6,
-  "measured": [
-   "class/field_mutable_change,-,field_mutable_dropped,-,global,-,c++11",
-   "class/field_mutable_change,-,field_mutable_dropped,-,namespace,-,c++14",
-   "class/field_mutable_change,-,field_mutable_dropped,-,namespace,-,c++23",
-   "class/field_mutable_change,-,field_mutable_dropped,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/final_added": {
-  "digest": "5ccdbeadfca435eb",
+  "digest": "d9b7803054a5543c",
   "instances": 6,
-  "measured": [
-   "class/final_added,-,class_became_final,-,global,-,c++11",
-   "class/final_added,-,class_became_final,-,namespace,-,c++14",
-   "class/final_added,-,class_became_final,-,global,-,c++20",
-   "class/final_added,-,class_became_final,-,namespace,-,c++23",
-   "class/final_added,-,class_became_final,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/final_removed": {
-  "digest": "4d0fb3f40249762b",
+  "digest": "fa26c6bcfb8437e9",
   "instances": 6,
-  "measured": [
-   "class/final_removed,-,class_lost_final,-,global,-,c++11",
-   "class/final_removed,-,class_lost_final,-,namespace,-,c++14",
-   "class/final_removed,-,class_lost_final,-,global,-,c++20",
-   "class/final_removed,-,class_lost_final,-,namespace,-,c++23",
-   "class/final_removed,-,class_lost_final,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/friend_class_added": {
-  "digest": "0634c1b4e33b3862",
+  "digest": "d1f9ae3639099cd0",
   "instances": 6,
-  "measured": [
-   "class/friend_class_added,-,friend_class_granted,-,namespace,-,c++14",
-   "class/friend_class_added,-,friend_class_granted,-,inline_namespace,-,c++17",
-   "class/friend_class_added,-,friend_class_granted,-,global,-,c++20",
-   "class/friend_class_added,-,friend_class_granted,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/friend_class_removed": {
@@ -130,25 +65,13 @@
   "open": {}
  },
  "class/member_initializer_changed": {
-  "digest": "b1715a91001ccddc",
+  "digest": "641676006e82e74e",
   "instances": 6,
-  "measured": [
-   "class/member_initializer_changed,-,member_initializer_revalued,-,global,-,c++11",
-   "class/member_initializer_changed,-,member_initializer_revalued,-,global,-,c++20",
-   "class/member_initializer_changed,-,member_initializer_revalued,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "class/member_initializer_removed": {
-  "digest": "eef8afaa4b7c4d9d",
+  "digest": "dd241811d9b11bbc",
   "instances": 6,
-  "measured": [
-   "class/member_initializer_removed,-,member_initializer_lost,-,global,-,c++11",
-   "class/member_initializer_removed,-,member_initializer_lost,-,namespace,-,c++14",
-   "class/member_initializer_removed,-,member_initializer_lost,-,inline_namespace,-,c++17",
-   "class/member_initializer_removed,-,member_initializer_lost,-,global,-,c++20",
-   "class/member_initializer_removed,-,member_initializer_lost,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/nested_type_added": {
@@ -157,14 +80,8 @@
   "open": {}
  },
  "class/nested_type_removed": {
-  "digest": "b540870b445ba46d",
+  "digest": "6877c103a54e5d70",
   "instances": 6,
-  "measured": [
-   "class/nested_type_removed,-,nested_type_dropped,-,namespace,-,c++14",
-   "class/nested_type_removed,-,nested_type_dropped,-,inline_namespace,-,c++17",
-   "class/nested_type_removed,-,nested_type_dropped,-,global,-,c++20",
-   "class/nested_type_removed,-,nested_type_dropped,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class/standard_layout_lost": {

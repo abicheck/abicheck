@@ -1,39 +1,17 @@
 {
  "attribute/abi_tag_change": {
-  "digest": "d63e6b049ed738c8",
+  "digest": "fb27f84d280cec57",
   "instances": 6,
-  "measured": [
-   "attribute/abi_tag_change,-,function_abi_tag_added,-,namespace,-,c++14",
-   "attribute/abi_tag_change,-,function_abi_tag_added,-,inline_namespace,-,c++17",
-   "attribute/abi_tag_change,-,function_abi_tag_added,-,global,-,c++20",
-   "attribute/abi_tag_change,-,function_abi_tag_added,-,namespace,-,c++23",
-   "attribute/abi_tag_change,-,function_abi_tag_added,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "attribute/allocation_attribute_change": {
-  "digest": "86bc1de3afb26d54",
+  "digest": "d3170fd8edd2be5b",
   "instances": 9,
-  "measured": [
-   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c++17",
-   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c++20",
-   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c++23",
-   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c11",
-   "attribute/allocation_attribute_change,-,allocator_declared_malloc,-,global,-,c23"
-  ],
   "open": {}
  },
  "attribute/format_added": {
-  "digest": "496a4736576ecee5",
+  "digest": "8ed128008db3eb6d",
   "instances": 9,
-  "measured": [
-   "attribute/format_added,-,format_check_gained,-,global,-,c++11",
-   "attribute/format_added,-,format_check_gained,-,global,-,c++17",
-   "attribute/format_added,-,format_check_gained,-,global,-,c++20",
-   "attribute/format_added,-,format_check_gained,-,global,-,c++26",
-   "attribute/format_added,-,format_check_gained,-,global,-,c17",
-   "attribute/format_added,-,format_check_gained,-,global,-,c23"
-  ],
   "open": {}
  },
  "attribute/nodiscard_added": {
@@ -42,16 +20,8 @@
   "open": {}
  },
  "attribute/nodiscard_removed": {
-  "digest": "6c39e004acbc9872",
+  "digest": "fb61beb9d88165e1",
   "instances": 9,
-  "measured": [
-   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++11",
-   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++17",
-   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++20",
-   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c++26",
-   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c11",
-   "attribute/nodiscard_removed,-,result_may_be_dropped,-,global,-,c23"
-  ],
   "open": {}
  },
  "attribute/noreturn_added": {
@@ -60,29 +30,13 @@
   "open": {}
  },
  "attribute/noreturn_removed": {
-  "digest": "ae6f3a6dd113115d",
+  "digest": "ef3c4a6d99853c3c",
   "instances": 6,
-  "measured": [
-   "attribute/noreturn_removed,-,noreturn_withdrawn,-,global,-,c++11",
-   "attribute/noreturn_removed,-,noreturn_withdrawn,-,global,-,c++20",
-   "attribute/noreturn_removed,-,noreturn_withdrawn,-,namespace,-,c++23",
-   "attribute/noreturn_removed,-,noreturn_withdrawn,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "attribute/value_attribute_added": {
-  "digest": "2b8d6017242025c5",
+  "digest": "4032288b647cbcff",
   "instances": 9,
-  "measured": [
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++11",
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++17",
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++20",
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++23",
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c++26",
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c11",
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c17",
-   "attribute/value_attribute_added,-,function_declared_pure,-,global,-,c23"
-  ],
   "open": {}
  }
 }

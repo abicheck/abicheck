@@ -1,14 +1,7 @@
 {
  "header_file/declaration_became_conditional": {
-  "digest": "282e1543e1846f3b",
+  "digest": "f1613e6f86903ebb",
   "instances": 6,
-  "measured": [
-   "header_file/declaration_became_conditional,-,declaration_behind_macro,-,global,-,c++11",
-   "header_file/declaration_became_conditional,-,declaration_behind_macro,-,namespace,-,c++14",
-   "header_file/declaration_became_conditional,-,declaration_behind_macro,-,inline_namespace,-,c++17",
-   "header_file/declaration_became_conditional,-,declaration_behind_macro,-,global,-,c++20",
-   "header_file/declaration_became_conditional,-,declaration_behind_macro,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "header_file/header_added": {

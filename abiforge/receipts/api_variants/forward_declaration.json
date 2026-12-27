@@ -1,60 +1,22 @@
 {
  "forward_declaration/forward_added": {
-  "digest": "9bbf24fc7d21d324",
+  "digest": "cd16aae592d42278",
   "instances": 9,
-  "measured": [
-   "forward_declaration/forward_added,-,incomplete_struct_added,-,global,-,c++11",
-   "forward_declaration/forward_added,-,incomplete_struct_added,-,global,-,c++14",
-   "forward_declaration/forward_added,-,incomplete_struct_added,-,global,-,c11",
-   "forward_declaration/forward_added,-,incomplete_struct_added,-,global,-,c17"
-  ],
   "open": {}
  },
  "forward_declaration/forward_removed": {
-  "digest": "cfcddaafce02f5f6",
+  "digest": "ba7ba25b78861fb9",
   "instances": 18,
-  "measured": [
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,global,-,c++11",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,global,-,c++14",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,global,-,c++17",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,namespace,-,c++11",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,namespace,-,c++14",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,namespace,-,c++20",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,namespace,-,c++26",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,inline_namespace,-,c++11",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,inline_namespace,-,c++14",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,inline_namespace,-,c++17",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,inline_namespace,-,c++20",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,inline_namespace,-,c++23",
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "forward_declaration/handle_retargeted": {
-  "digest": "ac00c31fdc14dc84",
+  "digest": "88336b70fec70cf2",
   "instances": 9,
-  "measured": [
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c++11",
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c++14",
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c++17",
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c++23",
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c++26",
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c11",
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c17",
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c23"
-  ],
   "open": {}
  },
  "forward_declaration/tag_renamed": {
-  "digest": "5f7ffec345a53bca",
+  "digest": "e3113269aff01b26",
   "instances": 9,
-  "measured": [
-   "forward_declaration/tag_renamed,-,opaque_tag_renamed,-,global,-,c++11",
-   "forward_declaration/tag_renamed,-,opaque_tag_renamed,-,global,-,c++14",
-   "forward_declaration/tag_renamed,-,opaque_tag_renamed,-,global,-,c++23",
-   "forward_declaration/tag_renamed,-,opaque_tag_renamed,-,global,-,c++26",
-   "forward_declaration/tag_renamed,-,opaque_tag_renamed,-,global,-,c17"
-  ],
   "open": {}
  }
 }

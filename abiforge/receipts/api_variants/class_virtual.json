@@ -1,114 +1,52 @@
 {
  "class_virtual/became_polymorphic": {
-  "digest": "b21a93b38b45eeca",
+  "digest": "cecfaaa5e37844f0",
   "instances": 6,
-  "measured": [
-   "class_virtual/became_polymorphic,-,used_class_became_polymorphic,-,namespace,-,c++14",
-   "class_virtual/became_polymorphic,-,used_class_became_polymorphic,-,inline_namespace,-,c++17",
-   "class_virtual/became_polymorphic,-,used_class_became_polymorphic,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/final_specifier_change": {
-  "digest": "6ef0c67861849393",
+  "digest": "8cf5890a01869c6f",
   "instances": 6,
-  "measured": [
-   "class_virtual/final_specifier_change,-,derived_virtual_became_final,-,global,-,c++11",
-   "class_virtual/final_specifier_change,-,derived_virtual_became_final,-,namespace,-,c++14",
-   "class_virtual/final_specifier_change,-,derived_virtual_became_final,-,inline_namespace,-,c++17",
-   "class_virtual/final_specifier_change,-,derived_virtual_became_final,-,global,-,c++20",
-   "class_virtual/final_specifier_change,-,derived_virtual_became_final,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/key_function_change": {
-  "digest": "65c38b13146598b8",
+  "digest": "f8a92d5e68c02825",
   "instances": 6,
-  "measured": [
-   "class_virtual/key_function_change,-,constructed_key_function_inlined,-,global,-,c++11",
-   "class_virtual/key_function_change,-,constructed_key_function_inlined,-,inline_namespace,-,c++17",
-   "class_virtual/key_function_change,-,constructed_key_function_inlined,-,global,-,c++20",
-   "class_virtual/key_function_change,-,constructed_key_function_inlined,-,namespace,-,c++23",
-   "class_virtual/key_function_change,-,constructed_key_function_inlined,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/lost_polymorphism": {
-  "digest": "4fe0dc9bbd09a216",
+  "digest": "97a2c8de915257d1",
   "instances": 6,
-  "measured": [
-   "class_virtual/lost_polymorphism,-,used_class_lost_polymorphism,-,global,-,c++11",
-   "class_virtual/lost_polymorphism,-,used_class_lost_polymorphism,-,namespace,-,c++14",
-   "class_virtual/lost_polymorphism,-,used_class_lost_polymorphism,-,inline_namespace,-,c++17",
-   "class_virtual/lost_polymorphism,-,used_class_lost_polymorphism,-,namespace,-,c++23",
-   "class_virtual/lost_polymorphism,-,used_class_lost_polymorphism,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/method_became_nonvirtual": {
-  "digest": "1655cc940503d5b7",
+  "digest": "07a03f0c5eee38b3",
   "instances": 6,
-  "measured": [
-   "class_virtual/method_became_nonvirtual,-,derived_method_became_nonvirtual,-,global,-,c++11",
-   "class_virtual/method_became_nonvirtual,-,derived_method_became_nonvirtual,-,namespace,-,c++14",
-   "class_virtual/method_became_nonvirtual,-,derived_method_became_nonvirtual,-,inline_namespace,-,c++17",
-   "class_virtual/method_became_nonvirtual,-,derived_method_became_nonvirtual,-,global,-,c++20",
-   "class_virtual/method_became_nonvirtual,-,derived_method_became_nonvirtual,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/method_became_virtual": {
-  "digest": "450c79b56ccd36c7",
+  "digest": "b32b2421a890b3ad",
   "instances": 6,
-  "measured": [
-   "class_virtual/method_became_virtual,-,derived_method_became_virtual,-,global,-,c++11",
-   "class_virtual/method_became_virtual,-,derived_method_became_virtual,-,namespace,-,c++14",
-   "class_virtual/method_became_virtual,-,derived_method_became_virtual,-,inline_namespace,-,c++17",
-   "class_virtual/method_became_virtual,-,derived_method_became_virtual,-,global,-,c++20"
-  ],
   "open": {}
  },
  "class_virtual/override_added": {
-  "digest": "0b05fa745af90160",
+  "digest": "d263b3d9c58f733d",
   "instances": 6,
-  "measured": [
-   "class_virtual/override_added,-,shape_override_added,-,namespace,-,c++14",
-   "class_virtual/override_added,-,shape_override_added,-,inline_namespace,-,c++17",
-   "class_virtual/override_added,-,shape_override_added,-,global,-,c++20",
-   "class_virtual/override_added,-,shape_override_added,-,namespace,-,c++23",
-   "class_virtual/override_added,-,shape_override_added,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/override_removed": {
-  "digest": "08d80177bec09478",
+  "digest": "16c3eece146551c4",
   "instances": 6,
-  "measured": [
-   "class_virtual/override_removed,-,shape_override_removed,-,global,-,c++11",
-   "class_virtual/override_removed,-,shape_override_removed,-,namespace,-,c++14",
-   "class_virtual/override_removed,-,shape_override_removed,-,global,-,c++20"
-  ],
   "open": {}
  },
  "class_virtual/override_specifier_change": {
-  "digest": "c55be6f144d23efc",
+  "digest": "acd719790140037e",
   "instances": 6,
-  "measured": [
-   "class_virtual/override_specifier_change,-,override_specifier_removed,-,global,-,c++11",
-   "class_virtual/override_specifier_change,-,override_specifier_removed,-,global,-,c++20",
-   "class_virtual/override_specifier_change,-,override_specifier_removed,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/polymorphic_class_added": {
-  "digest": "5d0eaf3af900e339",
+  "digest": "f6943f91ce043113",
   "instances": 6,
-  "measured": [
-   "class_virtual/polymorphic_class_added,-,polymorphic_class_added_beside,-,inline_namespace,-,c++17",
-   "class_virtual/polymorphic_class_added,-,polymorphic_class_added_beside,-,global,-,c++20",
-   "class_virtual/polymorphic_class_added,-,polymorphic_class_added_beside,-,namespace,-,c++23",
-   "class_virtual/polymorphic_class_added,-,polymorphic_class_added_beside,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/pure_vfunc_added": {
@@ -117,46 +55,23 @@
   "open": {}
  },
  "class_virtual/vfunc_appended": {
-  "digest": "051048c99c2642f7",
+  "digest": "15104f5f8ad07990",
   "instances": 6,
-  "measured": [
-   "class_virtual/vfunc_appended,-,derived_virtual_appended,-,global,-,c++11",
-   "class_virtual/vfunc_appended,-,derived_virtual_appended,-,namespace,-,c++14",
-   "class_virtual/vfunc_appended,-,derived_virtual_appended,-,inline_namespace,-,c++17",
-   "class_virtual/vfunc_appended,-,derived_virtual_appended,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "class_virtual/vfunc_became_pure": {
-  "digest": "2d9c43ca49306dd6",
+  "digest": "d071db3bdb29fe02",
   "instances": 6,
-  "measured": [
-   "class_virtual/vfunc_became_pure,-,derived_virtual_became_pure,-,global,-,c++11",
-   "class_virtual/vfunc_became_pure,-,derived_virtual_became_pure,-,global,-,c++20",
-   "class_virtual/vfunc_became_pure,-,derived_virtual_became_pure,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/vfunc_exception_spec_change": {
-  "digest": "84e1c0a48aa5feed",
+  "digest": "e2b8b8c0619aea0e",
   "instances": 6,
-  "measured": [
-   "class_virtual/vfunc_exception_spec_change,-,derived_virtual_became_noexcept,-,namespace,-,c++14",
-   "class_virtual/vfunc_exception_spec_change,-,derived_virtual_became_noexcept,-,global,-,c++20",
-   "class_virtual/vfunc_exception_spec_change,-,derived_virtual_became_noexcept,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "class_virtual/vfunc_inserted": {
-  "digest": "9a08195b00faa956",
+  "digest": "a0501d7b228a40d3",
   "instances": 6,
-  "measured": [
-   "class_virtual/vfunc_inserted,-,derived_virtual_inserted,-,global,-,c++11",
-   "class_virtual/vfunc_inserted,-,derived_virtual_inserted,-,inline_namespace,-,c++17",
-   "class_virtual/vfunc_inserted,-,derived_virtual_inserted,-,global,-,c++20",
-   "class_virtual/vfunc_inserted,-,derived_virtual_inserted,-,namespace,-,c++23",
-   "class_virtual/vfunc_inserted,-,derived_virtual_inserted,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/vfunc_lost_pure": {
@@ -165,15 +80,8 @@
   "open": {}
  },
  "class_virtual/vfunc_removed": {
-  "digest": "a1be21b5415dd3bf",
+  "digest": "106ed6d9ea504d92",
   "instances": 6,
-  "measured": [
-   "class_virtual/vfunc_removed,-,called_virtual_removed,-,global,-,c++11",
-   "class_virtual/vfunc_removed,-,called_virtual_removed,-,inline_namespace,-,c++17",
-   "class_virtual/vfunc_removed,-,called_virtual_removed,-,global,-,c++20",
-   "class_virtual/vfunc_removed,-,called_virtual_removed,-,namespace,-,c++23",
-   "class_virtual/vfunc_removed,-,called_virtual_removed,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/vfunc_reordered": {
@@ -182,38 +90,18 @@
   "open": {}
  },
  "class_virtual/vfunc_return_covariant": {
-  "digest": "55dfe1052b518208",
+  "digest": "4a60aab314e4a430",
   "instances": 6,
-  "measured": [
-   "class_virtual/vfunc_return_covariant,-,named_override_became_covariant,-,global,-,c++11",
-   "class_virtual/vfunc_return_covariant,-,named_override_became_covariant,-,namespace,-,c++14",
-   "class_virtual/vfunc_return_covariant,-,named_override_became_covariant,-,inline_namespace,-,c++17",
-   "class_virtual/vfunc_return_covariant,-,named_override_became_covariant,-,global,-,c++20",
-   "class_virtual/vfunc_return_covariant,-,named_override_became_covariant,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/vfunc_signature_changed": {
-  "digest": "0d3ee0b474dc24ec",
+  "digest": "6babf31f25a14325",
   "instances": 6,
-  "measured": [
-   "class_virtual/vfunc_signature_changed,-,called_virtual_parameter_retyped,-,global,-,c++11",
-   "class_virtual/vfunc_signature_changed,-,called_virtual_parameter_retyped,-,inline_namespace,-,c++17",
-   "class_virtual/vfunc_signature_changed,-,called_virtual_parameter_retyped,-,global,-,c++20",
-   "class_virtual/vfunc_signature_changed,-,called_virtual_parameter_retyped,-,namespace,-,c++23",
-   "class_virtual/vfunc_signature_changed,-,called_virtual_parameter_retyped,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/virtual_dtor_added": {
-  "digest": "041210227987ea03",
+  "digest": "8a1636b517073520",
   "instances": 6,
-  "measured": [
-   "class_virtual/virtual_dtor_added,-,derived_destructor_became_virtual,-,global,-,c++11",
-   "class_virtual/virtual_dtor_added,-,derived_destructor_became_virtual,-,namespace,-,c++14",
-   "class_virtual/virtual_dtor_added,-,derived_destructor_became_virtual,-,inline_namespace,-,c++17",
-   "class_virtual/virtual_dtor_added,-,derived_destructor_became_virtual,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "class_virtual/virtual_dtor_removed": {

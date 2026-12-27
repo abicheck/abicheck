@@ -1,82 +1,37 @@
 {
  "inheritance/base_access_changed": {
-  "digest": "3beeedc90e77d735",
+  "digest": "5ce3a5c09a66956d",
   "instances": 6,
-  "measured": [
-   "inheritance/base_access_changed,-,used_base_became_private,-,global,-,c++11",
-   "inheritance/base_access_changed,-,used_base_became_private,-,namespace,-,c++14",
-   "inheritance/base_access_changed,-,used_base_became_private,-,inline_namespace,-,c++17",
-   "inheritance/base_access_changed,-,used_base_became_private,-,global,-,c++20",
-   "inheritance/base_access_changed,-,used_base_became_private,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "inheritance/base_add_nonvirtual": {
-  "digest": "47c7a9ae8a2c934e",
+  "digest": "a13b5d11913d5fbc",
   "instances": 6,
-  "measured": [
-   "inheritance/base_add_nonvirtual,-,used_base_added,-,global,-,c++11",
-   "inheritance/base_add_nonvirtual,-,used_base_added,-,namespace,-,c++14",
-   "inheritance/base_add_nonvirtual,-,used_base_added,-,global,-,c++20"
-  ],
   "open": {}
  },
  "inheritance/base_add_virtual": {
-  "digest": "a407a2dcb2b4ce40",
+  "digest": "efc4952831cfa434",
   "instances": 6,
-  "measured": [
-   "inheritance/base_add_virtual,-,used_virtual_base_added,-,global,-,c++11",
-   "inheritance/base_add_virtual,-,used_virtual_base_added,-,namespace,-,c++14",
-   "inheritance/base_add_virtual,-,used_virtual_base_added,-,inline_namespace,-,c++17",
-   "inheritance/base_add_virtual,-,used_virtual_base_added,-,namespace,-,c++23",
-   "inheritance/base_add_virtual,-,used_virtual_base_added,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "inheritance/base_became_nonvirtual": {
-  "digest": "2a6c3acb3d27f144",
+  "digest": "a24dc76b93fd0ee0",
   "instances": 6,
-  "measured": [
-   "inheritance/base_became_nonvirtual,-,used_base_became_nonvirtual,-,global,-,c++11",
-   "inheritance/base_became_nonvirtual,-,used_base_became_nonvirtual,-,namespace,-,c++14",
-   "inheritance/base_became_nonvirtual,-,used_base_became_nonvirtual,-,inline_namespace,-,c++17",
-   "inheritance/base_became_nonvirtual,-,used_base_became_nonvirtual,-,global,-,c++20",
-   "inheritance/base_became_nonvirtual,-,used_base_became_nonvirtual,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "inheritance/base_became_virtual": {
-  "digest": "fad7a9502dc6ddb0",
+  "digest": "3d0846edc8484db5",
   "instances": 6,
-  "measured": [
-   "inheritance/base_became_virtual,-,used_base_became_virtual,-,global,-,c++11",
-   "inheritance/base_became_virtual,-,used_base_became_virtual,-,global,-,c++20",
-   "inheritance/base_became_virtual,-,used_base_became_virtual,-,namespace,-,c++23",
-   "inheritance/base_became_virtual,-,used_base_became_virtual,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "inheritance/base_layout_changed": {
-  "digest": "e716890367236416",
+  "digest": "dcd14484220ab30d",
   "instances": 6,
-  "measured": [
-   "inheritance/base_layout_changed,-,used_base_grew,-,namespace,-,c++14",
-   "inheritance/base_layout_changed,-,used_base_grew,-,inline_namespace,-,c++17",
-   "inheritance/base_layout_changed,-,used_base_grew,-,global,-,c++20",
-   "inheritance/base_layout_changed,-,used_base_grew,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "inheritance/base_remove": {
-  "digest": "332748529fc9a7aa",
+  "digest": "70675b10d9eed6b7",
   "instances": 6,
-  "measured": [
-   "inheritance/base_remove,-,used_base_removed,-,global,-,c++11",
-   "inheritance/base_remove,-,used_base_removed,-,namespace,-,c++14",
-   "inheritance/base_remove,-,used_base_removed,-,global,-,c++20",
-   "inheritance/base_remove,-,used_base_removed,-,namespace,-,c++23",
-   "inheritance/base_remove,-,used_base_removed,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "inheritance/base_reorder": {
