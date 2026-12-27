@@ -107,6 +107,9 @@ jobs:
       - name: Real-compiler SYCL tests
         env:
           ABIFORGE_SYCL_RELEASE_FIXTURES: ${{ runner.temp }}/sycl-release-fixtures
+          ABICHECK_DURATIONS_JSON: sycl-durations.json
+          # The single tests take turns too. Not in the Fortran step: it has one test.
+          ABICHECK_SLICE_SHORT_TESTS: '1'
           # Tracing every compiler and CLI child doubles the step; the weekly run does it.
           PYTEST_ADDOPTS: -rs ${{ github.event_name != 'pull_request' && '--cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-sycl.xml' || '' }}
         run: python scripts/verify.py --profile full --only sycl --require-complete
@@ -116,6 +119,14 @@ jobs:
           COVERAGE_FILE: .coverage-ifx
           PYTEST_ADDOPTS: --cov=abicheck --cov-config=.github/coverage-subprocess.ini --cov-report=xml:coverage-ifx.xml
         run: python scripts/verify.py --profile full --only intel-fortran-module --require-complete
+      - name: Upload SYCL durations
+        # For tests/rotating_tests.json: python -m tests.pytest_pr_slice FILE
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: sycl-durations
+          path: sycl-durations.json
+          if-no-files-found: ignore
       - name: Upload SYCL and Fortran coverage to Codecov
         if: ${{ always() && (hashFiles('coverage-sycl.xml') != '' || hashFiles('coverage-ifx.xml') != '') }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
