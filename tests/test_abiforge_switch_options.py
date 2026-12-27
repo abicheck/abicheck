@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import itertools
+import platform
 import shutil
 from dataclasses import replace
 from pathlib import Path
@@ -164,9 +165,17 @@ def test_the_measured_size_must_be_reported():
         assert len(runner.layout_problems(none, both, _result(wrong))) == 1
 
 
+#: The campaign builds and runs x86-64 libraries.
+native = pytest.mark.skipif(
+    (platform.system(), platform.machine()) != ("Linux", "x86_64"),
+    reason="needs Linux x86-64",
+)
+
+
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.parametrize("cc", ["g++", "clang++", "icpx"])
+@native
 def test_the_checker_reads_every_option(tmp_path, cc):
     if shutil.which(cc) is None or shutil.which("clang++") is None:
         pytest.skip(f"needs {cc} and clang++")
@@ -179,6 +188,7 @@ def test_the_checker_reads_every_option(tmp_path, cc):
 @pytest.mark.slow
 @pytest.mark.parametrize("part", range(6))
 @pytest.mark.parametrize("cc", ["g++", "clang++", "icpx"])
+@native
 def test_the_checker_reads_every_two_options(tmp_path, cc, part):
     if shutil.which(cc) is None or shutil.which("clang++") is None:
         pytest.skip(f"needs {cc} and clang++")
@@ -194,6 +204,7 @@ def test_the_checker_reads_every_two_options(tmp_path, cc, part):
 @pytest.mark.skipif(
     not (shutil.which("g++") and shutil.which("clang++")), reason="needs g++, clang++"
 )
+@native
 def test_a_lost_macro_is_noticed(tmp_path, monkeypatch):
     """The run is a test of the checker only if a broken one fails it."""
     from abicheck.buildsource import per_file_options

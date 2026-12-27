@@ -152,7 +152,9 @@ def clang_lane_steps(
             "abiforge-targets",
             py("pytest", "tests/test_abiforge_target_options.py", "-rs", "--tb=short"),
             profiles,
-            precondition=_need_all_bins("aarch64-linux-gnu-g++", "clang++", "ld.lld"),
+            precondition=_need_all_bins(
+                "aarch64-linux-gnu-g++", "clang++", "ld.lld", "castxml", "gcc", "g++"
+            ),
             description="Options of AArch64, ARM, MIPS, RISC-V and POWER compilers",
         ),
     )

@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 
 import pytest
@@ -55,10 +56,25 @@ def test_no_code_generation_switch_changes_an_aarch64_macro():
 
     from abicheck.model.gcc_switches import AARCH64_CODEGEN_SWITCHES
 
-    def macros(*flags):
+    def preprocess(*flags):
         command = ["aarch64-linux-gnu-g++", *flags, "-dM", "-E", "-x", "c++"]
-        run = subprocess.run([*command, "/dev/null"], capture_output=True, text=True)
-        return run.stdout if run.returncode == 0 else None
+        env = {**os.environ, "LC_ALL": "C"}
+        return subprocess.run(
+            [*command, "/dev/null"], capture_output=True, text=True, env=env
+        )
 
-    plain = macros()
-    assert all(macros(s) in (None, plain) for s in AARCH64_CODEGEN_SWITCHES)
+    plain = preprocess()
+    assert plain.returncode == 0, plain.stderr
+    read = 0
+    for switch in AARCH64_CODEGEN_SWITCHES:
+        run = preprocess(switch)
+        if run.returncode:
+            # An older compiler does not know a newer switch.
+            assert "unrecognized command-line option" in run.stderr, (
+                switch,
+                run.stderr,
+            )
+            continue
+        read += 1
+        assert run.stdout == plain.stdout, switch
+    assert read
