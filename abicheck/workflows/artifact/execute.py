@@ -504,7 +504,11 @@ def _resolve_side_snapshot_impl(
                 )
             if live_elf_parse:
                 attach_unit_layouts(
-                    snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
+                    snap,
+                    evidence.headers,
+                    includes=includes,
+                    compile_ctx=compile_ctx,
+                    folded=build_info_applied,
                 )
         finally:
             _artifact_plan.run_cleanups()

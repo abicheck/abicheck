@@ -39,7 +39,7 @@ from .build_diff_export_policy import diff_export_policy
 from .build_diff_link_options import diff_link_options
 from .build_evidence import OTHER_TARGETS_SCOPE, BuildEvidence, Toolchain
 from .codegen_options import codegen_build_options, is_codegen_only_key
-from .effective_modes import effective_modes
+from .effective_modes import effective_modes, mode_changed
 from .recaptured_options import check_unread_processor, recaptured
 from .target_members import split_library_units
 
@@ -319,7 +319,7 @@ def _diff_other_target_options(
     return changes
 
 
-def _modes(ev: BuildEvidence, key: str, library_only: bool) -> set[str]:
+def _modes(ev: BuildEvidence, key: str, library_only: bool) -> list[tuple[str, str]]:
     units = split_library_units(ev)[0] if library_only else ev.compile_units
     return effective_modes(key, units, ev.toolchains)
 
@@ -386,7 +386,9 @@ def _diff_options(old: BuildEvidence, new: BuildEvidence) -> list[Change]:
                 new_eff = nv or {default}
                 if old_eff == new_eff or (
                     default == STANDARD_DEFAULT
-                    and _modes(old, mode_base, scoped) == _modes(new, mode_base, scoped)
+                    and not mode_changed(
+                        _modes(old, mode_base, scoped), _modes(new, mode_base, scoped)
+                    )
                 ):
                     continue
             changes.append(

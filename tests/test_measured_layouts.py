@@ -298,8 +298,11 @@ def test_a_baseline_that_nobody_looked_at_does_not_say_its_sources_agreed():
 
 def test_a_build_whose_sources_agree_says_so():
     old = _parsed_sizes({"Vec": 256})
+    # A compile database none of whose sources has the header says nothing.
     old.parsed_with_build_context = True
     attach_unit_layouts(old, [], compile_ctx=CompileContext())
+    assert not sources_compared(old)
+    attach_unit_layouts(old, [], compile_ctx=CompileContext(), folded=True)
     assert sources_compared(old)
 
 
@@ -395,6 +398,19 @@ CASES: dict[str, tuple[dict[str, str], dict[str, str], set[str]]] = {
     "another default for the same layouts": (
         {"api.h": DEFAULT + "struct S { int a; char b[WIDE ? 4 : 4]; };"},
         {"api.h": DEFAULT.replace("0", "1") + "struct S { int a; char b[WIDE ? 4 : 4]; };"},
+        set(),
+    ),
+    "a member whose own type changed": (
+        {"api.h": "struct In { char a[4];\n#ifdef WIDE\nchar b[4];\n#endif\n};\n"
+            "union S { In i; char all[16]; };"},
+        {"api.h": "struct In { char a[8]; };\nunion S { In i; char all[16]; };"},
+        set(),
+    ),
+    "a default turned round with the layouts": (
+        {"api.h": DEFAULT + "struct In { char a[WIDE ? 8 : 4]; };\n"
+            "union S { In i; char all[16]; };"},
+        {"api.h": DEFAULT.replace("0", "1") + "struct In { char a[WIDE ? 8 : 4]; };\n"
+            "union S { In i; char all[16]; };"},
         set(),
     ),
     "a member of a union that gets longer": (
@@ -557,7 +573,7 @@ def test_a_macro_of_the_parse_does_not_reach_every_source(tmp_path):
     header.write_text(HEADER.replace("__AVX512F__", "_OPENMP"))
     snap = _parsed_sizes({"Vec": 512})
     on = "-D_OPENMP=201511"
-    for tokens in ((on,), ("-D", "_OPENMP=201511")):
+    for tokens in ((on,), ("-D", "_OPENMP=201511"), (f"-Wp,{on}",), ("-Xclang", on)):
         context = CompileContext(
             gcc_option_tokens=tokens, unit_options=((), ((), (on,)))
         )

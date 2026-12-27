@@ -29,6 +29,7 @@ from .build_evidence import CompileUnit, Toolchain
 __all__ = [
     "clang_major",
     "effective_sanitizers",
+    "language_standard",
     "sized_delete_default",
     "without_overridden",
 ]
@@ -47,6 +48,12 @@ def clang_major(unit: CompileUnit) -> int | None:
         if found := _CLANG.fullmatch(PurePosixPath(word).name):
             return int(found[1] or 0)
     return None
+
+
+def language_standard(unit: CompileUnit) -> str:
+    """The unit's standard. That of ``/std:`` is only among its flags."""
+    flags = (f for f in reversed(unit.abi_relevant_flags) if f.startswith("/std:"))
+    return unit.standard or next(flags, "").partition(":")[2]
 
 
 def sized_delete_default(unit: CompileUnit, toolchains: Iterable[Toolchain]) -> str:
@@ -73,15 +80,31 @@ def sized_delete_default(unit: CompileUnit, toolchains: Iterable[Toolchain]) -> 
 _ON, _OFF = "-fsanitize=", "-fno-sanitize="
 #: A cap from ``-fpack-struct=4`` outlives ``-fno-pack-struct``; the caller knows.
 _OWN_RULE = (_ON, _OFF, "-fpack-struct", "-fno-pack-struct")
-#: Sanitizers that stand for several checks.
-_GROUPS = frozenset(
-    {"undefined", "integer", "implicit-conversion", "nullability", "bounds", "cfi"}
+_ALONE = (
+    r"(?:kernel-|hw|kernel-hw)?address|(?:kernel-)?memory|thread|leak|dataflow|"
+    r"fuzzer(?:-no-link)?|safe-stack|shadow-call-stack|scudo|pointer-(?:compare|subtract)"
 )
-#: Sanitizers that no group has, so that excluding one says nothing about a group.
-_ALONE = re.compile(
-    r"(?:kernel-|hw|kernel-hw)?address|memory|kernel-memory|thread|leak|dataflow|fuzzer"
-    r"|fuzzer-no-link|safe-stack|shadow-call-stack|scudo|pointer-(?:compare|subtract)"
-)
+#: Sanitizers that stand for several checks, and the names of those checks.
+_GROUPS = {
+    "undefined": re.compile(
+        rf"(?!(?:{_ALONE}|undefined|integer|local-bounds|float-divide-by-zero)$|"
+        r"unsigned-|implicit-|nullability|cfi).+"
+    ),
+    "integer": re.compile(
+        r"(?:un)?signed-integer-overflow|integer-divide-by-zero|"
+        r"(?:unsigned-)?shift(?:-\w+)?|implicit-.+"
+    ),
+    "implicit-conversion": re.compile(r"implicit-.+"),
+    "nullability": re.compile(r"nullability-.+"),
+    "bounds": re.compile(r"(?:array|local)-bounds"),
+    "cfi": re.compile(r"cfi-.+"),
+}
+
+
+def _parts(names: set[str], groups: set[str]) -> set[str]:
+    """Those of *names* that one of the *groups* has."""
+    known = [_GROUPS[g] for g in groups & _GROUPS.keys()]
+    return {n for n in names if any(part.fullmatch(n) for part in known)}
 
 
 def effective_sanitizers(flags: Iterable[str]) -> tuple[str, str] | None:
@@ -100,15 +123,13 @@ def effective_sanitizers(flags: Iterable[str]) -> tuple[str, str] | None:
         names = {name for name in flag.partition("=")[2].split(",") if name}
         if flag.startswith(_ON):
             enabled |= names - without
-            without = set() if names & _GROUPS else without - names
+            without -= names | _parts(without, names)
         elif "all" in names:
             enabled, without = set(), set()
         else:
-            if enabled & _GROUPS:
-                without |= {n for n in names - _GROUPS if not _ALONE.fullmatch(n)}
             enabled -= names
-        if not enabled & _GROUPS:
-            without = set()
+            without |= names
+        without = _parts(without, enabled)
     if last is None:
         return None
     parts = [*sorted(enabled), *(f"-{name}" for name in sorted(without))]

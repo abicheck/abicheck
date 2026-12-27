@@ -84,9 +84,8 @@ def recaptured(ev: BuildEvidence) -> BuildEvidence:
     if unchanged and not older:
         return ev
     from_units = {(o.key, o.value) for o in derive_build_options(ev.compile_units)}
-    if unchanged and not any(
-        (o.key, o.value) in older - from_units for o in ev.build_options
-    ):
+    stored = {(o.key, o.value) for o in ev.build_options}
+    if unchanged and from_units <= stored and not stored & (older - from_units):
         return ev
     from_units |= older
     fresh_ev = replace(ev, compile_units=units)

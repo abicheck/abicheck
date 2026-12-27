@@ -25,6 +25,7 @@ layout under the parser's own setting does not, it is a finding (ADR-095 D7).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import NamedTuple
 
@@ -166,6 +167,14 @@ def _under(
     return None  # The headers do not test it for this record.
 
 
+#: Types that no header of the library defines, and arrays of them.
+_FUNDAMENTAL = re.compile(
+    r"(?:(?:const|volatile|signed|unsigned|char|short|int|long|float|double|bool|"
+    r"_Bool|wchar_t|char(?:8|16|32)_t|(?:std::)?u?int(?:8|16|32|64)_t)\b|"
+    r"\[\d*\]|\s)+"
+)
+
+
 def _with_sizes(
     plain: MeasuredLayout,
     record: RecordType,
@@ -174,7 +183,8 @@ def _with_sizes(
 ) -> MeasuredLayout:
     """*plain* with the member sizes measured on the other side.
 
-    A parse knows no member sizes. A member of the same type has the same one.
+    A parse knows no member sizes. A member of the same type has the same one,
+    if that type is not the library's own, which can have changed itself.
     """
     if measured is None:
         return plain
@@ -182,7 +192,11 @@ def _with_sizes(
     fields = dict(plain["fields"])
     for f in record.fields:
         known = measured["fields"].get(f.name, [])
-        if f.name in fields and len(known) == 2 and types.get(f.name) == f.type:
+        if types.get(f.name) != f.type:
+            continue
+        if record is not other and not _FUNDAMENTAL.fullmatch(f.type):
+            continue
+        if f.name in fields and len(known) == 2:
             fields[f.name] = [fields[f.name][0], known[1]]
     return {**plain, "fields": fields}
 
@@ -261,8 +275,8 @@ def _macro_changes(old: AbiSnapshot, new: AbiSnapshot, pair: _Pair) -> Iterator[
     one_side = measured_layouts(old, pair.old_key)
     before, after = pair.before, pair.after
     answers = plain_layout(old, pair.old_key), plain_layout(new, pair.new_key)
-    old_plain = _with_sizes(pair.old_plain, before, before, answers[0])
-    old_plain = _with_sizes(old_plain, before, after, answers[1])
+    old_plain = _with_sizes(pair.old_plain, before, after, answers[1])
+    old_plain = _with_sizes(old_plain, before, before, answers[0])
     new_plain = _with_sizes(pair.new_plain, after, before, answers[0])
     new_plain = _with_sizes(new_plain, after, after, answers[1])
     for macro in sorted(one_side.keys() | measured_layouts(new, pair.new_key).keys()):

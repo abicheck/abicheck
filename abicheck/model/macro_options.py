@@ -114,12 +114,21 @@ def own_macros(argv: Sequence[str], *, msvc: bool = False) -> set[str]:
 
 
 def without_macros(argv: Sequence[str], names: Collection[str]) -> list[str]:
-    """*argv* less the ``-D`` and ``-U`` options for the macros *names*."""
+    """*argv* less the ``-D`` and ``-U`` options for the macros *names*,
+    also where another option hands them to the preprocessor."""
     kept: list[str] = []
     i = 0
     while i < len(argv):
         option = list(argv[i : i + 2 if argv[i] in OPERAND_OPTIONS else i + 1])
         i += len(option)
+        if option[0].startswith("-Wp,"):
+            left = without_macros(option[0].split(",")[1:], names)
+            kept += [",".join(["-Wp", *left])] if left else []
+            continue
+        if option[0] in _FORWARDS:
+            if own_macros(option).isdisjoint(names):
+                kept += option
+            continue
         if option[0][:2] not in ("-D", "-U") or own_macros(option).isdisjoint(names):
             kept += option
     return kept

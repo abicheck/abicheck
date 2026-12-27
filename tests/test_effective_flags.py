@@ -50,6 +50,11 @@ SANITIZERS = [
     ("-fsanitize=undefined,address", "address,undefined"),
     ("-fsanitize=undefined -fno-sanitize=vptr", "undefined,-vptr"),
     ("-fsanitize=undefined -fno-sanitize=null,address", "undefined,-null"),
+    ("-fsanitize=undefined -fno-sanitize=bounds", "undefined,-bounds"),
+    (
+        "-fsanitize=undefined -fno-sanitize=vptr -fsanitize=integer",
+        "integer,undefined,-vptr",
+    ),
     ("-fsanitize=undefined -fno-sanitize=null -fsanitize=null", "undefined"),
     ("-fno-sanitize=null -fsanitize=undefined", "undefined"),
     ("-fsanitize=address,undefined -fno-sanitize=address", "undefined"),
@@ -261,3 +266,70 @@ def test_a_baseline_of_an_older_release_reads_the_same(command, older, real):
     assert _changes(stored, _build(f"g++ {command}")) == {}
     assert _changes(_build(f"g++ {command}"), stored) == {}
     assert len(_changes(stored, _build(f"g++ {real}"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("key", "newer", "older", "switch"),
+    [
+        ("char8_t", "c++20", "c++17", "-fno-char8_t"),
+        ("aligned_new", "c++17", "c++11", "-fno-aligned-new"),
+        ("sized_deallocation", "c++14", "c++11", "-fno-sized-deallocation"),
+    ],
+)
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_source_that_joins_an_older_one_is_seen(key, newer, older, switch, moved):
+    """``off`` is among the modes of both builds, and one more source has it."""
+
+    def build(folder: str, flags: str) -> BuildEvidence:
+        lines = (f"-std={newer}", f"-std={older}", f"-std={newer} {flags}")
+        evidence = _sources(*(f"g++ {line}" for line in lines))
+        for unit, name in zip(evidence.compile_units, "abc"):
+            unit.source = f"{folder}{name}.cpp"
+        return evidence
+
+    old = build("", "")
+    assert key in _changes(old, build("/new/" if moved else "", switch))
+    assert _changes(old, build("/new/" if moved else "", "")) == {}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "changed"),
+    [
+        ("-std=c++20 -fno-char8_t", "-std=c++20 -fchar8_t", True),
+        ("-std=c++20 -fno-char8_t", "-std=c++17 -fno-char8_t", False),
+        ("-std=c++20 -fno-char8_t", "-std=c++20 -fno-char8_t", False),
+    ],
+)
+def test_a_switch_the_older_release_did_not_read_is_in_the_command(
+    before, after, changed
+):
+    old = _build(f"g++ {before}")
+    old.compile_units[0].abi_relevant_flags = []
+    old.build_options = [o for o in old.build_options if o.key != "char8_t"]
+    assert ("char8_t" in _changes(old, _build(f"g++ {after}"))) is changed
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "changed"),
+    [
+        ("/std:c++20", "/std:c++20 /Zc:char8_t-", {"char8_t"}),
+        ("/std:c++14", "/std:c++14 /Zc:alignedNew", {"aligned_new"}),
+        ("/std:c++20", "/std:c++20 /Zc:char8_t", set()),
+        ("/std:c++17", "/std:c++17 /Zc:char8_t-", set()),
+    ],
+)
+def test_a_msvc_switch_is_read_against_its_standard(before, after, changed):
+    assert _changes(_build(f"cl {before}"), _build(f"cl {after}")).keys() == changed
+
+
+def test_options_without_sources_are_compared_as_they_stand():
+    old, new = _build("g++ -std=c++20"), _build("g++ -std=c++20 -fno-char8_t")
+    old.compile_units, new.compile_units = [], []
+    assert "char8_t" in _changes(old, new)
+
+
+def test_an_older_value_of_one_source_that_is_right_for_another():
+    commands = "g++ -fsanitize=undefined -fsanitize=address", "g++ -fsanitize=address"
+    old, new = _sources(*commands), _sources(*commands)
+    old.build_options = [BuildOption("sanitizer", "address", abi_relevant=True)]
+    assert _changes(old, new) == {}

@@ -320,6 +320,9 @@ def test_a_forwarded_macro_is_the_commands_own(forward, setting):
 def test_macros_are_taken_out_in_every_spelling():
     argv = "-O2 -DA=1 -D A -UA -U A -DAB -D B -I -DA -DC".split()
     assert without_macros(argv, {"A"}) == "-O2 -DAB -D B -I -DA -DC".split()
+    argv = "-Wp,-DA=1,-DB -Wp,-UA -Xclang -DA -Xpreprocessor -DB -Xlinker -DA".split()
+    kept = "-Wp,-DB -Xpreprocessor -DB -Xlinker -DA".split()
+    assert without_macros(argv, {"A"}) == kept
 
 
 @pytest.mark.parametrize("first", [0, 1])

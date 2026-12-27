@@ -40,7 +40,12 @@ from ..abi_flags import (
     standard_relative_mode,
 )
 from ..build_evidence import BuildEvidence, BuildOption, CompileUnit
-from ..effective_flags import clang_major, effective_sanitizers, without_overridden
+from ..effective_flags import (
+    clang_major,
+    effective_sanitizers,
+    language_standard,
+    without_overridden,
+)
 from ..msvc_flags import canonical_msvc_flag, msvc_mode_option
 from ..source_extractors.compile_invocation import strip_launchers
 from ..source_extractors.launcher_env import expand_env_split_prefixes
@@ -867,7 +872,7 @@ def _mode_flag_option(flag: str, cu: CompileUnit) -> tuple[str, str] | None:
     if mode is not None:
         base_key, value = mode
         if base_key != "sized_deallocation" or clang_major(cu) is None:
-            value = standard_relative_mode(base_key, value, cu.standard)
+            value = standard_relative_mode(base_key, value, language_standard(cu))
         # exceptions/rtti/threadsafe-statics have language-dependent
         # compiler defaults (on for C++, off / N-A for C), so qualify the
         # key per language (mirrors the ``std:<lang>`` option) — the

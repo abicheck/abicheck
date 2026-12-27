@@ -546,16 +546,18 @@ def attach_unit_layouts(
     *,
     includes: Sequence[Path] = (),
     compile_ctx: CompileContext | None = None,
+    folded: bool = False,
 ) -> None:
     """Record each type that the sources behind these headers lay out differently.
 
     They were built with options that the headers test, and a parse has room for
-    one set of them.
+    one set of them. *folded* says that the build data has sources with these
+    headers, so that no options to tell apart means sources that agree.
     """
     if not snap.from_headers:
         return
     if compile_ctx is None or compile_ctx.unit_options is None:
-        if snap.parsed_with_build_context:
+        if folded:
             _sources_compared(snap)
         return
     parsed, units = compile_ctx.unit_options
