@@ -32,6 +32,8 @@ from abiforge.run.harness import build_library
 from abiforge.run.toolchains import (
     build_toolchains,
     containers_unreadable,
+    elf_link_unavailable,
+    execution_unavailable,
     unavailable,
 )
 
@@ -68,6 +70,11 @@ def test_packed_enums_of_two_sizes_are_not_one_layout(
     ):
         config, consumer = _pair(seed, a, b)
         assert consumer_conflict(SEED_BY_NAME[seed], config, consumer) is None
+
+
+def test_a_library_without_an_enum_keeps_its_layout_under_short_enums() -> None:
+    config, consumer = _pair("c_opaque", Flags(pack=1), Flags(pack=1, short_enums=True))
+    assert consumer_conflict(SEED_BY_NAME["c_opaque"], config, consumer) is None
 
 
 @pytest.mark.parametrize(
@@ -131,7 +138,11 @@ def _installed(family: str) -> Toolchain:
 
 def _runs(tmp_path: Path, seed: str, config, consumer) -> bool:
     """Whether the consumer builds and runs against the library it was built for."""
-    if why := unavailable(config):
+    if why := (
+        unavailable(config)
+        or elf_link_unavailable(SEED_BY_NAME[seed], config)
+        or execution_unavailable(config)
+    ):
         pytest.skip(why)
     lib = build_library(SEED_BY_NAME[seed], config, tmp_path / "lib")
     try:
@@ -160,6 +171,13 @@ def test_a_hidden_library_exports_what_its_header_declares(
     tc = _installed(family)
     flags = Flags(opt="O2", visibility="hidden")
     assert _runs(tmp_path, seed, *_pair(seed, flags, flags, tc, tc, std))
+
+
+@pytest.mark.integration
+def test_a_library_without_an_enum_runs_with_short_enums(tmp_path: Path) -> None:
+    gcc = _installed("gcc")
+    pair = _pair("c_opaque", Flags(pack=1), Flags(pack=1, short_enums=True), gcc, gcc)
+    assert _runs(tmp_path, "c_opaque", *pair)
 
 
 @pytest.mark.integration
@@ -194,6 +212,7 @@ def test_containers_are_called_unreadable_only_where_the_compiler_says_so(
     source.write_text(
         "#include <map>\nint f() { std::map<int, int> m; return m[1]; }\n"
     )
+    compared = 0
     for tc in build_toolchains():
         why = containers_unreadable(SEED_BY_NAME["cxx_common_body"], tc, STD[std])
         config = default_config("c++", tc).with_(std=STD[std])
@@ -204,5 +223,8 @@ def test_containers_are_called_unreadable_only_where_the_compiler_says_so(
             capture_output=True,
             check=False,
         )
+        compared += 1
         assert (why is not None) is (done.returncode != 0), tc.id
         assert containers_unreadable(SEED_BY_NAME["c_core"], tc, STD[std]) is None
+    if not compared:
+        pytest.skip(f"no compiler with {std} installed")

@@ -776,9 +776,13 @@ _NODE_CONTAINER = re.compile(r"\bstd::(?:multi)?(?:map|set)\b|\bstd::list\b")
 
 def uses_containers(seed: Seed) -> bool:
     """Whether *seed*'s own code uses a node-based standard container."""
+    return _spells(seed, _NODE_CONTAINER)
+
+
+def _spells(seed: Seed, pattern: re.Pattern[str]) -> bool:
     texts = [*seed.header_template, *seed.source_template]
     texts += [text for pair in seed.roles.values() for text in pair]
-    return any(_NODE_CONTAINER.search(text) for text in texts)
+    return any(pattern.search(text) for text in texts)
 
 
 def seed_flags_conflict(
@@ -812,7 +816,10 @@ def consumer_conflict(
     """Why *consumer* cannot use the library of *config* whatever the edit."""
     ours, theirs = config.flags, consumer.flags
     packed = ours.pack is not None or theirs.pack is not None
-    if packed and ours.short_enums != theirs.short_enums:
+    enums = _spells(seed, re.compile(r"\benum\b")) or any(
+        c.startswith("enum") for c in seed_constructs(seed, op)
+    )
+    if packed and enums and ours.short_enums != theirs.short_enums:
         return (
             "the library and the consumer give an enum different sizes, and "
             "-fpack-struct leaves no padding to absorb the difference"
