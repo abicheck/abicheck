@@ -95,6 +95,7 @@ from .header_compiler import (
     installed_adaptivecpp_driver,
     resolve_driver_token as _resolve_driver_token,
 )
+from .per_file_options import settle_per_file_options
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -108,13 +109,8 @@ __all__ = [
 
 
 def _resolve_cu_relative_path(raw: str, directory: str) -> Path:
-    """Expand a redacted/relative ``CompileUnit`` path field for reading.
-
-    Mirrors ``build_evidence._resolved_object``'s treatment of ``output``:
-    ``CompileUnit`` string fields are normalized *for persistence* (a
-    home-rooted path redacted to ``~/...``, ADR-032 D7; a relative path from
-    an adapter like Ninja/Make/Bazel resolved against the unit's own
-    ``directory``) — not guaranteed directly openable.
+    """Expand a redacted/relative ``CompileUnit`` path field for reading:
+    persisted fields may be ``~/...`` (ADR-032 D7) or relative to the unit.
     """
     path = Path(raw).expanduser()
     if not path.is_absolute() and directory:
@@ -1430,7 +1426,8 @@ def resolve_header_compile_context(
 
     pin = _ExplicitPin.of(explicit)
     by_signature: dict[_EffectiveContextSignature, list[CompileUnit]] = {}
-    for cu in matched:
+    comparable, openmp = settle_per_file_options(matched, resolved_headers)
+    for cu in comparable:
         by_signature.setdefault(_EffectiveContextSignature.of(cu, pin), []).append(cu)
 
     if len(by_signature) > 1:
@@ -1447,6 +1444,7 @@ def resolve_header_compile_context(
         explicit_forced_includes=explicit_forced_include_keys(explicit)
         | path_keys(resolved_headers),
     )
+    flags += openmp
     context = CompileContext(
         gcc_option_tokens=tuple(flags),
         gcc_path=_derived_gcc_path(sample),

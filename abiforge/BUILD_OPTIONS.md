@@ -1,0 +1,143 @@
+# Common compiler and linker options on stripped Linux libraries
+
+This campaign asks how a checker reads the options that native projects use
+most: instruction set, a feature macro, OpenMP, code generation and linking.
+It runs on Linux x86-64 with the Intel DPC++/C++ compiler (`icpx`). The
+public header is the same file in every build. Only the command line changes.
+Every build uses `-std=c++17 -O2 -g0 -fPIC -shared -s`. The runner rejects
+debug sections in the library and in the snapshot.
+
+The full product has 12 x 2 x 5 x 9 x 9 = **9720** builds. **Twelve** are
+necessary and enough, under the premises below.
+
+## Reproduce
+
+Run from the repository root in the development environment.
+
+```sh
+python -m abiforge.run.build_options /tmp/options.json --cc icpx
+python -m abiforge.run.build_options /tmp/options-full.json --cc icpx --full --jobs 4
+cd formal/lean
+lake build
+lake env lean --run BuildOptionsExport.lean | diff -u ../fixtures/build_options.csv -
+lake env lean --run BuildOptionsExport.lean -- --layouts | diff -u ../fixtures/build_option_layouts.csv -
+```
+
+The host needs a processor with AVX-512, because the client loads and calls
+each library. The JSON receipt holds the tokens, the measured layout, the
+needed libraries, a SHA-256 digest and the typed findings of each row.
+
+A compiler, linker or client result that differs from
+[the model](model/build_options.py) stops the run. A checker answer that
+differs is listed for its row, and the run ends with a nonzero status.
+
+## Values
+
+Tokens are given in command line order. Each row takes one value per column.
+
+| Family | Values |
+|---|---|
+| `isa`, no gate | `none`; `ax512` `-axCORE-AVX512`; `xsse42` `-xSSE4.2`; `x512_then_base` `-xCORE-AVX512 -march=x86-64` |
+| `isa`, AVX2 gate | `march_avx2` `-march=haswell`; `x_avx2` `-xCORE-AVX2`; `x512_no_f` `-xCORE-AVX512 -mno-avx512f`; `march512_then_x2` `-march=skylake-avx512 -xCORE-AVX2` |
+| `isa`, AVX-512 gate | `march_512` `-march=skylake-avx512`; `x_512` `-xCORE-AVX512`; `mavx512f` `-mavx512f`; `march2_then_x512` `-march=haswell -xCORE-AVX512` |
+| `feature` | `off`; `on` `-DWIDE_ID` |
+| `openmp`, off | `none`; `q_cancelled` `-qopenmp -qno-openmp` |
+| `openmp`, on | `q` `-qopenmp`; `f` `-fopenmp`; `q_then_fno` `-qopenmp -fno-openmp` |
+| `codegen` | `none`; `tune` `-mtune=haswell`; `frame` `-fno-omit-frame-pointer`; `fp_precise` `-fp-model=precise`; `zmm` `-qopt-zmm-usage=high`; `vector_width` `-mprefer-vector-width=256`; `no_interpose` `-fno-semantic-interposition`; `no_plt` `-fno-plt`; `unroll` `-funroll-loops` |
+| `link` | `none`; `static_stdcxx` `-static-libstdc++`; `static_gcc` `-static-libgcc`; `static_intel` `-static-intel`; `exclude_libs` `-Wl,--exclude-libs,ALL`; `symbolic_functions` `-Wl,-Bsymbolic-functions`; `symbolic` `-Wl,-Bsymbolic`; `gc_sections` `-Wl,--gc-sections`; `now` `-Wl,-z,now` |
+
+Three facts about this driver are easy to get wrong:
+
+* `-march` and `-x` set the same thing, and the last one wins. `-mno-avx512f`
+  then adjusts it. `-ax` adds a second code path and defines no macro.
+* `-qopenmp` and `-fopenmp` are separate switches. `-fno-openmp` does not
+  cancel `-qopenmp`.
+* `-qopenmp -qno-openmp` turns OpenMP off for the compiler. The driver still
+  links `libiomp5`, so the library still needs it at run time.
+
+The header puts a different alignment, field or both into `struct Packet`
+for each of the 3 x 2 x 2 states it can see. All twelve layouts differ.
+
+## Why twelve
+
+A build carries one value of each family and has one layout. So:
+
+* **Necessary.** There are 12 `isa` values and 12 layouts. A set of 11 builds
+  misses at least one of each. Either count alone gives the bound.
+* **Enough.** The twelve scheduled builds hold every value of all five
+  families and every layout. The smaller families ride along at no cost.
+
+The bound is the **maximum** over the families and the layouts. It is not
+their sum (49: the families have 37 values, and there are 12 layouts) and not
+the product of the families (9720). The released build, with every
+family at its first value, is one more build and is not counted.
+[Lean](../formal/lean/AbiLean/BuildOptions.lean) proves both parts, and the
+Python test compares every row with the exported tables.
+
+"Enough" needs two premises. `--full` tests both on the installed tools:
+
+1. The header sees only the instruction set, the macro and OpenMP. The 120
+   combinations of those three are compiled and must give the 12 layouts.
+2. A checker's option findings for a build are the findings of its five
+   values taken one at a time. All 9720 commands are replayed against the
+   released library without headers. A row with any other set of findings is
+   counted as an interaction.
+
+What the claim does not cover:
+
+* A checker fault that needs two particular values together, if it depends on
+  the headers or on the new library. The replay sees the command only.
+* Other compilers, targets, options, spellings and token orders.
+* Other records. This one is built so that every header state shows up.
+* Faults in the generated code itself. The client reads the layout and calls
+  nothing that would run vector or OpenMP code.
+
+## What a checker must say
+
+Each row is compared both ways, with the build's `compile_commands.json` and
+without it. The database has one entry, whose command compiles and links.
+
+* A changed layout is `BREAKING`, with `Packet`'s size and alignment in the
+  measured numbers. A break that quotes the wrong processor's size fails.
+* An unchanged layout is never a break. This holds without build data too.
+* Without build data the header alone cannot show the change. Such a miss is
+  counted in the summary and is not a failure.
+* Each changed option leaves its own `build-option:` or `link-option:`
+  finding, and there is no other such finding. `EXPECTED` in the model states
+  the kind for every value.
+
+| Value | Finding | Reason |
+|---|---|---|
+| `isa` that changes the processor | risk | vector types may pass in other registers, and old machines may not run the code |
+| `ax512`, `openmp`, `codegen` | compatible note | names a cause; a break it leads to shows in the layout |
+| `symbolic`, `symbolic_functions` | risk | a program can no longer replace the library's own calls |
+| other `link` values | compatible note | the contract with the program stays |
+| `x512_then_base` | risk | `-march=x86-64` is in effect, and a command does not show whether that is the compiler's default |
+| `feature` | none | a project's own macro is judged by the declarations it changes |
+| `q_cancelled` | none | the last token puts the released state back |
+
+A finding must also describe what is in effect. For `march2_then_x512` a
+note about `haswell` is wrong, and so is a note about
+`-mprefer-vector-width` with any width but 256.
+
+`-qopenmp` needs `libiomp5` at link time. If the installation does not ship
+it, the runner links an empty library with that name and says so in the
+receipt (`openmp_stand_in`). The fixture calls nothing from it.
+
+## Measured results
+
+Measured on 2026-12-26 with icpx 2026.2.0 and `--full`.
+
+| Measurement | Result |
+|---|---|
+| Scheduled builds, distinct layouts | 12, 12 |
+| Header combinations compiled, distinct layouts | 120, 12 |
+| Breaks found with build data (forward, reversed) | 11 of 11, 11 of 11 |
+| Breaks missed without build data (forward, reversed) | 11 of 11, 11 of 11 |
+| False breaks | 0 |
+| Rows with a checker disagreement | 0 of 12 |
+| Replayed commands with a disagreement | 0 of 9720 |
+| Replayed commands where families interact | 0 of 9720 |
+
+The misses without build data are recorded in
+[known gaps](../docs/contribute/known-gaps.md).

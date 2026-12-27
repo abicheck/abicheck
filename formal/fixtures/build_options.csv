@@ -1,0 +1,13 @@
+index,isa,feature,openmp,codegen,link,level,omp_on,size,align,wide_at,lock_at,tail_at
+0,none,off,none,none,static_stdcxx,L0,0,24,8,-1,-1,16
+1,ax512,off,q,tune,static_gcc,L0,1,104,8,-1,16,96
+2,xsse42,on,q_cancelled,frame,static_intel,L0,0,32,8,16,-1,24
+3,x512_then_base,on,f,fp_precise,exclude_libs,L0,1,112,8,16,24,104
+4,march_avx2,off,none,zmm,symbolic_functions,L2,0,64,32,-1,-1,40
+5,x_avx2,off,q_then_fno,vector_width,symbolic,L2,1,128,32,-1,40,120
+6,x512_no_f,on,q_cancelled,no_interpose,gc_sections,L2,0,64,32,40,-1,48
+7,march512_then_x2,on,q,no_plt,now,L2,1,160,32,40,48,128
+8,march_512,off,none,unroll,none,L512,0,128,64,-1,-1,72
+9,x_512,off,f,tune,exclude_libs,L512,1,192,64,-1,72,152
+10,mavx512f,on,q_cancelled,frame,symbolic_functions,L512,0,128,64,72,-1,80
+11,march2_then_x512,on,q_then_fno,fp_precise,symbolic,L512,1,192,64,72,80,160

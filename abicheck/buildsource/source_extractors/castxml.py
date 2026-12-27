@@ -298,7 +298,7 @@ def build_castxml_command(
     if invocation.target_triple and cc_id != "msvc":
         cmd.append(f"--target={invocation.target_triple}")
     cmd += replayed_tokens(invocation, cmd)
-    cmd = castxml_parser_arguments(cmd)
+    cmd = castxml_parser_arguments(cmd, castxml_bin, cc_bin)
     # A C unit needs castxml's C emulation: in `--castxml-cc-gnu` mode castxml
     # injects the emulated compiler's C++ `-std=gnu++NN`, which its parser
     # rejects for a C source ("not allowed with 'C'"). The L2 header path

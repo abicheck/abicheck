@@ -49,6 +49,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._compiler_options import replays_into_parse
+from ..model.intel_options import gnu_target_argv
 from ..model.producer_switches import producer_words
 
 if TYPE_CHECKING:
@@ -177,7 +178,7 @@ def parse_producer_dialect(
     """
     if not producer:
         return _dwarf_language_dialect(dwarf_language)
-    tokens = producer_words(producer)
+    tokens = gnu_target_argv(producer_words(producer))
     dropped = _not_forwarded_keys(e_machine)
     machine_flags = tuple(
         dict.fromkeys(

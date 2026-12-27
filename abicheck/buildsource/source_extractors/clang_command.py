@@ -28,6 +28,8 @@ from ...extract.compiler_driver import (
     needs_sycl_host_only,
     sycl_host_selector,
 )
+from ...extract.openmp_header import with_omp_header
+from ...extract.target_cpu import known_target_cpu
 from ..abi_flags import drop_code_loading_options
 from ..build_evidence import CompileUnit
 from ._argv import unredact_home
@@ -171,6 +173,8 @@ def _clang_context_args(
     if needs_sycl_host_only(clang_bin, [*cmd, *extra]):
         extra = [*extra, sycl_host_selector(extra)]
     cmd += extra
+    cmd = known_target_cpu(cmd, clang_bin)
+    cmd = with_omp_header(cmd, clang_bin)
     # Both the AST-dump and the macro (``-E -dD``) argv carry this list, and a
     # code-loading option runs a shared object in either, so the deny rule
     # applies here, once, rather than in each builder.

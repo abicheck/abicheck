@@ -27,6 +27,7 @@ from typing import Protocol, runtime_checkable
 
 from ...extract.dpcpp_forwarding import unscoped_frontend_argv
 from ...header_utils import is_msvc_driver_stem
+from ...model.intel_options import gnu_target_argv, intel_isa_flags
 from ..abi_flags import (
     _XCLANG_WRAPPED_ABI_FLAG_MARKER,
     ABI_MODE_FLAGS,
@@ -327,13 +328,11 @@ def sources_from_argv(
         arg = argv[i]
         # Track -x state before the value-flag skip so a forced language is known
         # for the inputs that follow it.
-        if arg == "-x" and i + 1 < len(argv):
-            forced_active = argv[i + 1].lower() != "none"
-            i += 2
-            continue
-        if arg.startswith("-x") and len(arg) > 2:
-            forced_active = arg[2:].lower() != "none"
-            i += 1
+        if arg.startswith("-x") and (len(arg) > 2 or i + 1 < len(argv)):
+            value = arg[2:] or argv[i + 1]
+            if intel_isa_flags(value) is None:
+                forced_active = value.lower() != "none"
+            i += 1 if arg[2:] else 2
             continue
         if arg in SOURCE_OPERAND_FLAGS:
             i += 2  # skip the flag and the operand it consumes
@@ -377,9 +376,6 @@ def source_from_argv(argv: list[str]) -> str:
     sources = sources_from_argv(argv)
     return sources[0] if sources else ""
 
-
-#: Driver basenames that mark a command as MSVC-dialect (``/`` introduces an
-#: option, not a path). ``clang-cl`` mimics ``cl`` exactly.
 
 _MSVC_COMBINED_OPTION_PREFIXES: tuple[str, ...] = (
     "/fi",
@@ -743,8 +739,8 @@ def extract_abi_relevant_flags(argv: list[str]) -> list[str]:
     two distinct encodings either way, since the value remains part of the
     canonical token regardless of which capture form was seen.
     """
-    argv = unscoped_frontend_argv(argv)
     msvc = _is_msvc_command(argv)
+    argv = gnu_target_argv(unscoped_frontend_argv(argv), msvc=msvc)
     out: list[str] = []
     i = 0
     while i < len(argv):

@@ -101,6 +101,11 @@ caller — both were deleted (not renamed) when `scan` itself was deleted
 | `adapters/cmake_file_api.py` | CMake File API reply → targets/toolchains/fileSets | 029 D4 |
 | `target_members.py` | Which compile and link units belong to a set of targets; shared by `target_scope.py` and `build_diff.py` | 029 D9 |
 | `codegen_options.py` | Options that change generated code and not the ABI, derived from recorded commands for `build_context_changed` | 029 D9 |
+| `build_diff_link_options.py` | Link options compared library by library: static runtimes, `--exclude-libs`, `-Bsymbolic*`, hardening, the `link.exe` switches | 029 D9 |
+| `per_file_options.py` | Which options sources behind one header may disagree on: link-time optimization, tuning, processor, OpenMP | 029 D9 |
+| `recaptured_options.py` | Options read again from a stored side's commands, so an older capture is not a change | 029 D9 |
+| `../extract/target_cpu.py`, `../extract/openmp_header.py` | Parser commands for a processor or an `omp.h` the parser lacks | 029 D9 |
+| `../model/intel_options.py` | Intel `-x`/`/Qx`, `-ipo` and OpenMP switches read as their GNU spelling, for capture, header parse and `DW_AT_producer` | 029 D9 |
 | `graph_public_headers.py` | Public headers of an L5 graph compared by path inside the project, not by checkout | 031 D6 |
 | `adapters/ninja.py` | Ninja `-t compdb`/`graph` (live or pre-captured) | 029 D5 |
 | `build_system_choice.py` | Which build system abicheck's own query runs against: `choose_build_system()` applies `build.system`, `detect_build_system()` reads the root marker files for `auto`. A stated system is never replaced by a detected one. | 032 (amended) |

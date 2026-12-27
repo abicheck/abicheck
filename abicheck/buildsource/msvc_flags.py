@@ -33,6 +33,8 @@ _MODES: dict[str, tuple[str, str]] = {
     "MTd": ("msvc_runtime", "static-debug"),
     "GR": ("rtti", "on"),
     "GR-": ("rtti", "off"),
+    "GL": ("lto", "on"),
+    "GL-": ("lto", "off"),
     "J": ("char_signedness", "unsigned"),
     "Gd": ("calling_convention", "cdecl"),
     "Gr": ("calling_convention", "fastcall"),

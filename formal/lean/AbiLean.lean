@@ -120,6 +120,7 @@ import AbiLean.ClangOptions
 import AbiLean.ClangRoutes
 import AbiLean.ClangI386
 import AbiLean.ClangCalls
+import AbiLean.BuildOptions
 import AbiLean.SyclHostSlots
 import AbiLean.SyclWiderFamilies
 import AbiLean.SyclLaunch

@@ -27,6 +27,10 @@ from .simple_template_names import ReturnTypes, build
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures/module_exports.csv"
 POINTER_DEPTHS = ("1", "0")
+#: A pointer and a reference to a function are one address in one register, so a
+#: built caller reads either. CastXML's spelling lets the checker prove that;
+#: Clang's trailing return type does not, and an unproven retype stays a break.
+CHANGED = {"castxml": "API_BREAK", "clang": "BREAKING"}
 
 
 def compare(
@@ -42,7 +46,7 @@ def compare(
             ("return_pointer_level_changed", POINTER_DEPTHS),
         )
     )
-    verdict = "BREAKING" if expected else "NO_CHANGE"
+    verdict = CHANGED[backend] if expected else "NO_CHANGE"
     result = run_compare_request(
         CompareRequest(InputSpec(path=old[0]), InputSpec(path=new[0]), depth="headers")
     ).diff
