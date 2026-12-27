@@ -1,0 +1,117 @@
+row,option,slot,fields
+0,"-msse",,
+1,"-msse2",,
+0,"-msse3",,sse3
+1,"-mssse3",,sse3 ssse3
+2,"-msse4.1",,sse3 ssse3 sse41
+3,"-msse4.2",,sse3 ssse3 sse41 sse42
+4,"-msse4",,sse3 ssse3 sse41 sse42
+5,"-march=nehalem",march,sse3 ssse3 sse41 sse42
+6,"-march=corei7",march,sse3 ssse3 sse41 sse42
+7,"-mavx",,sse3 ssse3 sse41 sse42 avx
+8,"-mavx2",,sse3 ssse3 sse41 sse42 avx avx2
+9,"-mavx512f",,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f
+10,"-mavx512bw",,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512bw
+11,"-mavx512vbmi",,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512bw avx512vbmi
+12,"-march=icelake-server",march,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512cd avx512bw avx512dq avx512vl aes pclmul clwb clflushopt avx512vbmi
+9,"-march=haswell",march,sse3 ssse3 sse41 sse42 avx avx2 fma f16c pclmul
+11,"-march=skylake-avx512",march,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512cd avx512bw avx512dq avx512vl aes pclmul clwb clflushopt
+10,"-mavx512cd",,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512cd
+10,"-mavx512dq",,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512dq
+10,"-mavx512vl",,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512vl
+11,"-mavx512bf16",,sse3 ssse3 sse41 sse42 avx avx2 fma f16c avx512f avx512bw avx512bf16
+8,"-mfma",,sse3 ssse3 sse41 sse42 avx fma
+8,"-mf16c",,sse3 ssse3 sse41 sse42 avx f16c
+0,"-maes",,aes
+1,"-mpclmul",,pclmul
+2,"-mrtm",,rtm
+3,"-mwaitpkg",,waitpkg
+4,"-mclwb",,clwb
+5,"-mclflushopt",,clflushopt
+0,"-O0",level,unoptimized
+1,"-O",level,
+2,"-O1",level,
+3,"-O3",level,
+4,"-Os",level,size
+5,"-Og",level,
+6,"-Oz",level,size
+1,"-std=c++11",standard,before14 before17
+2,"-std=c++14",standard,before17
+3,"-std=c++20",standard,cxx20
+4,"-std=c++0x",standard,before14 before17
+7,"-fsanitize=address",sanitizer,asan
+8,"-fsanitize=thread",sanitizer,tsan
+9,"-fsanitize=undefined",sanitizer,
+10,"-fsanitize=leak",sanitizer,
+11,"-fsanitize=memory",sanitizer,
+12,"-fsanitize=address,undefined",sanitizer,asan
+6,"-fsanitize=fuzzer-no-link",sanitizer,
+11,"-fsanitize-memory-track-origins",,
+9,"-fno-sanitize-recover=all",,
+7,"-static-libasan",,
+9,"-static-libsan",libsan,
+12,"-shared-libasan",libsan,
+0,"-flto",lto,
+1,"-flto=thin",lto,
+2,"-flto=full",lto,
+3,"-flto=auto",lto,
+0,"-ffat-lto-objects",,
+4,"-fprofile-arcs",,
+4,"-ftest-coverage",,
+5,"-fprofile-instr-generate",,
+5,"-fcoverage-mapping",,
+0,"-fwrapv",overflow,
+1,"-ftrapv",overflow,
+2,"-fno-strict-overflow",overflow,
+0,"-fstack-protector",canary,
+1,"-fstack-protector-strong",canary,
+2,"-fstack-protector-all",canary,
+3,"-fcf-protection",cet,
+4,"-fcf-protection=full",cet,
+7,"-fopenmp",openmp,openmp reentrant
+8,"-fiopenmp",openmp,openmp
+9,"-fopenmp-simd",,
+10,"-qopenmp-simd",,
+7,"-fopenmp-version=51",,
+11,"-fvisibility=hidden",,
+12,"-fvisibility-inlines-hidden",,
+5,"-fno-exceptions",exceptions,noexcept
+6,"-fexceptions",exceptions,
+6,"-fno-rtti",rtti,nortti
+5,"-frtti",rtti,
+7,"-D_GLIBCXX_ASSERTIONS",,assertions
+8,"-D_GLIBCXX_USE_CXX11_ABI=0",,
+9,"-DNDEBUG",,ndebug
+1,"-D_FORTIFY_SOURCE=2",fortify,fortify
+2,"-D_FORTIFY_SOURCE=3",fortify,fortify
+10,"-pthread",,reentrant
+5,"-ffreestanding",,freestanding
+7,"-fsized-deallocation",,
+8,"-fno-short-enums",,
+0,"-fomit-frame-pointer",frame,
+1,"-fno-omit-frame-pointer",frame,
+2,"-mno-omit-leaf-frame-pointer",,
+3,"-mindirect-branch-register",,
+0,"-mtune=generic",,
+12,"-mprefer-vector-width=512",,
+3,"-falign-stack=maintain-16-byte",,
+4,"-ffp-model=precise",,
+5,"-ffp-contract=off",,
+6,"-fno-builtin",,
+7,"-fno-unwind-tables",,
+7,"-fno-asynchronous-unwind-tables",,
+8,"-fstack-clash-protection",,
+8,"-fno-strict-aliasing",,
+9,"-ffunction-sections",,
+9,"-fdata-sections",,
+10,"-fno-delete-null-pointer-checks",,
+10,"-funswitch-loops",,
+11,"-finline-functions",,
+11,"-finline-limit=100",,
+11,"-fno-optimize-sibling-calls",,
+12,"-fcheck-new",,
+12,"-fno-common",,
+6,"-fno-plt",,
+10,"-fno-zero-initialized-in-bss",,
+6,"-fno-use-cxa-atexit",,
+12,"-funroll-loops",,

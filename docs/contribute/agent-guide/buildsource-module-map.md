@@ -106,6 +106,9 @@ caller — both were deleted (not renamed) when `scan` itself was deleted
 | `recaptured_options.py` | Options read again from a stored side's commands, so an older capture is not a change | 029 D9 |
 | `../extract/target_cpu.py`, `../extract/openmp_header.py` | Parser commands for a processor or an `omp.h` the parser lacks | 029 D9 |
 | `../model/intel_options.py` | Intel `-x`/`/Qx`, `-ipo` and OpenMP switches read as their GNU spelling, for capture, header parse and `DW_AT_producer` | 029 D9 |
+| `../model/option_macros.py` | Macros an option defines or removes (`-Os`, `-pthread`, `-fsanitize=`), given to the header parse in place of the option | 029 D9 |
+| `../model/gcc_switches.py` | GCC's own `-m` switches, which Clang rejects | 029 D9 |
+| `../extract/headers/guarded_layouts.py`, `../compare/guarded_layouts.py` | Records whose layout depends on a macro, and the warning when no evidence states it | 039 |
 | `graph_public_headers.py` | Public headers of an L5 graph compared by path inside the project, not by checkout | 031 D6 |
 | `adapters/ninja.py` | Ninja `-t compdb`/`graph` (live or pre-captured) | 029 D5 |
 | `build_system_choice.py` | Which build system abicheck's own query runs against: `choose_build_system()` applies `build.system`, `detect_build_system()` reads the root marker files for `auto`. A stated system is never replaced by a detected one. | 032 (amended) |

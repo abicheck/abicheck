@@ -187,6 +187,25 @@ def _user_explicitly_disabled_sycl(tokens: list[str]) -> bool:
     return disabled
 
 
+#: SYCL needs C++17, and a C or older C++ standard makes the driver stop.
+_STANDARD_WITHOUT_SYCL = re.compile(
+    r"-?-std=(?:(?:c|gnu)\+\+(?:98|03|0x|11|1y|14)|(?:c|gnu|iso9899:)\w+)"
+)
+
+
+def _standard_without_sycl(tokens: list[str]) -> bool:
+    """Whether *tokens* compile for a language SYCL cannot be on for.
+
+    A build that asks for ``-fsycl`` itself is left to the driver's own error.
+    """
+    standards = [t for t in tokens if t.startswith(("-std=", "--std="))]
+    return (
+        bool(standards)
+        and "-fsycl" not in tokens
+        and _STANDARD_WITHOUT_SYCL.fullmatch(standards[-1]) is not None
+    )
+
+
 def _resolve_dpcpp_multi_context(
     clang_bin: str,
     frontend_context: str,
@@ -224,6 +243,8 @@ def _resolve_dpcpp_multi_context(
             "disable it (-fno-sycl) -- remove -fno-sycl or drop "
             "compile.frontend_context: device."
         )
+    if frontend_context == "host" and _standard_without_sycl(user_tokens):
+        return False
     return is_dpcpp and not sycl_explicitly_off
 
 

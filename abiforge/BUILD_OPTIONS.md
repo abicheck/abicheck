@@ -101,7 +101,8 @@ without it. The database has one entry, whose command compiles and links.
   measured numbers. A break that quotes the wrong processor's size fails.
 * An unchanged layout is never a break. This holds without build data too.
 * Without build data the header alone cannot show the change. Such a miss is
-  counted in the summary and is not a failure.
+  counted in the summary and is not a failure. The report warns that `Packet`'s
+  layout depends on macros that nothing states.
 * Each changed option leaves its own `build-option:` or `link-option:`
   finding, and there is no other such finding. `EXPECTED` in the model states
   the kind for every value.
@@ -141,3 +142,40 @@ Measured on 2026-12-26 with icpx 2026.2.0 and `--full`.
 
 The misses without build data are recorded in
 [known gaps](../docs/contribute/known-gaps.md).
+
+## Thirteen builds for the other switches
+
+The product above has the options that change a layout in twelve ways. Native
+projects also use many plain switches: `-msse4.2`, `-maes`, `-mavx512vl`,
+`-fprofile-generate`, `-ftest-coverage`, `-fno-plt`, `-Os` and so on. A
+[second campaign](model/switch_options.py) asks one thing of each: does the
+checker see it?
+
+```sh
+python -m abiforge.run.switch_options /tmp/switches.json --cc g++
+python -m abiforge.run.switch_options /tmp/switches.json --cc icpx
+```
+
+The header has one field per macro that a switch can define or remove. The
+compiler's own preprocessor says which fields a build has, so the model cannot
+agree with itself. For each build the checker must find exactly those fields and
+one finding per switch, in both directions.
+
+Many switches fit into one build. Two need separate builds only when one hides
+the other: `-O1` and `-Os` fill the same slot, and every macro of `-mavx` is also
+one of `-mavx2`. Thirteen switches hide each other pairwise, from `-msse3` up to
+`-march=icelake-server`. So **thirteen** builds are necessary, and the schedule
+shows that they are enough. [Lean](../formal/lean/AbiLean/SwitchOptions.lean)
+proves both.
+
+It also states the limit. Seeing each switch is not seeing each **pair**: a fault
+that needs two switches together can escape (`pairs_are_not_covered`).
+
+| Measured on 2026-12-27 | Switches | Builds | Disagreements |
+|---|---|---|---|
+| g++ 13.3 | 102 | 13 | 0 |
+| icpx 2026.2.0 | 116 | 13 | 0 |
+
+`-O2`, `-std=c++17` and `-march=native` are left out: the first two are the
+released build, and the third names another processor on every machine. Windows
+switches are not part of either campaign.

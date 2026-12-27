@@ -153,8 +153,9 @@ python -m abiforge.run.fragment_campaign OUT   # receipt.json + cells.csv
 
 ## Clang compiler-option interactions
 
-The [build option campaign](BUILD_OPTIONS.md) covers instruction sets, OpenMP,
-code generation and link options with 12 builds out of 9720.
+The [build option campaigns](BUILD_OPTIONS.md) cover instruction sets, OpenMP,
+code generation and link options with 12 builds out of 9720, and 116 other
+popular Linux switches with 13 builds.
 
 The [Clang 19 campaign](CLANG_ABI.md) compares stripped Linux providers with
 and without exact header flags. It includes 16 pairs, their compiler and

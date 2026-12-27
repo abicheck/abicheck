@@ -58,6 +58,7 @@ from typing import TYPE_CHECKING
 
 from ...errors import ValidationError
 from ...extract.compiler_driver import is_adaptivecpp_driver
+from ...extract.headers.guarded_layouts import attach_guarded_layouts
 from ...header_conditionals import attach_build_context_for_parsed_headers
 from ...header_utils import include_operand_dirs
 from ..static_archive_snapshot import StaticArchiveMode
@@ -481,7 +482,7 @@ def _resolve_side_snapshot_impl(
                 for k, v in snap.ast_toolchain.items()
                 if not k.startswith(prefixes)
             }
-        attach_build_context_for_parsed_headers(
+        collected = attach_build_context_for_parsed_headers(
             snap,
             evidence.headers,
             build_info=side.build_info,
@@ -492,6 +493,8 @@ def _resolve_side_snapshot_impl(
             user_gcc_options=side.compile.gcc_options if side.compile else None,
             source_filter=side.compile_db_filter,
         )
+        if live_elf_parse and not collected:
+            attach_guarded_layouts(snap, evidence.headers)
         if side.sources or side.build_info:
             # Known, accepted limitation (Codex review, fresh evidence, not
             # fixed here): when a trusted build_query was authorized and

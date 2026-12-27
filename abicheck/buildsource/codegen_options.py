@@ -38,6 +38,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
+from ..model.gcc_switches import GCC_CODEGEN_SWITCHES, machine_switch
 from ..model.intel_options import openmp_option
 from .abi_flags import is_abi_relevant_flag
 from .adapters.adapter_shared import _is_msvc_command
@@ -59,22 +60,19 @@ _CODEGEN_ONLY_KEYS = frozenset(
         "-momit-leaf-frame-pointer",
         "-mno-omit-leaf-frame-pointer",
         "-mprefer-vector-width",
-        "-mbranch-cost",
         "-mred-zone",
         "-mno-red-zone",
         "-mvzeroupper",
         "-mno-vzeroupper",
         "-mrecip",
         "-mno-recip",
-        "-mindirect-branch",
-        "-mfunction-return",
     }
 )
 
 
 def is_codegen_only_key(key: str) -> bool:
     """True when build option *key* cannot change the ABI, whatever recorded it."""
-    return key in _CODEGEN_ONLY_KEYS
+    return key in _CODEGEN_ONLY_KEYS or machine_switch(key) in GCC_CODEGEN_SWITCHES
 
 
 #: ``-ObjC`` and other words that start alike are not levels.
@@ -138,6 +136,8 @@ _MSVC_SWITCH = re.compile(
     r"(?:(-)|[:=](.+))?"
 )
 _INTEL_SWITCHES = {
+    "-qopenmp-simd": ("-fopenmp-simd", "on"),
+    "-qno-openmp-simd": ("-fopenmp-simd", "off"),
     "-ansi-alias": ("-ansi-alias", "on"),
     "-no-ansi-alias": ("-ansi-alias", "off"),
 }

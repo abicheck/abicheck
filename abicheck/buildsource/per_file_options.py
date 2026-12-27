@@ -31,6 +31,7 @@ from pathlib import Path
 
 from .._compiler_options import replays_into_parse
 from ..model.intel_options import openmp_parse_flags
+from ..model.option_macros import OPTION_MACROS, macro_flag, option_macros
 from .adapters.adapter_shared import _is_msvc_command
 from .build_evidence import CompileUnit
 from .codegen_options import is_codegen_only_key
@@ -61,7 +62,9 @@ _ARM_MACRO = re.compile(
     r"__BIGGEST_ALIGNMENT__)\b"
 )
 _ARM_OPTION = re.compile(r"-mcpu=|-march=arm|/arch:(?:arm|vfp|sve)", re.IGNORECASE)
-_OPENMP_MACRO = re.compile(r"\b_OPENMP\b")
+_TESTED_MACRO = re.compile(rf"\b(?:_OPENMP|{'|'.join(OPTION_MACROS)})\b")
+#: A unit whose options do not decide the macro.
+_UNDECIDED = "?"
 _COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.DOTALL)
 _INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[">]', re.MULTILINE)
 
@@ -134,7 +137,7 @@ def _settle_processor(
 def settle_per_file_options(
     units: Sequence[CompileUnit], headers: Sequence[Path]
 ) -> tuple[list[CompileUnit], list[str]]:
-    """*units* less the per-file options they disagree on, and the OpenMP macro.
+    """*units* less the per-file options they disagree on, and the macros they imply.
 
     With processors that differ, the headers are read for none of them: that is
     what a consumer compiled without such an option sees, and it does not depend
@@ -155,25 +158,55 @@ def settle_per_file_options(
         ]
     if settled:
         settled = _settle_processor(settled, headers)
+    return settled, _implied_macros(units, headers)
+
+
+def _implied_macros(units: Sequence[CompileUnit], headers: Sequence[Path]) -> list[str]:
+    """Parse options for the macros the units' options define without saying so.
+
+    A macro counts when every unit agrees on it. Those of :data:`OPTION_MACROS`
+    are passed only when a header tests them, since nearly every build has one.
+    """
     openmp = [openmp_parse_flags(u.argv, msvc=_is_msvc_command(u.argv)) for u in units]
+    implied = [
+        {}
+        if _is_msvc_command(u.argv)
+        else option_macros(u.argv, cxx=u.language.lower() != "c")
+        for u in units
+    ]
+    names = {name for macros in implied for name in macros}
+    versions = sorted({flag for flags in openmp for flag in flags})
+    split = len({tuple(flags) for flags in openmp}) > 1
+    tested = _tested_macros(headers, units) if names or split else frozenset()
+    flags: list[str] = []
     if all(openmp):
-        versions = sorted({flag for flags in openmp for flag in flags})
-        if len(versions) > 1 and _reaches_openmp(headers, units):
+        flags = versions[:1]
+        if split and "_OPENMP" in tested:
             _warn(
                 "use different OpenMP versions, and a header they read tests "
                 f"_OPENMP. The headers are read with {versions[0]}"
             )
-        return settled, versions[:1]
-    if any(openmp) and _reaches_openmp(headers, units):
+    elif any(openmp) and "_OPENMP" in tested:
         _warn(
             "disagree on OpenMP, and a header they read tests _OPENMP. The headers "
             "are read without it"
         )
-    return settled, []
+    for name in sorted(names & tested):
+        values = {macros.get(name, _UNDECIDED) for macros in implied}
+        if len(values) == 1:
+            flags.append(macro_flag(name, implied[0][name]))
+        else:
+            _warn(
+                f"have options that disagree on {name}, and a header they read "
+                "tests it. The headers are read with the parser's default"
+            )
+    return flags
 
 
-def _reaches_openmp(headers: Sequence[Path], units: Sequence[CompileUnit]) -> bool:
-    """Whether *headers*, or a project header they include, test ``_OPENMP``."""
+def _tested_macros(
+    headers: Sequence[Path], units: Sequence[CompileUnit]
+) -> frozenset[str]:
+    """The macros that *headers*, or project headers they include, name."""
     folders = list(
         dict.fromkeys(
             Path(u.directory).expanduser() / Path(path).expanduser()
@@ -183,18 +216,18 @@ def _reaches_openmp(headers: Sequence[Path], units: Sequence[CompileUnit]) -> bo
     )
     left = list(headers)
     seen = set(left)
+    found: set[str] = set()
     while left:
         header = left.pop()
         text = _code(header)
-        if _OPENMP_MACRO.search(text):
-            return True
+        found.update(_TESTED_MACRO.findall(text))
         for name in _INCLUDE.findall(text):
             candidates = (folder / name for folder in (header.parent, *folders))
-            found = next((c for c in candidates if c.is_file()), None)
-            if found is not None and found not in seen:
-                seen.add(found)
-                left.append(found)
-    return False
+            included = next((c for c in candidates if c.is_file()), None)
+            if included is not None and included not in seen:
+                seen.add(included)
+                left.append(included)
+    return frozenset(found)
 
 
 def _code(header: Path) -> str:

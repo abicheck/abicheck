@@ -34,8 +34,10 @@ __all__ = [
     "COMPILER_LAUNCHERS",
     "OPENMP_MACRO",
     "before_features",
+    "compiler_name",
     "gnu_target_argv",
     "intel_isa_flags",
+    "is_llvm_driver",
     "openmp_option",
     "openmp_parse_flags",
 ]
@@ -190,7 +192,7 @@ def gnu_target_argv(argv: Sequence[str], *, msvc: bool = False) -> list[str]:
         fast = fast or arg == ("/fast" if msvc else "-fast")
         out.append((_SPELLINGS.get(arg, arg),))
         i += 1
-    fast = fast and "clang" not in _driver(argv)
+    fast = fast and "clang" not in compiler_name(argv)
     if fast and not {("-flto",), ("-fno-lto",)} & set(out):
         out.append(("-flto",))
     if fast and not intel:
@@ -237,7 +239,7 @@ _OPENMP_VERSIONS = {
 }
 
 
-def _driver(argv: Sequence[str]) -> str:
+def compiler_name(argv: Sequence[str]) -> str:
     """The file name of the compiler *argv* runs, past ``env`` and a cache."""
     for before, arg in zip(("", *argv), argv):
         if arg.startswith("-") or before in _ENV_OPERANDS:
@@ -248,8 +250,13 @@ def _driver(argv: Sequence[str]) -> str:
     return ""
 
 
+def is_llvm_driver(name: str) -> bool:
+    """Whether the compiler called *name* is Clang or built on it."""
+    return _LLVM_DRIVER.search(name) is not None
+
+
 def _msvc_openmp_switches(argv: Sequence[str]) -> dict[str, tuple[str, bool]]:
-    driver = _driver(argv)
+    driver = compiler_name(argv)
     if driver in ("cl", "cl.exe"):
         # clang-cl accepts this value and compiles without OpenMP.
         return {**_MSVC_OPENMP, "/openmp:llvm": ("gnu", True)}
@@ -305,10 +312,10 @@ def openmp_parse_flags(argv: Sequence[str], *, msvc: bool) -> list[str]:
     """
     if _sets_openmp_macro(argv) or openmp_option(argv, msvc=msvc) is None:
         return []
-    driver = _driver(argv)
+    driver = compiler_name(argv)
     if driver in ("cl", "cl.exe"):
         return [f"{OPENMP_MACRO}200203"]
-    if _LLVM_DRIVER.search(driver) is None:
+    if not is_llvm_driver(driver):
         return [f"{OPENMP_MACRO}201511"]
     option = "-fopenmp-version="
     asked = [a.removeprefix(option) for a in argv if a.startswith(option)]

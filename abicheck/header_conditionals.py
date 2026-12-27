@@ -69,6 +69,7 @@ from .buildsource.pattern_facts_lexer import (
     include_guard_macro,
 )
 from .extract.dpcpp_forwarding import unscoped_frontend_argv
+from .extract.headers.record_heads import RECORD_OPEN
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -315,7 +316,6 @@ def defines_from_compile_db(
 
 # ── conditional-field source scan ────────────────────────────────────────────
 
-_RECORD_OPEN = re.compile(r"\b(struct|class|union)\s+([A-Za-z_]\w*)\b")
 # A ``namespace`` opener: a named (possibly ``a::b``) or anonymous namespace. Must
 # be anchored so ``using namespace std;`` is not mistaken for a scope opener.
 _NAMESPACE_OPEN = re.compile(r"^namespace\b\s*([A-Za-z_][\w:]*)?")
@@ -618,7 +618,7 @@ def _detect_scope_opener(line: str) -> tuple[str, str | None, str] | None:
     Name {`` / ``namespace api {``) or name first and brace next. kind is "ns"
     or "rec"; keyword is the record keyword (or "" for a namespace)."""
     nsm = _NAMESPACE_OPEN.match(line)
-    rm = None if nsm else _RECORD_OPEN.search(line)
+    rm = None if nsm else RECORD_OPEN.search(line)
     if nsm and _body_opens_first(line[nsm.end() :]):
         return ("ns", nsm.group(1), "")
     if rm and _body_opens_first(line[rm.end() :]):

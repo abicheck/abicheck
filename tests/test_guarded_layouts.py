@@ -1,0 +1,232 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""A layout behind a macro nobody states is named, and only then."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from abicheck.compare.guarded_layouts import guarded_layout_warnings
+from abicheck.extract.headers.guarded_layouts import (
+    LAYOUT,
+    attach_guarded_layouts,
+    guarded_layouts,
+)
+from abicheck.header_conditionals import scan_conditional_fields
+from abicheck.model import AbiSnapshot, RecordType
+
+
+def _snapshot(*records: str, **changes) -> AbiSnapshot:
+    snap = AbiSnapshot(
+        library="lib.so",
+        version="1",
+        types=[RecordType(name=name, kind="struct") for name in records],
+    )
+    snap.from_headers = True
+    for name, value in changes.items():
+        setattr(snap, name, value)
+    return snap
+
+
+def _guarded(macro: str, record: str = "Packet", **changes) -> AbiSnapshot:
+    registry = {record: {"wide": {"guard": macro, "ambiguous": True}}}
+    return _snapshot(record, conditional_fields=registry, **changes)
+
+
+ALIGNED = """\
+#if defined(__AVX512F__)
+#define ALIGNED alignas(64)
+#elif defined(__AVX2__)
+#define ALIGNED alignas(32)
+#else
+#define ALIGNED alignas(8)
+#endif
+"""
+
+
+@pytest.mark.parametrize(
+    ("source", "found"),
+    [
+        (
+            ALIGNED + "struct ALIGNED Packet { int x; };",
+            {"Packet": ["__AVX2__", "__AVX512F__"]},
+        ),
+        (
+            "#ifdef BIG\n#define N 64\n#else\n#define N 8\n#endif\n"
+            "class alignas(N) Lane final : public Base { int x; };",
+            {"Lane": ["BIG"]},
+        ),
+        (
+            "#ifdef BIG\n#define N 64\n#else\n#define N 8\n#endif\n"
+            "struct __attribute__((aligned(N))) Lane { int x; };",
+            {"Lane": ["BIG"]},
+        ),
+        # A default that a build can override.
+        (
+            "#ifndef N\n#define N 8\n#endif\nstruct S { char x[N]; };",
+            {"S": ["N"]},
+        ),
+        # Any condition around a member, one or more macros, either arm.
+        (
+            "struct S {\n#if defined(A) && B > 2\n int w;\n#else\n int v;\n#endif\n};",
+            {"S": ["A", "B"]},
+        ),
+        (
+            "class S {\n#ifdef A\n virtual void g();\n#endif\n void h();\n};",
+            {"S": ["A"]},
+        ),
+        # One definition in each arm.
+        (
+            "#ifdef A\nstruct S { int x; };\n#else\nstruct S { long x; };\n#endif",
+            {"S": ["A"]},
+        ),
+        # A macro made from others stands for them.
+        (
+            "#ifdef __AVX__\n#define HAVE_SIMD 1\n#endif\n"
+            "struct S {\n#ifdef HAVE_SIMD\n int w;\n#endif\n};",
+            {"S": ["__AVX__"]},
+        ),
+        # One definition is one value, and an include guard is no choice.
+        ("#ifdef A\n#define N 64\n#endif\nstruct alignas(N) S { int x; };", {}),
+        (
+            "#if !defined(S_H)\n#define S_H 1\n#define N 4\n"
+            "struct S { char x[N]; };\n#endif",
+            {},
+        ),
+        # Not part of the layout.
+        ("struct S {\n#ifdef A\n void g(int a[4]);\n#endif\n int x;\n};", {}),
+        ("struct S {\n#ifdef A\n static int g;\n#endif\n int x;\n};", {}),
+        ("struct S {\n#ifdef A\n int g() { int y; return 0; }\n#endif\n};", {}),
+        ("#ifndef S_H\n#define S_H\nstruct S { int x; };\n#endif", {}),
+        ("#ifdef A\nstruct S { int x; };\n#endif", {}),
+        # An export macro aligns nothing.
+        ("#ifdef B\n#define API __x\n#endif\nstruct API S { int x; };", {}),
+        ("#define A alignas(8)\nstruct A S { int x; };", {}),
+        (ALIGNED + "struct Plain { int x; };", {}),
+        (ALIGNED + "// struct ALIGNED Packet { int x; };", {}),
+    ],
+)
+def test_an_alignment_behind_a_macro_is_found(source, found):
+    assert guarded_layouts([source]) == found
+
+
+def test_the_scan_fills_the_registry_for_parsed_records(tmp_path):
+    (tmp_path / "config.h").write_text(ALIGNED)
+    (tmp_path / "api.h").write_text(
+        "namespace v1 {\nstruct ALIGNED Packet {\n  int x;\n"
+        "#ifdef WIDE\n  int wide;\n#endif\n};\n}\n"
+        "struct Unparsed {\n#ifdef WIDE\n  int wide;\n#endif\n};\n"
+    )
+    snap = _snapshot("v1::Packet")
+    attach_guarded_layouts(snap, [tmp_path])
+    entry = {"guard": "WIDE __AVX2__ __AVX512F__", "ambiguous": True}
+    assert snap.conditional_fields == {"v1::Packet": {LAYOUT: entry}}
+
+    binary = _snapshot("v1::Packet", from_headers=False)
+    attach_guarded_layouts(binary, [tmp_path])
+    assert binary.conditional_fields == {}
+
+
+def test_a_long_header_takes_no_time():
+    """Unbalanced and repeated groups must not make the patterns backtrack."""
+    source = "struct " + "A(x) " * 5000 + "\n#ifdef Q\n" + "struct ((" * 2000
+    assert guarded_layouts([source]) == {}
+
+
+@pytest.mark.parametrize(
+    "macro", ["__AVX512F__", "_OPENMP", "NDEBUG", "__ARM_FEATURE_SVE"]
+)
+def test_each_side_names_its_unstated_macro(macro):
+    plain = _snapshot("Packet")
+    (line,) = guarded_layout_warnings(plain, _guarded(macro))
+    assert line.startswith("new side") and macro in line and "Packet" in line
+    assert len(guarded_layout_warnings(_guarded(macro), _guarded(macro))) == 2
+    assert guarded_layout_warnings(None, plain) == []
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"parsed_with_build_context": True},
+        {"build_context_defines": {"OTHER"}},
+        {"ast_compile_args": ("-DWIDE_ID=1",)},
+        {"ast_compile_args": ("-U", "WIDE_ID")},
+        {"from_headers": False},
+    ],
+)
+def test_a_stated_macro_is_not_in_doubt(changes):
+    assert guarded_layout_warnings(None, _guarded("WIDE_ID", **changes)) == []
+
+
+@pytest.mark.parametrize("macro", ["_WIN32", "__cplusplus", "__sparc__", "__ARM_ARCH"])
+def test_a_platform_macro_is_not_in_doubt(macro):
+    assert guarded_layout_warnings(None, _guarded(macro)) == []
+
+
+def test_the_line_stays_short():
+    registry = {f"R{i}": {"f": {"guard": f"M{i}"}} for i in range(9)}
+    snap = _snapshot(*registry, conditional_fields=registry)
+    (line,) = guarded_layout_warnings(None, snap)
+    assert "R4 and 4 more" in line and "M4 and 4 more" in line and "R5" not in line
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("g++") is None, reason="needs g++")
+@pytest.mark.parametrize("told", [False, True])
+def test_the_released_library_alone_says_what_it_does_not_know(tmp_path, told):
+    libraries, databases = [], []
+    header = tmp_path / "api.h"
+    header.write_text(ALIGNED + "struct ALIGNED Packet { int x; };\nint f(Packet*);\n")
+    source = tmp_path / "a.cpp"
+    source.write_text('#include "api.h"\nint f(Packet* p) { return p->x; }\n')
+    for name, flags in (("old", []), ("new", ["-mavx2"])):
+        root: Path = tmp_path / name
+        root.mkdir()
+        library = root / "liba.so"
+        command = ["g++", *flags, "-fPIC", "-shared", "-s", str(source)]
+        command += ["-o", str(library)]
+        subprocess.run(command, check=True)
+        database = root / "compile_commands.json"
+        entry = {"directory": str(root), "file": str(source), "arguments": command}
+        database.write_text(json.dumps([entry]))
+        libraries.append(str(library))
+        databases += ["--build-info", f"{name}={database}"]
+    command = [sys.executable, "-m", "abicheck", "compare", *libraries]
+    command += ["-H", str(header), *(databases if told else [])]
+    run = subprocess.run(command, capture_output=True, text=True)
+    text = run.stdout + run.stderr
+    named = [side for side in ("old", "new") if f"{side} side: the layout of" in text]
+    assert (run.returncode, named) == ((4, []) if told else (0, ["old", "new"])), text
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "struct Packet",
+        "struct API Packet",
+        "struct API Packet final",
+        "class alignas(64) Packet : public Base",
+        "struct __attribute__((aligned(sizeof(int)))) API Packet",
+    ],
+)
+def test_a_macro_before_the_name_is_not_the_name(head):
+    source = f"{head} {{\npublic:\n#ifdef WIDE\n  int wide;\n#endif\n}};\n"
+    assert scan_conditional_fields(source).keys() == {"Packet"}

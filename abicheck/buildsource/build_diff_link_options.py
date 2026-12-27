@@ -40,6 +40,7 @@ from .target_members import Members, split_library_units
 
 __all__ = ["diff_link_options", "link_options"]
 
+_SANITIZERS = ("san", "asan", "hwasan", "lsan", "tsan", "ubsan")
 #: Option to ``(key, value)``. A later one with the same key replaces it. Long
 #: linker options are listed with one dash; the linker takes two as well.
 _GNU_SWITCHES: dict[str, tuple[str, str]] = {
@@ -48,6 +49,10 @@ _GNU_SWITCHES: dict[str, tuple[str, str]] = {
     "-shared-libgcc": ("-static-libgcc", "off"),
     "-static-intel": ("-static-intel", "on"),
     "-shared-intel": ("-static-intel", "off"),
+    # A sanitizer run-time library inside the library, or one the program shares.
+    **{f"-static-lib{name}": (f"-static-lib{name}", "on") for name in _SANITIZERS},
+    "-shared-libsan": ("-static-libsan", "off"),
+    "-shared-libasan": ("-static-libsan", "off"),
     "-qopenmp-link=static": ("-qopenmp-link", "static"),
     "-qopenmp-link=dynamic": ("-qopenmp-link", "dynamic"),
     "-Bsymbolic": ("-Bsymbolic", "all"),

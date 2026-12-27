@@ -74,6 +74,9 @@ from .model.glibcxx_dual_abi import (
     parse_macro_ops,
 )
 
+_CONTEXT_KIND = "frontend_context_kind"
+_HOST_KINDS = frozenset({None, "", "host"})
+
 
 def _toolchain_identity_status(
     contract: ExtractionContract | None,
@@ -602,6 +605,11 @@ def _check_profile_fingerprint_comparable(
     differing = _differing_keys(
         old_fields, new_fields, _FRONTEND_CONTEXT_PROFILE_FIELD_KEYS
     )
+    # A SYCL compiler records "host" when it reads the headers with SYCL on, and
+    # nothing when the build turns SYCL off or its standard rules SYCL out. Both
+    # describe the host side.
+    if {old_fields.get(_CONTEXT_KIND), new_fields.get(_CONTEXT_KIND)} <= _HOST_KINDS:
+        differing.discard(_CONTEXT_KIND)
     # `_FRONTEND_CONTEXT_PROFILE_FIELD_KEYS`, not `PROFILE_FIELD_KEYS`
     # (CodeRabbit review): `frontend_context_kind` is a field this build knows
     # about -- `differing` directly above iterates it -- so reporting it as one
