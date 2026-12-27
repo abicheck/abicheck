@@ -206,6 +206,10 @@ def _laid_out(*types: str | None) -> dict[str, object]:
         # Another specialization, and a layout that names no type.
         ("long", "double", False),
         ("long", None, False),
+        # A parameter may be called like two words of a type.
+        ("unsignedint", "unsigned int", False),
+        ("unsigned int", "unsigned int", True),
+        ("Known*const", "Known * const", True),
     ],
 )
 def test_a_lazy_class_takes_members_of_the_types_it_has(

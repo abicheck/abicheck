@@ -83,7 +83,7 @@ Every written instance is measured. The checker share differs from the generator
 * 97 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight. The heaviest groups are base classes, virtual functions, templates, bit-fields and anonymous members with an operand of another type.
 * `tests/test_api_variants.py` holds the schedule, the table and the three shares, which may only rise.
 
-Measure again after a change of the checker or the generator, then join the rows into the receipts (about 3 hours on four cores; the weekly `api-variants` job runs eight shards):
+Measure again after a change of the checker or the generator, into a new file, because `measure` keeps the rows a file already has. Then join the rows into the receipts (about 3 hours on four cores; the weekly `api-variants` job runs eight shards):
 
 ```bash
 python -m abiforge.run.api_variants measure rows.jsonl --jobs 4

@@ -30,7 +30,9 @@ _TOP_CV = re.compile(r"^(?:(?:const|volatile)\s+)+")
 def _plain(spelling: str) -> str:
     """*spelling* without what clang prints in one place and not in another."""
     text = _TAG.sub("", spelling).replace("_Bool", "bool")
-    return "".join(re.sub(r"(?<![\w>])::", "", text).split())
+    text = re.sub(r"(?<![\w>])::", "", " ".join(text.split()))
+    # A space matters between two words only.
+    return re.sub(r"(?<!\w) | (?!\w)", "", text)
 
 
 class LazyMembers:
