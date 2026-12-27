@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -109,6 +110,7 @@ def build(
     cell: tuple[int, int],
     *,
     released: bool = False,
+    compile_database: bool = False,
 ) -> tuple[Path, Path, tuple[str, str]]:
     root.mkdir()
     header = root / "api.h"
@@ -148,6 +150,20 @@ def build(
     source.write_text("\n".join(impl) + "\n", encoding="utf-8")
     library = root / "libprobe.so"
     cmd = [cc, *flags(pair, cell), "-fPIC", "-g0", "-Werror", source.name]
+    if compile_database:
+        (root / "compile_commands.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "directory": str(root),
+                        "file": source.name,
+                        "arguments": [*cmd, "-c", "-o", "provider.o"],
+                    }
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
     _run(
         [
             *cmd,

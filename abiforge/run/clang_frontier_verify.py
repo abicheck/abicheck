@@ -20,6 +20,7 @@ from abiforge.model.clang_frontier import (
     representative,
     schedule,
 )
+from abiforge.model.option_mechanisms import classify
 from abiforge.run.clang_abi_verify import argument_inventory, check_target
 from abiforge.run.clang_routes_verify import combined
 
@@ -269,26 +270,91 @@ def ledger(report: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def candidate_dispositions(
+    help_options: dict[str, list[str]], summary: dict[str, Any]
+) -> dict[str, str]:
+    """Give every advertised candidate one disposition for this replay."""
+    candidates = classify(help_options, set())["pending_candidates"]
+    blocked = {
+        spelling: outcome
+        for key, outcome in (
+            ("driver_limits", "driver-limit"),
+            ("link_limits", "link-limit"),
+            ("unclassified", "unclassified"),
+        )
+        for spelling in summary[key]
+    }
+    if (
+        len(candidates) != summary["candidates"]
+        or not blocked.keys() <= set(candidates)
+        or len(blocked)
+        != sum(
+            len(summary[key])
+            for key in ("driver_limits", "link_limits", "unclassified")
+        )
+        or len(candidates) - len(blocked) != summary["linked"]
+    ):
+        raise ValueError("inconsistent Clang candidate partition")
+    return {spelling: blocked.get(spelling, "linked") for spelling in candidates}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--routes", type=Path)
     parser.add_argument("--pairs", type=Path)
+    parser.add_argument(
+        "--inventory-json", type=Path, help="write per-spelling coverage"
+    )
     args = parser.parse_args()
-    if bool(args.routes) != bool(args.pairs):
+    if bool(args.routes) != bool(args.pairs) or (
+        args.inventory_json and not args.pairs
+    ):
         parser.error("pass both --routes and --pairs")
     report = json.loads(args.report.read_text())
     reference = json.loads(args.reference.read_text()) if args.reference else None
     verify(report, reference)
     print(report["summary"]["i386"], report["summary"]["trials"])
     if args.pairs:
-        result = coverage(
-            reference or report,
-            json.loads(args.routes.read_text()),
-            json.loads(args.pairs.read_text()),
-        )
+        full = reference or report
+        routes = json.loads(args.routes.read_text())
+        pairs = json.loads(args.pairs.read_text())
+        result = coverage(full, routes, pairs)
         print(result)
+        if args.inventory_json:
+            options = full["help_options"]
+            dispositions = candidate_dispositions(options, result)
+            sources = {
+                "pairs": pairs["inventory"]["advertised"],
+                "routes": routes["summary"]["inventory"]["advertised"],
+                "frontier": full["summary"]["inventory"]["advertised"],
+                "driver-limit": argument_inventory(
+                    options, full["summary"]["driver_limits"]
+                )["advertised"],
+                "link-limit": argument_inventory(
+                    options, full["summary"]["link_limit"]
+                )["advertised"],
+            }
+            evidence: dict[str, dict[str, list[str]]] = {
+                spelling: {} for spelling in dispositions
+            }
+            for source, arguments in sources.items():
+                for argument, spelling in sorted(arguments.items()):
+                    if spelling in evidence:
+                        evidence[spelling].setdefault(source, []).append(argument)
+            result_file = {
+                "compiler": full["compiler"],
+                "target": full["target"],
+                "summary": result,
+                "classified": result["candidates"] - len(result["unclassified"]),
+                "dispositions": dispositions,
+                "evidence": evidence,
+            }
+            args.inventory_json.write_text(
+                json.dumps(result_file, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
         if result["unclassified"]:
             raise SystemExit("unclassified driver candidates")
 

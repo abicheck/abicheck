@@ -1586,7 +1586,33 @@ The reference contains 1,320 profiles with 1,144 providers and 176
 expected refusals. The minimum schedules contain 130 profiles with
 diagnostics and 71 profiles without diagnostic text.
 
+The pre-build schedule selects one profile for each of 71 modeled artifact
+keys. Successful builds retain the C11 or C++17 dialect, optimization,
+effective packing cap, enum width and wchar width. For this fixture,
+caps above 16 share the cap-16 key. Refusals share one key because the
+artifact projection records the exit code and absence of a provider.
+[Lean](../formal/lean/AbiLean/ClangLayoutOptions.lean) proves the lower bound
+when native observations distinguish these keys. The exhaustive test checks
+that each of the 1,320 profiles agrees with its rebuilt representative and
+that all 71 representatives give distinct artifact observations. Use the
+full schedule to validate the model when the compiler or fixture changes.
+
+For exact diagnostic text, the pre-build model retains the ordered unused
+packing switches, warning promotion and the invalid numeric spelling.
+A promoted unused-switch error stops the driver before numeric validation.
+It gives 70 successful configurations without diagnostics, 48 successful
+configurations with warnings and 12 refusals. Lean constructs a representative
+for each of the 130 keys and proves minimality when the reference observations
+agree within each key and distinguish the keys. The
+[exported schedule](../formal/fixtures/clang_layout_diagnostics.tsv) lists
+the driver arguments and the key for each representative. The runner picks
+the first declared profile in each of the same classes. Use this schedule
+for the validated Clang 19.1.7 environment. Revalidate with a complete
+reference when the driver or diagnostic environment changes.
+
 ```sh
+python -m abiforge.run.clang_layout_options /tmp/clang-layout-diagnostics.json --cc clang-19 --predicted-diagnostics
+python -m abiforge.run.clang_layout_options /tmp/clang-layout-predicted.json --cc clang-19 --predicted-artifacts
 python -m abiforge.run.clang_layout_options /tmp/clang-layout-full.json --cc clang-19
 python -m abiforge.run.clang_layout_options /tmp/clang-layout-compact.json --reference /tmp/clang-layout-full.json
 python -m abiforge.run.clang_layout_options /tmp/clang-layout-artifacts.json --reference /tmp/clang-layout-full.json --artifacts

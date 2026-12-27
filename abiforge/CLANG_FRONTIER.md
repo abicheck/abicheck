@@ -3,7 +3,12 @@
 On Debian Clang 19.1.7 the [paired switches](CLANG_ABI.md) and
 [directed upgrades](CLANG_ROUTES.md) exercise 66 of 91 candidate entries
 in the local driver inventory. This campaign exercises 19 more in linked
-libraries. Five fail strict driver checks and one fails at link time.
+libraries. Five fail strict driver checks and one fails at link time. The
+[Lean inventory](../formal/lean/AbiLean/ClangDriverInventory.lean) has one
+record for each of the 91 spellings and proves that no spelling occurs
+twice. The [export](../formal/fixtures/clang_driver_inventory.tsv) records
+each disposition. The linked-evidence rate is 85/91 (93.4%). The rate for
+linked evidence or a reproduced limitation is 91/91 (100%).
 The denominator is the candidate filter applied to this compiler's help
 output. A parameterized option counts once. A linked experiment can be a
 control, a refusal or a miss. **85/91 measures options exercised**, and
@@ -21,10 +26,11 @@ python -m abiforge.run.clang_abi /tmp/pairs.json --full
 python -m abiforge.run.clang_routes /tmp/routes.json --full
 python -m abiforge.run.clang_frontier /tmp/full.json --full
 python -m abiforge.run.clang_frontier /tmp/short.json
-python -m abiforge.run.clang_frontier_verify /tmp/short.json --reference /tmp/full.json --routes /tmp/routes.json --pairs /tmp/pairs.json
+python -m abiforge.run.clang_frontier_verify /tmp/short.json --reference /tmp/full.json --routes /tmp/routes.json --pairs /tmp/pairs.json --inventory-json /tmp/clang-inventory.json
 cd formal/lean
 lake build
 lake env lean --run ClangI386Export.lean | diff -u ../fixtures/clang_i386.csv -
+lake env lean --run ClangDriverInventoryExport.lean | diff -u ../fixtures/clang_driver_inventory.tsv -
 ```
 
 The verifier checks all three full reports and the shared driver inventory

@@ -298,6 +298,13 @@ compile_db_filter: <glob>` in `.abicheck.yml` beside `compile_db:` — a
 project-scoped setting, not a per-invocation flag (one-comparison-product.md
 Phase 7i).
 
+When translation units directly including a public header supply different
+header flags, the compilation-database match reports the conflict even when
+the first matching unit supplies no additional flags. With
+`--depth headers`, a filter can select the intended translation unit. When
+collecting build evidence as well, pass a prefiltered compilation database
+so both the header parse and the build facts use the same scope.
+
 When both `--build-info` and `.abicheck.yml`'s `compile:` block (`options:`,
 `sysroot:`, ...) are given, the config values take precedence.
 

@@ -72,8 +72,21 @@ _ABI_EXTRA_PREFIXES = (
     "-fshort-enums",
     "-fno-short-enums",
     "-fshort-wchar",
-    "-fsigned-char",
-    "-funsigned-char",
+)
+
+_LAYOUT_FLAGS = frozenset(
+    {
+        "-fsigned-char",
+        "-fno-signed-char",
+        "-funsigned-char",
+        "-fno-unsigned-char",
+        "-mms-bitfields",
+        "-mno-ms-bitfields",
+        "-fchar8_t",
+        "-fno-char8_t",
+        "-fexperimental-relative-c++-abi-vtables",
+        "-fno-experimental-relative-c++-abi-vtables",
+    }
 )
 
 
@@ -136,7 +149,11 @@ _VECTOR_FLAGS = frozenset(
 
 
 def _is_call_option(arg: str) -> bool:
-    return arg in _CALL_FLAGS or _CALL_VALUE.fullmatch(arg) is not None
+    return (
+        arg in _CALL_FLAGS
+        or arg in _LAYOUT_FLAGS
+        or _CALL_VALUE.fullmatch(arg) is not None
+    )
 
 
 def is_abi_extra_flag(arg: str) -> bool:

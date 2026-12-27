@@ -298,3 +298,78 @@ def test_a_bad_database_is_an_operational_failure_not_a_usage_error(tmp_path, co
                 resolved, options=DumpExecutionOptions(compile_db=path)
             )
         assert not isinstance(info.value, ValidationError)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("packed_flags", [[], ["-fpack-struct=1"]])
+def test_direct_matches_report_conflict_when_flags_differ(
+    tmp_path, reverse, packed_flags
+):
+    header = tmp_path / "api.h"
+    header.write_text("struct Packet { char tag; int value; };\n")
+    entries = []
+    for name, flags in (("natural.c", []), ("packed.c", packed_flags)):
+        (tmp_path / name).write_text('#include "api.h"\n')
+        entries.append(
+            {
+                "directory": str(tmp_path),
+                "file": name,
+                "arguments": ["clang", *flags, "-c", name],
+            }
+        )
+    if reverse:
+        entries.reverse()
+    db = _write_compile_db(tmp_path, entries)
+    match = match_compile_db(db, (header,))
+    assert match.has_conflicts == bool(packed_flags)
+    assert match.tokens == (tuple(packed_flags) if reverse else ())
+    assert ("conflicting flags" in _announced(db, (header,))) == bool(packed_flags)
+
+    for source_filter, expected in (
+        ("natural.c", ()),
+        ("packed.c", tuple(packed_flags)),
+    ):
+        selected = match_compile_db(db, (header,), source_filter)
+        assert selected.matched
+        assert not selected.has_conflicts
+        assert selected.tokens == expected
+
+
+@pytest.mark.parametrize(
+    ("enabled", "disabled"),
+    [
+        ("-funsigned-char", "-fno-unsigned-char"),
+        ("-fsigned-char", "-fno-signed-char"),
+        ("-mms-bitfields", "-mno-ms-bitfields"),
+        ("-fchar8_t", "-fno-char8_t"),
+        (
+            "-fexperimental-relative-c++-abi-vtables",
+            "-fno-experimental-relative-c++-abi-vtables",
+        ),
+    ],
+)
+def test_abi_switches_replay_order_and_withhold_conflicting_fallback(
+    tmp_path: Path,
+    enabled: str,
+    disabled: str,
+) -> None:
+    history = [enabled, disabled, enabled]
+    entries = [
+        {
+            "directory": str(tmp_path),
+            "file": source,
+            "arguments": ["clang++", *options, "-c", source],
+        }
+        for source, options in [("provider.cpp", history), ("other.cpp", [disabled])]
+    ]
+    (tmp_path / "provider.cpp").write_text('#include "api.h"\n')
+    (tmp_path / "other.cpp").write_text("")
+    header = tmp_path / "api.h"
+    header.write_text("")
+    database = tmp_path / "compile_commands.json"
+    database.write_text(json.dumps(entries))
+    matched = match_compile_db(database, (header,))
+    assert matched.tokens == tuple(history)
+    fallback = match_compile_db(database, ())
+    assert fallback.call_options_omitted
+    assert enabled not in fallback.tokens and disabled not in fallback.tokens

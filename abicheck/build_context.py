@@ -614,6 +614,7 @@ class BuildContext:
     extra_flags: list[str] = field(default_factory=list)
     compile_db_path: Path | None = None
 
+    matching_flag_conflict: bool = field(default=False, kw_only=True)
     call_options_omitted: bool = field(default=False, kw_only=True)
     vector_options_omitted: bool = field(default=False, kw_only=True)
     define_conflicts: dict[str, list[str]] = field(default_factory=dict)
@@ -656,8 +657,12 @@ class BuildContext:
 
     @property
     def has_conflicts(self) -> bool:
-        """Return True if define or standard conflicts were detected."""
-        return bool(self.define_conflicts) or len(self.standard_variants) > 1
+        """Report conflicts among the compilation contexts available for replay."""
+        return (
+            self.matching_flag_conflict
+            or bool(self.define_conflicts)
+            or len(self.standard_variants) > 1
+        )
 
 
 def source_matches_filter(
@@ -1064,20 +1069,14 @@ def build_context_for_header(
 ) -> BuildContext:
     """Find the best TU for a header and derive its build context (ADR-020a).
 
-    Strategy:
-    1. Filter entries by source_filter glob if specified
-    2. Find TUs that include the header (by scanning source files)
-    3. If found, use the first matching TU's flags
-    4. If not found, fall back to union strategy
+    Select the first filtered TU that includes the header and detect
+    differing projected flags among other matches. With no matching TU,
+    use the union fallback.
 
     Args:
         entries: Parsed compile database entries.
         header_path: The public header to match.
-        source_filter: Optional glob pattern to filter source files
-                       (e.g., "src/libfoo/**").
-
-    Returns:
-        BuildContext with flags appropriate for parsing the header.
+        source_filter: Optional glob for source files (e.g., "src/libfoo/**").
     """
     header_resolved = header_path.resolve()
 
@@ -1099,15 +1098,14 @@ def build_context_for_header(
             matching_entries.append(entry)
 
     if matching_entries:
-        if len(matching_entries) > 1:
-            _logger.info(
-                "Header %s included by %d TUs; using first match: %s",
-                header_path.name,
-                len(matching_entries),
-                matching_entries[0].file.name,
-            )
-        entry = matching_entries[0]
+        entry, *alternatives = matching_entries
         ctx = _extract_flags(entry.arguments, entry.directory)
+        tokens = ctx.to_castxml_flags()
+        ctx.matching_flag_conflict = any(
+            _extract_flags(other.arguments, other.directory).to_castxml_flags()
+            != tokens
+            for other in alternatives
+        )
         ctx.compile_db_path = entry.directory / "compile_commands.json"
         return ctx
 
