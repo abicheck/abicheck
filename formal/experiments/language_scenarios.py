@@ -98,9 +98,34 @@ def replay_client_types(cc, cxx, work, reduced):
     return totals
 
 
+def replay_layouts(cc, work, cases, reduced):
+    # Each probe owns its types and balances its packing pragmas.
+    batches = (cases,) if reduced else ((case,) for case in cases)
+    for batch in batches:
+        functions = []
+        calls = []
+        for i, (_, body, _) in enumerate(batch):
+            functions.append(f"static void observe_{i}(void) {{\n{body}\n}}")
+            calls.append(f"observe_{i}();")
+        source = "\n".join(
+            [
+                "int printf(const char*, ...);",
+                *functions,
+                "int main(void) {",
+                *calls,
+                "}",
+            ]
+        )
+        actual = check_source(cc, "c", source, work, execute=True)
+        for (fields, _, expected), line in zip(batch, actual.splitlines(), strict=True):
+            if list(map(int, line.split())) != expected:
+                raise ValueError((fields, line))
+
+
 def replay(cc, cxx, work, reduced):
     totals = replay_client_types(cc, cxx, work, reduced)
-    seen = set()
+    table = TABLE.with_name("language_scenarios_reduced.csv") if reduced else TABLE
+    layouts = []
 
     @cache
     def call(family, ret, api, arg, top):
@@ -166,15 +191,10 @@ def replay(cc, cxx, work, reduced):
         )
         return int(out or 0)
 
-    for family, *fields in csv.reader(TABLE.read_text().splitlines()):
+    for family, *fields in csv.reader(table.read_text().splitlines()):
         if family in ("qual", "callback", "nested"):
             ret, old, new, arg = map(int, fields[:4])
             expected = fields[4]
-            key = (family, ret, expected, old == new)
-            if family == "nested":
-                key += (old // 2 != new // 2, old % 2 != new % 2)
-            if reduced and key in seen:
-                continue
             for top in ("",) if ret else ("", "const", "volatile", "const volatile"):
                 baseline, upgrade = (
                     call(family, ret, old, arg, top),
@@ -191,16 +211,12 @@ def replay(cc, cxx, work, reduced):
                     raise ValueError((fields, top, actual))
         elif family == "overload":
             old, new, receiver, before, after = map(int, fields)
-            key = (family, before, after)
-            if reduced and key in seen:
-                continue
             actual = selected(old, receiver), selected(new, receiver)
             if actual != (before, after):
                 raise ValueError((fields, actual))
         else:
             if platform.machine() != "x86_64" or platform.system() != "Linux":
                 raise RuntimeError("layout witnesses require x86-64 Linux SysV")
-            key = (family, *fields)
             if family == "union":
                 extent, pack, *expected = map(int, fields)
                 source = f"""
@@ -208,34 +224,35 @@ def replay(cc, cxx, work, reduced):
 union U {{ char bytes[{extent}]; unsigned long long wide; }};
 struct E {{ char lead; union U payload; char tail; }};
 #pragma pack(pop)
-int printf(const char*, ...);
-int main(void) {{ printf("%zu %zu %zu %zu %zu", sizeof(union U), _Alignof(union U),
-  __builtin_offsetof(struct E,payload), __builtin_offsetof(struct E,tail),sizeof(struct E)); }}
+printf("%zu %zu %zu %zu %zu\\n", sizeof(union U), _Alignof(union U),
+  __builtin_offsetof(struct E,payload), __builtin_offsetof(struct E,tail),sizeof(struct E));
 """
             elif family == "bits":
                 width, barrier, *expected = map(int, fields)
                 source = f"""
 struct B {{ unsigned a:{width}; {"unsigned :0;" if barrier else ""} unsigned b:1; }};
-int printf(const char*, ...);
-int main(void) {{ struct B b; __builtin_memset(&b,0,sizeof b); b.b=1;
-  for(unsigned i=0;i<sizeof b*8;i++) if(((unsigned char *)&b)[i/8] & (1u<<(i%8)))
-    printf("%u ",i);
-  printf("%zu", sizeof b); }}
+struct B b; __builtin_memset(&b,0,sizeof b); b.b=1;
+for(unsigned i=0;i<sizeof b*8;i++) if(((unsigned char *)&b)[i/8] & (1u<<(i%8)))
+  printf("%u ",i);
+printf("%zu\\n", sizeof b);
 """
             else:
                 raise ValueError(family)
-            actual = check_source(cc, "c", source, work, execute=True)
-            if list(map(int, actual.split())) != expected:
-                raise ValueError((fields, actual))
+            layouts.append((fields, source, expected))
         totals[family] += 1
-        seen.add(key)
-    # Top-level qualifiers on a parameter disappear from the function type.
-    # Redeclare the function under both spellings to test an actual header edit.
+    replay_layouts(cc, work, layouts, reduced)
+    # Each control redeclares its own function with and without top-level
+    # qualifiers, so the positive controls can share one translation unit.
+    controls = []
     for pointee in QUAL:
         for top in QUAL:
-            source = f"void api({pointee}int *); void api({pointee}int *{top});"
-            check_source(cc, "c", source, work)
-            totals["top_level_controls"] += 1
+            name = f"api_{len(controls)}"
+            controls.append(
+                f"void {name}({pointee}int *); void {name}({pointee}int *{top});"
+            )
+    for source in ["\n".join(controls)] if reduced else controls:
+        check_source(cc, "c", source, work)
+    totals["top_level_controls"] = len(controls)
     # Equal-ranked standard conversions from int make the added overload ambiguous.
     for candidates, ambiguous in [("long", False), ("long,unsigned long", True)]:
         methods = " ".join(f"int f({t});" for t in candidates.split(","))

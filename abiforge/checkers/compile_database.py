@@ -18,6 +18,7 @@ def database_snapshot(
     *,
     options: tuple[str, ...] = (),
     build_info: Path | None = None,
+    library_name: str = "lib.so",
 ) -> AbiSnapshot:
     from abicheck.compile_context import CompileContext
     from abicheck.workflows.dump.request import (
@@ -30,7 +31,7 @@ def database_snapshot(
 
     request = DumpRequest(
         input=InputSpec(
-            path=root / "lib.so",
+            path=root / library_name,
             headers=(root / "api.h",),
             version=side,
             build_info=build_info,

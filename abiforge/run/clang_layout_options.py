@@ -12,7 +12,12 @@ from shutil import which
 from typing import TYPE_CHECKING, Any
 
 from abiforge.checkers.abicheck import CHECKER, snapshot
-from abiforge.model.clang_layout_options import PROFILES, Profile
+from abiforge.model.clang_layout_options import (
+    PROFILES,
+    Profile,
+    artifact_schedule,
+    diagnostic_schedule,
+)
 from abiforge.model.compiler_enum_widths import ENUM, WCHAR
 from abiforge.model.compiler_inventory import OptionInventory, option_inventory
 from abiforge.model.compiler_packing import PACK
@@ -223,7 +228,26 @@ def main() -> None:
         action="store_true",
         help="certify the projection excluding compiler diagnostic text",
     )
+    predicted = parser.add_mutually_exclusive_group()
+    predicted.add_argument(
+        "--predicted-artifacts",
+        action="store_true",
+        help="build the modeled artifact representatives without a reference",
+    )
+    predicted.add_argument(
+        "--predicted-diagnostics",
+        action="store_true",
+        help="build the modeled representatives including diagnostic text",
+    )
     args = parser.parse_args()
+    schedule = None
+    mode = None
+    if args.predicted_artifacts:
+        schedule, mode = artifact_schedule(), "predicted-artifacts"
+    if args.predicted_diagnostics:
+        schedule, mode = diagnostic_schedule(), "predicted-diagnostics"
+    if schedule is not None and (args.reference is not None or args.artifacts):
+        parser.error(f"--{mode} cannot be combined with --reference or --artifacts")
     reference = json.loads(args.reference.read_text()) if args.reference else None
     with tempfile.TemporaryDirectory(prefix="abiforge-clang-layout-") as temporary:
         report = replay(
@@ -231,7 +255,10 @@ def main() -> None:
             args.cc,
             reference=reference,
             artifacts_only=args.artifacts,
+            sample=schedule,
         )
+    if mode is not None:
+        report["mode"] = mode
     args.output.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )

@@ -103,6 +103,47 @@ impact for every changed axis. A partial result misses at least one.
 The default scan can warn about an exported declaration hidden by the
 starting feature gates. Both private control pairs require clean results.
 
+
+## Recover header context from a compilation database
+
+The standard-only scan misses 56 cases entirely and detects only part of
+eight. They form 16 classes in six fixtures. [Lean](../formal/lean/AbiLean/ClangRecovery.lean)
+proves that these representatives cover the modeled gaps and are minimal
+for their distinct fixture and effective-option keys. The native replay
+rebuilds six released baselines and 16 replacements, checks their digests
+against the verified reference, and scans the public header with each
+release's compile_commands.json. It recovers the full typed findings
+from the explicit-flags reference for all 16 representatives. The report
+identifies the subjects unavailable to the default scan. The same builds
+also exercise the public `--build-info` path and check that it retains
+the recovered header findings alongside any additional build findings.
+
+    python -m abiforge.run.clang_abi_recovery /tmp/clang-full.json /tmp/clang-recovery.json --cc clang-19
+
+The 64 histories are accounted for via the validated reference projection.
+Recheck the model and replay when the compiler or fixture changes. A binary
+and header alone do not establish the original compilation settings.
+
+## Audit profile refusals with frozen imports
+
+The profile guard refuses 32 histories. Ten representatives suffice for
+their fixture and ordered-profile keys. The audit builds a frozen
+executable for each of the two tested imports in each released library.
+The executable holds an ELF relocation and resolves it at startup.
+All imports resolve against the release. A replacement either satisfies the
+relocation or yields an undefined-symbol diagnostic naming that import.
+The audit does not call the imported functions.
+
+    python -m abiforge.run.clang_abi_refusals /tmp/clang-full.json /tmp/clang-refusals.json --cc clang-19
+
+The [Lean schedule](../formal/lean/AbiLean/ClangRefusals.lean) covers
+all 32 guarded histories. For 28 histories at least one released import
+cannot resolve. Four histories with a cancelled macro setting retain both
+imports. A successful import probe establishes symbol availability for this
+fixture. The L2 profile guard still applies to the comparison.
+
+## Driver inventory and limits
+
 The 32 axes use 64 distinct argument tokens including opposites. Of these,
 47 match literal or parameterized help entries. The existing routing rules
 identify 91 candidate spellings on this installation. The campaign executes

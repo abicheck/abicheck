@@ -1,0 +1,16 @@
+scalar,01,unobserved,4
+scalar,10,unobserved,4
+scalar,11,unobserved,4
+wide,01,unobserved,4
+wide,10,unobserved,4
+wide,11,unobserved,4
+simd,01,unobserved,4
+simd,10,unobserved,4
+simd,11,unobserved,4
+packing,01,unobserved,4
+packing,10,unobserved,4
+packing,11,unobserved,4
+characters,10,unobserved,4
+characters,11,partial,4
+object-model,10,unobserved,4
+object-model,11,partial,4

@@ -22,6 +22,10 @@ from abiforge.model.clang_layout_options import (
     SUPPRESS_UNUSED,
     WCHAR,
     Profile,
+    artifact_key,
+    artifact_schedule,
+    diagnostic_key,
+    diagnostic_schedule,
 )
 from abiforge.run.clang_layout_options import replay
 
@@ -47,6 +51,41 @@ def test_clang_layout_model_keeps_order_and_pragma_interactions() -> None:
         bare = Profile(standard, "-O2", (PACK,))
         assert bare.layouts()["PragmaTwo"] == (6, 2, 0, 2)
         assert bare.layouts()["PragmaDefault"] == (5, 1, 0, 1)
+
+
+def test_predicted_artifact_schedule_matches_lean() -> None:
+    fixture = Path(__file__).parents[1] / "formal/fixtures/clang_layout_options.csv"
+    keys = [artifact_key(profile) for profile in artifact_schedule()]
+    rows = {
+        "refused" if key is None else ",".join(str(int(value)) for value in key)
+        for key in keys
+    }
+    expected = fixture.read_text().splitlines()
+    assert len(keys) == len(rows) == len(expected) == 71
+    assert rows == set(expected)
+    assert set(keys) == {artifact_key(profile) for profile in PROFILES}
+
+
+def test_lean_diagnostic_profiles_cover_declared_domain() -> None:
+    fixture = Path(__file__).parents[1] / "formal/fixtures/clang_layout_diagnostics.tsv"
+    by_name = {profile.name: profile for profile in PROFILES}
+    lean_keys = []
+    for row in fixture.read_text().splitlines()[1:]:
+        name, key_text, order, promoted, invalid = row.split("\t")
+        key = diagnostic_key(by_name[name])
+        artifact, unused, is_promoted, invalid_spelling = key
+        assert key_text == (
+            "refused"
+            if artifact is None
+            else ",".join(str(int(value)) for value in artifact)
+        )
+        assert order == ("".join(str(int(value)) for value in unused) or "-")
+        assert promoted == str(int(is_promoted))
+        assert invalid == (invalid_spelling or "-")
+        lean_keys.append(key)
+    modeled = [diagnostic_key(profile) for profile in diagnostic_schedule()]
+    assert len(lean_keys) == len(set(lean_keys)) == len(modeled) == 130
+    assert set(lean_keys) == set(modeled) == {diagnostic_key(p) for p in PROFILES}
 
 
 def _projection(observation: Any) -> str:
@@ -122,9 +161,36 @@ def test_clang_l2_independent_schedules_preserve_complete_reference(
         full, artifacts, "artifact_profile_to_representative", "artifact_observation"
     )
     assert len(compact["rows"]) == full["certificate"]["minimum_replacements"]
+    # The reference-derived replay independently rebuilt the same choices.
+    schedule = diagnostic_schedule()
+    assert set(compact["rows"]) == {profile.name for profile in schedule}
+    diagnostic_observations = {
+        diagnostic_key(p): _projection(compact["rows"][p.name]["observation"])
+        for p in schedule
+    }
+    assert len(set(diagnostic_observations.values())) == len(schedule) == 130
+    for profile in PROFILES:
+        assert diagnostic_observations[diagnostic_key(profile)] == _projection(
+            full["rows"][profile.name]["observation"]
+        )
     assert (
         len(artifacts["rows"]) == full["certificate"]["minimum_artifact_replacements"]
     )
+    # Validate both directions of the modeled equivalence against native data.
+    predicted = run_schedule("predicted", "--predicted-artifacts")
+    assert predicted["mode"] == "predicted-artifacts"
+    assert set(predicted["rows"]) == {profile.name for profile in artifact_schedule()}
+    by_key = {
+        artifact_key(profile): _projection(
+            predicted["rows"][profile.name]["artifact_observation"]
+        )
+        for profile in artifact_schedule()
+    }
+    assert len(set(by_key.values())) == len(by_key) == 71
+    for profile in PROFILES:
+        assert by_key[artifact_key(profile)] == _projection(
+            full["rows"][profile.name]["artifact_observation"]
+        )
     _assert_layout_observations(full["rows"])
 
 

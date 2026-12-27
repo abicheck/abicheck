@@ -21,7 +21,7 @@
       "abicheck/extract/binary_format.py": "25549887ac2dfc23bb6f56f1afa686262b885e5fdf29d0486b68ab77427d857e",
       "abicheck/extract/binary_identity.py": "6e4f7c0e55443ab906c75d67b5ca11629e2e6fcd59ea0f28976b8eb6651a392b",
       "abicheck/extract/build/__init__.py": "0a36de4fedda1fd90fb5caa7a38235ea10fa497f7f7527afa1bb074334e78d97",
-      "abicheck/extract/build/compile_db_flags.py": "1483c2a77bc41a13a7e53fd70f348fcd662f9760df803859a51fb8bef6183fe2",
+      "abicheck/extract/build/compile_db_flags.py": "2ac9bd865c5fef356f92e6012ab27040a3e5b88566b1ad37a09af84704261cb9",
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "d342c0ac29ae7a3d6903ee1cc3cd23f8b83a715a3bcdff37f953632ef41d46bc",
       "abicheck/extract/builtin_abi.py": "c048016aa9f587b1b1df4eef5cf28b9c4c1b12ddd60059b9b623fe904c093021",
@@ -457,10 +457,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "1a5890d595800451e8591c1d2e7c0d2e596ce1c383913bbd11f8bd39d7a653f3",
+    "fingerprint": "9b373c1ea10fe331602eab54892e610422cc1a8959421a39fcdee8bf4f323f79",
     "generation": 150,
     "pending_release": true,
-    "reason": "canonical type rows, SYCL kernel facts and one spelling of partial specialization arguments, with the facts main records Text is UTF-8 on every host. A header line is counted as the compiler counts it.; functions record the language linkage their header declares (declared_extern_c); Intel -x options, -fast and the _OPENMP macro reach the header parse; processors the parser lacks are substituted.; opaque DWARF enums, GCC va_list parameters and designator orders; the scan records which macros a layout depends on, and option macros reach the parse.; public record layouts are measured under the other setting of a macro and under the options of each source, the headers of several processors are read for the least capable one, and a GNU cross compiler named by the build data gives the target."
+    "reason": "Preserve the ordered Clang ABI switches recovered from compilation databases."
   },
   "resolver": {
     "files": {
