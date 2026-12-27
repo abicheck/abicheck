@@ -31,6 +31,7 @@ import re
 from collections.abc import Sequence
 
 __all__ = [
+    "COMPILER_LAUNCHERS",
     "OPENMP_MACRO",
     "before_features",
     "gnu_target_argv",
@@ -217,7 +218,11 @@ _RUNTIME = "-fopenmp="
 OPENMP_MACRO = "-D_OPENMP="
 
 
-_LAUNCHERS = frozenset({"env", "ccache", "sccache", "distcc", "icecc", "gomacc"})
+#: Compiler caches and distributors that prefix the real compiler in a command.
+COMPILER_LAUNCHERS = frozenset(
+    {"ccache", "sccache", "distcc", "icecc", "icerun", "buildcache", "gomacc"}
+)
+_LAUNCHERS = COMPILER_LAUNCHERS | {"env"}
 #: Options of ``env`` whose next argument is a directory or a name.
 _ENV_OPERANDS = frozenset({"-C", "--chdir", "-u", "--unset"})
 #: ``mpicxx`` holds ``icx`` by accident; ``mpiicpx`` is Intel's wrapper of icpx.

@@ -55,11 +55,13 @@ from abicheck.buildsource.header_compile_context import resolve_header_compile_c
 from abicheck.buildsource.per_file_options import settle_per_file_options
 from abicheck.buildsource.recaptured_options import recaptured
 from abicheck.buildsource.source_extractors.compile_action import parse_gnu_operands
+from abicheck.buildsource.source_extractors.compile_invocation import strip_launchers
 from abicheck.errors import HeaderCompileContextAmbiguousError
 from abicheck.extract import openmp_header, target_cpu
 from abicheck.extract.target_cpu import known_target_cpu
 from abicheck.model.execution_cache import clear_all_caches
 from abicheck.model.intel_options import (
+    COMPILER_LAUNCHERS,
     gnu_target_argv,
     intel_isa_flags,
     openmp_option,
@@ -1081,10 +1083,14 @@ def test_the_static_runtime_of_cl_has_no_operand():
         ["env", "--chdir", "/build"],
         ["env", "-i", "-u", "CC", "A=b"],
         ["env", "--chdir=/build", "ccache"],
+        *([name] for name in sorted(COMPILER_LAUNCHERS)),
+        ["/usr/bin/env", "/opt/buildcache.exe"],
     ],
 )
 def test_a_launcher_does_not_hide_the_compiler(prefix):
     command = ["clang++", "-fopenmp", "-c", "a.cpp"]
+    # Source replay reads the same prefix with its own parser.
+    assert Path(strip_launchers([*prefix, *command])[0]).name == "clang++"
     expected = openmp_parse_flags(command, msvc=False)
     assert expected == ["-D_OPENMP=202011"]
     assert openmp_parse_flags([*prefix, *command], msvc=False) == expected

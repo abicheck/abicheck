@@ -31,6 +31,7 @@ from __future__ import annotations
 import re
 import shlex
 
+from ...model.intel_options import COMPILER_LAUNCHERS
 from ._argv import basename, unredact_home
 from ._argv_shortopts import (
     is_absolute_path_token,
@@ -44,12 +45,9 @@ from ._argv_shortopts import (
 # drivers are CL-mode (they had: ``dpcpp-cl`` and version-suffixed spellings
 # such as ``clang-cl-20`` were known here and not there).
 
-#: Compiler-launcher wrappers that prefix the real compiler in a build action
-#: (``ccache clang++ -c foo.cpp``). The extractor must emulate the real compiler,
-#: not the launcher, which would otherwise run without its compiler operand.
-COMPILER_LAUNCHERS = frozenset(
-    {"ccache", "sccache", "distcc", "icecc", "icerun", "buildcache"}
-)
+# ``COMPILER_LAUNCHERS`` prefix the real compiler in a build action
+# (``ccache clang++ -c foo.cpp``). The extractor must emulate the real compiler,
+# not the launcher, which would otherwise run without its compiler operand.
 #: ccache's own documented per-invocation config-override form —
 #: ``ccache KEY=VALUE ... compiler [compiler options]`` (ccache manual,
 #: "Configuration" section, e.g. ``ccache compiler_check="%compiler%
