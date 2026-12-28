@@ -22,6 +22,7 @@ DIAMOND_ACCESS_CATCH = "declared-diamond-public-path-catch"
 DIAMOND_JOINT_CATCH = "declared-diamond-joint-catch"
 DIAMOND_PRIVATE_CATCH = "declared-diamond-private-path-catch"
 DIAMOND_RANKED_JOINT_CATCH = "declared-diamond-ranked-joint-catch"
+DIAMOND_OUTER_ACCESS_CATCH = "declared-diamond-outer-access-catch"
 CATCH_MODES = (EXPORTED_CATCH, DECLARED_CATCH)
 
 
@@ -158,6 +159,7 @@ class DiamondAxis(StrEnum):
     JOINT = "joint"
     RANKED_ACCESS = "ranked-access"
     RANKED_JOINT = "ranked-joint"
+    OUTER_ACCESS = "outer-access"
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +168,8 @@ class CatchDiamond:
     right_virtual: bool
     left_access: Access = Access.PUBLIC
     right_access: Access = Access.PUBLIC
+    left_outer: Access = Access.PUBLIC
+    right_outer: Access = Access.PUBLIC
 
     @property
     def label(self) -> str:
@@ -179,7 +183,16 @@ class CatchDiamond:
     def access(self) -> tuple[Access, Access]:
         return self.left_access, self.right_access
 
+    @property
+    def outer_access(self) -> tuple[Access, Access]:
+        return self.left_outer, self.right_outer
+
     def edge_values(self, axis: DiamondAxis) -> tuple[int, ...]:
+        if axis == DiamondAxis.OUTER_ACCESS:
+            return tuple(
+                ACCESS_MODES.index(access)
+                for access in (*self.outer_access, *self.access)
+            )
         if axis in {DiamondAxis.RANKED_ACCESS, DiamondAxis.RANKED_JOINT}:
             ranks = tuple(ACCESS_MODES.index(access) for access in self.access)
             return (
@@ -200,7 +213,10 @@ class CatchDiamond:
     @property
     def observes(self) -> tuple[int, int]:
         shared = self.left_virtual and self.right_virtual
-        caught = shared and Access.PUBLIC in self.access
+        caught = shared and any(
+            inner == outer == Access.PUBLIC
+            for inner, outer in zip(self.access, self.outer_access, strict=True)
+        )
         return (17 if caught else 0, int(shared))
 
 
@@ -228,6 +244,15 @@ RANKED_JOINT_DIAMONDS = tuple(
     CatchDiamond(lv, rv, left, right)
     for lv, rv, left, right in product(
         (False, True), (False, True), reversed(ACCESS_MODES), reversed(ACCESS_MODES)
+    )
+)
+OUTER_ACCESS_DIAMONDS = tuple(
+    CatchDiamond(True, True, la, ra, lo, ro)
+    for lo, ro, la, ra in product(
+        reversed(ACCESS_MODES),
+        reversed(ACCESS_MODES),
+        (Access.PROTECTED, Access.PUBLIC),
+        (Access.PROTECTED, Access.PUBLIC),
     )
 )
 
@@ -271,4 +296,14 @@ def ranked_joint_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...
         CatchDiamond(True, True, Access.PRIVATE, Access.PRIVATE),
         CatchDiamond(True, True, Access.PUBLIC, Access.PRIVATE),
     )
+    return tuple(product(layouts, layouts))
+
+
+def outer_access_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:
+    """Preserve both traces and test masking by the outer edge."""
+    hidden = CatchDiamond(
+        True, True, left_outer=Access.PRIVATE, right_outer=Access.PRIVATE
+    )
+    public = CatchDiamond(True, True)
+    layouts = (hidden, public)
     return tuple(product(layouts, layouts))

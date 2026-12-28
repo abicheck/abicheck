@@ -1,0 +1,4 @@
+outer-access-2200:outer-access-2200,true,2,2,0,0,2,2,0,0,0,1,0,1
+outer-access-2200:outer-access-0000,true,2,2,0,0,0,0,0,0,0,1,17,1
+outer-access-0000:outer-access-2200,false,0,0,0,0,2,2,0,0,17,1,0,1
+outer-access-0000:outer-access-0000,true,0,0,0,0,0,0,0,0,17,1,17,1

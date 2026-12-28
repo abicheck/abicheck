@@ -5135,6 +5135,7 @@ python -m abiforge.run.sysv_cxx_exception_diamond --axis access /tmp/cxx-excepti
 python -m abiforge.run.sysv_cxx_exception_diamond --axis joint /tmp/cxx-exception-diamond-joint
 python -m abiforge.run.sysv_cxx_exception_diamond --axis ranked-access /tmp/cxx-exception-diamond-private
 python -m abiforge.run.sysv_cxx_exception_diamond --axis ranked-joint /tmp/cxx-exception-diamond-ranked-joint
+python -m abiforge.run.sysv_cxx_exception_diamond --axis outer-access /tmp/cxx-exception-diamond-outer-access
 ```
 
 [Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves the individual
@@ -5175,8 +5176,18 @@ It covers 36 layouts and 1296 ordered transitions, including 155 losses of the
 old typed handler. Two virtuality bits and two publicness bits decide that loss
 at L2. Nine live comparisons preserve the ordered runtime traces. The minimum
 is 264 stored comparisons when retaining the trace, verdict and exact
-diagnostics. The outer edges remain public and non-virtual. Deeper diamonds,
-non-public outer edges, chained rethrows, and concurrent unloading remain open.
+diagnostics. Its outer edges remain public and non-virtual.
+
+The [outer-access matrix](../formal/lean/AbiLean/SysvCxxDiamondOuterAccess.lean)
+keeps the lower edges virtual, varies `public` and `protected` there, and varies
+all three access specifiers independently on the non-virtual outer edges. A
+typed catch needs an entirely public path to the shared base. Both frontends
+check 36 profiles and 1296 directed edits, with 275 handler losses. Four live
+comparisons preserve the directional traces. Lean proves the minimum of 117
+stored comparisons for the traces and exact diagnostics, distinguishing
+simultaneous narrowings on `Raised` by their base names. Deeper diamonds,
+non-public outer access with mixed virtuality or private lower access, chained
+rethrows, and concurrent unloading remain open.
 
 ### Hidden C contracts with a frozen caller
 

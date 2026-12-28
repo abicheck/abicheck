@@ -22,6 +22,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     EXCEPTION_PINS,
     EXPORTED_CATCH,
     JOINT_DIAMONDS,
+    OUTER_ACCESS_DIAMONDS,
     RANKED_ACCESS_DIAMONDS,
     RANKED_JOINT_DIAMONDS,
     RELEASED,
@@ -304,6 +305,7 @@ _DIAMOND_PLANS = {
     DiamondAxis.VIRTUALITY: ("diamond_catches", CATCH_DIAMONDS),
     DiamondAxis.ACCESS: ("diamond_access_catches", ACCESS_DIAMONDS),
     DiamondAxis.JOINT: ("diamond_joint_catches", JOINT_DIAMONDS),
+    DiamondAxis.OUTER_ACCESS: ("diamond_outer_access_catches", OUTER_ACCESS_DIAMONDS),
     DiamondAxis.RANKED_ACCESS: (
         "diamond_ranked_access_catches",
         RANKED_ACCESS_DIAMONDS,
@@ -330,6 +332,7 @@ def test_cxx_exception_diamond_schedule_matches_lean(axis: DiamondAxis) -> None:
     ]
     losses = {
         DiamondAxis.JOINT: 39,
+        DiamondAxis.OUTER_ACCESS: 275,
         DiamondAxis.RANKED_ACCESS: 20,
         DiamondAxis.RANKED_JOINT: 155,
     }
@@ -380,7 +383,9 @@ def test_frozen_cxx_exception_matrix_diamond(
     else:
         basis = _exception_plan(f"{fixture}_basis")
         assert result["live_pairs"] == [name for name, _, *_ in basis]
-        assert len(basis) == (4 if axis == DiamondAxis.RANKED_ACCESS else 9)
+        assert len(basis) == (
+            4 if axis in {DiamondAxis.RANKED_ACCESS, DiamondAxis.OUTER_ACCESS} else 9
+        )
         assert {tuple(rows[name]["native"]) for name in result["live_pairs"]} == {
             tuple(row["native"]) for row in rows.values()
         }
@@ -388,6 +393,7 @@ def test_frozen_cxx_exception_matrix_diamond(
         stored = result["stored_diagnostics"]
         minimum = {
             DiamondAxis.JOINT: 72,
+            DiamondAxis.OUTER_ACCESS: 117,
             DiamondAxis.RANKED_ACCESS: 26,
             DiamondAxis.RANKED_JOINT: 264,
         }[axis]
@@ -422,7 +428,7 @@ def test_frozen_cxx_exception_matrix_diamond(
             assert not narrowing["handler_lost"]
             assert rows["ranked-access-02:ranked-access-22"]["handler_lost"]
             assert rows["ranked-access-22:ranked-access-20"]["verdict"] == "NO_CHANGE"
-        else:
+        elif axis == DiamondAxis.RANKED_JOINT:
             loss = rows["ranked-joint-1102:ranked-joint-0022"]
             assert loss["handler_lost"]
             assert loss["verdict"] == "BREAKING"
@@ -434,6 +440,27 @@ def test_frozen_cxx_exception_matrix_diamond(
             same = rows["ranked-joint-1122:ranked-joint-1122"]
             assert same["native"] == [0, 1, 0, 1]
             assert same["verdict"] == "NO_CHANGE"
+        else:
+            loss = rows["outer-access-0000:outer-access-2200"]
+            assert loss["handler_lost"] and loss["native"] == [17, 1, 0, 1]
+            assert loss["verdict"] == "API_BREAK"
+            assert [finding[-1] for finding in loss["outer_findings"]] == [
+                "Base class access narrowed: Raised: base Left public → private",
+                "Base class access narrowed: Raised: base Right public → private",
+            ]
+            assert rows["outer-access-2200:outer-access-0000"]["verdict"] == "NO_CHANGE"
+            assert rows["outer-access-0000:outer-access-0210"]["native"] == [
+                17,
+                1,
+                0,
+                1,
+            ]
+            assert rows["outer-access-0000:outer-access-0200"]["native"] == [
+                17,
+                1,
+                17,
+                1,
+            ]
         receipt = f"exception-diamond-{axis.value}-summary.json"
     assert result["binary_controls"] == {
         f"control-{layouts[-1].case_name(axis)}": "UNCONFIRMED",
