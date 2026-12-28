@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Natural SysV records of scalars, unsigned bit-fields and zero-width barriers."""
+"""SysV records of scalars, unsigned bit-fields and zero-width barriers."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ EXPORT = (
 WITNESS = "sysv-bit-field-transport-composition"
 NESTED_EXPORT = EXPORT.with_name("sysv_nested_bit_fields.csv")
 NESTED_WITNESS = "sysv-nested-bit-field-transport"
+PACKED_EXPORT = EXPORT.with_name("sysv_packed_bit_fields.csv")
+PACKED_WITNESS = "sysv-packed-bit-field-transport"
 
 
 @dataclass(frozen=True)
@@ -86,7 +88,10 @@ class Layout:
     @property
     def transport(self) -> Classified:
         slots = (self.size + 7) // 8
-        if slots > 2:
+        if slots > 2 or any(
+            leaf.field.bits is None and leaf.start % (8 * leaf.field.scalar.width)
+            for leaf in self.fields
+        ):
             return Classified(None, slots)
         lanes: dict[int, str] = {}
         for leaf in self.fields:
@@ -100,12 +105,16 @@ def _align_up(size: int, alignment: int) -> int:
     return (size + alignment - 1) // alignment * alignment
 
 
-def layout(items: tuple[Item, ...]) -> Layout:
+def layout(items: tuple[Item, ...], *, packed: bool = False) -> Layout:
     cursor, alignment = 0, 1
     positions: list[PlacedField] = []
     for index, field in enumerate(items):
         name = f"f{index}"
         if isinstance(field, Group):
+            if packed:
+                raise ValueError(
+                    "packed nesting is outside the certified bit-field model"
+                )
             child = layout(field.members)
             cursor = _align_up(cursor, 8 * child.alignment)
             for i in range(field.count):
@@ -119,15 +128,15 @@ def layout(items: tuple[Item, ...]) -> Layout:
             alignment = max(alignment, child.alignment)
             continue
         unit = 8 * field.scalar.width
-        if (
-            field.bits is None
-            or field.bits == 0
-            or (cursor // unit != (cursor + field.width - 1) // unit)
+        if field.bits is None:
+            cursor = _align_up(cursor, 8 if packed else unit)
+        elif field.bits == 0 or (
+            not packed and cursor // unit != (cursor + field.width - 1) // unit
         ):
             cursor = _align_up(cursor, unit)
         positions.append(PlacedField(field, cursor, name))
         cursor += field.width
-        if field.bits != 0:
+        if not packed and field.bits != 0:
             alignment = max(alignment, field.scalar.width)
     if not any(leaf.field.width for leaf in positions):
         raise ValueError("a record must contain a nonempty member")
@@ -170,11 +179,34 @@ NESTED_FIXTURES: dict[str, tuple[Item, ...]] = {
     "deeply-nested": (_INTEGER, Group((Group((_BITS,)), _FLOAT))),
 }
 
+_FULL = Field(Scalar.LONG, 64)
+_TAIL = Field(Scalar.INT, 3)
+PACKED_ALIGNED = (Field(Scalar.LONG, 31), _FLOAT, _TAIL, _BARRIER)
+PACKED_UNALIGNED = (Field(Scalar.LONG, 33), _FLOAT, _TAIL, _BARRIER)
+PACKED_FIXTURES: dict[str, tuple[Item, ...]] = {
+    "mixed-units": (Field(Scalar.BYTE, 7), Field(Scalar.HALF, 10)),
+    "cross-eightbytes": (Field(Scalar.LONG, 61), Field(Scalar.INT, 6)),
+    "integer-float": (_FLOAT, _BITS),
+    "aligned-integer-sse": (_FULL, _DOUBLE),
+    "sse-integer": (_DOUBLE, _BITS),
+    "barrier-tail": (_FLOAT, _BARRIER),
+    "barrier-middle": (_FLOAT, _BARRIER, _FLOAT),
+    "unaligned-float": (_BITS, _FLOAT),
+    "unaligned-double": (_BITS, _DOUBLE),
+    "stack-three": (_FULL, _DOUBLE, _DOUBLE),
+    "stack-four": (_FULL, _DOUBLE, _DOUBLE, _DOUBLE),
+    "aligned-edit": PACKED_ALIGNED,
+    "unaligned-edit": PACKED_UNALIGNED,
+}
+
 
 def certified_fixtures(
-    path: Path = EXPORT, fixtures: Mapping[str, tuple[Item, ...]] = FIXTURES
+    path: Path = EXPORT,
+    fixtures: Mapping[str, tuple[Item, ...]] = FIXTURES,
+    *,
+    packed: bool = False,
 ) -> dict[str, Layout]:
-    layouts = {name: layout(fields) for name, fields in fixtures.items()}
+    layouts = {name: layout(fields, packed=packed) for name, fields in fixtures.items()}
     with path.open(newline="", encoding="utf-8") as stream:
         if list(csv.reader(stream)) != [
             _row(name, record) for name, record in layouts.items()

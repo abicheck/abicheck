@@ -5613,9 +5613,27 @@ it against the changed provider returns 13.
 The 11 nested layouts have eight minimum argument representatives and
 seven minimum result representatives. The compact replay runs 40 argument
 captures and seven results instead of 55 and 11. The full replay still
-checks the layout and bit masks of all 11 fixtures. Signed bit-fields,
-unnamed nonzero fields, packing, and bit-fields in unions are separate
-obligations.
+checks the layout and bit masks of all 11 fixtures.
+
+The [GNU full-record packed model](../formal/lean/AbiLean/SysvPackedBitFields.lean)
+covers flat records of named unsigned bit-fields, ordinary scalars and
+zero-width separators. Lean proves that a named field spanning two
+eightbytes contributes INTEGER to both, that a zero-width field retains
+its base alignment as a separator, and that a misaligned ordinary scalar
+forces a stack argument. The 13
+[layouts](../formal/fixtures/sysv_packed_bit_fields.csv) have ten minimum
+argument representatives and seven minimum result representatives. GCC
+and Clang check the bytes, 65 argument placements and 13 result
+placements per language. The compact replay checks 50 argument placements
+and seven results.
+
+Changing a packed field from 33 to 31 bits moves the following float from
+bit 40 to bit 32 while keeping size 16 and alignment one. Both L2
+frontends report the width, float offset, and parameter transition from
+MEMORY to INTEGER/INTEGER. The released client returns 13, 23 and 13
+against the old, changed and compatible providers. The recompiled client
+returns 13 against the changed provider. Packed nesting, signed and unnamed
+nonzero fields, and bit-fields in unions are separate obligations.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer

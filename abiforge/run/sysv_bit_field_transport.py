@@ -17,6 +17,8 @@ from abiforge.model.sysv_bit_field_transport import (
     NESTED_FIXTURES,
     NEW_WIDTH,
     OLD_WIDTH,
+    PACKED_EXPORT,
+    PACKED_FIXTURES,
     Item,
     Layout,
     certified_basis,
@@ -115,7 +117,7 @@ def _result_case(
 
 
 def _record_source(
-    number: int, item: str, members: str, record: Layout
+    number: int, item: str, definition: str, record: Layout
 ) -> tuple[str, _Lanes, list[str]]:
     checks = [
         f'CHECK(sizeof({item}) == {record.size}, "size");',
@@ -154,7 +156,7 @@ def _record_source(
     }
     code = "\n".join(
         (
-            f"{item} {{ {members} }};",
+            definition,
             *checks,
             f"static {item} value_{number}(void) {{ {item} out = {{0}}; "
             + " ".join(assignments)
@@ -194,14 +196,21 @@ def replay(
     language: str,
     *,
     nested: bool = False,
+    packed: bool = False,
     compact: bool = False,
 ) -> dict[str, object]:
     if language not in {"c17", "c++17"}:
         raise ValueError(f"unsupported language: {language}")
+    if nested and packed:
+        raise ValueError("packed nesting is outside the certified bit-field model")
     root.mkdir()
-    fixtures = NESTED_FIXTURES if nested else FIXTURES
-    path = NESTED_EXPORT if nested else EXPORT
-    layouts = certified_fixtures(path, fixtures)
+    if packed:
+        path, fixtures = PACKED_EXPORT, PACKED_FIXTURES
+    elif nested:
+        path, fixtures = NESTED_EXPORT, NESTED_FIXTURES
+    else:
+        path, fixtures = EXPORT, FIXTURES
+    layouts = certified_fixtures(path, fixtures, packed=packed)
     arguments = returns = set(layouts)
     if compact:
         arguments = set(certified_basis(path.with_stem(f"{path.stem}_basis"), layouts))
@@ -221,10 +230,11 @@ def replay(
         if name not in arguments and name not in returns:
             continue
         layout_count += 1
-        item = f"struct {name.replace('-', '_')}"
-        source, lanes, checks = _record_source(
-            number, item, declare_members(fixtures[name]), record
-        )
+        tag = name.replace("-", "_")
+        item = f"struct {tag}"
+        attribute = "__attribute__((packed)) " if packed else ""
+        definition = f"struct {attribute}{tag} {{ {declare_members(fixtures[name])} }};"
+        source, lanes, checks = _record_source(number, item, definition, record)
         records.append(source)
         group = list(checks)
         if name in arguments:
@@ -447,4 +457,64 @@ def compare_nested_bit_field(
         **receipt,
         "parameter_transport": route,
         "offsets": {"value": [0, 32], "tag": [32, 0]},
+    }
+
+
+def compare_packed_bit_field(
+    root: Path, compiler: str, frontend: str
+) -> dict[str, object]:
+    def provider(width: int, body: str) -> Source:
+        header = (
+            f"struct __attribute__((packed)) Datum {{ unsigned long prefix : {width}; "
+            "float value; unsigned int tail : 3; unsigned long : 0; };\n"
+            "int receive(struct Datum, unsigned long);\n"
+        )
+        code = (
+            '#include "api.h"\n'
+            '_Static_assert(sizeof(struct Datum) == 16 && _Alignof(struct Datum) == 1, "shape");\n'
+            f"int receive(struct Datum item, unsigned long marker) {{ {body} }}\n"
+        )
+        return Source(header, code)
+
+    changed, receipt = _compare_replacement(
+        root,
+        compiler,
+        frontend,
+        provider(33, "return (int)item.value;"),
+        provider(31, "return (int)item.value;"),
+        provider(33, "volatile float keep = item.value; return (int)keep;"),
+        # MEMORY leaves RDI available for the marker. Its high word holds 23.0f.
+        "int main(void) { struct Datum item = {.prefix = 3, .value = 13.0f, .tail = 7}; "
+        "return receive(item, 0x41b8000000000000UL); }\n",
+        [13, 23, 13],
+    )
+    observations = {
+        (
+            finding.kind,
+            finding.symbol,
+            finding.field_name,
+            finding.old_value,
+            finding.new_value,
+        )
+        for finding in changed.findings
+    }
+    expected = {
+        ("FIELD_BITFIELD_CHANGED", "Datum", "prefix", "bits=33", "bits=31"),
+        ("TYPE_FIELD_OFFSET_CHANGED", "Datum", "value", "40", "32"),
+        (
+            "VALUE_ABI_TRAIT_CHANGED",
+            "receive",
+            None,
+            "p0:memory",
+            "p0:regs(INTEGER,INTEGER)",
+        ),
+    }
+    missing = expected.difference(observations)
+    if missing:
+        raise ValueError(f"missing packed bit-field findings {missing}: {changed}")
+    return {
+        **receipt,
+        "parameter_transport": ["p0:memory", "p0:regs(INTEGER,INTEGER)"],
+        "old_new_width": [33, 31],
+        "old_new_offset": [40, 32],
     }

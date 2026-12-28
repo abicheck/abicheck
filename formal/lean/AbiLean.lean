@@ -19,6 +19,7 @@ import AbiLean.SysvCallAllocation
 import AbiLean.SysvAggregateClassification
 import AbiLean.SysvBitFieldTransport
 import AbiLean.SysvNestedBitFields
+import AbiLean.SysvPackedBitFields
 import AbiLean.SysvX87Transport
 import AbiLean.SysvVariadicCursor
 import AbiLean.SysvVectorStack

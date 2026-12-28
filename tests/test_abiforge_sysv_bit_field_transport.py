@@ -15,6 +15,8 @@ from abiforge.model.sysv_bit_field_transport import (
     FIXTURES,
     NESTED_EXPORT,
     NESTED_FIXTURES,
+    PACKED_EXPORT,
+    PACKED_FIXTURES,
     certified_basis,
     certified_fixtures,
 )
@@ -22,16 +24,21 @@ from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.sysv_bit_field_transport import (
     compare_bit_field,
     compare_nested_bit_field,
+    compare_packed_bit_field,
     replay,
 )
 
 
-@pytest.mark.parametrize("nested", [False, True], ids=["flat", "nested"])
-def test_sysv_bit_field_transport_certificate(nested: bool) -> None:
-    path, fixtures = (NESTED_EXPORT, NESTED_FIXTURES) if nested else (EXPORT, FIXTURES)
-    layouts = certified_fixtures(path, fixtures)
+@pytest.mark.parametrize("profile", ["flat", "nested", "packed"])
+def test_sysv_bit_field_transport_certificate(profile: str) -> None:
+    path, fixtures = {
+        "flat": (EXPORT, FIXTURES),
+        "nested": (NESTED_EXPORT, NESTED_FIXTURES),
+        "packed": (PACKED_EXPORT, PACKED_FIXTURES),
+    }[profile]
+    layouts = certified_fixtures(path, fixtures, packed=profile == "packed")
     basis = certified_basis(path.with_stem(f"{path.stem}_basis"), layouts)
-    assert len(basis) == 8
+    assert len(basis) == (10 if profile == "packed" else 8)
     assert {layouts[name].transport for name in basis} == {
         record.transport for record in layouts.values()
     }
@@ -46,7 +53,15 @@ def test_sysv_bit_field_transport_certificate(nested: bool) -> None:
         ("xmm0", "xmm1"),
         None,
     }
-    if nested:
+    if profile == "packed":
+        before, after = layouts["unaligned-edit"], layouts["aligned-edit"]
+        assert (
+            (before.size, before.alignment) == (after.size, after.alignment) == (16, 1)
+        )
+        assert (before.transport.payload, after.transport.payload) == (None, "ii")
+        assert (before.fields[1].start, after.fields[1].start) == (40, 32)
+        assert tuple(layouts["cross-eightbytes"].fields[1].lanes()) == (0, 1)
+    elif profile == "nested":
         before, after = (
             layouts["shifted-integer-integer"],
             layouts["shifted-integer-sse"],
@@ -72,43 +87,53 @@ def test_sysv_bit_field_transport_certificate(nested: bool) -> None:
 @pytest.mark.parametrize(
     ("compiler", "frontend"), (("gcc", "castxml"), ("clang", "clang"))
 )
-@pytest.mark.parametrize("nested", [False, True], ids=["flat", "nested"])
+@pytest.mark.parametrize("profile", ["flat", "nested", "packed"])
 @pytest.mark.skipif(
     not native_glibc_version() or not which("readelf"),
     reason="requires SysV AMD64 glibc and GNU readelf",
 )
 def test_sysv_bit_field_transport_replay(
-    tmp_path: Path, compiler: str, frontend: str, nested: bool
+    tmp_path: Path, compiler: str, frontend: str, profile: str
 ) -> None:
     if not which(compiler) or (frontend == "castxml" and not which("castxml")):
         pytest.skip(f"requires {compiler} and its {frontend} frontend")
+    nested, packed = profile == "nested", profile == "packed"
     captures = [
-        replay(tmp_path / standard, compiler, standard, nested=nested)
+        replay(tmp_path / standard, compiler, standard, nested=nested, packed=packed)
         for standard in ("c17", "c++17")
     ]
+    full = (13, 65, 13) if packed else (11, 55, 11)
     assert [(row["layouts"], row["arguments"], row["results"]) for row in captures] == [
-        (11, 55, 11)
+        full
     ] * 2
-    compare = compare_nested_bit_field if nested else compare_bit_field
+    compare = {
+        "flat": compare_bit_field,
+        "nested": compare_nested_bit_field,
+        "packed": compare_packed_bit_field,
+    }[profile]
     boundary = compare(tmp_path / "boundary", compiler, frontend)
     assert boundary["L2"] == "BREAKING"
     assert boundary["control"] == "NO_CHANGE"
     compact = None
-    if nested:
+    if nested or packed:
         assert boundary["frozen_exits"] == [13, 23, 13]
         assert boundary["recompiled_exit"] == 13
-        assert boundary["findings"] == [
+        assert boundary["findings"] == (
+            ["FIELD_BITFIELD_CHANGED"] if packed else []
+        ) + [
             "TYPE_FIELD_OFFSET_CHANGED",
             "VALUE_ABI_TRAIT_CHANGED",
         ]
         compact = replay(
-            tmp_path / "compact", compiler, "c17", nested=True, compact=True
+            tmp_path / "compact",
+            compiler,
+            "c17",
+            nested=nested,
+            packed=packed,
+            compact=True,
         )
-        assert (compact["layouts"], compact["arguments"], compact["results"]) == (
-            8,
-            40,
-            7,
-        )
+        minimum = (10, 50, 7) if packed else (8, 40, 7)
+        assert (compact["layouts"], compact["arguments"], compact["results"]) == minimum
     else:
         assert boundary["frozen_exits"] == [22, 11, 22]
         assert boundary["recompiled_exit"] == 22
@@ -120,7 +145,7 @@ def test_sysv_bit_field_transport_replay(
         json.dumps(
             {
                 "frontend": frontend,
-                "nested": nested,
+                "profile": profile,
                 "captures": captures,
                 "compact": compact,
                 "boundary": boundary,

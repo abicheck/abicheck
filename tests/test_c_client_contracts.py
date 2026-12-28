@@ -17,6 +17,7 @@ from abiforge.model.sysv_aggregate_classification import (
 )
 from abiforge.model.sysv_bit_field_transport import (
     NESTED_WITNESS as NESTED_BIT_FIELDS,
+    PACKED_WITNESS as PACKED_BIT_FIELDS,
     WITNESS as BIT_FIELD_WITNESS,
 )
 from abiforge.model.sysv_cxx_casts import DECLARED, EXPORTED, HIDDEN
@@ -180,6 +181,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         UNION_WITNESS: "L2",
         BIT_FIELD_WITNESS: "L2",
         NESTED_BIT_FIELDS: "L2",
+        PACKED_BIT_FIELDS: "L2",
         "cxx-declaration": "L2",
         DECLARED: "L2",
         EXPORTED: "L0",
