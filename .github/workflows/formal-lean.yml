@@ -1522,7 +1522,10 @@ jobs:
           python -I -S research/standard-space/protocol-classes/verify.py "$RUNNER_TEMP/protocols/summary.json" --backend "$BACKEND"
       - name: Check the CastXML evidence boundary for variadic protocols
         if: matrix.backend == 'castxml'
-        run: python -m abiforge.run.c_contract_evidence "$RUNNER_TEMP/c-contract-evidence" --backend castxml
+        run: |
+          python -m abiforge.run.c_contract_evidence "$RUNNER_TEMP/c-contract-evidence" --backend castxml
+          python -m abiforge.run.c_contract_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/c-contract-evidence/summary.json" "$RUNNER_TEMP/evidence-floors.json" --backend castxml
       - name: Release diagnostics, hidden contracts, layout switches and upgrades
         env:
           BACKEND: ${{ matrix.backend }}
@@ -1550,6 +1553,7 @@ jobs:
             ${{ runner.temp }}/mechanisms.json
             ${{ runner.temp }}/hidden-contracts/summary.json
             ${{ runner.temp }}/c-contract-evidence/summary.json
+            ${{ runner.temp }}/evidence-floors.json
             ${{ runner.temp }}/protocols/summary.json
             ${{ runner.temp }}/inventory.json
             ${{ runner.temp }}/flags.json
@@ -1639,6 +1643,9 @@ jobs:
         run: |
           python -m abiforge.run.c_contract_evidence "$RUNNER_TEMP/c-contract-evidence" --backend clang
           python -m abiforge.run.c_client_contracts "$RUNNER_TEMP/c-client-contracts"
+          python -m abiforge.run.c_contract_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/c-contract-evidence/summary.json" "$RUNNER_TEMP/evidence-floors.json" \
+            --backend clang --clients "$RUNNER_TEMP/c-client-contracts/summary.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
@@ -1646,6 +1653,7 @@ jobs:
           path: |
             ${{ runner.temp }}/c-contract-evidence/summary.json
             ${{ runner.temp }}/c-client-contracts/summary.json
+            ${{ runner.temp }}/evidence-floors.json
           if-no-files-found: error
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'

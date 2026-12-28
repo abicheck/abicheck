@@ -415,6 +415,17 @@ can identify the cause of a failure before a client runs. The unnamed
 bit-field receipt records the verified argument and result registers, the
 L2 verdict and the frozen-client verdict for the same upgrade.
 
+The Linux campaign verifies 11 inventory entries against native receipts
+in `evidence-floors.json`. The Clang artifact links two declared C/C++
+layout changes to L2, five variadic protocols to an L4 source diagnostic,
+and four behavioral promises to frozen clients. The variadic comparison
+collects the full source profile and attributes the finding to L4. Each
+row includes the compatible control and the incompatible result. The
+CastXML artifact checks the same five variadic protocols and records the observed
+frozen-client boundary for that backend. The inventory count in these
+artifacts describes the full Lean table. The `classes` object contains
+the entries verified by this audit.
+
 The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
 certifies a separate L2 obligation. Signedness changes the interpretation
 of a high-bit payload while its register class, size, alignment and
