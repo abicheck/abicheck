@@ -1,26 +1,22 @@
 {
  "forward_declaration/forward_added": {
-  "digest": "b446d0dfe5d3c855",
+  "digest": "cd16aae592d42278",
   "instances": 9,
-  "measured": [
-   "forward_declaration/forward_added,-,incomplete_struct_added,-,global,-,c++26"
-  ],
   "open": {}
  },
  "forward_declaration/forward_removed": {
-  "digest": "9d0fdfd216a08107",
+  "digest": "ba7ba25b78861fb9",
   "instances": 18,
-  "measured": [
-   "forward_declaration/forward_removed,-,incomplete_class_dropped,-,global,-,c++11"
-  ],
   "open": {}
  },
  "forward_declaration/handle_retargeted": {
-  "digest": "516b164a66c17455",
+  "digest": "88336b70fec70cf2",
   "instances": 9,
-  "measured": [
-   "forward_declaration/handle_retargeted,-,handle_names_other_struct,-,global,-,c++14"
-  ],
+  "open": {}
+ },
+ "forward_declaration/tag_renamed": {
+  "digest": "e3113269aff01b26",
+  "instances": 9,
   "open": {}
  }
 }

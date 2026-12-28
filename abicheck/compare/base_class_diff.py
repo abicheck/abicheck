@@ -26,18 +26,55 @@ task-routing table says new behavior should route away from). Moved here;
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 
 from ..diff_helpers import make_change
 from ..model import Fact, RecordType, resolved_fact_value
 from ..model.availability import FactStatus
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.fact import replace_with_fact_sync
 from ..model.identity import EntityId
 from .fact_comparison import compare_facts
 
+#: Whether two qualified names, one of each release, are one class.
+SameClass = Callable[[str, str], bool]
 
-def diff_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
+
+def _under_old_names(
+    old: RecordType, new: RecordType, one_class: SameClass
+) -> RecordType:
+    """*new* with each base that is a base of *old* under that one's name.
+
+    CastXML states the inline namespace of a class only when a function of the
+    class shows it, so a base can lose it without having changed."""
+    before, after = old.cxx_direct_bases_fact, new.cxx_direct_bases_fact
+    known = dict.fromkeys(base.identity for base in before.value or ())
+    bases = tuple(
+        base
+        if base.identity in known
+        else base._replace(
+            identity=next(
+                (name for name in known if one_class(name, base.identity)),
+                base.identity,
+            )
+        )
+        for base in after.value or ()
+    )
+    if bases == (after.value or ()):
+        return new
+    return replace_with_fact_sync(
+        new, cxx_direct_bases_fact=replace(after, value=bases)
+    )
+
+
+def diff_bases(
+    name: str,
+    t_old: RecordType,
+    t_new: RecordType,
+    one_class: SameClass | None = None,
+) -> list[Change]:
     """``bases``/``virtual_bases`` findings.
 
     Each side's evidence is gated through :func:`~.fact_comparison.
@@ -72,6 +109,8 @@ def diff_bases(name: str, t_old: RecordType, t_new: RecordType) -> list[Change]:
     changes: list[Change] = []
     entity_id = t_old.entity_id or t_new.entity_id
 
+    if one_class is not None:
+        t_new = _under_old_names(t_old, t_new, one_class)
     labels = _base_labels(t_old, t_new)
     old_direct, old_virtual, old_access = _base_facts(t_old, labels)
     new_direct, new_virtual, new_access = _base_facts(t_new, labels)

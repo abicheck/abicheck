@@ -1,134 +1,157 @@
 {
  "template/alias_template_added": {
-  "digest": "7b1db3c31529f3c1",
+  "digest": "897d9da5492bf773",
   "instances": 6,
-  "measured": [
-   "template/alias_template_added,-,tmpl_alias_template_added,-,inline_namespace,-,c++26"
-  ],
+  "open": {}
+ },
+ "template/alias_template_changed": {
+  "digest": "dddc5e01f3a1a376",
+  "instances": 6,
   "open": {}
  },
  "template/alias_template_removed": {
-  "digest": "5b6171ccf4f3c95c",
+  "digest": "2c5836466e7164c0",
   "instances": 6,
-  "measured": [
-   "template/alias_template_removed,-,tmpl_alias_template_removed,-,namespace,-,c++14"
-  ],
   "open": {}
  },
  "template/argument_renamed": {
-  "digest": "b918eac8229b5450",
+  "digest": "0101c4ff7aabecfb",
   "instances": 6,
-  "measured": [
-   "template/argument_renamed,-,tmpl_argument_type_renamed,-,global,-,c++20",
-   "template/argument_renamed,-,tmpl_argument_type_renamed,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "template/class_template_layout_changed": {
-  "digest": "1ae645de4188fee1",
+  "digest": "6b23f6621a78d623",
   "instances": 6,
-  "measured": [
-   "template/class_template_layout_changed,-,tmpl_class_layout_grew,-,global,-,c++20"
-  ],
+  "open": {}
+ },
+ "template/class_template_member_removed": {
+  "digest": "e10c34cffe42315e",
+  "instances": 6,
   "open": {}
  },
  "template/deduction_guide_changed": {
-  "digest": "0236a6266f5c3e7a",
+  "digest": "61f3cb11c97171aa",
   "instances": 4,
-  "measured": [
-   "template/deduction_guide_changed,-,tmpl_deduction_guide_retargeted,-,global,-,c++26"
-  ],
   "open": {}
  },
  "template/default_argument_change": {
-  "digest": "0ed6d39912f8dd01",
+  "digest": "15c6ae56c3ed0892",
   "instances": 6,
-  "measured": [
-   "template/default_argument_change,-,tmpl_class_default_changed,-,global,-,c++20"
-  ],
+  "open": {}
+ },
+ "template/definition_changed": {
+  "digest": "ed795751b9b5d3d0",
+  "instances": 6,
   "open": {}
  },
  "template/extern_template_added": {
-  "digest": "7ccb782c4eb77ac2",
+  "digest": "253d6f5e9e48d053",
   "instances": 6,
-  "measured": [
-   "template/extern_template_added,-,tmpl_instantiation_declared_extern,-,inline_namespace,-,c++17"
-  ],
+  "open": {}
+ },
+ "template/extern_template_removed": {
+  "digest": "70cd91734d75429b",
+  "instances": 6,
   "open": {}
  },
  "template/function_template_overloaded": {
-  "digest": "d0ba6de579416cfc",
+  "digest": "ea41dcac94035fdd",
   "instances": 6,
-  "measured": [
-   "template/function_template_overloaded,-,tmpl_overload_of_other_arity,-,global,-,c++11"
-  ],
   "open": {}
  },
  "template/function_template_signature_changed": {
-  "digest": "a192d96516891fd6",
+  "digest": "c66d0245f7509021",
   "instances": 6,
-  "measured": [
-   "template/function_template_signature_changed,-,tmpl_function_param_added,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "template/instantiation_added": {
-  "digest": "4432089e7b6623cb",
+  "digest": "63fc43fa6498923a",
   "instances": 6,
-  "measured": [
-   "template/instantiation_added,-,tmpl_instantiation_added,-,inline_namespace,-,c++17",
-   "template/instantiation_added,-,tmpl_instantiation_added,-,global,-,c++20"
-  ],
+  "open": {}
+ },
+ "template/instantiation_dropped": {
+  "digest": "e59b12782f450c18",
+  "instances": 6,
+  "open": {}
+ },
+ "template/member_template_added": {
+  "digest": "cb8b8415d66b51f5",
+  "instances": 6,
+  "open": {}
+ },
+ "template/member_template_removed": {
+  "digest": "40d6120c96ffaa82",
+  "instances": 6,
   "open": {}
  },
  "template/param_added_defaulted": {
-  "digest": "ef003a33b45ecb9d",
+  "digest": "0c6ed0d818eca8cd",
   "instances": 6,
-  "measured": [
-   "template/param_added_defaulted,-,tmpl_class_param_added_defaulted,-,global,-,c++11",
-   "template/param_added_defaulted,-,tmpl_class_param_added_defaulted,-,inline_namespace,-,c++17"
-  ],
+  "open": {}
+ },
+ "template/param_added_mandatory": {
+  "digest": "cc6b4b3e976c5966",
+  "instances": 6,
   "open": {}
  },
  "template/param_removed": {
-  "digest": "7ce83e3ed8e5bf2b",
+  "digest": "d8a17c6541fde68b",
   "instances": 6,
-  "measured": [
-   "template/param_removed,-,tmpl_class_param_removed,-,namespace,-,c++23"
-  ],
+  "open": {}
+ },
+ "template/param_retyped": {
+  "digest": "739c078ab2382e9f",
+  "instances": 6,
+  "open": {}
+ },
+ "template/parameter_pack_change": {
+  "digest": "3e74d0a51b372d55",
+  "instances": 6,
   "open": {}
  },
  "template/partial_specialization_added": {
-  "digest": "3d344baa80f741e3",
+  "digest": "1a4f8e73e4599a1a",
   "instances": 6,
-  "measured": [
-   "template/partial_specialization_added,-,tmpl_partial_specialization_added,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  },
  "template/partial_specialization_removed": {
-  "digest": "a2c0987052d52f37",
+  "digest": "dd766f8991b33225",
   "instances": 6,
-  "measured": [
-   "template/partial_specialization_removed,-,tmpl_partial_specialization_removed,-,global,-,c++20"
-  ],
+  "open": {}
+ },
+ "template/specialization_added": {
+  "digest": "9463e61e04253636",
+  "instances": 6,
   "open": {}
  },
  "template/specialization_removed": {
-  "digest": "81c9205cd0fa8ad2",
+  "digest": "e3d57d58a47e2130",
   "instances": 6,
-  "measured": [
-   "template/specialization_removed,-,tmpl_function_specialization_removed,-,global,-,c++11",
-   "template/specialization_removed,-,tmpl_function_specialization_removed,-,inline_namespace,-,c++26"
-  ],
+  "open": {}
+ },
+ "template/static_assert_added": {
+  "digest": "769a1c06f84b8e34",
+  "instances": 6,
+  "open": {}
+ },
+ "template/static_assert_removed": {
+  "digest": "f24068a06b47951c",
+  "instances": 6,
+  "open": {}
+ },
+ "template/template_added": {
+  "digest": "7e2fe74f832bf70d",
+  "instances": 18,
+  "open": {}
+ },
+ "template/template_removed": {
+  "digest": "0dec178ee70a1758",
+  "instances": 6,
   "open": {}
  },
  "template/variable_template_changed": {
-  "digest": "6365e53275e8d39d",
+  "digest": "7111d2f9e11b4340",
   "instances": 4,
-  "measured": [
-   "template/variable_template_changed,-,tmpl_variable_template_changed,-,global,-,c++17"
-  ],
   "open": {}
  }
 }

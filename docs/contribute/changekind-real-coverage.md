@@ -315,7 +315,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `toolchain_flag_drift` | COMPATIBLE | 1 | 0 | 4 |
 | `trivially_copyable_lost` | BREAKING | 0 | 0 | 2 |
 | `type_alignment_changed` | BREAKING | 1 | 0 | 5 |
-| `type_base_changed` | BREAKING | 3 | 0 | 3 |
+| `type_base_changed` | BREAKING | 3 | 0 | 4 |
 | `type_became_abstract` | API_BREAK | 0 | 0 | 2 |
 | `type_became_opaque` | API_BREAK | 1 | 0 | 5 |
 | `type_field_added` | BREAKING | 2 | 0 | 2 |

@@ -1,18 +1,37 @@
 {
- "concept/concept_relaxed": {
-  "digest": "9913f11d64e8034d",
+ "concept/concept_added": {
+  "digest": "5c3ea401b7bc34a4",
   "instances": 3,
-  "measured": [
-   "concept/concept_relaxed,-,constraint_admits_more,-,inline_namespace,-,c++26"
-  ],
+  "open": {}
+ },
+ "concept/concept_relaxed": {
+  "digest": "11dcee53df8d34fb",
+  "instances": 3,
+  "open": {}
+ },
+ "concept/concept_removed": {
+  "digest": "2c1317fd5f610e91",
+  "instances": 3,
   "open": {}
  },
  "concept/concept_tightened": {
-  "digest": "783297d24f76460c",
+  "digest": "da627e698d3173e6",
   "instances": 3,
-  "measured": [
-   "concept/concept_tightened,-,concept_excludes_client_type,-,namespace,-,c++23"
-  ],
+  "open": {}
+ },
+ "concept/constraint_added": {
+  "digest": "e19a0cbb3cd365be",
+  "instances": 3,
+  "open": {}
+ },
+ "concept/member_constraint_added": {
+  "digest": "7b60b95970f716be",
+  "instances": 3,
+  "open": {}
+ },
+ "concept/member_constraint_removed": {
+  "digest": "2f683180d5fa702f",
+  "instances": 3,
   "open": {}
  }
 }

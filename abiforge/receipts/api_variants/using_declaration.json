@@ -1,27 +1,57 @@
 {
  "using_declaration/entity_moved_with_using": {
-  "digest": "b9691a557264244d",
+  "digest": "42008d844b919f5c",
   "instances": 6,
-  "measured": [
-   "using_declaration/entity_moved_with_using,-,class_moved_with_using,-,namespace,-,c++14"
-  ],
+  "open": {}
+ },
+ "using_declaration/inheriting_ctor_removed": {
+  "digest": "6eefa63e83b50ced",
+  "instances": 6,
   "open": {}
  },
  "using_declaration/namespace_alias_added": {
-  "digest": "c40afcaf6ec3225c",
+  "digest": "a34b16f8a1df2fa5",
   "instances": 6,
-  "measured": [
-   "using_declaration/namespace_alias_added,-,namespace_alias_gained,-,namespace,-,c++14",
-   "using_declaration/namespace_alias_added,-,namespace_alias_gained,-,global,-,c++20"
-  ],
+  "open": {}
+ },
+ "using_declaration/namespace_alias_removed": {
+  "digest": "683b87555c6371f5",
+  "instances": 6,
+  "open": {}
+ },
+ "using_declaration/namespace_alias_retargeted": {
+  "digest": "413ecefbd5262ed9",
+  "instances": 6,
   "open": {}
  },
  "using_declaration/using_added": {
-  "digest": "cdfe219dc71725e7",
+  "digest": "c237fd0afe691489",
   "instances": 6,
-  "measured": [
-   "using_declaration/using_added,-,namespace_using_gained,-,namespace,-,c++14"
-  ],
+  "open": {}
+ },
+ "using_declaration/using_directive_added": {
+  "digest": "964c7aa12c7298c0",
+  "instances": 6,
+  "open": {}
+ },
+ "using_declaration/using_directive_removed": {
+  "digest": "0ff7e8a5d784b323",
+  "instances": 6,
+  "open": {}
+ },
+ "using_declaration/using_enum_added": {
+  "digest": "797f5690723640cd",
+  "instances": 3,
+  "open": {}
+ },
+ "using_declaration/using_enum_removed": {
+  "digest": "dcab5e01c8d474ee",
+  "instances": 3,
+  "open": {}
+ },
+ "using_declaration/using_removed": {
+  "digest": "788a231c2b7a3a01",
+  "instances": 6,
   "open": {}
  }
 }

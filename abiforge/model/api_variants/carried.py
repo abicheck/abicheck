@@ -8,6 +8,7 @@ module puts them into a scope and leaves their text alone.
 
 from __future__ import annotations
 
+import re
 from functools import cache
 
 from abiforge.model.api_basis import FAMILIES, ApiEdit, Family
@@ -55,6 +56,12 @@ def _split(text: str) -> tuple[str, str]:
     return "\n".join(found), "\n".join(rest)
 
 
+def _befriended(header: str, client: str) -> bool:
+    """Whether the client defines a class the header names as a friend."""
+    friends = re.findall(r"\bfriend class (\w+);", header)
+    return any(re.search(rf"\bclass {name} \{{", client) for name in friends)
+
+
 def carried_pair(inst: Instance) -> Pair:
     family, edit = basis()[inst.cls]
     fixture = family.fixtures[edit.fixture]
@@ -70,6 +77,9 @@ def carried_pair(inst: Instance) -> Pair:
     source = fixture.source if edit.source is None else edit.source
     using = f"using namespace {inst.scope.path[:-2]};\n" if inst.scope.path else ""
     top, decls = _split(fixture.client_decl)
+    if _befriended(fixture.header, decls):
+        # A friend is a class of the scope that befriends it ([namespace.memdef]/3).
+        decls = inst.scope.wrap(decls)
 
     def beside(text: str | None) -> tuple[tuple[str, str], ...]:
         """The fixture's second header; ``""``: this release has none."""

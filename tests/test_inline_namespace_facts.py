@@ -153,6 +153,12 @@ EDITS = {
         "struct Cell { Cell(int v); Cell &operator=(const Cell &o); int v; };"
         " int read(Cell c);",
     ),
+    "const_member_of_a_base": (
+        "struct Base { int a; char m; }; struct Next : Base { int tail; };"
+        " Next *make();",
+        "struct Base { int a; const char m; }; struct Next : Base { int tail; };"
+        " Next *make();",
+    ),
     "destructor": (
         "struct Cell { Cell(int v); int v; }; Cell *make();",
         "struct Cell { Cell(int v); ~Cell(); int v; }; Cell *make();",

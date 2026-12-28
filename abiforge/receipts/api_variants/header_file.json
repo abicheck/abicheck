@@ -1,0 +1,27 @@
+{
+ "header_file/declaration_became_conditional": {
+  "digest": "f1613e6f86903ebb",
+  "instances": 6,
+  "open": {}
+ },
+ "header_file/header_added": {
+  "digest": "965b6eb4e36e77b0",
+  "instances": 9,
+  "open": {}
+ },
+ "header_file/header_removed": {
+  "digest": "84315742763db8de",
+  "instances": 9,
+  "open": {}
+ },
+ "header_file/include_added": {
+  "digest": "1a0206d91ff36a68",
+  "instances": 9,
+  "open": {}
+ },
+ "header_file/include_removed": {
+  "digest": "f50d6ffd7dca5b04",
+  "instances": 9,
+  "open": {}
+ }
+}

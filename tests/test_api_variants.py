@@ -178,14 +178,14 @@ def test_a_listed_cause_still_has_an_open_instance() -> None:
     cells = [
         Instance.parse(k) for c in goal.classes() for k in variant_goal.open_cells(c)
     ]
-    for cause in variant_goal.CAUSES:
-        assert any(cause.explains(i) for i in cells), cause.reason
+    seen = {variant_goal.cause_of(i) for i in cells}
+    assert {cause.reason for cause in variant_goal.CAUSES} == seen
 
 
 #: The weighted share of the scheduled instances each track covers. A share
 #: may only rise. The checker's was 0.093 until the survey grew from 63 to 198
 #: libraries: that added 32 classes and 4,026 instances, none of them measured.
-FLOOR = {"generator": 0.903, "lean": 0.903, "checker": 0.087}
+FLOOR = {"generator": 0.903, "lean": 0.903, "checker": 0.902}
 
 
 @pytest.mark.parametrize("track", variant_goal.TRACKS)
@@ -270,6 +270,33 @@ def test_an_instance_is_what_lean_and_the_checker_say(key: str) -> None:
     if set(row.values()) == {"unavailable"}:
         pytest.skip(f"No compiler here has {inst.std}")
     assert variant_goal.why_not(inst, variant_goal.computed()[key], row) == ""
+
+
+def _first_open(cause: variant_goal.Cause) -> str:
+    return next(
+        key
+        for cls in cause.classes
+        for key in variant_goal.open_cells(cls)
+        if variant_goal.cause_of(Instance.parse(key)) == cause.reason
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.known_gap_canary
+@LINUX_ONLY
+@pytest.mark.parametrize("cause", variant_goal.CAUSES, ids=lambda c: c.classes[0])
+def test_an_open_instance_is_still_graded_so(cause: variant_goal.Cause) -> None:
+    """When this fails, measure the classes of the cause again and remove it."""
+    from abiforge.run import api_variants
+
+    if not all(map(shutil.which, ("g++", "clang++", "castxml"))):
+        pytest.skip("Requires g++, clang++ and castxml")
+    key = _first_open(cause)
+    inst = Instance.parse(key)
+    row = api_variants.measure(inst)
+    # The recorded answer, not just any: a pair that no longer builds is no gap.
+    graded = variant_goal.why_not(inst, variant_goal.computed()[key], row)
+    assert graded == variant_goal.open_cells(inst.cls)[key]
 
 
 @LINUX_ONLY

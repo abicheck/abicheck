@@ -1,0 +1,17 @@
+{
+ "coroutine/awaiter_changed": {
+  "digest": "e71ba619cfbbd0db",
+  "instances": 3,
+  "open": {}
+ },
+ "coroutine/promise_interface_changed": {
+  "digest": "8f09ab5ce5056735",
+  "instances": 3,
+  "open": {}
+ },
+ "coroutine/promise_layout_changed": {
+  "digest": "27e167726e6654bf",
+  "instances": 3,
+  "open": {}
+ }
+}
