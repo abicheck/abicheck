@@ -49,8 +49,10 @@ more, with their seconds), unit tests included. A recorded test that takes over
 30 s is cut further, to 10 s for each pull request, in at most 24 parts. A test
 file the pull
 request changes runs whole, as do the call-count budgets. Unit tests run unsliced
-on every push to `main`, integration and slow tests every night, so a failure on
-`main` there can come from any pull request of that day. To
+on every push to `main`. The scheduled integration runs take turns too: a long or
+slow list completes over the six nights (`day/2`), its full matrix over four
+Sundays (`week/4`). So a failure on `main` there can come from any pull request
+of that week. To
 reproduce a pull request's run, set `ABICHECK_TEST_MATRIX` and the slice.
 
 `ABICHECK_WARM_CLI=1` also runs each `abicheck_command(...)` as a fork of one

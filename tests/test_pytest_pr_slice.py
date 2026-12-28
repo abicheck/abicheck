@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -137,9 +138,56 @@ def test_the_environment_names_the_part() -> None:
     parts = [pr_slice.parse({pr_slice.ENV: f"{n}/3"}) for n in (2418, 2419, 2420)]
     assert parts == [(2418, 3), (2419, 3), (2420, 3)]
     assert len({frozenset(_kept(number)) for number, _ in parts}) == 3
-    for bad in ("2418", "/3", "a/3", "3/0", "-1/3"):
+    for bad in ("2418", "/3", "a/3", "3/0", "-1/3", "day", "week/0", "month/2"):
         with pytest.raises(ValueError, match=pr_slice.ENV):
             pr_slice.parse({pr_slice.ENV: bad})
+
+
+@pytest.mark.parametrize("start", [date(2026, 12, 27), date(2027, 2, 28)])
+def test_the_scheduled_runs_take_every_part(start: date) -> None:
+    """*start* is a Sunday: the six nights after it, or four of it, run all."""
+
+    def kept(spec: str, day: date) -> set[str]:
+        number, parts = pr_slice.parse({pr_slice.ENV: spec}, day) or (0, 0)
+        most = pr_slice.PERIODS[spec.partition("/")[0]][1]
+        return ALL - pr_slice.leave_out(ITEMS, number, parts, slow=SLOW, most=most)
+
+    nights = [kept("day/2", start + timedelta(days=n)) for n in range(1, 7)]
+    assert set().union(*nights) == ALL and max(map(len, nights)) < len(ALL)
+    weeks = [kept("week/4", start + timedelta(weeks=n)) for n in range(4)]
+    assert set().union(*weeks) == ALL and max(map(len, weeks)) < len(ALL)
+    # A whole week takes one part.
+    assert {
+        pr_slice.parse({pr_slice.ENV: "week/4"}, date(2026, 12, 27) + timedelta(days=n))
+        for n in range(7)
+    } == {pr_slice.parse({pr_slice.ENV: "week/4"}, date(2026, 12, 27))}
+
+
+def test_the_weekly_part_keeps_the_tier_that_its_floor_judges(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    corpus = [
+        item
+        for file in pr_slice.WEEKLY_KEPT
+        for item in _list(f"{file}::test_cell", 40, "integration")
+    ]
+    left = {
+        spec: pr_slice.deselect(corpus, {pr_slice.ENV: spec})
+        for spec in ("week/4", "day/2", "2418/3")
+    }
+    assert not left["week/4"] and left["day/2"] and left["2418/3"]
+    # They are the integration modules that write the tier's records, one of them
+    # through the check it imports from another.
+    record = re.compile(
+        r'make_record\(\s*"pr"|check_cell\([^)]*"pr"\)|_assert_edit_ground_truth\('
+    )
+    writers = set()
+    for path in (REPO_ROOT / "tests").glob("test_*.py"):
+        text = read_repo_text(path)
+        if path.name != Path(__file__).name and "mark.integration" in text:
+            if record.search(text):
+                writers.add(f"tests/{path.name}")
+    assert writers == set(pr_slice.WEEKLY_KEPT)
 
 
 def test_the_slow_list_names_tests_of_this_repository() -> None:
@@ -177,14 +225,17 @@ def test_only_an_ordinary_pull_request_is_sliced(name: str) -> None:
     assert "github.event_name == 'pull_request' &&" in value
     assert "!contains(" in value and "'ci:full'" in value
     assert value.endswith("|| '' }}")
+    nights = "|| github.event.schedule == '37 2 * * 1-6' && 'day/2' "
+    weeks = "|| github.event.schedule == '37 2 * * 0' && 'week/4' "
+    assert (nights + weeks in value) == (name == "integration.yml")
     assert f"format('{{0}}/{pr_slice.PULL_REQUEST_PARTS}'," in value
-    # Each sliced lane also runs unsliced on a schedule.
+    # Each sliced lane also runs on a schedule, in turns that complete it.
     assert doc.get("on", doc.get(True))["schedule"]
     text = read_repo_text(REPO_ROOT / ".github/workflows" / name)
     assert "ABICHECK_TEST_CHANGED=" in text
 
 
-def test_the_linux_integration_lane_and_its_floor_run_nightly() -> None:
+def test_the_linux_integration_lane_runs_nightly_and_its_floor_weekly() -> None:
     jobs = _workflow("integration.yml")["jobs"]
     assert jobs["integration"]["if"] == UNLESS_CLOSED
     floor = next(
@@ -193,7 +244,8 @@ def test_the_linux_integration_lane_and_its_floor_run_nightly() -> None:
         if "--check-floor" in step.get("run", "")
     )
     assert "floor=(--check-floor pr)" in floor
-    assert 'if [ -n "${ABICHECK_TEST_SLICE:-}" ]' in floor
+    # Judged on the parts that hold the whole tier.
+    assert "'' | week/*) ;;" in floor and "*) floor=() ;;" in floor
 
 
 def _witnesses(out: Path, slice_: str, changed: str) -> dict[str, str]:

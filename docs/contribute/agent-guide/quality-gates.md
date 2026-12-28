@@ -510,12 +510,13 @@ The required lanes pin every external tool to a version CI installs today, so a
 new release of a tool abicheck parses output from is first noticed by a field
 report. The canary workflow runs the `integration` marker suite (the same
 `scripts/verify.py --profile full --only integration` step `integration.yml`
-runs) against the **newest** release of one tool at a time:
+runs, with the sparse matrix and a quarter of the long lists a week) against the
+**newest** release of one tool at a time:
 
 | Leg | Newest tool under test | Runner | Baseline for the other tools |
 |---|---|---|---|
-| `castxml` | Newest CastXML Superbuild release, resolved from the GitHub API (authenticated with `github.token`) and verified by the asset's reported SHA-256 digest; an asset with no `digest`, or a non-`sha256` one, fails the leg with its own error | `ubuntu-24.04`, 4 shards | runner's default GCC; no pinned castxml needed |
-| `gcc` | Newest GCC release on conda-forge (`gcc`/`gxx`, checked against conda-forge's index), installed with the pinned micromamba `setup_dev_env.sh` uses | `ubuntu-24.04`, 4 shards | pinned castxml via `setup-castxml` |
+| `castxml` | Newest CastXML Superbuild release, resolved from the GitHub API (authenticated with `github.token`) and verified by the asset's reported SHA-256 digest; an asset with no `digest`, or a non-`sha256` one, fails the leg with its own error | `ubuntu-24.04`, 2 shards | runner's default GCC; no pinned castxml needed |
+| `gcc` | Newest GCC release on conda-forge (`gcc`/`gxx`, checked against conda-forge's index), installed with the pinned micromamba `setup_dev_env.sh` uses | `ubuntu-24.04`, 2 shards | pinned castxml via `setup-castxml` |
 | `xcode` | Newest *released* Xcode installed on the runner (`sort -V` over `/Applications/Xcode_<ver>.app`; `_beta` and `_Release_Candidate` bundles excluded) and its Apple clang | `macos-26`, the newest GA label (named explicitly, not `macos-latest`) | the conda-forge castxml 0.8.0 build `integration.yml` pins |
 
 Each leg changes one tool, so a red leg points at that tool. The step summary

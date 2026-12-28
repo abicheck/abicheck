@@ -10,8 +10,12 @@ helper under test.
 
 from __future__ import annotations
 
+import itertools
 import json
+import os
+import sys
 from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -791,7 +795,7 @@ _WF = "edit-corpus-tiers.yml"
 def test_the_workflow_schedules_both_tiers_with_minimal_permissions() -> None:
     wf = load_workflow(_WF)
     on = wf[True] if True in wf else wf["on"]
-    assert {c["cron"] for c in on["schedule"]} == {"17 3 * * *", "43 5 * * 0"}
+    assert {c["cron"] for c in on["schedule"]} == {"17 3 * * 1-6", "43 5 * * 0"}
     assert {"toolchains", "consumer_toolchains", "tier", "seed"} <= set(
         on["workflow_dispatch"]["inputs"]
     )
@@ -863,11 +867,63 @@ def test_the_plan_step_installs_each_requested_versioned_toolchain(
         norm[toolchains],
         norm[consumers],
     )
-    # Exactly the five records, whatever the inputs.
-    assert len(res.output_lines) == 5  # type: ignore[attr-defined]
+    # Exactly the eight records, whatever the inputs.
+    assert len(res.output_lines) == 8  # type: ignore[attr-defined]
     # Every name the step accepts, the harness accepts too.
     parse_selection(toolchains)
     parse_selection(consumers)
+
+
+def _scheduled(tmp_path: Path, day: date, cron: str) -> dict[str, str]:
+    """The plan of the run that *cron* starts on *day*."""
+    fake = tmp_path / f"{day}"
+    fake.mkdir()
+    noon = int(datetime(day.year, day.month, day.day, 12, tzinfo=UTC).timestamp())
+    answers = {"%s": noon, "%u": day.isoweekday(), "%j": day.strftime("%j")}
+    cases = "".join(f"'-u +{ask}') echo {say} ;; " for ask, say in answers.items())
+    (fake / "date").write_text(f'#!/bin/sh\ncase "$*" in {cases}*) exit 9 ;; esac\n')
+    (fake / "date").chmod(0o755)
+    path = f"{fake}{os.pathsep}{os.environ['PATH']}"
+    res = _plan(
+        fake, EVENT_NAME="schedule", EVENT_SCHEDULE=cron, INPUT_SEED="", PATH=path
+    )
+    assert res.returncode == 0, res.stderr  # type: ignore[attr-defined]
+    return res.outputs  # type: ignore[attr-defined]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script stands for date")
+@pytest.mark.parametrize("start", [date(2026, 12, 21), date(2027, 1, 4)])
+def test_the_schedule_takes_every_shard_in_turn(tmp_path: Path, start: date) -> None:
+    """Two weekday nights run the whole nightly tier and four Sundays the weekly
+    one; only a run of every shard, on Saturday, is held to the floor."""
+    nights = [
+        _scheduled(tmp_path, start + timedelta(days=n), "17 3 * * 1-6")
+        for n in range(6)
+    ]
+    shards = [set(json.loads(night["shards"])) for night in nights]
+    assert {night["total"] for night in nights} == {"4"}
+    for one, two in itertools.pairwise(shards[:5]):
+        assert len(one) == len(two) == 2 and one | two == {1, 2, 3, 4}
+    assert shards[5] == {1, 2, 3, 4}
+    assert [night["whole"] for night in nights] == ["false"] * 5 + ["true"]
+
+    sundays = [
+        _scheduled(tmp_path, start + timedelta(days=6 + 7 * n), "43 5 * * 0")
+        for n in range(4)
+    ]
+    assert {(w["tier"], w["total"], w["whole"]) for w in sundays} == {
+        ("weekly", "12", "false")
+    }
+    parts = [json.loads(sunday["shards"]) for sunday in sundays]
+    assert sorted(sum(parts, [])) == list(range(1, 13))
+    assert {len(part) for part in parts} == {3}
+
+
+@pytest.mark.parametrize(("tier", "total"), [("nightly", 4), ("weekly", 12)])
+def test_a_dispatch_runs_every_shard(tmp_path: Path, tier: str, total: int) -> None:
+    out = _plan(tmp_path, INPUT_TIER=tier).outputs  # type: ignore[attr-defined]
+    assert json.loads(out["shards"]) == list(range(1, total + 1))
+    assert (out["total"], out["whole"]) == (str(total), "true")
 
 
 @pytest.mark.parametrize(

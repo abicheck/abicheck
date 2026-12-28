@@ -12,11 +12,13 @@ name: Edit corpus tiers
 # - nightly: a seeded pairwise covering array over every axis, the consumer
 #   toolchain/standard/flags included (ABICHECK_EDIT_CORPUS_SEED: the UTC day
 #   of the year, so successive nights draw different arrays; a dispatch can
-#   pin it).
+#   pin it). Monday to Friday take half of it in turn; Saturday runs it whole
+#   and holds the coverage floor.
 # - weekly: every operator under the newest toolchain of each family, -m32,
 #   the newest standards, -fabi-version, _GLIBCXX_USE_CXX11_ABI=0, and each
 #   library build checked against the full consumer cross (every consumer
-#   toolchain at the build's, the oldest and the newest standard).
+#   toolchain at the build's, the oldest and the newest standard). A Sunday runs
+#   a quarter of the cells, so four weeks run them all.
 #
 # Build vs consumer toolchains: a library pair is built once by a BUILD
 # toolchain and checked against every CONSUMER toolchain's client programs.
@@ -39,9 +41,9 @@ name: Edit corpus tiers
 # permission, and only issues: write.
 on:
   schedule:
-    # 03:17 UTC daily (nightly) and 05:43 UTC Sunday (weekly): outside the
+    # 03:17 UTC Monday to Saturday (nightly) and 05:43 UTC Sunday (weekly): outside the
     # 06:00-09:00 PT busy window and off the hour.
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * 1-6"
     - cron: "43 5 * * 0"
   workflow_dispatch:
     inputs:
@@ -87,6 +89,9 @@ jobs:
       toolchains: ${{ steps.plan.outputs.toolchains }}
       consumer_toolchains: ${{ steps.plan.outputs.consumer_toolchains }}
       packages: ${{ steps.plan.outputs.packages }}
+      shards: ${{ steps.plan.outputs.shards }}
+      total: ${{ steps.plan.outputs.total }}
+      whole: ${{ steps.plan.outputs.whole }}
     env:
       EVENT_NAME: ${{ github.event_name }}
       EVENT_SCHEDULE: ${{ github.event.schedule }}
@@ -107,6 +112,22 @@ jobs:
             tier=nightly
           fi
           case "$tier" in nightly|weekly) ;; *) echo "::error::unknown tier '$tier'"; exit 1 ;; esac
+          # Each shard takes every TOTALth cell (abiforge/run/tiers.py). A schedule
+          # starts some of the shards and the next one the others; a dispatch
+          # starts them all.
+          total=4; step=1; turn=0
+          day=$(( $(date -u +%s) / 86400 ))
+          if [ "$tier" = weekly ]; then total=12; fi
+          if [ "$EVENT_NAME" = schedule ]; then
+            if [ "$tier" = weekly ]; then
+              step=4; turn=$(( day / 7 % step ))
+            elif [ "$(date -u +%u)" != 6 ]; then
+              step=2; turn=$(( day % step ))
+            fi
+          fi
+          shards="$(seq -s, $(( turn + 1 )) "$step" "$total")"
+          whole=false
+          if [ "$step" -eq 1 ]; then whole=true; fi
           seed="${INPUT_SEED:-}"
           if [ -z "$seed" ]; then seed="$((10#$(date -u +%j)))"; fi
           case "$seed" in *[!0-9]*) echo "::error::seed must be digits, got '$seed'"; exit 1 ;; esac
@@ -150,24 +171,27 @@ jobs:
             echo "toolchains=$toolchains"
             echo "consumer_toolchains=$consumers"
             echo "packages=$packages"
+            echo "shards=[${shards%,}]"
+            echo "total=$total"
+            echo "whole=$whole"
           } >> "$GITHUB_OUTPUT"
-          echo "tier=$tier seed=$seed toolchains='$toolchains' consumers='$consumers'"
+          echo "tier=$tier seed=$seed shards=$shards/$total toolchains='$toolchains' consumers='$consumers'"
 
   corpus:
-    name: corpus (shard ${{ matrix.shard }}/4)
+    name: corpus (shard ${{ matrix.shard }}/${{ needs.plan.outputs.total }})
     needs: plan
     runs-on: ubuntu-24.04
-    # Weekly is ~4x the nightly cell count; four shards keep each well inside.
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ needs.plan.outputs.total }}
       ABICHECK_EDIT_CORPUS_TIER: ${{ needs.plan.outputs.tier }}
       ABICHECK_EDIT_CORPUS_SEED: ${{ needs.plan.outputs.seed }}
-      ABICHECK_EDIT_CORPUS_SHARD: ${{ matrix.shard }}/4
+      ABICHECK_EDIT_CORPUS_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.total }}
       ABICHECK_EDIT_CORPUS_TOOLCHAIN: ${{ needs.plan.outputs.toolchains }}
       ABICHECK_EDIT_CORPUS_CONSUMER_TOOLCHAIN: ${{ needs.plan.outputs.consumer_toolchains }}
     steps:
@@ -233,7 +257,7 @@ jobs:
         run: |
           n=$(find results/cells -name '*.txt' | wc -l)
           {
-            echo "### Edit corpus ${ABICHECK_EDIT_CORPUS_TIER:-?} shard ${SHARD}/4 (seed ${ABICHECK_EDIT_CORPUS_SEED:-?})"
+            echo "### Edit corpus ${ABICHECK_EDIT_CORPUS_TIER:-?} shard ${SHARD}/${SHARDS} (seed ${ABICHECK_EDIT_CORPUS_SEED:-?})"
             echo "Unrecorded mismatches: $n (minimized cells in the artifact)."
             echo
             python -m abiforge.run.report results || echo "(no pair report)"
@@ -241,7 +265,7 @@ jobs:
           if [ -d results/coverage ]; then
             # Reported only: the floor is checked on the merged run (report job).
             python -m abiforge.coverage report results/coverage \
-              --title "Coverage, shard ${SHARD}/4" \
+              --title "Coverage, shard ${SHARD}/${SHARDS}" \
               --summary "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -309,19 +333,20 @@ jobs:
 
       - name: Coverage
         # The whole tier's ChangeKind and language-space coverage, every
-        # shard's records merged. When every shard finished it is held to the
+        # shard's records merged. When every shard ran and finished it is held to the
         # tier's verified floor in abiforge/coverage_ledger.json (only
         # `pr` has one today; `report DIR --raise-floor TIER` adds one) and a
         # covered point the space model calls infeasible fails it.
         env:
           TIER: ${{ needs.plan.outputs.tier }}
+          WHOLE: ${{ needs.plan.outputs.whole }}
           CORPUS_RESULT: ${{ needs.corpus.result }}
         run: |
           set -euo pipefail
           if [ ! -d results/coverage ]; then echo "::error::no shard uploaded coverage records"; exit 1; fi
           # Only a run in which every shard finished can be held to the floor.
           check=()
-          case "$CORPUS_RESULT" in success|failure) check=(--check-floor "$TIER") ;; esac
+          case "$WHOLE-$CORPUS_RESULT" in true-success|true-failure) check=(--check-floor "$TIER") ;; esac
           python -m abiforge.coverage report results/coverage \
             --title "Edit corpus ${TIER} coverage (${CORPUS_RESULT})" \
             --summary "$GITHUB_STEP_SUMMARY" \

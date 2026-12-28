@@ -24,9 +24,10 @@ name: Integration
 #     (verify.py's `integration-platform` step);
 #     Of a long or slow list of cells each pull request takes a third or less,
 #     by its number and the list's recorded cost (tests/pytest_pr_slice.py);
-#   * nightly: the same subset of the whole lane, on Linux and Windows, with no
-#     part left out;
-#   * weekly, on dispatch, and on a PR labelled `ci:full`: every cell.
+#   * nightly: the same subset of the whole lane, on Linux and Windows. The long
+#     and slow lists take turns over the six nights;
+#   * weekly: every cell, a quarter of each long list at a time;
+#   * on dispatch, and on a PR labelled `ci:full`: every cell.
 # Nothing runs on a push to main: the pull request already tested the merge
 # commit, and the next one catches two merges that break each other or a
 # runner-image change.
@@ -73,11 +74,11 @@ permissions:
   contents: read
 
 env:
-  LINUX_INTEGRATION_SHARDS: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && '2' || '4' }}
+  LINUX_INTEGRATION_SHARDS: ${{ (github.event.schedule == '37 2 * * 1-6' || github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && '2' || '4' }}
   ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
-  # One part of the long and slow test lists per pull request; the nightly run on
-  # main takes all of them (tests/pytest_pr_slice.py).
-  ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || '' }}
+  # One part of the long and slow test lists per pull request, night and week
+  # (tests/pytest_pr_slice.py).
+  ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || github.event.schedule == '37 2 * * 1-6' && 'day/2' || github.event.schedule == '37 2 * * 0' && 'week/4' || '' }}
 
 jobs:
   integration:
@@ -95,11 +96,11 @@ jobs:
       # Assign files before collection so each worker only imports its own
       # shard. The first shard also runs the independent parity and demo
       # steps. Codecov merges every shard under its integration flag.
-      # A pull request's part of the tests fits in two shards. Every other run
-      # takes four: the weekly full matrix needs about 143 minutes of a third.
+      # A pull request's or a night's part of the tests fits in two shards. Every
+      # other run takes four.
       matrix:
         os: [ubuntu-24.04]
-        shard: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[1, 2, 3, 4]' || '[1, 2]') }}
+        shard: ${{ fromJSON((github.event.schedule != '37 2 * * 1-6' && github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[1, 2, 3, 4]' || '[1, 2]') }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
@@ -221,7 +222,7 @@ jobs:
           export PATH="/usr/lib/llvm-19/bin:$PATH"
           # Its receipt needs every family, so a slice cannot thin it: one pull
           # request in three runs it, and any that changes its test.
-          if [ -n "$ABICHECK_TEST_SLICE" ] \
+          if [[ "$ABICHECK_TEST_SLICE" == [0-9]* ]] \
             && [ "$((${ABICHECK_TEST_SLICE%/*} % ${ABICHECK_TEST_SLICE#*/}))" -ne 0 ] \
             && [[ " ${ABICHECK_TEST_CHANGED:-} " != *" tests/test_abiforge_c_abi_l2.py "* ]]; then
             echo "::notice::the C ABI witnesses run in one pull request of three, and nightly"
@@ -534,11 +535,12 @@ jobs:
             exit 1
           fi
           floor=(--check-floor pr)
-          if [ -n "${ABICHECK_TEST_SLICE:-}" ]; then
-            # A pull request ran a part of the corpus. The nightly run holds
-            # the floor over all of it.
-            floor=()
-          fi
+          case "${ABICHECK_TEST_SLICE:-}" in
+            # The weekly part keeps this tier whole.
+            '' | week/*) ;;
+            # A pull request or a night ran a part of it.
+            *) floor=() ;;
+          esac
           python -m abiforge.coverage report edit-corpus-coverage \
             --title "Edit corpus PR-tier coverage (all shards)" \
             --summary "$GITHUB_STEP_SUMMARY" --json edit-corpus-coverage-report.json \

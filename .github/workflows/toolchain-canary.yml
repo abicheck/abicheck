@@ -28,7 +28,7 @@ name: Toolchain canaries
 #                   gcc/g++/cc/c++ on PATH all point at it. castxml stays the
 #                   pinned one from setup-castxml.
 #   xcode-newest    the newest released (non-beta, non-RC) Xcode installed on
-#                   the newest GA macOS runner label, macos-26, 4 shards (bump the
+#                   the newest GA macOS runner label, macos-26, 2 shards (bump the
 #                   label when a newer one goes GA). castxml stays the pinned
 #                   conda-forge build that integration.yml uses on macOS.
 #
@@ -56,9 +56,15 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # A change in a tool's output shows in any cell, so the canary runs the
+  # covering subset, and a quarter of each long list a week.
+  ABICHECK_TEST_MATRIX: sparse
+  ABICHECK_TEST_SLICE: ${{ github.event_name == 'schedule' && 'week/4' || '' }}
+
 jobs:
   canary:
-    name: canary (${{ matrix.toolchain }}${{ matrix.shard && format(', shard {0}/4', matrix.shard) || '' }})
+    name: canary (${{ matrix.toolchain }}${{ matrix.shard && format(', shard {0}/2', matrix.shard) || '' }})
     runs-on: ${{ matrix.os }}
     # integration.yml's own budget for one shard of this suite. At 40 minutes
     # every Linux leg was cancelled mid-suite, and a cancelled run reports
@@ -77,64 +83,34 @@ jobs:
             os: ubuntu-24.04
             shard: 1
             min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=1/4 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=1/2 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: castxml
             os: ubuntu-24.04
             shard: 2
             min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=2/4 --shard-weights=tests/shard_weights_integration.json'
-          - toolchain: castxml
-            os: ubuntu-24.04
-            shard: 3
-            min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=3/4 --shard-weights=tests/shard_weights_integration.json'
-          - toolchain: castxml
-            os: ubuntu-24.04
-            shard: 4
-            min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=4/4 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=2/2 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: gcc
             os: ubuntu-24.04
             shard: 1
             min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=1/4 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=1/2 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: gcc
             os: ubuntu-24.04
             shard: 2
             min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=2/4 --shard-weights=tests/shard_weights_integration.json'
-          - toolchain: gcc
-            os: ubuntu-24.04
-            shard: 3
-            min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=3/4 --shard-weights=tests/shard_weights_integration.json'
-          - toolchain: gcc
-            os: ubuntu-24.04
-            shard: 4
-            min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=4/4 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=2/2 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: xcode
             # Explicit newest GA label, not macos-latest (which trails it). One leg
             # had run 82% of the suite when its 140 minutes ended.
             os: macos-26
             shard: 1
             min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=1/4 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=1/2 --shard-weights=tests/shard_weights_integration.json'
           - toolchain: xcode
             os: macos-26
             shard: 2
             min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=2/4 --shard-weights=tests/shard_weights_integration.json'
-          - toolchain: xcode
-            os: macos-26
-            shard: 3
-            min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=3/4 --shard-weights=tests/shard_weights_integration.json'
-          - toolchain: xcode
-            os: macos-26
-            shard: 4
-            min_executed: '20'
-            addopts: '-n auto --dist worksteal -v --shard=4/4 --shard-weights=tests/shard_weights_integration.json'
+            addopts: '-n auto --dist worksteal -v --shard=2/2 --shard-weights=tests/shard_weights_integration.json'
     env:
       TOOLCHAIN: ${{ matrix.toolchain }}
       CANARY_LOG: canary-${{ matrix.toolchain }}${{ matrix.shard && format('-shard{0}', matrix.shard) || '' }}.log
@@ -474,9 +450,8 @@ jobs:
 
       - name: Integration tests (toolchain canary)
         # The same verify.py step integration.yml runs, so the canary exercises
-        # exactly the integration marker suite. The Linux legs run as four
-        # shards with the same weights file, so the four together are the whole
-        # suite once. The log is kept for the failure artifact below. Runs
+        # exactly the integration marker suite. Each leg runs as two
+        # shards with the same weights file, which together are the suite once. The log is kept for the failure artifact below. Runs
         # even when the policy step above failed: they are separate answers.
         if: success() || failure()
         shell: bash

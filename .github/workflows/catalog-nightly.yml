@@ -10,7 +10,8 @@ name: Catalog Nightly
 on:
   schedule:
     # 04:37 UTC (~20:37/21:37 PT): outside the 06:00-09:00 PT busy window.
-    - cron: "37 4 * * *"
+    # Three nights a week: pull requests run each case in the header variants.
+    - cron: "37 4 * * 1,3,5"
   workflow_dispatch:
 
 concurrency:
