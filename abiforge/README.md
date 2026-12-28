@@ -5614,9 +5614,9 @@ overflow cursor to 16 bytes. The required SSE count includes named as well
 as unnamed arguments. The ABI permits `%al` to report any upper bound up
 to eight.
 
-The 252 generated cases exercise every admitted named GP/SSE state, an
-odd stack cursor after a named GP spill, and all four payloads. A minimal
-25-case schedule preserves payload identity, the relative cursor updates,
+The 308 generated cases cover all GP/SSE counts for a nonempty named
+scalar prefix with zero or one spilled stack word, and all four payloads.
+A minimal 26-case schedule preserves payload identity, the relative cursor updates,
 and the increase in the required SSE count. Absolute offsets are checked
 in the full matrix. GCC and Clang run the matrix in C17 and C++17. An
 assembly trampoline observes `%al`, and a separately compiled consumer

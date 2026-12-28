@@ -93,27 +93,41 @@ def payloadLabel : Payload → String
 
 def pressures : List State :=
   ((List.range 6).flatMap fun i => (List.range 9).map fun f => ⟨i + 1, f, 0⟩) ++
-  ((List.range 9).map fun f => ⟨6, f, 1⟩)
+  ((List.range 8).map fun f => ⟨0, f + 1, 0⟩) ++
+  ((List.range 9).map fun f => ⟨6, f, 1⟩) ++
+  ((List.range 6).map fun g => ⟨g, 8, 1⟩)
 
-theorem pressure_coverage (s : State) (gp : 1 ≤ s.gp ∧ s.gp ≤ 6) (fp : s.sse ≤ 8)
-    (stack : s.stack = 0 ∨ (s.stack = 1 ∧ s.gp = 6)) : s ∈ pressures := by
+theorem pressure_coverage (s : State) (banks : legal s) (named : 0 < s.gp + s.sse)
+    (stack : s.stack = 0 ∨ (s.stack = 1 ∧ (s.gp = 6 ∨ s.sse = 8))) : s ∈ pressures := by
   obtain ⟨g, f, z⟩ := s
-  simp only at gp fp stack
+  obtain ⟨gp, fp⟩ := banks
+  simp only at gp fp named stack
   have valid : f ∈ List.range 9 := List.mem_range.mpr (by omega)
-  rcases stack with zero | ⟨one, full⟩
+  simp only [pressures, List.mem_append]
+  rcases stack with zero | ⟨one, full | full⟩
   · subst z
-    apply List.mem_append_left
-    apply List.mem_flatMap.mpr
-    exact ⟨g - 1, List.mem_range.mpr (by omega), List.mem_map.mpr ⟨f, valid, by
-      congr 1
-      omega⟩⟩
+    by_cases unused : g = 0
+    · subst g
+      exact Or.inl (Or.inl (Or.inr (List.mem_map.mpr ⟨f - 1, List.mem_range.mpr (by omega), by
+        congr 1
+        omega⟩)))
+    · exact Or.inl (Or.inl (Or.inl (List.mem_flatMap.mpr
+        ⟨g - 1, List.mem_range.mpr (by omega), List.mem_map.mpr ⟨f, valid, by
+          congr 1
+          omega⟩⟩)))
   · subst z
     subst g
-    exact List.mem_append_right _ (List.mem_map.mpr ⟨f, valid, rfl⟩)
+    exact Or.inl (Or.inr (List.mem_map.mpr ⟨f, valid, rfl⟩))
+  · subst z
+    subst f
+    by_cases fullGP : g = 6
+    · subst g
+      exact Or.inl (Or.inr (List.mem_map.mpr ⟨8, valid, rfl⟩))
+    · exact Or.inr (List.mem_map.mpr ⟨g, List.mem_range.mpr (by omega), rfl⟩)
 
 def fixtureCount : Nat := pressures.length * payloads.length
 
-theorem fixture_count : fixtureCount = 252 := by decide
+theorem fixture_count : fixtureCount = 308 := by decide
 
 abbrev Fixture := State × Payload
 
@@ -143,19 +157,19 @@ theorem basis_covers (f : Fixture) (member : f ∈ fixtures) : key f ∈ basis.m
   exact of_decide_eq_true (List.all_eq_true.mp checked f member)
 
 theorem basis_for_pressure (s : State) (p : Payload)
-    (gp : 1 ≤ s.gp ∧ s.gp ≤ 6) (fp : s.sse ≤ 8)
-    (stack : s.stack = 0 ∨ (s.stack = 1 ∧ s.gp = 6)) :
+    (banks : legal s) (named : 0 < s.gp + s.sse)
+    (stack : s.stack = 0 ∨ (s.stack = 1 ∧ (s.gp = 6 ∨ s.sse = 8))) :
     key (s, p) ∈ basis.map key := by
   apply basis_covers
   exact List.mem_flatMap.mpr
-    ⟨s, pressure_coverage s gp fp stack, List.mem_map.mpr ⟨p, payload_coverage p, rfl⟩⟩
+    ⟨s, pressure_coverage s banks named stack, List.mem_map.mpr ⟨p, payload_coverage p, rfl⟩⟩
 
 set_option maxRecDepth 4096 in
-theorem basis_count : basis.length = 25 := by decide
+theorem basis_count : basis.length = 26 := by decide
 
 set_option maxRecDepth 4096 in
 theorem basis_minimum (selected : List Fixture)
-    (covers : ∀ f ∈ fixtures, key f ∈ selected.map key) : 25 ≤ selected.length := by
+    (covers : ∀ f ∈ fixtures, key f ∈ selected.map key) : 26 ≤ selected.length := by
   have unique : (basis.map key).Nodup := by decide
   have contained : basis.all (fun f => decide (f ∈ fixtures)) = true := by decide
   have subset : basis.map key ⊆ selected.map key := by

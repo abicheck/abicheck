@@ -60,10 +60,15 @@ class Fixture:
 
 
 def certified_fixtures(path: Path = EXPORT) -> tuple[Fixture, ...]:
-    pressures = [
-        State(gp, sse)
-        for gp, sse in product(range(1, GP_LIMIT + 1), range(SSE_LIMIT + 1))
-    ] + [State(GP_LIMIT, sse, 1) for sse in range(SSE_LIMIT + 1)]
+    pressures = (
+        [
+            State(gp, sse)
+            for gp, sse in product(range(1, GP_LIMIT + 1), range(SSE_LIMIT + 1))
+        ]
+        + [State(0, sse) for sse in range(1, SSE_LIMIT + 1)]
+        + [State(GP_LIMIT, sse, 1) for sse in range(SSE_LIMIT + 1)]
+        + [State(gp, SSE_LIMIT, 1) for gp in range(GP_LIMIT)]
+    )
     fixtures = tuple(
         Fixture(state, payload) for state, payload in product(pressures, Payload)
     )

@@ -26,7 +26,7 @@ def _key(f: Fixture) -> tuple[object, ...]:
 
 def test_sysv_variadic_cursor_certificate() -> None:
     fixtures = certified_fixtures()
-    assert len(fixtures) == 252
+    assert len(fixtures) == 308
     by_name = {
         (str(f.initial.gp), str(f.initial.sse), str(f.initial.stack), str(f.payload)): f
         for f in fixtures
@@ -35,7 +35,7 @@ def test_sysv_variadic_cursor_certificate() -> None:
         encoding="utf-8", newline=""
     ) as stream:
         reduced = list(csv.reader(stream))
-    assert len(reduced) == 25
+    assert len(reduced) == 26
     chosen = []
     for gp, fp, stack, payload, *trace in reduced:
         f = by_name[(gp, fp, stack, payload)]
@@ -59,7 +59,7 @@ def test_sysv_variadic_cursor_replay(
     checks = [
         replay(tmp_path / standard, compiler, standard) for standard in ("c17", "c++17")
     ]
-    assert [capture["checks"] for capture in checks] == [252, 252]
+    assert [capture["checks"] for capture in checks] == [308, 308]
     boundary = compare_variadic(tmp_path / "compare", compiler, frontend)
     assert boundary["L2"] == "BREAKING"
     assert boundary["control"] == "NO_CHANGE"

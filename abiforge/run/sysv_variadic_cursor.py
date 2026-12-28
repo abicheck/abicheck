@@ -8,6 +8,7 @@ from pathlib import Path
 
 from abiforge.model.calibration import Source
 from abiforge.model.calibration_evidence import PROFILES
+from abiforge.model.sysv_call_allocation import GP_LIMIT
 from abiforge.model.sysv_variadic_cursor import Fixture, Payload, certified_fixtures
 from abiforge.run.linux_calibration import _build, _scan
 from abiforge.run.sysv_aggregate_return import _GNU_STACK
@@ -69,16 +70,18 @@ _PAYLOAD = {
 
 def _case(f: Fixture, i: int) -> tuple[str, str, str, str]:
     gp, fp, stack = f.initial.gp, f.initial.sse, f.initial.stack
+    named_gp = gp + (stack if gp == GP_LIMIT else 0)
+    named_fp = fp + (stack if gp < GP_LIMIT else 0)
     name = f"read_{i}"
     capture = f"capture_{i}"
-    named = [f"unsigned long g{n}" for n in range(gp + stack)] + [
-        f"double f{n}" for n in range(fp)
+    named = [f"unsigned long g{n}" for n in range(named_gp)] + [
+        f"double f{n}" for n in range(named_fp)
     ]
-    anchor = f"f{fp - 1}" if fp else f"g{gp + stack - 1}"
+    anchor = f"f{named_fp - 1}" if named_fp else f"g{named_gp - 1}"
     signature = ", ".join((*named, "..."))
     payload, consume = _PAYLOAD[f.payload]
     args = ", ".join(
-        ("0UL",) * (gp + stack) + ("0.0",) * fp + (payload, "37UL", "41.5")
+        ("0UL",) * named_gp + ("0.0",) * named_fp + (payload, "37UL", "41.5")
     )
     declaration = f"void {capture}({signature});"
     reader = (
