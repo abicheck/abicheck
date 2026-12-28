@@ -99,9 +99,12 @@ def test_integration_linux_leg_is_sharded_without_dropping_a_lane() -> None:
         assert shards == list(range(1, len(shards) + 1)) and len(shards) >= 2
     ordinary = "github.event_name == 'pull_request' && !contains("
     count = workflow["env"]["LINUX_INTEGRATION_SHARDS"]
+    night = "github.event.schedule {} '37 2 * * 1-6'"
     assert matrix["shard"].startswith(
-        "${{ fromJSON((github.event_name != 'pull_request' || contains("
+        "${{ fromJSON((" + night.format("!=") + " && github.event_name != "
+        "'pull_request' || contains("
     )
+    assert night.format("==") + " || " in count
     assert ordinary in count
     assert re.findall(r"'(\d+)'", count) == [str(len(sliced)), str(len(full))]
     steps = {st.get("name"): st for st in job["steps"]}

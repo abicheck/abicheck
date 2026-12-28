@@ -62,6 +62,8 @@ permissions:
 
 env:
   ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
+  # The long and slow test lists take turns by night and week (tests/pytest_pr_slice.py).
+  ABICHECK_TEST_SLICE: ${{ github.event.schedule == '37 2 * * 1-6' && 'day/2' || github.event.schedule == '37 2 * * 0' && 'week/4' || '' }}
 
 jobs:
   integration:

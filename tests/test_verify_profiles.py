@@ -26,6 +26,7 @@ silently drifting (the exact failure mode M0-3 was written to close).
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -855,7 +856,10 @@ class TestUnitTestsPerPlatformTimeout:
     def _matrix_operating_systems(cls) -> set[str]:
         """Every OS the matrix really runs, base rows plus `include:` rows."""
         matrix = cls._unit_tests_job()["strategy"]["matrix"]
-        systems = set(matrix.get("os", []))
+        listed = matrix.get("os", [])
+        if isinstance(listed, str):  # one list for each event
+            listed = sum(map(json.loads, re.findall(r"'(\[.*?\])'", listed)), [])
+        systems = set(listed)
         for extra in matrix.get("include", []):
             systems.add(extra["os"])
         return systems
