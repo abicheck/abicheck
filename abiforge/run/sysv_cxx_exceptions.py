@@ -16,8 +16,11 @@ from abiforge.model.sysv_cxx_exceptions import (
     CATCH_MODES,
     EXPORTED_CATCH,
     RELEASED,
+    RELEASED_RETHROW,
+    RETHROWS,
     VARIANTS,
     Access,
+    Rethrow,
     Variant,
     base_match,
 )
@@ -101,22 +104,25 @@ extern "C" void entry(Hook hook) {{
     return Source(_HEADER, code, is_cxx=True)
 
 
-def _build_provider(directory: Path, variant: Variant, *, control: bool) -> str:
-    build = _build(directory, _provider(variant, control=control))
+def _build_source_provider(
+    directory: Path, source: Source, compiler: str = "g++"
+) -> dict[str, Any]:
+    build = _build(directory, source, compiler=compiler)
     _compile_database(
         directory,
         "pilot.cpp",
         [build["compiler"], *build["flags"], "pilot.cpp", "-o", "libpilot.so"],
     )
-    digest: str = build["elf_sha256"]
-    return digest
+    return build
 
 
 def replay(root: Path, *, audit: bool = True) -> dict[str, Any]:
     root = root.resolve()
     root.mkdir()
     old = root / "released"
-    old_digest = _build_provider(old, RELEASED, control=False)
+    old_digest = _build_source_provider(old, _provider(RELEASED, control=False))[
+        "elf_sha256"
+    ]
     client = compile_frozen_client(old, "client", _CLIENT)
     frozen_digest = sha256(client.read_bytes()).hexdigest()
     if observe_frozen_client(client, old) != RELEASED.observations:
@@ -127,7 +133,9 @@ def replay(root: Path, *, audit: bool = True) -> dict[str, Any]:
     for variant in VARIANTS:
         candidate = root / variant.name
         control = variant == RELEASED
-        digest = _build_provider(candidate, variant, control=control)
+        digest = _build_source_provider(candidate, _provider(variant, control=control))[
+            "elf_sha256"
+        ]
         if digest == old_digest:
             raise ValueError(f"{candidate}: candidate must change the provider")
         compact = observe_frozen_client(client, candidate)
@@ -303,6 +311,142 @@ def replay_base_catches(root: Path, mode: str) -> dict[str, Any]:
     return {"client_sha256": digest, "rows": rows}
 
 
+_RETHROW_HEADER = """\
+struct Failure { int payload; virtual int code() const; };
+using Hook = void (*)(int);
+extern "C" void entry(Hook hook);
+"""
+
+_RETHROW_CLIENT = r"""
+#include "api.h"
+#include <cstdio>
+#include <exception>
+static int events;
+static int inner_phase;
+static bool valid = true;
+static void cleanup(int guard) {
+    const int depth = std::uncaught_exceptions();
+    ++events;
+    valid &= guard == events && (depth == 0 || depth == 1);
+    if (guard == 1) inner_phase = depth + 1;
+    if (guard == 2) valid &= depth == 1;
+}
+int main() {
+    try {
+        entry(cleanup);
+    } catch (const Failure& error) {
+        if (!valid || events != 2 || std::uncaught_exceptions() != 0) return 2;
+        std::printf("%d %d\n", error.code(), inner_phase);
+        return 0;
+    }
+    return 1;
+}
+"""
+
+
+def _rethrow_provider(variant: Rethrow, *, control: bool) -> Source:
+    volatile_control = "volatile " if control else ""
+    code = f"""\
+#include "api.h"
+int Failure::code() const {{ return payload; }}
+static Failure error(int code) {{ Failure result; result.payload = code; return result; }}
+static volatile unsigned mode = {variant.mode};
+struct Guard {{
+    Hook hook;
+    int token;
+    ~Guard() {{ if (hook) hook(token); }}
+}};
+extern "C" void entry(Hook hook) {{
+    try {{ throw error(17); }}
+    catch (const Failure&) {{
+        {volatile_control}unsigned current = mode;
+        Guard outer{{hook, 2}};
+        {{
+            Guard inner{{hook, 1}};
+            if (current & 1) {{
+                if (current & 2) throw error(29);
+                throw;
+            }}
+        }}
+        if (current & 2) throw error(29);
+        throw;
+    }}
+}}
+"""
+    return Source(_RETHROW_HEADER, code, is_cxx=True)
+
+
+def replay_nested_rethrow(root: Path, compiler: str = "g++") -> dict[str, Any]:
+    root = root.resolve()
+    root.mkdir()
+    old = root / "released"
+    released = _build_source_provider(
+        old, _rethrow_provider(RELEASED_RETHROW, control=False), compiler
+    )
+    client = compile_frozen_client(old, "client", _RETHROW_CLIENT, compiler=compiler)
+    digest = sha256(client.read_bytes()).hexdigest()
+    if observe_frozen_client(client, old) != RELEASED_RETHROW.observations:
+        raise ValueError("released provider failed the nested rethrow contract")
+
+    observations = {}
+    comparisons = {}
+    for variant in RETHROWS:
+        candidate = root / variant.name
+        control = variant == RELEASED_RETHROW
+        built = _build_source_provider(
+            candidate, _rethrow_provider(variant, control=control), compiler
+        )
+        if built["elf_sha256"] == released["elf_sha256"] or (
+            built["header_sha256"] != released["header_sha256"]
+        ):
+            raise ValueError(
+                f"{candidate}: expected different ELF and unchanged headers"
+            )
+        result = observe_frozen_client(client, candidate)
+        if result != variant.observations:
+            raise ValueError(f"{candidate}: unexpected frozen observation {result}")
+        observations[variant.name] = result
+        binary = compare_stripped_cxx(
+            old, candidate, candidate, headers=False, expected=1
+        )
+        header = compare_stripped_cxx(
+            old, candidate, candidate, headers=True, expected=0
+        )
+        source = _compare(
+            candidate,
+            "clang",
+            "libpilot.so",
+            source=True,
+            language="c++",
+            operands=(old, candidate),
+        )
+        for report in (header, source):
+            if report["verdict"] != "NO_CHANGE" or report["changes"]:
+                raise ValueError(
+                    f"{candidate}: unexpected findings {report['changes']}"
+                )
+        comparisons[variant.name] = {
+            "l0": binary["verdict"],
+            "l2": header["verdict"],
+            "l4_l5": source["verdict"],
+        }
+
+    if sha256(client.read_bytes()).hexdigest() != digest:
+        raise ValueError("frozen rethrow executable changed during replay")
+    pairs = {
+        f"{before}:{after}": [old_code, new_code, old_phase, new_phase]
+        for (before, (old_code, old_phase)), (after, (new_code, new_phase)) in product(
+            observations.items(), repeat=2
+        )
+    }
+    return {
+        "client_sha256": digest,
+        "compiler": compiler,
+        "pairs": pairs,
+        "comparisons": comparisons,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -313,6 +457,7 @@ def main() -> None:
     args.output.mkdir()
     result = {
         "hidden": replay(args.output / "hidden", audit=not args.compact),
+        "nested_rethrow": replay_nested_rethrow(args.output / "nested-rethrow"),
         **{mode: replay_base_catches(args.output / mode, mode) for mode in CATCH_MODES},
     }
     (args.output / "summary.json").write_text(json.dumps(result, indent=2) + "\n")

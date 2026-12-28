@@ -6,7 +6,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
-WITNESSES = ("hidden-exception-selection", "hidden-unwind-cleanup")
+WITNESSES = (
+    "hidden-exception-selection",
+    "hidden-unwind-cleanup",
+    "hidden-nested-rethrow",
+)
 EXPORTED_CATCH = "exported-rtti-base-catch"
 DECLARED_CATCH = "declared-base-catch"
 CATCH_MODES = (EXPORTED_CATCH, DECLARED_CATCH)
@@ -52,3 +56,27 @@ ACCESS_MODES = tuple(Access)
 
 def base_match(access: Access) -> int:
     return 17 if access == Access.PUBLIC else 0
+
+
+@dataclass(frozen=True, slots=True)
+class Rethrow:
+    replacement: bool
+    inner_unwinds: bool
+
+    @property
+    def mode(self) -> int:
+        return 2 * self.replacement + self.inner_unwinds
+
+    @property
+    def name(self) -> str:
+        payload = "replacement" if self.replacement else "original"
+        cleanup = "during" if self.inner_unwinds else "before"
+        return f"{payload}-{cleanup}"
+
+    @property
+    def observations(self) -> tuple[int, int]:
+        return (29 if self.replacement else 17, 2 if self.inner_unwinds else 1)
+
+
+RETHROWS = tuple(Rethrow(r, u) for r in (False, True) for u in (False, True))
+RELEASED_RETHROW = Rethrow(False, True)

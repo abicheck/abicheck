@@ -5053,17 +5053,27 @@ RTTI, L2 reports the access narrowing with `API_BREAK`. A protected-to-private
 transition also has that L2 verdict while the old handler continues to
 use its fallback. The report's access operands distinguish these cases.
 
+The nested rethrow fixture varies two choices independently. The provider
+can rethrow the original exception or throw a new object of the same type
+with a different payload. The inner destructor can run before propagation
+or during unwinding. The frozen executable verifies that the outer
+destructor runs second and during unwinding, then records the payload and
+inner phase. GCC and Clang replay four providers, including a compatible
+rewrite of the release. L0 leaves the replacements unconfirmed. L2 and the
+collected L4/L5 reports give `NO_CHANGE` for all four replacements.
+
 ```sh
 python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
 python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
 ```
 
-[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves both
-enumerations. The hidden matrix needs two observations even if the schedule
-can also count handled exceptions. The declared base matrix needs one
-typed-handler observation. These fixtures cover single throws and one
-cleanup scope, and leave nested unwinding, rethrows and exception-object
-ownership open.
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all three
+enumerations. The first hidden matrix needs two observations even if the
+schedule can also count handled exceptions. The declared base matrix needs one
+typed-handler observation. For the 16 nested rethrow pairs, both recorded
+values are needed to distinguish every change in the modeled contract. The
+scope still leaves chained rethrows, unwinding through multiple provider DSOs,
+and exception-object ownership open.
 
 ### Hidden C contracts with a frozen caller
 

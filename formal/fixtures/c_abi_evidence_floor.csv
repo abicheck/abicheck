@@ -53,6 +53,7 @@ hidden-dynamic-cast,frozen-client
 exported-rtti-dynamic-cast,L0
 hidden-exception-selection,frozen-client
 hidden-unwind-cleanup,frozen-client
+hidden-nested-rethrow,frozen-client
 exported-rtti-base-catch,L0
 declared-base-catch,L2
 declared-member-pointer-base-adjustment,L2

@@ -297,7 +297,7 @@ OBLIGATIONS = {
         (*EXCEPTION_WITNESSES, *CATCH_MODES),
         (
             "ambiguous, virtual and nested base-class catch matching across DSOs",
-            "unwinding through nested cleanup scopes and rethrows",
+            "unwinding through more than two cleanup scopes, across multiple DSOs, or through chained handlers and rethrows",
             "exception object ownership",
         ),
     ),

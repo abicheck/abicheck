@@ -169,3 +169,65 @@ theorem handler_minimum (schedule : List Unit) (exactness : Exact (observe sched
   | cons _ _ => simp
 
 end AbiLean.SysvCxxBaseCatches
+
+namespace AbiLean.SysvCxxRethrows
+
+open AbiLean.HiddenContracts
+
+/-- Replacement payload and whether the inner scope exits during unwinding.
+    The outer destructor runs during unwinding and follows the inner one. -/
+abbrev Variant := Bool × Bool
+abbrev Edit := Variant × Variant
+
+inductive Probe
+  | payload | innerPhase
+  deriving DecidableEq
+
+def variants : List Variant := [(false, false), (false, true), (true, false), (true, true)]
+def edits : List Edit := variants.flatMap fun old => variants.map fun new => (old, new)
+
+theorem enumeration_complete (e : Edit) : e ∈ edits := by
+  rcases e with ⟨⟨r, u⟩, ⟨r', u'⟩⟩
+  cases r <;> cases u <;> cases r' <;> cases u' <;> decide
+
+theorem enumeration_unique : edits.Nodup := by decide
+
+def value : Probe → Variant → Nat
+  | .payload, v => if v.1 then 29 else 17
+  | .innerPhase, v => if v.2 then 2 else 1
+
+def observe (probes : List Probe) (e : Edit) : List (Nat × Nat) :=
+  probes.map fun probe => (value probe e.1, value probe e.2)
+
+def broken (e : Edit) : Bool := e.1 != e.2
+
+def schedule : List Probe := [.payload, .innerPhase]
+
+theorem distinguishes : Exact (observe schedule) broken := by
+  refine ⟨fun pairs => pairs.any fun (a, b) => a != b, ?_⟩
+  intro ⟨⟨r, u⟩, ⟨r', u'⟩⟩
+  cases r <;> cases u <;> cases r' <;> cases u' <;> rfl
+
+/-- The exposed function and type declarations are identical in all variants. -/
+theorem public_view_insufficient : ¬ Exact (fun _ : Edit => ()) broken := by
+  intro h
+  cases h.same_label ((false, true), (false, true)) ((false, true), (true, true)) rfl
+
+theorem minimum (probes : List Probe) (h : Exact (observe probes) broken) :
+    schedule.length ≤ probes.length := by
+  cases probes with
+  | nil => cases h.same_label ((false, true), (false, true)) ((false, true), (true, true)) rfl
+  | cons p tail =>
+    cases tail with
+    | nil =>
+      cases p with
+      | payload =>
+        cases h.same_label ((false, true), (false, true)) ((false, true), (false, false)) rfl
+      | innerPhase =>
+        cases h.same_label ((false, true), (false, true)) ((false, true), (true, true)) rfl
+    | cons _ _ => simp [schedule]
+
+def label (v : Variant) : String :=
+  (if v.1 then "replacement-" else "original-") ++ (if v.2 then "during" else "before")
+
+end AbiLean.SysvCxxRethrows
