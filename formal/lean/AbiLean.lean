@@ -26,6 +26,7 @@ import AbiLean.SysvUnionBitFields
 import AbiLean.SysvX87Transport
 import AbiLean.SysvVariadicCursor
 import AbiLean.SysvVectorStack
+import AbiLean.SysvOveralignedRecords
 import AbiLean.SysvCxxInvisibleCall
 import AbiLean.UpgradeFlags
 import AbiLean.NestedUpgrades

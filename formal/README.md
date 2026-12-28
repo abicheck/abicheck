@@ -381,7 +381,7 @@ individual witnesses outside these compositional models.
 
 | ABI obligation | Compositional coverage | Separate evidence or remaining composition |
 | --- | --- | --- |
-| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). Natural unions combine all declared alternatives at their common origin. [Default bit-field transport](lean/AbiLean/SysvBitFieldTransport.lean) models unsigned fields and zero-width separators. [Nested records and arrays](lean/AbiLean/SysvNestedBitFields.lean) compose their positions and strides. [Flat packed bit-fields](lean/AbiLean/SysvPackedBitFields.lean) add split eightbytes and scalar misalignment. | [Trailing unnamed bit-fields](lean/AbiLean/SysvUnnamedBitFields.lean) and odd-stride packed arrays have compiler-specific lowering. Packed nesting and unions, bit-fields in unions, explicit over-alignment and union alternatives using vectors or x87 need further classification rules. |
+| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). Natural unions combine all declared alternatives at their common origin. [Default bit-field transport](lean/AbiLean/SysvBitFieldTransport.lean) models unsigned fields and zero-width separators. [Nested records and arrays](lean/AbiLean/SysvNestedBitFields.lean) compose their positions and strides. [Flat packed bit-fields](lean/AbiLean/SysvPackedBitFields.lean) add split eightbytes and scalar misalignment. | [Trailing unnamed bit-fields](lean/AbiLean/SysvUnnamedBitFields.lean) and odd-stride packed arrays have compiler-specific lowering. Packed nesting and unions, other bit-field union shapes, and union alternatives using vectors or x87 need further classification rules. |
 | Returns and hidden parameters | [Ordinary aggregate results](lean/AbiLean/SysvAggregateClassification.lean) and [default x87 results](lean/AbiLean/SysvX87Transport.lean) cover the admitted register and result-buffer routes. | [Contained C++ special members](lean/AbiLean/SysvCxxInvisibleCall.lean) compose with the allocator for the mixed input and result records, including a receiver. Other source class forms have [separate special-member witnesses](../abiforge/README.md#special-members-and-invisible-references-on-sysv-amd64). |
 | Wide stack arguments | [Full-width named vector placement](lean/AbiLean/SysvVectorStack.lean) handles register allocation, whole-vector spills, frame alignment and relative positions for arbitrary prior spill counts. | [Local target overrides](lean/AbiLean/SysvCxxVector512.lean) may use split carriers and have their own matrix. A unified classifier for vector fields inside arbitrary aggregates remains open. |
 | Variadic argument consumption | [Variadic cursor composition](lean/AbiLean/SysvVariadicCursor.lean) relates `%al`, register-save offsets and overflow offsets for the four admitted promoted payloads. | [Variadic vector and over-aligned witnesses](../abiforge/model/c_abi_l2_inventory.py) exercise additional operand classes. Hidden format and value-consumption protocols need focused L4 or frozen-client evidence. |
@@ -425,6 +425,15 @@ two evidence floors. A declared named bit-field changes the carrier and
 is visible at L2. A zero-width alternative can change the carrier when
 the provider compiler changes. Native register probes and frozen clients
 verify that compiler-specific contract.
+
+The [over-aligned record model](lean/AbiLean/SysvOveralignedRecords.lean)
+composes two stack-passed 64-byte scalar records with declared alignments
+of 16, 32 or 64 bytes. It proves that 54 representatives preserve the
+record alignments and the relative placement of both records and the
+trailing parameters for any prior count of spilled integers. The same
+state applies to a register return with six preceding integer parameters
+and to a hidden-result return with five. Native replay observes both call
+forms. Other record shapes and alignment ranges have separate coverage.
 
 ## TLA+ models: TLC and the Python checkers
 

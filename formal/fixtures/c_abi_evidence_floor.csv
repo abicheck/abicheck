@@ -15,6 +15,7 @@ sysv-union-zero-width-bit-field-compiler-transport,frozen-client
 sysv-x87-transport-composition,L2
 sysv-variadic-cursor-composition,L2
 sysv-full-width-vector-stack-composition,L2
+sysv-overaligned-record-stack-composition,L2
 cxx-sysv-invisible-call-composition,L2
 virtual-slots,L2
 cxx-virtual-diamond-dispatch,L2

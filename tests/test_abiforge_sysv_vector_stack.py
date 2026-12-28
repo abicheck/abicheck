@@ -12,6 +12,12 @@ import pytest
 
 from abiforge.model.sysv_vector_stack import EXPORT, Fixture, certified_fixtures
 from abiforge.run.c_abi_l2 import native_glibc_version
+from abiforge.run.sysv_overaligned_records import (
+    Fixture as AlignedFixture,
+    certified_fixtures as aligned_fixtures,
+    compare_alignment,
+    replay as replay_aligned,
+)
 from abiforge.run.sysv_vector_stack import (
     _compiler_alignment,
     _host_supports,
@@ -50,6 +56,59 @@ def test_sysv_vector_stack_certificate() -> None:
         ]
         chosen.append(f)
     assert {_key(f) for f in chosen} == {_key(f) for f in fixtures}
+
+
+def test_sysv_overaligned_record_stack_certificate() -> None:
+    full, compact = aligned_fixtures(), aligned_fixtures(compact=True)
+    assert (len(full), len(compact)) == (72, 54)
+
+    def relative(f: AlignedFixture) -> tuple[int, ...]:
+        return (f.first, f.second, *(index - f.spills for index in f.locations()))
+
+    assert {relative(f) for f in full} == {relative(f) for f in compact}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("compiler", "frontend"), [("gcc", "castxml"), ("clang", "clang")]
+)
+@pytest.mark.skipif(
+    not native_glibc_version() or not which("readelf"),
+    reason="requires SysV AMD64 glibc and GNU readelf",
+)
+def test_sysv_overaligned_record_stack_replay(
+    tmp_path: Path, compiler: str, frontend: str
+) -> None:
+    if not which(compiler) or not which(frontend):
+        pytest.skip(f"requires {compiler} and its {frontend} frontend")
+    native = [
+        replay_aligned(tmp_path / lang, compiler, lang) for lang in ("c17", "c++17")
+    ]
+    assert [(row["direct"], row["sret"]) for row in native] == [(72, 72)] * 2
+    compact = replay_aligned(tmp_path / "compact", compiler, "c17", compact=True)
+    assert (compact["direct"], compact["sret"]) == (54, 54)
+    boundary = {
+        mode: compare_alignment(
+            tmp_path / mode, compiler, frontend, hidden=mode == "sret"
+        )
+        for mode in ("direct", "sret")
+    }
+    for result in boundary.values():
+        assert result["L2"] == "BREAKING"
+        assert result["frozen_exits"] == [17, 29, 17]
+    (tmp_path / "sysv-overaligned-records-summary.json").write_text(
+        json.dumps(
+            {
+                "frontend": frontend,
+                "native": native,
+                "compact": compact,
+                "boundary": boundary,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 @pytest.mark.integration

@@ -5702,6 +5702,20 @@ Both agree on the layout. This case requires compiler-specific transport
 evidence and is outside the common transport certificate. Other packing
 directives and explicit alignment attributes also require separate rules.
 
+The [explicit record alignment model](../formal/lean/AbiLean/SysvOveralignedRecords.lean)
+fixes two scalar records at 64 bytes each and varies their alignment
+independently across 16, 32 and 64 bytes. Lean proves minimum coverage of
+the relative stack trace for the two declared alignments with 54
+representatives out of 72 phase fixtures. The phase proof applies to any
+count of earlier spilled integers. GCC and Clang check the stack base,
+all record words, and the trailing integer and floating arguments for
+ordinary returns and hidden result pointers in C17 and C++17. The
+compact replay runs the 54 cases in each call form. Changing the
+alignment from 32 to 64 bytes keeps the record size but shifts the
+argument location. Both L2 frontends report the alignment change, and
+the frozen client returns 17, 29 and 17 against the old, changed and
+compatible providers in each return mode.
+
 The ordinary return model has seven transport routes. Six use the separate
 INTEGER (`RAX`, `RDX`) and SSE (`XMM0`, `XMM1`) result banks. A MEMORY
 result takes a caller-owned destination in `RDI` and returns that address in

@@ -162,6 +162,7 @@ from abiforge.run.c_client_contracts import (
     replay_family,
 )
 from abiforge.run.c_contract_evidence import EXTENDED_VARIADIC_SHAPES
+from abiforge.run.sysv_overaligned_records import WITNESS as OVERALIGNED_STACK
 from abiforge.run.sysv_signed_bit_fields import WITNESS as SIGNED_BIT_FIELDS
 from abiforge.run.sysv_union_bit_fields import (
     BARRIER_WITNESS as UNION_ZERO_BIT_FIELDS,
@@ -183,6 +184,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         X87_TRANSPORT: "L2",
         VARIADIC_CURSOR: "L2",
         VECTOR_STACK: "L2",
+        OVERALIGNED_STACK: "L2",
         INVISIBLE_CALL: "L2",
         UNION_WITNESS: "L2",
         BIT_FIELD_WITNESS: "L2",
