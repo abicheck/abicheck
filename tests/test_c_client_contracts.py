@@ -14,6 +14,7 @@ from abiforge.model.sysv_cxx_casts import DECLARED, EXPORTED, HIDDEN
 from abiforge.model.sysv_cxx_covariant_returns import WITNESSES as COVARIANT_RETURNS
 from abiforge.model.sysv_cxx_covariant_vbase import (
     LOCAL_BASE_RTTI_WITNESS as LOCAL_BASE_RTTI,
+    LOCAL_LEAF_RTTI_WITNESS as LOCAL_LEAF_RTTI,
     LOCAL_RECEIVER_WITNESS as LOCAL_COVARIANT_RECEIVER,
     LOCAL_RESULT_RTTI_WITNESS as LOCAL_RESULT_RTTI,
     LOCAL_RESULT_WITNESS as LOCAL_COVARIANT_RESULT,
@@ -213,6 +214,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         LOCAL_COVARIANT_RESULT: "frozen-client",
         LOCAL_RESULT_RTTI: "frozen-client",
         LOCAL_BASE_RTTI: "frozen-client",
+        LOCAL_LEAF_RTTI: "frozen-client",
         HIDDEN: "frozen-client",
         **dict.fromkeys(
             (

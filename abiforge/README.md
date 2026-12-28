@@ -4978,11 +4978,20 @@ reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_cova
 
 A direct virtual base can also have local RTTI. The result descriptor's live
 relocation must point to the exact address of a uniquely named local RTTI
-object, and the base vtable must be exported. The evidence covers both an
-exported and a local result descriptor. AbiCheck records the virtual-base
+object. With an exported base vtable, the evidence covers both an exported
+and a local result descriptor. AbiCheck records the virtual-base
 word without adding public RTTI access or nonvirtual offsets from that
 descriptor. The [four edits](../formal/fixtures/sysv_cxx_local_covariant_base_rtti.csv)
 reduce to [three comparisons per result visibility](../formal/fixtures/sysv_cxx_local_covariant_base_rtti_basis.csv).
+
+A local base vtable can be absent from the dynamic symbol table when the
+base has leaf RTTI. AbiCheck verifies the live `__class_type_info` header
+and follows the relocated name pointer. The live NUL-terminated encoding
+must agree with the verified local RTTI symbol. The native case uses
+both an exported type-name symbol and a local type name, with a corrupted
+name control that keeps the verified companion. The
+[four edits](../formal/fixtures/sysv_cxx_local_covariant_leaf_rtti.csv)
+reduce to [three comparisons per name visibility](../formal/fixtures/sysv_cxx_local_covariant_leaf_rtti_basis.csv).
 The frozen client sees both the adjusted non-null result and preserved
 `nullptr`.
 

@@ -526,4 +526,37 @@ theorem minimum_comparisons (selected : List Vcall.Edit)
 
 end LocalCovariantBaseRtti
 
+
+namespace LocalCovariantLeafRtti
+
+open Vcall (changed)
+open AbiLean.SysvCxxVttLifetime (scalarBasis)
+
+/-- In place of an exported base vtable, the live leaf class descriptor and
+    its matching type name certify which base the result relocation names. -/
+def recovered (oldResult oldLeaf newResult newLeaf : Bool) (e : Vcall.Edit) :
+    Option (Nat × Nat) :=
+  LocalCovariantBaseRtti.recovered oldResult oldLeaf newResult newLeaf e
+
+theorem verified_leaves_distinguish : Exact (recovered true true true true) changed :=
+  LocalCovariantBaseRtti.verified_anchors_distinguish
+
+theorem unmatched_leaf_insufficient (oldResult oldLeaf newResult newLeaf : Bool)
+    (unmatched : ((oldResult && oldLeaf) && (newResult && newLeaf)) = false) :
+    ¬ Exact (recovered oldResult oldLeaf newResult newLeaf) changed :=
+  LocalCovariantBaseRtti.either_image_lacks_an_anchor
+    oldResult oldLeaf newResult newLeaf unmatched
+
+theorem enumeration (e : Vcall.Edit) : e ∈ Vcall.edits := Vcall.enumeration e
+
+theorem basis_covers (e : Vcall.Edit) : Vcall.named e ∈ scalarBasis.map Vcall.named :=
+  Vcall.basis_covers e
+
+theorem minimum_comparisons (selected : List Vcall.Edit)
+    (covers : ∀ e ∈ Vcall.edits, Vcall.named e ∈ selected.map Vcall.named) :
+    3 ≤ selected.length :=
+  Vcall.minimum_comparisons selected covers
+
+end LocalCovariantLeafRtti
+
 end AbiLean.SysvCxxSecondaryDestructors

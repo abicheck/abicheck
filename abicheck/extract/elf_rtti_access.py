@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from ..model.elf_facts import ElfMetadata
 
 log = logging.getLogger(__name__)
+_CLASS = "_ZTVN10__cxxabiv117__class_type_infoE"
 _SI = "_ZTVN10__cxxabiv120__si_class_type_infoE"
 _VMI = "_ZTVN10__cxxabiv121__vmi_class_type_infoE"
 
@@ -68,11 +69,9 @@ def attach_rtti_layout(elf: Any, meta: ElfMetadata, *, companion: Any = None) ->
 def _local_descriptors(
     elf: Any,
     companion: Any,
-    candidates: set[str],
+    dynamic_names: set[str],
     dynamic_addresses: dict[int, int | None],
 ) -> list[_Descriptor]:
-    if not candidates:
-        return []
     sources: list[
         tuple[SymbolTableSection, dict[int, tuple[int, int, int]] | None]
     ] = []
@@ -106,7 +105,7 @@ def _local_descriptors(
                     continue
                 index = match[0]
             by_address.setdefault(start, set()).add(sym.name)
-            if sym.name in candidates and sym["st_info"]["bind"] == "STB_LOCAL":
+            if sym.name not in dynamic_names and sym["st_info"]["bind"] == "STB_LOCAL":
                 by_name.setdefault(sym.name, set()).add(
                     _Descriptor(sym.name, index, start, size)
                 )
@@ -135,6 +134,55 @@ def _reference_at(
     return refs.get(address)
 
 
+def _loaded_bytes(elf: Any, address: int, size: int) -> bytes:
+    offsets = list(elf.address_offsets(address, size))
+    if len(offsets) != 1:
+        return b""
+    elf.stream.seek(offsets[0])
+    data: bytes = elf.stream.read(size)
+    return data
+
+
+def _local_leaf_matches(
+    elf: Any,
+    syms: SymbolTableSection,
+    descriptor: _Descriptor,
+    refs: dict[int, Reference | None],
+    packed_slots: set[int],
+) -> bool:
+    """Verify a local leaf RTTI through its live class header and type name."""
+    if descriptor.size != 16:
+        return False
+    head = refs.get(descriptor.start)
+    if (
+        head is None
+        or head[0] != "symbol"
+        or head[2] != 16
+        or symbol_at(syms, head[1]).name != _CLASS
+    ):
+        return False
+    raw = _loaded_bytes(elf, descriptor.start, descriptor.size)
+    if len(raw) != descriptor.size:
+        return False
+    target = _reference_at(refs, packed_slots, descriptor.start, raw, 8)
+    if target is None or target[2]:
+        return False
+    encoded = descriptor.name[4:]
+    expected = encoded.encode("utf-8") + b"\0"
+    address = target[1]
+    if target[0] == "symbol":
+        name = symbol_at(syms, address)
+        if (
+            name.name != "_ZTS" + encoded
+            or name["st_info"]["type"] != "STT_OBJECT"
+            or not isinstance(name["st_shndx"], int)
+            or name["st_size"] != len(expected)
+        ):
+            return False
+        address = int(name["st_value"])
+    return _loaded_bytes(elf, address, len(expected)) == expected
+
+
 def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | None:
     syms = elf.get_section_by_name(".dynsym")
     rels = elf.get_section_by_name(".rela.dyn")
@@ -161,15 +209,19 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
             descriptors.append(_Descriptor(sym.name, index, start, size, symbol_index))
             if size > 0:
                 by_address[start] = symbol_index if start not in by_address else None
-    local_names = {
-        "_ZTI" + table[4:] for table, sym in vtables.items() if sym is not None
-    }
-    local_names.difference_update(row.name for row in descriptors)
-    local = _local_descriptors(elf, companion, local_names, by_address)
+    local = (
+        _local_descriptors(
+            elf, companion, {row.name for row in descriptors}, by_address
+        )
+        if vtables
+        else []
+    )
     if companion is not None and not local:
         return None
-    local_bases = {row.start: row.name for row in local}
-    descriptors.extend(local)
+    local_bases = {row.start: row for row in local}
+    descriptors.extend(
+        row for row in local if vtables.get("_ZTV" + row.name[4:]) is not None
+    )
     refs: dict[int, Reference | None] = {}
     for rel in relocations_of(rels):
         addr = rel["r_offset"]
@@ -257,7 +309,12 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
             if base_index is not None:
                 base = symbol_at(syms, base_index).name
             elif target[0] == "address" and flags & 1 and target[1] in local_bases:
-                base = local_bases[target[1]]
+                local_base = local_bases[target[1]]
+                base = local_base.name
+                if vtables.get("_ZTV" + base[4:]) is None and not _local_leaf_matches(
+                    elf, syms, local_base, refs, packed_slots
+                ):
+                    break
                 has_local_base = True
             else:
                 break

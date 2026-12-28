@@ -411,6 +411,28 @@ def _rejected_companions(
     return reasons
 
 
+def _reject_wrong_leaf_name(provider: Path, root: Path) -> None:
+    # Keep the descriptor, linked symbol, relocations and verified companion
+    # unchanged. The resident type name must independently match the anchor.
+    wrong = root / "wrong-leaf-name"
+    wrong.mkdir()
+    library = wrong / "libpilot.so"
+    shutil.copyfile(provider / "libpilot.so", library)
+    shutil.copyfile(provider / "provider.debug", wrong / "provider.debug")
+    section = wrong / "rodata.bin"
+    _native("objcopy", f"--dump-section=.rodata={section}", library)
+    data = section.read_bytes()
+    assert data.count(b"5Token\0") == 1
+    section.write_bytes(data.replace(b"5Token\0", b"5Other\0"))
+    _native("objcopy", f"--update-section=.rodata={section}", library)
+    assert _native("readelf", "-n", library) == _native(
+        "readelf", "-n", provider / "libpilot.so"
+    )
+    recovered = parse_elf_metadata(library)
+    assert "_ZTI6Result" not in (recovered.rtti_virtual_base_words or {})
+    assert "_ZTI7Factory" in (recovered.rtti_virtual_base_words or {})
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(
     sys.platform != "linux" or platform.machine() != "x86_64",
@@ -424,11 +446,19 @@ def _rejected_companions(
         ("result-rtti", ("_ZTI6Result",)),
         pytest.param("base-rtti", ("_ZTI5Token",), id="base-rtti"),
         pytest.param("base-rtti", ("_ZTI5Token", "_ZTI6Result"), id="both-rtti"),
+        pytest.param(
+            "leaf-rtti", ("_ZTI5Token", "_ZTI6Result", "_ZTV5Token"), id="leaf-rtti"
+        ),
+        pytest.param(
+            "leaf-rtti",
+            ("_ZTI5Token", "_ZTI6Result", "_ZTV5Token", "_ZTS5Token"),
+            id="local-leaf-name",
+        ),
     ],
 )
 def test_covariant_vbase_local_replay(
     tmp_path: Path,
-    axis: Literal["receiver", "result", "result-rtti", "base-rtti"],
+    axis: Literal["receiver", "result", "result-rtti", "base-rtti", "leaf-rtti"],
     local: tuple[str, ...],
 ):
     if not all(
@@ -566,7 +596,11 @@ def test_covariant_vbase_local_replay(
                 old, adjusted, root, strict, changed, hidden_rtti=hidden_rtti
             ),
         }
+        if axis == "leaf-rtti":
+            _reject_wrong_leaf_name(adjusted, root)
     title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
+    if "_ZTS5Token" in local:
+        title = "local-leaf-name"
     (tmp_path / f"local-covariant-{title}-summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )
