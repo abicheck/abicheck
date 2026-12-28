@@ -5,6 +5,7 @@ sysv-recursive-aggregate-classification,L2
 sysv-packed-aggregate-classification,L2
 sysv-aggregate-return-composition,L2
 sysv-union-transport-composition,L2
+sysv-bit-field-transport-composition,L2
 sysv-x87-transport-composition,L2
 sysv-variadic-cursor-composition,L2
 sysv-full-width-vector-stack-composition,L2

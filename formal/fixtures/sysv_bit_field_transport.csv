@@ -1,0 +1,11 @@
+same-word,4,4,i,1,0:7+7:5
+width-edit,4,4,i,1,0:8+8:5
+mixed-base,4,2,i,1,0:7+16:10
+next-integer-lane,16,8,ii,2,0:61+64:6
+integer-float,8,4,i,1,0:5+32:32
+integer-sse,16,8,is,2,0:5+64:64
+sse-integer,16,8,si,2,0:64+64:5
+barrier-tail,8,4,s,1,0:32+64:0
+barrier-middle,12,4,ss,2,0:32+64:0+64:32
+stack-three,24,8,memory,3,0:5+64:64+128:64
+stack-four,32,8,memory,4,0:5+64:64+128:64+192:64

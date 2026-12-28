@@ -5583,6 +5583,23 @@ observes 11 on the released provider, 23 on the replacement and 11 on
 the compatible relink. Packed unions and alternatives with vector, x87,
 bit-field or nontrivial C++ semantics are outside this certificate.
 
+The [default bit-field model](../formal/lean/AbiLean/SysvBitFieldTransport.lean)
+covers flat natural records with ordinary scalars, named unsigned bit-fields
+and unnamed zero-width separators. Lean proves that field placement depends
+on the bit position modulo 64 and a whole-eightbyte translation, and that
+each nonempty field stays within an eightbyte. A zero-width declaration
+aligns the next position without contributing a register class. The 11
+[layouts](../formal/fixtures/sysv_bit_field_transport.csv) have a minimum
+of eight representatives for argument transport and seven for result routes.
+GCC and Clang independently
+check the emitted bit masks, 55 argument placements and 11 result placements
+in each of C17 and C++17. L2 reports a width increase from 7 to 8 bits and
+the one-bit shift it causes in the next field, with the same size, alignment
+and argument carrier. The released C caller returns 22, 11 and 22 against
+the old, changed and compatible providers. Signed and unnamed nonzero
+bit-fields, packing, nested aggregates and other storage units require
+separate evidence.
+
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer
 in a parent can give INTEGER/INTEGER or INTEGER/SSE. The classifier therefore

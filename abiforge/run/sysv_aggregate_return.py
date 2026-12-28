@@ -19,6 +19,7 @@ from abiforge.model.sysv_aggregate_classification import (
     result_arguments,
     result_registers,
 )
+from abiforge.model.sysv_call_allocation import Classified
 from abiforge.run.linux_calibration import _build, _scan
 from abiforge.run.mixed_transport import _GP, _double
 from abiforge.run.sysv_aggregate_classification import (
@@ -65,9 +66,9 @@ def _bridge(
     )
 
 
-def _inputs(layout: Layout) -> list[str]:
+def _inputs(transport: Classified) -> list[str]:
     setup = []
-    *integer_slots, floating = result_arguments(layout.transport)
+    *integer_slots, floating = result_arguments(transport)
     for value, slot in zip(range(1, 7), integer_slots, strict=True):
         if slot[0] == "g":
             setup.append(f"movq ${value}, %{_GP[int(slot[1:])]}")
@@ -122,7 +123,7 @@ def _result_case(
         f'fprintf(stderr, "{callee}: wrong result location\\n"); abort(); }}\n'
         "}\n"
     )
-    return source, _bridge(bridge, callee, _inputs(expected))
+    return source, _bridge(bridge, callee, _inputs(expected.transport))
 
 
 def replay(

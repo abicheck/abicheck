@@ -17,6 +17,7 @@ import AbiLean.FamilyReduction
 import AbiLean.MixedTransport
 import AbiLean.SysvCallAllocation
 import AbiLean.SysvAggregateClassification
+import AbiLean.SysvBitFieldTransport
 import AbiLean.SysvX87Transport
 import AbiLean.SysvVariadicCursor
 import AbiLean.SysvVectorStack
