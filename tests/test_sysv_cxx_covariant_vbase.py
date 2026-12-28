@@ -728,7 +728,7 @@ def test_covariant_vbase_local_replay(
         if axis == "table-rtti" and compiler == "g++":
             _check_stored(old, adjusted, strict, root, local_table=True)
     title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
-    if "_ZTS5Token" in local:
+    if axis == "leaf-rtti" and "_ZTS5Token" in local:
         title = "local-leaf-name"
     (tmp_path / f"local-covariant-{title}-summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
