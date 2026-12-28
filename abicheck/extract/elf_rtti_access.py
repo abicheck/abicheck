@@ -143,27 +143,84 @@ def _loaded_bytes(elf: Any, address: int, size: int) -> bytes:
     return data
 
 
-def _local_leaf_matches(
+def _base_slots(
+    kind: str,
+    raw: bytes,
+    start: int,
+    refs: dict[int, Reference | None],
+    packed_slots: set[int],
+) -> range | None:
+    if kind == _CLASS:
+        return range(0) if len(raw) == 16 else None
+    if kind == _SI:
+        return range(16, 24, 8) if len(raw) == 24 else None
+    if (
+        kind != _VMI
+        or len(raw) < 40
+        or any(
+            addr in refs or addr in packed_slots for addr in (start + 16, start + 20)
+        )
+    ):
+        return None
+    count = struct.unpack_from("<I", raw, 20)[0]
+    return range(24, len(raw), 16) if len(raw) == 24 + count * 16 else None
+
+
+def _base_reference(
+    raw: bytes,
+    kind: str,
+    start: int,
+    slot: int,
+    refs: dict[int, Reference | None],
+    packed_slots: set[int],
+) -> Reference | None:
+    flags = start + slot + 8
+    if kind == _VMI and (flags in refs or flags in packed_slots):
+        return None
+    target = _reference_at(refs, packed_slots, start, raw, slot)
+    return target if target is not None and target[2] == 0 else None
+
+
+def _known_base_name(
+    syms: SymbolTableSection,
+    target: Reference,
+    by_address: dict[int, int | None],
+) -> str | None:
+    index = target[1] if target[0] == "symbol" else by_address.get(target[1])
+    return symbol_at(syms, index).name if index is not None else None
+
+
+def _local_rtti_matches(
     elf: Any,
     syms: SymbolTableSection,
     descriptor: _Descriptor,
     refs: dict[int, Reference | None],
     packed_slots: set[int],
+    by_address: dict[int, int | None],
+    local_bases: dict[int, _Descriptor],
 ) -> bool:
-    """Verify a local leaf RTTI through its live class header and type name."""
-    if descriptor.size != 16:
-        return False
+    """Identify a local class descriptor without inferring its ancestors' layout."""
     head = refs.get(descriptor.start)
-    if (
-        head is None
-        or head[0] != "symbol"
-        or head[2] != 16
-        or symbol_at(syms, head[1]).name != _CLASS
-    ):
+    if head is None or head[0] != "symbol" or head[2] != 16:
+        return False
+    kind = symbol_at(syms, head[1]).name
+    if kind not in (_CLASS, _SI, _VMI):
         return False
     raw = _loaded_bytes(elf, descriptor.start, descriptor.size)
     if len(raw) != descriptor.size:
         return False
+    slots = _base_slots(kind, raw, descriptor.start, refs, packed_slots)
+    if slots is None:
+        return False
+    for slot in slots:
+        base = _base_reference(raw, kind, descriptor.start, slot, refs, packed_slots)
+        if base is None:
+            return False
+        name = _known_base_name(syms, base, by_address)
+        if name is None and base[0] == "address" and base[1] in local_bases:
+            name = local_bases[base[1]].name
+        if not name or not name.startswith("_ZTI") or name == descriptor.name:
+            return False
     target = _reference_at(refs, packed_slots, descriptor.start, raw, 8)
     if target is None or target[2]:
         return False
@@ -267,58 +324,38 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
             or offset + size > section["sh_size"]
         ):
             continue
-        if kind == _VMI and any(
-            addr in refs or addr in packed_slots for addr in (start + 16, start + 20)
-        ):
-            continue
         elf.stream.seek(section["sh_offset"] + offset)
         raw = elf.stream.read(size)
         if len(raw) != size:
             continue
-        if kind == _SI:
-            # The Itanium SI descriptor encodes one public, nonvirtual base
-            # at offset zero. Its third word is the base typeinfo pointer.
-            if size != 24:
-                continue
-            slots = range(16, 24, 8)
-        else:
-            count = struct.unpack_from("<I", raw, 20)[0]
-            if size != 24 + count * 16:
-                continue
-            slots = range(24, size, 16)
+        slots = _base_slots(kind, raw, start, refs, packed_slots)
+        if slots is None:
+            continue
         edges: dict[str, bool] = {}
         offsets: dict[str, int] = {}
         lookups: dict[str, int] = {}
         has_local_base = False
         for slot in slots:
-            target = _reference_at(refs, packed_slots, start, raw, slot)
-            flag_address = start + slot + 8
-            if (
-                target is None
-                or target[2]
-                or (
-                    kind == _VMI
-                    and (flag_address in refs or flag_address in packed_slots)
-                )
-            ):
+            target = _base_reference(raw, kind, start, slot, refs, packed_slots)
+            if target is None:
                 break
-            base_index = (
-                target[1] if target[0] == "symbol" else by_address.get(target[1])
-            )
+            base = _known_base_name(syms, target, by_address)
+            # SI implies one public nonvirtual base at offset zero.
             flags = 2 if kind == _SI else struct.unpack_from("<q", raw, slot + 8)[0]
-            if base_index is not None:
-                base = symbol_at(syms, base_index).name
-            elif target[0] == "address" and flags & 1 and target[1] in local_bases:
+            if (
+                base is None
+                and target[0] == "address"
+                and flags & 1
+                and target[1] in local_bases
+            ):
                 local_base = local_bases[target[1]]
                 base = local_base.name
-                if vtables.get("_ZTV" + base[4:]) is None and not _local_leaf_matches(
-                    elf, syms, local_base, refs, packed_slots
+                if vtables.get("_ZTV" + base[4:]) is None and not _local_rtti_matches(
+                    elf, syms, local_base, refs, packed_slots, by_address, local_bases
                 ):
                     break
                 has_local_base = True
-            else:
-                break
-            if not base.startswith("_ZTI") or base in edges:
+            if not base or not base.startswith("_ZTI") or base in edges:
                 break
             edges[base] = bool(flags & 2)
             if flags & 1:

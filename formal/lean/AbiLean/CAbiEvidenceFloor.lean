@@ -38,7 +38,7 @@ inductive Contract
   | secondaryCompleteThunk | secondaryDeletingThunk
   | hiddenSecondaryCompleteSlot | hiddenSecondaryDeletingSlot
   | virtualBaseCompleteThunk | virtualBaseDeletingThunk
-  | hiddenVirtualBaseCompleteSlot | hiddenVirtualBaseDeletingSlot | virtualDestructorVcall | virtualMethodVcall | covariantVirtualResultWord | covariantReceiverWord | localCovariantReceiverWord | localCovariantResultWord | localCovariantResultRttiWord | localCovariantBaseRttiWord | localCovariantLeafRttiWord
+  | hiddenVirtualBaseCompleteSlot | hiddenVirtualBaseDeletingSlot | virtualDestructorVcall | virtualMethodVcall | covariantVirtualResultWord | covariantReceiverWord | localCovariantReceiverWord | localCovariantResultWord | localCovariantResultRttiWord | localCovariantBaseRttiWord | localCovariantLeafRttiWord | localCovariantNonleafRttiWord
   | offsetZeroCovariance | adjustedCovariance | virtualBaseCovariance
   | cxxElfDefault | cxxElfBinding | cxxElfNode
   | tlsStorage | tlsSize | tlsAlignment
@@ -155,6 +155,7 @@ def inventory : List (String × Contract) :=
    ("covariant-virtual-result-local-rtti-vbase-word", .localCovariantResultRttiWord),
    ("covariant-virtual-result-local-base-rtti-vbase-word", .localCovariantBaseRttiWord),
    ("covariant-virtual-result-local-leaf-rtti-vbase-word", .localCovariantLeafRttiWord),
+   ("covariant-virtual-result-local-nonleaf-rtti-vbase-word", .localCovariantNonleafRttiWord),
    ("offset-zero-covariant-narrowing", .offsetZeroCovariance),
    ("adjusted-covariant-return", .adjustedCovariance),
    ("virtual-base-covariant-return", .virtualBaseCovariance),
@@ -240,7 +241,7 @@ def minimum : Contract → Evidence
   | .cxxGccInheritedImmovable => .frozenClient
   | .placementCleanup | .virtualDeallocation => .frozenClient
   | .hiddenSecondaryCompleteSlot | .hiddenSecondaryDeletingSlot => .frozenClient
-  | .hiddenVirtualBaseCompleteSlot | .hiddenVirtualBaseDeletingSlot | .virtualDestructorVcall | .virtualMethodVcall | .covariantVirtualResultWord | .covariantReceiverWord | .localCovariantReceiverWord | .localCovariantResultWord | .localCovariantResultRttiWord | .localCovariantBaseRttiWord | .localCovariantLeafRttiWord => .frozenClient
+  | .hiddenVirtualBaseCompleteSlot | .hiddenVirtualBaseDeletingSlot | .virtualDestructorVcall | .virtualMethodVcall | .covariantVirtualResultWord | .covariantReceiverWord | .localCovariantReceiverWord | .localCovariantResultWord | .localCovariantResultRttiWord | .localCovariantBaseRttiWord | .localCovariantLeafRttiWord | .localCovariantNonleafRttiWord => .frozenClient
 
 def rank : Evidence → Nat
   | .l0 => 0

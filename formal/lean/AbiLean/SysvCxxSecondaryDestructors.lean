@@ -559,4 +559,37 @@ theorem minimum_comparisons (selected : List Vcall.Edit)
 
 end LocalCovariantLeafRtti
 
+
+namespace LocalCovariantNonleafRtti
+
+open Vcall (changed)
+open AbiLean.SysvCxxVttLifetime (scalarBasis)
+
+/-- Each image must identify the result descriptor and validate the local
+    SI or VMI descriptor that names the direct virtual base. The Boolean
+    records the conjunction of the live name, shape and direct pointers. -/
+def recovered (oldResult oldBase newResult newBase : Bool) (e : Vcall.Edit) :
+    Option (Nat × Nat) :=
+  LocalCovariantBaseRtti.recovered oldResult oldBase newResult newBase e
+
+theorem verified_descriptors_distinguish : Exact (recovered true true true true) changed :=
+  LocalCovariantBaseRtti.verified_anchors_distinguish
+
+theorem unmatched_descriptor_insufficient (oldResult oldBase newResult newBase : Bool)
+    (unmatched : ((oldResult && oldBase) && (newResult && newBase)) = false) :
+    ¬ Exact (recovered oldResult oldBase newResult newBase) changed :=
+  LocalCovariantBaseRtti.either_image_lacks_an_anchor oldResult oldBase newResult newBase unmatched
+
+theorem enumeration (e : Vcall.Edit) : e ∈ Vcall.edits := Vcall.enumeration e
+
+theorem basis_covers (e : Vcall.Edit) : Vcall.named e ∈ scalarBasis.map Vcall.named :=
+  Vcall.basis_covers e
+
+theorem minimum_comparisons (selected : List Vcall.Edit)
+    (covers : ∀ e ∈ Vcall.edits, Vcall.named e ∈ selected.map Vcall.named) :
+    3 ≤ selected.length :=
+  Vcall.minimum_comparisons selected covers
+
+end LocalCovariantNonleafRtti
+
 end AbiLean.SysvCxxSecondaryDestructors

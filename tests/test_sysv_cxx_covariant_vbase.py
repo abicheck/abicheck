@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 import pytest
+from elftools.elf.elffile import ELFFile
 
 from abicheck.elf_metadata import parse_elf_metadata
 from abiforge.model import sysv_cxx_covariant_vbase as covariance
@@ -45,6 +46,7 @@ def _provider(
     *,
     relink: bool = False,
     local: tuple[str, ...] = (),
+    source: Path = SRC,
 ) -> Path:
     folder.mkdir()
     edits = (
@@ -106,7 +108,7 @@ def _provider(
     _native("strip", "--strip-all", library)
     if local:
         _native("objcopy", f"--add-gnu-debuglink={companion}", library)
-    shutil.copyfile(SRC / "api.h", folder / "api.h")
+    shutil.copyfile(source / "api.h", folder / "api.h")
     return folder
 
 
@@ -411,10 +413,10 @@ def _rejected_companions(
     return reasons
 
 
-def _reject_wrong_leaf_name(provider: Path, root: Path) -> None:
+def _reject_wrong_rtti_name(provider: Path, root: Path) -> None:
     # Keep the descriptor, linked symbol, relocations and verified companion
     # unchanged. The resident type name must independently match the anchor.
-    wrong = root / "wrong-leaf-name"
+    wrong = root / "wrong-rtti-name"
     wrong.mkdir()
     library = wrong / "libpilot.so"
     shutil.copyfile(provider / "libpilot.so", library)
@@ -425,6 +427,36 @@ def _reject_wrong_leaf_name(provider: Path, root: Path) -> None:
     assert data.count(b"5Token\0") == 1
     section.write_bytes(data.replace(b"5Token\0", b"5Other\0"))
     _native("objcopy", f"--update-section=.rodata={section}", library)
+    assert _native("readelf", "-n", library) == _native(
+        "readelf", "-n", provider / "libpilot.so"
+    )
+    recovered = parse_elf_metadata(library)
+    assert "_ZTI6Result" not in (recovered.rtti_virtual_base_words or {})
+    assert "_ZTI7Factory" in (recovered.rtti_virtual_base_words or {})
+
+
+def _reject_wrong_vmi_count(provider: Path, root: Path) -> None:
+    # Keep the ELF identity, companion, name, and relocation targets. Only
+    # the live count now disagrees with the descriptor's verified size.
+    wrong = root / "wrong-vmi-count"
+    wrong.mkdir()
+    library = wrong / "libpilot.so"
+    debug = wrong / "provider.debug"
+    shutil.copyfile(provider / "libpilot.so", library)
+    shutil.copyfile(provider / "provider.debug", debug)
+    with debug.open("rb") as stream:
+        (symbol,) = (
+            ELFFile(stream)
+            .get_section_by_name(".symtab")
+            .get_symbol_by_name("_ZTI5Token")
+        )
+        address = symbol["st_value"] + 20
+    with library.open("r+b") as stream:
+        (offset,) = ELFFile(stream).address_offsets(address, 4)
+        stream.seek(offset)
+        assert stream.read(4) == b"\x01\x00\x00\x00"
+        stream.seek(offset)
+        stream.write(b"\x02\x00\x00\x00")
     assert _native("readelf", "-n", library) == _native(
         "readelf", "-n", provider / "libpilot.so"
     )
@@ -454,11 +486,27 @@ def _reject_wrong_leaf_name(provider: Path, root: Path) -> None:
             ("_ZTI5Token", "_ZTI6Result", "_ZTV5Token", "_ZTS5Token"),
             id="local-leaf-name",
         ),
+        pytest.param(
+            "si-rtti", ("_ZTI5Token", "_ZTI6Result", "_ZTV5Token"), id="si-rtti"
+        ),
+        pytest.param(
+            "vmi-rtti",
+            ("_ZTI5Token", "_ZTI6Result", "_ZTV5Token", "_ZTS5Token"),
+            id="vmi-rtti",
+        ),
     ],
 )
 def test_covariant_vbase_local_replay(
     tmp_path: Path,
-    axis: Literal["receiver", "result", "result-rtti", "base-rtti", "leaf-rtti"],
+    axis: Literal[
+        "receiver",
+        "result",
+        "result-rtti",
+        "base-rtti",
+        "leaf-rtti",
+        "si-rtti",
+        "vmi-rtti",
+    ],
     local: tuple[str, ...],
 ):
     if not all(
@@ -467,7 +515,29 @@ def test_covariant_vbase_local_replay(
     ):
         pytest.skip("local covariant replay needs GCC, Clang and binutils")
     hidden_rtti = axis.endswith("-rtti")
-    fixture = f"local_covariant_{axis.replace('-', '_')}"
+    nonleaf = axis in {"si-rtti", "vmi-rtti"}
+    fixture = (
+        "local_covariant_nonleaf_rtti"
+        if nonleaf
+        else f"local_covariant_{axis.replace('-', '_')}"
+    )
+    source = SRC
+    if nonleaf:
+        source = tmp_path / "source"
+        source.mkdir()
+        provider = SRC / "provider.cc"
+        shutil.copyfile(provider, source / provider.name)
+        base = (
+            "struct BaseData { virtual unsigned token() { return 11; } };"
+            if axis == "si-rtti"
+            else "struct BaseData { unsigned filler; };"
+        )
+        header = (SRC / "api.h").read_text(encoding="utf-8")
+        assert header.count("struct Token {") == 1
+        (source / "api.h").write_text(
+            header.replace("struct Token {", base + "\nstruct Token : BaseData {"),
+            encoding="utf-8",
+        )
     full, basis = _schedule(fixture), _schedule(fixture + "_basis")
     changed = (axis == "receiver", axis != "receiver")
     word_for = covariance.vcall_word if axis == "receiver" else covariance.vbase_word
@@ -490,13 +560,26 @@ def test_covariant_vbase_local_replay(
             "-fvisibility-inlines-hidden",
             "-O0",
             "-S",
-            SRC / "provider.cc",
+            source / "provider.cc",
             "-o",
             unit,
         )
         assembly = unit.read_text(encoding="utf-8")
+        if nonleaf:
+            descriptor = assembly.split("_ZTI5Token:\n", 1)[1].splitlines()[0]
+            expected_kind = (
+                "__si_class_type_infoE"
+                if axis == "si-rtti"
+                else "__vmi_class_type_infoE"
+            )
+            assert expected_kind in descriptor
         old = _provider(
-            root / "released", compiler, assembly, (False, False), local=local
+            root / "released",
+            compiler,
+            assembly,
+            (False, False),
+            local=local,
+            source=source,
         )
         control = _provider(
             root / "relinked",
@@ -505,16 +588,17 @@ def test_covariant_vbase_local_replay(
             (False, False),
             local=local,
             relink=True,
+            source=source,
         )
         adjusted = _provider(
-            root / "adjusted", compiler, assembly, changed, local=local
+            root / "adjusted", compiler, assembly, changed, local=local, source=source
         )
         if client is None:
             client = compile_frozen_client(
                 old,
                 "client",
                 (SRC / "client.cc").read_text(encoding="utf-8"),
-                extra_flags=("-I", str(SRC)),
+                extra_flags=("-I", str(source)),
             )
         traces = []
         exports = []
@@ -596,8 +680,10 @@ def test_covariant_vbase_local_replay(
                 old, adjusted, root, strict, changed, hidden_rtti=hidden_rtti
             ),
         }
-        if axis == "leaf-rtti":
-            _reject_wrong_leaf_name(adjusted, root)
+        if axis in {"leaf-rtti", "si-rtti", "vmi-rtti"}:
+            _reject_wrong_rtti_name(adjusted, root)
+        if axis == "vmi-rtti":
+            _reject_wrong_vmi_count(adjusted, root)
     title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
     if "_ZTS5Token" in local:
         title = "local-leaf-name"

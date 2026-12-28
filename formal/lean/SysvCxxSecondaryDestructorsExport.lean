@@ -9,7 +9,8 @@ def main (args : List String) : IO Unit :=
       IO.println (String.intercalate "," ([label p] ++ (lookup AbiLean.SysvCxxSecondaryDestructors.schedule p).map (fun b => toString b.toNat)))
   else if args.contains "--local-covariant-result-rtti" ||
       args.contains "--local-covariant-base-rtti" ||
-      args.contains "--local-covariant-leaf-rtti" then
+      args.contains "--local-covariant-leaf-rtti" ||
+      args.contains "--local-covariant-nonleaf-rtti" then
     (if args.contains "--compact" then scalarBasis else Vcall.edits).forM fun e =>
       IO.println (String.intercalate "," ([toString e.1.toNat, toString e.2.toNat,
         (Vcall.named e).label] ++ (LocalCovariantResultRtti.trace e.1 ++ LocalCovariantResultRtti.trace e.2).map toString))

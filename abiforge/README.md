@@ -4992,6 +4992,15 @@ both an exported type-name symbol and a local type name, with a corrupted
 name control that keeps the verified companion. The
 [four edits](../formal/fixtures/sysv_cxx_local_covariant_leaf_rtti.csv)
 reduce to [three comparisons per name visibility](../formal/fixtures/sysv_cxx_local_covariant_leaf_rtti_basis.csv).
+
+The local base can also have SI or VMI RTTI. AbiCheck checks the live runtime
+descriptor kind, descriptor size, and relocated type name. Direct base
+entries must be consistent with the descriptor shape and resolve to named
+RTTI. The VMI control changes only the live count and invalidates this
+anchor. These checks identify the direct virtual base of the covariant
+result. They do not use that base's ancestors as layout evidence. The
+[four edits](../formal/fixtures/sysv_cxx_local_covariant_nonleaf_rtti.csv)
+reduce to [three comparisons per descriptor kind](../formal/fixtures/sysv_cxx_local_covariant_nonleaf_rtti_basis.csv).
 The frozen client sees both the adjusted non-null result and preserved
 `nullptr`.
 

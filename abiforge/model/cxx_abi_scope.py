@@ -10,6 +10,7 @@ from abiforge.model.sysv_cxx_covariant_returns import WITNESSES as COVARIANT_RET
 from abiforge.model.sysv_cxx_covariant_vbase import (
     LOCAL_BASE_RTTI_WITNESS as LOCAL_BASE_RTTI,
     LOCAL_LEAF_RTTI_WITNESS as LOCAL_LEAF_RTTI,
+    LOCAL_NONLEAF_RTTI_WITNESS as LOCAL_NONLEAF_RTTI,
     LOCAL_RECEIVER_WITNESS as LOCAL_COVARIANT_RECEIVER,
     LOCAL_RESULT_RTTI_WITNESS as LOCAL_RESULT_RTTI,
     LOCAL_RESULT_WITNESS as LOCAL_COVARIANT_RESULT,
@@ -203,6 +204,7 @@ OBLIGATIONS = {
             LOCAL_RESULT_RTTI,
             LOCAL_BASE_RTTI,
             LOCAL_LEAF_RTTI,
+            LOCAL_NONLEAF_RTTI,
         ),
         (
             "diamond dispatch with changes to the inheritance graph or overriding declarations",
