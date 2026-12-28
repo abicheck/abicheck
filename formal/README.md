@@ -371,6 +371,25 @@ unaffected — correct, because the verdict is existential over consumers.
 | Compiler/ABI premises (C layout, SysV x86-64, loads at fixed offsets) | **assumed**; observed with gcc 13.3 on one fixture |
 | Not modelled | widths/partial overlap/bitfields, writes by the consumer, consumer-side allocation, inline functions in headers, C++ bases/vptr, alignment |
 
+### SysV AMD64 call-boundary scope
+
+The call proofs use LP64 and the standard SysV register banks. The table
+records the composition boundary for each part of the calling convention.
+The [C ABI inventory](../abiforge/model/c_abi_l2_inventory.py) also records
+individual witnesses outside these compositional models.
+
+| ABI obligation | Compositional coverage | Separate evidence or remaining composition |
+| --- | --- | --- |
+| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). | The common GNU packed subset has its own certificate. Odd-stride packed arrays can need compiler-specific lowering evidence. Unions, bit-fields and explicit over-alignment need further classification rules. |
+| Returns and hidden parameters | [Ordinary aggregate results](lean/AbiLean/SysvAggregateClassification.lean) and [default x87 results](lean/AbiLean/SysvX87Transport.lean) cover the admitted register and result-buffer routes. | C++ invisible references use [special-member witnesses](../abiforge/README.md#special-members-and-invisible-references-on-sysv-amd64). The Itanium object rules and the named call allocator still need a joint proof for that fragment. |
+| Wide stack arguments | [Full-width named vector placement](lean/AbiLean/SysvVectorStack.lean) handles register allocation, whole-vector spills, frame alignment and relative positions for arbitrary prior spill counts. | [Local target overrides](lean/AbiLean/SysvCxxVector512.lean) may use split carriers and have their own matrix. A unified classifier for vector fields inside arbitrary aggregates remains open. |
+| Variadic argument consumption | [Variadic cursor composition](lean/AbiLean/SysvVariadicCursor.lean) relates `%al`, register-save offsets and overflow offsets for the four admitted promoted payloads. | [Variadic vector and over-aligned witnesses](../abiforge/model/c_abi_l2_inventory.py) exercise additional operand classes. Hidden format and value-consumption protocols need focused L4 or frozen-client evidence. |
+
+A reduced schedule preserves only the observation used in its proof.
+Relative stack offsets can share a representative across translated calls.
+Exact diagnostic text requires a key that also preserves the report
+operands and descriptions.
+
 ## TLA+ models: TLC and the Python checkers
 
 **Trace validation (E11).** Besides model checking, real pipeline runs are

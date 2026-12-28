@@ -5641,7 +5641,11 @@ for finite sequences of these vectors and ordinary arguments.
 The 216 cases combine all ordered width pairs, six to eight occupied SSE
 registers, and every eightbyte stack phase modulo 64. A minimal 105-case
 schedule preserves both widths, relative locations, and the required frame
-alignment. The full matrix checks absolute locations. Assembly probes read
+alignment. With six occupied registers both vectors fit, so one phase per
+width pair gives nine cases. With seven occupied registers the second width
+sets the phase period, giving 42 cases. With eight occupied registers the
+larger width sets the period for the two spills, giving 54 cases. The full
+matrix checks absolute locations. Assembly probes read
 every vector lane, trailing scalars, and the actual stack base with GCC
 and Clang in C17 and C++17. For a width the runner cannot execute, CI checks
 the emitted stack realignment and records that it did not replay those
