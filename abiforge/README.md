@@ -5062,18 +5062,30 @@ inner phase. GCC and Clang replay four providers, including a compatible
 rewrite of the release. L0 leaves the replacements unconfirmed. L2 and the
 collected L4/L5 reports give `NO_CHANGE` for all four replacements.
 
+The exception ownership fixture runs a frozen client that keeps two
+`std::exception_ptr` copies after catching the provider's exception. The
+released contract destroys the object when the last client copy is dropped.
+The generator independently retains a provider copy for selector 0 or 1.
+The client checks that no destructor runs while its copies are live and
+that exactly one destructor has run after the explicit `drain`. It records
+whether the provider delayed destruction for each selector. The four
+stripped providers include a compatible rewrite with identical headers.
+The GCC and Clang replays use glibc and libstdc++ on x86-64. L0 is
+unconfirmed, and L2 and the collected L4/L5 reports give `NO_CHANGE`.
+
 ```sh
 python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
 python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
 ```
 
-[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all three
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all four
 enumerations. The first hidden matrix needs two observations even if the
 schedule can also count handled exceptions. The declared base matrix needs one
 typed-handler observation. For the 16 nested rethrow pairs, both recorded
 values are needed to distinguish every change in the modeled contract. The
-scope still leaves chained rethrows, unwinding through multiple provider DSOs,
-and exception-object ownership open.
+16 ownership pairs need one observation for each selector. Chained rethrows,
+unwinding and ownership across multiple providers, ownership transfer between
+threads, and provider unloading while an exception is retained remain open.
 
 ### Hidden C contracts with a frozen caller
 

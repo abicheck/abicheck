@@ -298,7 +298,7 @@ OBLIGATIONS = {
         (
             "ambiguous, virtual and nested base-class catch matching across DSOs",
             "unwinding through more than two cleanup scopes, across multiple DSOs, or through chained handlers and rethrows",
-            "exception object ownership",
+            "exception-object ownership across multiple DSOs, threads, or runtime implementations and during provider unloading",
         ),
     ),
     "template-and-inline-emission": Obligation(

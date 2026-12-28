@@ -231,3 +231,59 @@ def label (v : Variant) : String :=
   (if v.1 then "replacement-" else "original-") ++ (if v.2 then "during" else "before")
 
 end AbiLean.SysvCxxRethrows
+
+namespace AbiLean.SysvCxxExceptionRetention
+
+open AbiLean.HiddenContracts
+
+/-- Each bit says whether the DSO still owns the exception after the last
+    client copy is dropped. An explicit drain destroys any retained object. -/
+abbrev Variant := Bool × Bool
+abbrev Edit := Variant × Variant
+
+def variants : List Variant := [(false, false), (false, true), (true, false), (true, true)]
+def edits : List Edit := variants.flatMap fun old => variants.map fun new => (old, new)
+
+theorem enumeration_complete (e : Edit) : e ∈ edits := by
+  rcases e with ⟨⟨a, b⟩, ⟨c, d⟩⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> decide
+
+theorem enumeration_unique : edits.Nodup := by decide
+
+/-- False selects slot 0, true selects slot 1. -/
+def retained (selector : Bool) (v : Variant) : Bool := if selector then v.2 else v.1
+
+def observe (schedule : List Bool) (e : Edit) : List (Bool × Bool) :=
+  schedule.map fun i => (retained i e.1, retained i e.2)
+
+def broken (e : Edit) : Bool := e.1 != e.2
+
+def schedule : List Bool := [false, true]
+
+theorem distinguishes : Exact (observe schedule) broken := by
+  refine ⟨fun values => values.any fun (old, new) => old != new, ?_⟩
+  intro ⟨⟨a, b⟩, ⟨c, d⟩⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+/-- The two exported declarations and the exception type are fixed. -/
+theorem public_view_insufficient : ¬ Exact (fun _ : Edit => ()) broken := by
+  intro h
+  cases h.same_label ((false, false), (false, false)) ((false, false), (false, true)) rfl
+
+theorem minimum (probes : List Bool) (h : Exact (observe probes) broken) :
+    schedule.length ≤ probes.length := by
+  cases probes with
+  | nil => cases h.same_label ((false, false), (false, false)) ((false, false), (false, true)) rfl
+  | cons i rest =>
+    cases rest with
+    | nil =>
+      cases i with
+      | false =>
+        cases h.same_label ((false, false), (false, false)) ((false, false), (false, true)) rfl
+      | true =>
+        cases h.same_label ((false, false), (false, false)) ((false, false), (true, false)) rfl
+    | cons _ _ => simp [schedule]
+
+def label (v : Variant) : String := s!"retain-{v.1.toNat}{v.2.toNat}"
+
+end AbiLean.SysvCxxExceptionRetention

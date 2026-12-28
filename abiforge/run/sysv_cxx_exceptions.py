@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Iterable
 from hashlib import sha256
 from itertools import product
 from pathlib import Path
@@ -16,10 +17,13 @@ from abiforge.model.sysv_cxx_exceptions import (
     CATCH_MODES,
     EXPORTED_CATCH,
     RELEASED,
+    RELEASED_RETENTION,
     RELEASED_RETHROW,
+    RETENTIONS,
     RETHROWS,
     VARIANTS,
     Access,
+    Retention,
     Rethrow,
     Variant,
     base_match,
@@ -376,26 +380,28 @@ extern "C" void entry(Hook hook) {{
     return Source(_RETHROW_HEADER, code, is_cxx=True)
 
 
-def replay_nested_rethrow(root: Path, compiler: str = "g++") -> dict[str, Any]:
+def _replay_exception_matrix(
+    root: Path,
+    compiler: str,
+    client_source: str,
+    released_source: Source,
+    released_observation: tuple[int, int],
+    candidates: Iterable[tuple[str, Source, tuple[int, int]]],
+) -> dict[str, Any]:
     root = root.resolve()
     root.mkdir()
     old = root / "released"
-    released = _build_source_provider(
-        old, _rethrow_provider(RELEASED_RETHROW, control=False), compiler
-    )
-    client = compile_frozen_client(old, "client", _RETHROW_CLIENT, compiler=compiler)
+    released = _build_source_provider(old, released_source, compiler)
+    client = compile_frozen_client(old, "client", client_source, compiler=compiler)
     digest = sha256(client.read_bytes()).hexdigest()
-    if observe_frozen_client(client, old) != RELEASED_RETHROW.observations:
-        raise ValueError("released provider failed the nested rethrow contract")
+    if observe_frozen_client(client, old) != released_observation:
+        raise ValueError("released provider failed the exception contract")
 
     observations = {}
     comparisons = {}
-    for variant in RETHROWS:
-        candidate = root / variant.name
-        control = variant == RELEASED_RETHROW
-        built = _build_source_provider(
-            candidate, _rethrow_provider(variant, control=control), compiler
-        )
+    for name, implementation, expected in candidates:
+        candidate = root / name
+        built = _build_source_provider(candidate, implementation, compiler)
         if built["elf_sha256"] == released["elf_sha256"] or (
             built["header_sha256"] != released["header_sha256"]
         ):
@@ -403,9 +409,9 @@ def replay_nested_rethrow(root: Path, compiler: str = "g++") -> dict[str, Any]:
                 f"{candidate}: expected different ELF and unchanged headers"
             )
         result = observe_frozen_client(client, candidate)
-        if result != variant.observations:
+        if result != expected:
             raise ValueError(f"{candidate}: unexpected frozen observation {result}")
-        observations[variant.name] = result
+        observations[name] = result
         binary = compare_stripped_cxx(
             old, candidate, candidate, headers=False, expected=1
         )
@@ -425,19 +431,19 @@ def replay_nested_rethrow(root: Path, compiler: str = "g++") -> dict[str, Any]:
                 raise ValueError(
                     f"{candidate}: unexpected findings {report['changes']}"
                 )
-        comparisons[variant.name] = {
+        comparisons[name] = {
             "l0": binary["verdict"],
             "l2": header["verdict"],
             "l4_l5": source["verdict"],
         }
 
     if sha256(client.read_bytes()).hexdigest() != digest:
-        raise ValueError("frozen rethrow executable changed during replay")
+        raise ValueError("frozen exception client changed during replay")
     pairs = {
-        f"{before}:{after}": [old_code, new_code, old_phase, new_phase]
-        for (before, (old_code, old_phase)), (after, (new_code, new_phase)) in product(
-            observations.items(), repeat=2
-        )
+        f"{before}:{after}": [
+            value for pair in zip(old, new, strict=True) for value in pair
+        ]
+        for (before, old), (after, new) in product(observations.items(), repeat=2)
     }
     return {
         "client_sha256": digest,
@@ -445,6 +451,113 @@ def replay_nested_rethrow(root: Path, compiler: str = "g++") -> dict[str, Any]:
         "pairs": pairs,
         "comparisons": comparisons,
     }
+
+
+def replay_nested_rethrow(root: Path, compiler: str = "g++") -> dict[str, Any]:
+    return _replay_exception_matrix(
+        root,
+        compiler,
+        _RETHROW_CLIENT,
+        _rethrow_provider(RELEASED_RETHROW, control=False),
+        RELEASED_RETHROW.observations,
+        (
+            (
+                v.name,
+                _rethrow_provider(v, control=v == RELEASED_RETHROW),
+                v.observations,
+            )
+            for v in RETHROWS
+        ),
+    )
+
+
+_RETENTION_HEADER = """\
+using Hook = void (*)(unsigned);
+struct Failure {
+    unsigned selector;
+    Hook on_destroy;
+    ~Failure();
+};
+extern "C" void entry(unsigned selector, Hook on_destroy);
+extern "C" void drain(unsigned selector);
+"""
+
+_RETENTION_CLIENT = r"""
+#include "api.h"
+#include <cstdio>
+#include <exception>
+static unsigned destructions[2];
+static bool valid = true;
+static void destroyed(unsigned selector) {
+    if (selector >= 2) { valid = false; return; }
+    ++destructions[selector];
+}
+static bool probe(unsigned selector, bool& retained) {
+    std::exception_ptr primary, copy;
+    try {
+        entry(selector, destroyed);
+    } catch (const Failure& failure) {
+        if (failure.selector != selector || failure.on_destroy != destroyed) return false;
+        primary = std::current_exception();
+        copy = primary;
+    } catch (...) { return false; }
+    if (!copy || destructions[selector] != 0) return false;
+    primary = {};
+    if (destructions[selector] != 0) return false;
+    copy = {};
+    retained = destructions[selector] == 0;
+    drain(selector);
+    return valid && destructions[selector] == 1;
+}
+int main() {
+    bool first, second;
+    if (!probe(0, first) || !probe(1, second)) return 1;
+    if (destructions[0] != 1 || destructions[1] != 1) return 2;
+    std::printf("%d %d\n", first, second);
+}
+"""
+
+
+def _retention_provider(variant: Retention, *, control: bool) -> Source:
+    volatile_control = "volatile " if control else ""
+    code = f"""\
+#include "api.h"
+#include <exception>
+Failure::~Failure() {{ on_destroy(selector); }}
+static std::exception_ptr retained[2];
+static volatile unsigned mode = {variant.mode};
+extern "C" void entry(unsigned selector, Hook on_destroy) {{
+    if (selector >= 2) return;
+    {volatile_control}unsigned current = mode;
+    try {{ throw Failure{{selector, on_destroy}}; }}
+    catch (const Failure&) {{
+        if (current & (2U >> selector)) retained[selector] = std::current_exception();
+        throw;
+    }}
+}}
+extern "C" void drain(unsigned selector) {{
+    if (selector < 2) retained[selector] = {{}};
+}}
+"""
+    return Source(_RETENTION_HEADER, code, is_cxx=True)
+
+
+def replay_exception_retention(root: Path, compiler: str = "g++") -> dict[str, Any]:
+    return _replay_exception_matrix(
+        root,
+        compiler,
+        _RETENTION_CLIENT,
+        _retention_provider(RELEASED_RETENTION, control=False),
+        RELEASED_RETENTION.observations,
+        (
+            (
+                v.name,
+                _retention_provider(v, control=v == RELEASED_RETENTION),
+                v.observations,
+            )
+            for v in RETENTIONS
+        ),
+    )
 
 
 def main() -> None:
@@ -458,6 +571,7 @@ def main() -> None:
     result = {
         "hidden": replay(args.output / "hidden", audit=not args.compact),
         "nested_rethrow": replay_nested_rethrow(args.output / "nested-rethrow"),
+        "exception_retention": replay_exception_retention(args.output / "retention"),
         **{mode: replay_base_catches(args.output / mode, mode) for mode in CATCH_MODES},
     }
     (args.output / "summary.json").write_text(json.dumps(result, indent=2) + "\n")

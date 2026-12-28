@@ -10,6 +10,7 @@ WITNESSES = (
     "hidden-exception-selection",
     "hidden-unwind-cleanup",
     "hidden-nested-rethrow",
+    "hidden-exception-retention",
 )
 EXPORTED_CATCH = "exported-rtti-base-catch"
 DECLARED_CATCH = "declared-base-catch"
@@ -80,3 +81,27 @@ class Rethrow:
 
 RETHROWS = tuple(Rethrow(r, u) for r in (False, True) for u in (False, True))
 RELEASED_RETHROW = Rethrow(False, True)
+
+
+@dataclass(frozen=True, slots=True)
+class Retention:
+    first: bool
+    second: bool
+
+    @property
+    def mode(self) -> int:
+        return 2 * self.first + self.second
+
+    @property
+    def name(self) -> str:
+        return f"retain-{self.mode:02b}"
+
+    @property
+    def observations(self) -> tuple[int, int]:
+        return (int(self.first), int(self.second))
+
+
+RETENTIONS = tuple(
+    Retention(first, second) for first in (False, True) for second in (False, True)
+)
+RELEASED_RETENTION = Retention(False, False)

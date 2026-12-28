@@ -26,7 +26,7 @@ inductive Contract
   | cxxVirtualBaseInsertion | cxxVirtualBaseRemoval
   | cxxIndirectInsertion | cxxIndirectRemoval | cxxIndirectRelocation
   | cxxDeclaredCast | cxxHiddenCast | cxxExportedRttiCast
-  | cxxExceptionSelection | cxxUnwindCleanup | cxxNestedRethrow
+  | cxxExceptionSelection | cxxUnwindCleanup | cxxNestedRethrow | cxxExceptionRetention
   | cxxExportedBaseCatch | cxxDeclaredBaseCatch
   | cxxMemberPointerAdjustment | cxxHiddenDataMember | cxxHiddenFunctionMember
   | cxxMemberPointerParameter | cxxStoredMemberOffsets
@@ -101,7 +101,7 @@ def inventory : List (String × Contract) :=
    ("declared-dynamic-cast", .cxxDeclaredCast), ("hidden-dynamic-cast", .cxxHiddenCast),
    ("exported-rtti-dynamic-cast", .cxxExportedRttiCast),
    ("hidden-exception-selection", .cxxExceptionSelection), ("hidden-unwind-cleanup", .cxxUnwindCleanup),
-   ("hidden-nested-rethrow", .cxxNestedRethrow),
+   ("hidden-nested-rethrow", .cxxNestedRethrow), ("hidden-exception-retention", .cxxExceptionRetention),
    ("exported-rtti-base-catch", .cxxExportedBaseCatch), ("declared-base-catch", .cxxDeclaredBaseCatch),
    ("declared-member-pointer-base-adjustment", .cxxMemberPointerAdjustment),
    ("hidden-data-member-pointer", .cxxHiddenDataMember), ("hidden-function-member-pointer", .cxxHiddenFunctionMember),
@@ -239,7 +239,7 @@ def minimum : Contract → Evidence
   | .offsetZeroCovariance | .adjustedCovariance | .virtualBaseCovariance => .l2
   | .copiedList | .crossFileReader | .indirectReader | .literalTag | .literalFormat => .l4
   | .ownership | .capacity | .callback | .lifecycle | .cxxHiddenCast => .frozenClient
-  | .cxxNestedRethrow => .frozenClient
+  | .cxxNestedRethrow | .cxxExceptionRetention => .frozenClient
   | .cxxExceptionSelection | .cxxUnwindCleanup | .cxxStrippedVttDispatch | .cxxStrippedVttLifetime => .frozenClient
   | .cxxLocalNestedVtt => .frozenClient
   | .cxxHiddenDataMember | .cxxHiddenFunctionMember => .frozenClient

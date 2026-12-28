@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import csv
 import json
+from collections.abc import Callable
 from itertools import product
 from pathlib import Path
 from shutil import which
+from typing import Any
 
 import pytest
 
@@ -16,15 +18,19 @@ from abiforge.model.sysv_cxx_exceptions import (
     CATCH_MODES,
     EXPORTED_CATCH,
     RELEASED,
+    RETENTIONS,
     RETHROWS,
     VARIANTS,
     Access,
+    Retention,
+    Rethrow,
     base_match,
 )
 from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.sysv_cxx_exceptions import (
     replay,
     replay_base_catches,
+    replay_exception_retention,
     replay_nested_rethrow,
 )
 
@@ -123,14 +129,19 @@ def test_frozen_cxx_base_catch_replay(tmp_path: Path, mode: str) -> None:
         assert row["l2"] == expected_header
 
 
-def _rethrow_plan() -> list[list[str]]:
-    path = Path(__file__).parents[1] / "formal/fixtures/sysv_cxx_rethrows.csv"
+def _exception_plan(matrix: str) -> list[list[str]]:
+    path = Path(__file__).parents[1] / f"formal/fixtures/sysv_cxx_{matrix}.csv"
     with path.open() as stream:
         return list(csv.reader(stream))
 
 
-def test_cxx_nested_rethrow_schedule_matches_lean() -> None:
-    plan = _rethrow_plan()
+@pytest.mark.parametrize(
+    "matrix, variants", [("rethrows", RETHROWS), ("exception_retention", RETENTIONS)]
+)
+def test_cxx_exception_matrix_schedule_matches_lean(
+    matrix: str, variants: tuple[Rethrow | Retention, ...]
+) -> None:
+    plan = _exception_plan(matrix)
     assert plan == [
         [
             f"{old.name}:{new.name}",
@@ -141,27 +152,45 @@ def test_cxx_nested_rethrow_schedule_matches_lean() -> None:
                 for value in pair
             ),
         ]
-        for old, new in product(RETHROWS, repeat=2)
+        for old, new in product(variants, repeat=2)
     ]
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("compiler", ("g++", "clang++"))
+@pytest.mark.parametrize(
+    "matrix, variants, runner",
+    [
+        ("rethrows", RETHROWS, replay_nested_rethrow),
+        ("exception_retention", RETENTIONS, replay_exception_retention),
+    ],
+    ids=("rethrows", "exception-retention"),
+)
 @pytest.mark.skipif(
     not native_glibc_version()
     or not all(which(tool) for tool in ("g++", "clang", "clang++", "readelf")),
     reason="requires glibc SysV AMD64, GCC, Clang and GNU readelf",
 )
-def test_frozen_cxx_nested_rethrow(tmp_path: Path, compiler: str) -> None:
-    result = replay_nested_rethrow(tmp_path / "rethrow", compiler)
-    plan = _rethrow_plan()
+def test_frozen_cxx_exception_matrix(
+    tmp_path: Path,
+    compiler: str,
+    matrix: str,
+    variants: tuple[Rethrow | Retention, ...],
+    runner: Callable[[Path, str], dict[str, Any]],
+) -> None:
+    result = runner(tmp_path / matrix, compiler)
+    plan = _exception_plan(matrix)
     assert result["pairs"] == {name: list(map(int, trace)) for name, _, *trace in plan}
-    compatible = [name for name, same, *_ in plan if same == "true"]
-    assert compatible == [f"{variant.name}:{variant.name}" for variant in RETHROWS]
+    compatible = {
+        name for name, pair in result["pairs"].items() if pair[::2] == pair[1::2]
+    }
+    assert compatible == {name for name, same, *_ in plan if same == "true"}
+    assert len(compatible) == len(variants)
     assert result["comparisons"] == dict.fromkeys(
-        (variant.name for variant in RETHROWS),
+        (variant.name for variant in variants),
         {"l0": "UNCONFIRMED", "l2": "NO_CHANGE", "l4_l5": "NO_CHANGE"},
     )
-    (tmp_path / "nested-rethrow-summary.json").write_text(
+    receipt = "nested-rethrow" if matrix == "rethrows" else "exception-retention"
+    (tmp_path / f"{receipt}-summary.json").write_text(
         json.dumps(result, indent=2) + "\n"
     )
