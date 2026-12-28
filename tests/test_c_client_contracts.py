@@ -143,6 +143,7 @@ from abiforge.model.sysv_elf_storage import WITNESSES as ELF_STORAGE
 from abiforge.model.sysv_elf_tls_dlopen import WITNESSES as TLS_DLOPEN
 from abiforge.model.sysv_elf_tls_interposition import WITNESSES as TLS_INTERPOSITION
 from abiforge.model.sysv_elf_tls_namespaces import WITNESSES as TLS_NAMESPACES
+from abiforge.model.sysv_x87_transport import WITNESS as X87_TRANSPORT
 from abiforge.run.c_client_contracts import (
     FAMILIES,
     replay_declared_export,
@@ -161,6 +162,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         "sysv-recursive-aggregate-classification": "L2",
         PACKED_WITNESS: "L2",
         RETURN_WITNESS: "L2",
+        X87_TRANSPORT: "L2",
         "cxx-declaration": "L2",
         DECLARED: "L2",
         EXPORTED: "L0",

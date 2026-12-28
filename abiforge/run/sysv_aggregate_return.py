@@ -31,7 +31,14 @@ _C_LINKAGE = '#ifdef __cplusplus\nextern "C"\n#endif\n'
 _BRIDGE_SIGNATURE = "void {}(void *destination, unsigned long *saved)"
 
 
-def _bridge(name: str, callee: str, setup: list[str]) -> str:
+def _bridge(
+    name: str,
+    callee: str,
+    setup: list[str],
+    *,
+    stack_bytes: int = 16,
+    extra_capture: tuple[str, ...] = (),
+) -> str:
     return "\n".join(
         (
             ".text",
@@ -39,12 +46,13 @@ def _bridge(name: str, callee: str, setup: list[str]) -> str:
             f".type {name}, @function",
             f"{name}:",
             "pushq %r12",
-            "subq $16, %rsp",
+            f"subq ${stack_bytes}, %rsp",
             "movq %rsi, %r12",
             *setup,
             f"call {callee}@PLT",
             *(f"movq %{reg}, {8 * i}(%r12)" for i, reg in enumerate(_RESULT_REGS)),
-            "addq $16, %rsp",
+            *extra_capture,
+            f"addq ${stack_bytes}, %rsp",
             "popq %r12",
             "ret",
             f".size {name}, .-{name}",

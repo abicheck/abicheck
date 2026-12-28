@@ -1,0 +1,6 @@
+scalar,0,st0,g0+g1+g2+g3+g4+g5,m0+m1,m2+x0
+scalar,1,st0,g0+g1+g2+g3+g4+g5+m0,m2+m3,m4+x0
+complex,0,st0+st1,g0+g1+g2+g3+g4+g5,m0+m1+m2+m3,m4+x0
+complex,1,st0+st1,g0+g1+g2+g3+g4+g5+m0,m2+m3+m4+m5,m6+x0
+tagged,0,rdi->rax,g1+g2+g3+g4+g5,m0+m1+m2+m3,m4+x0
+tagged,1,rdi->rax,g1+g2+g3+g4+g5+m0,m2+m3+m4+m5,m6+x0

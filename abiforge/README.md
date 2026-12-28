@@ -5583,6 +5583,26 @@ intact. The replacement stops filling the frozen caller's result buffer.
 L2 reports the field offset on the exposed return type. The
 implementation-only relink preserves the frozen call and compares cleanly.
 
+### Default x87 operands and results
+
+The [x87 transport model](../formal/lean/AbiLean/SysvX87Transport.lean) covers
+default LP64 `long double`, a singleton record wrapping it, GNU complex
+`long double`, and a naturally aligned tagged record. Named arguments use
+memory aligned to 16 bytes. The tests exercise an even stack cursor and
+an odd cursor after a spill. Lean proves translation by any even number
+of eightbytes over arbitrary finite lists of ordinary and x87 arguments.
+Six representatives are necessary and sufficient for the observed input
+coordinates and return routes of the eight generated cases.
+
+The scalar and singleton return in ST0. The complex value returns its
+real and imaginary parts in ST0 and ST1 respectively. The tagged record
+uses a caller-provided result buffer. GCC and Clang test all routes in
+C17 and C++17. For a default `long double` result changed to equal-sized
+binary128, L2 identifies the exposed typedef change and the frozen caller
+detects the lost ST0 result. The relink control preserves the result.
+Alternate compiler formats, packed x87 fields and variadic use are separate
+obligations.
+
 ### oneDAL-relevant L2 representatives on Linux x86-64
 
 Run `python -m abiforge.run.l2_representatives OUT --frontend clang` or

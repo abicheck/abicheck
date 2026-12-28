@@ -59,6 +59,7 @@ on:
       - 'tests/test_sysv_cxx_exceptions.py'
       - 'tests/test_abiforge_sysv_call_allocation.py'
       - 'tests/test_abiforge_sysv_aggregate_classification.py'
+      - 'tests/test_abiforge_sysv_x87_transport.py'
       - 'tests/data/secondary_destructor_thunks/**'
       - 'tests/data/vtt_entry_target/**'
       - 'tests/data/vtt_lifetime_targets/**'
@@ -211,6 +212,10 @@ jobs:
           diff -u ../fixtures/sysv_aggregate_return.csv "$RUNNER_TEMP/sysv_aggregate_return.csv"
           lake env lean --run SysvAggregateClassificationExport.lean return-basis > "$RUNNER_TEMP/sysv_aggregate_return_basis.csv"
           diff -u ../fixtures/sysv_aggregate_return_basis.csv "$RUNNER_TEMP/sysv_aggregate_return_basis.csv"
+          lake env lean --run SysvX87TransportExport.lean > "$RUNNER_TEMP/sysv_x87_transport.csv"
+          diff -u ../fixtures/sysv_x87_transport.csv "$RUNNER_TEMP/sysv_x87_transport.csv"
+          lake env lean --run SysvX87TransportExport.lean basis > "$RUNNER_TEMP/sysv_x87_transport_basis.csv"
+          diff -u ../fixtures/sysv_x87_transport_basis.csv "$RUNNER_TEMP/sysv_x87_transport_basis.csv"
           lake env lean --run UpgradeFlagsExport.lean > "$RUNNER_TEMP/upgrade_flags.csv"
           diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ClangOptionsExport.lean > "$RUNNER_TEMP/clang_options.csv"
@@ -1508,13 +1513,13 @@ jobs:
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "52"
+          ABICHECK_MIN_EXECUTED: "54"
           ABICHECK_WARM_CLI: "1"
         run: |
           python -m pip install pytest pytest-timeout pytest-xdist
-          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py \
+          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py tests/test_abiforge_sysv_x87_transport.py \
             --basetemp "$RUNNER_TEMP/vtt-dispatch" \
-            -k 'test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay' -q
+            -k 'test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay or test_sysv_x87_transport_replay' -q
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
@@ -1538,6 +1543,7 @@ jobs:
             ${{ runner.temp }}/vtt-dispatch/**/sysv-aggregate-classification-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-packed-aggregate-classification-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-aggregate-return-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-x87-transport-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/companion-*.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-vcall-summary.json
