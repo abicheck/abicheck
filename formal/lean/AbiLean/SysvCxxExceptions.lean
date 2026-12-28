@@ -287,3 +287,62 @@ theorem minimum (probes : List Bool) (h : Exact (observe probes) broken) :
 def label (v : Variant) : String := s!"retain-{v.1.toNat}{v.2.toNat}"
 
 end AbiLean.SysvCxxExceptionRetention
+
+namespace AbiLean.SysvCxxExceptionDestructionThread
+
+open AbiLean.HiddenContracts
+
+inductive Variant
+  | workerDrop | workerDrain | mainDrain
+  deriving DecidableEq
+
+abbrev Edit := Variant × Variant
+
+def variants : List Variant := [.workerDrop, .workerDrain, .mainDrain]
+def edits : List Edit := variants.flatMap fun old => variants.map fun new => (old, new)
+
+theorem enumeration_complete (e : Edit) : e ∈ edits := by
+  rcases e with ⟨old, new⟩
+  cases old <;> cases new <;> decide
+
+theorem enumeration_unique : edits.Nodup := by decide
+
+/-- Ownership is judged by the thread that runs the destructor. The phase
+    is retained in the native trace as an audit of the handoff protocol. -/
+def thread : Variant → Nat
+  | .workerDrop | .workerDrain => 1
+  | .mainDrain => 2
+
+def phase : Variant → Nat
+  | .workerDrop => 1
+  | .workerDrain => 2
+  | .mainDrain => 3
+
+def broken (e : Edit) : Bool := thread e.1 != thread e.2
+
+def observe (schedule : List Unit) (e : Edit) : List (Nat × Nat) :=
+  schedule.map fun _ => (thread e.1, thread e.2)
+
+theorem one_observation_suffices : Exact (observe [()]) broken :=
+  ⟨fun values => values.any fun (old, new) => old != new, by intro e; simp [observe, broken]⟩
+
+theorem minimum (probes : List Unit) (h : Exact (observe probes) broken) :
+    1 ≤ probes.length := by
+  cases probes with
+  | nil => cases h.same_label (.workerDrop, .workerDrop) (.workerDrop, .mainDrain) rfl
+  | cons _ _ => simp
+
+theorem public_view_insufficient : ¬ Exact (fun _ : Edit => ()) broken := by
+  intro h
+  cases h.same_label (.workerDrop, .workerDrain) (.workerDrop, .mainDrain) rfl
+
+theorem drain_within_worker_compatible :
+    broken (.workerDrop, .workerDrain) = false ∧ phase .workerDrop ≠ phase .workerDrain := by
+  decide
+
+def label : Variant → String
+  | .workerDrop => "worker-drop"
+  | .workerDrain => "worker-drain"
+  | .mainDrain => "main-drain"
+
+end AbiLean.SysvCxxExceptionDestructionThread

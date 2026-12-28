@@ -16,6 +16,7 @@ import pytest
 from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_MODES,
     CATCH_MODES,
+    DESTRUCTION_MODES,
     EXPORTED_CATCH,
     RELEASED,
     RETENTIONS,
@@ -30,6 +31,7 @@ from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.sysv_cxx_exceptions import (
     replay,
     replay_base_catches,
+    replay_exception_destruction_thread,
     replay_exception_retention,
     replay_nested_rethrow,
 )
@@ -192,5 +194,52 @@ def test_frozen_cxx_exception_matrix(
     )
     receipt = "nested-rethrow" if matrix == "rethrows" else "exception-retention"
     (tmp_path / f"{receipt}-summary.json").write_text(
+        json.dumps(result, indent=2) + "\n"
+    )
+
+
+def test_cxx_exception_destruction_thread_schedule_matches_lean() -> None:
+    plan = _exception_plan("exception_destruction_thread")
+    assert plan == [
+        [
+            f"{old.label}:{new.label}",
+            str(old.observations[0] == new.observations[0]).lower(),
+            *(
+                str(value)
+                for pair in zip(old.observations, new.observations, strict=True)
+                for value in pair
+            ),
+        ]
+        for old, new in product(DESTRUCTION_MODES, repeat=2)
+    ]
+    assert sum(same == "true" for _, same, *_ in plan) == 5
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compiler", ("g++", "clang++"))
+@pytest.mark.skipif(
+    not native_glibc_version()
+    or not all(which(tool) for tool in ("g++", "clang", "clang++", "readelf")),
+    reason="requires glibc SysV AMD64, GCC, Clang and GNU readelf",
+)
+def test_frozen_cxx_exception_matrix_destruction_thread(
+    tmp_path: Path, compiler: str
+) -> None:
+    result = replay_exception_destruction_thread(
+        tmp_path / "destruction-thread", compiler
+    )
+    plan = _exception_plan("exception_destruction_thread")
+    traces = result["pairs"]
+    assert traces == {name: list(map(int, trace)) for name, _, *trace in plan}
+    assert {name for name, (old, new, _, _) in traces.items() if old == new} == {
+        name for name, same, *_ in plan if same == "true"
+    }
+    assert traces["worker-drop:worker-drain"] == [1, 1, 1, 2]
+    assert traces["worker-drop:main-drain"] == [1, 2, 1, 3]
+    assert result["comparisons"] == dict.fromkeys(
+        (variant.label for variant in DESTRUCTION_MODES),
+        {"l0": "UNCONFIRMED", "l2": "NO_CHANGE", "l4_l5": "NO_CHANGE"},
+    )
+    (tmp_path / "exception-destruction-thread-summary.json").write_text(
         json.dumps(result, indent=2) + "\n"
     )

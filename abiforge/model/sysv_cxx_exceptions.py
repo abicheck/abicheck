@@ -11,6 +11,7 @@ WITNESSES = (
     "hidden-unwind-cleanup",
     "hidden-nested-rethrow",
     "hidden-exception-retention",
+    "hidden-exception-destruction-thread",
 )
 EXPORTED_CATCH = "exported-rtti-base-catch"
 DECLARED_CATCH = "declared-base-catch"
@@ -105,3 +106,21 @@ RETENTIONS = tuple(
     Retention(first, second) for first in (False, True) for second in (False, True)
 )
 RELEASED_RETENTION = Retention(False, False)
+
+
+class Destruction(IntEnum):
+    WORKER_DROP = 0
+    WORKER_DRAIN = 1
+    MAIN_DRAIN = 2
+
+    @property
+    def label(self) -> str:
+        return self.name.lower().replace("_", "-")
+
+    @property
+    def observations(self) -> tuple[int, int]:
+        thread = 2 if self == Destruction.MAIN_DRAIN else 1
+        return (thread, int(self) + 1)
+
+
+DESTRUCTION_MODES = tuple(Destruction)

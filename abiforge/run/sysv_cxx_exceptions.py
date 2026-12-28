@@ -15,6 +15,7 @@ from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_MODES,
     CATCH_MODES,
+    DESTRUCTION_MODES,
     EXPORTED_CATCH,
     RELEASED,
     RELEASED_RETENTION,
@@ -23,6 +24,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     RETHROWS,
     VARIANTS,
     Access,
+    Destruction,
     Retention,
     Rethrow,
     Variant,
@@ -109,9 +111,13 @@ extern "C" void entry(Hook hook) {{
 
 
 def _build_source_provider(
-    directory: Path, source: Source, compiler: str = "g++"
+    directory: Path,
+    source: Source,
+    compiler: str = "g++",
+    *,
+    flags: tuple[str, ...] = (),
 ) -> dict[str, Any]:
-    build = _build(directory, source, compiler=compiler)
+    build = _build(directory, source, compiler=compiler, extra_flags=flags)
     _compile_database(
         directory,
         "pilot.cpp",
@@ -387,12 +393,24 @@ def _replay_exception_matrix(
     released_source: Source,
     released_observation: tuple[int, int],
     candidates: Iterable[tuple[str, Source, tuple[int, int]]],
+    *,
+    client_flags: tuple[str, ...] = (),
+    export_map: str | None = None,
 ) -> dict[str, Any]:
     root = root.resolve()
     root.mkdir()
+    provider_flags: tuple[str, ...] = ()
+    if export_map is not None:
+        script = root / "exports.map"
+        script.write_text(export_map, encoding="utf-8")
+        provider_flags = (f"-Wl,--version-script={script}",)
     old = root / "released"
-    released = _build_source_provider(old, released_source, compiler)
-    client = compile_frozen_client(old, "client", client_source, compiler=compiler)
+    released = _build_source_provider(
+        old, released_source, compiler, flags=provider_flags
+    )
+    client = compile_frozen_client(
+        old, "client", client_source, compiler=compiler, extra_flags=client_flags
+    )
     digest = sha256(client.read_bytes()).hexdigest()
     if observe_frozen_client(client, old) != released_observation:
         raise ValueError("released provider failed the exception contract")
@@ -401,7 +419,9 @@ def _replay_exception_matrix(
     comparisons = {}
     for name, implementation, expected in candidates:
         candidate = root / name
-        built = _build_source_provider(candidate, implementation, compiler)
+        built = _build_source_provider(
+            candidate, implementation, compiler, flags=provider_flags
+        )
         if built["elf_sha256"] == released["elf_sha256"] or (
             built["header_sha256"] != released["header_sha256"]
         ):
@@ -560,6 +580,105 @@ def replay_exception_retention(root: Path, compiler: str = "g++") -> dict[str, A
     )
 
 
+_THREAD_HEADER = """\
+using Hook = void (*)();
+struct Failure {
+    int payload;
+    Hook on_destroy;
+    ~Failure();
+};
+extern "C" void entry(Hook on_destroy);
+extern "C" void drain(bool worker);
+"""
+
+_THREAD_CLIENT = r"""
+#include "api.h"
+#include <cstdio>
+#include <exception>
+#include <thread>
+#include <utility>
+static thread_local bool worker_thread;
+static int calls, phase, observed_thread, observed_phase;
+static void destroyed() {
+    ++calls;
+    observed_thread = worker_thread ? 1 : 2;
+    observed_phase = phase;
+}
+int main() {
+    std::exception_ptr original;
+    try { entry(destroyed); }
+    catch (const Failure&) { original = std::current_exception(); }
+    catch (...) { return 1; }
+    if (!original || calls != 0) return 2;
+
+    bool caught = false;
+    std::thread worker([owned = std::move(original), &caught]() mutable {
+        worker_thread = true;
+        try { std::rethrow_exception(owned); }
+        catch (const Failure& failure) { caught = failure.payload == 17; }
+        catch (...) {}
+        if (calls != 0) caught = false;
+        phase = 1;
+        owned = {};
+        phase = 2;
+        drain(true);
+    });
+    worker.join();
+    phase = 3;
+    drain(false);
+    if (original || !caught || calls != 1) return 3;
+    std::printf("%d %d\n", observed_thread, observed_phase);
+}
+"""
+
+
+def _destruction_provider(variant: Destruction, *, control: bool) -> Source:
+    volatile_control = "volatile " if control else ""
+    code = f"""\
+#include "api.h"
+#include <exception>
+Failure::~Failure() {{ on_destroy(); }}
+static std::exception_ptr retained;
+static volatile unsigned mode = {variant.value};
+extern "C" void entry(Hook on_destroy) {{
+    {volatile_control}unsigned current = mode;
+    try {{ throw Failure{{17, on_destroy}}; }}
+    catch (const Failure&) {{
+        if (current != 0) retained = std::current_exception();
+        throw;
+    }}
+}}
+extern "C" void drain(bool worker) {{
+    if (mode == (worker ? 1U : 2U)) retained = {{}};
+}}
+"""
+    return Source(_THREAD_HEADER, code, is_cxx=True)
+
+
+def replay_exception_destruction_thread(
+    root: Path, compiler: str = "g++"
+) -> dict[str, Any]:
+    released = Destruction.WORKER_DROP
+    return _replay_exception_matrix(
+        root,
+        compiler,
+        _THREAD_CLIENT,
+        _destruction_provider(released, control=False),
+        released.observations,
+        (
+            (v.label, _destruction_provider(v, control=v == released), v.observations)
+            for v in DESTRUCTION_MODES
+        ),
+        client_flags=("-pthread",),
+        export_map="""\
+{
+    global: entry; drain; _ZN7FailureD1Ev; _ZN7FailureD2Ev; _ZTI7Failure; _ZTS7Failure;
+    local: *;
+};
+""",
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -572,6 +691,9 @@ def main() -> None:
         "hidden": replay(args.output / "hidden", audit=not args.compact),
         "nested_rethrow": replay_nested_rethrow(args.output / "nested-rethrow"),
         "exception_retention": replay_exception_retention(args.output / "retention"),
+        "exception_destruction_thread": replay_exception_destruction_thread(
+            args.output / "destruction-thread"
+        ),
         **{mode: replay_base_catches(args.output / mode, mode) for mode in CATCH_MODES},
     }
     (args.output / "summary.json").write_text(json.dumps(result, indent=2) + "\n")

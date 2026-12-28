@@ -5073,19 +5073,32 @@ stripped providers include a compatible rewrite with identical headers.
 The GCC and Clang replays use glibc and libstdc++ on x86-64. L0 is
 unconfirmed, and L2 and the collected L4/L5 reports give `NO_CHANGE`.
 
+The destruction-thread fixture moves the last client `std::exception_ptr`
+to a worker, which rethrows and catches it before dropping ownership. The
+released provider destroys the object on that drop. A replacement that
+keeps a reference until the worker calls `drain` still satisfies the
+thread-affinity promise. Keeping the reference until the main thread calls
+`drain` after `join` changes the observed destructor thread. The client
+records the thread and phase and requires exactly one destruction. Only the
+thread affects compatibility in this contract. GCC and Clang use the same
+public header in all three profiles. A linker export map limits the
+provider to its declared API and the exception's ABI symbols. L0 is
+unconfirmed, and L2 and the collected L4/L5 reports give `NO_CHANGE`.
+
 ```sh
 python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
 python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
 ```
 
-[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all four
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all five
 enumerations. The first hidden matrix needs two observations even if the
 schedule can also count handled exceptions. The declared base matrix needs one
 typed-handler observation. For the 16 nested rethrow pairs, both recorded
 values are needed to distinguish every change in the modeled contract. The
-16 ownership pairs need one observation for each selector. Chained rethrows,
-unwinding and ownership across multiple providers, ownership transfer between
-threads, and provider unloading while an exception is retained remain open.
+16 ownership pairs need one observation for each selector. For the nine
+destruction-thread pairs, one observation of the destructor thread suffices.
+Chained rethrows, unwinding and ownership across multiple providers,
+concurrent ownership, and provider unloading with a live exception remain open.
 
 ### Hidden C contracts with a frozen caller
 
